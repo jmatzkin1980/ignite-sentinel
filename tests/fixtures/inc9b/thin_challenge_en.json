@@ -1,0 +1,15 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-FINANCE-ROLE",
+      "lens": "business",
+      "severity": "high",
+      "technique": "pre-mortem",
+      "question": "What does Finance decide in the registration, and who answers for Finance?",
+      "evidence": "The Head of Purchasing talked about it with Finance",
+      "description": "Finance is named once with no role, so a decision could stall waiting for it."
+    }
+  ],
+  "premortem": ["At three months nobody knew whether Finance had to approve, and registrations waited."],
+  "assumptions_inverted": ["Assumed Purchasing alone owns the registration; if Finance owns part of it, the scope changes."]
+}

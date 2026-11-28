@@ -1,0 +1,8 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["Prototype HTML"] --> B["/sync: source F-nn"]
+    B --> C["/prototype --inventory: every screen and element gets an id"]
+    C --> D["/prototype --trace: one screen at a time"]
+    C --> E["/prototype --manual: user manual"]
+    D --> F["Questions for Design or the client"]
+    E --> G["Holes where no one wrote the screen yet"]
