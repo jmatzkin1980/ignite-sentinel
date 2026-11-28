@@ -596,3 +596,7 @@ Then run `/health ALTA_PROV` and `/validate ALTA_PROV`.
 - [A new source arrives midway](10-new-source-midway.md): when the decision changes the scope, and for retiring or replacing a source.
 - [Artifact reference](14-what-each-step-produces.md): which command writes each file.
 - [Command reference](16-command-reference.md): exit codes and the gate matrix.
+
+---
+
+**Next:** [Artifact reference](14-what-each-step-produces.md) · [Guide index](00-user-guide.md)

@@ -424,3 +424,7 @@ What each kind of refusal means is in [When something went wrong](13-when-someth
 - [A new source midway](10-new-source-midway.md): meeting notes, emails and new versions after the work started.
 - [Deliver and follow](06-deliver-and-follow.md): what to send and what to look at in the browser.
 - [What each step produces](14-what-each-step-produces.md): the files of the series.
+
+---
+
+**Next:** [A new source midway](10-new-source-midway.md) · [Guide index](00-user-guide.md)

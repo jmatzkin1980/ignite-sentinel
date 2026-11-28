@@ -497,7 +497,7 @@ The dashboard has no feedback panel by design; capture and comments exist only i
 
 #### Guardrails
 
-- **Read-only.** It never changes a workspace.
+- **Read-only.** It changes no governed file. Like every command it adds a line to the audit trail (`command_log.jsonl` and the protocol log).
 - **Local-first.** No remote rendering, no external services, no network calls.
 - **Governed.** Follow-up changes still go through the lifecycle commands: `/resolve-gaps`, `/sync`, `/story-status`, `/health`, `/validate`.
 
@@ -755,7 +755,7 @@ For a split project the file is `02_requirements/series/release-guide.md` and th
 
    Files: `02_requirements/project-brief.md`, `01_discovery/gaps.md`, `01_discovery/assumptions.md`, `07_changes/source_log.md`, `06_traceability/command_protocol_log.md`.
 
-4. For what was said about a topic, search instead of reading everything: see [Finding what was said about a topic](17-traceability-and-memory.md#finding-what-was-said-about-a-topic).
+4. For what was said about a topic, search instead of reading everything: see [Finding what was said about a topic](17-traceability-and-memory.md#find-what-was-said-about-a-topic).
 
 **How you know it worked.** You can say in one sentence what the project waits for, and the assistant agrees.
 
@@ -812,3 +812,7 @@ The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent
 ## Next
 
 If the decision of a finding changes the scope, see [A new source arrives midway](10-new-source-midway.md). If the scope is too big for one delivery, see [Big changes in releases](09-big-changes-in-releases.md). For a change to something already built, start at [Open a change](07-open-a-change.md). For the typical scenarios in one place, see [Scenarios for a project](11-scenarios-project.md); and for anything that refuses, [When something went wrong](13-when-something-went-wrong.md).
+
+---
+
+**Next:** [Open a change](07-open-a-change.md) · [Guide index](00-user-guide.md)

@@ -690,3 +690,7 @@ sentinel error: Harvest rejected:
 
 - [Consolidate and deliver the change](08-consolidate-and-deliver-a-change.md)
 - [Flow and step matrix](15-flow-step-matrix.md)
+
+---
+
+**Next:** [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md) · [Guide index](00-user-guide.md)

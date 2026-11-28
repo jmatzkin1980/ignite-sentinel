@@ -597,3 +597,7 @@ A command that refuses says why and what to run first. The common cases (a wrong
 ## Next
 
 [From request to brief](04-from-request-to-brief.md) covers the first half of the walk in depth: evidence, gaps, answers and maturity. [From brief to backlog](05-from-brief-to-backlog.md) covers specs, stories and test cases.
+
+---
+
+**Next:** [From request to brief](04-from-request-to-brief.md) · [Guide index](00-user-guide.md)

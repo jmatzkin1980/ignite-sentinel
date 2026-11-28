@@ -216,3 +216,7 @@ C:\clients\compras\             the folder you open: client COMPRAS
 - **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
 - **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
 - **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](#option-3-one-private-repository-per-client-folder).
+
+---
+
+**Next:** back to the [guide index](00-user-guide.md) or the [README](../README.md)

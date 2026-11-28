@@ -397,3 +397,7 @@ The old table of which scenario uses which command no longer exists, because the
 - [Big changes in releases](09-big-changes-in-releases.md): when the new scope is too big for one delivery.
 - [When something went wrong](13-when-something-went-wrong.md): a wrong file, a wrong answer, a refusal.
 - [Open a change](07-open-a-change.md): when the new information is a change to something that already exists.
+
+---
+
+**Next:** [Scenarios: a project](11-scenarios-project.md) · [Guide index](00-user-guide.md)

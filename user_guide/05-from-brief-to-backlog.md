@@ -494,3 +494,7 @@ Which questions to close to change that verdict is on [Deliver and follow](06-de
 ## Next
 
 [Deliver and follow](06-deliver-and-follow.md): when to hand off, what to send, how to follow the build and what to look at in the browser. If the scope is too big for one delivery, see [Big changes in releases](09-big-changes-in-releases.md) before the specs.
+
+---
+
+**Next:** [Deliver and follow](06-deliver-and-follow.md) · [Guide index](00-user-guide.md)

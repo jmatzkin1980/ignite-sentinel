@@ -463,3 +463,7 @@ To enable semantic retrieval offline:
 ### Eval harness
 
 `tests/test_evals_retrieval.py` scores each fixture with section-level golden queries over a shared distractor corpus and writes a JSON report under `tests/evals/reports/` (newest five kept; see `SENTINEL_EVAL_KEEP_REPORTS`). It compares recall@5, MRR, cross-lingual recall and distractor discrimination by backend and by embedder. With the hash fallback, same-language recall is deliberately below 1.0 and cross-lingual recall is near zero: that gap is the target a local semantic embedder should lift.
+
+---
+
+**Next:** [Integrations](18-appendix-integrations.md) · [Guide index](00-user-guide.md)

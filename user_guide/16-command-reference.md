@@ -1064,7 +1064,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 **Reads.** Open gaps and the domain context.
 
-**Writes.** `08_context_packs/requests/<domain>_context_request.md` and `08_context_packs/requests/ctx_lifecycle.json`.
+**Writes.** With `--domain`: `08_context_packs/requests/<domain>_context_request.md` only. With `--id --status`: `08_context_packs/requests/ctx_lifecycle.json`.
 
 **Refuses when.**
 
@@ -2548,3 +2548,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result (all options in the [command reference](#retrieve)). |
 | "Refresh memory after context changed" | `/reindex` | `--full` for a total rebuild. |
 | "Give developers sample data" | `sentinel-handoff-datasets` skill | Synthetic, git-ignored, never evidence. |
+
+---
+
+**Next:** [Traceability and memory](17-traceability-and-memory.md) · [Guide index](00-user-guide.md)

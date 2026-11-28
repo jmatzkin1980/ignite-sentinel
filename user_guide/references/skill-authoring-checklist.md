@@ -12,7 +12,7 @@ A skill's `description` is the only signal a model sees when deciding whether to
 - [ ] The `name` frontmatter matches the directory exactly, and the body `#` heading names the same concept.
 - [ ] The description is **agent-neutral** — do not name a specific agent (e.g. "Codex"); the same text reaches every surface.
 
-Enforced by `/doctor` (`skill_metadata_checks`, IMP-163): missing/unparseable `name`/`description` or a `name` that does not match the directory FAILs; a description naming a specific agent WARNs.
+Enforced by `/doctor` (`skill_metadata_checks`): missing/unparseable `name`/`description` or a `name` that does not match the directory FAILs; a description naming a specific agent WARNs.
 
 ## 2. Split by sequence (no premature completion)
 
@@ -38,7 +38,7 @@ Skills auto-load by default. A skill should be marked **human-only** only when a
 
 Current human-only skills: `sentinel-privacy-local-first` — in a clone its non-negotiable rules are always-on in `AGENTS.md`/`CLAUDE.md`, so auto-loading the skill adds nothing; it is a deliberate deep reference. The plugin ships neither file; there the runtime enforces the core rules and the skills that touch client material carry their own local-first line.
 
-Enforced by `/doctor` (`skill_invocation_checks`, IMP-200): the set of flagged skills must equal `EXPECTED_HUMAN_ONLY_SKILLS` (a flag that creeps onto an unlisted skill or drops off a listed one FAILs), and the flag must be coherent between the canonical source and the `.agents/skills/` and `.claude/skills/` mirrors. The plugin copy is guarded separately: `/doctor` fails when `plugins/` differs from a fresh regeneration.
+Enforced by `/doctor` (`skill_invocation_checks`): the set of flagged skills must equal `EXPECTED_HUMAN_ONLY_SKILLS` (a flag that creeps onto an unlisted skill or drops off a listed one FAILs), and the flag must be coherent between the canonical source and the `.agents/skills/` and `.claude/skills/` mirrors. The plugin copy is guarded separately: `/doctor` fails when `plugins/` differs from a fresh regeneration.
 
 ## 5. Before you commit
 

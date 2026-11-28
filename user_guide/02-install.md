@@ -383,3 +383,7 @@ Set `SENTINEL_PYTHON` to the full path of an approved interpreter to pin one. Th
 - Your tool in detail: [integrations appendix](18-appendix-integrations.md) (Claude Code, Codex, Kilo Code)
 - [Secure, offline and VDI use](19-appendix-security-admin.md)
 - [Command reference](16-command-reference.md)
+
+---
+
+**Next:** [Your first project](03-first-project.md) · [Guide index](00-user-guide.md)

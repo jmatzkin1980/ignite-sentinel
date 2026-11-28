@@ -40,7 +40,7 @@ A few terms come back often. A **gap** is an open question Sentinel found in you
 | The request is a few lines of adjectives | [2. A thin request, several answer rounds](#scenario-2-a-thin-request-several-answer-rounds) |
 | New material arrives while you work (a change request, meeting notes, a new version of a document) | [3. A requirement changes mid-flight](#scenario-3-a-requirement-changes-mid-flight) |
 | A command refused | [4. A command refuses, and how to recover](13-when-something-went-wrong.md#scenario-4-a-command-refuses-and-how-to-recover) |
-| The scope is too big for one release | [5. Splitting a release into r1, r2 and r3](12-scenarios-change.md) |
+| The scope is too big for one release | [5. Splitting a release into r1, r2 and r3](12-scenarios-change.md#scenario-5-splitting-a-release-into-r1-r2-and-r3) |
 | Design sent a clickable HTML prototype | [6. A prototype arrives](#scenario-6-a-prototype-arrives) |
 | The project extends a system that already exists in code | [7. An existing system](12-scenarios-change.md#scenario-7-an-existing-system) |
 | The team starts building | [8. Building starts](#scenario-8-building-starts) |
@@ -1429,3 +1429,5 @@ sentinel error: No PRD composition blocks were accepted: COMP-001: section 2 sti
 **What it means:** They are kept out of git, never evidence and never cited; validation flags any citation to them. There is no command; skill `sentinel-handoff-datasets` writes under `08_context_packs/synthetic/`.
 
 ---
+
+**Next:** [Scenarios: a change](12-scenarios-change.md) · [Guide index](00-user-guide.md)

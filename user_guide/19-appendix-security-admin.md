@@ -696,3 +696,7 @@ On the Claude Code side:
 - When you share an example or report a problem, use made-up data, never real client names, systems or data.
 
 For an IT or security review, see [Secure environments](#secure-environments-offline-locked-down-and-vdi-use), the [threat model](#threat-model) and the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings).
+
+---
+
+**Next:** [Customization and team](20-appendix-customization-team.md) · [Guide index](00-user-guide.md)

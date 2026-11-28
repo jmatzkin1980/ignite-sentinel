@@ -613,3 +613,7 @@ workspaces/ALTA_PROV/
 4. `/split ALTA_PROV --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
 
 The full flow is in [Workflows](09-big-changes-in-releases.md#1-ask-whether-to-split).
+
+---
+
+**Next:** [Flow and step matrix](15-flow-step-matrix.md) · [Guide index](00-user-guide.md)

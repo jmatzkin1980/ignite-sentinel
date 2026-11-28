@@ -951,3 +951,7 @@ Each situation above lists its own refusals. A command that refuses says why and
 ## Next
 
 [From brief to backlog](05-from-brief-to-backlog.md) covers specs, stories and test cases. To bring a new source into a project that already has a backlog, see [New source midway](10-new-source-midway.md).
+
+---
+
+**Next:** [From brief to backlog](05-from-brief-to-backlog.md) · [Guide index](00-user-guide.md)

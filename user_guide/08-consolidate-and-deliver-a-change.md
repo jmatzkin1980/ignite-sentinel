@@ -376,3 +376,7 @@ next step: /view ALTA_PROV --artifact diagrams --change CHG-001 (skill: sentinel
 - [Big changes in releases](09-big-changes-in-releases.md)
 - [Flow and step matrix](15-flow-step-matrix.md)
 - [What each step produces](14-what-each-step-produces.md)
+
+---
+
+**Next:** [Big changes in releases](09-big-changes-in-releases.md) · [Guide index](00-user-guide.md)

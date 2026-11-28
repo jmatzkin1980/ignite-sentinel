@@ -829,3 +829,7 @@ The defaults are the CLI's, with two exceptions:
 `sentinel_retrieve` follows the CLI: `workflow` is required unless `timeline` is set, and no context pack is written unless `write_pack` is true. The chat command files of Claude Code and Kilo Code add `--write-pack` for you.
 
 A failed call returns an error with `code`, `kind`, `error` and `next_step`.
+
+---
+
+**Next:** [Security and administration](19-appendix-security-admin.md) · [Guide index](00-user-guide.md)
