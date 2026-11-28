@@ -32,6 +32,10 @@ from sentinel.errors import (
 )
 from sentinel.mcp import ToolFailed, failing_tools_raise, raise_on_failure, run_cli
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -148,7 +152,7 @@ class McpTests(unittest.TestCase):
 
 class DocumentationTests(unittest.TestCase):
     def test_the_command_reference_has_the_exit_code_table(self) -> None:
-        text = (ROOT / "user_guide" / "01-command-reference.md").read_text(encoding="utf-8")
+        text = PAGES["commands"].read_text(encoding="utf-8")
         for code in EXIT_CODES:
             self.assertRegex(text, rf"(?m)^\| {code} \|", code)
 

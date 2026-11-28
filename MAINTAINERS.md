@@ -1,6 +1,6 @@
 # Maintaining & Evolving Ignite Sentinel
 
-This document is for **contributors who evolve the framework itself**. If you just want to **use** Ignite to mature requirements in your own project, you don't need anything here — the [README](README.md) and the [User Guide](user_guide/00-user-guide.md) are enough, and **none of these conventions constrain your own repository or data**.
+This document is for **contributors who evolve the framework itself**. If you just want to **use** Ignite to mature requirements in your own project, you don't need anything here — the [README](README.md) and the [User Guide](user_guide/_old/00-user-guide.md) are enough, and **none of these conventions constrain your own repository or data**.
 
 The rules below exist because, in this repository, the framework and its trial projects share one public home. They are repository conventions and maintainer hygiene — not product behavior.
 
@@ -53,7 +53,7 @@ README and user-guide diagrams are committed SVG images, not ```` ```mermaid ```
 The version lives in `pyproject.toml`. `sentinel/__init__.py` and both `plugin.json` repeat it, and `python tools/release.py check` fails when any of them differs (CI → `release-check`).
 
 1. On a branch, bump `version` in `pyproject.toml` and `__version__` in `sentinel/__init__.py`, then run `python -m sentinel.adapters --plugin`.
-2. Bump the pinned ref in `user_guide/20-admin-guide.md` and `user_guide/references/managed-settings.json` by hand: the release tooling does not update them.
+2. Bump the pinned ref in `user_guide/19-appendix-security-admin.md` and `user_guide/references/managed-settings.json` by hand: the release tooling does not update them.
 3. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] — YYYY-MM-DD` and open a new, empty `## [Unreleased]` above it.
 4. Merge the PR. Nobody tags by hand: `release-check` on `main` tags `vX.Y.Z` on the merge commit that introduced the version, then calls `release-attest`, which:
    - fails on a tag that is not the version ("tag without a bump") or that has no dated CHANGELOG section;

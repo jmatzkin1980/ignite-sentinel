@@ -156,10 +156,10 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         dashboard_artifact_check(root),
         path_check(root, ".claude/commands", "Claude Code slash commands"),
         path_check(root, "user_guide", "user guide"),
-        path_check(root, "user_guide/06-installation-vscode.md", "VS Code portable installation guide"),
-        path_check(root, "user_guide/07-kilo-code-adapter.md", "Kilo Code adapter guide"),
-        path_check(root, "user_guide/08-codex-adapter.md", "Codex adapter guide"),
-        path_check(root, "user_guide/13-claude-adapter.md", "Claude adapter guide"),
+        path_check(root, "user_guide/02-install.md", "VS Code portable installation guide"),
+        path_check(root, "user_guide/18-appendix-integrations.md", "Kilo Code adapter guide"),
+        path_check(root, "user_guide/18-appendix-integrations.md", "Codex adapter guide"),
+        path_check(root, "user_guide/18-appendix-integrations.md", "Claude adapter guide"),
         path_check(root, "installers/install.ps1", "Windows portable installer"),
         path_check(root, "installers/install.sh", "Unix portable installer"),
         path_check(root, "installers/sentinel.ps1", "Windows portable Sentinel launcher"),
@@ -1293,7 +1293,7 @@ DOC_COMMAND_MENTION_FILES = (
     "AGENTS.md",
     "CLAUDE.md",
     "README.md",
-    "user_guide/01-command-reference.md",
+    "user_guide/16-command-reference.md",
 )
 
 

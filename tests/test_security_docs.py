@@ -11,10 +11,14 @@ import re
 import unittest
 from pathlib import Path
 
+import sys  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 SECURITY = ROOT / "SECURITY.md"
-THREAT_MODEL = ROOT / "user_guide" / "19-threat-model.md"
-ADMIN_GUIDE = ROOT / "user_guide" / "20-admin-guide.md"
+THREAT_MODEL = PAGES["security"]  # the threat model and the admin guide now share one appendix page
+ADMIN_GUIDE = PAGES["security"]
 POLICY = ROOT / "user_guide" / "references" / "managed-settings.json"
 REPO = "jmatzkin1980/ignite-sentinel"
 
@@ -38,12 +42,12 @@ class SecurityPolicyTests(unittest.TestCase):
 
     def test_links_to_threat_model_and_admin_guide(self) -> None:
         text = _read(SECURITY)
-        self.assertIn("user_guide/19-threat-model.md", text)
-        self.assertIn("user_guide/20-admin-guide.md", text)
+        self.assertIn("user_guide/19-appendix-security-admin.md", text)
+        self.assertIn("user_guide/19-appendix-security-admin.md", text)
 
     def test_readme_lists_the_three_documents(self) -> None:
         readme = _read(ROOT / "README.md")
-        for target in ("SECURITY.md", "user_guide/19-threat-model.md", "user_guide/20-admin-guide.md"):
+        for target in ("SECURITY.md", "user_guide/19-appendix-security-admin.md", "user_guide/19-appendix-security-admin.md"):
             self.assertIn(f"]({target})", readme)
 
 
@@ -68,7 +72,7 @@ class ThreatModelTests(unittest.TestCase):
 
     def test_every_threat_names_control_and_evidence(self) -> None:
         sections = re.split(r"(?m)^### ", _read(THREAT_MODEL))[1:]
-        threats = [s for s in sections if s.startswith("T")]
+        threats = [s for s in sections if re.match(r"T\d+ — ", s)]  # the page now also holds the admin guide
         self.assertGreaterEqual(len(threats), 6)
         for section in threats:
             title = section.splitlines()[0]

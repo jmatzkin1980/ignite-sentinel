@@ -27,7 +27,7 @@ A few terms come back often. A **gap** is an open question Sentinel found in you
 ### Which scenario is yours?
 
 <!-- Diagram source: user_guide/images/scenario-picker.mmd (re-render with tools/render_doc_diagrams.py) -->
-![Which scenario to read: with no project yet, triage a pile of requests or start with scenario 1; with a project, pick scenario 2 to 8 by what happened.](images/scenario-picker.svg)
+![Which scenario to read: with no project yet, triage a pile of requests or start with scenario 1; with a project, pick scenario 2 to 8 by what happened.](../images/scenario-picker.svg)
 
 | Your situation | Scenario |
 | --- | --- |
@@ -2620,7 +2620,7 @@ Decisions are `DEC-...` entries in `03_specs/self_review/decision_register.md`.
 
 **Tell the assistant:** "Build the dashboard of all my projects and open it."
 
-**You'll see:** A read-only page over every project. See [Dashboard](14-dashboard.md) and [Themes](17-themes.md).
+**You'll see:** A read-only page over every project. See [Dashboard](14-dashboard.md) and [Themes](../20-appendix-customization-team.md).
 
 **What it means:** It is written in the folder you work in.
 
@@ -2663,7 +2663,7 @@ Use `/resolve-gaps` for `### GAP-...` sections that someone answered. Use `/sync
 
 <details><summary>Command coverage map</summary>
 
-Where each of the 39 commands appears. "S" is the smaller situations. For flags, gates and outputs see the [command reference](01-command-reference.md).
+Where each of the 39 commands appears. "S" is the smaller situations. For flags, gates and outputs see the [command reference](../16-command-reference.md).
 
 | Command | Scenario | Command | Scenario |
 | --- | --- | --- | --- |
@@ -2696,8 +2696,8 @@ Modes and flags, and where they appear: `/gaps --top` and `--disposition` (2, 9)
 
 - The concepts behind these scenarios, and the glossary: [Start here](00-user-guide.md).
 - One procedure per situation: [Workflows](03-workflows.md).
-- When something went wrong: [Recovery](21-recovery.md).
-- Every command, flag and gate: [Command reference](01-command-reference.md).
-- What each file is and who may edit it: [Artifact reference](02-artifact-reference.md).
-- What the agent does behind a request: [Skills catalog](04-codex-skills-guide.md).
-- Setup per surface: [Claude Code](13-claude-adapter.md), [Codex](08-codex-adapter.md), [Kilo Code](07-kilo-code-adapter.md).
+- When something went wrong: [Recovery](../13-when-something-went-wrong.md).
+- Every command, flag and gate: [Command reference](../16-command-reference.md).
+- What each file is and who may edit it: [Artifact reference](../14-what-each-step-produces.md).
+- What the agent does behind a request: [Skills catalog](../18-appendix-integrations.md).
+- Setup per surface: [Claude Code](../18-appendix-integrations.md), [Codex](../18-appendix-integrations.md), [Kilo Code](../18-appendix-integrations.md).

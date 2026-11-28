@@ -62,6 +62,6 @@ Un resultado `PASS` con advertencias opcionales de LanceDB es valido para operar
 
 ## Para Revisar Mas
 
-- [Modo de portabilidad y nota para IT](user_guide/16-portability.md)
-- [Instalacion](user_guide/06-installation-vscode.md) y [entornos seguros](user_guide/09-secure-environments.md)
-- [Modelo de amenazas](user_guide/19-threat-model.md), [guia de administracion](user_guide/20-admin-guide.md) y [SECURITY.md](SECURITY.md)
+- [Modo de portabilidad y nota para IT](user_guide/19-appendix-security-admin.md)
+- [Instalacion](user_guide/02-install.md) y [entornos seguros](user_guide/19-appendix-security-admin.md)
+- [Modelo de amenazas](user_guide/19-appendix-security-admin.md), [guia de administracion](user_guide/19-appendix-security-admin.md) y [SECURITY.md](SECURITY.md)

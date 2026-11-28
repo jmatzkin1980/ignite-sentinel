@@ -29,7 +29,7 @@ The source of truth for project facts remains each workspace plus the existing s
 3. Keep empty or unavailable data explicit in the model, but hide purely empty UI sections with a `visible_when` rule.
 4. If the section needs a new render type, add the smallest possible renderer in the HTML template and cover it with tests.
 5. Include synthetic fixture data that proves the section handles normal, empty, and missing-artifact cases.
-6. Document the interpretation in `user_guide/14-dashboard.md` when a BA/PM needs to act on the new section.
+6. Document the interpretation in `user_guide/06-deliver-and-follow.md` when a BA/PM needs to act on the new section.
 
 ## Guardrails
 

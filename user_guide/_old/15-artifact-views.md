@@ -1,6 +1,6 @@
 # Artifact views
 
-`/view` turns one Sentinel artifact into a local HTML page that is easier to read, search and review than the Markdown. This page is for BAs, product managers, stakeholders and agents who review artifacts in a browser: it lists the 11 views, what each shows, where the file lands, and how the shared page behaves. For the portfolio page across all projects see [Dashboard](14-dashboard.md); for the look and feel see [Themes](17-themes.md).
+`/view` turns one Sentinel artifact into a local HTML page that is easier to read, search and review than the Markdown. This page is for BAs, product managers, stakeholders and agents who review artifacts in a browser: it lists the 11 views, what each shows, where the file lands, and how the shared page behaves. For the portfolio page across all projects see [Dashboard](14-dashboard.md); for the look and feel see [Themes](../20-appendix-customization-team.md).
 
 ## Build a view
 
@@ -13,7 +13,7 @@ python -m sentinel /view ACME_PORTAL --artifact prd --open
 |---|---|
 | `--artifact NAME` | Required. One of the 11 names below. |
 | `--open` | Open the page in your default browser when it is built. |
-| `--theme NAME_OR_PATH` | A built-in theme name, a local theme name, or the path to a theme JSON. Without it: `theme:` in `sentinel.config.yaml`, then `neutral`. See [Themes](17-themes.md). |
+| `--theme NAME_OR_PATH` | A built-in theme name, a local theme name, or the path to a theme JSON. Without it: `theme:` in `sentinel.config.yaml`, then `neutral`. See [Themes](../20-appendix-customization-team.md). |
 | `--release rN` | Build the view for one release of a confirmed series (`rN`, or `rN.M` for a sub-release). |
 
 `/view` is read-only: it never changes a governed artifact. If the source artifact does not exist yet, it refuses with exit 4 (`Artifact not generated yet for /view: ...`) and the next step "Run /next PROJECT_ID to see which command comes first"; run the command that creates it first. The `diagrams` view needs the brief instead: without one it refuses with exit 4 and the next step "Run /brief PROJECT_ID first." (see [Diagrams](#diagrams)).
@@ -126,6 +126,6 @@ Every view and the [dashboard](14-dashboard.md) use the same shell: a skip link,
 
 ## Next
 
-- [Themes](17-themes.md): change colours, fonts and labels.
+- [Themes](../20-appendix-customization-team.md): change colours, fonts and labels.
 - [Dashboard](14-dashboard.md): the portfolio page across all workspaces.
 - [Workflows](03-workflows.md): sending a view to a client and bringing the answers back.

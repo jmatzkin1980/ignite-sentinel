@@ -29,7 +29,7 @@ Pick the first row that matches how you work.
 | Kilo Code (VS Code) | clone a repository | [Path D: Kilo Code clone](#path-d-kilo-code-clone) | Slash commands, 7 agents, skills, edit protection in `kilo.jsonc` | Python 3.10+, git or ZIP |
 | nothing but a terminal | clone, or install a wheel | [Path E: terminal only](#path-e-terminal-only-no-agent) | Every command through `python -m sentinel /command` | Python 3.10+ |
 | Claude Code, and git is blocked | download a file from GitHub Releases | [Path F: release archive](#path-f-release-archive-no-git) | The same plugin as Path A, installed over HTTPS | Python 3.10+, Claude Code 2.1.224+ |
-| a managed machine, and the install must be reviewable | read a list of approved files | [Path G: wheel](#path-g-wheel) or [the secure environments guide](09-secure-environments.md) | The `sentinel` command, without agent files | Python 3.10+, pip |
+| a managed machine, and the install must be reviewable | read a list of approved files | [Path G: wheel](#path-g-wheel) or [the secure environments guide](19-appendix-security-admin.md) | The `sentinel` command, without agent files | Python 3.10+, pip |
 
 > [!TIP]
 > Unsure? A Claude Code user who wants the least setup should take Path A. Someone who wants every command typed as `/command` in chat should take Path B, C or D, whichever agent they use.
@@ -62,7 +62,7 @@ python -m pip install --require-hashes -r constraints/memory.txt
 python -m pip install --no-deps -e .
 ```
 
-Swap `memory.txt` for `memory-semantic.txt`, `embeddings.txt` or `mcp.txt` as needed. Both commands download from PyPI. For a machine without internet, follow the offline steps in the [secure environments guide](09-secure-environments.md#offline-extras).
+Swap `memory.txt` for `memory-semantic.txt`, `embeddings.txt` or `mcp.txt` as needed. Both commands download from PyPI. For a machine without internet, follow the offline steps in the [secure environments guide](19-appendix-security-admin.md#offline-extras).
 
 ## Path A: Claude Code plugin from the marketplace
 
@@ -78,7 +78,7 @@ Swap `memory.txt` for `memory-semantic.txt`, `embeddings.txt` or `mcp.txt` as ne
    - **A shell:** `claude plugin marketplace add jmatzkin1980/ignite-sentinel#stable`, then `claude plugin install ignite-sentinel@ignite-sentinel`.
 
    Without `#stable` you get `main`: everything merged, released or not.
-3. Open the folder where your project data should live (a good habit is one folder per client, one workspace per project: see [organizing folders](00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project)) and ask Claude to start a project:
+3. Open the folder where your project data should live (a good habit is one folder per client, one workspace per project: see [organizing folders](_old/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project)) and ask Claude to start a project:
 
    ```text
    sentinel /init ACME_PORTAL
@@ -89,7 +89,7 @@ Swap `memory.txt` for `memory-semantic.txt`, `embeddings.txt` or `mcp.txt` as ne
 
 **Check:** `claude plugin list` shows `ignite-sentinel` enabled, and `workspaces/ACME_PORTAL/` appears in your project folder. To check the runtime, type `sentinel /doctor` (a bare `/doctor` is Claude Code's own diagnostic, not Sentinel's): in a plain project folder it runs in runtime mode (`"mode": "runtime"`), checking the interpreter, the folder and the optional extras, and skips the clone's files.
 
-To get a newer release later, see [Updating the plugin](18-claude-plugin.md#updating-the-plugin). Channels, pinning and the optional MCP plugin are in the [Claude Code plugin guide](18-claude-plugin.md).
+To get a newer release later, see [Updating the plugin](18-appendix-integrations.md#updating-the-plugin). Channels, pinning and the optional MCP plugin are in the [Claude Code plugin guide](18-appendix-integrations.md).
 
 ## Path B: Claude Code clone
 
@@ -117,7 +117,7 @@ To get a newer release later, see [Updating the plugin](18-claude-plugin.md#upda
    If Claude Code answers `/init` with its own built-in command, send `/sentinel /init ACME_PORTAL` instead.
 5. Run `/next ACME_PORTAL`.
 
-**Check:** `/doctor` ends with verdict `PASS`. See [what a `/doctor` result means](#reading-a-doctor-result). Using Sentinel from Claude Code is covered in the [Claude Code guide](13-claude-adapter.md).
+**Check:** `/doctor` ends with verdict `PASS`. See [what a `/doctor` result means](#reading-a-doctor-result). Using Sentinel from Claude Code is covered in the [Claude Code guide](18-appendix-integrations.md).
 
 ## Path C: Codex clone
 
@@ -135,7 +135,7 @@ To get a newer release later, see [Updating the plugin](18-claude-plugin.md#upda
    ```
 5. Run `sentinel /next ACME_PORTAL`.
 
-**Check:** `/doctor` ends with `PASS`. The `sentinel` prefix keeps Codex from taking `/init` for one of its own commands. More in the [Codex guide](08-codex-adapter.md).
+**Check:** `/doctor` ends with `PASS`. The `sentinel` prefix keeps Codex from taking `/init` for one of its own commands. More in the [Codex guide](18-appendix-integrations.md).
 
 ## Path D: Kilo Code clone
 
@@ -150,7 +150,7 @@ To get a newer release later, see [Updating the plugin](18-claude-plugin.md#upda
 3. In Kilo Code chat: `/doctor`.
 4. Then `/init ACME_PORTAL` and `/next ACME_PORTAL`.
 
-**Check:** `/doctor` ends with `PASS`, and Kilo shows no "Configuration is invalid at kilo.jsonc" warning when VS Code opens. More in the [Kilo Code guide](07-kilo-code-adapter.md).
+**Check:** `/doctor` ends with `PASS`, and Kilo shows no "Configuration is invalid at kilo.jsonc" warning when VS Code opens. More in the [Kilo Code guide](18-appendix-integrations.md).
 
 ## Path E: terminal only, no agent
 
@@ -183,7 +183,7 @@ On macOS and Linux: `sh installers/sentinel.sh /doctor`.
 
 ## Path F: release archive (no git)
 
-Each GitHub release carries the plugin as a `.zip` and a `SHA256SUMS` file, installed over HTTPS with no git. It is usually set up by whoever manages your Claude Code, because it goes in a plugin catalog entry. The steps, the checksum and the verification are in the [Claude Code plugin guide](18-claude-plugin.md#without-git-the-release-archive); an administrator can also enforce it with [managed settings](20-admin-guide.md). Afterwards, continue from Path A, step 3.
+Each GitHub release carries the plugin as a `.zip` and a `SHA256SUMS` file, installed over HTTPS with no git. It is usually set up by whoever manages your Claude Code, because it goes in a plugin catalog entry. The steps, the checksum and the verification are in the [Claude Code plugin guide](18-appendix-integrations.md#without-git-the-release-archive); an administrator can also enforce it with [managed settings](19-appendix-security-admin.md). Afterwards, continue from Path A, step 3.
 
 ## Path G: wheel
 
@@ -201,7 +201,7 @@ Verify the download with `gh attestation verify <file> --repo jmatzkin1980/ignit
 
 ### The single-file `.pyz`
 
-A clone can build a one-file copy with `python -m sentinel.build` (output `dist/sentinel.pyz`, ignored by git, not part of releases). It carries the runtime without the vendored diagram library, so `/view` shows diagrams as code. It runs every command, for example `python sentinel.pyz /init ACME_PORTAL`. `python sentinel.pyz /doctor` runs in runtime mode; to check a clone, use `python sentinel.pyz /doctor --root PATH_TO_THE_CLONE`. The [portability guide](16-portability.md) explains when to use it.
+A clone can build a one-file copy with `python -m sentinel.build` (output `dist/sentinel.pyz`, ignored by git, not part of releases). It carries the runtime without the vendored diagram library, so `/view` shows diagrams as code. It runs every command, for example `python sentinel.pyz /init ACME_PORTAL`. `python sentinel.pyz /doctor` runs in runtime mode; to check a clone, use `python sentinel.pyz /doctor --root PATH_TO_THE_CLONE`. The [portability guide](19-appendix-security-admin.md) explains when to use it.
 
 ## Reading a `/doctor` result
 
@@ -234,11 +234,11 @@ Set `SENTINEL_PYTHON` to the full path of an approved interpreter to pin one. Th
 | `No module named lancedb` | Not an error. Install `.[memory]` if you want vector retrieval, then run `/reindex PROJECT_ID`. |
 | Kilo asks permission for every command | The invocation differs from the pre-approved `python -m sentinel *`, for example `py -m sentinel`. Approve once or use the documented form. |
 | Claude Code's clone hook does nothing | The hook starts Python through `.claude/hooks/python.sh`, which tries `SENTINEL_PYTHON`, then `python3`/`python`/`py -3` on `PATH` (skipping the Microsoft Store alias), then the usual Windows install folders. If none is found, set `SENTINEL_PYTHON` to the full path of `python.exe`. |
-| A command exits with 6 | Another command holds the workspace. See the [admin guide](20-admin-guide.md#the-workspace-lock). |
+| A command exits with 6 | Another command holds the workspace. See the [admin guide](19-appendix-security-admin.md#the-workspace-lock). |
 
 ## Next
 
-- [Start here: concepts and your first run](00-user-guide.md)
-- Your surface: [Claude Code](13-claude-adapter.md), [Codex](08-codex-adapter.md), [Kilo Code](07-kilo-code-adapter.md)
-- [Secure, offline and VDI use](09-secure-environments.md) and [portability modes](16-portability.md)
-- [Command reference](01-command-reference.md)
+- [Start here: concepts and your first run](_old/00-user-guide.md)
+- Your surface: [Claude Code](18-appendix-integrations.md), [Codex](18-appendix-integrations.md), [Kilo Code](18-appendix-integrations.md)
+- [Secure, offline and VDI use](19-appendix-security-admin.md) and [portability modes](19-appendix-security-admin.md)
+- [Command reference](16-command-reference.md)

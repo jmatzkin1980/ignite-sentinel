@@ -17,6 +17,7 @@ from sentinel.cli import main
 from sentinel.commands import EXEMPT, REGISTRY
 from sentinel.mcp import describe_tools
 
+from tests.guide_paths import PAGES
 from tests.helpers import run_cli, run_ok
 
 GOOD = {"config.json": b'{"fixture": true}', "model.safetensors": b"\x00\x01weights\xff"}
@@ -146,7 +147,7 @@ class GuideExceptionTests(unittest.TestCase):
     CANON = ("Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it "
              "(you, or your agent at your request in chat) and which checks every file's sha256 before using it.")
     OLD = ("which you run yourself", "the person runs it, not an agent", "yourself, once")
-    GUIDE = Path(__file__).resolve().parent.parent / "user_guide"
+    GUIDE = PAGES["install"].parent
 
     def test_guide_states_the_one_exception(self) -> None:
         for page in sorted(self.GUIDE.glob("*.md")):
@@ -155,10 +156,9 @@ class GuideExceptionTests(unittest.TestCase):
             self.assertNotIn("never downloads one", text, page.name)
             for old in self.OLD:
                 self.assertNotIn(old, text, page.name)
-        for name in ("05-traceability-and-memory.md", "06-installation-vscode.md",
-                     "09-secure-environments.md", "16-portability.md"):
-            self.assertIn(self.CANON, (self.GUIDE / name).read_text(encoding="utf-8"), name)
-        admin = (self.GUIDE / "20-admin-guide.md").read_text(encoding="utf-8")
+        for key in ("memory", "install", "security"):
+            self.assertIn(self.CANON, PAGES[key].read_text(encoding="utf-8"), key)
+        admin = PAGES["security"].read_text(encoding="utf-8")
         manifest = semantic_setup.load_manifest()
         for host in list(manifest["allowed_hosts"]) + list(manifest.get("allowed_host_suffixes", [])):
             self.assertIn(host, admin)
@@ -174,7 +174,7 @@ class GuideExceptionTests(unittest.TestCase):
             text = (repo / relative).read_text(encoding="utf-8")
             self.assertNotIn("yourself", text.split("/setup --semantic-memory", 1)[-1][:200], relative)
             self.assertRegex(text, r"(?i)only when the user asks|only at the user|only when asked", relative)
-        command = (self.GUIDE / "01-command-reference.md").read_text(encoding="utf-8")
+        command = PAGES["commands"].read_text(encoding="utf-8")
         self.assertIn("never automatic", command)
 
 

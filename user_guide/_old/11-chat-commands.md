@@ -1,6 +1,6 @@
 # Driving Sentinel from chat
 
-This page explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code, from a terminal, or through MCP, and which command answers which everyday request. Read it once you have [installed Sentinel](06-installation-vscode.md); business analysts and product managers can work almost entirely from the intent map below.
+This page explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code, from a terminal, or through MCP, and which command answers which everyday request. Read it once you have [installed Sentinel](../02-install.md); business analysts and product managers can work almost entirely from the intent map below.
 
 ## How chat maps to the CLI
 
@@ -11,20 +11,20 @@ You can type the command, or describe the situation in plain words and let the a
 When something is waiting on you, the agent closes with one question and a few options, the recommended one first: for example "run `/brief` with the proposed settings", "export the gaps as an interview" or "stop here". In Claude Code they can show as choices to click; elsewhere as a numbered list. You can pick one or answer in your own words. Picking an option never closes a gap or confirms anything for you.
 
 <!-- Diagram source: user_guide/images/chat-command-flow.mmd (re-render with tools/render_doc_diagrams.py) -->
-![You type a command or ask in plain words; the agent runs python -m sentinel, which writes to the workspace and returns a result, and the agent tells you what was written and the next step.](images/chat-command-flow.svg)
+![You type a command or ask in plain words; the agent runs python -m sentinel, which writes to the workspace and returns a result, and the agent tells you what was written and the next step.](../images/chat-command-flow.svg)
 
 ## Surface matrix
 
 | Surface | How you type a command | What makes it work | If the command is swallowed | Guide |
 |---|---|---|---|---|
-| Claude Code, clone | `/init ACME_PORTAL` | `.claude/commands/` (one file per command, plus `/sentinel`), `.claude/skills/`, `CLAUDE.md`, a hook | `/sentinel /init ACME_PORTAL`, `/sentinel /doctor` | [Claude Code](13-claude-adapter.md) |
-| Claude Code, plugin | `sentinel /init ACME_PORTAL`, or plain words | The 27 skills, invoked as `/ignite-sentinel:<skill>`, and the hook. No per-command slash commands | `/ignite-sentinel:sentinel-command-router /init ACME_PORTAL` | [Plugin](18-claude-plugin.md) |
-| Codex (Desktop, VS Code, CLI), clone | `sentinel /init ACME_PORTAL` | `AGENTS.md`, `.agents/skills/` with the `sentinel-command-router` skill | Always use the `sentinel ` prefix | [Codex](08-codex-adapter.md) |
-| Kilo Code, clone | `/init ACME_PORTAL` | `.kilo/commands/` (one file per command, plus `/sentinel`), 7 agents, `.agents/skills/`, `kilo.jsonc` | `/sentinel /init ACME_PORTAL` | [Kilo Code](07-kilo-code-adapter.md) |
-| Terminal | `python -m sentinel /init ACME_PORTAL` | The Python package | `.\installers\sentinel.ps1 /init ACME_PORTAL` or `sh installers/sentinel.sh /init ACME_PORTAL` when `python` is missing | [Install](06-installation-vscode.md#path-e-terminal-only-no-agent) |
+| Claude Code, clone | `/init ACME_PORTAL` | `.claude/commands/` (one file per command, plus `/sentinel`), `.claude/skills/`, `CLAUDE.md`, a hook | `/sentinel /init ACME_PORTAL`, `/sentinel /doctor` | [Claude Code](../18-appendix-integrations.md) |
+| Claude Code, plugin | `sentinel /init ACME_PORTAL`, or plain words | The 27 skills, invoked as `/ignite-sentinel:<skill>`, and the hook. No per-command slash commands | `/ignite-sentinel:sentinel-command-router /init ACME_PORTAL` | [Plugin](../18-appendix-integrations.md) |
+| Codex (Desktop, VS Code, CLI), clone | `sentinel /init ACME_PORTAL` | `AGENTS.md`, `.agents/skills/` with the `sentinel-command-router` skill | Always use the `sentinel ` prefix | [Codex](../18-appendix-integrations.md) |
+| Kilo Code, clone | `/init ACME_PORTAL` | `.kilo/commands/` (one file per command, plus `/sentinel`), 7 agents, `.agents/skills/`, `kilo.jsonc` | `/sentinel /init ACME_PORTAL` | [Kilo Code](../18-appendix-integrations.md) |
+| Terminal | `python -m sentinel /init ACME_PORTAL` | The Python package | `.\installers\sentinel.ps1 /init ACME_PORTAL` or `sh installers/sentinel.sh /init ACME_PORTAL` when `python` is missing | [Install](../02-install.md#path-e-terminal-only-no-agent) |
 | MCP client | Call the tool `sentinel_init` with `project_id` | `python -m sentinel.mcp` (clone, needs `.[mcp]`) or the `ignite-sentinel-mcp` plugin | Not applicable | [MCP](#mcp) below |
 
-All surfaces run the same 39 commands. The full list with flags is in the [command reference](01-command-reference.md).
+All surfaces run the same 39 commands. The full list with flags is in the [command reference](../16-command-reference.md).
 
 ## Claude Code
 
@@ -69,8 +69,8 @@ Run it from the folder that holds `workspaces/`. With the wheel installed, `sent
 
 Sentinel can run as a local MCP server over stdio, so any MCP client can call it. Nothing goes over the network; the same gates and logs apply.
 
-- **Clone:** `python -m pip install -e .[mcp]` (the hashed-lock install in [Install](06-installation-vscode.md) is the reproducible form), then register `python -m sentinel.mcp` with the repository as working directory.
-- **Claude Code plugin:** install `ignite-sentinel-mcp@ignite-sentinel` (off by default; needs `pip install "mcp>=1.2,<3"` and `python` on `PATH`). See the [plugin guide](18-claude-plugin.md).
+- **Clone:** `python -m pip install -e .[mcp]` (the hashed-lock install in [Install](../02-install.md) is the reproducible form), then register `python -m sentinel.mcp` with the repository as working directory.
+- **Claude Code plugin:** install `ignite-sentinel-mcp@ignite-sentinel` (off by default; needs `pip install "mcp>=1.2,<3"` and `python` on `PATH`). See the [plugin guide](../18-appendix-integrations.md).
 
 Example client configuration for a clone:
 
@@ -120,13 +120,13 @@ Use this when you know what you want but not the command. Commands are in chat f
 | You say | Run | Notes |
 |---|---|---|
 | "Is Sentinel working on this machine?" | `/doctor` | Full check in a clone, runtime check elsewhere (plugin, wheel, `.pyz`). `WARN` on LanceDB is healthy. With the Claude Code plugin, type `sentinel /doctor`: a bare `/doctor` is Claude Code's own diagnostic. In a Claude Code clone, if `/doctor` runs Claude Code's diagnostic, send `/sentinel /doctor`. |
-| "I have these documents, where do I start?" | `sentinel-intake-triage` skill (entry check), then the first step it names | The skill classifies what you hold (request, baseline, earlier plan, design, domains, people's answers) and proposes a starting point from the [flow matrix](22-flow-step-matrix.md); nothing runs until you confirm. |
+| "I have these documents, where do I start?" | `sentinel-intake-triage` skill (entry check), then the first step it names | The skill classifies what you hold (request, baseline, earlier plan, design, domains, people's answers) and proposes a starting point from the [flow matrix](../15-flow-step-matrix.md); nothing runs until you confirm. |
 | "I got a pile of requests, how many projects is this?" | `sentinel-intake-triage` skill, then `/init` | Groups requests by theme before any project exists. |
 | "I have a new client requirement in this file" | `/init` → `/ingest --source FILE` → `/brief --profile ... --genesis ...` → `/next` | `gaps.md` is ready after `/ingest`. Confirm the brief settings right after the first `/ingest`; `/next` asks for it and suggests values. In a Claude Code clone, if `/init` starts Claude Code's own setup, send `/sentinel /init`. |
 | "Keep the older v1 brief on this new project" | `/init --brief-version 1` | New projects get the brief v2. Switch an existing project with `/brief --brief-version N`; `/init` on an existing workspace does not change it. |
 | "The client sent a new version of the main requirement" | `/ingest --source FILE --replace` | Replaces the primary requirement on purpose: gaps are rebuilt, answered ones open again, and the result lists the saved answer files to re-apply with `/resolve-gaps`. Without `--replace` a second `/ingest` is refused; to add a file instead, use `/sync --source FILE`. |
 | "Set up the brief for a new screen-based system" | `/brief` → `/brief --profile UI --genesis greenfield` | Required once on a new project, right after the first `/ingest`. If skipped, see [what happens](00-user-guide.md#if-you-skip-the-brief-settings). |
-| "I want better memory search" / "turn on semantic memory" | `/setup --semantic-memory` | Your agent runs it at your request, never on its own; it is the one download Sentinel makes, one pinned model with every file's sha256 checked. Offline: `--offline-from FOLDER`; check: `--status`. Needs the `memory-semantic` extra first (it names the pip command). See [`/setup`](01-command-reference.md#setup). |
+| "I want better memory search" / "turn on semantic memory" | `/setup --semantic-memory` | Your agent runs it at your request, never on its own; it is the one download Sentinel makes, one pinned model with every file's sha256 checked. Offline: `--offline-from FOLDER`; check: `--status`. Needs the `memory-semantic` extra first (it names the pip command). See [`/setup`](../16-command-reference.md#setup). |
 | "What is still missing?" | `/status` or `/gaps` | `/status` gives the verdict and counts; `/status --full` adds the detailed dump (maturity metrics, readiness, assumptions, story gates). |
 | "Which questions should I ask first?" | `/gaps --top 5` | Writes `gap_round.md`, a planning aid for you. |
 | "Give me an interview script for the client" | `/export --artifact gaps --format interview` | Plain questions for the client, grouped by owner (by topic until stakeholders are registered). It holds every gap that is not closed, not only the round of `/gaps --top`; trim it if you want to ask fewer. Send this, not `gaps.md`. |
@@ -228,7 +228,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Is it ready to hand off?" | `/trace` → `/health` → `/validate` → `/status` | Hand off on `CLEAN`, `VALID`, `READY`. |
 | "We accept this validation finding on purpose" | `/validate --override decisions.json` | Records cited decisions; the verdict stays. `/backlog-status` and `/quality` take `--override` the same way. |
 | "What changed since the backlog was generated?" | `/health` | Names the changed domains. |
-| "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result (all options in the [command reference](01-command-reference.md#retrieve)). |
+| "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result (all options in the [command reference](../16-command-reference.md#retrieve)). |
 | "Refresh memory after context changed" | `/reindex` | `--full` for a total rebuild. |
 | "Give developers sample data" | `sentinel-handoff-datasets` skill | Synthetic, git-ignored, never evidence. |
 
@@ -243,5 +243,5 @@ Use this when you know what you want but not the command. Commands are in chat f
 ## Next
 
 - [Workflows by situation](03-workflows.md)
-- [Command reference](01-command-reference.md)
-- [Skills catalog](04-codex-skills-guide.md)
+- [Command reference](../16-command-reference.md)
+- [Skills catalog](../18-appendix-integrations.md)

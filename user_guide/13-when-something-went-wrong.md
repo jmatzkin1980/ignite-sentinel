@@ -80,13 +80,13 @@ Generated files (the gaps, the requirements, the brief, specs, backlog) change o
 `/health` warns about a hand edit of any checksummed file, and about every kept copy whose text is no longer in the file. Then pick one:
 
 - **Revert it**: undo the edit (from git, or your editor's history) and run `/health` again.
-- **Carry it through the owning command**: if the edit held real new information, take it from the file or from its copy under `.sentinel/hand_edits/`, put it where it belongs and let the command rewrite the file. A client answer goes through `/resolve-gaps`; new evidence through `/sync --source`; a PRD addition through `/compose`; a backlog change through `/refine-backlog`. The [artifact reference](02-artifact-reference.md) says which command writes each file. Then delete the copy.
+- **Carry it through the owning command**: if the edit held real new information, take it from the file or from its copy under `.sentinel/hand_edits/`, put it where it belongs and let the command rewrite the file. A client answer goes through `/resolve-gaps`; new evidence through `/sync --source`; a PRD addition through `/compose`; a backlog change through `/refine-backlog`. The [artifact reference](14-what-each-step-produces.md) says which command writes each file. Then delete the copy.
 
 **Check:** `/health` no longer reports the hand edit or a kept copy.
 
 ## A file was deleted or is corrupted
 
-Regenerate it with the command that owns it. The [artifact reference](02-artifact-reference.md) has a "Written by" column for every file. For example, a missing `02_requirements/project-brief.md` makes `/validate` fail with a finding like "`<node>` points to missing artifact: `<path>`" (`/health` reports it as "points to a path that does not exist"); `/brief ACME_PORTAL` writes it again.
+Regenerate it with the command that owns it. The [artifact reference](14-what-each-step-produces.md) has a "Written by" column for every file. For example, a missing `02_requirements/project-brief.md` makes `/validate` fail with a finding like "`<node>` points to missing artifact: `<path>`" (`/health` reports it as "points to a path that does not exist"); `/brief ACME_PORTAL` writes it again.
 
 Two kinds of file cannot be regenerated, because they are the input, not the output:
 
@@ -107,7 +107,7 @@ A refusal is not a failure of the tool: the command checked something and stoppe
 - **5**: `/validate` or `/doctor` gave an unfavourable verdict; the findings are printed.
 - **6**: another command is using the workspace; wait and run again.
 
-The full table is in [exit codes](01-command-reference.md#exit-codes), the conditions per command in the [gate matrix](01-command-reference.md#gate-matrix), and a decision chart in [A gate refused](03-workflows.md#a-gate-refused). When in doubt, `/next ACME_PORTAL` prints the next step alone.
+The full table is in [exit codes](16-command-reference.md#exit-codes), the conditions per command in the [gate matrix](16-command-reference.md#gate-matrix), and a decision chart in [A gate refused](_old/03-workflows.md#a-gate-refused). When in doubt, `/next ACME_PORTAL` prints the next step alone.
 
 ### `/backlog` refuses with health `DIRTY` after a change
 
@@ -138,6 +138,6 @@ A later `/sync` without those words does not clear it.
 
 ## Next
 
-- [Workflows: what to do in each situation](03-workflows.md)
-- [Artifact reference](02-artifact-reference.md)
-- [Command reference](01-command-reference.md)
+- [Workflows: what to do in each situation](_old/03-workflows.md)
+- [Artifact reference](14-what-each-step-produces.md)
+- [Command reference](16-command-reference.md)

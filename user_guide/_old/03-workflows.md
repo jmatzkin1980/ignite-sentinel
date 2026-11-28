@@ -132,7 +132,7 @@ This page tells you what to do in each situation you meet on a real project, fro
 **If something goes wrong.**
 
 - The assistant says it cannot find the file: the path is read from the folder you work in. Check the name and where the file is.
-- The assistant refuses to load a second request as the first one: that would replace the original and reopen every answered question. Tell it the file is an additional source instead. If you really want to replace the first request, say so explicitly (see [When something went wrong](21-recovery.md#a-wrong-file-was-ingested)).
+- The assistant refuses to load a second request as the first one: that would replace the original and reopen every answered question. Tell it the file is an additional source instead. If you really want to replace the first request, say so explicitly (see [When something went wrong](../13-when-something-went-wrong.md#a-wrong-file-was-ingested)).
 - The assistant stops on the kind of system and lists the valid options: pick one of them. You can combine several, for example a user interface and a regulatory one.
 - If you skip step 2, the assistant keeps asking for it, and refuses to write the specs or the backlog.
 
@@ -411,7 +411,7 @@ If you received many unrelated requests at once and are not sure how many projec
 - "owner is required and must be human-owned."
 - "risk must be low, med, or high."
 - `/status` warns "Test before advancing (high risk, high uncertainty): ASM-001."
-- The JSON holds an `assumptions` array; each item has `id` (`ASM-...`), `lens`, `statement`, `owner`, `risk`, `uncertainty`, `justification` (the verbatim quote), optional `closes_gap` and `risk_category`. `/maturity` may report `READY_WITH_GOVERNED_ASSUMPTIONS` in `development_readiness.json` once no cell is open. Full options: [`assume`](01-command-reference.md#assume).
+- The JSON holds an `assumptions` array; each item has `id` (`ASM-...`), `lens`, `statement`, `owner`, `risk`, `uncertainty`, `justification` (the verbatim quote), optional `closes_gap` and `risk_category`. `/maturity` may report `READY_WITH_GOVERNED_ASSUMPTIONS` in `development_readiness.json` once no cell is open. Full options: [`assume`](../16-command-reference.md#assume).
 </details>
 
 <a id="deepen-discovery-with-the-agent"></a>
@@ -755,7 +755,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 
 - `--precedence` takes one of `business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`; it needs `--between` and takes no other option.
 - Authorities: `minutes`, `decision_record`, `tech_lead`, `built`, `prototype`, `prototype_signoff`, `api_contract`, `norm`, `external_review`, `legacy_artifact`, `reconstruction`, `spec`, `example`, `own_artifact`, `client_document`, `interaction`, `unclassified`.
-- While a contradiction is open, a resolved precedence gives an interim value marked `⏳` in the brief; an unresolved one gives none. A source that declares itself a draft only adds proposals, never facts. A source that cites a document never delivered opens a `GAP-CND-...` question. Rules: `sentinel/templates/source_routing.json`; options: [`sources`](01-command-reference.md#sources).
+- While a contradiction is open, a resolved precedence gives an interim value marked `⏳` in the brief; an unresolved one gives none. A source that declares itself a draft only adds proposals, never facts. A source that cites a document never delivered opens a `GAP-CND-...` question. Rules: `sentinel/templates/source_routing.json`; options: [`sources`](../16-command-reference.md#sources).
 </details>
 
 <a id="a-source-was-wrong-or-is-outdated"></a>
@@ -787,7 +787,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 
    **You'll see:** The source shown as retired with your reason, and the list of what was removed from Sentinel's search memory.
 
-   **What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles. Every document gets a pending review item ("Content that relied on F-06") to check. Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](21-recovery.md#a-wrong-answer-was-applied).
+   **What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles. Every document gets a pending review item ("Content that relied on F-06") to check. Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](../13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
    <details><summary>In a terminal</summary>
 
@@ -820,7 +820,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 **If something goes wrong.**
 
 - The assistant needs a reason to retire a source, and only one change of validity at a time (replace, retire, expire or restore).
-- For a wrong first request, replace it instead: see [When something went wrong](21-recovery.md#a-wrong-file-was-ingested).
+- For a wrong first request, replace it instead: see [When something went wrong](../13-when-something-went-wrong.md#a-wrong-file-was-ingested).
 
 <details><summary>In a terminal</summary>
 
@@ -1041,7 +1041,7 @@ The refusal and `/next` use the same list, built from the `/health` findings: `/
 **What it means:** Refusals are information, not failures. They group into these kinds:
 
 <!-- Diagram source: user_guide/images/gate-refused.mmd (re-render with tools/render_doc_diagrams.py) -->
-![What to do for each exit code, from 1 (an unexpected error to report) to 6 (another command holds the workspace, wait and retry).](images/gate-refused.svg)
+![What to do for each exit code, from 1 (an unexpected error to report) to 6 (another command holds the workspace, wait and retry).](../images/gate-refused.svg)
 
 | What happened | What to do |
 |---|---|
@@ -1054,7 +1054,7 @@ The refusal and `/next` use the same list, built from the `/health` findings: `/
 
 **How you know it worked.** The step you retried runs, and the next step moves on.
 
-**If something goes wrong.** If the same refusal comes back after you did the step, ask for the full status and read the question counts: a question you thought closed may only be answered, not confirmed. More cases in plain words: [When something went wrong](21-recovery.md#a-command-refused).
+**If something goes wrong.** If the same refusal comes back after you did the step, ask for the full status and read the question counts: a question you thought closed may only be answered, not confirmed. More cases in plain words: [When something went wrong](../13-when-something-went-wrong.md#a-command-refused).
 
 <details><summary>In a terminal</summary>
 
@@ -1062,11 +1062,11 @@ Read the `sentinel error:` line, then the `next step:` line. `/next ACME_PORTAL`
 
 | Code | What it means | Common causes | What to do |
 |---|---|---|---|
-| 2 | The command line is wrong. | A required option is missing (`--source` on most commands, `--artifact`, `--story`, `--set`); a value outside the list; two `/split` or `/prototype` modes at once. | Fix the command; see the [command reference](01-command-reference.md). |
-| 3 | The input is wrong. Nothing was written. | A `--source` file that does not exist, or a folder; a file that is not UTF-8 or not a supported format; an invalid project id; an unknown profile or genesis; an agent file with a quote that is not word for word; options that go together used alone (`/gaps --disposition` without `--id`, `/stakeholders` fields without `--add`, `/split --propose` or `/prototype --trace`/`--manual` without `--source`); a disposition on a checklist question; an illegal story move; a damaged `state.json`. | Fix what the message names and run again. A path is read from the folder you run Sentinel from. For `state.json`, see [When something went wrong](21-recovery.md#a-file-was-deleted-or-is-corrupted). |
+| 2 | The command line is wrong. | A required option is missing (`--source` on most commands, `--artifact`, `--story`, `--set`); a value outside the list; two `/split` or `/prototype` modes at once. | Fix the command; see the [command reference](../16-command-reference.md). |
+| 3 | The input is wrong. Nothing was written. | A `--source` file that does not exist, or a folder; a file that is not UTF-8 or not a supported format; an invalid project id; an unknown profile or genesis; an agent file with a quote that is not word for word; options that go together used alone (`/gaps --disposition` without `--id`, `/stakeholders` fields without `--add`, `/split --propose` or `/prototype --trace`/`--manual` without `--source`); a disposition on a checklist question; an illegal story move; a damaged `state.json`. | Fix what the message names and run again. A path is read from the folder you run Sentinel from. For `state.json`, see [When something went wrong](../13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted). |
 | 4 | A step is missing first. | No workspace yet; anything before `/ingest`; `/compose` or `/self-review` before `/specs`; `/refine-backlog` or `/implementation-feedback` before `/backlog`; `/self-review --sufficiency`/`--crosses`, `/split` or `/prototype --trace` without a brief; `/view` of a document not generated yet; maturity `BLOCKED` (often the brief settings: see [A new request arrives](#a-new-request-arrives)); health `DIRTY` for `/backlog`, `/quality` or `/refine-backlog`; `/quality` with no stories; `/export --final` with pending marks; a strict gate in `sentinel.config.yaml`. | Do the step the message or `/next` names. |
 | 5 | A check gave an unfavourable verdict. | `/validate` is not `VALID`; `/doctor` is not `PASS`. | Read the findings. To go ahead on purpose: `/validate ACME_PORTAL --override decisions.json`. |
-| 6 | Another command is working on the same project. | A second chat or terminal runs a command on the same workspace. | Wait and run again (10 seconds); see [the workspace lock](20-admin-guide.md#the-workspace-lock). |
+| 6 | Another command is working on the same project. | A second chat or terminal runs a command on the same workspace. | Wait and run again (10 seconds); see [the workspace lock](../19-appendix-security-admin.md#the-workspace-lock). |
 | 1 | An unexpected error. | A genuine bug. | Keep the text and report it. |
 
 If the same refusal returns: `/status ACME_PORTAL --full` and read the gap counts.
@@ -1428,7 +1428,7 @@ If the same refusal returns: `/status ACME_PORTAL --full` and read the gap count
    /cross ACME_PORTAL --change CHG-001 --accept-new NEW-1A2B3C --type pantalla --name "Historial de aprobaciones"
    ```
 
-   The claims file and its tags are in the [`/cross`](01-command-reference.md#cross) entry.
+   The claims file and its tags are in the [`/cross`](../16-command-reference.md#cross) entry.
    </details>
 
    **Already decided.** If a question the cross-read opens is one you already decided in this change (a contradiction that an earlier divergence answered, say), Sentinel does not ask it twice: it is born `PRE_DECIDED`, with your earlier answer loaded and its source named, and it does not block. To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-1A2B"; to change it, answer it again; to refuse the earlier answer, answer it as pending. A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed.
@@ -1768,7 +1768,7 @@ In an answer file, an assumption is `Estado de decisión: supuesto` with `Valida
 - `/resolve-gaps` reports `GAP-FEEDBACK-...` as unknown.
 - "Cannot process implementation feedback before /backlog creates 04_backlog/EPIC-001."
 - "No implementation feedback findings were accepted": see `07_changes/05_implementation_feedback/feedback_report.md`.
-- Finding types: `new-dependency`, `gap`, `ac-challenge`, `surface-not-covered`. Each needs `type`, `story`, `summary` and `evidence`; optional `acceptance_criteria`, `status` (`open` or `resolved`), `blocks_dod` (default true) and `mark_stale` with `source_units`. Full options: [`implementation-feedback`](01-command-reference.md#implementation-feedback).
+- Finding types: `new-dependency`, `gap`, `ac-challenge`, `surface-not-covered`. Each needs `type`, `story`, `summary` and `evidence`; optional `acceptance_criteria`, `status` (`open` or `resolved`), `blocks_dod` (default true) and `mark_stale` with `source_units`. Full options: [`implementation-feedback`](../16-command-reference.md#implementation-feedback).
 </details>
 
 <a id="checking-quality-before-handing-off"></a>
@@ -2039,7 +2039,7 @@ Loaded files are stored with secrets masked, but client names, figures and decis
 
 **If something goes wrong.**
 
-- Commands refuse on the new machine with a message about the project state: it did not come along. See [When something went wrong](21-recovery.md#a-file-was-deleted-or-is-corrupted).
+- Commands refuse on the new machine with a message about the project state: it did not come along. See [When something went wrong](../13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted).
 - The health check warns about hand edits: see [You edited a file by hand](#you-edited-a-file-by-hand).
 - Another chat is working on the same project: commands wait 10 seconds, then refuse. Wait for it to finish.
 
@@ -2101,7 +2101,7 @@ The project state is `state.json`. `/retrieve ACME_PORTAL --timeline` lists rece
 - In Claude Code, an agent that tries to edit a governed file is stopped by a hook that names the owning command. That is expected.
 - The kept copies exist only on the machine that ran the command.
 
-More detail: [When something went wrong](21-recovery.md#someone-edited-a-generated-file-by-hand).
+More detail: [When something went wrong](../13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand).
 
 <details><summary>In a terminal</summary>
 
@@ -2114,7 +2114,7 @@ More detail: [When something went wrong](21-recovery.md#someone-edited-a-generat
 
 **When this happens.** A wrong file went in, a wrong answer was applied, or a file is missing or damaged.
 
-**What to do.** [When something went wrong](21-recovery.md) covers each case. The three most common:
+**What to do.** [When something went wrong](../13-when-something-went-wrong.md) covers each case. The three most common:
 
 - **You loaded the wrong file.**
 
@@ -2122,7 +2122,7 @@ More detail: [When something went wrong](21-recovery.md#someone-edited-a-generat
 
   **You'll see:** The new request replaces the first one; answered questions open again, and the result lists the saved answer files so you can apply them again.
 
-  **What it means:** If the wrong file came later, retire it instead (see [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated)). [Details](21-recovery.md#a-wrong-file-was-ingested).
+  **What it means:** If the wrong file came later, retire it instead (see [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated)). [Details](../13-when-something-went-wrong.md#a-wrong-file-was-ingested).
 
   <details><summary>In a terminal</summary>
 
@@ -2137,14 +2137,14 @@ More detail: [When something went wrong](21-recovery.md#someone-edited-a-generat
 
   **You'll see:** The question opens again, and the old closure stays on record.
 
-  **What it means:** [Details](21-recovery.md#a-wrong-answer-was-applied).
+  **What it means:** [Details](../13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
   <details><summary>In a terminal</summary>
 
   Send an answer file for that question with `Decision status: pending` and `Closure reason: reopened_false_premise`, then `/resolve-gaps`.
   </details>
 
-- **A file is missing or damaged.** Ask the assistant to generate it again (the brief or the PRD). The original sources and the project state cannot be regenerated: restore them from git or a backup. [Details](21-recovery.md#a-file-was-deleted-or-is-corrupted).
+- **A file is missing or damaged.** Ask the assistant to generate it again (the brief or the PRD). The original sources and the project state cannot be regenerated: restore them from git or a backup. [Details](../13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted).
 
   <details><summary>In a terminal</summary>
 
@@ -2223,8 +2223,8 @@ Then ask for a health check and a validation.
 ## Next
 
 - [Scenarios: worked examples](12-scenarios.md)
-- [Flow and step matrix](22-flow-step-matrix.md)
-- [When something went wrong](21-recovery.md)
-- [Command reference](01-command-reference.md)
-- [Artifact reference](02-artifact-reference.md)
+- [Flow and step matrix](../15-flow-step-matrix.md)
+- [When something went wrong](../13-when-something-went-wrong.md)
+- [Command reference](../16-command-reference.md)
+- [Artifact reference](../14-what-each-step-produces.md)
 - [Driving Sentinel from chat](11-chat-commands.md)

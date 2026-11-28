@@ -2,7 +2,7 @@
 
 This page lists every file and folder Sentinel creates inside a project workspace: what it is for, who reads it, whether you may edit it, and which command writes it. Read it when you open a workspace and wonder "what is this file, and can I touch it?". Business analysts and product managers need the lifecycle map and the edit rules; developers will also want the [developer appendix](#developer-appendix) at the end.
 
-Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](00-user-guide.md). Commands are described in the [command reference](01-command-reference.md).
+Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](_old/00-user-guide.md). Commands are described in the [command reference](16-command-reference.md).
 
 ## Lifecycle map
 
@@ -30,7 +30,7 @@ Every artifact falls into one of three groups.
 >
 > A hand edit of a watched file is never absorbed silently. The warning stays until the file is reverted or regenerated, and before a command may overwrite the edit Sentinel copies the file to `.sentinel/hand_edits/<timestamp>-<command>/`. The command prints a `sentinel warning:` line when it changed the file, and `/health` keeps reporting the copy until you carry the change through the owning command or `/sync` and delete the copy.
 
-How answers get in without hand-editing: client answers go through `/resolve-gaps`, changes and new meeting notes go through `/sync`, the first request goes through `/ingest` and every later evidence file through `/sync --source` (the registry through `/sources`). See the [workflows](03-workflows.md).
+How answers get in without hand-editing: client answers go through `/resolve-gaps`, changes and new meeting notes go through `/sync`, the first request goes through `/ingest` and every later evidence file through `/sync --source` (the registry through `/sources`). See the [workflows](_old/03-workflows.md).
 
 ## Workspace root
 
@@ -52,17 +52,17 @@ workspaces/<PROJECT_ID>/
 | `.gitignore` | Keeps regenerable paths out of git when you version the workspace. | git | Edit freely | Created by `/init` |
 | `.sentinel/derived/state.json` | Counts and metrics Sentinel recomputes (gap counts, maturity metrics, backlog roll-up). | `/status`, the dashboard | Disposable | Every mutating command |
 | `.sentinel/command_log.jsonl` | One line per project command that ran, append-only. `/init`, `/doctor` and `/dashboard` are not logged. | `/health`, admins, audits | Never edit by hand | Every project command |
-| `.sentinel/themes/<name>.json` | A look-and-feel theme for this workspace only. | `/view` | Edit freely | You; see [themes](17-themes.md) |
+| `.sentinel/themes/<name>.json` | A look-and-feel theme for this workspace only. | `/view` | Edit freely | You; see [themes](20-appendix-customization-team.md) |
 | `.sentinel/state.json.bak` | The previous `state.json`, copied before every state update. | You, to recover a deleted or damaged `state.json` | Leave alone; copy it over `state.json` to restore | Every command that updates the state |
 | `.sentinel/hand_edits/<timestamp>-<command>/` | A copy of each hand-edited governed file, made before a mutating command may change it. | You, to carry the edit through the owning command | Delete the copy once the change is carried through; `/health` warns until then | Every mutating command that finds a hand edit |
 | `.sentinel/state.json.bak-0.9.0` | One-time backup made when an old workspace is upgraded. | Nobody, unless you roll back | Leave alone | The first command that opens an old workspace |
 | `.sentinel/lock` | The lock that makes a second command wait (exit code 6). | Sentinel | Never touch | Every project command, read-only ones included |
 | `.series_work/<rN>/` | The mirror a command runs in when you pass `--release rN`. | Sentinel | Never edit by hand | Release commands |
-| `memory.lancedb/` | The retrieval index. See [below](#memorylancedb) and [Traceability and memory](05-traceability-and-memory.md). | `/retrieve` | Disposable | `/ingest`, `/sync`, `/resolve-gaps`, `/self-review`, `/reindex`, and most commands that write an artifact (they index it as they write it) |
+| `memory.lancedb/` | The retrieval index. See [below](#memorylancedb) and [Traceability and memory](17-traceability-and-memory.md). | `/retrieve` | Disposable | `/ingest`, `/sync`, `/resolve-gaps`, `/self-review`, `/reindex`, and most commands that write an artifact (they index it as they write it) |
 
 ### What the workspace `.gitignore` ignores
 
-When you version a workspace in your own repository (see [repository and branching strategy](10-repo-and-branching-strategy.md)), the generated `.gitignore` keeps out what can be rebuilt: `memory.lancedb/`, `08_context_packs/views/*.html`, `08_context_packs/synthetic/`, `.sentinel/`, the release mirrors `.series_work/` (a full copy of the workspace per release, raw sources included) and the release views `08_context_packs/r*/views/*.html`. Everything else, the matured artifacts, stays tracked. A workspace whose `.gitignore` predates the release rules gets them appended on its next `/init`, `/ingest` or release command.
+When you version a workspace in your own repository (see [repository and branching strategy](20-appendix-customization-team.md)), the generated `.gitignore` keeps out what can be rebuilt: `memory.lancedb/`, `08_context_packs/views/*.html`, `08_context_packs/synthetic/`, `.sentinel/`, the release mirrors `.series_work/` (a full copy of the workspace per release, raw sources included) and the release views `08_context_packs/r*/views/*.html`. Everything else, the matured artifacts, stays tracked. A workspace whose `.gitignore` predates the release rules gets them appended on its next `/init`, `/ingest` or release command.
 
 ### Configuration keys
 
@@ -104,7 +104,7 @@ You may add these optional keys. All gates only warn by default; `strict: true` 
 | `needs_context_gate.strict`, `needs_context_gate.min_chunks` | Turns the `/health` hint "use focused retrieval" into a finding. The hint appears when the index holds at least `min_chunks` chunks (default 12) and no focus pack exists. |
 | `specs_gate.threshold`, `specs_gate.strict` | Minimum PRD section readiness (default 0.75); strict blocks `/specs` below it. |
 | `story_format` | `user` or `job`: the default wording of `/backlog` stories when `--story-format` is not given. |
-| `theme` | Default theme for `/view` (see [themes](17-themes.md)). |
+| `theme` | Default theme for `/view` (see [themes](20-appendix-customization-team.md)). |
 | `pii_report: true` | Also writes `01_discovery/pii_report.md` when personal data is found. |
 
 `project_language` sets the language of generated artifacts: `auto` detects it from the first ingested requirement, `es` or `en` force it. The detected value is copied into `state.json`.
@@ -160,7 +160,7 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | `statement_ledger.json`, `contradictions.md` | Claims per source and the contradictions between sources. The brief v2 compiler reads the ledger. | Never edit | `/ingest`, `/sync` |
 | `gap_elicitation.json` | The side record behind the response sections of `gaps.md`: per gap, its kind, closure reason, example answer, recommended option and any "meanwhile" assumption. | Never edit | Every command that rewrites `gaps.md` |
 | `gap_round.md` | The next round of at most N questions, ordered scope, security and privacy, UX, technical, then severity, each with a recommended option. A planning aid for the BA; the interview export does not read it. | Never edit | `/gaps --top N` |
-| `implementation_feedback_gaps.md` | The `GAP-FEEDBACK-*` gaps that `/implementation-feedback` runs opened from `gap` findings. They are not in `gaps.md`, `/resolve-gaps` does not close them and `/status` does not count them; close one with a new feedback file that repeats its finding id and marks it `resolved`; the row stays, marked `RESOLVED` (see [`implementation-feedback`](01-command-reference.md#implementation-feedback)). | Never edit | `/implementation-feedback` |
+| `implementation_feedback_gaps.md` | The `GAP-FEEDBACK-*` gaps that `/implementation-feedback` runs opened from `gap` findings. They are not in `gaps.md`, `/resolve-gaps` does not close them and `/status` does not count them; close one with a new feedback file that repeats its finding id and marks it `resolved`; the row stays, marked `RESOLVED` (see [`implementation-feedback`](16-command-reference.md#implementation-feedback)). | Never edit | `/implementation-feedback` |
 | `change_candidates.json`, `change_analyses/` | The late-change candidates of `/sync --analysis` (each linked to its `GAP-CHG-*`) and a copy of each analysis file. | Never edit | `/sync --analysis`; `/gaps --disposition` on a `GAP-CHG` |
 | `harvest.json` | What `/harvest` read from an existing system. | Never edit | `/harvest` |
 | `CHG-nnn/sync_report.md` | What a new source of the change touched (IMP-418): what was carried with its questions and answers, the claims and elements to read again, the commands (`/cross ... --delta`), in the language of the change; with `--note`, the BA's note in the header. Rewritten by each sync. | Never edit | `/sync --change`, `/sources --superseded-by` |
@@ -235,7 +235,7 @@ A place that has no evidence shows a pending mark with the `GAP-*` that tracks i
 
 ### Release series: `series/` and `<rN>/`
 
-Created when you split a large brief into releases with `/split`. See the [release split workflow](03-workflows.md).
+Created when you split a large brief into releases with `/split`. See the [release split workflow](_old/03-workflows.md).
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
@@ -252,7 +252,7 @@ Commands that accept `--release rN` write their outputs into `<rN>/` sub-folders
 
 ### Prototype: `prototype/`
 
-Created when a prototype is among your sources. See the [prototype workflow](03-workflows.md).
+Created when a prototype is among your sources. See the [prototype workflow](_old/03-workflows.md).
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
@@ -318,7 +318,7 @@ Valid story statuses are `Draft`, `Ready`, `In Progress`, `In Review`, `Done`, `
 | `retired_ids.json` | Ids that were retired and must not be reused. | Sentinel | Never edit | ID allocation |
 | `<rN>/` | The same for one release. | | Never edit | `/trace --release rN` |
 
-See [Traceability and memory](05-traceability-and-memory.md) for how the graph is used.
+See [Traceability and memory](17-traceability-and-memory.md) for how the graph is used.
 
 ## `07_changes/`: controlled change
 
@@ -339,7 +339,7 @@ See [Traceability and memory](05-traceability-and-memory.md) for how the graph i
 
 ## `08_context_packs/`: derived packs, requests, exports, views
 
-Most of this folder is regenerable. Packs are retrieval snapshots for agents and are described in [Traceability and memory](05-traceability-and-memory.md).
+Most of this folder is regenerable. Packs are retrieval snapshots for agents and are described in [Traceability and memory](17-traceability-and-memory.md).
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
@@ -352,29 +352,29 @@ Most of this folder is regenerable. Packs are retrieval snapshots for agents and
 | `requests/*_context_request.md` | Requests for technology, design, quality, frontend and backend context, with cited candidate options. | Never edit | `/context-request` |
 | `requests/ctx_lifecycle.json` | State of each request (`active`, `answered`, `closed`, `obsolete`). | Never edit | `/context-request --id --status` |
 | `exports/` | Shareable copies made by `/export`, stamped as draft until `--final`. Formats: `md`, `mdx`, `interview`, `faq`. | Disposable | `/export` |
-| `views/*.html` | The HTML views of `/view`. See [Artifact views](15-artifact-views.md). | Disposable | `/view` |
+| `views/*.html` | The HTML views of `/view`. See [Artifact views](_old/15-artifact-views.md). | Disposable | `/view` |
 | `<rN>/` (including `<rN>/views/`) | Packs and views of one release. | Disposable | Commands with `--release rN` |
 | `synthetic/` | Synthetic datasets for testing. Git-ignored. | Disposable | The handoff-datasets skill |
 
 > [!NOTE]
-> `/export` copies a source artifact into `exports/`. `--final` refuses while pending marks remain. `--format mdx` writes a local folder (`prd-mdx/index.mdx`, `blocks.json`, `README.md`) for teams that already run an offline MDX renderer; regenerate it, never edit it. See `/export` in the [command reference](01-command-reference.md).
+> `/export` copies a source artifact into `exports/`. `--final` refuses while pending marks remain. `--format mdx` writes a local folder (`prd-mdx/index.mdx`, `blocks.json`, `README.md`) for teams that already run an offline MDX renderer; regenerate it, never edit it. See `/export` in the [command reference](16-command-reference.md).
 
 ## `memory.lancedb/`
 
-The local retrieval index: `lance/` (table `ba_memory`), `memory.json` (the JSON fallback and audit copy) and `artifact_manifest.json`. It is a search aid and never the source of truth. It is git-ignored; after a clone or a pull, run `/reindex PROJECT_ID`. Details in [Traceability and memory](05-traceability-and-memory.md).
+The local retrieval index: `lance/` (table `ba_memory`), `memory.json` (the JSON fallback and audit copy) and `artifact_manifest.json`. It is a search aid and never the source of truth. It is git-ignored; after a clone or a pull, run `/reindex PROJECT_ID`. Details in [Traceability and memory](17-traceability-and-memory.md).
 
 ## Outside the workspace
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
-| `dashboard.html` (the folder you run `/dashboard` from) | The portfolio dashboard across all workspaces. Git-ignored in a clone. | Disposable | `/dashboard`; see [Dashboard](14-dashboard.md) |
+| `dashboard.html` (the folder you run `/dashboard` from) | The portfolio dashboard across all workspaces. Git-ignored in a clone. | Disposable | `/dashboard`; see [Dashboard](_old/14-dashboard.md) |
 | `input/` | Optional drop folder for evidence and answered gap documents. | Edit freely | You |
 
 ## Next
 
-- [Traceability and memory](05-traceability-and-memory.md): how the graph, the index and the packs fit together.
-- [Artifact views](15-artifact-views.md) and [Dashboard](14-dashboard.md): read artifacts in the browser.
-- [Workflows](03-workflows.md): what to do in each situation.
+- [Traceability and memory](17-traceability-and-memory.md): how the graph, the index and the packs fit together.
+- [Artifact views](_old/15-artifact-views.md) and [Dashboard](_old/14-dashboard.md): read artifacts in the browser.
+- [Workflows](_old/03-workflows.md): what to do in each situation.
 
 ---
 
@@ -421,7 +421,7 @@ Derived fields live in `.sentinel/derived/state.json` and are merged on read: `g
 | `assumptions_projection.json` | Rows with status `ASSUMED`: `id`, `statement`, `risk`, `owner`, `closes_gap`, `basis_quote`, plus counts. |
 | `source_manifest.json` | `sources` keyed by path: `hash`, `status`, `event_id`, `last_seen_at`, `last_processed_at`. |
 
-Every generated file cites paths as `workspaces/<PROJECT_ID>/...` from the repository root; stored graph and memory paths are relative to the workspace. See [Traceability and memory](05-traceability-and-memory.md).
+Every generated file cites paths as `workspaces/<PROJECT_ID>/...` from the repository root; stored graph and memory paths are relative to the workspace. See [Traceability and memory](17-traceability-and-memory.md).
 
 ### Delta vocabulary
 
@@ -429,4 +429,4 @@ Regeneration and delta reports use a closed set of markers: `ADDED`, `MODIFIED`,
 
 ### Memory internals
 
-Chunk fields, embedders, ranking and the retrieval eval harness are described in the developer section of [Traceability and memory](05-traceability-and-memory.md#developer-notes-memory-internals).
+Chunk fields, embedders, ranking and the retrieval eval harness are described in the developer section of [Traceability and memory](17-traceability-and-memory.md#developer-notes-memory-internals).

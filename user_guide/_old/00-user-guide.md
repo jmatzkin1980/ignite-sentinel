@@ -1,6 +1,6 @@
 # Start here
 
-This page is for you if you have never used Ignite Sentinel. It explains the ideas first, then walks one made-up project from an empty folder to a backlog with test cases. You do not need to know any programming. If Sentinel is not installed yet, start with [Install: choose your path](06-installation-vscode.md).
+This page is for you if you have never used Ignite Sentinel. It explains the ideas first, then walks one made-up project from an empty folder to a backlog with test cases. You do not need to know any programming. If Sentinel is not installed yet, start with [Install: choose your path](../02-install.md).
 
 **How to type the commands.** This page shows each command in chat form, for example `/init ACME_PORTAL`. In Codex and with the Claude Code plugin, put `sentinel ` in front (`sentinel /init ACME_PORTAL`). In a plain terminal, put `python -m sentinel ` in front (`python -m sentinel /init ACME_PORTAL`). You can also ask in plain words; see [Driving Sentinel from chat](11-chat-commands.md). `ACME_PORTAL` is the example project: replace it with yours.
 
@@ -9,7 +9,7 @@ This page is for you if you have never used Ignite Sentinel. It explains the ide
 A client rarely brings a complete requirement. Sentinel treats what they bring as **evidence**. It finds what is missing, asks for it, and only builds the next documents on what someone has confirmed.
 
 <!-- Diagram source: user_guide/images/guide-idea.mmd (re-render with tools/render_doc_diagrams.py) -->
-![Evidence becomes gaps, gaps get answers and decisions, and the answers build the project brief, then the PRD and specs, then the backlog and tests; whatever is still missing goes back to the gaps.](images/guide-idea.svg)
+![Evidence becomes gaps, gaps get answers and decisions, and the answers build the project brief, then the PRD and specs, then the backlog and tests; whatever is still missing goes back to the gaps.](../images/guide-idea.svg)
 
 Sentinel does not replace your judgment, or that of product, design, technology and quality. It makes sure that judgment is written down, linked to its source, and visible before someone builds on it.
 
@@ -37,7 +37,7 @@ C:\clients\acme\               the folder you open: client ACME
 - **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
 - **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
 - **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
-- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](10-repo-and-branching-strategy.md#option-3-one-private-repository-per-client-folder).
+- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](../20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
 
 ### The lifecycle
 
@@ -140,14 +140,14 @@ In Claude Code, an AI assistant that tries to edit one of these files by hand is
 
 ### Traceability
 
-Every item Sentinel writes has an id and a link to what it came from: a source (`F-01`), a gap (`GAP-...`), a requirement (`REQ-...`), the PRD (`PRD-...`), a spec unit (`SPEC-U-...`), an epic (`EPIC-...`), a story (`US-...`), an acceptance criterion (`AC-...`), a test case (`TC-...`), a change (`CHG-...`). Together these links answer "where did this story come from?" and "what does this change affect?". `/trace` rewrites the table of links. More in [Traceability and memory](05-traceability-and-memory.md).
+Every item Sentinel writes has an id and a link to what it came from: a source (`F-01`), a gap (`GAP-...`), a requirement (`REQ-...`), the PRD (`PRD-...`), a spec unit (`SPEC-U-...`), an epic (`EPIC-...`), a story (`US-...`), an acceptance criterion (`AC-...`), a test case (`TC-...`), a change (`CHG-...`). Together these links answer "where did this story come from?" and "what does this change affect?". `/trace` rewrites the table of links. More in [Traceability and memory](../17-traceability-and-memory.md).
 
 ## First run end to end
 
 This walkthrough uses a made-up project, **ACME_PORTAL**: a web portal where a company's customers check their open invoices. Every output below comes from a real run of these exact commands, shortened. Your numbers may differ slightly with another request.
 
 <!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
-![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
+![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](../images/guide-first-run.svg)
 
 **Before you start.** In the folder you run Sentinel from, create a folder `input/` and save this request as `input/acme-request.md`:
 
@@ -357,7 +357,7 @@ Optional: ask a fresh AI reader whether the brief is enough to start building, w
 
 Each command prints a summary. In chat, the assistant reads it for you and tells you what it means; in a terminal, you see it as structured text. The parts that matter most are the **next step** and, for `/status`, the **verdict** and its reasons.
 
-When a command refuses, it says why, and often adds a line that starts with `next step:` naming the command to run. Do that, or run `/next`. What to do for each kind of refusal is in [Workflows](03-workflows.md#a-gate-refused) and [When something went wrong](21-recovery.md).
+When a command refuses, it says why, and often adds a line that starts with `next step:` naming the command to run. Do that, or run `/next`. What to do for each kind of refusal is in [Workflows](03-workflows.md#a-gate-refused) and [When something went wrong](../13-when-something-went-wrong.md).
 
 <details><summary>For the technical reader: output fields and exit codes</summary>
 
@@ -383,7 +383,7 @@ Every command prints JSON on standard output. The fields to look at:
 | 5 | Unfavourable verdict: `/validate` not `VALID`, `/doctor` not `PASS` |
 | 6 | Workspace busy: another command holds the workspace lock (it waits 10 seconds first) |
 
-The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`. The full list is in the [command reference](01-command-reference.md#exit-codes).
+The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`. The full list is in the [command reference](../16-command-reference.md#exit-codes).
 
 </details>
 
@@ -407,7 +407,7 @@ workspaces/ACME_PORTAL/
   state.json  sentinel.config.yaml  .gitignore
 ```
 
-Every file is described in the [artifact reference](02-artifact-reference.md).
+Every file is described in the [artifact reference](../14-what-each-step-produces.md).
 
 ### A project split into releases
 
@@ -440,7 +440,7 @@ The full flow is in [Workflows](03-workflows.md#release-split).
 - **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](15-artifact-views.md).
 - When you share an example or report a problem, use made-up data, never real client names, systems or data.
 
-For an IT or security review, see [Secure environments](09-secure-environments.md), the [threat model](19-threat-model.md) and the [admin guide](20-admin-guide.md).
+For an IT or security review, see [Secure environments](../19-appendix-security-admin.md), the [threat model](../19-appendix-security-admin.md) and the [admin guide](../19-appendix-security-admin.md).
 
 ## Glossary
 
@@ -501,12 +501,12 @@ For an IT or security review, see [Secure environments](09-secure-environments.m
 
 ## Where to go next
 
-**Everyone:** [workflows by situation](03-workflows.md), [scenarios](12-scenarios.md) (a change on something that already exists is [scenario 11](12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)), [chat commands](11-chat-commands.md), [when something went wrong](21-recovery.md), [flow and step matrix](22-flow-step-matrix.md).
+**Everyone:** [workflows by situation](03-workflows.md), [scenarios](12-scenarios.md) (a change on something that already exists is [scenario 11](12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)), [chat commands](11-chat-commands.md), [when something went wrong](../13-when-something-went-wrong.md), [flow and step matrix](../15-flow-step-matrix.md).
 
-**Business analyst:** [artifact reference](02-artifact-reference.md), [skills catalog](04-codex-skills-guide.md).
+**Business analyst:** [artifact reference](../14-what-each-step-produces.md), [skills catalog](../18-appendix-integrations.md).
 
-**Product manager:** [artifact views](15-artifact-views.md), [dashboard](14-dashboard.md), [themes](17-themes.md).
+**Product manager:** [artifact views](15-artifact-views.md), [dashboard](14-dashboard.md), [themes](../20-appendix-customization-team.md).
 
-**Developer:** [command reference](01-command-reference.md), [traceability and memory](05-traceability-and-memory.md).
+**Developer:** [command reference](../16-command-reference.md), [traceability and memory](../17-traceability-and-memory.md).
 
-**Setup and IT:** [install](06-installation-vscode.md), [Kilo Code](07-kilo-code-adapter.md), [Codex](08-codex-adapter.md), [Claude Code](13-claude-adapter.md), [Claude Code plugin](18-claude-plugin.md), [secure environments](09-secure-environments.md), [portability](16-portability.md), [versioning workspaces](10-repo-and-branching-strategy.md), [threat model](19-threat-model.md), [admin guide](20-admin-guide.md).
+**Setup and IT:** [install](../02-install.md), [Kilo Code](../18-appendix-integrations.md), [Codex](../18-appendix-integrations.md), [Claude Code](../18-appendix-integrations.md), [Claude Code plugin](../18-appendix-integrations.md), [secure environments](../19-appendix-security-admin.md), [portability](../19-appendix-security-admin.md), [versioning workspaces](../20-appendix-customization-team.md), [threat model](../19-appendix-security-admin.md), [admin guide](../19-appendix-security-admin.md).

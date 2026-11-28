@@ -2,7 +2,7 @@
 
 This page explains how Sentinel keeps every statement tied to its evidence (the traceability graph), how it finds the right context again (memory and retrieval), and how paths are stored so a workspace can be moved or cloned. Read it if you review traceability, hand work to coding agents, version your workspaces in git, or wonder why `/retrieve` returns what it returns.
 
-For the files themselves see the [artifact reference](02-artifact-reference.md). Terms such as trace, context pack or governed artifact are in the [glossary](00-user-guide.md).
+For the files themselves see the [artifact reference](14-what-each-step-produces.md). Terms such as trace, context pack or governed artifact are in the [glossary](_old/00-user-guide.md).
 
 ## The three layers
 
@@ -143,7 +143,7 @@ A context pack is a snapshot of what was retrieved for a workflow, so a downstre
 
 Use packs when a workspace is too large to load fully, when a skill needs only part of it, when you want to keep what informed a workflow, or when you review change impact. Multi-section packs share one character budget and de-duplicate chunks across sections; the pack reports `disclosure_budget` and `candidate_source` (`lancedb-ann` or `json-fullscan`).
 
-`/context-request` is a different thing: it writes Markdown requests for the technology, design, quality, frontend and backend teams to `08_context_packs/requests/`. See the [workflows](03-workflows.md).
+`/context-request` is a different thing: it writes Markdown requests for the technology, design, quality, frontend and backend teams to `08_context_packs/requests/`. See the [workflows](_old/03-workflows.md).
 
 ### Declarative retrieval plans
 
@@ -154,17 +154,17 @@ Use packs when a workspace is too large to load fully, when a skill needs only p
 Sentinel is local-first.
 
 - `privacy_mode: local-only` is the default; the index lives under the workspace.
-- Semantic embeddings, when enabled, run only from local packages and local model files. Retrieval never calls an external embedding API. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. Ask in chat to turn on semantic memory and your agent runs it at your request; see [`/setup`](01-command-reference.md#setup).
+- Semantic embeddings, when enabled, run only from local packages and local model files. Retrieval never calls an external embedding API. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. Ask in chat to turn on semantic memory and your agent runs it at your request; see [`/setup`](16-command-reference.md#setup).
 - Hash embeddings are deterministic and local, and remain the fallback for restricted environments.
 - Do not use remote MCP servers, external vector databases or external embedding APIs for client data unless that is approved outside this framework.
 
-See [secure environments](09-secure-environments.md).
+See [secure environments](19-appendix-security-admin.md).
 
 ## Next
 
-- [Artifact reference](02-artifact-reference.md): every folder and file.
-- [Workflows](03-workflows.md): what to do after a change, a gate refusal or a new source.
-- [Command reference](01-command-reference.md): `/retrieve`, `/reindex`, `/trace`, `/health`.
+- [Artifact reference](14-what-each-step-produces.md): every folder and file.
+- [Workflows](_old/03-workflows.md): what to do after a change, a gate refusal or a new source.
+- [Command reference](16-command-reference.md): `/retrieve`, `/reindex`, `/trace`, `/health`.
 
 ---
 

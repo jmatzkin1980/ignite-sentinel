@@ -2,7 +2,7 @@
 
 Instrucciones operativas para sesiones de Claude (Claude Code, Claude Desktop/Cowork) sobre este repositorio. Complementa a `AGENTS.md`, que tiene las reglas operativas canónicas comunes a todas las superficies.
 
-> **Dos audiencias.** Casi todo este archivo describe cómo **usar** el framework — aplica a cualquiera que clone Ignite para madurar requerimientos en su propio proyecto; alcanzan el [README](README.md) y el [User Guide](user_guide/00-user-guide.md). Si además vas a **evolucionar el framework** (runtime, tests, adapters, docs), las convenciones de contribución viven en [MAINTAINERS.md](MAINTAINERS.md) y no condicionan tu propio repo ni tus datos.
+> **Dos audiencias.** Casi todo este archivo describe cómo **usar** el framework — aplica a cualquiera que clone Ignite para madurar requerimientos en su propio proyecto; alcanzan el [README](README.md) y el [User Guide](user_guide/_old/00-user-guide.md). Si además vas a **evolucionar el framework** (runtime, tests, adapters, docs), las convenciones de contribución viven en [MAINTAINERS.md](MAINTAINERS.md) y no condicionan tu propio repo ni tus datos.
 
 ## Qué es este proyecto
 
@@ -10,7 +10,7 @@ Framework repo-local y local-first para que un BA/Product madure requerimientos 
 
 ## Orientación
 
-- Para **usar** el framework: [README](README.md) + [User Guide](user_guide/00-user-guide.md) (`user_guide/01-command-reference.md` para el CLI).
+- Para **usar** el framework: [README](README.md) + [User Guide](user_guide/_old/00-user-guide.md) (`user_guide/16-command-reference.md` para el CLI).
 - Reglas operativas canónicas comunes a todas las superficies: [AGENTS.md](AGENTS.md) (leerlo antes de tocar runtime).
 - Para **evolucionar** el framework (branches, verificación, mantener superficies sincronizadas): [MAINTAINERS.md](MAINTAINERS.md).
 
@@ -43,7 +43,7 @@ Reglas de routing (aplican también en Claude Desktop/Cowork, donde no hay slash
 - `/dashboard` es de cartera y no lleva `PROJECT_ID`: ejecutar `python -m sentinel /dashboard [--root PATH] [--open]`. Genera `dashboard.html` local, read-only y git-ignored.
 - `/view PROJECT_ID --artifact ARTIFACT` genera una vista HTML local y read-only de un artefacto bajo `08_context_packs/views/`; es derivada del Markdown source-of-truth y no se edita a mano.
 - `/self-review PROJECT_ID --source FILE` registra una revisión escéptica de PRD/specs: valida gaps y decisiones `DEC-*` contra citas verbatim locales, escribe `03_specs/self_review/` y no reescribe PRD/specs automáticamente.
-- Si el usuario describe la situación en lenguaje natural, mapear la intención al flujo correcto (tabla completa en `user_guide/11-chat-commands.md`, sección Intent-To-Command Map): input nuevo de cliente → `/init` + `/ingest` + `/status`; respuestas a gaps → `/resolve-gaps` + `/maturity` + `/status`; contexto de dominio actualizado → `/sync` + `/reindex` + `/health`; handoff downstream → `/specs` + `/backlog` + `/backlog-status` + `/quality` + `/trace` + `/health` + `/validate` cuando los gates lo permitan.
+- Si el usuario describe la situación en lenguaje natural, mapear la intención al flujo correcto (tabla completa en `user_guide/_old/11-chat-commands.md`, sección Intent-To-Command Map): input nuevo de cliente → `/init` + `/ingest` + `/status`; respuestas a gaps → `/resolve-gaps` + `/maturity` + `/status`; contexto de dominio actualizado → `/sync` + `/reindex` + `/health`; handoff downstream → `/specs` + `/backlog` + `/backlog-status` + `/quality` + `/trace` + `/health` + `/validate` cuando los gates lo permitan.
 - Nunca editar artefactos generados a mano: siempre mutar vía CLI.
 - Respetar los gates; si un comando se bloquea, explicar por qué y recomendar el paso previo correcto.
 - Tras cada comando, resumir resultado, artefactos generados y próximo paso recomendado.
@@ -92,7 +92,7 @@ sentinel/core/     primitivas compartidas: markdown, IO JSON/texto, rutas de wor
 sentinel/gaps/     persistencia de gaps (modelo, render, etapa)
 tests/             unittest suite
 .codex/ .kilo/     adapters Codex y Kilo Code (skills canónicas en .codex/skills/, espejos en .agents/ y .claude/)
-user_guide/        documentación de usuario (00-21)
+user_guide/        documentación de usuario (00-20)
 input/             staging local de inputs (no versionado)
 workspaces/        workspaces por proyecto (solo _template versionado)
 docs/evolution/    memoria operativa local (baseline, roadmap, backlog) — git-ignored, NO se publica

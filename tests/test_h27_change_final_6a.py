@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
+from guide_paths import PAGES  # noqa: E402
 
 from sentinel.changes import list_changes  # noqa: E402
 from sentinel.cli import main  # noqa: E402
@@ -281,9 +282,9 @@ class ScopedScan(FinalCase):
 
     def test_scan_wording_names_the_shared_folders(self):
         root = Path(__file__).resolve().parent.parent
-        for name in ("user_guide/01-command-reference.md", "user_guide/03-workflows.md", "user_guide/11-chat-commands.md",
-                     ".claude/skills/sentinel-sync/SKILL.md"):
-            text = (root / name).read_text(encoding="utf-8")
+        for name in (PAGES["commands"], PAGES["workflows"], PAGES["chat"],
+                     root / ".claude/skills/sentinel-sync/SKILL.md"):
+            text = name.read_text(encoding="utf-8")
             self.assertNotIn("the change's folders", text, name)
             self.assertNotIn("los directorios del cambio", text, name)
 

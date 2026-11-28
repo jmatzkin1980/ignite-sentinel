@@ -33,7 +33,7 @@ This is maintained by one person, so these are targets, not guarantees.
 | `main` | Fixes land here first; it is not a release |
 | Any older release | No: upgrade to the latest release |
 
-Releases are tagged `vX.Y.Z` and listed under [Releases](https://github.com/jmatzkin1980/ignite-sentinel/releases). Each release carries its wheel, its plugin archives, a CycloneDX SBOM and build provenance attestations ([Claude Code plugin guide](user_guide/18-claude-plugin.md#without-git-the-release-archive)).
+Releases are tagged `vX.Y.Z` and listed under [Releases](https://github.com/jmatzkin1980/ignite-sentinel/releases). Each release carries its wheel, its plugin archives, a CycloneDX SBOM and build provenance attestations ([Claude Code plugin guide](user_guide/18-appendix-integrations.md#without-git-the-release-archive)).
 
 ## Scope
 
@@ -49,6 +49,6 @@ Out of scope:
 
 ## Security design
 
-- [Threat model](user_guide/19-threat-model.md): what Sentinel protects, the threats it considers, each control and how to verify it.
-- [Admin guide](user_guide/20-admin-guide.md): enabling the Claude Code plugin under restrictive managed settings, pinning it, what to review before approval, retention and the audit trail.
+- [Threat model](user_guide/19-appendix-security-admin.md): what Sentinel protects, the threats it considers, each control and how to verify it.
+- [Admin guide](user_guide/19-appendix-security-admin.md): enabling the Claude Code plugin under restrictive managed settings, pinning it, what to review before approval, retention and the audit trail.
 - [IT portability note](PORTABILITY.md): the short note for an IT approval.
