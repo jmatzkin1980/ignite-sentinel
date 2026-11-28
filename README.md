@@ -1,5 +1,7 @@
 # Ignite Sentinel
 
+![Scattered client inputs flow through an AI core, guided by open questions and checks, into a clean backlog and deliverables](user_guide/images/readme-hero.jpg)
+
 Ignite Sentinel helps you turn a client's raw request (a note, an email, meeting minutes, a prototype) into a project brief, a PRD, a backlog of user stories and test cases. It does not write requirements up for you: it finds what is missing, turns it into questions for the right person, and only builds on answers someone has confirmed. Everything it writes says where it came from.
 
 ## Who it is for
