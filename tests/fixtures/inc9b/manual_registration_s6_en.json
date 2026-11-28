@@ -1,0 +1,8 @@
+{"prototype": "F-04",
+ "screens": [
+   {"screen": "S1",
+    "purpose": "Register a supplier, from {{S1-E01}}.",
+    "steps": [{"text": "Read {{S1-E02}} to see what you need to enter."},
+              {"text": "Press {{S1-E04}} to check the tax id."},
+              {"text": "Press {{S1-E05}} to send the registration for approval."}],
+    "notes": ["The approval limit is shown in {{S1-E03}}."]}]}

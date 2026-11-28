@@ -1,0 +1,22 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-DATA-LOSS",
+      "lens": "business",
+      "severity": "high",
+      "question": "Which data gets lost in a supplier registration, and at which step?",
+      "evidence": "data gets lost",
+      "description": "The note says data gets lost but not which data or where."
+    },
+    {
+      "id": "GAP-REGISTRATION-TIME",
+      "lens": "business",
+      "severity": "medium",
+      "question": "How long does a registration take today, and what time would be acceptable?",
+      "evidence": "today it takes too long",
+      "description": "'Too long' is not a number."
+    }
+  ],
+  "ambiguities": ["\"The supplier registration has to improve\" does not say what improving means."],
+  "assumptions": ["Finance takes part in the registration."]
+}

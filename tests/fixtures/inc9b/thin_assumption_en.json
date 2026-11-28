@@ -1,0 +1,14 @@
+{
+  "assumptions": [
+    {
+      "id": "ASM-PURCHASING-OWNS",
+      "lens": "business",
+      "statement": "Purchasing alone owns the registration process; Finance is consulted but does not approve.",
+      "owner": "Product Owner",
+      "risk": "high",
+      "uncertainty": "high",
+      "justification": "The Head of Purchasing talked about it with Finance",
+      "risk_category": "value"
+    }
+  ]
+}
