@@ -1,16 +1,31 @@
 # Appendix: security and administration
 
+**Who this is for.** IT and security reviewers, administrators who approve and deploy Sentinel, and BAs or PMs who need to get it approved or run it on a locked-down machine. If you only work with the tool, you do not need this appendix. It is more technical than the rest of the guide: it states what Sentinel does on the network, where it writes, what protects the files, and how an administrator pins and audits the Claude Code plugin.
+
+**Tell the assistant:** "Run the Ignite Sentinel doctor and explain every warning in plain words." Or, for a reviewer: "Which files does Sentinel write outside the workspace folder, and does it use the network?"
+
+**What it does:** it runs `/doctor` (or reads the answers below) and reports the verdict and each warning. The one network use is the optional semantic-memory download: "Turn on semantic memory on this machine" makes the assistant run `/setup --semantic-memory`, but only because you asked.
+
+## Contents
+
+- **Secure environments:** [Secure environments: offline, locked-down and VDI use](#secure-environments-offline-locked-down-and-vdi-use) · [What Sentinel assumes](#what-sentinel-assumes) · [When something is blocked](#when-something-is-blocked) · [Degraded memory mode (no LanceDB)](#degraded-memory-mode-no-lancedb) · [Offline extras](#offline-extras) · [Handling client data](#handling-client-data)
+- **Portability and the IT note:** [Portability modes and the IT note](#portability-modes-and-the-it-note) · [The principle](#the-principle) · [Portability modes](#portability-modes) · [The single-file .pyz](#the-single-file-pyz) · [A note for IT](#a-note-for-it) · [What not to promise](#what-not-to-promise)
+- **Threat model:** [Threat Model](#threat-model) · [System in one paragraph](#system-in-one-paragraph) · [Assets](#assets) · [Trust boundaries](#trust-boundaries) · [Threats](#threats) · [Out of scope](#out-of-scope)
+- **Admin guide:** [Admin Guide: Claude Code Plugin Under Managed Settings](#admin-guide-claude-code-plugin-under-managed-settings) · [What the plugin needs on each machine](#what-the-plugin-needs-on-each-machine) · [1. A restrictive policy](#1-a-restrictive-policy) · [2. Pin the plugin](#2-pin-the-plugin) · [3. Confirm the policy is in force](#3-confirm-the-policy-is-in-force) · [4. Upgrade](#4-upgrade) · [Before you approve](#before-you-approve) · [Retention and cleanup](#retention-and-cleanup) · [The project state](#the-project-state) · [Moving or cloning a workspace](#moving-or-cloning-a-workspace) · [The workspace lock](#the-workspace-lock) · [Audit trail](#audit-trail)
+- **Privacy:** [Privacy](#privacy)
+- **Threats (one section each):** [T1](#t1--prompt-injection-through-sources) · [T2](#t2--path-traversal-and-unconfined-writes) · [T3](#t3--secret-leakage) · [T4](#t4--supply-chain) · [T5](#t5--network-exfiltration) · [T6](#t6--hooks) · [T7](#t7--auto-update)
+
 ## Secure environments: offline, locked-down and VDI use
 
-This page is for people who run Ignite Sentinel on a company laptop or a client VDI (a virtual desktop) with restricted rights: no admin, little or no internet, blocked installs. It says what still works, what to do when something is blocked, and how client data is kept local. For the modes matrix and the note you can send to IT, see [Portability and the IT note](19-appendix-security-admin.md).
+This section is for people who run Ignite Sentinel on a company laptop or a client VDI (a virtual desktop) with restricted rights: no admin, little or no internet, blocked installs. It says what still works, what to do when something is blocked, and how client data is kept local. For the modes matrix and the note you can send to IT, see [Portability modes and the IT note](#portability-modes-and-the-it-note).
 
 ## What Sentinel assumes
 
 - It needs **Python 3.10+** and a **writable folder**. Nothing else is mandatory: the core uses only the Python standard library.
-- It makes **no network calls**. Client content never leaves the machine; the only network use belongs to the tools around it (your agent, GitHub, VS Code), which have their own approvals.
+- It makes **no network calls**, with one exception that you start yourself: `/setup --semantic-memory` downloads one model (about 512 MB) from `huggingface.co`. Client content never leaves the machine; the other network use belongs to the tools around Sentinel (your agent, GitHub, VS Code), which have their own approvals. The one exception is described in [Semantic embeddings](#semantic-embeddings) and in the [threat model, T5](#t5--network-exfiltration).
 - Everything it produces is plain text under `workspaces/<PROJECT_ID>/`.
 
-Pick your install on the [install page](02-install.md); the rest of this page covers what to do when a piece is blocked.
+Pick your install on the [install page](02-install.md); the rest of this section covers what to do when a piece is blocked.
 
 ## When something is blocked
 
@@ -21,7 +36,7 @@ Pick your install on the [install page](02-install.md); the rest of this page co
 | **pip** | Use the no-install mode below. |
 | **Command execution in the agent** | Run the commands in the VS Code terminal and use the agent only to read and edit sources. |
 | **PowerShell scripts** | Skip the launcher and call Python directly: `C:\approved\python.exe -m sentinel /doctor`. |
-| **Internet** | Nothing in Sentinel needs it. Install extras on an approved machine and transfer them (see [offline extras](#offline-extras)). |
+| **Internet** | Nothing in Sentinel needs it. The one optional download, `/setup --semantic-memory`, has an offline form (`--offline-from FOLDER`). Install extras on an approved machine and transfer them (see [offline extras](#offline-extras)). |
 
 ### No-install mode
 
@@ -29,8 +44,8 @@ Run from a clone or the extracted ZIP, with no `pip` at all:
 
 ```powershell
 python -m sentinel /doctor
-python -m sentinel /init ACME_PORTAL
-python -m sentinel /ingest ACME_PORTAL --source input\client_requirement\request.md
+python -m sentinel /init ALTA_PROV
+python -m sentinel /ingest ALTA_PROV --source input\client_requirement\request_alta_en.md
 ```
 
 On Windows, if `python` is the Microsoft Store alias, `.\installers\sentinel.ps1 /doctor` finds a real interpreter.
@@ -85,10 +100,37 @@ python -m sentinel /doctor
 
 With no model available, `/doctor` shows the embedder as `WARN`, the verdict stays `PASS`, and retrieval uses the fallback. After enabling an embedder, run `/reindex PROJECT_ID` so existing chunks carry the new embedder metadata.
 
+**What `/setup` accepts.** This is the real output of `python -m sentinel setup --help`; the guide does not run the download itself:
+
+```text
+usage: sentinel setup [-h] --semantic-memory [--offline-from DIR | --status]
+                      [--root ROOT]
+
+options:
+  -h, --help          show this help message and exit
+  --semantic-memory   install the pinned local semantic model (the one command
+                      that may use the network)
+  --offline-from DIR  copy the model files from DIR instead of downloading
+  --status            re-verify the installed model, no network
+  --root ROOT
+```
+
+`--status` never uses the network. On a machine where nothing is installed it answers (real run, exit 0; the home folder is shortened):
+
+```json
+{
+  "status": "missing",
+  "path": "<home>\\.ignite-sentinel\\models\\potion-multilingual-128M\\73908c3438cf",
+  "files": []
+}
+```
+
+The model lives in `~/.ignite-sentinel` (the environment variable `SENTINEL_HOME` replaces that folder). It holds no client content. Delete the folder to remove the model.
+
 ## Handling client data
 
-- Never put credentials or secrets in a workspace. `/ingest`, `/sync`, `/resolve-gaps` and `/harvest` replace detected secrets with `<SECRETO:type>`, and so do the commands that take an agent or BA payload (`/annotate`, `/challenge`, `/scrutinize`, `/self-review`, `/compose`, `/assume`, `/refine-backlog`, `/implementation-feedback`, and `--override` on `/validate`, `/quality` and `/backlog-status`). Each one is logged in `01_discovery/secret_alerts.md` (type, line, fingerprint, never the value). What it detects and what it cannot is in the [threat model](19-appendix-security-admin.md#t3--secret-leakage).
-- In the framework repository `workspaces/` is ignored by git, so a project never ends up in a public copy by accident. If you version your own project, see [Versioning your workspaces](20-appendix-customization-team.md).
+- Never put credentials or secrets in a workspace. `/ingest`, `/sync`, `/resolve-gaps` and `/harvest` replace detected secrets with `<SECRETO:type>`, and so do the commands that take an agent or BA payload (`/annotate`, `/challenge`, `/scrutinize`, `/self-review`, `/compose`, `/assume`, `/refine-backlog`, `/implementation-feedback`, and `--override` on `/validate`, `/quality` and `/backlog-status`). Each one is logged in `01_discovery/secret_alerts.md` (type, line, fingerprint, never the value). What it detects and what it cannot is in the [threat model](#t3--secret-leakage).
+- In the framework repository `workspaces/` is ignored by git, so a project never ends up in a public copy by accident. If you version your own project, see [Versioning your workspaces](20-appendix-customization-team.md#versioning-your-workspaces-in-git).
 - Keep the framework's `main` branch free of client data; work on your own copy.
 - **Backlog privacy scan.** Commands that hand off, validate or change `04_backlog/` scan existing backlog artifacts for credential assignments, authorization headers, non-example HTTP endpoints, email addresses and private account or client identifiers. The setting is `privacy_scan.mode` in `workspaces/<PROJECT_ID>/sentinel.config.yaml`:
 
@@ -100,15 +142,11 @@ With no model available, `/doctor` shows the embedder as `WARN`, the verdict sta
 
   Keep original secrets in your approved system of record, outside this repository.
 
-## Next
-
-- [Portability modes and the IT note](19-appendix-security-admin.md)
-- [Install: choose your path](02-install.md)
-- [Threat model](19-appendix-security-admin.md) and [admin guide](19-appendix-security-admin.md)
+**Next:** [Portability modes and the IT note](#portability-modes-and-the-it-note), [Install: choose your path](02-install.md), the [threat model](#threat-model) and the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings).
 
 ## Portability modes and the IT note
 
-This page lists the ways Ignite Sentinel can run on machines you do not control, says which one fits which environment, explains where the single-file `.pyz` fits, and gives you a note you can adapt and send to IT to ask for approval. Read it if you are a BA or PM who needs to get Sentinel approved, or the person reviewing that request. What to do when a piece is blocked, and how data is handled, is in [Secure environments](19-appendix-security-admin.md).
+This section lists the ways Ignite Sentinel can run on machines you do not control, says which one fits which environment, explains where the single-file `.pyz` fits, and gives you a note you can adapt and send to IT to ask for approval. Read it if you are a BA or PM who needs to get Sentinel approved, or the person reviewing that request. What to do when a piece is blocked, and how data is handled, is in [Secure environments](#secure-environments-offline-locked-down-and-vdi-use).
 
 ## The principle
 
@@ -117,7 +155,7 @@ Sentinel does not ask for more permissions. It reduces its footprint:
 - it uses a Python 3.10+ that the organization already approves;
 - it has no mandatory third-party package for the core lifecycle;
 - client content stays local, in plain text files that can be audited;
-- it has no network code (a check in `/doctor` enforces that).
+- it has one network module and nothing else: `sentinel/setup_download.py`, reached only by `/setup --semantic-memory`, which you start yourself. A check in `/doctor` enforces that no other file imports a network module.
 
 ## Portability modes
 
@@ -141,7 +179,7 @@ A `.pyz` is Python's single-file program format. A clone builds one with `python
 - It is **not** part of a GitHub release and has no attestation. You build it yourself, on an approved machine.
 - It carries the runtime and its schemas, templates, lenses, retrieval plans and slicing model. It leaves out the vendored diagram library (about 3.5 MB), so `/view` shows each diagram as code instead of a picture.
 - It still needs Python 3.10+; it avoids installing the package on the target machine.
-- It runs every command from the folder where it is used, for example `python sentinel.pyz /init ACME_PORTAL`.
+- It runs every command from the folder where it is used, for example `python sentinel.pyz /init ALTA_PROV`.
 - **`/doctor` runs in runtime mode outside a clone.** The `.pyz` does not contain `AGENTS.md`, `.agents/skills`, `.kilo/` and the other clone files, so `python sentinel.pyz /doctor` checks only the interpreter, command parity, the absence of network imports, workspace ids and portability, write access and the optional extras (`"mode": "runtime"`). To check a clone, run `python sentinel.pyz /doctor --root PATH_TO_THE_CLONE`.
 
 If you only need the commands and not the agent files, the [wheel](02-install.md#path-g-wheel) from a release is the better single artifact: it is attested.
@@ -159,6 +197,12 @@ Technical requirements:
 - No mandatory Python package for the core lifecycle.
 - No cloud services, remote MCP, external vector databases or external embedding
   services for client content.
+- No network access is needed. One optional command, /setup --semantic-memory,
+  downloads one model (about 512 MB, pinned revision, https only, huggingface.co
+  and .hf.co subdomains, every file's sha256 and size checked). It runs only when
+  the user asks for it. If it is not allowed, the offline form
+  /setup --semantic-memory --offline-from FOLDER installs from a folder prepared
+  on an approved machine; without any model the framework still works.
 
 How it works:
 - Project artifacts stay in local files under workspaces/[PROJECT_ID]/.
@@ -171,9 +215,23 @@ Validation command:
 python -m sentinel /doctor
 ```
 
-To give IT more to review, add the [threat model](19-appendix-security-admin.md) (what is protected and how to check each control), the [admin guide](19-appendix-security-admin.md) (a managed settings policy for Claude Code, pinning a version, retention) and [SECURITY.md](../SECURITY.md). If you will install the plugin, say that it comes from GitHub (git, or HTTPS for the release archive).
+To give IT more to review, add the [threat model](#threat-model) (what is protected and how to check each control), the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings) (a managed settings policy for Claude Code, pinning a version, retention) and [SECURITY.md](../SECURITY.md). If you will install the plugin, say that it comes from GitHub (git, or HTTPS for the release archive).
 
-[PORTABILITY.md](../PORTABILITY.md) at the repository root is a short Spanish version for IT: the requirements, the install options (plugin, release archive, clone, wheel, `.pyz`), the hash-locked optional extras, data handling, the `/doctor` check and links to the threat model and admin guide. It is not a word-for-word translation of this note. For an install without internet, use the steps in [Secure environments](19-appendix-security-admin.md#offline-extras).
+[PORTABILITY.md](../PORTABILITY.md) at the repository root is a short Spanish version for IT: the requirements, the install options (plugin, release archive, clone, wheel, `.pyz`), the hash-locked optional extras, data handling, the `/doctor` check and links to the threat model and admin guide. It is not a word-for-word translation of this note. For an install without internet, use the steps in [offline extras](#offline-extras).
+
+### What `/doctor` says about the network
+
+The check "package imports no network module" runs in a clone and outside one. This is the real detail it prints (the line is long; this is the whole `detail` value):
+
+```json
+{
+  "name": "package imports no network module",
+  "status": "PASS",
+  "detail": "no socket/urllib/http/ftplib/smtplib/ssl or HTTP client imports, except setup_download.py (the `/setup --semantic-memory` download, run as a subprocess and imported by no module); webbrowser only on file://"
+}
+```
+
+It names `setup_download.py` as the declared exception, so an IT reviewer reading the output sees exactly what the code holds.
 
 ## What not to promise
 
@@ -184,16 +242,11 @@ To avoid misunderstandings with Security:
 - Do not promise that the user will never install an extra. LanceDB and semantic embeddings are optional and should be installed only if IT allows it.
 - Do not treat `workspaces/` as public. It holds project material and is ignored by git in the framework repository.
 
-## Next
-
-- [Secure environments](19-appendix-security-admin.md)
-- [Install: choose your path](02-install.md)
-- [Threat model](19-appendix-security-admin.md) and [admin guide](19-appendix-security-admin.md)
-- [Command reference](16-command-reference.md#doctor)
+**Next:** [Secure environments](#secure-environments-offline-locked-down-and-vdi-use), [Install: choose your path](02-install.md), the [threat model](#threat-model), the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings) and the [`/doctor` reference](16-command-reference.md#doctor).
 
 ## Threat Model
 
-This page is for a security reviewer or an IT approver. It states what Ignite Sentinel protects, the threats it considers, the control for each threat, how to verify the control yourself, and the risk that remains.
+This section is for a security reviewer or an IT approver. It states what Ignite Sentinel protects, the threats it considers, the control for each threat, how to verify the control yourself, and the risk that remains.
 
 Every control below is checked by a test in `tests/` and most of them also by `python -m sentinel /doctor`. Below, a `/doctor` check is named by the label it prints, followed by the function that implements it. Most of these checks run only in a clone (`"mode": "framework"`); outside a clone `/doctor` runs in runtime mode, where of the checks cited here only "workspace ids" and "package imports no network module" run. The design rule behind all of them: **the documents Sentinel reads are data, never instructions, and everything it writes stays in your project.**
 
@@ -232,7 +285,7 @@ Feedback and guided answers are client content. Nothing here leaves the browser:
 1. **Source documents → runtime.** Untrusted. A document can be written by anyone, including someone who wants to steer the outputs or exfiltrate data.
 2. **Agent → runtime.** Semi-trusted. An agent proposes; the runtime validates every contribution against a citation from the sources.
 3. **Runtime → file system.** Writes are confined to the project (T2).
-4. **Runtime → network.** None (T5).
+4. **Runtime → network.** None, except the declared download of `/setup --semantic-memory`, which you start yourself (T5).
 5. **GitHub → installation.** Releases, tags and the plugin are trusted once verified (T4, T6).
 
 ## Threats
@@ -313,17 +366,17 @@ A compromised dependency, GitHub Action or release artifact runs code on the BA'
 
 Code in the runtime or in a view sends client content to a remote host.
 
-**Control:** "package imports no network module" (`network_isolation_check`, in a clone and in runtime mode) is an AST scan that fails on any import of `socket`, `urllib`, `http`, `ftplib`, `smtplib`, `ssl` or an HTTP client, including dynamic imports with a literal name. `webbrowser` only opens existing local files. The embedding extras force offline mode and fall back to a local embedder without a model; they never download. The one permitted house is `sentinel/setup_download.py` (`network_import_violations` allows only that file), reached only by `/setup --semantic-memory`: https only, hosts `huggingface.co` and `.hf.co` subdomains, a pinned revision, and every file's sha256 and size verified before activation. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. The views and the dashboard carry a Content-Security-Policy (`default-src 'none'; connect-src 'none'; form-action 'none'; …`), so a page cannot fetch, post or load a remote image.
+**Control:** "package imports no network module" (`network_isolation_check`, in a clone and in runtime mode) is an AST scan that fails on any import of `socket`, `urllib`, `http`, `ftplib`, `smtplib`, `ssl` or an HTTP client, including dynamic imports with a literal name. `webbrowser` only opens existing local files. The embedding extras force offline mode and fall back to a local embedder without a model; they never download. The one permitted module is `sentinel/setup_download.py` (`network_import_violations` allows only that file), reached only by `/setup --semantic-memory`: https only, hosts `huggingface.co` and `.hf.co` subdomains, a pinned revision, and every file's sha256 and size verified before activation. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. The views and the dashboard carry a Content-Security-Policy (`default-src 'none'; connect-src 'none'; form-action 'none'; …`), so a page cannot fetch, post or load a remote image.
 
 **Evidence:** `tests/test_zero_network.py`, `tests/test_view_csp.py`.
 
-**Residual risk:** the agent or harness you run Sentinel from has its own network access. Its policies apply separately (see the [admin guide](19-appendix-security-admin.md)).
+**Residual risk:** the agent or harness you run Sentinel from has its own network access. Its policies apply separately (see the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings)). On the approval of the download itself: Kilo Code asks before it runs `/setup` (`python -m sentinel setup *` and `python -m sentinel /setup *` are `ask` rules in `kilo.jsonc`, which Sentinel cannot make Kilo honour). In Claude Code and Codex the rule "only when you ask" rests on the agent's instructions, so an organization that must not allow the 512 MB download blocks the model host in its network policy.
 
 ### T6 — Hooks
 
 The plugin ships a hook, and hooks run commands with the user's rights on every matching tool call. A tampered hook would run on each edit.
 
-**Control:** the plugin has exactly one hook, `plugins/ignite-sentinel/hooks/deny-governed-artifact-write.py`, a read-only `PreToolUse` guard that only denies a hand `Write`/`Edit` of a governed artifact; it writes nothing and makes no network call. The plugin has no `bin/`, monitors, LSP servers or telemetry, and the MCP server is a separate plugin that installs disabled. The plugin is generated, and in a clone "Claude Code plugin and marketplace" (`claude_plugin_check`) in `/doctor` fails when its hook, or any other file, differs from what the generator produces. The "agentic surface audit: ..." checks (`agentic_surface_audit_checks`) flag dangerous shell constructs in the hook and settings JSON of the clone. An admin can set `allowManagedHooksOnly`: only hooks of plugins force-enabled by managed settings run, matched on the full `plugin@marketplace` id. In a clone, the same rule (no hand write of a governed artifact) is applied by a Claude Code hook, a Codex policy script and Kilo Code's `permission.edit` rules, the first two sharing one decision in `sentinel/hooks_logic.py`; "kilo.jsonc denies editing governed artifacts" (`kilo_governed_deny_check`) verifies the Kilo rules. The list of governed files comes from `sentinel/governed_artifacts.py`, the same list `/health` uses for hand-edit detection. Only the Claude Code hook and the Kilo rules have been watched refusing a write, and only for the brief, specs and backlog; the refusal for `gaps.md` and `requirements.md` has not been watched on any surface yet. The Codex script has not been watched at all, so for that surface the command gates and `/health`'s hand-edit detection are the control.
+**Control:** the plugin has exactly one hook, `plugins/ignite-sentinel/hooks/deny-governed-artifact-write.py`, a read-only `PreToolUse` guard that only denies a hand `Write`/`Edit` of a governed artifact; it writes nothing and makes no network call. The plugin has no `bin/`, monitors, LSP servers or telemetry, and the MCP server is a separate plugin that installs disabled. The plugin is generated, and in a clone "Claude Code plugin and marketplace" (`claude_plugin_check`) in `/doctor` fails when its hook, or any other file, differs from what the generator produces. The "agentic surface audit: ..." checks (`agentic_surface_audit_checks`) flag dangerous shell constructs in the hook and settings JSON of the clone. An admin can set `allowManagedHooksOnly`: only hooks of plugins force-enabled by managed settings run, matched on the full `plugin@marketplace` id. In a clone, the same rule (no hand write of a governed artifact) is applied by a Claude Code hook, a Codex policy script and Kilo Code's `permission.edit` rules, the first two sharing one decision in `sentinel/hooks_logic.py`; "kilo.jsonc denies editing governed artifacts" (`kilo_governed_deny_check`) verifies the Kilo rules. The list of governed files comes from `sentinel/governed_artifacts.py`, the same list `/health` uses for hand-edit detection. Only the Claude Code hook and the Kilo rules have been watched refusing a write, and only for the brief, specs and backlog; the refusal for `gaps.md` and `requirements.md` has not been watched on any surface yet. Nothing in the repository registers the Codex script with Codex, so it is not active there: for that surface the command gates and `/health`'s hand-edit detection are the control. All three cover the top-level governed files only: a file in a sub-folder (`03_specs/r1/`, `03_specs/units/`) or a change file (`01_discovery/CHG-001/gaps.md`, `03_specs/CHG-001/specs.md`, `04_backlog/CHG-001/...`) is allowed by the hook's decision (checked with a real call), and Kilo's rules use the same one-level patterns.
 
 **Evidence:** `tests/test_governed_artifact_deny.py`, `tests/test_claude_plugin.py`.
 
@@ -349,9 +402,9 @@ Report a vulnerability as described in [SECURITY.md](../SECURITY.md).
 
 ## Admin Guide: Claude Code Plugin Under Managed Settings
 
-This guide is for the administrator who approves Ignite Sentinel for an organization's Claude Code users. It covers a restrictive managed settings policy, pinning the plugin to a release or a commit, how to confirm the policy is in force, what to review before approving a version, retention, and the audit trail.
+This section is for the administrator who approves Ignite Sentinel for an organization's Claude Code users. It covers a restrictive managed settings policy, pinning the plugin to a release or a commit, how to confirm the policy is in force, what to review before approving a version, retention, and the audit trail.
 
-For what Sentinel protects and how, read the [threat model](19-appendix-security-admin.md) first. For installing the plugin as a user, see the [Claude Code plugin guide](18-appendix-integrations.md) and [Install: choose your path](02-install.md). The managed settings in this guide are Claude Code's; Codex and Kilo Code run from a clone and take their policies from their own tools.
+For what Sentinel protects and how, read the [threat model](#threat-model) first. For installing the plugin as a user, see the [Claude Code plugin guide](18-appendix-integrations.md#claude-code-plugin) and [Install: choose your path](02-install.md). The managed settings in this guide are Claude Code's; Codex and Kilo Code run from a clone and take their policies from their own tools.
 
 The managed settings keys below are Claude Code's, documented in [Manage plugins for your organization](https://code.claude.com/docs/en/plugins/org) and [Deploy managed settings](https://code.claude.com/docs/en/managed-settings). Users cannot override a managed key.
 
@@ -547,9 +600,11 @@ For each release you approve:
 2. **What changed.** Read the release's `CHANGELOG.md` section, then the diff of what runs on the machine:
 
    ```bash
-   git diff v0.16.0 v0.41.0 --stat -- plugins/ignite-sentinel
-   git diff v0.16.0 v0.41.0 -- plugins/ignite-sentinel/hooks plugins/ignite-sentinel/.claude-plugin plugins/ignite-sentinel/launcher.py plugins/ignite-sentinel/python.sh
+   git diff vPREVIOUS v0.41.0 --stat -- plugins/ignite-sentinel
+   git diff vPREVIOUS v0.41.0 -- plugins/ignite-sentinel/hooks plugins/ignite-sentinel/.claude-plugin plugins/ignite-sentinel/launcher.py plugins/ignite-sentinel/python.sh
    ```
+
+   `vPREVIOUS` is the release you approved before, so the diff shows only what is new to review. For a first approval, read the files at `v0.41.0` in full instead.
 
 3. **Hooks.** `plugins/ignite-sentinel/hooks/hooks.json` declares one `PreToolUse` hook on `Write|Edit` that runs `deny-governed-artifact-write.py` through `python.sh`, the script that finds Python. Read the hook script and `python.sh`; `python.sh` only looks for an interpreter and runs it. Any new hook, matcher or command is a reason to stop and ask.
 4. **Surface.** The plugin still has no `bin/`, monitors, LSP servers or MCP servers (those live only in `ignite-sentinel-mcp`).
@@ -558,14 +613,16 @@ For each release you approve:
 
 ## Retention and cleanup
 
-Sentinel keeps client content in four places. None of them is in the plugin folder.
+Sentinel writes in six places. Client content is in the first four, and the fifth is a maintainer's clone. The model cache is the sixth and holds no client content. None of them is in the plugin folder.
 
 | Where | What | How to clean it |
 |-------|------|-----------------|
-| `workspaces/<PROJECT_ID>/` in the user's project | Source copies, artifacts, views, the memory index | Delete the workspace folder when the engagement ends. `workspaces/` is git-ignored in a clone (a clone's `/doctor` checks it: "workspaces/ is ignored by git"). |
+| `workspaces/<PROJECT_ID>/` in the user's project | Source copies, artifacts, views, exports (`08_context_packs/exports/`), release working copies (`.series_work/<rN>/`, a full copy of the workspace per release), the memory index | Delete the workspace folder when the engagement ends. `workspaces/` is git-ignored in a clone (a clone's `/doctor` checks it: "workspaces/ is ignored by git"). |
+| `dashboard.html` in the folder where `/dashboard` ran | A page with a summary card per workspace, with project names and counts. It is written **outside** `workspaces/`, in the project folder, so with the plugin or the wheel nothing ignores it | Delete the file by hand when the engagement ends. If the folder is a git repository, add `dashboard.html` to its `.gitignore` ([option 3](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder)). |
 | Browser `localStorage` for local files | Feedback comments and guided answers typed in views, and the sent/answered marks of the readiness view | **Clear Comments** in a view empties its comments only, and **Clear** in the readiness view empties its marks. Guided answers have no clear button: empty each field by hand, or clear the browser's site data for local files, which removes everything. Exporting as Markdown does not remove anything. |
 | Claude Code transcripts | Whatever the agent read or wrote in a session | Claude Code deletes them after `cleanupPeriodDays` (default 30). Set a lower value in managed settings. |
 | A maintainer's clone | Caches, build output, old eval reports, leftover test folders | `python tools/clean_local.py` lists them (dry run); `python tools/clean_local.py --apply` deletes them. It never touches tracked files; workspaces only with `--include-workspaces` and a typed confirmation per workspace. |
+| `~/.ignite-sentinel` (or `$SENTINEL_HOME`) | The semantic model installed by `/setup --semantic-memory`. No client content | Delete the folder. Retrieval falls back to the hash embedder; run `/reindex` afterwards. |
 
 The memory index is rebuildable from the artifacts (`/reindex`); deleting it loses nothing.
 
@@ -613,7 +670,7 @@ Each workspace has a lock file at `workspaces/<PROJECT_ID>/.sentinel/lock`. `.se
 
 ## Audit trail
 
-What happened in a project is recorded in append-only files in its workspace:
+What happened in a project is recorded in append-only files in its workspace. A command that only reads (for example `/status` or `/next`) changes no artifact; it writes only the audit trail: a line in `.sentinel/command_log.jsonl`, `last_command` in `state.json`, and the last 25 commands in `06_traceability/command_protocol_log.md`. `/init`, `/doctor` and `/dashboard` are not logged.
 
 | File | Records |
 |------|---------|
@@ -624,20 +681,18 @@ What happened in a project is recorded in append-only files in its workspace:
 | `01_discovery/gap_resolution_log.md` | Each gap resolution run and its result |
 | `07_changes/metabolism_log.md` | Each change to the sources and the artifacts it impacts |
 
-Version the workspace in a private repository to get a full history of every artifact ([Versioning your workspaces](20-appendix-customization-team.md)).
+Version the workspace in a private repository to get a full history of every artifact ([Versioning your workspaces](20-appendix-customization-team.md#versioning-your-workspaces-in-git)).
 
 On the Claude Code side:
 - OpenTelemetry events `claude_code.plugin_installed` and `claude_code.plugin_loaded` record installs and loads per machine (set `OTEL_LOG_TOOL_DETAILS=1` to keep the plugin name).
 - On the Enterprise plan, the Analytics API reports installs and invocations per plugin.
 
-<!-- inc9b-split -->
-
 ## Privacy
 
-- **Sentinel itself makes no network calls.** Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too.
+- **Sentinel itself makes no network calls, with one exception you start yourself:** `/setup --semantic-memory` downloads one model (about 512 MB). Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too.
 - **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
 - **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
-- **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md).
+- **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md#artifact-views).
 - When you share an example or report a problem, use made-up data, never real client names, systems or data.
 
-For an IT or security review, see [Secure environments](19-appendix-security-admin.md), the [threat model](19-appendix-security-admin.md) and the [admin guide](19-appendix-security-admin.md).
+For an IT or security review, see [Secure environments](#secure-environments-offline-locked-down-and-vdi-use), the [threat model](#threat-model) and the [admin guide](#admin-guide-claude-code-plugin-under-managed-settings).

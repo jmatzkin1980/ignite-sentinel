@@ -1,15 +1,27 @@
 # Appendix: customization and team
 
+**Who this is for.** Teams that share a project, and the person who customizes how Sentinel looks and where it keeps its files: a lead, an admin, or a developer applying a client palette or a corporate font. If you work alone and only read the pages, you do not need this appendix. It covers three things: keeping a workspace in git, the look of the dashboard and the views (themes), and how to lay out folders when you work for several clients.
+
+**Tell the assistant:** "Put the ALTA_PROV workspace under version control in a private repository, show me what will be committed, and leave out what can be rebuilt." Or: "Build the dashboard with the corporate theme."
+
+**What it does:** the assistant runs the git steps below in the workspace folder (it needs the private repository address from you), or runs `/dashboard --theme corp` and `/view ... --theme corp`. Nothing here changes how the commands themselves behave.
+
+## Contents
+
+- **Versioning your workspaces:** [Versioning your workspaces in git](#versioning-your-workspaces-in-git) · [What lives where](#what-lives-where) · [What to commit and what not](#what-to-commit-and-what-not) · [Option 1: one folder inside the clone, its own repository](#option-1-one-folder-inside-the-clone-its-own-repository) · [Option 2: a project repository that contains the framework](#option-2-a-project-repository-that-contains-the-framework) · [Option 3: one private repository per client folder](#option-3-one-private-repository-per-client-folder) · [A working rhythm](#a-working-rhythm) · [Audit trail](#audit-trail)
+- **Themes:** [Themes](#themes) · [Choose a theme](#choose-a-theme) · [Create a theme](#create-a-theme) · [Embed fonts](#embed-fonts)
+- **Folders:** [Folder layout for several clients](#folder-layout-for-several-clients) · [Organizing folders: one per client, one workspace per project](#organizing-folders-one-per-client-one-workspace-per-project)
+
 ## Versioning your workspaces in git
 
-This page explains how to keep a Sentinel project under version control: what is worth committing, what is left out on purpose, and two simple ways to set it up so that client data never reaches a public copy of the framework. Read it if you want a history of every artifact, or if several people share one project.
+This section explains how to keep a Sentinel project under version control: what is worth committing, what is left out on purpose, and two simple ways to set it up so that client data never reaches a public copy of the framework. Read it if you want a history of every artifact, or if several people share one project.
 
 You do not need git to use Sentinel. Git adds a history you can review and a way to share the workspace. Terms: a *repository* is a folder tracked by git; a *commit* is a saved snapshot; a *branch* is a named line of commits.
 
 ## What lives where
 
 <!-- Diagram source: user_guide/images/repo-layout.mmd (re-render with tools/render_doc_diagrams.py) -->
-![Raw files go from input/ into workspaces/ACME_PORTAL/ through /ingest, the workspace goes into your private project repository, and the framework clone never holds client data.](images/repo-layout.svg)
+![Raw files go from input/ into workspaces/ALTA_PROV/ through /ingest, the workspace goes into your private project repository, and the framework clone never holds client data.](images/repo-layout.svg)
 
 | Place | What | Versioned? |
 |-------|------|------------|
@@ -43,25 +55,25 @@ Artifact paths are stored relative to the workspace, so a workspace can be moved
 The simplest way to give a project its own history, with no change to the framework:
 
 ```powershell
-cd workspaces/ACME_PORTAL
+cd workspaces/ALTA_PROV
 git init
 git add .
-git commit -m "ACME_PORTAL: first ingest"
+git commit -m "ALTA_PROV: first ingest"
 git remote add origin <PRIVATE_REPO_URL>
 git push -u origin main
 ```
 
-The framework repository ignores `workspaces/*`, so the two histories do not mix, and you can update the framework (`git pull` in the clone) without touching your project. On another machine, clone the private repository into `workspaces/ACME_PORTAL`.
+The framework repository ignores `workspaces/*`, so the two histories do not mix, and you can update the framework (`git pull` in the clone) without touching your project. On another machine, clone the private repository into `workspaces/ALTA_PROV`.
 
 ## Option 2: a project repository that contains the framework
 
 Use this when the team wants one private repository holding the framework and the projects, for example a fork that stays private.
 
-1. Work on a branch, not on `main`: `git switch -c project/ACME_PORTAL`.
+1. Work on a branch, not on `main`: `git switch -c project/ALTA_PROV`.
 2. Un-ignore the project by adding this line to the root `.gitignore`, below the `workspaces/*` rule:
 
    ```text
-   !workspaces/ACME_PORTAL/
+   !workspaces/ALTA_PROV/
    ```
 3. Commit the workspace. Its own `.gitignore` still keeps the rebuildable files out.
 
@@ -69,14 +81,14 @@ Do not delete the blanket `workspaces/*` rule in a copy you push publicly. Do no
 
 ## Option 3: one private repository per client folder
 
-With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client's folder (see [organizing folders](20-appendix-customization-team.md#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
+With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client's folder (see [organizing folders](#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
 
 ```powershell
-cd C:\clients\acme
+cd C:\clients\compras
 git init
 "dashboard.html" | Out-File -Encoding utf8 .gitignore
 git add .
-git commit -m "ACME: first projects"
+git commit -m "COMPRAS: first projects"
 git remote add origin <PRIVATE_REPO_URL>
 git push -u origin main
 ```
@@ -87,27 +99,22 @@ Each workspace's own `.gitignore` still keeps its rebuildable files out; the roo
 
 1. Run a command (`/ingest`, `/resolve-gaps`, `/sync`, `/specs`, ...).
 2. Check `git status`: only workspace files should change.
-3. Commit with a message that names the command and the reason: `ACME_PORTAL: /resolve-gaps, client answers of 12 Nov`.
-4. After pulling someone else's work, run `/health ACME_PORTAL` and, if retrieval looks stale, `/reindex ACME_PORTAL`.
+3. Commit with a message that names the command and the reason: `ALTA_PROV: /resolve-gaps, client answers of 12 Nov`.
+4. After pulling someone else's work, run `/health ALTA_PROV` and, if retrieval looks stale, `/reindex ALTA_PROV`.
 
 **One writer at a time.** Two people running commands on the same workspace will produce conflicting `state.json` and artifacts, and Sentinel's workspace lock does not protect files on network drives or synced folders such as OneDrive or Dropbox. Share through git instead.
 
-**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`: in an agent the hook denies the edit, and `/health` flags one made another way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([Workflows](00-user-guide.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
+**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`. Where the edit is blocked depends on the tool: Claude Code's hook denies it, Kilo Code's permission rules stop it, and on Codex nothing stops it, so only `/health` flags it afterwards. The hook and the rules cover the top-level files only, not sub-folders or the files of a change (`CHG-nnn`); do not edit those by hand either. `/health` flags a hand edit made any other way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([start page](00-user-guide.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
 
 ## Audit trail
 
-Git history plus the workspace's own logs answer "who decided what and when": `01_discovery/decisions.md`, `01_discovery/gap_resolution_log.md`, `01_discovery/agent_annotation_log.md` and `07_changes/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log in `.sentinel/` is local and not committed.
+A command that only reads, such as `/status`, rewrites no artifact: it adds to the command log and `last_command` only, so a `git status` after it shows no workspace change except those. Git history plus the workspace's own logs answer "who decided what and when": `01_discovery/decisions.md`, `01_discovery/gap_resolution_log.md`, `01_discovery/agent_annotation_log.md` and `07_changes/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log in `.sentinel/` is local and not committed.
 
-## Next
-
-- [Secure environments](19-appendix-security-admin.md): handling client data
-- [Workflows by situation](00-user-guide.md)
-- [Artifact reference](14-what-each-step-produces.md)
-- [Traceability and memory](17-traceability-and-memory.md)
+**Next:** [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use) (handling client data), the [start page](00-user-guide.md), the [artifact reference](14-what-each-step-produces.md) and [Traceability and memory](17-traceability-and-memory.md).
 
 ## Themes
 
-A theme controls how `/dashboard` and `/view` look: colours for light and dark mode, the meaning of each colour (which generates the legend on every page), typography and provenance. This page is for the person who customizes it, such as a developer or an admin applying a client palette or a corporate font. If you only read pages, you need just one thing: the `--theme` option, described in [Artifact views](06-deliver-and-follow.md) and [Dashboard](06-deliver-and-follow.md).
+A theme controls how `/dashboard` and `/view` look: colours for light and dark mode, the meaning of each colour (which generates the legend on every page), typography and provenance. This section is for the person who customizes it, such as a developer or an admin applying a client palette or a corporate font. If you only read pages, you need just one thing: the `--theme` option, described in [Artifact views](06-deliver-and-follow.md#artifact-views) and [Dashboard](06-deliver-and-follow.md#dashboard).
 
 The repository ships exactly one theme, `neutral`. Your own themes live on your machine and never enter git.
 
@@ -115,8 +122,8 @@ The repository ships exactly one theme, `neutral`. Your own themes live on your 
 
 ```bash
 /dashboard --theme neutral
-/view ACME_PORTAL --artifact prd --theme acme
-/view ACME_PORTAL --artifact prd --theme C:\path\to\acme.json
+/view ALTA_PROV --artifact prd --theme corp
+/view ALTA_PROV --artifact prd --theme C:\path\to\corp.json
 ```
 
 `--theme` takes a built-in name, a local theme name, or the path to a theme JSON.
@@ -155,7 +162,7 @@ The theme also colours the readiness and diagrams views. The colour legend has l
 
    The **user-local themes** check covers `~/.ignite/themes` (or `IGNITE_THEMES_DIR`) and `workspaces/*/.sentinel/themes` under the root you run it on. It reports how many local themes are valid, or a `WARN` with each finding; it does not list the theme names.
 
-   Outside a clone (the plugin, the wheel or a `.pyz`) `/doctor` runs in runtime mode and does not check themes. Test the theme by building a page with it, for example `/view ACME_PORTAL --artifact prd --theme acme`: a theme that does not validate makes the command fail with the reason.
+   Outside a clone (the plugin, the wheel or a `.pyz`) `/doctor` runs in runtime mode and does not check themes. Test the theme by building a page with it, for example `/view ALTA_PROV --artifact prd --theme corp`: a theme that does not validate makes the command fail with the reason.
 
 The validator rejects a missing token, a colour that is not `#RRGGBB`, token names or font lists that could inject CSS, and any external reference (`http://`, `url(`, `//`). Themes are local-first.
 
@@ -186,31 +193,26 @@ A local theme may embed `.woff2` fonts. They become `data:` URIs inside the page
 - **Licence:** use fonts whose licence allows embedding. Heebo, Open Sans and Roboto are under the SIL Open Font License (OFL), and the licence file must travel with them.
 - **Page size:** fonts are embedded in every page, so keep to the weights you use.
 
-## Next
+**Next:** [Artifact views](06-deliver-and-follow.md#artifact-views) and [Dashboard](06-deliver-and-follow.md#dashboard) (where the theme applies), and [Install: choose your path](02-install.md) (set up the surface you work on).
 
-- [Artifact views](06-deliver-and-follow.md) and [Dashboard](06-deliver-and-follow.md): where the theme applies.
-- [Install: choose your path](02-install.md): set up the surface you work on.
-
-<!-- inc9b-split -->
-
-## Concepts
+## Folder layout for several clients
 
 ### Organizing folders: one per client, one workspace per project
 
 The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project under its `workspaces/` folder. A good habit is **one root folder per client** and **one workspace per project** of that client:
 
 ```text
-C:\clients\acme\               the folder you open: client ACME
+C:\clients\compras\             the folder you open: client COMPRAS
 ├── input\                     the client's files before you load them (optional)
-├── dashboard.html             /dashboard: every ACME project side by side
+├── dashboard.html             /dashboard: every COMPRAS project side by side
 └── workspaces\
-    ├── portal\                /init portal
-    ├── mobile-app\            /init mobile-app
-    └── reports\               /init reports
+    ├── ALTA_PROV\             /init ALTA_PROV
+    ├── ORDENES_COMPRA\        /init ORDENES_COMPRA
+    └── REPORTES_COMPRAS\      /init REPORTES_COMPRAS
 ```
 
-- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`portal`, not `acme-portal-2026`).
+- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`ALTA_PROV`, not `COMPRAS_ALTA_PROV_2026`).
 - **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
 - **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
 - **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
-- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
+- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](#option-3-one-private-repository-per-client-folder).
