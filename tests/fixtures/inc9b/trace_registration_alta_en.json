@@ -1,0 +1,15 @@
+{"prototype": "F-08", "screen": "S1", "executed": false, "mode": "proposed",
+ "elements": [
+   {"element": "S1-E01", "element_quote": "Supplier registration", "level": "established",
+    "data": "the registration being created", "contract": "registration request", "rule": "only analysts enter registrations",
+    "reads_value": "the Head of Purchasing", "anchor": {"place": "2.1", "quote": "The first version is used by Purchasing analysts, who enter the registrations, and by the Head of Purchasing, who approves them."}},
+   {"element": "S1-E04", "element_quote": "Validate tax id", "level": "established",
+    "data": "the tax id typed", "contract": "tax id check", "rule": "tax id validation is in scope",
+    "reads_value": "the approval step", "anchor": {"place": "6.1", "quote": "In scope: registration form, approvals queue and tax id validation."}},
+   {"element": "S1-E03", "element_quote": "Approval threshold: 3,000,000", "level": "unsupported", "gap": "GAP-ACCEPTANCE"},
+   {"element": "S1-E05", "element_quote": "Send for approval", "level": "inferred",
+    "basis": "the brief says the registration is sent for approval above the threshold, but not what the button does below it"}],
+ "states": [{"state": "ideal", "status": "shown"}, {"state": "empty", "status": "not_built"},
+            {"state": "loading", "status": "not_built"}, {"state": "error", "status": "not_built"}],
+ "checks": [{"check": "who_reads_value", "finding": "every captured value has a reader: the approval step", "fix_side": "none"}],
+ "questions": ["Which amount is the approval threshold, and who changes it?"]}

@@ -1,0 +1,24 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-APPROVER-ABSENCE",
+      "lens": "business",
+      "severity": "high",
+      "technique": "pre-mortem",
+      "question": "Who approves a registration when the Head of Purchasing is absent?",
+      "evidence": "the threshold set by the Head of Purchasing",
+      "description": "Only one approver is named, so the queue stops when that person is away."
+    },
+    {
+      "id": "GAP-AUDIT-EXPORT",
+      "lens": "compliance",
+      "severity": "medium",
+      "technique": "role-play",
+      "question": "Which approval records must an internal auditor be able to retrieve?",
+      "evidence": "approvals queue",
+      "description": "The queue is in scope but nothing says what is kept or for how long."
+    }
+  ],
+  "premortem": ["At three months the queue grew for a week because the only approver was on leave."],
+  "assumptions_inverted": ["Assumed the threshold is a single amount; if it depends on the supplier category, the rule changes."]
+}

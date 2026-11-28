@@ -1,0 +1,15 @@
+flowchart TD
+    N{{"/next: at any point it names the one step to take now"}}
+    A["Request arrives<br/>/init, /ingest"] --> B["Confirm brief settings once<br/>/brief --profile --genesis"]
+    B --> C["Plan a question round<br/>/gaps --top 5"]
+    C --> D["Send the interview script<br/>/export --format interview"]
+    D --> E["Client answers<br/>/resolve-gaps"]
+    E --> F{{"/maturity: any blocking question left?"}}
+    F -- "BLOCKED" --> C
+    F -- "READY_FOR_SPECS" --> G["Specs, stories, test cases<br/>/specs, /backlog, /quality (next pages)"]
+    G --> H["Check and hand off<br/>/validate, /health, /status"]
+    N -.-> A
+    N -.-> C
+    N -.-> F
+    N -.-> G
+    X["Side paths, any time<br/>/sync new source, /assume, /annotate, /challenge, /scrutinize, /context-request, /prototype"] -.-> C
