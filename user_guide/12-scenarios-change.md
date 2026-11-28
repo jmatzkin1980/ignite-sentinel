@@ -57,27 +57,82 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
    }
    ```
 
+   (abridged)
+
 2. **Propose.** The assistant writes the cut criteria and the releases from the brief, with an anchor quoted for each. `/split ALTA_PROV --propose --source input/proposal.json` stores it as a proposal and previews what confirming would refuse. A refused proposal lists every finding (`layer_cut`, `empty_release`, `criterion_not_written`, `criterion_without_source`).
 
-   ```text
-   status: proposal
-   assessment: cannot_decide
-   releases: r1 (wave 0), r2 (wave 1), r3 (wave 2)
-   criteria: C1, C2
-   partition_preview: valid: true, codes: []
-   warning: the assessment says cannot_decide: the BA decides whether a series is worth it
+   ```json
+   {
+     "status": "proposal",
+     "assessment": "cannot_decide",
+     "releases": [
+       {
+         "id": "r1",
+         "wave": 0
+       },
+       {
+         "id": "r2",
+         "wave": 1
+       },
+       {
+         "id": "r3",
+         "wave": 2
+       }
+     ],
+     "criteria": [
+       "C1",
+       "C2"
+     ],
+     "partition_preview": {
+       "valid": true,
+       "codes": []
+     },
+     "warning": "the assessment says cannot_decide: the BA decides whether a series is worth it"
+   }
    ```
+
+   (abridged)
 
 3. **Confirm, with the people who own the cut.** The names are theirs, not the assistant's. `/split ALTA_PROV --confirm --ba "Ana Ruiz" --tech "Platform Team"` writes the confirmed cut and one brief per release. The client's own confirmation stays open as a question on purpose.
 
-   ```text
-   status: confirmed
-   confirmed_by: ba Ana Ruiz, technical_team Platform Team
-   client_confirmation_gap: GAP-SPLIT-CLIENT
-   releases: r1, r2, r3
-   waves: 0: r1, 1: r2, 2: r3
-   coverage: scope_6_1 3 of 3, build_items 3 of 3
+   ```json
+   {
+     "status": "confirmed",
+     "confirmed_by": {
+       "ba": "Ana Ruiz",
+       "technical_team": "Platform Team"
+     },
+     "client_confirmation_gap": "GAP-SPLIT-CLIENT",
+     "releases": [
+       "r1",
+       "r2",
+       "r3"
+     ],
+     "waves": {
+       "0": [
+         "r1"
+       ],
+       "1": [
+         "r2"
+       ],
+       "2": [
+         "r3"
+       ]
+     },
+     "coverage": {
+       "scope_6_1": {
+         "covered": 3,
+         "total": 3
+       },
+       "build_items": {
+         "covered": 3,
+         "total": 3
+       }
+     }
+   }
    ```
+
+   (abridged)
 
 4. **Build one release at a time.** `--release r1` on `/specs`, `/backlog` and `/quality` writes the files of r1 in their own sub-folders (`03_specs/r1/`, `04_backlog/r1/`, `05_quality/r1/`). `/next --release r1` names the step. A release that is not in the series is refused, and so is any request about a release before the series is confirmed.
 
@@ -96,6 +151,8 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
    }
    ```
 
+   (abridged)
+
    ```text
    sentinel error: r9 is not a release of the confirmed series
    ```
@@ -110,25 +167,56 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
    sentinel error: r1 cannot close: stories not Done: US-001 (/story-status --release r1)
    ```
 
-   ```text
-   status: closed
-   release: r1
-   closed: date 2026-11-28, evidence input/r1-closing-check.md, stories US-001
-   unblocked: r2
-   guide: workspaces/ALTA_PROV/02_requirements/series/release-guide.md
+   ```json
+   {
+     "status": "closed",
+     "release": "r1",
+     "closed": {
+       "date": "2026-11-28",
+       "evidence": "input/r1-closing-check.md",
+       "closed_by": {
+         "ba": "Ana Ruiz",
+         "technical_team": "Platform Team"
+       },
+       "stories": [
+         "US-001"
+       ]
+     },
+     "unblocked": [
+       "r2"
+     ],
+     "guide": "workspaces/ALTA_PROV/02_requirements/series/release-guide.md"
+   }
    ```
+
+   (abridged)
 
    "Show me the release guide" (`/view ALTA_PROV --artifact release-guide`) opens the whole series as one page: `08_context_packs/views/release-guide.html`.
 
 6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here only r1, because r2 was not derived yet).
 
-   ```text
-   status: moved
-   change: unit C-03, from r3 to r2, reason "the client asked for payment setup together with approval"
-   releases_changed: r1, r2, r3
-   stale_derivations: r1
-   next: run /specs, /backlog and /quality with --release for each release in stale_derivations
+   ```json
+   {
+     "status": "moved",
+     "change": {
+       "unit": "C-03",
+       "from": "r3",
+       "to": "r2",
+       "reason": "the client asked for payment setup together with approval"
+     },
+     "releases_changed": [
+       "r1",
+       "r2",
+       "r3"
+     ],
+     "stale_derivations": [
+       "r1"
+     ],
+     "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"
+   }
    ```
+
+   (abridged)
 
    Moving it straight back is refused until a written cut criterion decides it. The assistant names the round trip and the open question `GAP-SPLIT-CRITERION`, and asks which criterion decides it.
 
@@ -187,18 +275,53 @@ Purchasing wants the supplier registration to send high-amount registrations for
    /brief ALTA_PROV --profile INT,UI --genesis brownfield-extension --validation-direction to-build
    ```
 
-   ```text
-   confirmed: false
-   contradictions: contradiction: profile MIG implies genesis brownfield-replacement, declared greenfield (an initial load in greenfield is not MIG)
-   stderr: sentinel warning: the brief settings are not confirmed: profile MIG contradicts genesis greenfield (...); GAP-BRIEF-PROFILE stays open. Run /brief ALTA_PROV --profile UI --genesis greenfield.
+   ```json
+   {
+     "brief_settings": {
+       "confirmed": false,
+       "settings": {
+         "profiles": [
+           "MIG"
+         ],
+         "genesis": "greenfield",
+         "validation_direction": "to-build",
+         "contradictions": [
+           "contradiction: profile MIG implies genesis brownfield-replacement, declared greenfield (an initial load in greenfield is not MIG)"
+         ]
+       },
+       "gap": {
+         "id": "GAP-BRIEF-PROFILE",
+         "severity": "critical",
+         "blocking": true
+       }
+     }
+   }
    ```
 
+   (abridged)
+
    ```text
-   confirmed: true
-   profiles: INT, UI
-   genesis: brownfield-extension
-   validation_direction: to-build
+   sentinel warning: the brief settings are not confirmed: profile MIG contradicts genesis greenfield (contradiction: profile MIG implies genesis brownfield-replacement, declared greenfield (an initial load in greenfield is not MIG)); GAP-BRIEF-PROFILE stays open. Run /brief ALTA_PROV --profile UI --genesis greenfield.
    ```
+
+   ```json
+   {
+     "brief_settings": {
+       "confirmed": true,
+       "settings": {
+         "profiles": [
+           "INT",
+           "UI"
+         ],
+         "genesis": "brownfield-extension",
+         "validation_direction": "to-build",
+         "contradictions": []
+       }
+     }
+   }
+   ```
+
+   (abridged)
 
 2. **The assistant harvests the code.** The `sentinel-brownfield-harvest` skill reads it in blocks (inventory, architecture, data and integrations, security and constraints, operations, technology) and writes a Markdown file. Every claim carries a tag: a *fact* read in a named file, an *inference* the code does not state, *not found* (looked for and not there), *out of code* (only a person can say, such as owners or SLAs), or a *divergence* (the documentation and the code disagree).
 
@@ -260,6 +383,8 @@ Purchasing wants the supplier registration to send high-amount registrations for
    }
    ```
 
+   (abridged)
+
    The out-of-code topic became a low-severity question for a person (`GAP-HRV-AD7434EF`, "Who confirms: ..."). The divergence became a high-severity question for you (`GAP-HRV-B42867F4`): "Which governs: what is documented or what is built?". You decide and record it by answering the question.
 
 4. **Recompile the brief.** The technical places of the brief now cite the harvest: the facts with their files, the inference marked as inferred, and a coverage line. The brief now rests on the code, not on recollection.
@@ -281,10 +406,24 @@ Purchasing wants the supplier registration to send high-amount registrations for
    /scrutinize ALTA_PROV --lens technical --source input/scrutiny.json
    ```
 
-   ```text
-   merged: GAP-SCRUTINY-APPROVAL-STEP
-   report: workspaces/ALTA_PROV/01_discovery/scrutiny_report.md
+   ```json
+   {
+     "mode": "scrutiny",
+     "merged": [
+       "GAP-SCRUTINY-APPROVAL-STEP"
+     ],
+     "report": "workspaces/ALTA_PROV/01_discovery/scrutiny_report.md",
+     "gap_counts": {
+       "open": 33,
+       "closed": 1,
+       "blocking_open": 4,
+       "total": 34,
+       "scrutiny_origin": 1
+     }
+   }
    ```
+
+   (abridged)
 
 6. **Ask the technology team for what only they know.** The request is cited and tells the team what to document (owners, SLAs, volumes); it does not do their analysis. It moves from active to answered to closed, and closing without a reason is refused. Bring their delivery in as a new source with `/sync --source FILE`.
 
@@ -295,20 +434,27 @@ Purchasing wants the supplier registration to send high-amount registrations for
    /context-request ALTA_PROV --id CTX-001 --status closed --reason "technology pack delivered and synced"
    ```
 
-   ```text
-   context_request_id: CTX-001
-   path: workspaces/ALTA_PROV/08_context_packs/requests/technology_context_request.md
+   ```json
+   {
+     "project_id": "ALTA_PROV",
+     "domain": "technology",
+     "context_request_id": "CTX-001",
+     "path": "workspaces/ALTA_PROV/08_context_packs/requests/technology_context_request.md"
+   }
    ```
 
    ```text
    sentinel error: --status closed needs --reason.
    ```
 
-   ```text
-   context_request_id: CTX-001
-   from: answered
-   to: closed
-   reason: technology pack delivered and synced
+   ```json
+   {
+     "context_request_id": "CTX-001",
+     "from": "answered",
+     "to": "closed",
+     "via": "context-request",
+     "reason": "technology pack delivered and synced"
+   }
    ```
 
 | Goes in | Comes out |
@@ -390,6 +536,8 @@ The five questions where a person decides are the ones to slow down on: the bord
 }
 ```
 
+(abridged)
+
 The last one has no command, and says what `done` means:
 
 ```json
@@ -402,6 +550,8 @@ The last one has no command, and says what `done` means:
   "warnings": []
 }
 ```
+
+(abridged)
 
 ```json
 {
@@ -452,32 +602,85 @@ Say the supplier backoffice was itself built with Sentinel and its backlog exist
 /backlog ALTA_PROV --change CHG-003
 ```
 
-```text
-closed: GAP-ACCEPTANCE
-answered: GAP-BUSINESS-RULES
-affects_findings: GAP-BUSINESS-RULES: Affects is missing (US-nnn stories or `none`) for a MODIFIED Delta; candidates: none
+```json
+{
+  "change_id": "CHG-003",
+  "closed": [
+    "GAP-ACCEPTANCE"
+  ],
+  "answered": [
+    "GAP-BUSINESS-RULES"
+  ],
+  "affects_findings": [
+    {
+      "gap": "GAP-BUSINESS-RULES",
+      "candidates": [],
+      "note": "Affects is missing (US-nnn stories or `none`) for a MODIFIED Delta; candidates: none"
+    }
+  ]
+}
 ```
 
-```text
-closed: GAP-BUSINESS-RULES, GAP-ACCEPTANCE
-ears_rows: REQ-EARS-004
-gap_counts: open 15, closed 6, blocking_open 0, total 21
+(abridged)
+
+```json
+{
+  "change_id": "CHG-003",
+  "closed": [
+    "GAP-BUSINESS-RULES",
+    "GAP-ACCEPTANCE"
+  ],
+  "gap_counts": {
+    "open": 15,
+    "closed": 6,
+    "blocking_open": 0,
+    "total": 21
+  },
+  "ears_rows": [
+    "REQ-EARS-004"
+  ]
+}
 ```
 
-```text
-units: SPEC-U-002, SPEC-U-003
-functionalities: FUN-01, FUN-02
-preserved: REQ-EARS-002
+(abridged)
+
+```json
+{
+  "change_id": "CHG-003",
+  "units": [
+    "SPEC-U-002",
+    "SPEC-U-003"
+  ],
+  "functionalities": [
+    "FUN-01",
+    "FUN-02"
+  ],
+  "preserved": [
+    "REQ-EARS-002"
+  ],
+  "next_step": "Review 03_specs/CHG-003/specs.md; then /backlog ALTA_PROV --change CHG-003 derives the stories."
+}
 ```
 
-```text
-change_id: CHG-003
-epic: EPIC-CHG-003
-stories: US-002, US-003
-change_requests: US-003
-stale: []
-warnings: []
+(abridged)
+
+```json
+{
+  "change_id": "CHG-003",
+  "epic": "EPIC-CHG-003",
+  "stories": [
+    "US-002",
+    "US-003"
+  ],
+  "change_requests": [
+    "US-003"
+  ],
+  "stale": [],
+  "warnings": []
+}
 ```
+
+(abridged)
 
 (abridged.) `US-003` is a *change request* on `US-001`: its file has `type: change_request`, `change: CHG-003`, `delta: MODIFIED` and `modifica: US-001`. `US-001` stays `Done`; it only gains `modificada_por: US-003`, so whoever reads it knows it has a pending change. `stale` is empty, because the story the change affects was already implemented.
 
@@ -528,27 +731,94 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    /split ALTA_PROV --confirm --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
    ```
 
-   ```text
-   recommendation: no_split
-   why: no split signal lit; 5 build items in 9.1 fit one session
+   ```json
+   {
+     "recommendation": "no_split",
+     "why": [
+       "no split signal lit",
+       "5 build items in 9.1 fit one session"
+     ],
+     "lit": [
+       "N1"
+     ],
+     "undetermined": [
+       "S2"
+     ]
+   }
    ```
 
-   ```text
-   status: proposal
-   assessment: no_split
-   criteria: C1, C2
-   partition_preview: valid: true, codes: []
-   warning: the assessment says no_split: the BA decides whether a series is worth it
+   (abridged)
+
+   ```json
+   {
+     "status": "proposal",
+     "assessment": "no_split",
+     "releases": [
+       {
+         "id": "r1",
+         "wave": 0
+       },
+       {
+         "id": "r2",
+         "wave": 1
+       },
+       {
+         "id": "r3",
+         "wave": 2
+       }
+     ],
+     "criteria": [
+       "C1",
+       "C2"
+     ],
+     "partition_preview": {
+       "valid": true,
+       "codes": []
+     },
+     "warning": "the assessment says no_split: the BA decides whether a series is worth it"
+   }
    ```
 
-   ```text
-   status: confirmed
-   confirmed_by: ba Ana Ruiz, technical_team Platform Team
-   client_confirmation_gap: GAP-SPLIT-CLIENT
-   releases: r1, r2, r3
-   waves: 0: r1, 1: r2, 2: r3
-   coverage: scope_6_1 5 of 5, build_items 5 of 5
+   (abridged)
+
+   ```json
+   {
+     "status": "confirmed",
+     "confirmed_by": {
+       "ba": "Ana Ruiz",
+       "technical_team": "Platform Team"
+     },
+     "client_confirmation_gap": "GAP-SPLIT-CLIENT",
+     "releases": [
+       "r1",
+       "r2",
+       "r3"
+     ],
+     "waves": {
+       "0": [
+         "r1"
+       ],
+       "1": [
+         "r2"
+       ],
+       "2": [
+         "r3"
+       ]
+     },
+     "coverage": {
+       "scope_6_1": {
+         "covered": 5,
+         "total": 5
+       },
+       "build_items": {
+         "covered": 5,
+         "total": 5
+       }
+     }
+   }
    ```
+
+   (abridged)
 
 2. **Derive and close `r1`.** `--release r1` on `/specs` and `/backlog` builds only what `r1` carries. When its stories are Done with evidence, the close goes through. The units of `r1` become preserved behavior of the next release.
 
@@ -558,27 +828,85 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    /split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
    ```
 
-   ```text
-   status: derived
-   release: r1
-   units: SPEC-U-001, SPEC-U-003, SPEC-U-004, SPEC-U-005, SPEC-U-006
-   functionalities: FUN-03, FUN-04
-   next_step: Review 03_specs/CHG-001/r1/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1.
+   ```json
+   {
+     "change_id": "CHG-001",
+     "status": "derived",
+     "release": "r1",
+     "units": [
+       "SPEC-U-001",
+       "SPEC-U-003",
+       "SPEC-U-004",
+       "SPEC-U-005",
+       "SPEC-U-006"
+     ],
+     "path": "03_specs/CHG-001/r1/specs.md",
+     "functionalities": [
+       "FUN-03",
+       "FUN-04"
+     ],
+     "next_step": "Review 03_specs/CHG-001/r1/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
+   }
    ```
 
-   ```text
-   release: r1
-   stories: US-001, US-002
-   slices: US-001 = FUN-03 (SPEC-U-001, -003, -005, -006), US-002 = FUN-04 (SPEC-U-004)
+   ```json
+   {
+     "release": "r1",
+     "change_id": "CHG-001",
+     "epic": "EPIC-CHG-001",
+     "stories": [
+       "US-001",
+       "US-002"
+     ],
+     "slices": {
+       "US-001": {
+         "functionality": "FUN-03",
+         "units": [
+           "SPEC-U-001",
+           "SPEC-U-003",
+           "SPEC-U-005",
+           "SPEC-U-006"
+         ],
+         "axis": "all"
+       },
+       "US-002": {
+         "functionality": "FUN-04",
+         "units": [
+           "SPEC-U-004"
+         ],
+         "axis": "all"
+       }
+     },
+     "slice_plan": "04_backlog/CHG-001/r1/SLICE-PLAN.md"
+   }
    ```
 
-   ```text
-   status: closed
-   release: r1
-   closed: date 2026-11-28, evidence input/r1-closing-check.md, stories US-001, US-002
-   unblocked: r2
-   stale_derivations: []
+   (abridged)
+
+   ```json
+   {
+     "status": "closed",
+     "release": "r1",
+     "closed": {
+       "date": "2026-11-28",
+       "evidence": "input/r1-closing-check.md",
+       "closed_by": {
+         "ba": "Ana Ruiz",
+         "technical_team": "Platform Team"
+       },
+       "stories": [
+         "US-001",
+         "US-002"
+       ]
+     },
+     "unblocked": [
+       "r2"
+     ],
+     "stale_derivations": []
+   }
    ```
+
+   (abridged)
 
    `/next --change CHG-001` now names the release it waits for: `/specs ALTA_PROV --change CHG-001 --release r2`.
 
@@ -592,17 +920,55 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    /next ALTA_PROV --change CHG-001
    ```
 
-   ```text
-   closed: GAP-QUALITY-WEAK-WORD-SMELL
-   ears_rows: REQ-EARS-010
-   gap_counts: open 9, closed 12, blocking_open 0, total 21
+   ```json
+   {
+     "change_id": "CHG-001",
+     "closed": [
+       "GAP-QUALITY-WEAK-WORD-SMELL"
+     ],
+     "gap_counts": {
+       "open": 9,
+       "closed": 12,
+       "blocking_open": 0,
+       "total": 21
+     },
+     "ears_rows": [
+       "REQ-EARS-010"
+     ]
+   }
    ```
 
-   ```text
-   units: SPEC-U-001 ... SPEC-U-008
-   functionalities: FUN-01, FUN-02, FUN-03, FUN-04
-   preserved: REQ-EARS-003, REQ-EARS-008
+   (abridged)
+
+   ```json
+   {
+     "change_id": "CHG-001",
+     "path": "03_specs/CHG-001/specs.md",
+     "units": [
+       "SPEC-U-001",
+       "SPEC-U-002",
+       "SPEC-U-003",
+       "SPEC-U-004",
+       "SPEC-U-005",
+       "SPEC-U-006",
+       "SPEC-U-007",
+       "SPEC-U-008"
+     ],
+     "functionalities": [
+       "FUN-01",
+       "FUN-02",
+       "FUN-03",
+       "FUN-04"
+     ],
+     "preserved": [
+       "REQ-EARS-003",
+       "REQ-EARS-008"
+     ],
+     "prd": "03_specs/CHG-001/prd.md"
+   }
    ```
+
+   (abridged)
 
    ```json
    {
@@ -614,6 +980,8 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    }
    ```
 
+   (abridged)
+
 4. **Move it to an open release.** Nothing is built in `r1` again. `/split --move --unit` sends the unit to `r2`, dates the move in `02_requirements/CHG-001/series/scope_changes.md`, and `/next` asks for the specs of `r2`, which now carry it.
 
    ```text
@@ -621,19 +989,42 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    /specs ALTA_PROV --change CHG-001 --release r2
    ```
 
-   ```text
-   status: moved
-   change: unit SPEC-U-008, from r1 to r2
-   releases_changed: r2
-   stale_derivations: []
+   ```json
+   {
+     "status": "moved",
+     "change": {
+       "unit": "SPEC-U-008",
+       "from": "r1",
+       "to": "r2",
+       "reason": "the late row belongs to the approval, which r1 already delivered"
+     },
+     "releases_changed": [
+       "r2"
+     ],
+     "stale_derivations": []
+   }
    ```
 
-   ```text
-   status: derived
-   release: r2
-   units: SPEC-U-002, SPEC-U-008
-   functionalities: FUN-02, FUN-04
+   (abridged)
+
+   ```json
+   {
+     "change_id": "CHG-001",
+     "status": "derived",
+     "release": "r2",
+     "units": [
+       "SPEC-U-002",
+       "SPEC-U-008"
+     ],
+     "path": "03_specs/CHG-001/r2/specs.md",
+     "functionalities": [
+       "FUN-02",
+       "FUN-04"
+     ]
+   }
    ```
+
+   (abridged)
 
    From here `r2` is built like `r1` (backlog, stories Done, close), then `r3`. If every release were closed when the new unit arrived, `/next` would not offer a release to move it to: `/validate --change` names the way out, a new release proposed with `/split --propose` ([page 09](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release)).
 
@@ -714,6 +1105,8 @@ The Purchasing team started the supplier registration project before using Senti
    }
    ```
 
+   (abridged)
+
    The system exists, so say it extends it: `/brief ALTA_PROV --profile UI --genesis brownfield-extension`. After it, `/next` says `resolve_blocking`: the questions of the project stay open until someone answers them with a source cited; the old documents do not close any of them.
 
 3. **A mature brief is not rewritten.** The team's brief carries ids (`RN-`, `CA-`, `Decision`), so Sentinel can inventory every element and measure what you have confirmed, as it does for a change. The inventory counts the 11 elements:
@@ -722,13 +1115,28 @@ The Purchasing team started the supplier registration project before using Senti
    /extract ALTA_PROV
    ```
 
-   ```text
-   action: inventory
-   total: 11
-   by_kind: rule 4, criterion 3, decision 1, section 3
-   coverage: 0 of 11 (Rules 0 of 4, Criteria 0 of 3, Decisions 0 of 1, Sections 0 of 3)
-   worksheet: workspaces/ALTA_PROV/02_requirements/extraction/proposals_template.md
+   ```json
+   {
+     "action": "inventory",
+     "total": 11,
+     "by_kind": {
+       "rule": 4,
+       "criterion": 3,
+       "decision": 1,
+       "section": 3
+     },
+     "coverage": {
+       "state": "current",
+       "total": 11,
+       "covered": 0,
+       "pending": 11,
+       "text": "0 of 11 (Rules 0 of 4, Criteria 0 of 3, Decisions 0 of 1, Sections 0 of 3)"
+     },
+     "worksheet_path": "workspaces/ALTA_PROV/02_requirements/extraction/proposals_template.md"
+   }
    ```
+
+   (abridged)
 
    From there the assistant proposes what each element becomes, quoting the line, and you confirm by section (`/extract --proposals`, `--confirm`): the confirmed rows enter the requirements of the project. A brief with no written ids is not extracted; it is answered through questions as in [Scenario 1](11-scenarios-project.md#scenario-1-a-new-project-from-one-request).
 
