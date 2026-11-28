@@ -503,4 +503,4 @@ workspaces/portal/
 3. Without `--release`, a command works on the whole project.
 4. `/split portal --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
 
-The full flow is in [Workflows](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release).
+The full flow is in [Workflows](09-big-changes-in-releases.md#1-ask-whether-to-split).

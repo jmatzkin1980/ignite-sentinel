@@ -348,7 +348,7 @@ Real result (abridged):
 }
 ```
 
-**What it means:** you may go on to specs. The other open questions are not lost: they stay visible as pending marks in the brief and the PRD. If `/maturity` says `BLOCKED` (it lists the blocking gaps), go back to step 5 for another round. If the scope is too big for one delivery, see [release split](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release) before specs.
+**What it means:** you may go on to specs. The other open questions are not lost: they stay visible as pending marks in the brief and the PRD. If `/maturity` says `BLOCKED` (it lists the blocking gaps), go back to step 5 for another round. If the scope is too big for one delivery, see [release split](09-big-changes-in-releases.md#1-ask-whether-to-split) before specs.
 
 Optional: ask a fresh AI reader whether the brief is enough to start building, with `/self-review ALTA_PROV --sufficiency --source sufficiency.json` (the `sentinel-self-review` skill writes that file).
 
