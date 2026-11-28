@@ -1,141 +1,88 @@
 # Big changes in releases
 
-<!-- inc9b-split -->
+## When to use this page
 
-## Workspace shape
+Use it when a brief, or a change, is more than one delivery can carry, or when the client wants staged delivery. Sentinel can cut the work into releases (`r1`, `r2`, `r3`), derive the specs and stories of each release on its own, close a release when it is done and move scope between releases with a record. It works the same for a whole project and for one change; the change takes `--change CHG-001` on every command.
 
-### A project split into releases
+If one delivery is enough, skip this page: the normal path ([page 05](05-from-brief-to-backlog.md) for a project, [page 08](08-consolidate-and-deliver-a-change.md) for a change) already covers it.
 
-When one brief is too big for one delivery, `/split` divides it into releases inside the same workspace. Nothing moves to another folder: each release gets a sub-folder next to the project-wide files.
+## Ask it like this
+
+| You say | Where it goes |
+|---|---|
+| "Should this project be split into releases?" (or "...this change...") | [1. Ask whether to split](#1-ask-whether-to-split) |
+| "Propose a release series, quoting the brief for each cut." | [2. Propose the releases](#2-propose-the-releases) |
+| "Confirm the release split. The BA is Ana Ruiz and the technical team is Platform Team." | [3. Confirm it](#3-confirm-it) |
+| "Build the specs and the stories of release r1 only." | [4. Work one release at a time](#4-work-one-release-at-a-time) |
+| "Show me the release guide." / "Show me the release summary." | [5. Follow the whole series](#5-follow-the-whole-series) |
+| "Close r1. The closing check is in input/r1-closing-check.md." | [6. Close a release](#6-close-a-release) |
+| "Move item C-03 from r3 to r2: the client asked for it." | [7. Move scope between releases](#7-move-scope-between-releases) |
+| "This change is too big. Split it into releases." | [8. Split a change](#8-split-a-change) |
+| "A new requirement arrived after r1 was closed." | [9. A new unit lands on a closed release](#9-a-new-unit-lands-on-a-closed-release) |
+
+## The picture
+
+![A big change split into releases: assess, propose, confirm, derive and close r1, r2 and r3, with the two ways out when a new unit lands on a closed release](images/journey-change-releases.svg)
+
+The picture draws a change. A project follows the same steps without `--change`, from the project brief instead of the change's final brief.
+
+Nothing moves to another folder. Each release gets a sub-folder next to the files of the whole.
 
 ```text
-workspaces/portal/
+workspaces/ALTA_PROV/
   02_requirements/
     project-brief.md       the whole project's brief
     series/                proposal, confirmed partition, index, release guide, scope changes
-    r1/project-brief.md    release 1's brief
-    r2/project-brief.md    release 2's brief
-  03_specs/r1/  03_specs/r2/            /specs portal --release r1
-  04_backlog/r1/  04_backlog/r2/        /backlog portal --release r1
-  05_quality/r1/  06_traceability/r1/  08_context_packs/r1/
+    r1/project-brief.md    the brief of release 1 (never edit it by hand)
+    r2/project-brief.md
+    r3/project-brief.md
+  03_specs/r1/   04_backlog/r1/   05_quality/r1/   06_traceability/r1/   08_context_packs/r1/
 ```
 
-1. `/split portal --assess` says whether a split is worth it; `--propose` stores a proposal; `--confirm` (with the names of the BA and the technical lead) compiles one brief per release.
-2. Downstream commands take `--release rN`: `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status` and `/next`. Their output goes to that release's sub-folder.
-3. Without `--release`, a command works on the whole project.
-4. `/split portal --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
+A change keeps the same layout one level down: `02_requirements/CHG-001/series/`, `02_requirements/CHG-001/r1/`, `03_specs/CHG-001/r1/`, `04_backlog/CHG-001/r1/` and `08_context_packs/CHG-001/r1/`. The briefs of the releases are rebuilt whenever the whole brief changes.
 
-The full flow is in [Workflows](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release).
+| Goes in | Comes out |
+|---|---|
+| The brief (the project brief, or the sealed final brief of the change) | `series/proposal.json` (the proposed cut), then `series/partition.json` (the confirmed cut, with who closed which release), `series/index.md`, `series/release-guide.md`, and one `rN/project-brief.md` per release |
+| Your decision to move a unit | `series/scope_changes.md` and `.json` (dated record of every move) |
+| The closing check of a release | The release marked closed in `partition.json`, with the evidence file kept |
+| `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next` | Their usual files, in the sub-folder `<layer>/rN/` |
 
-## The scope is too big for one release
+Without `--release` a command works on the whole project, and nothing changes for a project that was never split. The state of the project (`state.json`) is not touched by a release run.
 
-**When this happens.** The brief describes more than one release can carry, or the client wants staged delivery.
+## 1. Ask whether to split
 
-**What to do.**
+**Tell the assistant:** "Should ALTA_PROV be split into releases?"
 
-1. Ask whether to split.
+**You'll see:** a recommendation with its reasons, and nothing is split yet. The recommendation is `split`, `no_split` or `cannot_decide`.
 
-   **Tell the assistant:** "Should ACME_PORTAL be split into releases?"
+```text
+/split ALTA_PROV --assess
+```
 
-   **You'll see:** A recommendation (split, do not split, or cannot decide) with its reasons. Nothing is split yet.
+The example is a small supplier portal (`tests/fixtures/inc9b/series_request_en.md`): registration with attachments, approval by Compliance reviewers, and payment setup through the treasury system, "in a later release". The answer is real:
 
-   **What it means:** It informs your decision; the team decides.
+```json
+{
+  "recommendation": "cannot_decide",
+  "why": [
+    "split signals lit: S3",
+    "no-split signals lit: N1",
+    "the BA weighs them, or closes what lights the no-split signals, and assesses again"
+  ],
+  "lit": [
+    "S3",
+    "N1"
+  ],
+  "undetermined": [],
+  "path": ".../workspaces/ALTA_PROV/01_discovery/split_assessment.md",
+  "json": ".../workspaces/ALTA_PROV/01_discovery/split_assessment.json"
+}
+```
 
-   ```text
-   /split ACME_PORTAL --assess
-   ```
+`S3` says the sources place parts of the scope at different moments. `N1` says the brief has a single acceptance line, so no part would have something of its own to show. Sentinel counts signals and quotes where it saw each one; there is no numeric threshold, and the team decides. `01_discovery/split_assessment.md` lists the seven signals that favour a split and the five that do not, each with its anchor in the brief; for a change it is `01_discovery/CHG-001/split_assessment.md`. It runs again whenever the brief changes.
 
-2. Have the assistant write a proposal.
-
-   **Tell the assistant:** "Propose a release series for ACME_PORTAL, with cut criteria, quoting the brief for each anchor."
-
-   **You'll see:** The proposal stored, with what confirming it would still refuse.
-
-   **What it means:** A stored proposal is still only a proposal.
-
-   ```text
-   /split ACME_PORTAL --propose --source proposal.json
-   ```
-
-   The `sentinel-release-split` skill writes the file.
-
-3. When the BA and the technical team agree, confirm with their names. They give the names, not the assistant.
-
-   **Tell the assistant:** "Confirm the release split. The BA is Ana Ruiz and the technical team is Platform Team."
-
-   **You'll see:** A series overview and one brief per release, plus an open question for the client's own confirmation.
-
-   **What it means:** Release briefs are never edited by hand; they are rebuilt whenever the whole brief changes.
-
-   ```text
-   /split ACME_PORTAL --confirm --ba "BA NAME" --tech "TEAM NAME"
-   ```
-
-   Writes `02_requirements/series/index.md` and `02_requirements/r1/project-brief.md`, ...; opens `GAP-SPLIT-CLIENT`.
-
-4. Work each release on its own.
-
-   **Tell the assistant:** "Build the specs, backlog and quality check for release r1 only."
-
-   **You'll see:** The documents for r1.
-
-   **What it means:** Each release has its own documents and status. Follow the whole series in its release guide ("show me the release guide").
-
-   ```text
-   /specs ACME_PORTAL --release r1
-   /backlog ACME_PORTAL --release r1
-   /quality ACME_PORTAL --release r1
-   /status ACME_PORTAL --release r1
-   /view ACME_PORTAL --artifact release-guide
-   ```
-
-5. Move scope between releases with a reason and both names, never by editing.
-
-   **Tell the assistant:** "Move item C-03 from r1 to r2: it depends on the new ledger. Ana Ruiz and Platform Team agree."
-
-   **You'll see:** The move recorded and dated, and which releases must be rebuilt.
-
-   **What it means:** Every move is on record.
-
-   ```text
-   /split ACME_PORTAL --move --unit C-03 --from r1 --to r2 --reason "depends on the new ledger" --ba "BA NAME" --tech "TEAM NAME"
-   ```
-
-   Moves are dated in `02_requirements/series/scope_changes.md`.
-
-6. Close a release when every story is Done and its closing check ran.
-
-   **Tell the assistant:** "Close r1. The closing check is in input/r1-closing-check.md. Ana Ruiz and Platform Team confirm."
-
-   **You'll see:** The release closed and the next one unblocked.
-
-   **What it means:** The closing check result is kept as evidence.
-
-   ```text
-   /split ACME_PORTAL --close r1 --evidence input/r1-closing-check.md --ba "BA NAME" --tech "TEAM NAME"
-   ```
-
-**How you know it worked.** The proposal result shows what confirming would still refuse. Moves are dated. A check of each release says whether it is valid.
-
-**If something goes wrong.**
-
-- A brief in the older format cannot be split; confirm the brief settings first.
-- A refused proposal, partition or move lists every finding; fix them and run again.
-- A missing step refuses with a next step: confirming without a stored proposal or after the brief changed, moving or working on a release without a confirmed series, closing while a story is not Done.
-- Moving a unit back where it came from is refused and opens a question until you name the written cut criterion.
-- A change that is too big (the escalation notice says so) is split with the same three steps and `--change CHG-001`: say "this change is too big, split it into releases". The files go under the change, `/view --artifact release-guide --change CHG-001` shows the guide, and, once it is confirmed, each release is derived on its own: say "build the specs of r1" and "slice r1 into stories" (`/specs` and `/backlog --change CHG-001 --release r1`), then "close r1" when its stories are Done (`/split --change CHG-001 --close r1`); what r1 delivered is preserved behavior for r2, and a unit that belongs elsewhere moves with `--move`. `/next --change CHG-001` names the release it asks for.
-
-- Older-format brief: confirm with `/brief --profile ... --genesis ...`.
-- `--confirm` without a stored proposal or after the brief changed; `--move` or `--release` without a confirmed series; `--close` while a story is not `Done`.
-- r1 → r2 → r1 is refused and opens `GAP-SPLIT-CRITERION` until you pass `--criterion`.
-- `/validate --release r1` checks each release.
-</details>
-
-## Scenario 11: A change on something that already exists
-
-### Escalation warnings: when the change looks too big
-
-Some borders say the change is bigger than a change. Sentinel warns, but never blocks and never decides: you do. The warnings are computed from the confirmed border and the requirements, and shown by `/next`, `/status` and `/validate --change`. They are:
+**The warning and the assessment can disagree.** Sentinel also warns when the border of a change looks too big for one change. It never blocks and never decides; the warnings are computed from the confirmed border and the requirements, and `/next`, `/status` and `/validate --change` show them.
 
 | Warning | When |
 |---|---|
@@ -143,23 +90,337 @@ Some borders say the change is bigger than a change. Sentinel warns, but never b
 | `new_actors` | The border adds a role in the `nuevo` zone. |
 | `third_party_contract` | A `MODIFIED` or `REMOVED` requirement touches an adjacent endpoint or integration, a contract others rely on. |
 
-In the sample, say the head of Purchasing also wants a new role who approves the drafts, so the scope answer has `- nuevo | rol | Draft approver` instead of the drafts list (the other border surfaces stay).
+A change whose scope answer adds the role "Approval reviewer" shows this on the next step:
 
-**Tell the assistant:** "What is next for CHG-001?"
+```json
+"warnings": [
+  {
+    "trigger": "new_actors",
+    "surfaces": ["Approval reviewer"],
+    "rows": [],
+    "message": "The change border adds new roles: Approval reviewer. The BA decides: split the change into releases with /split ALTA_PROV --change CHG-001 --propose, or keep it as one change"
+  }
+]
+```
 
-**You'll see:** The usual next step (the blocking questions), and with it one warning that names the new role.
+Yet `/split --assess --change CHG-001` on the same change answers `no_split`: "no split signal lit" (it has five build items, which fit one session). The warning looks at who takes part; the assessment looks at signals in the brief. They answer different questions, so read both and decide. To keep the change as one, say "keep this change as one release, it ships together":
 
 ```text
-/next COMPRAS_PORTAL --change CHG-001
+/sources ALTA_PROV --change CHG-001 --keep-single --reason "the whole approval ships together in one release"
+```
+
+The decision is recorded with the warning that triggered it, and the warning turns into `decided: it stays one change (the whole approval ships together in one release)`. `--keep-single` is only accepted when the change has a warning to decide on; otherwise it answers `CHG-001 has no escalation warnings to decide on` (exit 3).
+
+## 2. Propose the releases
+
+**Tell the assistant:** "Propose a release series for ALTA_PROV, with the cut criteria, quoting the brief for each cut."
+
+The assistant (skill `sentinel-release-split`) writes a proposal file and gives it to Sentinel. You do not write it, but you should know what it holds: the core of the product, the written criteria that decide the cuts, the contracts between releases, and for each release its goal, its closing check, what it contains and what it depends on. Each cut cites a place of the brief with a quote that must be word for word in it. For a project the places are the project brief (`1.1`, `1.3`, `6.1`, the build items `C-01`...); for a change they are the sealed final brief of the change, which is the `08_context_packs/exports/CHG-001-project-brief.md` file (`6.1` lists the surfaces, `9.1` the `C-nn` build items). The two real proposals are `tests/fixtures/inc9b/series_proposal_en.json` and `series_change_proposal_en.json`.
+
+```text
+/split ALTA_PROV --propose --source input/proposal.json
+/split ALTA_PROV --propose --source input/proposal.json --change CHG-001
+```
+
+**You'll see:** the proposal stored, and a preview of what confirming it would check.
+
+```json
+{
+  "status": "proposal",
+  "path": ".../workspaces/ALTA_PROV/02_requirements/series/proposal.json",
+  "assessment": "cannot_decide",
+  "releases": [
+    {"id": "r1", "type": "functional", "wave": 0, "pattern": "P15", "suggested_scope": false},
+    {"id": "r2", "type": "functional", "wave": 1, "pattern": "P2", "suggested_scope": false},
+    {"id": "r3", "type": "functional", "wave": 2, "pattern": "P5", "suggested_scope": false}
+  ],
+  "criteria": ["C1", "C2"],
+  "...": "...",
+  "partition_preview": {"valid": true, "codes": []}
+}
+```
+
+(Abridged.) A stored proposal is still only a proposal. When the assessment says `no_split` the answer carries `"warning": "the assessment says no_split: the BA decides whether a series is worth it"` and the proposal is stored all the same.
+
+A proposal that does not hold is refused as a whole, with every finding, and nothing is stored. A cut quoted from a sentence the brief does not contain, for instance, gives exit 3:
+
+```text
+sentinel error: the proposal was refused (1 finding(s)): [criterion_without_source] criteria[1] C1: a criterion is written before cutting, with its why and an anchor verbatim in the brief
+```
+
+A finding of the preview (`"valid": false`) names its code. In the change example, a release that consumed a contract another release creates showed `contract_owner_mismatch` until the contract was given to the right release.
+
+## 3. Confirm it
+
+When the BA and the technical team agree, confirm with their names. They give the names, not the assistant.
+
+**Tell the assistant:** "Confirm the release split. The BA is Ana Ruiz and the technical team is Platform Team."
+
+```text
+/split ALTA_PROV --confirm --ba "Ana Ruiz" --tech "Platform Team"
+/split ALTA_PROV --confirm --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
+```
+
+**You'll see:** the confirmed cut, the waves, how much of the scope each check covered, and the files of the series.
+
+```json
+{
+  "status": "confirmed",
+  "path": ".../workspaces/ALTA_PROV/02_requirements/series/partition.json",
+  "confirmed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
+  "client_confirmation_gap": "GAP-SPLIT-CLIENT",
+  "releases": ["r1", "r2", "r3"],
+  "waves": {"0": ["r1"], "1": ["r2"], "2": ["r3"]},
+  "coverage": {
+    "scope_6_1": {"covered": 3, "total": 3},
+    "build_items": {"covered": 3, "total": 3},
+    "screens": {"covered": 0, "total": 0}
+  },
+  "...": "..."
+}
+```
+
+(Abridged.) It writes `02_requirements/series/partition.json`, `index.md`, `release-guide.md` and one `rN/project-brief.md` per release.
+
+**`GAP-SPLIT-CLIENT` is a question for the client, not a gate.** Confirming opens it: "Does the client confirm the release series?". The BA and the technical team confirmed; the client has not yet. In a change, Sentinel counts it among the operational questions (the ones that do not stop the build): `/status --change` lists it with the other operational items, and `/next --change` goes on to "Run /specs ... --release r1". In a project it stays open at medium severity and the specs and stories of r1 are built with it open, as in this example. It closes like any other question, with an answer file (`tests/fixtures/inc9b/series_client_confirms_en.md`) that you pass to `/resolve-gaps`:
+
+```text
+/resolve-gaps ALTA_PROV --source input/client-confirms-series.md
+```
+
+The result lists `GAP-SPLIT-CLIENT` under `"closed"`. Do this when the cut is final: an answer rebuilds the brief, and once the brief has changed after the confirmation, Sentinel asks for the cut again (see [If something goes wrong](#if-something-goes-wrong)).
+
+## 4. Work one release at a time
+
+**Tell the assistant:** "Build the specs, the stories and the quality check of release r1 only."
+
+```text
+/specs ALTA_PROV --release r1
+/backlog ALTA_PROV --release r1
+/quality ALTA_PROV --release r1
+/status ALTA_PROV --release r1
+/next ALTA_PROV --release r1
+```
+
+**You'll see:** the usual documents of each command, in `03_specs/r1/`, `04_backlog/r1/` and `05_quality/r1/`. `/next --release r1` names the next step of that release, for example "Check the backlog" with `/quality ALTA_PROV --release r1` after the stories exist.
+
+For a change the same two steps carry `--change CHG-001 --release r1`, and the stories of the release get an index, `04_backlog/CHG-001/r1/stories.md`:
+
+```text
+/specs ALTA_PROV --change CHG-001 --release r1
+/backlog ALTA_PROV --change CHG-001 --release r1
+```
+
+Real result of the first one (the change of the example): it derives only the units that belong to r1.
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "status": "derived",
+  "release": "r1",
+  "units": ["SPEC-U-001", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"],
+  "path": "03_specs/CHG-001/r1/specs.md",
+  "functionalities": ["FUN-03", "FUN-04"],
+  "containment": [],
+  "next_step": "Review 03_specs/CHG-001/r1/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
+}
+```
+
+`--change` and `--release` do go together on `/specs` and `/backlog`. Without a confirmed series they refuse with exit 4: `this needs a confirmed release series; run /split --confirm first` (for a project: `--release needs a confirmed release series; run /split --confirm first`). `/next`, `/status`, `/validate` and `/quality` also take both.
+
+## 5. Follow the whole series
+
+**Tell the assistant:** "Show me the release guide." Or, for the sponsor: "Show me the release summary."
+
+```text
+/view ALTA_PROV --artifact release-guide
+/view ALTA_PROV --artifact release-guide --change CHG-001
+```
+
+**You'll see:** the guide as a page you open in the browser, `08_context_packs/views/release-guide.html` (`CHG-001-release-guide.html` for a change), built from `02_requirements/series/release-guide.md`:
+
+```json
+{
+  "path": ".../workspaces/ALTA_PROV/08_context_packs/views/release-guide.html",
+  "artifact": "release-guide",
+  "source_path": "workspaces/ALTA_PROV/02_requirements/series/release-guide.md",
+  "sections": 7,
+  "markers": 0,
+  "citations": 0,
+  "trace_nodes": 0,
+  "cutoff": "2026-11-28T20:57:11+00:00",
+  "source_sha256": "2dc4272fe5e2",
+  "theme": "neutral"
+}
+```
+
+The page is the **release summary** for a sponsor: for each release its goal, what it depends on and its status. The guide in Markdown is the same content, written in the language of the project (or of the change). This is the table of the example after r1 was closed:
+
+```markdown
+| Release | Type | Wave | Goal | Depends on | Status |
+|---|---|---|---|---|---|
+| r1 Online supplier registration | functional | 0 | a Purchasing analyst registers a supplier with attachments and sees it recorded | nothing | closed 2026-11-28 (evidence `r1-closing-check.md`) |
+| r2 Compliance approval | functional | 1 | a Compliance reviewer approves a registration and the analyst sees the decision | r1 | open; not derived yet (`/specs --release r2`) |
+| r3 Payment setup | functional | 2 | an approved supplier is set up for payment in the treasury system | r2 | NOT READY by inheritance: depends hard on r2, not closed |
+```
+
+Below the table the guide lists the edges and why (`r2 → r1 (hard, K1): it reviews the registrations r1 records`), the frozen contracts, the coverage matrix (each unit of the brief and which release owns it) and what is without source or declared absent. A release that depends hard on one that is not closed is "NOT READY by inheritance".
+
+There is no `/export --artifact release-guide`: the guide is the Markdown file and the page above. It is read only; it is rebuilt with the series. See [the other views](06-deliver-and-follow.md#release-summary).
+
+## 6. Close a release
+
+A release closes when all its stories are Done and its closing check ran. You give the evidence (a file with the result of the check) and the names of the BA and the technical team.
+
+**Tell the assistant:** "Close r1. The closing check is in input/r1-closing-check.md. Ana Ruiz and Platform Team confirm."
+
+```text
+/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
+/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
+```
+
+While a story is not Done, it refuses and names it (exit 4, nothing is written):
+
+```text
+sentinel error: r1 cannot close: stories not Done: US-001 (/story-status --release r1)
+```
+
+Without the two names it refuses too: `/split --close records who closes: --ba NAME and --tech NAME are both required` (exit 3); the evidence is required as well. Move each story with `/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md` (for a change: `/story-status ALTA_PROV --story US-001 --set Done --evidence ...`, after Ready, In Progress and In Review).
+
+**You'll see:** the release closed, with the evidence kept, and which releases it unblocks.
+
+```json
+{
+  "status": "closed",
+  "release": "r1",
+  "closed": {
+    "date": "2026-11-28",
+    "evidence": "input/r1-closing-check.md",
+    "evidence_sha256": "04f821f7e377507445820a726e264a6e42529c315601cf7c5c38dd223341d64b",
+    "closed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
+    "stories": ["US-001"]
+  },
+  "unblocked": ["r2"],
+  "guide": ".../workspaces/ALTA_PROV/02_requirements/series/release-guide.md"
+}
+```
+
+After that `/next ALTA_PROV --release r2` says "Prepare PRD and specs" for r2. In a change, what a closed release delivered becomes **preserved behavior** for the next ones: the specs of r2 list the units of r1 under "Preserved behavior", each marked "(delivered in r1)", and the close also lists those units. A closed release is never derived again: `/specs ... --release r3` after r3 closed answers `r3 is already closed in the series of CHG-001: it is not derived again.`.
+
+## 7. Move scope between releases
+
+Scope moves with a reason and both names, never by editing a release brief.
+
+**Tell the assistant:** "Move item C-03 from r3 to r2: the client asked for payment setup together with approval. Ana Ruiz and Platform Team agree."
+
+```text
+/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "the client asked for payment setup together with approval" --ba "Ana Ruiz" --tech "Platform Team"
+```
+
+**You'll see:** the move recorded and dated, which releases were rebuilt, and which derivations are now stale.
+
+```json
+{
+  "status": "moved",
+  "change": {
+    "date": "2026-11-28",
+    "unit": "C-03",
+    "from": "r3",
+    "to": "r2",
+    "reason": "the client asked for payment setup together with approval",
+    "confirmed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"}
+  },
+  "releases_changed": ["r1", "r2", "r3"],
+  "stale_derivations": ["r1"],
+  "...": "...",
+  "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"
+}
+```
+
+(Abridged.) The move is written in `02_requirements/series/scope_changes.md`. Derive again each release listed in `stale_derivations` that is not closed yet (here r1 was already closed, so nothing is derived again; a closed release is never rebuilt). The first move is not held up by `GAP-SPLIT-CLIENT`, which was still open.
+
+**A round trip is refused.** Moving the same unit back where it came from needs a written cut criterion. It opens a question, `GAP-SPLIT-CRITERION`, until you name the criterion:
+
+```text
+sentinel error: round trip: C-03 already went r3 → r2; a cut criterion is not written [A42]. GAP-SPLIT-CRITERION is open: name the written criterion that decides it with --criterion Cn (written in the proposal and used by r3)
 ```
 
 ```text
-change_id: CHG-001
-key: lenses
-title: Close the change's blocking questions
-text: CHG-001 has 3 blocking gap(s) open: answer them in 01_discovery/CHG-001/gaps.md and run /resolve-gaps.
-command: /resolve-gaps COMPRAS_PORTAL --source PATH --change CHG-001
-warnings: new_actors: The change border adds new roles: Draft approver. The BA decides: split the change into releases with /split COMPRAS_PORTAL --change CHG-001 --propose, or keep it as one change
+/split ALTA_PROV --move --unit C-03 --from r2 --to r3 --reason "payment setup waits for the treasury contract" --criterion C1 --ba "Ana Ruiz" --tech "Platform Team"
 ```
 
-The warning does not stop any command. Splitting the change into releases (one for the base flow, another for the approval; ask "split this change into releases" and the agent runs `/split COMPRAS_PORTAL --assess --change CHG-001`, then `--propose` and `--confirm`) or keeping it as one change (`--keep-single`) is your call; the warning stays visible while the border says it. Once the series is confirmed, say "build the specs of r1" and "slice r1 into stories" (`/specs` and `/backlog COMPRAS_PORTAL --change CHG-001 --release r1`); when its stories are Done, "close r1" (`/split --close r1 --change CHG-001`) turns what r1 delivered into preserved behavior of r2, whose specs are then built the same way. `/next` names the release it waits for.
+The criterion must be one of the proposal (`C1`, `C2`) used by the release the unit goes to.
+
+## 8. Split a change
+
+A change that is too big follows the same steps with `--change CHG-001`. Say "this change is too big, split it into releases" and the assistant runs the assessment, the proposal and the confirmation of [steps 1 to 3](#1-ask-whether-to-split), then derives each release on its own.
+
+The change of the example (the approval of supplier registrations by amount, [pages 07 and 08](07-open-a-change.md)) has five surfaces and was cut in three: `r1` approval by amount (the registration, the suppliers table and the rule), `r2` the approval inbox, `r3` the approval history. Four things about a change are easy to miss:
+
+1. **Where the quotes come from.** The proposal cites the sealed final brief of the change: places `6.1` and `9.1` and its `C-01`...`C-05` items (see [step 2](#2-propose-the-releases)). The change needs its final brief first (`/export --final`).
+2. **`GAP-SPLIT-CLIENT`** opens in the change and counts among the operational questions (see [step 3](#3-confirm-it)). `/next --change` goes straight to `/specs ... --release r1`.
+3. **`/validate --change` has a fifth check, `release_series`**, next to `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`. It fails when a unit of the change has no open release to go to (see [step 9](#9-a-new-unit-lands-on-a-closed-release)).
+4. **The closing command needs everything.** `--close r1 --change CHG-001` alone is refused with exit 3 (`--ba NAME and --tech NAME are both required`, and the evidence); give `--evidence`, `--ba` and `--tech` as in [step 6](#6-close-a-release).
+
+`--move` works with `--change` too (step 9 shows a real one), and the old sentence that said it "comes with the sub-releases of a change" no longer applies. `/next --change CHG-001` always names the release it asks for.
+
+After each closed release the example walked on: `/specs` and `/backlog --change CHG-001 --release r2`, close, then r3. When every release is closed, `/next` goes on with `/quality ALTA_PROV --change CHG-001`.
+
+## 9. A new unit lands on a closed release
+
+Something arrives after r1 was closed: a late answer adds a requirement (`Delta: ADDED`) on a surface that r1 owns (`tests/fixtures/inc9b/series_change_late_row_en.md`). After the late answer, `/brief --change`, the new `/export --final` and `/specs --change` (the whole change), Sentinel finds a unit nobody builds, because its release is closed:
+
+```text
+/next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "series_closed_units",
+  "title": "Move what landed on a closed release",
+  "text": "These units of CHG-001 landed on a release that is already closed and nobody builds them: SPEC-U-008 (r1). Move them to the open release r2 with the command below (one at a time).",
+  "command": "/split ALTA_PROV --change CHG-001 --move --unit SPEC-U-008 --from r1 --to r2 --reason TEXT --ba NAME --tech NAME",
+  "skill": "sentinel-release-split §Release split of a change"
+}
+```
+
+`/status --change` shows the same units under `series_closed_units`. What was delivered does not move: only the new unit goes. Move it with a reason and the two names:
+
+```text
+/split ALTA_PROV --change CHG-001 --move --unit SPEC-U-008 --from r1 --to r2 --reason "the late row belongs to the approval, which r1 already delivered" --ba "Ana Ruiz" --tech "Platform Team"
+```
+
+The move is recorded in `02_requirements/CHG-001/series/scope_changes.md` and `unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
+
+**When no release is open.** If every release is closed and another unit lands, there is no open release to take it. `/validate --change CHG-001` then fails its `release_series` check and says what to do:
+
+```text
+SPEC-U-009 lands on r3, which is closed: propose a new release with /split ALTA_PROV --change CHG-001 --propose Next step: Propose the series again with /split ALTA_PROV --change CHG-001 --propose --source PROPOSAL.json and confirm it with --confirm.
+```
+
+(The verdict is `INVALID` until then; `/next` still says to check the quality of the stories, so read `/validate` here.) Ask the assistant to "propose a new release for what arrived late" and confirm it as in [steps 2 and 3](#2-propose-the-releases).
+
+## If something goes wrong
+
+Every refusal here names the next step. The ones you are most likely to meet:
+
+- **A brief in the older format cannot be split.** Confirm the brief settings first: `/brief ALTA_PROV --profile UI --genesis greenfield` (or the profile and genesis of your project).
+- **`/split --confirm` without a stored proposal** (`/split --confirm needs a stored proposal; run /split --propose first`, exit 4), or **after the brief changed** (`the brief changed since the series was confirmed; run /split --propose again`). Answering a question, such as `GAP-SPLIT-CLIENT`, rebuilds the brief, so do it before a move or propose and confirm again afterwards.
+- **A proposal, a cut or a move lists every finding.** Fix them and run again; nothing is written.
+- **`--release` without a confirmed series** (exit 4): run `/split --confirm` first.
+- **`--close` while a story is not Done** (exit 4) or without names or evidence (exit 3): see [step 6](#6-close-a-release).
+- **A round trip** opens `GAP-SPLIT-CRITERION` until you pass `--criterion` ([step 7](#7-move-scope-between-releases)).
+- **`--keep-single` says there are no warnings to decide on** (exit 3): the change has no escalation warning ([step 1](#1-ask-whether-to-split)).
+- **The assessment says `no_split` and the warning says split.** They look at different things; the BA decides ([step 1](#1-ask-whether-to-split)).
+- **You wonder whether each release is valid.** `/validate ALTA_PROV --release r1` checks one release; `/validate ALTA_PROV --change CHG-001` checks the change and its series.
+
+What each kind of refusal means is in [When something went wrong](13-when-something-went-wrong.md).
+
+## Next
+
+- [A new source midway](10-new-source-midway.md): meeting notes, emails and new versions after the work started.
+- [Deliver and follow](06-deliver-and-follow.md): what to send and what to look at in the browser.
+- [What each step produces](14-what-each-step-produces.md): the files of the series.
