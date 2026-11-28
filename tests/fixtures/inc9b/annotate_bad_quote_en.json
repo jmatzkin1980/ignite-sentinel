@@ -1,0 +1,14 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-SUPPLIER-DUPLICATES",
+      "lens": "business",
+      "severity": "high",
+      "question": "How does the system treat a registration for a supplier whose tax id is already registered?",
+      "evidence": "invoice number validation",
+      "description": "Tax id validation is in scope but duplicates are never mentioned."
+    }
+  ],
+  "ambiguities": ["\"the estimated purchase amount\" does not say who estimates it or in which currency."],
+  "assumptions": ["Every supplier has a tax id."]
+}
