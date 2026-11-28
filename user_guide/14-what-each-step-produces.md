@@ -1,8 +1,109 @@
-﻿# Artifact reference
+# What each step produces
 
-This page lists every file and folder Sentinel creates inside a project workspace: what it is for, who reads it, whether you may edit it, and which command writes it. Read it when you open a workspace and wonder "what is this file, and can I touch it?". Business analysts and product managers need the lifecycle map and the edit rules; developers will also want the [developer appendix](#developer-appendix) at the end.
+Tell the assistant: "What did that step write, and which file do I open first?" or "Can I edit this file?" It answers from the step you just ran. This page is the list behind that answer: every file and folder Sentinel creates inside a workspace, what it is for, who reads it, whether you may edit it, and which command writes it. Business analysts and product managers need the step tables, the lifecycle map and the edit rules; developers will also want the [developer appendix](#developer-appendix) at the end.
 
-Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](01-what-is-ignite-sentinel.md). Commands are described in the [command reference](16-command-reference.md).
+Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](01-what-is-ignite-sentinel.md). Commands are described in the [command reference](16-command-reference.md). If a step does not write what this page says, see [When something went wrong](13-when-something-went-wrong.md).
+
+## Step by step: what goes in, what comes out
+
+Paths start at `workspaces/ALTA_PROV/`. The file in bold is the one to open first. The lists come from real runs of each command on a small Compras (supplier registration) project; a step can write more files than the ones named here, and the folder sections below describe every one.
+
+### A new project
+
+| Tell the assistant | Command | What goes in | What comes out |
+|---|---|---|---|
+| "Start a project called ALTA_PROV" | `/init ALTA_PROV` | Nothing. | The workspace folders, `state.json`, `sentinel.config.yaml`. |
+| "Load the client's request" | `/ingest ALTA_PROV --source input/request.md` | The request file, from any folder. Sentinel keeps a redacted copy. | `00_raw/request.md`, **`01_discovery/gaps.md`**, the discovery records (`raw_input_digest.md`, `requirement_units.md`, `knowledge_state.md`, `lens_review.md` and others), `02_requirements/requirements.md`, `07_changes/source_log.md`. |
+| "Confirm the brief settings" | `/brief ALTA_PROV --profile UI --genesis greenfield` | `gaps.md` and the sources. | **`02_requirements/project-brief.md`**, `02_requirements/brief_compile_report.json`. |
+| "Here are the client's answers" | `/resolve-gaps ALTA_PROV --source input/answers.md` | An answers file you save yourself, never `gaps.md`. | `01_discovery/gaps.md` updated, `01_discovery/gap_resolution_log.md`, `01_discovery/development_readiness.json`, a copy of your file and its **`answers_gap_resolution_report.md`** in `07_changes/00_client_responses/`. |
+| "Prepare the PRD and specs" | `/specs ALTA_PROV` | The brief. | **`03_specs/prd.md`**, `03_specs/specs.md`, `03_specs/units/SPEC-U-nnn.md`, `01_discovery/requirement_maturity_report.md`, `08_context_packs/specs_generation.json`. |
+| "Prepare the backlog" | `/backlog ALTA_PROV` | `03_specs/`. | **`04_backlog/BACKLOG.md`**, `EPIC-001.md`, `US-nnn.md`, `SLICE-PLAN.md`; `08_context_packs/backlog_generation.json`, `implementation_readiness.json`, `slice_plan.json`, `assumptions_projection.json`. |
+| "Check the stories" | `/quality ALTA_PROV` | `04_backlog/`. | `05_quality/TC-nnn.md`, **`05_quality/backlog_readiness_audit.md`**. |
+| "Is it ready to hand off?" | `/validate ALTA_PROV` | The backlog, the quality files, the traceability files. | No file of its own: it prints the findings. `/export` makes the files you hand over. |
+
+### A change to something already built
+
+A change keeps its files in sub-folders named `CHG-001` (the id Sentinel gives it) inside the same numbered folders. The steps run in the order `/next ALTA_PROV --change CHG-001` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
+
+| Tell the assistant | Command | What goes in | What comes out |
+|---|---|---|---|
+| "This is a change to what we already have" | `/ingest ALTA_PROV --source input/change-request.md --change` | The change request. | `00_raw/09_request/change-request.md`, **`01_discovery/CHG-001/gaps.md`**, `07_changes/source_log.md`. |
+| "Here is the description of what is built" | `/sources ALTA_PROV --load input/sad.md --role linea_de_base --change CHG-001` | The document of the system as it is. | `00_raw/06_baseline/sad.md`, a new `F-nn` row in `07_changes/source_log.md`. |
+| "Here are the answers to the open questions" | `/resolve-gaps ALTA_PROV --source input/answers.md --change CHG-001` | Your answers file. | `01_discovery/CHG-001/gaps.md` updated, a copy of your file and its `..._gap_resolution_report.md` in `07_changes/00_client_responses/`. |
+| "Read the system code summary against the request" | `/harvest ALTA_PROV --source input/harvest.md --change CHG-001` | The summary file the agent wrote. | `00_raw/02_technology_context/harvest/harvest.md`, `01_discovery/harvest.json`. |
+| "Cross-check the request and the design" | `/cross ALTA_PROV --change CHG-001 --kind diseno --claims input/cross-design.md` | The cross-read file, with verbatim quotes. | **`01_discovery/CHG-001/crosses/crosses.md`**, one JSON per kind, your file under `crosses/submitted/`. |
+| "Check that the lenses agree" | `/self-review ALTA_PROV --crosses --change CHG-001` | The crosses and the request. | **`01_discovery/CHG-001/coherence/view.md`**; with `--source`, also `coherence.md`. |
+| "List every element of the request" | `/extract ALTA_PROV --change CHG-001` | The request. | `02_requirements/CHG-001/extraction/inventory.json`, **`proposals_template.md`**, `reading_plan.md`. |
+| "Here is how each element is treated" | `/extract ALTA_PROV --change CHG-001 --proposals input/proposals.md` | The proposals file, with quotes. | `extraction/proposals.json`, **`extraction/review.md`**, your file under `extraction/submitted/`. |
+| "Confirm the extraction" | `/extract ALTA_PROV --change CHG-001 --confirm all` | The proposals. | The confirmed rows in `02_requirements/CHG-001/requirements.md`. |
+| "Compile the brief of the change" | `/brief ALTA_PROV --change CHG-001` | The extraction, the gaps, the crosses. | **`02_requirements/CHG-001/project-brief.md`**, `change_brief_report.json`, `01_discovery/CHG-001/consolidation_control.md`. |
+| "Consolidate the brief" | `/extract ALTA_PROV --change CHG-001 --consolidate input/consolidation.md` | The replacement texts, with quotes. | `extraction/consolidation.json`; confirm each one with `--confirm-replacement`. |
+| "Seal the brief" | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | The brief of the change, its seal. | **`08_context_packs/exports/CHG-001-project-brief.md`**. |
+| "Prepare the specs of the change" | `/specs ALTA_PROV --change CHG-001` | The brief of the change. | **`03_specs/CHG-001/specs.md`**, `prd.md`, `units/SPEC-U-nnn.md`, `change_specs_report.json`. |
+| "Prepare the stories of the change" | `/backlog ALTA_PROV --change CHG-001` | `03_specs/CHG-001/`. | `04_backlog/EPIC-CHG-001.md`, `US-nnn.md`, `04_backlog/CHG-001/SLICE-PLAN.md`, `08_context_packs/CHG-001/` (`backlog_generation.json`, `backlog_report.json`, `slice_plan.json`). |
+| "Check the stories of the change" | `/quality ALTA_PROV --change CHG-001` | The stories of the change. | `05_quality/CHG-001/TC-nnn.md`, **`backlog_readiness_audit.md`**. |
+
+### Looking at things without changing them
+
+`/status`, `/next`, `/validate` and `/dashboard` do not rewrite any artifact. In a real run on a workspace with a change, each one only added to `.sentinel/command_log.jsonl` and `06_traceability/command_protocol_log.md` and updated `state.json` (its `last_command`; the previous copy stays in `.sentinel/state.json.bak`). `/view` writes only the HTML view it was asked for, in `08_context_packs/views/`.
+
+## Files of a change (`CHG-nnn`)
+
+A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders. The tables below list what a full change wrote in a real run (change `CHG-001`), folder by folder. The last-but-one column tells you what to do with each file: **Read** it, **Answer** through it (never type into the file; answer in a response file and run the command), or **Ignore** it (internal records Sentinel reads, not you). The paths are relative to `workspaces/ALTA_PROV/`.
+
+> [!NOTE]
+> No editor guard covers these sub-folders (see the note on governed artifacts above). `01_discovery/CHG-nnn/gaps.md` and `02_requirements/CHG-nnn/project-brief.md` are generated all the same: answer through `/resolve-gaps --change CHG-nnn` and fix the brief through its evidence, not by hand.
+
+**`01_discovery/CHG-nnn/`**
+
+| File | What it is | What to do | Written by |
+|---|---|---|---|
+| `gaps.md` | The open and closed questions of the change. | **Answer** through a response file and `/resolve-gaps --change` | `/ingest --change`, `/resolve-gaps --change`, `/cross`, `/harvest --change`, `/gaps --change` and the other commands that add questions |
+| `gap_elicitation.json` | Side record behind the answer sections of `gaps.md`. | Ignore | Every command that rewrites `gaps.md` |
+| `crosses/crosses.md` | The report of the cross-reads of the request. | **Read** | `/cross`, `/harvest --change` |
+| `crosses/*.json`, `crosses/submitted/` | One JSON per kind of cross-read; your claims files as submitted. | Ignore | `/cross` |
+| `coherence/view.md`, `coherence/coherence.md` | The request by lens, and what the lens review found. | **Read** | `/self-review --crosses --change` |
+| `coherence/checks.json`, `coherence.json`, `fingerprint.json`, `submitted/` | The checks, the recorded review and the stamp that tells when it is out of date. | Ignore | `/self-review --crosses --change` |
+| `consolidation_control.md` and `.json` | The sheet of request elements that still need a consolidated text. | **Read** the `.md`; ignore the `.json` | `/brief --change` |
+| `split_assessment.md` and `.json` | Whether the change is too big for one release. Only after you ask. | **Read** | `/split --assess --change` |
+| `sync_report.md` | What a new source of the change touched, and the commands to run next. | **Read** | `/sync --change`, `/sources --superseded-by` |
+| `challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change. | **Read** | `/challenge`, `/scrutinize`, `/annotate` with `--change` |
+
+**`02_requirements/CHG-nnn/`**
+
+| File | What it is | What to do | Written by |
+|---|---|---|---|
+| `project-brief.md` | The brief of the change. | **Read** | `/brief --change` |
+| `change_brief_report.json` | What the brief compiler placed and what it left pending. | Ignore | `/brief --change` |
+| `requirements.md` | The requirement rows (`REQ-EARS-nnn`) of the change. | **Read** | `/extract --change`, `/resolve-gaps --change` |
+| `extraction/review.md` | The proposals waiting for your confirmation, flagged ones first. | **Read** | `/extract --change --proposals` |
+| `extraction/proposals_template.md`, `reading_plan.md` | The worksheet the agent fills in, and the order to read the request. | **Answer** (the agent fills a copy of the template, outside `02_requirements`) | `/extract --change` |
+| `extraction/inventory.json`, `proposals.json`, `sections.json`, `consolidation.json`, `reading_plan.json`, `verification.json`, `submitted/`, `verify/` | The inventory, the recorded proposals, replacements and verification samples, and the files as you submitted them. | Ignore (`verify/001-*.md` is the sample to re-read when `/next` asks for a verification) | `/extract --change` |
+| `review/borde.md`, `review/decisiones.md` | The border of the change, and its decisions, in text. | **Read** | `/view --artifact borde` and `--artifact decisiones` with `--change`, and `/export` |
+| `series/`, `<rN>/project-brief.md` | The release series of a change that was split. | **Read** the guide, see [Release series](#release-series-series-and-rn) | `/split --change` |
+
+**`03_specs/CHG-nnn/`, `04_backlog/`, `05_quality/CHG-nnn/`**
+
+| File | What it is | What to do | Written by |
+|---|---|---|---|
+| `03_specs/CHG-nnn/specs.md` | The specification of the change by functionality. | **Read** | `/specs --change` |
+| `03_specs/CHG-nnn/prd.md` | The PRD of the change. | **Read** | `/specs --change` |
+| `03_specs/CHG-nnn/units/SPEC-U-nnn.md`, `change_specs_report.json` | One unit per requirement, and the report of the derivation. | Ignore | `/specs --change` |
+| `04_backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. | **Read** | `/backlog --change` |
+| `04_backlog/US-nnn.md` | One file per story; the story knows its change. | **Read**; change its status with `/story-status` | `/backlog --change` |
+| `04_backlog/CHG-nnn/SLICE-PLAN.md` | The build order of the change. | **Read** | `/backlog --change` |
+| `05_quality/CHG-nnn/backlog_readiness_audit.md`, `TC-nnn.md` | The quality audit of the stories and their test cases. | **Read** | `/quality --change` |
+
+**`08_context_packs/` and `06_traceability/`**
+
+| File | What it is | What to do | Written by |
+|---|---|---|---|
+| `08_context_packs/exports/CHG-nnn-project-brief.md` | The sealed final brief of the change (`CHG-nnn-project-brief-draft.md` is the working copy). | **Read**; this is the one you hand over | `/export --artifact brief --change --final` |
+| `08_context_packs/views/CHG-nnn-*.html` | The HTML views you asked for. | **Read** | `/view --change` |
+| `08_context_packs/CHG-nnn/backlog_generation.json`, `backlog_report.json`, `slice_plan.json` | The retrieval and the reports behind the stories. | Ignore | `/backlog --change` |
+| `06_traceability/id_registry.json` | The ids handed out so far. | Ignore | `/specs --change`, `/backlog --change` |
+
+The change flow has no export of its stories or its test cases, and no view of what changed in the specs, the PRD or the backlog: the files above are what exists.
 
 ## Lifecycle map
 
@@ -24,9 +125,15 @@ Every artifact falls into one of three groups.
 | **Disposable and regenerable** | A view, a cache or an index. Safe to delete. | Re-run the command that builds it. |
 
 > [!IMPORTANT]
-> Five kinds of file are protected by the editor hook on Claude Code, Codex and Kilo Code: `01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, the top-level `03_specs/*.md` and the top-level `04_backlog/*.md`. A hand write to one of them is denied, and the refusal names the command that owns the file. Files in sub-folders (for example `03_specs/units/`) and in release folders (`<rN>/`) are not covered by the hook but are still generated: do not edit them.
+> Five kinds of file are governed: `01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, the top-level `03_specs/*.md` and the top-level `04_backlog/*.md`. What stops a hand edit depends on the tool you use:
 >
-> `/health` records a hash of the same five and reports any hand edit made some other way. The hook and `/health` read one list in the runtime, so they always cover the same files.
+> - **Claude Code:** the editor hook denies a hand write and names the command that owns the file.
+> - **Kilo Code:** permission rules in `kilo.jsonc` stop the edit. It is not a hook, and the rules for `gaps.md` and `requirements.md` have not been watched live.
+> - **Codex:** nothing stops the edit. The repository ships a guard script but does not register it with Codex, so only `/health` finds the edit, afterwards.
+>
+> The five patterns match one folder level. Files in sub-folders (for example `03_specs/units/`), release folders (`<rN>/`) and the files of a change (`03_specs/CHG-001/specs.md`, `01_discovery/CHG-001/gaps.md`, `02_requirements/CHG-001/project-brief.md`) are not stopped by any of these guards, and `/health` does not hash them. They are generated all the same: do not edit them.
+>
+> `/health` records a hash of the five and reports any hand edit made some other way. The hook, the Kilo rules and `/health` read one list in the runtime, so they always cover the same files.
 >
 > A hand edit of a watched file is never absorbed silently. The warning stays until the file is reverted or regenerated, and before a command may overwrite the edit Sentinel copies the file to `.sentinel/hand_edits/<timestamp>-<command>/`. The command prints a `sentinel warning:` line when it changed the file, and `/health` keeps reporting the copy until you carry the change through the owning command or `/sync` and delete the copy.
 
@@ -69,7 +176,7 @@ When you version a workspace in your own repository (see [repository and branchi
 `/init` writes this file; the keys below are the ones it creates.
 
 ```yaml
-project_id: ACME_PORTAL
+project_id: ALTA_PROV
 version: 0.1.0
 project_language: auto        # auto | es | en
 privacy_mode: local-only
@@ -136,7 +243,7 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | File | Purpose | Read by | Edit rule | Written by |
 |---|---|---|---|---|
 | `gaps.md` | Questions the evidence leaves open, one section per gap, with why it matters, what answering it unblocks, the expected answer format and blank response fields. | You; the client and domain owners get the interview export | Never edit by hand (blocked by the hook, watched by `/health`); write answers in a separate response file for `/resolve-gaps` | `/ingest`, `/annotate`, `/challenge`, `/scrutinize`, `/harvest`, `/sync`, `/self-review`, `/resolve-gaps`, `/gaps` |
-| `requirement_maturity_report.md` | Verdict: `READY_FOR_SPECS` or `BLOCKED`, and why. | BA, PM | Never edit | `/maturity` |
+| `requirement_maturity_report.md` | Verdict: `READY_FOR_SPECS` or `BLOCKED`, and why, with the Domain Readiness table. It does not hold the readiness matrix: that is `development_readiness.json` below. | BA, PM | Never edit | `/maturity`; `/specs` and `/backlog` run it again |
 | `assumptions.md` | Register of assumptions a BA took on knowingly, with owner, risk and the quote that justifies them. Each submitted JSON is kept under `assumptions/`. | BA, PM, reviewers | Never edit | `/assume` |
 | `stakeholders.md` | Who answers for which lens. Used to route gaps to people. | BA | Never edit by hand; use `/stakeholders --add` | `/stakeholders` |
 
@@ -153,7 +260,7 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | `identity_seeds.md` | Atomic project truths and pending truths with origin and lens. | Never edit | `/ingest`; `/resolve-gaps` and `/sync` add confirmed answers |
 | `decisions.md` | Decisions taken or pending. | Never edit | `/ingest`; `/resolve-gaps` and `/sync` add confirmed answers |
 | `knowledge_state.md` and `.json` | The ledger of what is `CONFIRMED`, `ASSUMED`, `OPEN` or `INFERRED`, by lens. | Never edit | `/ingest`, `/resolve-gaps`, `/sync` |
-| `development_readiness.json` | Development-certainty matrix: 16 areas by lens, plus per-unit implementability. | Never edit | `/maturity` |
+| `development_readiness.json` | The readiness matrix (development certainty): 16 areas by lens, plus per-unit implementability. Open it for the matrix; `requirement_maturity_report.md` only gives the verdict. | Never edit | `/maturity`, `/resolve-gaps` |
 | `discovery_log.md`, `lens_review.md` | Multi-lens review of the evidence and the coverage checklist. | Never edit | `/ingest` |
 | `gap_resolution_log.md` | Append-only history of `/resolve-gaps` runs. | Never edit | `/resolve-gaps` |
 | `glossary.json` | The domain glossary that feeds the brief's glossary section. | Never edit | The brief compiler |
@@ -163,9 +270,9 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | `implementation_feedback_gaps.md` | The `GAP-FEEDBACK-*` gaps that `/implementation-feedback` runs opened from `gap` findings. They are not in `gaps.md`, `/resolve-gaps` does not close them and `/status` does not count them; close one with a new feedback file that repeats its finding id and marks it `resolved`; the row stays, marked `RESOLVED` (see [`implementation-feedback`](16-command-reference.md#implementation-feedback)). | Never edit | `/implementation-feedback` |
 | `change_candidates.json`, `change_analyses/` | The late-change candidates of `/sync --analysis` (each linked to its `GAP-CHG-*`) and a copy of each analysis file. | Never edit | `/sync --analysis`; `/gaps --disposition` on a `GAP-CHG` |
 | `harvest.json` | What `/harvest` read from an existing system. | Never edit | `/harvest` |
-| `CHG-nnn/sync_report.md` | What a new source of the change touched (IMP-418): what was carried with its questions and answers, the claims and elements to read again, the commands (`/cross ... --delta`), in the language of the change; with `--note`, the BA's note in the header. Rewritten by each sync. | Never edit | `/sync --change`, `/sources --superseded-by` |
-| `CHG-nnn/challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change (IMP-418): what each technique or lens found, in the language of the change, and the sweep log of the accepted findings. Their questions are in the change's `gaps.md`. The project's own reports do not change. | Never edit | `/challenge --change`, `/scrutinize --change`, `/annotate --change` |
-| `crosses/`, `crosses.md` | The cross-reads of the project request (IMP-420; only when it has elements with an id): one JSON per cross-read, the claims files as submitted and the report `crosses.md`. The questions they open are in `gaps.md` with their exact id. A project has no border, so it has no new-surface candidates. | BA, `/next` | Never edit | `/cross` |
+| `CHG-nnn/sync_report.md` | What a new source of the change touched: what was carried with its questions and answers, the claims and elements to read again, the commands (`/cross ... --delta`), in the language of the change; with `--note`, the BA's note in the header. Rewritten by each sync. | Never edit | `/sync --change`, `/sources --superseded-by` |
+| `CHG-nnn/challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change: what each technique or lens found, in the language of the change, and the sweep log of the accepted findings. Their questions are in the change's `gaps.md`. The project's own reports do not change. | Never edit | `/challenge --change`, `/scrutinize --change`, `/annotate --change` |
+| `crosses/`, `crosses.md` | The cross-reads of the project request (only when it has elements with an id): one JSON per cross-read, the claims files as submitted and the report `crosses.md`. The questions they open are in `gaps.md` with their exact id. A project has no border, so it has no new-surface candidates. | BA, `/next` | Never edit | `/cross` |
 | `CHG-nnn/crosses/` | The cross-reads of a change request: one JSON per cross-read (against the existing system, against the new design, against itself), the claims files as submitted and the report `crosses.md`. A cross-read goes stale when a request or prototype is loaded after it; a new version leaves a `pending_delta` (the touched claims and elements) that `/cross --delta` completes. | Never edit | `/cross`, `/harvest --change` |
 | `split_assessment.md` and `.json` | Whether the brief should be split into releases. | Never edit | `/split --assess` |
 | `secret_alerts.md`, `pii_report.md` | Redacted secrets (type, line, hash) and, if enabled, personal data findings. | Never edit | `/ingest`, `/sync`; secret alerts also `/resolve-gaps`, `/harvest` and the payload commands (`/annotate`, `/challenge`, `/scrutinize` and `/self-review` in every mode, `/compose`, `/assume`, `/refine-backlog`, `/implementation-feedback`, `--override`) |
@@ -196,16 +303,16 @@ All of them are append-only records of what the runtime accepted and rejected. G
 |---|---|---|---|---|
 | `project-brief.md` | The crystallised handoff from discovery to specs. | Everyone: BA, PM, design, tech, quality, the agents | **Never edit by hand** (blocked by the hook) | `/brief`; `/maturity` (and so `/specs` and `/backlog`, which re-run it) rewrites it when the verdict allows; in a v2 project `/resolve-gaps` rewrites the places the answered gaps fill |
 | `brief_compile_report.json` | What the compiler placed where and what it left pending. | BA, developers | Never edit | `/brief` |
-| `requirements.md` | Requirement statements extracted from raw input, plus normalised `REQ-EARS-*` rows. A row from the extraction of the request carries `EXT:<element>` in its source cell (IMP-420). | Specs, `/validate` | Never edit by hand (blocked by the hook, watched by `/health`) | `/ingest`, `/resolve-gaps`, `/extract` |
-| `extraction/*` | The extraction of the project request, element by element (IMP-420; only when the request has rules, criteria, stories or decisions with an id): the inventory, the worksheet, the reading plan, `proposals.json`, `review.md`, the verification samples, and `retired_ears.md`, the EARS rows that left the table (rejected or replaced elements) so that no id is ever reused. The same files as `02_requirements/CHG-nnn/extraction/` of a change. | BA, `/brief`, `/next` | Never edit | `/extract` |
+| `requirements.md` | Requirement statements extracted from raw input, plus normalised `REQ-EARS-*` rows. A row from the extraction of the request carries `EXT:<element>` in its source cell. | Specs, `/validate` | Never edit by hand (blocked by the hook, watched by `/health`) | `/ingest`, `/resolve-gaps`, `/extract` |
+| `extraction/*` | The extraction of the project request, element by element (only when the request has rules, criteria, stories or decisions with an id): the inventory, the worksheet, the reading plan, `proposals.json`, `review.md`, the verification samples, and `retired_ears.md`, the EARS rows that left the table (rejected or replaced elements) so that no id is ever reused. The same files as `02_requirements/CHG-nnn/extraction/` of a change. | BA, `/brief`, `/next` | Never edit | `/extract` |
 
 ### The brief
 
 New projects get **brief v2**. It needs one confirmation from you after `/init`:
 
 ```bash
-/brief ACME_PORTAL --profile UI,API --genesis greenfield
-python -m sentinel /brief ACME_PORTAL --profile UI,API --genesis greenfield
+/brief ALTA_PROV --profile UI,API --genesis greenfield
+python -m sentinel /brief ALTA_PROV --profile UI,API --genesis greenfield
 ```
 
 `--profile` takes a comma-separated list of `UI`, `API`, `BAT`, `INT`, `MIG`, `REG`, `MT`. `--genesis` takes `greenfield`, `brownfield-integration`, `brownfield-extension` or `brownfield-replacement` (comma-separated when mixed). `--validation-direction` takes `to-build` or `built`. Until you confirm profile and genesis, `GAP-BRIEF-PROFILE` blocks the brief and `/specs` refuses.
@@ -242,6 +349,7 @@ Created when you split a large brief into releases with `/split`. See the [relea
 | `series/proposal.json` | The proposed partition of the brief into releases. | Never edit | `/split --propose` |
 | `series/partition.json` | The confirmed partition, including which releases are closed. | Never edit | `/split --confirm`, `--move`, `--close` |
 | `series/index.md` | Index of the series. | Never edit | `/split` |
+| `series/series_map.json`, `series/series_report.json` | The map of the series (which brief it was compiled from) and the findings of its compilation. | Never edit | `/split --confirm`; the map again by `/split --move` and `/specs` |
 | `series/scope_changes.md` (and `.json`) | Dated record of units moved between releases. | Never edit | `/split --move` |
 | `series/release-guide.md` | Status of each release, its waves and what it waits for. View it with `/view --artifact release-guide`. | Never edit | `/split` |
 | `CHG-nnn/series/` | The same files (`proposal.json`, `partition.json`, `index.md`, `release-guide.md`) for the series of one change, written by `/split --change`; the guide is in the change's language and shows with `/view --artifact release-guide --change CHG-nnn`. | Never edit | `/split --propose`, `--confirm` with `--change` |
@@ -265,14 +373,14 @@ Created when a prototype is among your sources. See the [prototype workflow](00-
 
 | Path | Purpose | Read by | Edit rule | Written by |
 |---|---|---|---|---|
-| `prd.md` | The business-facing product requirements document: scope, personas, functional requirements with acceptance criteria, NFRs, KPIs, risks, roadmap, glossary. Every line cites evidence or shows the gap that blocks it. | BA, PM, stakeholders | Never edit (hook) | `/specs` |
-| `specs.md` | The compact agent-facing specification: contract, spec-unit index, context map, retrieval plan, backlog seeds. | Tech lead, design, quality, coding agents | Never edit (hook) | `/specs` |
+| `prd.md` | The business-facing product requirements document: scope, personas, functional requirements with acceptance criteria, NFRs, KPIs, risks, roadmap, glossary. Every line cites evidence or shows the gap that blocks it; it names trace ids and context-pack sections, never retrieval hits (those stay in `08_context_packs/*.json`). | BA, PM, stakeholders | Never edit (hook) | `/specs` |
+| `specs.md` | The compact agent-facing specification: contract, spec-unit index, context map, retrieval plan, backlog seeds. A source outside the working folder shows as `F-nn` and its file name, and the requirement snapshot ends on a whole line. | Tech lead, design, quality, coding agents | Never edit (hook) | `/specs` |
 | `units/SPEC-U-NNN.md` | One bounded execution unit per confirmed requirement statement, with frontmatter and source anchors. | Backlog generation, coding agents | Never edit | `/specs` |
 | `compositions/` | Audit trail of agent-written PRD paragraphs: the submitted JSON, `accepted_blocks.json`, `composition_report.md`, `regeneration_report.md`. | BA | Never edit | `/compose`, `/specs` |
 | `self_review/` | The skeptical review of the PRD and specs: the submitted JSON, `self_review_report.md` (accepted gaps and decisions) and `decision_register.md` (the `DEC-*` decisions it recorded). | BA, tech lead | Never edit | `/self-review` (default mode) |
 | `CHG-nnn/compositions/` | The same audit trail (`accepted_blocks.json`, `composition_report.md`, `regeneration_report.md`) for the agent paragraphs of the PRD of one change; `CHG-nnn/prd.md` shows them under "Agent Composition". | BA | Never edit | `/compose --change`, `/specs --change` |
-| `CHG-nnn/specs.md` | The specification of a change by functionality: one `FUN-nn` section per surface with eight blocks of registered data (`sin dato registrado` when there is none), the traceability table and the preserved behavior. | Coding agents, tech lead | Never edit (hook) | `/specs --change CHG-nnn` |
-| `CHG-nnn/<rN>/` | The units one release of the change's series owns (`specs.md`, `units/SPEC-U-nnn.md`, same ids as the change's); what an earlier closed release delivered reads as preserved behavior. | Coding agents, tech lead | Never edit (hook) | `/specs --change CHG-nnn --release rN` |
+| `CHG-nnn/specs.md` | The specification of a change by functionality: one `FUN-nn` section per surface with eight blocks of registered data (`sin dato registrado` when there is none), the traceability table and the preserved behavior. The sources it cites show as `F-nn` and the file name, never a path of the machine. | Coding agents, tech lead | Never edit (no guard covers this sub-folder) | `/specs --change CHG-nnn` |
+| `CHG-nnn/<rN>/` | The units one release of the change's series owns (`specs.md`, `units/SPEC-U-nnn.md`, same ids as the change's); what an earlier closed release delivered reads as preserved behavior. | Coding agents, tech lead | Never edit (no guard covers this sub-folder) | `/specs --change CHG-nnn --release rN` |
 | `<rN>/` | The same files derived for one release. | | Never edit | `/specs --release rN` |
 
 Agent paragraphs accepted through `/compose` appear in the PRD under "Agent Composition" with `Origin: agent`; they are re-applied when `/specs` regenerates, or dropped with a reason if their citation disappeared.
@@ -289,10 +397,10 @@ Agent paragraphs accepted through `/compose` appear in the PRD under "Agent Comp
 | `status_log.md` | Append-only log of story status changes. | PM | Never edit | `/story-status` |
 | `acceptance_criteria_deltas.md` | Differences between the criteria frozen at `Ready` and the regenerated ones. | BA | Never edit | `/backlog` |
 | `acceptance_evidence/` | Evidence files attached to support a `Done` transition. | QA | Never edit | `/story-status --evidence` |
-| `refinements/` | Audit trail of agent backlog refinements: submitted JSON, `accepted_refinements.json`, `refinement_report.md`. | BA | Never edit | `/refine-backlog` |
-| `CHG-nnn/refinements/` | The audit trail of agent refinements of the stories of one change (submitted JSON, `accepted_refinements.json`, `refinement_report.md`); the project's `refinements/` is not touched. | BA | Never edit | `/refine-backlog --change` |
-| `CHG-nnn/SLICE-PLAN.md` | Implementation order of one change: enablers of new surfaces first, then the waves of its stories. The project's `SLICE-PLAN.md` is not touched. | Delivery, planning agents | Never edit (hook) | `/backlog --change CHG-nnn` |
-| `CHG-nnn/<rN>/` | `stories.md`, the index of the stories of one release of the change's series (their ids, each linked to its `US-nnn.md`; never copies), and its `SLICE-PLAN.md`; the stories themselves live only at `US-nnn.md`, and `EPIC-CHG-nnn.md` lists every derived release. | Delivery, planning agents | Never edit (hook) | `/backlog --change CHG-nnn --release rN` |
+| `refinements/` | Audit trail of agent backlog refinements: submitted JSON, `accepted_refinements.json`, `refinement_report.md`. `/backlog` renders the accepted refinements again; one whose story no longer exists is named in `rerender_report.md` in this folder (and in a warning on stderr), and the file goes away once nothing is left over. | BA | Never edit | `/refine-backlog`; `rerender_report.md` by `/backlog` |
+| `CHG-nnn/refinements/` | The audit trail of agent refinements of the stories of one change (submitted JSON, `accepted_refinements.json`, `refinement_report.md`, and `rerender_report.md` when `/backlog --change` could not render one again); the project's `refinements/` is not touched. | BA | Never edit | `/refine-backlog --change`; `rerender_report.md` by `/backlog --change` |
+| `CHG-nnn/SLICE-PLAN.md` | Implementation order of one change: enablers of new surfaces first, then the waves of its stories. The project's `SLICE-PLAN.md` is not touched. | Delivery, planning agents | Never edit (no guard covers this sub-folder) | `/backlog --change CHG-nnn` |
+| `CHG-nnn/<rN>/` | `stories.md`, the index of the stories of one release of the change's series (their ids, each linked to its `US-nnn.md`; never copies), and its `SLICE-PLAN.md`; the stories themselves live only at `US-nnn.md`, and `EPIC-CHG-nnn.md` lists every derived release. | Delivery, planning agents | Never edit (no guard covers this sub-folder) | `/backlog --change CHG-nnn --release rN` |
 | `<rN>/` | The same files derived for one release. | | Never edit | `/backlog --release rN` |
 
 Valid story statuses are `Draft`, `Ready`, `In Progress`, `In Review`, `Done`, `Blocked` and `Stale`. Only `/story-status` changes them.
@@ -316,6 +424,7 @@ Valid story statuses are `Draft`, `Ready`, `In Progress`, `In Review`, `Done`, `
 | `health_report.md` and `.json` | The health verdict and findings: stale artifacts, hand edits, missing evidence. | Everyone | Never edit | `/health` |
 | `command_protocol_log.md` | The last 25 project commands in plain text (`/init`, `/doctor` and `/dashboard` are not logged). | Humans | Never edit | Every project command |
 | `retired_ids.json` | Ids that were retired and must not be reused. | Sentinel | Never edit | ID allocation |
+| `id_registry.json` | The ids handed out in a workspace that has a change, so that no id is used twice. | Sentinel | Never edit | `/specs --change`, `/backlog --change` |
 | `<rN>/` | The same for one release. | | Never edit | `/trace --release rN` |
 
 See [Traceability and memory](17-traceability-and-memory.md) for how the graph is used.
@@ -334,7 +443,7 @@ See [Traceability and memory](17-traceability-and-memory.md) for how the graph i
 | `01_meetings/`, `02_mail_slack/`, `03_domain_updates/` | Where `/sync` stores the changes it brings in. You may also drop a file here and run `/sync PROJECT_ID` without `--source`; the scan picks it up. | Never edit what `/sync` wrote | `/sync`; you may add files |
 | `04_regeneration/regen-NNN-*.md` | What changed when `/specs` or `/backlog` regenerated an artifact. Each change is marked `ADDED`, `MODIFIED` or `REMOVED`. | Never edit | `/specs`, `/backlog` |
 | `05_implementation_feedback/feedback_report.md` | Accepted and rejected findings from implementation, plus the archived JSON. | Never edit | `/implementation-feedback` |
-| `source_log.md` | The source registry: one `F-NN` row per source with authority, supersession and impact matrix. | Never edit; use `/sources` | `/sources` |
+| `source_log.md` | The source registry: one `F-NN` row per source with authority, supersession and impact matrix. A source outside the working folder shows as `F-NN` and its file name, never a path of the machine. | Never edit; use `/sources` | `/sources`; `/ingest` and `/sync` add rows |
 | `closing_report.md` | The closing report of the source registry. | Never edit | `/sources --report` |
 
 ## `08_context_packs/`: derived packs, requests, exports, views
@@ -343,15 +452,15 @@ Most of this folder is regenerable. Packs are retrieval snapshots for agents and
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
-| `specs_generation.json`, `backlog_generation.json` | The focused retrieval used to draft the PRD and the backlog. | Disposable | `/specs`, `/backlog` |
+| `specs_generation.json`, `backlog_generation.json` | The focused retrieval used to draft the PRD and the backlog. The Markdown artifacts (`prd.md`, `specs.md`, `EPIC-*.md`, `US-*.md`) do not quote its hits: the hits stay here. | Disposable | `/specs`, `/backlog` |
 | `implementation_readiness.json` | Per-story handoff for coding agents: readiness, required domains, execution contract. | Disposable | `/backlog` |
 | `slice_plan.json` | Machine-readable mirror of `SLICE-PLAN.md`. | Disposable | `/backlog` |
-| `assumptions_projection.json` | The unresolved assumptions as JSON. | Disposable | `/assume` |
+| `assumptions_projection.json` | The unresolved assumptions as JSON. | Disposable | `/assume`, and `/backlog` (a project that never used `/assume` still gets it) |
 | `discovery_focus.json`, `sync_focus.json` | Pointer-only packs for discovery and sync. | Disposable | `/ingest`, `/sync` |
 | `<workflow>.json` | A pack you asked for with `/retrieve --write-pack`. | Disposable | `/retrieve` |
-| `requests/*_context_request.md` | Requests for technology, design, quality, frontend and backend context, with cited candidate options. | Never edit | `/context-request` |
-| `requests/ctx_lifecycle.json` | State of each request (`active`, `answered`, `closed`, `obsolete`). | Never edit | `/context-request --id --status` |
-| `exports/` | Shareable copies made by `/export`, stamped as draft until `--final`. Formats: `md`, `mdx`, `interview`, `faq`. | Disposable | `/export` |
+| `requests/*_context_request.md` | Requests for technology, design, quality, frontend and backend context, with cited candidate options. | Never edit | `/context-request --domain` |
+| `requests/ctx_lifecycle.json` | State of each request (`active`, `answered`, `closed`, `obsolete`). Only a status change writes it: `/context-request --domain` does not. | Never edit | `/context-request --id --status` |
+| `exports/` | Shareable copies made by `/export`, stamped as draft until `--final`. Formats: `md`, `mdx`, `interview`, `faq`. For a change whose final brief is sealed and still current, a plain `/export --artifact brief --change` writes `CHG-nnn-project-brief-draft.md` and leaves the sealed `CHG-nnn-project-brief.md` as it is. | Disposable | `/export` |
 | `views/*.html` | The HTML views of `/view`. See [Artifact views](06-deliver-and-follow.md). | Disposable | `/view` |
 | `<rN>/` (including `<rN>/views/`) | Packs and views of one release. | Disposable | Commands with `--release rN` |
 | `synthetic/` | Synthetic datasets for testing. Git-ignored. | Disposable | The handoff-datasets skill |
@@ -447,7 +556,7 @@ Some files may only change through a Sentinel command, because other files are b
 | The PRD and specs (`03_specs/`, top level) | `/specs` |
 | The backlog (`04_backlog/`, top level) | `/backlog`, `/story-status` |
 
-In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it (Codex and Kilo Code carry their own guards). If someone edits one another way, `/health` reports it.
+In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it. Kilo Code stops it with permission rules; on Codex nothing stops it. If someone edits one another way, `/health` reports it.
 
 > [!IMPORTANT]
 > Never hand-edit a governed artifact. If something in it is wrong, fix the cause (the evidence or the answer) and run the command that owns the file again.
@@ -465,7 +574,7 @@ In Claude Code, an AI assistant that tries to edit one of these files by hand is
 Where the files of one project live, with what each folder holds:
 
 ```text
-workspaces/ACME_PORTAL/
+workspaces/ALTA_PROV/
   00_raw/              the evidence: the request and every file you load (secrets masked)
   01_discovery/        the gaps, seeds, decisions, multi-lens review, maturity report
   02_requirements/     the requirements and the project brief (and releases, prototypes)
@@ -487,20 +596,20 @@ Every file is described in the [artifact reference](14-what-each-step-produces.m
 When one brief is too big for one delivery, `/split` divides it into releases inside the same workspace. Nothing moves to another folder: each release gets a sub-folder next to the project-wide files.
 
 ```text
-workspaces/portal/
+workspaces/ALTA_PROV/
   02_requirements/
     project-brief.md       the whole project's brief
     series/                proposal, confirmed partition, index, release guide, scope changes
     r1/project-brief.md    release 1's brief
     r2/project-brief.md    release 2's brief
-  03_specs/r1/  03_specs/r2/            /specs portal --release r1
-  04_backlog/r1/  04_backlog/r2/        /backlog portal --release r1
+  03_specs/r1/  03_specs/r2/            /specs ALTA_PROV --release r1
+  04_backlog/r1/  04_backlog/r2/        /backlog ALTA_PROV --release r1
   05_quality/r1/  06_traceability/r1/  08_context_packs/r1/
 ```
 
-1. `/split portal --assess` says whether a split is worth it; `--propose` stores a proposal; `--confirm` (with the names of the BA and the technical lead) compiles one brief per release.
+1. `/split ALTA_PROV --assess` says whether a split is worth it; `--propose` stores a proposal; `--confirm` (with the names of the BA and the technical lead) compiles one brief per release.
 2. Downstream commands take `--release rN`: `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status` and `/next`. Their output goes to that release's sub-folder.
 3. Without `--release`, a command works on the whole project.
-4. `/split portal --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
+4. `/split ALTA_PROV --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
 
 The full flow is in [Workflows](09-big-changes-in-releases.md#1-ask-whether-to-split).
