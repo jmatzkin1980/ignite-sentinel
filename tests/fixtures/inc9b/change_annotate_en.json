@@ -1,0 +1,13 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-AMOUNT-CURRENCY",
+      "lens": "business",
+      "severity": "medium",
+      "question": "In which currency is the estimated yearly amount calculated?",
+      "evidence": "The system calculates the estimated yearly purchase amount.",
+      "description": "The amount is compared with a threshold but its currency is not named."
+    }
+  ],
+  "ambiguities": ["\"the estimated yearly purchase amount\" does not say who estimates it."]
+}

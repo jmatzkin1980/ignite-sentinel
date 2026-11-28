@@ -1,0 +1,12 @@
+{
+  "proposals": [
+    {
+      "kind": "reslice",
+      "target_stories": ["US-003"],
+      "source_units": ["SPEC-U-001"],
+      "recommendation": "Keep this story on sending the registration to the Purchasing head; leave the notice to management for its own story.",
+      "rationale": "The request names the Purchasing head's inbox as the result of the submit, and the notice to management is a separate outcome.",
+      "citations": ["the registration goes to the inbox of the Purchasing head"]
+    }
+  ]
+}

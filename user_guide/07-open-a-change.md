@@ -1,178 +1,692 @@
 # Open a change
 
-<!-- inc9b-split -->
+## When to use this page
 
-## The system already exists
+Use it when the request is a **change or a new feature on a system that is already running**, and you want it matured on its own, with its own questions, without touching the project's artifacts. This page takes one change from nothing to a confirmed extraction. [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md) takes it from there to the final brief, the specs and the stories.
 
-**When this happens.** The project extends, integrates with or replaces a system whose code you have on your machine (*brownfield*).
+A note that only updates what you are already maturing (a meeting, an email) is not a change: use [Something changed after a meeting or an email](10-new-source-midway.md#something-changed-after-a-meeting-or-an-email). A change that is too big for one delivery is cut into releases on [Big changes in releases](09-big-changes-in-releases.md).
+
+The example is **ALTA_PROV**, the made-up supplier registration system of the Purchasing area. It is already in production. The head of Purchasing asks that registrations above an amount be approved inside the system and not on paper. The request is `input/change-request.md` and the change is `CHG-001`. The workspace holds only the change: there is no project brief. A change has no PRD of its own at this stage; it gets a brief, specs and stories later.
 
-**What to do.**
+If your project started without Sentinel, or you hold a request, minutes and a backlog nobody loaded, start on [Door 2 of the first project](03-first-project.md#if-the-project-was-already-started) and come back here when one piece of it is a change.
+
+<!-- Diagram source: user_guide/images/journey-change.mmd (re-render with tools/render_doc_diagrams.py) -->
+![The way of a change: open it, load what exists, answer, cross-read, extract, consolidate, then final brief, specs and stories; a new version of the request sends you back to the cross-reads.](images/journey-change.svg)
 
-1. Say so.
+## Ask it like this
 
-   **Tell the assistant:** "This extends an existing system. Set the brief as an API project, brownfield extension."
+| You say | Section |
+|---|---|
+| "This is a change on something that already exists. Open it for ALTA_PROV: input/change-request.md." | [Open the change](#1-open-the-change) |
+| "Process the answers in input/scope.md for change CHG-001 of ALTA_PROV." | [Answer the scope with a border](#2-answer-the-scope-with-a-border) |
+| "Here is the architecture document of the current system. It is the baseline of CHG-001." | [Load what the system already says](#3-load-what-the-system-already-says) |
+| "Compare the request of CHG-001 with the existing system." | [Cross-read the request](#5-cross-read-the-request) |
+| "Cross the request with the prototype." / "Check whether the request contradicts itself." | [Cross-read the request](#5-cross-read-the-request) |
+| "Check whether the lenses of CHG-001 agree." | [Do the lenses agree?](#do-the-lenses-agree) |
+| "The client sent a new version of the request for CHG-001." | [A new source arrives halfway](#a-new-source-arrives-halfway) |
+| "Challenge the change CHG-001: what is nobody asking?" | [Challenge the change](#challenge-the-change) |
+| "Go through everything the request of CHG-001 says and propose what each element becomes." | [Extract the request element by element](#6-extract-the-request-element-by-element) |
+| "The code of the current system is in ../suppliers-api. Harvest it." | [When the code is on your machine](#when-the-code-is-on-your-machine) |
+
+## What goes in and what comes out
+
+| You give | Sentinel writes (under `workspaces/ALTA_PROV/`) |
+|---|---|
+| The request, with `/ingest --change` | `00_raw/09_request/change-request.md` (source `F-01`), `01_discovery/CHG-001/gaps.md` |
+| The answers about the scope | `07_changes/00_client_responses/scope.md` and a resolution report next to it |
+| The documents of the current system, with a role | `00_raw/06_baseline/` (baseline), `00_raw/08_new_design/` (design of the change), `00_raw/02_technology_context/harvest/` (harvest) |
+| The cross-reads | `01_discovery/CHG-001/crosses/` (`diseno.json`, `contradicciones.json`, `crosses.md`) and `01_discovery/CHG-001/coherence/view.md` |
+| The extraction | `02_requirements/CHG-001/extraction/` (`inventory.json`, `proposals_template.md`, `reading_plan.md`, `proposals.json`, `review.md`, `submitted/`, `verify/`) |
+
+Every file Sentinel writes is changed only by Sentinel: you never edit it. The folder `07_changes/` also receives what `/sync` brings in and the implementation findings; [What each step produces](14-what-each-step-produces.md) lists its sub-folders.
+
+## 1. Open the change
+
+**Tell the assistant:** "This is a change on something that already exists. Open it for ALTA_PROV: input/change-request.md."
+
+**You'll see:** A change, `CHG-001`, with a short scope round: the objective, the scope, and what the product does today against what it should do. Nothing else yet.
+
+**What it means:** The change matures apart from the project. It gets a short round first; the longer review questions come later, once you know what the change touches. In this example the users question is not asked, because the request names its users.
 
-   **You'll see:** The brief settings confirmed.
+If the workspace does not exist yet, the first command is `/init`. Without it:
 
-   **What it means:** Add "document what exists" if the brief should describe what is built rather than what will be built.
+```text
+/init ALTA_PROV
+/ingest ALTA_PROV --source input/change-request.md --change
+```
 
-   ```text
-   /brief ACME_PORTAL --profile API --genesis brownfield-extension
-   ```
+```text
+$ python -m sentinel /ingest ALTA_PROV --source input/change-request.md --change
+sentinel error: Workspace not found: ALTA_PROV. Run /init ALTA_PROV first.
+next step: Run /init ALTA_PROV first. (skill: sentinel-discovery)
+[exit 4]
+```
 
-   Add `--validation-direction built` for the second case.
+After `/init`, the same `/ingest` prints (abridged):
 
-2. Ask the assistant to read the code.
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "gaps_path": ".../workspaces/ALTA_PROV/01_discovery/CHG-001/gaps.md",
+  "gap_counts": { "open": 3, "closed": 0, "blocking_open": 2, "total": 3 },
+  "round": "scope",
+  "next_step": {
+    "key": "scope",
+    "title": "Close the change border",
+    "text": "Answer GAP-SCOPE with the change border (one line per surface: zone | type | name) and run /resolve-gaps.",
+    "command": "/resolve-gaps ALTA_PROV --source PATH --change CHG-001"
+  }
+}
+```
+
+The three questions are `GAP-OBJECTIVE`, `GAP-SCOPE` and `GAP-PRODUCT-ASIS-TOBE`. To get the change's questions again, ask: "Regenerate the questions of CHG-001." It rewrites the file and prints the counts (`/gaps ALTA_PROV --change CHG-001`). `--top` does not combine with `--change`.
+
+In a workspace that only has changes, a command written without `--change` answers with the change to use. [When something went wrong](13-when-something-went-wrong.md) lists those answers.
+
+## 2. Answer the scope with a border
+
+**Tell the assistant:** "Process the answers in input/scope.md for change CHG-001 of ALTA_PROV."
+
+**You'll see:** The scope question closed, the border confirmed with its surfaces, and a new round of review questions opened for the change, scoped to the border.
+
+**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. The words stay in Spanish even in an English file, and so does the label of the block, `Borde:`.
 
-   **Tell the assistant:** "Harvest the billing code at ../billing-api for ACME_PORTAL, block by block, tagging every claim."
+```markdown
+### GAP-SCOPE
+- Answer: Supplier registration in the Purchasing backoffice, with approval by amount.
+- Borde:
+  - nuevo | pantalla | Approval inbox
+  - nuevo | regla | Approval by amount
+  - adyacente | endpoint | Supplier registration
+  - adyacente | dato | Suppliers table
+  - preservado | proceso | Low-amount registration
+  - preservado | regla | Tax ID check
+- Owner / source: Head of Purchasing
+- Evidence or reference: Purchasing workshop notes, 2026-11-18
+- Decision status: confirmed
+```
+
+```text
+/resolve-gaps ALTA_PROV --source input/scope.md --change CHG-001
+```
+
+Printed (abridged):
+
+```json
+{
+  "change_id": "CHG-001",
+  "round": "lenses",
+  "border": [
+    { "zone": "nuevo", "type": "pantalla", "name": "Approval inbox", "cite": "07_changes/00_client_responses/scope.md#GAP-SCOPE" },
+    ...
+  ],
+  "closed": ["GAP-SCOPE"],
+  "open": ["GAP-OBJECTIVE", "GAP-PRODUCT-ASIS-TOBE"],
+  "gap_counts": { "open": 15, "closed": 1, "blocking_open": 1, "total": 16 }
+}
+```
 
-   **You'll see:** A harvest in blocks B0 to B5; each line is tagged as a fact with its file, an inference, not found, out of code, or a divergence.
+Because the border has a screen, the new round includes the design and frontend questions. A border with no screen (only a process and a data table, say) opens none of them. Each border line cites the answer it came from.
 
-   **What it means:** The code never leaves your machine.
+One line that does not follow the format rejects the whole file and nothing is written. If the block is missing or called `Border:` the answer is this (the message is printed in Spanish, as the border words are):
 
-   Skill: `sentinel-brownfield-harvest`.
+```text
+$ python -m sentinel /resolve-gaps ALTA_PROV --source input/scope-english-key.md --change CHG-001
+sentinel error: La respuesta a GAP-SCOPE no trae el bloque `Borde:` (una línea `zona | tipo | nombre` por superficie; zonas: nuevo, adyacente, preservado; tipos: pantalla, proceso, endpoint, dato, rol, integracion, regla).
+next step: Agregá `- Borde:` debajo de la respuesta de GAP-SCOPE y volvé a correr /resolve-gaps.
+[exit 3]
+```
 
-3. Load it.
+A line can carry a fourth field, a short alias (`nuevo | pantalla | Approval inbox | inbox`), to repeat in `Surface` instead of the long name; Sentinel always stores the name.
 
-   **Tell the assistant:** "Register the harvest: input/harvest.md."
+Keep answering as in [the first rounds of a project](04-from-request-to-brief.md): when a question offers lettered options, the answer names its choice in an `Option:` line (`Opción:` in a Spanish file); an answer that names several options without that line does not close. The person in `Owner / source` decides. If someone else wrote the text, add `Drafted by:` (`Redactado por:`), and the report shows who decided and who drafted. If the request itself cites an earlier version of itself, the question about which version governs offers it as option (D) or does not open. The same example as a full walkthrough, with more variants, is [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists).
 
-   **You'll see:** The coverage per tag and the questions opened.
+## 3. Load what the system already says
 
-   **What it means:** Facts feed the technology section of the brief. Topics outside the code become non-blocking domain questions. Each difference between a README and the code opens a high-severity question.
+**Tell the assistant:** "Here is the architecture document of the current system: input/sad.md. It is the baseline of CHG-001 for ALTA_PROV." Say the same for the operations manual.
 
-   ```text
-   /harvest ACME_PORTAL --source harvest.md
-   ```
+Other roles you can name: "this is the prototype of the new design" (`diseno_nuevo`), "this is the brief of the previous release" (`plan_previo`).
 
-**How you know it worked.** The brief shows the harvest coverage per tag.
+**You'll see:** The document registered as a source with its role and its `F-NN`. If the request cites another version of it (by name or content), a blocking question opens asking which version governs.
 
-**If something goes wrong.** The assistant rejects the harvest and lists each bad line, for example a fact without its file, or a repository not declared in the inventory block. One bad line rejects the whole file. You may deliver one block at a time: the first file needs the inventory block, and a block delivered again replaces that block only.
+**What it means:** Do not copy the file into `00_raw/` by hand: a file Sentinel did not register never closes a question. Only a document registered as the baseline can close a question by pointing at it (`Closure reason: by_baseline`). `/next --change` asks for the baseline before the lenses.
 
-"Harvest rejected" lists each bad line. The first file needs B0.
+```text
+/sources ALTA_PROV --load input/sad.md --role linea_de_base --change CHG-001
+/sources ALTA_PROV --load input/manual.md --role linea_de_base --change CHG-001
+```
 
-## A change on something that already exists
+```json
+{
+  "source_id": "F-03",
+  "role": "linea_de_base",
+  "path": "workspaces/ALTA_PROV/00_raw/06_baseline/sad.md",
+  "change_id": "CHG-001",
+  "reused": false,
+  "validity": "current",
+  "message": "F-03 registered as linea_de_base, in CHG-001: `workspaces/ALTA_PROV/00_raw/06_baseline/sad.md`"
+}
+```
 
-**When this happens.** The request is a change or a new feature on a system that is already running, and you want it matured on its own, with its own questions, without touching the project's artifacts. A note that only updates what you are already maturing is not this: use [Something changed after a meeting or an email](10-new-source-midway.md#something-changed-after-a-meeting-or-an-email).
+The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
 
-**What to do.**
+**Close questions with the baseline.** Some review questions are answered by the documents of the system already in production. The assistant shows each quote before processing, and the answer cites the exact sentence:
 
-1. Open the change.
+```markdown
+### GAP-GOVERNANCE-CONSTRAINTS
+- Answer: What the baseline of the Purchasing backoffice says applies to this change without changes.
+- Owner / source: Architecture and Purchasing head
+- Evidence or reference: `00_raw/06_baseline/sad.md` "supplier data is kept for seven years"
+- Decision status: confirmed
+- Closure reason: by_baseline
+```
 
-   **Tell the assistant:** "This is a change on something that already exists. Open it for ACME_PORTAL: input/change-note.md."
+```text
+/resolve-gaps ALTA_PROV --source input/baseline-answers.md --change CHG-001
+```
 
-   **You'll see:** A change, `CHG-001`, with only the short scope round: objective, users, scope, and what the product does today against what it should do.
+In the example, six questions close (quality, technology deep dive, governance constraints, glossary, delivery readiness and rollout environments); `gap_counts` goes to `open 9, closed 7, blocking_open 1, total 16`. The one blocking question left is the objective, which no document answers.
 
-   **What it means:** The change matures apart from the project; nothing of the project is rewritten.
+A question closes by the baseline only inside a change, only when you confirmed the answer, only when the cited file is a current source registered as the baseline, and only when the quote is a literal piece of that file, at least 20 characters long. A file copied by hand into `00_raw/`, the harvest (it is Sentinel's reading, not a source), a prior plan, the design of what is new, or the note of the change itself is rejected, and the message says which and how to register it. If the quote is not found the question stays answered but open, with a message saying why. Copy the sentence; do not paraphrase it. When the assistant is not sure a document really answers a question, it should ask you instead of closing it.
 
-   ```text
-   /ingest ACME_PORTAL --source input/change-note.md --change
-   ```
+**If nothing is built yet,** tell the assistant to waive the baseline and give the reason:
 
-2. Load what the system already says, saying what each document is.
+```text
+/sources ALTA_PROV --change CHG-001 --no-baseline --reason "nothing is built yet"
+```
 
-   **Tell the assistant:** "Here is the architecture document of the current system: input/sad.md. It is the baseline of CHG-001 for ACME_PORTAL." Other roles: "this is the prototype of the new design" (`diseno_nuevo`), "this is the brief of the previous release" (`plan_previo`).
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "baseline_waived": {
+    "reason": "nothing is built yet",
+    "at": "2026-11-28T20:36:36+00:00"
+  }
+}
+```
 
-   **You'll see:** The document registered as a source with its role, and its `F-NN`. If the request cites another version of it, a blocking question opens asking which version governs.
+`/next --change` then goes on to the blocking questions (`lenses`) instead of asking for a baseline.
 
-   **What it means:** Only a document registered as the baseline can close a question `by_baseline`; a file copied by hand into `00_raw/` never does. If nothing is built yet, tell the assistant to waive the baseline and give the reason.
+## 4. Answer the rest
 
-   ```text
-   /sources ACME_PORTAL --load input/sad.md --role linea_de_base --change CHG-001
-   /sources ACME_PORTAL --change CHG-001 --no-baseline --reason "nothing is built yet"
-   ```
+**Tell the assistant:** "Process the answers in input/answers.md for change CHG-001 of ALTA_PROV."
 
-   The second line is the alternative when there is no baseline.
+**You'll see:** The objective and the as-is to to-be questions closed (`closed 9, open 7, blocking_open 0`).
 
-3. Answer the scope with a border, then keep answering.
+**What it means:** Keep going as in [the first rounds](04-from-request-to-brief.md): regenerate the change's questions, send them, process the answers with the same `--change CHG-001`.
 
-   **Tell the assistant:** "Process the answers in input/scope.md for change CHG-001 of ACME_PORTAL." To get the change's questions again: "Regenerate the questions of CHG-001."
+```text
+/resolve-gaps ALTA_PROV --source input/answers.md --change CHG-001
+/gaps ALTA_PROV --change CHG-001
+```
 
-   **You'll see:** With a valid `Borde:` block, the review round opens, scoped to the change and its border.
+Nothing is blocking now, but `/next --change` does not go on to the extraction yet: it asks for the cross-reads.
 
-   **What it means:** One bad border line rejects the whole file and nothing is written. When a question offers lettered options, the answer names its choice in an `Opción:` line (`Option:` in English); an answer that names several options without that line does not close. The person in `Owner / source` decides; if someone else wrote the text, add `Redactado por:` (`Drafted by:`), and the report shows who decided and who drafted. If the request itself cites an earlier version of itself, the question for the version governing offers it as option (D) or does not open. The full walkthrough, with the border format, is [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists).
+## 5. Cross-read the request
+
+The change is crossed with three things: the system as it is built, the new design (if there is a prototype) and the request itself. `/next --change` asks for all of them before it inventories the request.
+
+**Tell the assistant:** "Compare the request of CHG-001 with the existing system" (it reads the baseline and, if you have it, the code), "cross the request with the prototype" and "check whether the request contradicts itself."
+
+**You'll see:** For each cross-read, a count per tag. Every divergence and contradiction opens a blocking question; the other two flag their element for the extraction.
 
-   ```text
-   /resolve-gaps ACME_PORTAL --source input/scope.md --change CHG-001
-   /gaps ACME_PORTAL --change CHG-001
-   ```
+| Tag (English change / Spanish change) | Meaning | What it opens |
+|---|---|---|
+| `BACKED` / `RESPALDADO` | The design backs it | nothing |
+| `NOT IN DESIGN` / `SIN RESPALDO EN DISEÑO` | The request asks for it and the design does not show it | a non-blocking question; flags the element |
+| `ONLY IN DESIGN` / `SOLO EN DISEÑO` | The design shows it and the request does not mention it | a non-blocking question; flags the element |
+| `DIVERGENCE` / `DIVERGENCIA` | Request and design say different things | a blocking question |
+| `CONTRADICTION` / `CONTRADICCIÓN` | The request says two different things | a blocking question |
+| `NOTHING FOUND` / `SIN HALLAZGOS` | You read it and found nothing | nothing |
 
-4. Cross the request with the existing system, the prototype and itself.
+**What it means:** Every finding quotes the request and the design word for word, and Sentinel checks each quote against the document. The cross-read goes stale if you load a new request or prototype afterwards.
 
-   **Tell the assistant:** "Compare the request of CHG-001 with the existing system" (it reads the code and the baseline), "cross the request with the prototype" and "check whether the request contradicts itself." If there is no prototype, or you read it and found nothing, say so: the cross-read is waived with a reason, or recorded as read with nothing found.
+### The existing system: the harvest
 
-   **You'll see:** For each cross-read, a count per tag: `RESPALDADO` (the design backs it), `SIN RESPALDO EN DISEÑO` (the request asks for it and the design does not show it), `SOLO EN DISEÑO` (the design shows it and the request does not mention it), `DIVERGENCIA`, `CONTRADICCIÓN` or `SIN HALLAZGOS`. Every divergence and contradiction opens a blocking question; the other two flag their element for the extraction. The not-found parts of the harvest come back as candidate new surfaces, and the assistant asks you to accept or decline each.
+The cross-read with the built system is the harvest. If you registered a baseline, `/next --change` requires it: the step `crosses` names `/harvest ALTA_PROV --source FILE --change CHG-001` as a missing cross-read. It is skipped only with `/cross ... --kind linea_de_base --skip --reason "..."`.
 
-   **What it means:** Every finding quotes the request and the design word for word, and Sentinel checks each quote against the document. The cross-read goes stale if you load a new request or prototype afterwards. Sentinel asks for all three before it inventories the request.
+The harvest can list documents next to repositories. Its file starts with `## B0 Inventory` and a line `- doc: sad — 00_raw/06_baseline/sad.md`; each claim cites `[FACT sad:sad.md]`. The blocks are described under [When the code is on your machine](#when-the-code-is-on-your-machine). On a workspace that only has changes the harvest needs the change: without `--change` it refuses and names the one to use.
 
-   ```text
-   /harvest ACME_PORTAL --source harvest.md --change CHG-001
-   /cross ACME_PORTAL --change CHG-001 --kind diseno --claims cruce_diseno.md
-   /cross ACME_PORTAL --change CHG-001 --kind contradicciones --skip --reason "the request has no contradictions to cross"
-   /cross ACME_PORTAL --change CHG-001 --accept-new NEW-1A2B3C --type pantalla --name "Historial de aprobaciones"
-   ```
+```text
+/harvest ALTA_PROV --source input/harvest.md --change CHG-001
+```
 
-   The claims file and its tags are in the [`/cross`](16-command-reference.md#cross) entry.
+```text
+$ python -m sentinel /harvest ALTA_PROV --source input/harvest.md
+sentinel error: ALTA_PROV only has changes: the harvest gaps need a change
+next step: /harvest ALTA_PROV --source input\harvest.md --change CHG-001 (skill: sentinel-brownfield-harvest)
+[exit 4]
+```
 
-   **Already decided.** If a question the cross-read opens is one you already decided in this change (a contradiction that an earlier divergence answered, say), Sentinel does not ask it twice: it is born `PRE_DECIDED`, with your earlier answer loaded and its source named, and it does not block. To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-1A2B"; to change it, answer it again; to refuse the earlier answer, answer it as pending. A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed.
+```json
+{
+  "source_id": "F-07",
+  "docs": ["sad"],
+  "coverage": { "fact": 1, "inferred": 0, "not_found": 2, "out_of_code": 0, "divergence": 0 },
+  "blocks_delivered": ["B1"],
+  "gaps_opened": [],
+  "change_id": "CHG-001"
+}
+```
 
-   ```text
-   /gaps ACME_PORTAL --change CHG-001 --id GAP-CON-1A2B --accept-prior
-   ```
+Inside a change, a divergence between the documents and what is built opens a question in the change's language with a third way out: "Which governs: what is built, what the request says, or does it have to be built or fixed in this change?". The two `NOT FOUND` lines come back as candidate new surfaces (see below). A harvest of the project keeps the shorter question.
 
-   **Do the lenses agree?** Once the three cross-reads and the new surfaces are decided, `/next --change` asks for one more reading before the extraction (`coherence`). Tell the assistant: "Check whether the lenses of CHG-001 agree." It reads a view of the change by lenses (scope, business, product, design, technical) that Sentinel writes at `01_discovery/CHG-001/coherence/view.md`, looks for conflicts and for missing counterparts (a screen with no endpoint, a rule with no step), and reports each with literal quotes. Each one opens a question. Deterministic checks run alongside; their warnings are leads, not questions. If you read it and found nothing, or it does not apply, say so and give the reason: the step is recorded as read or waived. If the change moves afterwards, the reading goes stale and `/next --change` asks for it again. What moves it includes the request, the border, the cross-reads, a harvest (the harvest is shared by the whole workspace, so a harvest run for another change also does) and the language of the change; a waive (`--skip --reason`) clears the step on a change that was already finished before this reading existed.
+A document the harvest cites from `00_raw/` must be loaded first. Otherwise the whole file is rejected and the message says how to load it:
 
-   ```text
-   /self-review ACME_PORTAL --crosses --change CHG-001
-   /self-review ACME_PORTAL --crosses --change CHG-001 --source crosses.json
-   /self-review ACME_PORTAL --crosses --change CHG-001 --skip --reason "nothing to cross in this change"
-   ```
+```text
+$ python -m sentinel /harvest ALTA_PROV --source input/harvest-outside.md --change CHG-001
+sentinel error: Harvest rejected:
+- document 'other-manual' (00_raw/06_baseline/architecture-old.md) is not in the workspace
+Load it with /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 and run /harvest again.
+next step: /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 (skill: sentinel-sync)
+[exit 3]
+```
 
-   The first line only builds the view and reports the checks. A file with `{"crosses": []}` records a reading that found nothing; one rejected cross rejects the whole file.
+### The new design and the request itself
 
-   **A new source arrives halfway.** The client sends version 2 of the request (or a new prototype, or the baseline you were missing) after some cross-reads are recorded.
+Load the prototype with its role, then record the cross-read in a claims file. You find the `F-NN` of each source under `sources` in `/status ALTA_PROV --change CHG-001`:
 
-   **Tell the assistant:** "The client sent a new version of the request for CHG-001; it replaces the first one." The assistant loads it with the role it plays and asks you which version governs before it confirms: the newest never wins on its own. Then: "Cross only what the new request touched."
+```text
+/sources ALTA_PROV --load input/prototype.html --role diseno_nuevo --change CHG-001
+```
 
-   **You'll see:** A report, `01_discovery/CHG-001/sync_report.md`, with the claims Sentinel carried (their quote is still literal in the new version, so their questions and answers stay as they were), the claims and elements to read again, and the exact command to record them. `/next --change CHG-001` asks for `crosses` with `--delta`; a design version always asks for it. If you did not confirm which version governs, `/next --change` names it once, with the command.
+```json
+"sources": { "by_role": { "pedido": ["F-01"], "linea_de_base": ["F-03", "F-04"], "diseno_nuevo": ["F-08"] } }
+```
 
-   **What it means:** Nothing is crossed again from scratch. The delta replaces only the touched claims; a question you already answered stays answered unless its claim changed. A baseline loaded after the harvest asks for the harvest again.
+**Tell the assistant:** "Cross the request with the prototype." It writes one claim per finding: `- [TAG] sentence`, followed by indented lines `Request: F-NN "quote"` and `Design: F-NN "quote"` (the labels `Pedido:` and `Diseño:` also work). Save it as `input/cross-design.md`:
+
+```markdown
+# Cross-read: request vs new design, CHG-001
+
+- [BACKED] The Purchasing head's inbox is in the prototype.
+  - Request: F-01 "I want to see pending registrations in an inbox so that I can approve or reject them"
+  - Design: F-08 "Approval inbox"
+- [NOT IN DESIGN] The history the auditor looks up has no screen in the prototype.
+  - Request: F-01 "I want to see who approved each registration and when"
+- [ONLY IN DESIGN] The prototype lets the head delegate approvals and the request does not mention it.
+  - Design: F-08 "Delegate approvals"
+- [DIVERGENCE] The request sets the threshold at 5,000,000 and the prototype shows 1,000,000.
+  - Request: F-01 "above 5,000,000 requires approval by the Purchasing head"
+  - Design: F-08 "Approval threshold: 1,000,000"
+```
 
-   ```text
-   /sync COMPRAS_ALTAS --change CHG-001 --source v2/pedido.md --role pedido --supersedes F-02
-   /cross COMPRAS_ALTAS --change CHG-001 --kind diseno --claims cruce_delta.md --delta
-   /sources COMPRAS_ALTAS --id F-02 --superseded-by F-07
-   ```
+(The full file, with two more claims, is `tests/fixtures/inc9b/change_cross_design_en.md`; there `F-REQ` and `F-DES` stand for `F-01` and `F-08`.)
 
-   `/sync --change` without `--source` scans the shared role folders (the files not yet registered; it skips those of another change), so confirm with the BA which change they belong to. Confirming with `/sources --superseded-by` runs the same report.
+```text
+/cross ALTA_PROV --change CHG-001 --kind diseno --claims input/cross-design.md
+```
 
-   **Challenge the change.** Before the lenses close, you can ask what nobody is asking. Tell the assistant: "Challenge the change CHG-001: what is nobody asking?" (or "scrutinize it by lens", "read it for meaning"). The assistant writes its findings quoting only the change's own text (the request, your answers, the brief, the baseline and the design) and Sentinel checks each quote. The questions open in the change (`01_discovery/CHG-001/gaps.md`), the report is `challenge_report.md` (or `scrutiny_report.md`, `agent_annotation_log.md`) next to it, and a blocking question makes `/next --change` ask for the lenses again. The project's own gaps do not move.
+```json
+{
+  "kind": "diseno",
+  "source_id": "F-09",
+  "counts": { "respaldado": 2, "sin_respaldo": 1, "solo_en_diseno": 1, "divergencia": 1 },
+  "gaps_opened": ["GAP-SRD-E040490D", "GAP-SED-9C72B2D6", "GAP-DIS-23156935"]
+}
+```
 
-   ```text
-   /challenge COMPRAS_ALTAS --source findings.json --change CHG-001
-   /scrutinize COMPRAS_ALTAS --source scrutiny.json --change CHG-001
-   /annotate COMPRAS_ALTAS --source analysis.json --change CHG-001
-   ```
+The three question prefixes tell you the origin: `GAP-SRD` (not in design), `GAP-SED` (only in design), `GAP-DIS` (divergence, blocking). The same for the request against itself, with `--kind contradicciones`:
 
-   The implementability probe and the anchors review do not go with `--change`.
+```markdown
+- [CONTRADICTION] BR-04 forbids the head from approving her own registrations and Decision 3 allows it when no other manager is available.
+  - Request: F-01 "The Purchasing head cannot approve a registration she entered herself."
+  - Request: F-01 "the Purchasing head can approve the registrations she entered herself"
+```
 
-5. Extract the request element by element.
+```text
+/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims input/cross-contradictions.md
+```
 
-   **Tell the assistant:** "Go through everything the request of CHG-001 says and propose what each element becomes."
+It opens `GAP-CON-214484BC`, also blocking. `/next --change` now says "2 blocking gap(s) open". The claims file and its tags are also in the [`/cross`](16-command-reference.md#cross) entry.
 
-   **You'll see:** The list of rules, criteria, stories and decisions of the request with the lines of each, a reading plan in batches, a cited proposal for each (with the lines the assistant read) and the coverage (how many are confirmed out of the total).
+**If there is no prototype, or you read it and found nothing,** say so: the cross-read is waived with a reason, or recorded as read with nothing found (one claim `- [NOTHING FOUND] what you read`, no quotes). Both also work when a cross-read went stale. A cross-read that is already done cannot be skipped.
 
-   **What it means:** Nothing is confirmed on your behalf. You confirm by section, and a section goes into the brief with the literal text of the request. What Sentinel flagged (a contradiction with the baseline, an element the design does not back) you confirm one by one; an element read only in part is not confirmed until the reading is completed ("Completar las lecturas parciales"). To check the work, ask "re-read a sample of what we confirmed": each element that differs goes back to proposed. The change is `done` only with the whole request covered.
+```text
+/cross ALTA_PROV --change CHG-001 --kind diseno --skip --reason "there is no prototype for this change"
+```
 
-   ```text
-   /extract ACME_PORTAL --change CHG-001
-   /extract ACME_PORTAL --change CHG-001 --proposals proposals.md
-   /extract ACME_PORTAL --change CHG-001 --confirm all
-   /extract ACME_PORTAL --change CHG-001 --confirm-item RN-04
-   /extract ACME_PORTAL --change CHG-001 --verify --sample 10
-   /extract ACME_PORTAL --change CHG-001 --verify-result verification.md
-   ```
+### The answers to the cross-reads, and the new surfaces
+
+Answer the blocking questions with a lettered option (`Option: A`) in a file (`tests/fixtures/inc9b/change_answers_crosses_en.md`), as in step 4:
+
+```text
+/resolve-gaps ALTA_PROV --source input/answers-crosses.md --change CHG-001
+```
+
+`/next --change` then asks what to do with the parts of the harvest that were not found in the built system: they are candidate new surfaces. Accept the ones the change has to build, decline the others with a reason:
+
+```text
+/cross ALTA_PROV --change CHG-001 --decline-new NEW-B2EECD --reason "it is already in the border as Approval inbox"
+/cross ALTA_PROV --change CHG-001 --accept-new NEW-44DEE9 --type pantalla --name "Approval history"
+```
+
+```json
+{
+  "action": "accept_new",
+  "candidate": "NEW-44DEE9",
+  "surface": { "zone": "nuevo", "type": "pantalla", "name": "Approval history", "cite": "harvest F-07:9 (NEW-44DEE9)", "origin": "cross" }
+}
+```
+
+The accepted surface joins the border, so the extraction can cite it. The prototype's "Delegate approvals" (`GAP-SED-9C72B2D6`) can be accepted the same way, with the id of its question, or answered. The step `cross_new_surfaces` is gone from `/next` when every candidate is decided.
+
+**Already decided.** If a question the cross-read opens is one you already decided in this change, Sentinel does not ask it twice: it is born `PRE_DECIDED`, with your earlier answer loaded and its source named, and it does not block. In the example, recording the contradiction again (a second reading with other words, same quotes) opens `GAP-CON-89A32726` and the result lists it under `pre_decided`:
+
+```json
+{
+  "gaps_opened": ["GAP-CON-89A32726"],
+  "dropped_gaps": ["GAP-CON-214484BC"],
+  "pre_decided": ["GAP-CON-89A32726"]
+}
+```
+
+To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-89A32726"; to change it, answer it again; to refuse the earlier answer, answer it as pending.
+
+```text
+/gaps ALTA_PROV --change CHG-001 --id GAP-CON-89A32726 --accept-prior
+```
+
+```json
+{
+  "action": "accept_prior",
+  "gap_id": "GAP-CON-89A32726",
+  "prior": "GAP-CON-214484BC",
+  "match": "linked",
+  "basis": "quote",
+  "option": "A",
+  "message": "CHG-001: GAP-CON-89A32726 closed with what GAP-CON-214484BC decided"
+}
+```
+
+A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed.
+
+### Do the lenses agree?
+
+Once the three cross-reads and the new surfaces are decided, `/next --change` asks for one more reading before the extraction (`coherence`).
+
+**Tell the assistant:** "Check whether the lenses of CHG-001 agree."
+
+**You'll see:** A view of the change by lenses (scope, business, product, design, technical) that Sentinel writes at `01_discovery/CHG-001/coherence/view.md`. The assistant reads it for conflicts and for missing counterparts (a screen with no endpoint, a rule with no step) and reports each with literal quotes. Each one opens a question. Deterministic checks run alongside; their warnings are leads, not questions.
+
+**What it means:** If you read it and found nothing, or it does not apply, say so and give the reason: the step is recorded as read or waived. If the change moves afterwards, the reading goes stale and `/next --change` asks for it again. What moves it includes the request, the border, the cross-reads, a harvest (the harvest is shared by the whole workspace, so a harvest run for another change also does) and the language of the change. A waive (`--skip --reason`) clears the step on a change that was already finished before this reading existed.
+
+```text
+/self-review ALTA_PROV --crosses --change CHG-001
+/self-review ALTA_PROV --crosses --change CHG-001 --source input/coherence.json
+/self-review ALTA_PROV --crosses --change CHG-001 --skip --reason "nothing to cross in this change"
+```
+
+The first line only builds the view and reports the checks (`"state": "missing"`). The file `input/coherence.json` holds `{"crosses": []}`, which records a reading that found nothing (`"state": "done"`, and `/next` moves to `extract_inventory`). One rejected cross rejects the whole file. A finding is written like this:
+
+```json
+{"crosses": [{"rule": "cross_d_design_technical", "kind": "missing",
+  "a": {"place": "4.1", "quote": "pantalla — Approval inbox"}, "missing_in": "5.7",
+  "finding": "The new inbox has no endpoint that lists the pending registrations.",
+  "question": "Which endpoint feeds the approval inbox?"}]}
+```
+
+## A new source arrives halfway
+
+The client sends version 2 of the request (or a new prototype, or the baseline you were missing) after some cross-reads are recorded.
+
+**Tell the assistant:** "The client sent a new version of the request for CHG-001; it replaces the first one." The assistant loads it with the role it plays and asks you which version governs before it confirms: the newest never wins on its own. Then: "Cross only what the new request touched."
+
+**You'll see:** A report, `01_discovery/CHG-001/sync_report.md`, with the claims Sentinel carried (their quote is still literal in the new version, so their questions and answers stay as they were), the claims and elements to read again, and the exact command to record them. `/next --change CHG-001` asks for `crosses` with `--delta`; a design version always asks for it. If you did not confirm which version governs, `/next --change` names it once, with the command.
+
+**What it means:** Nothing is crossed again from scratch. The delta replaces only the touched claims; a question you already answered stays answered unless its claim changed. A baseline loaded after the harvest asks for the harvest again.
+
+```text
+/sync ALTA_PROV --change CHG-001 --source input/v2/change-request.md --role pedido --supersedes F-01
+/cross ALTA_PROV --change CHG-001 --kind diseno --claims input/cross-delta.md --delta
+/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims input/cross-delta-contradictions.md --delta
+/sources ALTA_PROV --id F-01 --superseded-by F-12
+```
+
+In the example, version 2 raises the threshold in `BR-02` and `Decision 1` to 3,000,000 and renames three headings. The report says (real `sync_report.md`):
+
+```text
+# Change sync CHG-001
+
+New source: F-12 (version of F-01), role pedido
+
+## Claims carried
+- new design: 1, 2, 3
+- internal contradictions: 1
+
+## Claims to re-read
+- new design 5: [DIVERGENCE] The request sets the threshold at 5,000,000 and the prototype shows 1,000,000.
+
+## New, changed or removed elements
+- New: SEC-to-be-process
+- Changed: BR-02, Decision 1
+- Removed: SEC-process
+
+## Next commands
+- `/cross ALTA_PROV --change CHG-001 --kind diseno --claims FILE --delta`
+- `/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims FILE --delta`
+```
+
+The delta of the design cross (`tests/fixtures/inc9b/change_cross_delta_en.md`) holds only the divergence claim, now quoting version 2. The result keeps `GAP-SRD-E040490D` and `GAP-SED-9C72B2D6`, drops `GAP-DIS-23156935` and opens `GAP-DIS-331914F2`. The contradiction cross is recorded as `[NOTHING FOUND]` for the touched elements. `/sync --change` without `--source` scans the shared role folders (the files not yet registered; it skips those of another change), so confirm with the BA which change they belong to. Confirming with `/sources --superseded-by` runs the same report. [Something changed after a meeting or an email](10-new-source-midway.md) covers the project side.
+
+## Challenge the change
+
+Before the lenses close, you can ask what nobody is asking.
+
+**Tell the assistant:** "Challenge the change CHG-001: what is nobody asking?" (or "scrutinize it by lens", "read it for meaning").
+
+**You'll see:** The assistant writes its findings quoting only the change's own text (the request, your answers, the brief, the baseline and the design) and Sentinel checks each quote. The questions open in the change (`01_discovery/CHG-001/gaps.md`), the report is `challenge_report.md` (or `scrutiny_report.md`, `agent_annotation_log.md`) next to it, and a blocking question makes `/next --change` ask for the lenses again. The project's own gaps do not move.
+
+```text
+/challenge ALTA_PROV --source input/challenge.json --change CHG-001
+/scrutinize ALTA_PROV --source input/scrutiny.json --change CHG-001
+/annotate ALTA_PROV --source input/annotate.json --change CHG-001
+```
+
+The first one answers (abridged):
+
+```json
+{
+  "challenge_id": "DISC-001",
+  "challenge_report": ".../01_discovery/CHG-001/challenge_report.md",
+  "merged": ["GAP-APPROVER-ABSENCE"],
+  "gap_counts": { "open": 10, "closed": 11, "blocking_open": 1, "total": 21, "challenge_origin": 1 },
+  "change_id": "CHG-001"
+}
+```
+
+The implementability probe and the anchors review do not go with `--change`.
+
+## 6. Extract the request element by element
+
+**Tell the assistant:** "Go through everything the request of CHG-001 says and propose what each element becomes."
+
+**You'll see:** The list of rules, criteria, stories and decisions of the request with the lines of each, a reading plan in batches, a cited proposal for each (with the lines the assistant read) and the coverage (how many are confirmed out of the total).
+
+**What it means:** Nothing is confirmed on your behalf. You confirm by section, and a section goes into the brief with the literal text of the request. What Sentinel flagged (a contradiction with the baseline, an element the design does not back) you confirm one by one; an element read only in part is not confirmed until the reading is completed ("Completar las lecturas parciales"). The change is `done` only with the whole request covered. The change is `done` only with the whole request covered.
+
+```text
+/extract ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "action": "inventory",
+  "inventory_path": ".../02_requirements/CHG-001/extraction/inventory.json",
+  "worksheet_path": ".../02_requirements/CHG-001/extraction/proposals_template.md",
+  "total": 23,
+  "by_kind": { "rule": 6, "criterion": 5, "story": 3, "decision": 3, "section": 6 },
+  "reading_plan": { "batches": 1, "path": ".../02_requirements/CHG-001/extraction/reading_plan.md" },
+  "next_step": {
+    "key": "extract_proposals",
+    "title": "Propose the treatment of each element",
+    "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH"
+  }
+}
+```
+
+All the extraction files are in `02_requirements/CHG-001/extraction/` (not in `01_discovery`). Sentinel finds the elements by their ids: `BR-01`, `AC-01`, `Story 1`, `Decision 1` in an English request, or `RN-`, `CA-`, `HU-`, `PD-` in a Spanish one, and by the headings (Rules, Acceptance criteria, Stories, Decisions). The rest are sections.
+
+**The proposals.** The assistant fills a copy of `proposals_template.md` (copy it outside `02_requirements`), one block per element: how it is treated, the lines it read, and a quote word for word.
+
+| Treatment | Use it for | Fields |
+|---|---|---|
+| `requirement` | a rule or story that becomes a requirement | one sentence in EARS form per statement, with `Delta` (`ADDED`, `MODIFIED`, `REMOVED`, `UNCHANGED`) and `Surface` (one of the border); `Affects` when the project already has stories |
+| `section` | text that goes into the brief as it is | `Section:` one of `objective`, `users`, `process`, `scope`, `preserved`, `rules`, `acceptance` |
+| `discard` | an element the change leaves out | `Reason:` |
+
+```markdown
+### BR-02
+- Treatment: requirement
+- Lines: 31
+- Quote: "A registration with an estimated yearly amount above 5,000,000 requires approval by the Purchasing head."
+- Statement: When the estimated yearly amount of a registration is above 5,000,000, the system shall require approval by the Purchasing head.
+  - Delta: ADDED
+  - Surface: Approval by amount
+```
+
+The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved surface of the border must end with an `UNCHANGED` row (here `BR-01` covers the tax ID check and the preserved paragraph covers the low-amount registration).
+
+```text
+/extract ALTA_PROV --change CHG-001 --proposals input/proposals.md
+```
+
+```json
+{
+  "action": "proposals",
+  "recorded": ["SEC-objective", "SEC-users", "...", "SEC-out-of-scope"],
+  "rejected": {},
+  "flagged": ["Story 3"],
+  "message": "CHG-001: 23 proposal(s) recorded, 0 rejected, 1 flagged, 0 unchanged (still confirmed), 0 without treatment"
+}
+```
+
+`Story 3` is flagged because the design cross said the prototype has no screen for the history. If a proposal is wrong, it is rejected and nothing of it is recorded. When **every** proposal of a file is rejected, Sentinel prints a warning with the reasons and still exits 0, so read the line:
+
+```text
+$ python -m sentinel /extract ALTA_PROV --change CHG-001 --proposals input/proposals-bad.md
+sentinel warning: CHG-001: no proposal was recorded, 1 rejected: SEC-objective: Section must be objective, users, process, scope, preserved, rules or acceptance
+[exit 0]
+```
+
+**Confirm.** Everything not flagged goes at once; what is flagged is confirmed one by one:
+
+```text
+/extract ALTA_PROV --change CHG-001 --confirm all
+/extract ALTA_PROV --change CHG-001 --confirm-item "Story 3"
+```
+
+The first one confirms 22 and answers `"held": ["Story 3"]`. The second one confirms it (`REQ-EARS-009` is added). `/next --change` then says `brief`. To reject an element instead, use `--reject-item ID --reason TEXT`; to confirm one section only, `--confirm SECTION`; to confirm in your name what you delegated, see [Moving on without an answer](08-consolidate-and-deliver-a-change.md#moving-on-without-an-answer-delegating-and-reviewing).
+
+**Check the work.** Ask "re-read a sample of what we confirmed": each element that differs goes back to proposed. The sample is asked when the request has more than 100 elements, and you can ask for it any time:
+
+```text
+/extract ALTA_PROV --change CHG-001 --verify --sample 10
+/extract ALTA_PROV --change CHG-001 --verify-result verification.md
+```
+
+The first line writes `extraction/verify/001-sample.md` with ten elements chosen by Sentinel; the second one records what the assistant found.
+
+## When the code is on your machine
+
+**When this happens.** The project extends, integrates with or replaces a system whose code you have on your machine (*brownfield*). This path is for a **project**; for a change, the harvest is a cross-read (see above). The workspace of this part is a project, `ALTA_PROV`, with `tests/fixtures/inc9b/request_alta_en.md` ingested.
+
+**1. Say so.**
+
+**Tell the assistant:** "This extends an existing system. Set the brief as an API project, brownfield extension."
+
+**You'll see:** The brief settings confirmed.
+
+**What it means:** Add "document what exists" if the brief should describe what is built rather than what will be built (`--validation-direction built`).
+
+```text
+/brief ALTA_PROV --profile API --genesis brownfield-extension
+/brief ALTA_PROV --profile API --genesis brownfield-extension --validation-direction built
+```
+
+**2. Ask the assistant to read the code.**
+
+**Tell the assistant:** "Harvest the supplier code at ../suppliers-api for ALTA_PROV, block by block, tagging every claim."
+
+**You'll see:** A harvest in blocks B0 to B5; each line is tagged as a fact with its file, an inference, not found, out of code, or a divergence. (B6 to B8 are functional blocks read from documents: screens, flows, rules and roles.)
+
+**What it means:** The code never leaves your machine. Skill: `sentinel-brownfield-harvest`. The file is `tests/fixtures/inc9b/harvest_project_alta_en.md`:
+
+```markdown
+## B0 Inventory
+- repo: suppliers-api — services/suppliers
+
+## B1 Architecture and components
+- [FACT suppliers-api:src/app.py] The service is a Flask app with three blueprints: suppliers, documents and contacts.
+- [INFERRED] Registrations are saved in one step, because the submit handler writes the supplier and its contacts together.
+
+## B2 Data and integrations
+- [NOT FOUND src/models/] There is no table for draft registrations.
+
+## B5 Technology
+- [FACT suppliers-api:requirements.txt] The service pins Flask 2.3 and SQLAlchemy 2.0.
+
+## Topics the code cannot answer
+- [OUT OF CODE owners] Who owns the tax authority integration.
+- [DIVERGENCE suppliers-api:README.md] The README says registrations are approved by email; the code has no approval step.
+```
+
+**3. Load it.**
+
+**Tell the assistant:** "Register the harvest: input/harvest.md."
+
+**You'll see:** The coverage per tag and the questions opened.
+
+**What it means:** Facts feed the technology section of the brief. Topics outside the code become non-blocking domain questions. Each difference between a README and the code opens a high-severity question.
+
+```text
+/harvest ALTA_PROV --source input/harvest.md
+```
+
+```json
+{
+  "source_id": "F-02",
+  "repos": ["suppliers-api"],
+  "coverage": { "fact": 2, "inferred": 1, "not_found": 1, "out_of_code": 1, "divergence": 1 },
+  "blocks_delivered": ["B1", "B2", "B5"],
+  "gaps_opened": ["GAP-HRV-AD7434EF", "GAP-HRV-B42867F4"]
+}
+```
+
+**How you know it worked.** The brief shows the harvest coverage per tag. After `/brief` again, `02_requirements/project-brief.md` says:
+
+```text
+- Harvested repositories: `suppliers-api`
+- Harvest coverage: facts 2 · inferred 1 · not found 1 · out of code 1 · divergences 1
+```
+
+and the inference is a line marked `(inferred)`. The two questions are listed in the brief's table of open questions: `GAP-HRV-AD7434EF` (low, the topic the code cannot answer) and `GAP-HRV-B42867F4` (high, the divergence).
+
+**If something goes wrong.** The assistant rejects the harvest and lists each bad line, for example a fact without its file, or a repository not declared in the inventory block. One bad line rejects the whole file. You may deliver one block at a time: the first file needs the inventory block, and a block delivered again replaces that block only. A `doc:` that points into `00_raw/` must be a document the workspace already has.
+
+```text
+$ python -m sentinel /harvest ALTA_PROV --source input/harvest-bad.md
+sentinel error: Harvest rejected:
+- line 2: [fact] needs `repo:file` or `doc:file`
+- B0 lists no repository or document (`- repo: name — path` or `- doc: name — path`)
+[exit 3]
+```
+
+## If something goes wrong
+
+- **`Workspace not found`.** Run `/init` first (step 1).
+- **The scope answer is rejected.** The `Borde:` block is missing or a line is wrong; fix the line and process the file again. Nothing was written.
+- **A baseline quote does not close the question.** The file was not loaded with `/sources --role linea_de_base`, or the quote is shorter than 20 characters or not literal.
+- **`/next --change` keeps asking for `crosses`.** One of the three cross-reads is missing. With a baseline registered, the harvest is required; waive it with `/cross ... --kind linea_de_base --skip --reason "..."`.
+- **`/next --change` names `lenses` and you have no blocking question.** Look for the new questions the cross-reads or the challenge opened (`/gaps --change`).
+- **All proposals were rejected.** The warning lists why; the valid section names are in the table above.
+- **A command refuses and you do not know what to do.** [When something went wrong](13-when-something-went-wrong.md) lists each refusal with its next step. `/next ALTA_PROV --change CHG-001` always names the step in progress (`crosses`, `cross_new_surfaces`, `extract_inventory`, ...).
+
+[Flow and step matrix](15-flow-step-matrix.md) lists every step of the change with its command.
 
 ## Next
 
-- [Flow and step matrix](15-flow-step-matrix.md)
 - [Consolidate and deliver the change](08-consolidate-and-deliver-a-change.md)
+- [Flow and step matrix](15-flow-step-matrix.md)

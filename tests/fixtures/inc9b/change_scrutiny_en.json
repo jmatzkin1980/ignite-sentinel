@@ -1,0 +1,13 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-SCRUTINY-STATUS-SOURCE",
+      "lens": "product",
+      "severity": "medium",
+      "finding_type": "mention-without-counterpart",
+      "question": "Where does the analyst see the status of a registration after sending it?",
+      "evidence": "the analyst sees the result in the list",
+      "description": "The request says the analyst sees the result in a list but no list is described."
+    }
+  ]
+}

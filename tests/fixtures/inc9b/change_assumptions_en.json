@@ -1,0 +1,15 @@
+{
+  "assumptions": [
+    {
+      "id": "ASM-HISTORY-SCREEN",
+      "lens": "design",
+      "statement": "The approval history is shown inside the registration detail screen, so it needs no screen of its own; Design confirms it in the next review.",
+      "owner": "Design",
+      "risk": "medium",
+      "uncertainty": "medium",
+      "justification": "the approval is recorded in the system with user and date",
+      "closes_gap": "GAP-SRD-E040490D",
+      "risk_category": "value"
+    }
+  ]
+}

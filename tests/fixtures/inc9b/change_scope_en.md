@@ -1,0 +1,12 @@
+### GAP-SCOPE
+- Answer: Supplier registration in the Purchasing backoffice, with approval by amount.
+- Borde:
+  - nuevo | pantalla | Approval inbox
+  - nuevo | regla | Approval by amount
+  - adyacente | endpoint | Supplier registration
+  - adyacente | dato | Suppliers table
+  - preservado | proceso | Low-amount registration
+  - preservado | regla | Tax ID check
+- Owner / source: Head of Purchasing
+- Evidence or reference: Purchasing workshop notes, 2026-11-18
+- Decision status: confirmed
