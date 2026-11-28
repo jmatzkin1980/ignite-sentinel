@@ -1,10 +1,118 @@
 # What is Ignite Sentinel
 
-<!-- inc9b-split -->
+## When to use this page
 
-This page is for you if you have never used Ignite Sentinel. It explains the ideas first, then walks one made-up project from an empty folder to a backlog with test cases. You do not need to know any programming. If Sentinel is not installed yet, start with [Install: choose your path](02-install.md).
+Read this page first if you have never used Ignite Sentinel. It says what the tool is for, how a project moves from a first request to stories and test cases, which words you will meet, and how to ask for things in chat. You do not need to know any programming. If Sentinel is not installed yet, start with [Install: choose your path](02-install.md). If it is, go to [Your first project](03-first-project.md).
 
-**How to type the commands.** This page shows each command in chat form, for example `/init ACME_PORTAL`. In Codex and with the Claude Code plugin, put `sentinel ` in front (`sentinel /init ACME_PORTAL`). In a plain terminal, put `python -m sentinel ` in front (`python -m sentinel /init ACME_PORTAL`). You can also ask in plain words; see [Driving Sentinel from chat](01-what-is-ignite-sentinel.md). `ACME_PORTAL` is the example project: replace it with yours.
+## Ask it like this
+
+**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/pedido_alta.md and tell me what is missing."
+
+**What it does:** it creates the project folder, reads the request, and lists every missing or unclear point as a question for a person. Then it tells you the next step. These are the three commands behind that sentence, from a real run on a made-up request from Purchasing (supplier registration with approval by amount):
+
+```text
+/init ALTA_PROV
+/ingest ALTA_PROV --source input/pedido_alta.md
+/next ALTA_PROV
+```
+
+**How to type the commands.** This page shows each command in chat form, for example `/init ALTA_PROV`. In Codex and with the Claude Code plugin, put `sentinel ` in front (`sentinel /init ALTA_PROV`). In a plain terminal, put `python -m sentinel ` in front (`python -m sentinel /init ALTA_PROV`). `ALTA_PROV` is the example project: replace it with yours. Chat and terminal do exactly the same thing; see [How chat maps to the CLI](#how-chat-maps-to-the-cli).
+
+What you see for `/init` (the path is shortened; the real one is the full path of your folder):
+
+```json
+{
+  "workspace": "C:\\...\\workspaces\\ALTA_PROV"
+}
+```
+
+What you see for `/ingest` (abridged: the real result is longer, and every `...` marks lines left out):
+
+```json
+{
+  "raw_id": "RAW-001",
+  "secret_redactions": 0,
+  "injection_signals": [],
+  ...
+  "requirement_id": "REQ-001",
+  "gap_id": "GAP-001",
+  "decision_id": "DEC-001",
+  ...
+  "requirement_unit_ids": [
+    "RU-001",
+    "RU-002",
+    "RU-003",
+    "RU-004"
+  ],
+  ...
+  "context_pack": "C:/.../workspaces/ALTA_PROV/08_context_packs/discovery_focus.json",
+  "replaced": null
+}
+```
+
+`/ingest` does not print how many questions it found. `/status ALTA_PROV` does. For this request it says (abridged):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "phase": "discovery_completed",
+  "health": "DIRTY",
+  "readiness_stage": "CLIENT_RESPONSE_NEEDED",
+  "verdict": {
+    "verdict": "NOT_READY",
+    "blocking_open": [
+      "GAP-ACCEPTANCE",
+      "GAP-USERS"
+    ],
+    ...
+    "counts": {
+      "open": 25,
+      "answered": 0,
+      "partially_closed": 0,
+      "closed": 0,
+      "blocking_open": 2,
+      "total": 25
+    },
+    ...
+  }
+}
+```
+
+The project starts with health `DIRTY`, which is normal: questions are still open. Your counts depend on your request.
+
+`/next` is the command to run whenever you do not know what to do. Right after `/ingest` it asks for the one-time brief settings:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "key": "brief_settings",
+  "title": "Confirm the brief settings",
+  "text": "This project compiles the brief v2. Confirm its profile and genesis once with /brief; the suggested values come from the raw input, so check them first.",
+  "command": "/brief ALTA_PROV --profile UI --genesis greenfield",
+  "skill": "sentinel-project-brief"
+}
+```
+
+Say which kind of system it is ("It is a screen-based system on a new build"), run that `/brief` once, and `/next` changes to *Waiting for client answers*: send the client the interview script, then process the answers with `/resolve-gaps`. The whole walk, with what you see at each step, is in [Your first project](03-first-project.md#first-run-end-to-end).
+
+| What goes in | What comes out |
+|---|---|
+| Your file `input/pedido_alta.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/pedido_alta.md`. |
+| | The open questions: `workspaces/ALTA_PROV/01_discovery/gaps.md`. |
+| | The requirement and its parts: `workspaces/ALTA_PROV/02_requirements/requirements.md`. |
+| | The project brief (after `/brief`): `workspaces/ALTA_PROV/02_requirements/project-brief.md`, with a pending mark wherever an answer is missing. |
+
+If something does not come out as expected, see [When something went wrong](13-when-something-went-wrong.md). Next: [Install](02-install.md), then [Your first project](03-first-project.md).
+
+## What Sentinel is for
+
+Ignite Sentinel turns a client's raw request (a note, an email, meeting minutes, a prototype) into a project brief, a PRD, a backlog of user stories and test cases. It does not write requirements up for you: it finds what is missing, turns it into questions for the right person, and only builds on answers someone has confirmed. Everything it writes says where it came from.
+
+It is for **business analysts and product managers** on real client projects, and for the developers who receive their work. You use it from the AI assistant you already have (Claude Code, Codex or Kilo Code) or from a plain terminal.
+
+**What you get:** a list of open questions you can send to the client, a brief that cites every answer, a clear "what is still missing and from whom", a readiness verdict you can defend, and stories with acceptance criteria and test cases, each traced back to its source.
+
+**What it does not do.** It does not export the backlog, the stories or the test cases to other tools: there is no export to Jira, Azure DevOps or a spreadsheet. You read them as files under `04_backlog/` and `05_quality/`, or as an HTML page (`/view --artifact backlog`). It does not estimate stories. It has no page that shows how a change altered the PRD, the specs and the backlog; the files of each change are listed in [What each step produces](14-what-each-step-produces.md).
 
 ## The idea in one picture
 
@@ -15,11 +123,70 @@ A client rarely brings a complete requirement. Sentinel treats what they bring a
 
 Sentinel does not replace your judgment, or that of product, design, technology and quality. It makes sure that judgment is written down, linked to its source, and visible before someone builds on it.
 
+## How a project moves
+
+<!-- Diagram source: user_guide/images/readme-overview.mmd (re-render with tools/render_doc_diagrams.py) -->
+![Two doors, a new requirement and a project already started, lead to the brief settings, the gaps, the answers and the maturity check, which loops back to the gaps until the requirement is ready; then come the PRD and specs, the backlog and the test cases. A change on something already built has its own path with questions, cross-reads, a final brief and its own specs, backlog and test cases. New material goes through the sync command into the gaps.](images/readme-overview.svg)
+
+1. **You load what the client gave you.** Sentinel keeps a copy in the project folder, masks anything that looks like a password or key, and lists every missing or unclear point as a question, called a **gap**.
+2. **You confirm what kind of system it is**, once: its profile (screens, API, batch, ...) and whether it is new or changes an existing system. Sentinel proposes the values; you decide.
+3. **You send the questions to the client** as an interview script. Each answer comes back under its question.
+4. **Sentinel reads the answers.** Only a confirmed answer closes a question. Each one fills its place in the project brief; whatever is still unknown stays visible as a pending mark, never a guess.
+5. **Sentinel checks maturity.** When no blocking question is left, the requirement is ready for specs. If not, you plan another round of questions.
+6. **Sentinel writes the PRD, the backlog and the test cases**, each linked back to the answers and sources it came from.
+7. **Changes keep coming.** A meeting note or an email that updates what you are maturing goes through `/sync`, which records it as a change and shows what it affects, instead of silent scope creep. A change or new feature with its own identity on something that already exists uses `--change` instead: it opens its own change with a short scope round and leaves the project's artifacts alone. You load the documents with the role each plays (the request, the system as it is today, the new design), ask Sentinel to cross the request with the existing system, with the prototype and with itself, and to extract it element by element, so that nothing the request says is left out ([Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)). A project too big for one delivery can be split into releases.
+
+At every point, `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
+
+## Where do I start?
+
+Two doors lead into a project, and a third path covers a change on something already built. Pick by what you hold today.
+
+| Your situation | Tell the assistant | Go to |
+|---|---|---|
+| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/pedido_alta.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
+| **Door 2: a project already started.** The team already has a request, minutes, a brief or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | The steps below, then [New source midway](10-new-source-midway.md) |
+| **A change on something already built.** The system is in production and one piece of it changes. | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](07-open-a-change.md) |
+| **You are not sure.** | "I have these documents, where do I start?" | The assistant runs its entry check: it classifies each document, picks the path and gives you the first commands. The table of starting points is in [Flow and step matrix](15-flow-step-matrix.md). |
+
+**If the project is already started (door 2).** Sentinel always starts from one main request. Pick the document that is the request (the original or the most complete one) and load it with `/ingest`. Load every other document with `/sync`, one at a time: minutes, notes, a document from another team, the backlog the team built. Each one is stored as evidence, with its impact on the questions already open. Then confirm the brief settings once and follow `/next`.
+
+```text
+/init ALTA_PROV
+/ingest ALTA_PROV --source input/pedido_alta.md
+/sync ALTA_PROV --source input/backlog_externo_alta.md
+```
+
+What to know before you do it:
+
+- **An existing backlog is evidence, not an import.** Sentinel does not read stories from Jira, Azure DevOps or a spreadsheet and turn them into its own stories. It stores the file as a source and later writes its own backlog from the brief and the specs. Loading the team's backlog as above printed this warning, and it changed no question and no story:
+
+  ```text
+  sentinel warning: Prose is stored and indexed, not interpreted: 11 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.
+  ```
+
+  The result (abridged) also names the file's source and what it touches: `"source_id": "F-02"` and `"affected": ["GAP-001", "DEC-001", "REQ-002", "DISC-003", "REQ-001"]`. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. Plain prose never closes a question by itself.
+- **The old documents do not close questions.** The questions of the project stay open until someone answers them, with the source cited. The interview script still holds them; an answer can be one line and a citation.
+- **A mature brief is not rewritten.** If the request is a long brief whose rules, criteria, stories or decisions already carry numbered ids, the assistant offers to go through it element by element after the first answers; see [New source midway](10-new-source-midway.md).
+- **The existing system.** If its code is on your machine, ask the assistant to read it (`/harvest`); see [Open a change](07-open-a-change.md).
+
+## Good to know
+
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](#what-you-may-edit).
+- **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](18-appendix-integrations.md#updating-the-plugin).
+- **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
+- **Something went wrong?** A wrong file, a wrong answer, a refusal you do not understand: see [When something went wrong](13-when-something-went-wrong.md) and [a gate refused](13-when-something-went-wrong.md#a-command-refused).
+
+## How to talk to the assistant
+
+Write in plain language, as you would to a colleague, one step at a time. The guide gives each situation the same parts: *When this happens*, *What to do*, *How you know it worked* and *If something goes wrong*. In *What to do*, each step has three lines: what you tell the assistant, what you will see, and what it means. Under each step, a collapsed block called "In a terminal" holds the exact commands for people who work in a terminal; you can skip it. Words such as *gap* (an open question), *brief* or *health* are defined in the [glossary](#glossary). The example project is called ALTA_PROV; use your own project name. This page also explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code, from a terminal, or through MCP, and which command answers which everyday request: business analysts and product managers can work almost entirely from the [intent map](#intent-map) below.
+
 ## Concepts
 
 ### Workspace
 
-A **workspace** is the folder of one project: `workspaces/ACME_PORTAL/`. Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. Sentinel also keeps a search index so an AI assistant can find context quickly; if the index and a file ever disagree, the file wins.
+A **workspace** is the folder of one project: `workspaces/ALTA_PROV/`. Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. Sentinel also keeps a search index so an AI assistant can find context quickly; if the index and a file ever disagree, the file wins.
 
 ### The lifecycle
 
@@ -81,7 +248,7 @@ In Claude Code, an AI assistant that tries to edit one of these files by hand is
 
 ## Privacy
 
-- **Sentinel itself makes no network calls.** Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too.
+- **Sentinel itself makes no network calls, with one exception that you start yourself.** Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too. The exception is `/setup --semantic-memory`, an optional step that downloads one pinned search model (about 512 MB, from `huggingface.co`, every file checked against a fixed checksum). Your assistant runs it only when you ask. On a machine without internet, copy the model from a folder with `--offline-from DIR`. Details for IT are in [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use).
 - **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
 - **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
 - **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md).
@@ -98,6 +265,9 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Blocking gap** | A gap whose severity blocks (critical and high by default) and that is not closed yet; specs wait until none is left. |
 | **Brief (project brief)** | The main discovery document, `02_requirements/project-brief.md`, compiled by Sentinel from cited evidence and answers, with pending marks where nothing is confirmed. |
 | **Brief settings** | The [profile](#glossary) and [genesis](#glossary) you confirm once with `/brief --profile ... --genesis ...`, which decide which parts of the brief are required. |
+| **Border (`borde`)** | In a change, the list of surfaces the change touches, each in a zone: `nuevo` (new), `adyacente` (next to it) or `preservado` (must not change). |
+| **Impact class (`construccion`, `operativo`)** | In a change, whether an open question is needed to build (`construccion`, the default, which holds the change back) or does not stop the build (`operativo`). |
+| **Source role** | What a document is to a change: `pedido` (the request), `linea_de_base` (the system as it is today), `plan_previo` (an earlier plan) or `diseno_nuevo` (the new design). |
 | **Brief v1 / v2** | The two brief layouts: v2 (the default for new projects) has sections §0 to §9 and two annexes and is rewritten in place as answers arrive, while v1 is the older layout with 11 sections, kept for older projects or with `/init --brief-version 1`. |
 | **Cross-read** | In a change on an existing system, reading the request against another source: the system as it is today (`/harvest --change`), the new design or prototype (`/cross`) or the request itself (`/cross`). Each finding quotes both sides word for word; a divergence or a contradiction opens a blocking question. |
 | **Change (`CHG-`)** | A recorded change to the project, created by `/sync` or by processing answers, with the list of what it affects. |
@@ -146,17 +316,9 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **View** | A read-only HTML page of one document (gaps, brief, PRD, backlog, ...), written by `/view` for review with a client or a team. |
 | **Workspace** | The folder of one project, `workspaces/<PROJECT_ID>/`, where every file about it lives. |
 
-This page tells you what to do in each situation you meet on a real project, from the first request to the handoff and after it. It is written for business analysts and product managers. If you have not run Sentinel yet, start with [Start here](01-what-is-ignite-sentinel.md); for longer worked examples, see [Scenarios](11-scenarios-project.md).
-
-**How to read a situation.** Each one has the same parts: *When this happens*, *What to do*, *How you know it worked* and *If something goes wrong*. In *What to do*, each step has three lines: what you tell the assistant, what you will see, and what it means. Under each step, a collapsed block called "In a terminal" holds the exact commands for people who work in a terminal; you can skip it.
-
-**How to talk to the assistant.** Write in plain language, as you would to a colleague, one step at a time. The example project is called ACME_PORTAL; use your own project name. Words such as *gap* (an open question), *brief* or *health* are defined in the [glossary](01-what-is-ignite-sentinel.md#glossary). How the commands are typed in a terminal, in Codex and in the Claude Code plugin is in [Driving Sentinel from chat](01-what-is-ignite-sentinel.md).
-
-This page explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code, from a terminal, or through MCP, and which command answers which everyday request. Read it once you have [installed Sentinel](02-install.md); business analysts and product managers can work almost entirely from the intent map below.
-
 ## How chat maps to the CLI
 
-Every chat command is a shortcut for the same command-line call. Typing `/gaps ACME_PORTAL` in chat and running `python -m sentinel /gaps ACME_PORTAL` in a terminal do exactly the same thing: same gates, same files, same log. There is no hidden chat state.
+Every chat command is a shortcut for the same command-line call. Typing `/gaps ALTA_PROV` in chat and running `python -m sentinel /gaps ALTA_PROV` in a terminal do exactly the same thing: same gates, same files, same log. There is no hidden chat state.
 
 You can type the command, or describe the situation in plain words and let the agent pick the command. Either way the agent should end by telling you what was written, the gap and health state, and the next step.
 
@@ -169,18 +331,18 @@ When something is waiting on you, the agent closes with one question and a few o
 
 | Surface | How you type a command | What makes it work | If the command is swallowed | Guide |
 |---|---|---|---|---|
-| Claude Code, clone | `/init ACME_PORTAL` | `.claude/commands/` (one file per command, plus `/sentinel`), `.claude/skills/`, `CLAUDE.md`, a hook | `/sentinel /init ACME_PORTAL`, `/sentinel /doctor` | [Claude Code](18-appendix-integrations.md) |
-| Claude Code, plugin | `sentinel /init ACME_PORTAL`, or plain words | The 27 skills, invoked as `/ignite-sentinel:<skill>`, and the hook. No per-command slash commands | `/ignite-sentinel:sentinel-command-router /init ACME_PORTAL` | [Plugin](18-appendix-integrations.md) |
-| Codex (Desktop, VS Code, CLI), clone | `sentinel /init ACME_PORTAL` | `AGENTS.md`, `.agents/skills/` with the `sentinel-command-router` skill | Always use the `sentinel ` prefix | [Codex](18-appendix-integrations.md) |
-| Kilo Code, clone | `/init ACME_PORTAL` | `.kilo/commands/` (one file per command, plus `/sentinel`), 7 agents, `.agents/skills/`, `kilo.jsonc` | `/sentinel /init ACME_PORTAL` | [Kilo Code](18-appendix-integrations.md) |
-| Terminal | `python -m sentinel /init ACME_PORTAL` | The Python package | `.\installers\sentinel.ps1 /init ACME_PORTAL` or `sh installers/sentinel.sh /init ACME_PORTAL` when `python` is missing | [Install](02-install.md#path-e-terminal-only-no-agent) |
+| Claude Code, clone | `/init ALTA_PROV` | `.claude/commands/` (one file per command, plus `/sentinel`), `.claude/skills/`, `CLAUDE.md`, a hook | `/sentinel /init ALTA_PROV`, `/sentinel /doctor` | [Claude Code](18-appendix-integrations.md) |
+| Claude Code, plugin | `sentinel /init ALTA_PROV`, or plain words | The 27 skills, invoked as `/ignite-sentinel:<skill>`, and the hook. No per-command slash commands | `/ignite-sentinel:sentinel-command-router /init ALTA_PROV` | [Plugin](18-appendix-integrations.md) |
+| Codex (Desktop, VS Code, CLI), clone | `sentinel /init ALTA_PROV` | `AGENTS.md`, `.agents/skills/` with the `sentinel-command-router` skill | Always use the `sentinel ` prefix | [Codex](18-appendix-integrations.md) |
+| Kilo Code, clone | `/init ALTA_PROV` | `.kilo/commands/` (one file per command, plus `/sentinel`), 7 agents, `.agents/skills/`, `kilo.jsonc` | `/sentinel /init ALTA_PROV` | [Kilo Code](18-appendix-integrations.md) |
+| Terminal | `python -m sentinel /init ALTA_PROV` | The Python package | `.\installers\sentinel.ps1 /init ALTA_PROV` or `sh installers/sentinel.sh /init ALTA_PROV` when `python` is missing | [Install](02-install.md#path-e-terminal-only-no-agent) |
 | MCP client | Call the tool `sentinel_init` with `project_id` | `python -m sentinel.mcp` (clone, needs `.[mcp]`) or the `ignite-sentinel-mcp` plugin | Not applicable | [MCP](18-appendix-integrations.md#mcp) below |
 
-All surfaces run the same 39 commands. The full list with flags is in the [command reference](16-command-reference.md).
+All surfaces run the same 40 commands. The MCP server offers 40 tools: every command except `/setup`, plus the tool for gap elicitation. The full list with flags is in the [command reference](16-command-reference.md).
 
 ## Intent map
 
-Use this when you know what you want but not the command. Commands are in chat form; add the project id and, in Codex or with the plugin, the `sentinel ` prefix. Agents: this table is the canonical intent-to-command map.
+Use this when you know what you want but not the command. Commands are in chat form; add the project id and, in Codex or with the plugin, the `sentinel ` prefix. A few option values are Spanish words (`pedido`, `linea_de_base`, `diseno_nuevo`, `contradicciones`, `borde`, `decisiones`, `construccion`); type them as written, and see the [glossary](#glossary) for what they mean. Agents: this table is the canonical intent-to-command map.
 
 ### Start and discover
 
@@ -285,7 +447,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 |---|---|---|
 | "Show me what is missing per item and from whom" | `/view --artifact readiness` | Read-only HTML. |
 | "Show me the diagrams of the change" | `/view --artifact diagrams --change CHG-nnn` | The to-be diagrams with the as-is; a component's status only when the deliverable says it. Also `prototype`, `prototype-manual`, `prototype-trace` with `--change`. |
-| "Show me the brief / PRD / backlog as a page" | `/view --artifact brief` | 11 artifacts: `gaps`, `brief`, `prd`, `specs`, `backlog`, `readiness`, `release-guide`, `prototype`, `prototype-trace`, `prototype-manual`, `diagrams`. `--open` opens it in the browser, `--theme NAME` restyles it, `--release rN` shows one release. |
+| "Show me the brief / PRD / backlog as a page" | `/view --artifact brief` | 13 artifacts: `gaps`, `brief`, `prd`, `specs`, `backlog`, `readiness`, `release-guide`, `prototype`, `prototype-trace`, `prototype-manual`, `diagrams`, `borde`, `decisiones`. `--open` opens it in the browser, `--theme NAME` restyles it, `--release rN` shows one release. |
 | "Show me the portfolio dashboard" | `/dashboard` | `--theme NAME` to restyle, `--open` to open it in the browser, `--root PATH` to scan another folder (terminal only). |
 | "Export the brief for the client" | `/export --artifact brief --format md` | Stamped draft while marks remain; `--final` refuses then. |
 | "Export the PRD for our MDX renderer" | `/export --artifact prd --format mdx` | |

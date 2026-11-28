@@ -47,7 +47,12 @@ class SecurityPolicyTests(unittest.TestCase):
 
     def test_readme_lists_the_three_documents(self) -> None:
         readme = _read(ROOT / "README.md")
-        for target in ("SECURITY.md", "user_guide/19-appendix-security-admin.md", "user_guide/19-appendix-security-admin.md"):
+        for target in (
+            "SECURITY.md",
+            "user_guide/19-appendix-security-admin.md",
+            "user_guide/19-appendix-security-admin.md#threat-model",
+            "user_guide/19-appendix-security-admin.md#admin-guide-claude-code-plugin-under-managed-settings",
+        ):
             self.assertIn(f"]({target})", readme)
 
 
