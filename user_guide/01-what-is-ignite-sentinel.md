@@ -6,13 +6,13 @@ Read this page first if you have never used Ignite Sentinel. It says what the to
 
 ## Ask it like this
 
-**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/pedido_alta.md and tell me what is missing."
+**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing."
 
 **What it does:** it creates the project folder, reads the request, and lists every missing or unclear point as a question for a person. Then it tells you the next step. These are the three commands behind that sentence, from a real run on a made-up request from Purchasing (supplier registration with approval by amount):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/pedido_alta.md
+/ingest ALTA_PROV --source input/request_alta.md
 /next ALTA_PROV
 ```
 
@@ -78,7 +78,7 @@ What you see for `/ingest` (abridged: the real result is longer, and every `...`
 }
 ```
 
-The project starts with health `DIRTY`, which is normal: questions are still open. Your counts depend on your request.
+The project starts with health `DIRTY`, which is normal: questions are still open. Your counts depend on your request. Sentinel writes each workspace in the language of its sources: this request is in English, so the questions and the brief come out in English.
 
 `/next` is the command to run whenever you do not know what to do. Right after `/ingest` it asks for the one-time brief settings:
 
@@ -97,7 +97,7 @@ Say which kind of system it is ("It is a screen-based system on a new build"), r
 
 | What goes in | What comes out |
 |---|---|
-| Your file `input/pedido_alta.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/pedido_alta.md`. |
+| Your file `input/request_alta.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/request_alta.md`. |
 | | The open questions: `workspaces/ALTA_PROV/01_discovery/gaps.md`. |
 | | The requirement and its parts: `workspaces/ALTA_PROV/02_requirements/requirements.md`. |
 | | The project brief (after `/brief`): `workspaces/ALTA_PROV/02_requirements/project-brief.md`, with a pending mark wherever an answer is missing. |
@@ -144,7 +144,7 @@ Two doors lead into a project, and a third path covers a change on something alr
 
 | Your situation | Tell the assistant | Go to |
 |---|---|---|
-| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/pedido_alta.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
+| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
 | **Door 2: a project already started.** The team already has a request, minutes, a brief or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | The steps below, then [New source midway](10-new-source-midway.md) |
 | **A change on something already built.** The system is in production and one piece of it changes. | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](07-open-a-change.md) |
 | **You are not sure.** | "I have these documents, where do I start?" | The assistant runs its entry check: it classifies each document, picks the path and gives you the first commands. The table of starting points is in [Flow and step matrix](15-flow-step-matrix.md). |
@@ -153,8 +153,8 @@ Two doors lead into a project, and a third path covers a change on something alr
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/pedido_alta.md
-/sync ALTA_PROV --source input/backlog_externo_alta.md
+/ingest ALTA_PROV --source input/request_alta.md
+/sync ALTA_PROV --source input/backlog_external_alta.md
 ```
 
 What to know before you do it:
@@ -162,10 +162,10 @@ What to know before you do it:
 - **An existing backlog is evidence, not an import.** Sentinel does not read stories from Jira, Azure DevOps or a spreadsheet and turn them into its own stories. It stores the file as a source and later writes its own backlog from the brief and the specs. Loading the team's backlog as above printed this warning, and it changed no question and no story:
 
   ```text
-  sentinel warning: Prose is stored and indexed, not interpreted: 11 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.
+  sentinel warning: Prose is stored and indexed, not interpreted: 10 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.
   ```
 
-  The result (abridged) also names the file's source and what it touches: `"source_id": "F-02"` and `"affected": ["GAP-001", "DEC-001", "REQ-002", "DISC-003", "REQ-001"]`. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. Plain prose never closes a question by itself.
+  The result (abridged) also names the file's source and what it touches: `"source_id": "F-02"` and `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. Plain prose never closes a question by itself.
 - **The old documents do not close questions.** The questions of the project stay open until someone answers them, with the source cited. The interview script still holds them; an answer can be one line and a citation.
 - **A mature brief is not rewritten.** If the request is a long brief whose rules, criteria, stories or decisions already carry numbered ids, the assistant offers to go through it element by element after the first answers; see [New source midway](10-new-source-midway.md).
 - **The existing system.** If its code is on your machine, ask the assistant to read it (`/harvest`); see [Open a change](07-open-a-change.md).
