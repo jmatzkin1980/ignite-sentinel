@@ -6,6 +6,45 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Changed
+
+- README rewritten: what Ignite Sentinel is, who it is for, what it solves and what it does not do (no Jira or Azure DevOps export, no estimation). It also covers the one network exception (`/setup --semantic-memory`), a three-line install, two ways in (a new requirement or a project already started), an overview diagram and a cover image (IMP-437).
+- `user_guide/` reorganized into 21 pages (00–20) that go from the general to the particular. Nothing was dropped: every fact was checked against an inventory before and after the move.
+  - **Start:** what it is, install, first project.
+  - **The journey of a project:** request to brief, brief to backlog, deliver and follow.
+  - **The journey of a change:** open, consolidate and deliver, split into releases, a new source midway.
+  - **Scenarios:** project, change, when something went wrong.
+  - **Reference:** what each step produces, the flow-step matrix, the command reference, traceability and memory.
+  - **Technical appendix:** integrations, security and administration, customization and team.
+- Every page opens with what to ask the assistant in plain language, then the command, then what goes in and what comes out with real paths. Outputs come from real runs on an English supplier-registration example (`tests/fixtures/inc9b/`).
+- New scenarios:
+  - taking over a project after weeks;
+  - preparing a sponsor demo;
+  - handing off one release at a time;
+  - a change split into releases with a late answer on a closed release;
+  - a project that started outside Sentinel.
+- Basic Mermaid diagrams for each journey and scenario. The full intent map moved to the command reference.
+- `tests/test_h27_guide_structure.py` checks that:
+  - pages exist in order and each opens with a request;
+  - every documented command parses;
+  - internal links and anchors resolve;
+  - counts match the registry;
+  - pages carry no internal ids.
+
+### Fixed
+
+- Guide statements corrected against the CLI and the code by the independent review:
+  - **Counts:** commands, MCP tools, views and skills (A-18, C-03, C-09, C-16).
+  - **Network:** the network exception is stated everywhere (A-29, C-01, C-24).
+  - **Protection hooks:** the hook and Kilo rules cover top-level governed files only, and nothing guards Codex (C-12, C-10).
+  - **Read-only commands:** they write only the audit trail (C-06).
+  - **Exit codes:** refusals exit 3 or 4 with a next step (A-23, A-28, C-08).
+  - **Release flow:** release routing for closed releases (B-04, B-07), and the change draft vs. final export (B-06).
+  - **Missing deliverables:** specs, PRD and backlog have no view or export for a change (B-19).
+  - **Real output:** outputs are shown in their real shape (B-32).
+  - **Internal ids:** removed (A-30, B-33, C-27).
+  - Every other step, flag and path the guide describes now matches the 0.41.0 CLI (62 findings in total).
+
 ## [0.41.0] — 2026-11-28
 
 ### Changed
