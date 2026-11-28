@@ -1,0 +1,7 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["Code on your machine"] --> B["The assistant reads it block by block and tags every claim"]
+    B --> C["/harvest: source F-nn and questions"]
+    C --> D["/brief: technical places cite the code"]
+    C --> E["/scrutinize --lens technical"]
+    C --> F["/context-request --domain technology"]
