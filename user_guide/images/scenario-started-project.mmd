@@ -1,0 +1,8 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["Team brief"] --> B["/ingest: the main request"]
+    C["Team backlog"] --> D["/sync: evidence, not an import"]
+    B --> E["/brief: confirm settings once"]
+    D --> E
+    E --> F["/next: the brief is mature, so extract it"]
+    F --> G["Sentinel writes its own backlog later"]

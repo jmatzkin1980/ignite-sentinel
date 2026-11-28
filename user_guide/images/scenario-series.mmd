@@ -1,0 +1,9 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["Confirmed brief"] --> B["/split --assess: informs, never splits"]
+    B --> C["/split --propose: a stored proposal"]
+    C --> D["/split --confirm: r1, r2, r3 in waves"]
+    D --> E["One release at a time:<br/>/specs, /backlog, /quality --release r1"]
+    E --> F["/split --close r1 with evidence"]
+    F --> G["r2 unblocked"]
+    G -.-> H["A cut changes: /split --move"]

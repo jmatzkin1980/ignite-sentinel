@@ -1,0 +1,11 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["/ingest --change"] --> B["/next --change: do what it says"]
+    B --> C{{"Which step?"}}
+    C --> D["scope, baseline, lenses, crosses"]
+    C --> E["coherence, extract, brief, consolidate"]
+    C --> F["export_final, specs, backlog, quality"]
+    D --> B
+    E --> B
+    F --> B
+    F --> G["done: /validate --change is VALID"]
