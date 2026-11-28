@@ -1,0 +1,15 @@
+flowchart TD
+    A["Backlog and quality check are done<br/>/backlog, /quality"] --> B["Final checks<br/>/trace, /health, /validate, /status"]
+    B --> C{{"Verdict READY or READY_WITH_WARNINGS?"}}
+    C -- "NOT_READY" --> D["Close the questions the pending marks name<br/>/resolve-gaps, then /specs, /backlog, /quality"]
+    D --> B
+    C -- "yes" --> E["Documents to send<br/>/export: brief, PRD, context request, FAQ"]
+    C -- "yes" --> F["Pages to look at<br/>/view and /dashboard"]
+    C -- "yes" --> G["Files the team reads<br/>04_backlog and 05_quality"]
+    F --> H["User manual (needs a prototype)<br/>Release summary (needs a split)"]
+    E --> I["Delivery team builds<br/>/story-status: Draft, Ready, In Progress, In Review, Done"]
+    G --> I
+    I --> J["Findings from the build<br/>/implementation-feedback"]
+    J --> K{{"Does the decision change the scope?"}}
+    K -- "no" --> I
+    K -- "yes" --> L["Add it as a change<br/>page 10"]

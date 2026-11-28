@@ -1,0 +1,3 @@
+{"findings": [{"id": "IFB-001", "type": "gap", "story": "US-001", "status": "resolved",
+               "summary": "Tax certificates above 10 MB are out of scope; the form rejects them with a clear message.",
+               "evidence": "Product Owner mail of 2026-11-22"}]}
