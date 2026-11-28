@@ -1,236 +1,599 @@
 # Your first project
 
-<!-- inc9b-split -->
+## When to use this page
 
-## Concepts
+Use it for your first hands-on walk, or any time you start a project from a request. It follows one made-up project from the first request to the first stories and test cases, and shows what comes out at each step and where the files land. If the project was already under way before Sentinel, read [If the project was already started](#if-the-project-was-already-started) after step 2.
 
-### Organizing folders: one per client, one workspace per project
+## Ask it like this
+
+Tell the assistant what you want in your own words. These are the requests this page walks through:
+
+| You say | What happens |
+|---|---|
+| "Create a Sentinel project ALTA_PROV from input/pedido_alta.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
+| "What kind of system is this? Suggest the settings." | You confirm the brief settings once (step 3). |
+| "What should I do now?" | Sentinel names the one next step (step 4). |
+| "Prepare the questions for the client." | You get a short list for your meeting and an interview script to send (step 5). |
+| "The client answered: input/respuestas_alta.md." | The answers are read and the brief is rewritten (step 6). |
+| "Is the requirement ready for specs?" | The maturity check (step 7). |
+| "Write the PRD and specs, then the backlog and the test cases." | Steps 8, 9 and 10. |
+| "Check that everything is linked and healthy before I hand off." | The audit (step 11). |
+
+Under each request the assistant runs a command. The commands are shown under every step, in case you type them yourself.
+
+## First run end to end
+
+The example is a made-up project, **ALTA_PROV**: a supplier registration form for the Purchasing team, with an approvals queue. Every output below comes from a real run of these exact commands in an empty folder. Long answers are abridged where marked, and paths start at `workspaces/` (the tool prints the full folder path). Another request gives other numbers.
+
+<!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
+![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
+
+**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `input/pedido_alta.md`:
+
+```markdown
+# Pedido: alta de proveedores con aprobación por monto
+
+Compras necesita un formulario de alta de proveedores en el backoffice. El analista carga los datos fiscales y bancarios del proveedor, y el sistema deriva el alta a aprobación cuando el monto estimado de compra supera el umbral definido por la Jefa de Compras.
+
+Objective: reduce the supplier registration time from five days to one in the first quarter.
+
+In scope: registration form, approvals queue and tax id validation. Out of scope: removing or editing suppliers.
+
+Metric: average registration time measured on the monthly Purchasing report.
+```
+
+The request is in Spanish, so the project takes Spanish as its working language: the questions, the interview script and the brief come out in Spanish, and answers should be written in the same language. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
+
+Optionally, check the setup first (`/doctor`; see [Install](02-install.md)). The verdict is the first field of its answer and should be `"verdict": "PASS"`. In a Claude Code clone, send `/sentinel /doctor`, because Claude Code has its own `/doctor`; with the plugin, `sentinel /doctor`.
+
+### 1. Create the project
+
+**Tell the assistant:** "Create a Sentinel project ALTA_PROV."
+
+```text
+/init ALTA_PROV
+```
+
+In a Claude Code clone, `/init` can start Claude Code's own project setup (it writes a `CLAUDE.md`) instead of Sentinel's. If that happens, send `/sentinel /init ALTA_PROV`.
+
+| In | Out |
+|---|---|
+| The project id | The folder `workspaces/ALTA_PROV/` with its numbered subfolders, `state.json` and `sentinel.config.yaml` |
+
+Real result:
+
+```json
+{
+  "workspace": "...\\workspaces\\ALTA_PROV"
+}
+```
+
+**What it means:** the project exists and nothing is known yet. `/status ALTA_PROV` now shows `"health": "DIRTY"`, `"readiness_stage": "DISCOVERY_RAW"` and the next step *Load the initial requirement*. `DIRTY` is expected at this point.
+
+### 2. Load the request
+
+**Tell the assistant:** "Load input/pedido_alta.md as the request."
+
+```text
+/ingest ALTA_PROV --source input/pedido_alta.md
+```
+
+| In | Out |
+|---|---|
+| `input/pedido_alta.md`, read from the folder you run Sentinel from | A copy at `workspaces/ALTA_PROV/00_raw/pedido_alta.md`, the source register `00_raw/source_manifest.json`, the requirement `02_requirements/requirements.md`, and the open questions in `01_discovery/gaps.md` |
+
+Real result (abridged):
+
+```json
+{
+  "raw_id": "RAW-001",
+  "secret_redactions": 0,
+  "source_conflicts": { "source_id": "F-01", "facts": 0, "contradictions": [] },
+  "requirement_id": "REQ-001",
+  "gap_id": "GAP-001",
+  "requirement_unit_ids": ["RU-001", "RU-002", "RU-003", "RU-004"],
+  "context_pack": ".../workspaces/ALTA_PROV/08_context_packs/discovery_focus.json",
+  "replaced": null
+}
+```
+
+**What it means:** the request is stored as source `F-01`, nothing looked like a secret (`secret_redactions` is 0) and discovery has run. The answer lists ids only: it does not say how many questions were found or where they are. Open `01_discovery/gaps.md` for the list: each gap has a question, why it matters, what answering it unblocks, and an answer form. `/status ALTA_PROV` gives the count (in this run, 30 gaps, 2 of them blocking: `GAP-ACCEPTANCE` and `GAP-USERS`).
+
+If it answers *--source file not found*, check the path: it is read from the folder you run Sentinel from.
+
+### 3. Confirm the brief settings
+
+**Tell the assistant:** "What should I do now?" (then, after the assistant proposes the values) "Confirm them."
+
+The brief needs to know what kind of system it describes (its [profile and genesis](01-what-is-ignite-sentinel.md#glossary)). You do this once, right after the first `/ingest`. Ask for the next step, and Sentinel proposes the values:
+
+```text
+/next ALTA_PROV
+```
+
+Real result:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "key": "brief_settings",
+  "title": "Confirm the brief settings",
+  "text": "This project compiles the brief v2. Confirm its profile and genesis once with /brief; the suggested values come from the raw input, so check them first.",
+  "command": "/brief ALTA_PROV --profile UI --genesis greenfield",
+  "skill": "sentinel-project-brief"
+}
+```
+
+A backoffice form on a new build is `UI` and `greenfield`, so confirm:
+
+```text
+/brief ALTA_PROV --profile UI --genesis greenfield
+```
+
+| In | Out |
+|---|---|
+| The two settings, as you confirm them | `workspaces/ALTA_PROV/02_requirements/project-brief.md` and the compile report `02_requirements/brief_compile_report.json` |
+
+Real result (abridged):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "project_brief": ".../02_requirements/project-brief.md",
+  "brief_section_readiness": { "coverage_score": 0.0, "sections_populated": 0, "sections_total": 6, "...": "..." },
+  "warnings": [ "Section 2 (Lente de Negocio (actores)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
+  "blocked": false,
+  "brief_settings": {
+    "confirmed": true,
+    "settings": { "profiles": ["UI"], "genesis": "greenfield", "validation_direction": "to-build", "confirmed_by": "ba", "...": "..." },
+    "missing": []
+  }
+}
+```
+
+**What it means:** the brief exists, all its sections are still pending, and the warnings name the gap that feeds each one. Open `project-brief.md`: where nothing is confirmed yet it shows a pending mark (an hourglass followed by *PENDIENTE (gap)*), and near the top a line *Listo para construir: no.* (*Ready to build: no.*). From now on, every answer you process rewrites the brief in place.
+
+If you are not sure which values fit, run `/brief ALTA_PROV` without the settings first to see Sentinel's proposal. That run writes a provisional brief in the older layout and opens the critical gap `GAP-BRIEF-PROFILE`; both go away when you confirm. Profiles are `UI`, `API`, `BAT`, `INT`, `MIG`, `REG` and `MT`; combine them with commas (`--profile UI,REG`). Genesis is `greenfield`, `brownfield-integration`, `brownfield-extension` or `brownfield-replacement`. `MIG` only goes with `--genesis brownfield-replacement`.
+
+#### If you skip the brief settings
+
+> [!WARNING]
+> Until you confirm the settings, `/next` and `/status` keep asking for them, and `/maturity` opens the critical gap `GAP-BRIEF-PROFILE` and answers `BLOCKED`. So `/specs` and `/backlog` refuse, and no brief carries the answers you process in the meantime (they are kept). Confirming with `/brief ALTA_PROV --profile ... --genesis ...` closes the gap and compiles the brief from everything answered so far.
+
+### 4. Ask for the next step
+
+**Tell the assistant:** "What should I do now?"
+
+`/next` always tells you the one thing to do now.
+
+```text
+/next ALTA_PROV
+```
+
+Real result:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "key": "resolve_blocking",
+  "title": "Waiting for client answers",
+  "text": "Send the client the interview script (/export --artifact gaps --format interview) and run /resolve-gaps when answers return.",
+  "command": "/resolve-gaps ALTA_PROV --source PATH",
+  "skill": "sentinel-gap-response"
+}
+```
+
+**What it means:** Sentinel has done what it can until the client replies. `/status ALTA_PROV` gives the same step plus the bigger picture. Its answer (abridged to the fields that matter):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "health": "DIRTY",
+  "project_language": "es",
+  "readiness_stage": "CLIENT_RESPONSE_NEEDED",
+  "verdict": {
+    "verdict": "NOT_READY",
+    "blocking_open": ["GAP-ACCEPTANCE", "GAP-USERS"],
+    "blockers": [ "2 blocking gap(s) open: GAP-ACCEPTANCE, GAP-USERS.", "..." ]
+  },
+  "...": "..."
+}
+```
+
+### 5. Plan a question round and share it
+
+**Tell the assistant:** "Prepare the questions for the client." (or "Which five questions should I raise first?")
+
+The client needs the questions in a form they can answer, and you need to know which ones to raise first.
+
+```text
+/gaps ALTA_PROV --top 5
+/export ALTA_PROV --artifact gaps --format interview
+```
+
+| In | Out |
+|---|---|
+| The open gaps | `workspaces/ALTA_PROV/01_discovery/gap_round.md` (your meeting plan) and `08_context_packs/exports/gaps-interview.md` (the script for the client) |
+
+Real result of `/gaps --top 5` (abridged: the first of five questions):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "round": [
+    { "id": "GAP-USERS", "kind": "client", "lens": "business", "severity": "high",
+      "question": "¿Qué usuarios, personas o roles están dentro del alcance?", "...": "..." },
+    "..."
+  ],
+  "open_total": 30,
+  "remaining": 25,
+  "path": ".../workspaces/ALTA_PROV/01_discovery/gap_round.md"
+}
+```
+
+The five questions of this round were `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1`, `GAP-BRIEF-S2` and `GAP-BRIEF-S3`. Real result of `/export`:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "artifact": "gaps",
+  "format": "interview",
+  "source": ".../01_discovery/gaps.md",
+  "path": ".../08_context_packs/exports/gaps-interview.md",
+  "deliverable": "working",
+  "pending_marks": 0
+}
+```
+
+**What it means:** `gap_round.md` holds the five questions most worth asking now, for your own meeting plan. `gaps-interview.md` holds **every** question that is not closed yet, not only the five: first the *Preguntas bloqueantes* (blocking questions, here `GAP-USERS` and `GAP-ACCEPTANCE`), then the *Preguntas de seguimiento* (follow-up questions), grouped by topic. Each question keeps its gap id and has an empty form: *Respuesta*, *Owner / fuente*, *Evidencia o referencia*, *Estado de decisión* (answer, owner or source, evidence or reference, decision status).
+
+Send the client the interview script, not `gaps.md`. The gaps file is your working list, with technical details and closed gaps; the script leaves out the brief settings question, which only you answer. Some questions come from keyword checks, so read the script and delete any question that does not fit before you send it.
+
+To route questions to people, register who owns which topic, for example `/stakeholders ALTA_PROV --add --name "Head of Purchasing" --domain business`. The next export then groups the questions by person.
+
+Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/challenge`, `/scrutinize`). See [From request to brief](04-from-request-to-brief.md).
+
+### 6. Process the answers
+
+**Tell the assistant:** "The client answered: input/respuestas_alta.md. Process the answers."
+
+Confirmed answers are what close gaps and fill the brief. The client writes each answer in the form under its question, keeping the `### GAP-...` heading. The answered file of this run:
+
+```text
+### GAP-USERS
+- Answer: Los analistas de Compras cargan las altas y la Jefa de Compras aprueba las que superan el umbral.
+- Owner / source: Jefa de Compras
+- Evidence or reference: Taller sintético de Compras
+- Decision status: confirmed
+
+### GAP-ACCEPTANCE
+- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing.
+- Owner / source: Jefa de Compras
+- Evidence or reference: Taller sintético de Compras
+- Decision status: confirmed
+```
+
+Save the answered copy as `input/respuestas_alta.md` and process it:
+
+```text
+/resolve-gaps ALTA_PROV --source input/respuestas_alta.md
+```
+
+| In | Out |
+|---|---|
+| `input/respuestas_alta.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/respuestas_alta_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
+
+Real result (abridged):
+
+```json
+{
+  "change_id": "CHG-001",
+  "path": ".../07_changes/00_client_responses/respuestas_alta_gap_resolution_report.md",
+  "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
+  "answered": [],
+  "partially_closed": [],
+  "open": ["GAP-BUSINESS-RULES", "GAP-PRD-PERSONA-DETAIL", "..."],
+  "gap_counts": { "open": 28, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 0, "total": 30 },
+  "closure_findings": [],
+  "unknown_gap_ids": [],
+  "brief_v2": {
+    "summary": { "covered": 7, "pending_client": 15, "pending_domain": 56, "na": 7, "applicable": 78 },
+    "rewritten_places": ["1.1", "1.5", "2.1", "3.2", "6.1", "6.2"]
+  }
+}
+```
+
+(The real answer lists all 28 open ids.)
+
+**What it means:**
+
+- Both blocking gaps closed, so `blocking_open` is now 0. The brief was rewritten in six places.
+- Only `confirmed` (or `not applicable`) closes a gap. `pending` leaves it `ANSWERED`; a vague answer or a missing status leaves it `PARTIALLY_CLOSED`.
+- Always fill *Evidence or reference*. Without it the gap still closes, but the report flags it as closed without a source.
+- An answer written as a testable sentence, like the one under `GAP-ACCEPTANCE`, becomes a testable requirement (an [EARS](01-what-is-ignite-sentinel.md#glossary) requirement): here `REQ-EARS-001`, pattern `event`.
+- An id that is not in `gaps.md` is not applied: it shows up in `unknown_gap_ids` or `closure_findings`. Check the id if one appears there.
+
+### 7. Check maturity
+
+**Tell the assistant:** "Is the requirement ready for specs?"
+
+Specs should only be written on a mature requirement.
+
+```text
+/maturity ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The gaps and the brief | `workspaces/ALTA_PROV/01_discovery/requirement_maturity_report.md` (domain readiness and the verdict) and the readiness matrix `01_discovery/development_readiness.json`, which shows, per lens, what is confirmed, assumed or open |
+
+Real result (abridged):
+
+```json
+{
+  "readiness": "READY_FOR_SPECS",
+  "blocking_gaps": [],
+  "metrics": { "gap_total": 30, "gaps_closed": 2, "open_gaps_by_severity": { "medium": 28 }, "requirement_quality_score": 0.75, "...": "..." }
+}
+```
+
+`/next` then says:
+
+```json
+{
+  "key": "specs",
+  "title": "Prepare PRD and specs",
+  "text": "Run /specs ALTA_PROV. No blocking gap is open: /specs does not wait for the other gaps. Close them with /resolve-gaps whenever the answers arrive, or leave them marked as pending.",
+  "command": "/specs ALTA_PROV"
+}
+```
+
+**What it means:** you may go on to specs. The other open questions are not lost: they stay visible as pending marks in the brief and the PRD. If `/maturity` says `BLOCKED` (it lists the blocking gaps), go back to step 5 for another round. If the scope is too big for one delivery, see [release split](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release) before specs.
+
+Optional: ask a fresh AI reader whether the brief is enough to start building, with `/self-review ALTA_PROV --sufficiency --source sufficiency.json` (the `sentinel-self-review` skill writes that file).
+
+### 8. Generate the PRD and specs
+
+**Tell the assistant:** "Write the PRD and the specs."
+
+The PRD is the readable product document; the spec units are small pieces an implementation team can take one at a time.
+
+```text
+/specs ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The brief and the confirmed requirements | The PRD `workspaces/ALTA_PROV/03_specs/prd.md`, an index `03_specs/specs.md`, and one spec unit per confirmed requirement under `03_specs/units/` (here `SPEC-U-001.md`) |
+
+Real result (abridged):
+
+```json
+{
+  "prd_id": "PRD-001",
+  "spec_id": "SPEC-001",
+  "prd_path": ".../03_specs/prd.md",
+  "path": ".../03_specs/specs.md",
+  "prd_section_readiness": { "coverage_score": 0.385, "sections_populated": 5, "sections_total": 13, "...": "..." },
+  "warnings": [ "Sección PRD 2 (Scope) bajo umbral; alimentarla vía `GAP-PRODUCT-ASIS-TOBE`.", "..." ],
+  "specs_gate": { "threshold": 0.75, "strict": false, "below_threshold": true }
+}
+```
+
+**What it means:** 5 of the PRD's 13 sections are filled; the others wait for an answer, and each warning names the gap that feeds the section. `/status` now shows stage `READY_FOR_BACKLOG` and the next step *Prepare the backlog*. Domain teams can ask for more context with `/context-request ALTA_PROV --domain technology`.
+
+### 9. Generate the backlog
+
+**Tell the assistant:** "Write the backlog."
+
+The team builds from stories, not from a PRD.
+
+```text
+/backlog ALTA_PROV
+/backlog-status ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The PRD and the spec units | Under `workspaces/ALTA_PROV/04_backlog/`: the epic `EPIC-001.md`, one file per story (`US-001.md`), the board `BACKLOG.md` and the build order `SLICE-PLAN.md` (the [slice plan](01-what-is-ignite-sentinel.md#glossary)); also `08_context_packs/implementation_readiness.json` and `slice_plan.json` |
+
+Real result of `/backlog` (abridged):
+
+```json
+{
+  "epic_id": "EPIC-001",
+  "story_id": "US-001",
+  "acceptance_id": "AC-001",
+  "path": ".../04_backlog/EPIC-001.md",
+  "story_count": "1",
+  "epic_count": "1",
+  "backlog_board": ".../04_backlog/BACKLOG.md",
+  "slice_plan": ".../04_backlog/SLICE-PLAN.md"
+}
+```
+
+`/backlog-status` refreshes the board. Real result (abridged):
+
+```json
+{
+  "summary": { "stories_total": 1, "epics_total": 1, "status_counts": { "Draft": 1, "Ready": 0, "...": 0 }, "avg_readiness_score": 0.6, "blocker_count": 1 },
+  "gate": { "verdict": "WARN", "warning_count": 1, "warnings": [ { "story_id": "US-001", "message": "Pending execution field: commands; ...; DoR: Assign a human owner with /story-status --owner before treating the story as Ready." } ] }
+}
+```
+
+**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text follows the form "Como los analistas de Compras, quiero ..., para que ...". Here the second half of the sentence is in English, because the answer under `GAP-ACCEPTANCE` was written in English: write answers in the working language of the project. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
+
+### 10. Check quality
+
+**Tell the assistant:** "Check the quality of the backlog and write the test cases."
+
+Each story should be small, valuable and testable before a team takes it.
+
+```text
+/quality ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The backlog | Test cases under `workspaces/ALTA_PROV/05_quality/` (here `TC-001.md`) and the audit `05_quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing) |
+
+Real result (abridged):
+
+```json
+{
+  "test_cases": ["TC-001"],
+  "count": 1,
+  "audit": ".../05_quality/backlog_readiness_audit.md",
+  "verdict": "PARTIAL",
+  "story_quality": {
+    "US-001": { "score": 0.833, "status": "WARN", "verdict": "review-before-handoff", "threshold": 0.8, "...": "..." }
+  }
+}
+```
+
+**What it means:** the overall result is `PARTIAL`. `US-001` scored 0.833 and carries the warning *Story must be small but still independently meaningful, testable and useful.* Read each warning and decide; the audit feeds the Definition of Ready checks.
+
+### 11. Audit and hand off
+
+**Tell the assistant:** "Check that everything is linked and healthy before I hand off."
+
+Before you hand off, check that everything is linked, healthy and consistent.
+
+```text
+/trace ALTA_PROV
+/health ALTA_PROV
+/validate ALTA_PROV
+/status ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The whole workspace | The trace graph and matrix under `workspaces/ALTA_PROV/06_traceability/` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` / `health_report.json` in the same folder |
+
+Real results: `/health` answered
+
+```json
+{ "verdict": "CLEAN", "findings": [], "warnings": [], "...": "..." }
+```
+
+`/validate` answered `"verdict": "VALID"` with no findings (abridged), and its warnings say how thin the documents still are:
+
+```json
+{
+  "verdict": "VALID",
+  "findings": [],
+  "warnings": [
+    "project-brief.md has no evidence-backed signals (15 pending markers): it is mostly scaffolding. Resolve gaps and re-run /specs before downstream handoff.",
+    "prd.md is partially evidence-backed (score 0.433): 17 pending markers remain.",
+    "..."
+  ]
+}
+```
+
+`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why:
+
+```json
+{
+  "health": "CLEAN",
+  "readiness_stage": "READY_FOR_BACKLOG",
+  "verdict": {
+    "verdict": "NOT_READY",
+    "blockers": [ "The project brief says: Listo para construir: no. Bloquean 15 marcas pendientes (§7). Close the gaps its pending marks name." ],
+    "ready_to_build": { "ready": false, "line": "Listo para construir: no. Bloquean 15 marcas pendientes (§7)." }
+  },
+  "gap_counts": { "open": 28, "closed": 2, "blocking_open": 0, "total": 30 }
+}
+```
+
+**What it means:** the structure is sound and the first story is traced from the request to its test case, but the brief still has open questions that block a full build. The stage stays `READY_FOR_BACKLOG` once the backlog and the quality check exist; it does not move on. You can hand off what is confirmed, as a draft, and keep closing the rest: each new answer goes through `/resolve-gaps`, and the brief, specs and backlog follow. The verdict turns `READY` (or `READY_WITH_WARNINGS`) when the blocking pending marks are closed.
+
+**Next:** move stories with `/story-status`, export what you hand off with `/export`, and bring implementation findings back with `/implementation-feedback`. See [handoff and export](06-deliver-and-follow.md#handing-off-to-the-delivery-team). Sentinel does not export the backlog, the stories or the test cases to Jira or Azure DevOps, and it does not estimate: the files above are the deliverable.
+
+## If the project was already started
+
+**Tell the assistant:** "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?"
+
+Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) uses the same walk, with one difference in step 2: load the main request with `/ingest`, then every other document with `/sync`, one at a time. A real run on the same project, with the committee minutes and a backlog built outside Sentinel:
+
+```text
+/init ALTA_PROV
+/ingest ALTA_PROV --source input/pedido_alta.md
+/sync ALTA_PROV --source input/minuta_comite.md
+/sync ALTA_PROV --source input/backlog_externo_alta.md
+/brief ALTA_PROV --profile UI --genesis brownfield-extension
+```
+
+| What | Which command | Role it gets | Where it lands |
+|---|---|---|---|
+| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `00_raw/pedido_alta.md` |
+| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minuta_comite.md` |
+| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_externo_alta.md` |
+
+Each `/sync` opens a record (`CHG-001`, `CHG-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
+
+```json
+"source_authority": {
+  "source_id": "F-03",
+  "authority": "unclassified",
+  "next_step": "F-03 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-03 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...)."
+}
+```
+
+- **Genesis.** If the system already exists and the project adds to it, use `--genesis brownfield-extension`; the other values are in step 3. The brief then lists `F-01`, `F-02` and `F-03` under its sources.
+- **What is lost.** The minutes changed nothing: Sentinel printed `sentinel warning: Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` The backlog printed the same warning for 11 lines. Sentinel does not turn stories from Jira, Azure DevOps or a spreadsheet into its own stories: the file is evidence, and Sentinel writes its own backlog later from the brief and the specs. A decision in the old material that still holds must be written as an answer to the matching question, with its source.
+- **The questions are asked again.** The old documents do not close any question by themselves.
+
+More on the choices in [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) and [New source midway](10-new-source-midway.md).
+
+## Commands at a glance
+
+The commands of the walk, and the ones you reach next, with the example project:
+
+| You want to | Command |
+|---|---|
+| Check that Sentinel works | `/doctor` |
+| Start a project | `/init ALTA_PROV` |
+| Load the client's request | `/ingest ALTA_PROV --source input/pedido_alta.md` |
+| Confirm what kind of system it is (once) | `/brief ALTA_PROV --profile UI --genesis greenfield` |
+| Know what to do next | `/next ALTA_PROV` |
+| Get the questions to send to the client | `/export ALTA_PROV --artifact gaps --format interview` |
+| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/respuestas_alta.md` |
+| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minuta_comite.md` |
+| Check whether it is ready for specs | `/maturity ALTA_PROV` |
+| Write the PRD, the backlog and the test cases | `/specs ALTA_PROV`, then `/backlog ALTA_PROV`, then `/quality ALTA_PROV` |
+| See where the project stands | `/status ALTA_PROV` |
+| Review a document in your browser | `/view ALTA_PROV --artifact brief` |
+| See all projects of this client | `/dashboard` |
+| A change or new feature on something that already exists | `/ingest ALTA_PROV --source input/change-note.md --change` (walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
+| Cross a change request with the existing system, the new prototype and itself | Say "cross the request with the prototype"; `/cross ALTA_PROV --change CHG-001` (the existing system is crossed by `/harvest --change`) |
+| Extract a change request element by element | `/extract ALTA_PROV --change CHG-001` |
+
+Every command, with its options and what it refuses, is in the [command reference](16-command-reference.md). What to do in each situation is in [From request to brief](04-from-request-to-brief.md) and [Open a change](07-open-a-change.md), and complete examples are in [Scenarios for a project](11-scenarios-project.md) and [Scenarios for a change](12-scenarios-change.md).
+
+## Organizing folders: one per client, one workspace per project
 
 The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project under its `workspaces/` folder. A good habit is **one root folder per client** and **one workspace per project** of that client:
 
 ```text
-C:\clients\acme\               the folder you open: client ACME
+C:\clients\demo-compras\       the folder you open: one client
 ├── input\                     the client's files before you load them (optional)
-├── dashboard.html             /dashboard: every ACME project side by side
+├── dashboard.html             /dashboard: every project of this client side by side
 └── workspaces\
-    ├── portal\                /init portal
-    ├── mobile-app\            /init mobile-app
-    └── reports\               /init reports
+    ├── ALTA_PROV\             /init ALTA_PROV
+    ├── CATALOGO\              /init CATALOGO
+    └── REPORTES\              /init REPORTES
 ```
 
-- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`portal`, not `acme-portal-2026`).
+- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`ALTA_PROV`, not `ALTA_PROV_COMPRAS_2026`).
 - **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
 - **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
 - **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
 - **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
 
-## First run end to end
+## If something does not go as expected
 
-This walkthrough uses a made-up project, **ACME_PORTAL**: a web portal where a company's customers check their open invoices. Every output below comes from a real run of these exact commands, shortened. Your numbers may differ slightly with another request.
+A command that refuses says why and what to run first. The common cases (a wrong file ingested, a refusal, a file edited by hand) are in [When something went wrong](13-when-something-went-wrong.md).
 
-<!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
-![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
+## Next
 
-**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save this request as `input/acme-request.md`:
-
-```markdown
-# ACME customer portal
-
-ACME wants a web portal where account holders see their open invoices.
-They log in with their customer number and download each invoice as a PDF.
-Overdue invoices should stand out. Payments stay out of this first version.
-The billing team owns the invoice data; it comes from the current billing system.
-Go-live is wanted before the end of the quarter.
-```
-
-Optionally, check the setup first with `/doctor` (in a Claude Code clone, send `/sentinel /doctor`, because Claude Code has its own `/doctor`; with the plugin, `sentinel /doctor`). It ends with `"verdict": "PASS"`.
-
-### 1. Create the project
-
-**Why:** every project needs its own workspace.
-
-```text
-/init ACME_PORTAL
-```
-
-In a Claude Code clone, `/init` can start Claude Code's own project setup (it writes a `CLAUDE.md`) instead of Sentinel's. If that happens, send `/sentinel /init ACME_PORTAL`.
-
-**What you see:** the path of the new folder, `workspaces/ACME_PORTAL/`. If you run `/status` now, it shows health `DIRTY`, stage `DISCOVERY_RAW` and the next step *Load the initial requirement*.
-
-**What it means:** the project exists and nothing is known yet. `DIRTY` is expected at this point.
-
-### 2. Load the request
-
-**Why:** Sentinel needs the client's words as evidence before it can ask anything.
-
-```text
-/ingest ACME_PORTAL --source input/acme-request.md
-```
-
-**What you see:** a short summary: the request became source `F-01`, no secrets were masked, and the list of gaps was written to `01_discovery/gaps.md`. Open that file: each gap has a question, why it matters, what answering it unblocks, and an answer form.
-
-**What it means:** discovery has run. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files; it refuses a PDF or another binary file. If it answers *--source file not found*, check the path: it is read from the folder you run Sentinel from.
-
-### 3. Confirm the brief settings
-
-**Why:** the brief needs to know what kind of system it describes (its [profile and genesis](01-what-is-ignite-sentinel.md#glossary)). You do this once, right after the first `/ingest`.
-
-Ask for the next step, and Sentinel proposes the values:
-
-```text
-/next ACME_PORTAL
-```
-
-> *Confirm the brief settings.* This project compiles the brief v2. Confirm its profile and genesis once with /brief; the suggested values come from the raw input, so check them first.
-> Command: `/brief ACME_PORTAL --profile UI --genesis greenfield`
-
-A portal with screens on a new build is `UI` and `greenfield`, so confirm:
-
-```text
-/brief ACME_PORTAL --profile UI --genesis greenfield
-```
-
-**What you see:** the path of the brief, `02_requirements/project-brief.md`, and a summary of its sections, all still pending at this point.
-
-**What it means:** the brief exists. Open it: where nothing is confirmed yet it shows a pending mark such as `⏳ PENDING (GAP-BRIEF-S1)`, and near the top a line *Ready to build: no.* From now on, every answer you process rewrites the brief in place.
-
-If you are not sure which values fit, run `/brief ACME_PORTAL` without the settings first to see Sentinel's proposal. That run writes a provisional brief in the older layout and opens the critical gap `GAP-BRIEF-PROFILE`; both go away when you confirm. Combine profiles with commas (`--profile UI,REG`). `MIG` only goes with `--genesis brownfield-replacement`.
-
-#### If you skip the brief settings
-
-> [!WARNING]
-> Until you confirm the settings, `/next` and `/status` keep asking for them, and `/maturity` opens the critical gap `GAP-BRIEF-PROFILE` and answers `BLOCKED`. So `/specs` and `/backlog` refuse, and no brief carries the answers you process in the meantime (they are kept). Confirming with `/brief ACME_PORTAL --profile ... --genesis ...` closes the gap and compiles the brief from everything answered so far.
-
-### 4. Ask for the next step
-
-**Why:** `/next` always tells you the one thing to do now.
-
-```text
-/next ACME_PORTAL
-```
-
-> *Waiting for client answers.* Send the client the interview script (/export --artifact gaps --format interview) and run /resolve-gaps when answers return.
-
-**What it means:** Sentinel has done what it can until the client replies. `/status ACME_PORTAL` gives the same step plus the bigger picture. In this run it showed 35 gaps, 4 of them blocking (`GAP-ACCEPTANCE`, `GAP-OBJECTIVE`, `GAP-SCOPE`, `GAP-USERS`), stage `CLIENT_RESPONSE_NEEDED` and verdict `NOT_READY`.
-
-### 5. Plan a question round and share it
-
-**Why:** the client needs the questions in a form they can answer, and you need to know which ones to raise first.
-
-```text
-/gaps ACME_PORTAL --top 5
-/export ACME_PORTAL --artifact gaps --format interview
-```
-
-**What you see:**
-
-- `/gaps --top 5` writes `01_discovery/gap_round.md`: the five questions most worth asking now, for your own meeting plan. In this run: `GAP-SCOPE`, `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS` and `GAP-BRIEF-S1`.
-- `/export` writes the interview script, `08_context_packs/exports/gaps-interview.md`. It holds **every** question that is not closed yet, not only the five: first the *Blocking questions*, then the *Follow-up questions*, grouped by topic (*Business goals and rules*, *Product scope*, *Quality and testing*, ...). Each question keeps its gap id and has an empty form: *Answer*, *Owner / source*, *Evidence or reference*, *Decision status*.
-
-**What it means:** send the client the interview script, not `gaps.md`. The gaps file is your working list, with technical details and closed gaps; the script leaves out the brief settings question, which only you answer. Some questions come from keyword checks, so read the script and delete any question that does not fit before you send it.
-
-To route questions to people, register who owns which topic, for example `/stakeholders ACME_PORTAL --add --name "Head of Billing" --domain business`. The next export then groups the questions by person.
-
-Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/challenge`, `/scrutinize`). See [Workflows](00-user-guide.md).
-
-### 6. Process the answers
-
-**Why:** confirmed answers are what close gaps and fill the brief.
-
-The client writes each answer in the form under its question, keeping the `### GAP-...` heading. For example:
-
-```text
-### GAP-SCOPE
-
-- Answer: In scope: log in, list open invoices, download an invoice as PDF, highlight overdue invoices. Out of scope: payments, disputes.
-- Owner / source: Product owner
-- Evidence or reference: Kick-off meeting, minutes item 3
-- Decision status: confirmed
-```
-
-In this run, the answered file confirmed the four blocking gaps, and gave one more answer with `Decision status: pending`. Save the answered copy as `input/acme-answers.md` and process it:
-
-```text
-/resolve-gaps ACME_PORTAL --source input/acme-answers.md
-```
-
-**What you see:** which gaps closed (here `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-SCOPE`, `GAP-ACCEPTANCE`), which are answered but not closed (here the `pending` one), and which are still open. A report is written to `07_changes/00_client_responses/acme-answers_gap_resolution_report.md`, and the brief is rewritten in the places the answers fill.
-
-**What it means:**
-
-- Only `confirmed` (or `not applicable`) closes a gap. `pending` leaves it `ANSWERED`; a vague answer or a missing status leaves it `PARTIALLY_CLOSED`.
-- Always fill *Evidence or reference*. Without it the gap still closes, but the report flags it as closed without a source.
-- An answer written as a testable sentence, such as "When an account holder opens the portal, the system shall list every open invoice with its number, amount and due date.", becomes a testable requirement (an [EARS](01-what-is-ignite-sentinel.md#glossary) requirement).
-- In this run `/status` now showed health `CLEAN` (no blocking gap is open) and stage `DOMAIN_RESPONSE_NEEDED` (other questions still wait for the domain teams).
-
-### 7. Check maturity
-
-**Why:** specs should only be written on a mature requirement.
-
-```text
-/maturity ACME_PORTAL
-```
-
-**What you see:** `READY_FOR_SPECS` (or `BLOCKED` with the list of blocking gaps). It also writes `01_discovery/requirement_maturity_report.md` and the readiness matrix, which shows, per lens, what is confirmed, assumed or open. `/next` then says:
-
-> *Resolve pending gaps.* No blocking gap is open. Close the remaining ones if you can, or move on: run /brief, then /specs.
-
-**What it means:** you may go on to specs. The other open questions are not lost: they stay visible as pending marks in the brief and the PRD. If `/maturity` says `BLOCKED`, go back to step 5 for another round. If the scope is too big for one delivery, see [release split](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release) before specs.
-
-Optional: ask a fresh AI reader whether the brief is enough to start building, with `/self-review ACME_PORTAL --sufficiency --source sufficiency.json` (the `sentinel-self-review` skill writes that file).
-
-### 8. Generate the PRD and specs
-
-**Why:** the PRD is the readable product document; the spec units are small pieces an implementation team can take one at a time.
-
-```text
-/specs ACME_PORTAL
-```
-
-**What you see:** the PRD at `03_specs/prd.md`, an index at `03_specs/specs.md`, and one spec unit per confirmed requirement under `03_specs/units/` (here `SPEC-U-001.md`). The summary shows which of the PRD's 13 sections are filled and which still wait for an answer; in this run 5 were filled.
-
-**What it means:** `/status` now shows stage `READY_FOR_BACKLOG` and the next step *Prepare the backlog*. Domain teams can ask for more context with `/context-request ACME_PORTAL --domain technology`.
-
-### 9. Generate the backlog
-
-**Why:** the team builds from stories, not from a PRD.
-
-```text
-/backlog ACME_PORTAL
-/backlog-status ACME_PORTAL
-```
-
-**What you see:** `/backlog` writes the epics and stories under `04_backlog/`, a build order (`SLICE-PLAN.md`, the [slice plan](01-what-is-ignite-sentinel.md#glossary)) and the board `04_backlog/BACKLOG.md`. In this run: one value story, `US-001` (list the open invoices), and one [enabler](01-what-is-ignite-sentinel.md#glossary) story, `US-002` (shared audit and observability evidence), in a separate epic. `/backlog-status` refreshes the board: both stories are `Draft`, with warnings such as *Assign a human owner with /story-status --owner before treating the story as Ready.*
-
-**What it means:** the stories exist, but they are not ready to start until they pass the Definition of Ready. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
-
-### 10. Check quality
-
-**Why:** each story should be small, valuable and testable before a team takes it.
-
-```text
-/quality ACME_PORTAL
-```
-
-**What you see:** test cases (here `05_quality/TC-001.md` and `TC-002.md`) and the audit `05_quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing). In this run the overall result was `PARTIAL`: `US-001` scored 0.83 with the warning *Story must be small but still independently meaningful, testable and useful.*
-
-**What it means:** read each warning and decide; the audit feeds the Definition of Ready checks.
-
-### 11. Audit and hand off
-
-**Why:** before you hand off, check that everything is linked, healthy and consistent.
-
-```text
-/trace ACME_PORTAL
-/health ACME_PORTAL
-/validate ACME_PORTAL
-/status ACME_PORTAL
-```
-
-**What you see:** in this run, `/health` answered `CLEAN` with no findings, `/validate` answered `VALID`, and `/next` said *Validate and hand off*. `/status` still answered `NOT_READY`, with the reason:
-
-> The project brief says: Ready to build: no. 16 pending marks block (§7). Close the gaps its pending marks name.
-
-**What it means:** the structure is sound and the first story is traced from the request to its test case, but the brief still has open questions that block a full build. You can hand off what is confirmed and keep closing the rest: each new answer goes through `/resolve-gaps`, and the brief, specs and backlog follow. The verdict turns `READY` (or `READY_WITH_WARNINGS`) when the blocking pending marks are closed.
-
-**Next:** move stories with `/story-status`, export what you hand off with `/export`, and bring implementation findings back with `/implementation-feedback`. See [handoff and export](06-deliver-and-follow.md#handing-off-to-the-delivery-team).
+[From request to brief](04-from-request-to-brief.md) covers the first half of the walk in depth: evidence, gaps, answers and maturity. [From brief to backlog](05-from-brief-to-backlog.md) covers specs, stories and test cases.
