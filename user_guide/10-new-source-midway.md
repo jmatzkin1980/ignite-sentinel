@@ -171,7 +171,7 @@ The claims of the cross-reads whose quotes are still word for word in the new ve
 /sync ALTA_PROV --source input/meetings/steering-minutes.md --note "steering meeting minutes"
 ```
 
-**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs. The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `01_discovery/contradictions.md` keeps every contradiction:
+**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `01_discovery/contradictions.md` keeps every contradiction:
 
 ```markdown
 ### `GAP-CTR-2DBC01` - the approval threshold (rule)
@@ -249,7 +249,7 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 /sources ALTA_PROV --id F-08 --retire --reason "the steering minutes replaced the client reply" --replacement F-09
 ```
 
-**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (empty in this run) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason, and only one change of validity at a time (`--superseded-by`, `--retire`, `--expire` or `--current`).
+**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (empty in this run) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
 
 **What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles (`/retrieve`, context packs; `/reindex` skips it). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
 
