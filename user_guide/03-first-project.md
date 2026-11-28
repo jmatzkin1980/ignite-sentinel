@@ -14,7 +14,7 @@ Tell the assistant what you want in your own words. These are the requests this 
 | "What kind of system is this? Suggest the settings." | You confirm the brief settings once (step 3). |
 | "What should I do now?" | Sentinel names the one next step (step 4). |
 | "Prepare the questions for the client." | You get a short list for your meeting and an interview script to send (step 5). |
-| "The client answered: input/respuestas_alta.md." | The answers are read and the brief is rewritten (step 6). |
+| "The client answered: input/respuestas_alta_es.md." | The answers are read and the brief is rewritten (step 6). |
 | "Is the requirement ready for specs?" | The maturity check (step 7). |
 | "Write the PRD and specs, then the backlog and the test cases." | Steps 8, 9 and 10. |
 | "Check that everything is linked and healthy before I hand off." | The audit (step 11). |
@@ -42,7 +42,7 @@ In scope: registration form, approvals queue and tax id validation. Out of scope
 Metric: average registration time measured on the monthly Purchasing report.
 ```
 
-The request is in Spanish, so the project takes Spanish as its working language: the questions, the interview script and the brief come out in Spanish, and answers should be written in the same language. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
+The request is in Spanish, so the project takes Spanish as its working language: the questions, the interview script and the brief come out in Spanish, and the client answers in the same language. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
 
 Optionally, check the setup first (`/doctor`; see [Install](02-install.md)). The verdict is the first field of its answer and should be `"verdict": "PASS"`. In a Claude Code clone, send `/sentinel /doctor`, because Claude Code has its own `/doctor`; with the plugin, `sentinel /doctor`.
 
@@ -255,7 +255,7 @@ Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/
 
 ### 6. Process the answers
 
-**Tell the assistant:** "The client answered: input/respuestas_alta.md. Process the answers."
+**Tell the assistant:** "The client answered: input/respuestas_alta_es.md. Process the answers."
 
 Confirmed answers are what close gaps and fill the brief. The client writes each answer in the form under its question, keeping the `### GAP-...` heading. The answered file of this run:
 
@@ -267,28 +267,28 @@ Confirmed answers are what close gaps and fill the brief. The client writes each
 - Decision status: confirmed
 
 ### GAP-ACCEPTANCE
-- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing.
+- Answer: Cuando un analista envía un alta de proveedor por encima del umbral de aprobación, el sistema deberá enviarla a la bandeja de aprobaciones de la Jefa de Compras.
 - Owner / source: Jefa de Compras
 - Evidence or reference: Taller sintético de Compras
 - Decision status: confirmed
 ```
 
-Save the answered copy as `input/respuestas_alta.md` and process it:
+Save the answered copy as `input/respuestas_alta_es.md` and process it:
 
 ```text
-/resolve-gaps ALTA_PROV --source input/respuestas_alta.md
+/resolve-gaps ALTA_PROV --source input/respuestas_alta_es.md
 ```
 
 | In | Out |
 |---|---|
-| `input/respuestas_alta.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/respuestas_alta_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
+| `input/respuestas_alta_es.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/respuestas_alta_es_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
 
 Real result (abridged):
 
 ```json
 {
   "change_id": "CHG-001",
-  "path": ".../07_changes/00_client_responses/respuestas_alta_gap_resolution_report.md",
+  "path": ".../07_changes/00_client_responses/respuestas_alta_es_gap_resolution_report.md",
   "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
   "answered": [],
   "partially_closed": [],
@@ -421,7 +421,7 @@ Real result of `/backlog` (abridged):
 }
 ```
 
-**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text follows the form "Como los analistas de Compras, quiero ..., para que ...". Here the second half of the sentence is in English, because the answer under `GAP-ACCEPTANCE` was written in English: write answers in the working language of the project. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
+**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text reads: "Como los analistas de Compras, quiero enviarla a la bandeja de aprobaciones de la Jefa de Compras cuando un analista envía un alta de proveedor por encima del umbral de aprobación, para que la capacidad confirmada se puede planificar, implementar y validar sin reinterpretar el PRD o inventar alcance". The story takes its language from the answers: write them in the working language of the project, here Spanish, or the sentence mixes two languages. The title in the board is cut in the middle of a word ("... el sistema deberá en"): a known limit of the tool. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
 
 ### 10. Check quality
 
@@ -557,7 +557,7 @@ The commands of the walk, and the ones you reach next, with the example project:
 | Confirm what kind of system it is (once) | `/brief ALTA_PROV --profile UI --genesis greenfield` |
 | Know what to do next | `/next ALTA_PROV` |
 | Get the questions to send to the client | `/export ALTA_PROV --artifact gaps --format interview` |
-| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/respuestas_alta.md` |
+| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/respuestas_alta_es.md` |
 | Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minuta_comite.md` |
 | Check whether it is ready for specs | `/maturity ALTA_PROV` |
 | Write the PRD, the backlog and the test cases | `/specs ALTA_PROV`, then `/backlog ALTA_PROV`, then `/quality ALTA_PROV` |
