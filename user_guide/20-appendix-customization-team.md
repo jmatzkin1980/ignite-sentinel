@@ -69,7 +69,7 @@ Do not delete the blanket `workspaces/*` rule in a copy you push publicly. Do no
 
 ## Option 3: one private repository per client folder
 
-With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client's folder (see [organizing folders](_old/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
+With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client's folder (see [organizing folders](20-appendix-customization-team.md#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
 
 ```powershell
 cd C:\clients\acme
@@ -92,7 +92,7 @@ Each workspace's own `.gitignore` still keeps its rebuildable files out; the roo
 
 **One writer at a time.** Two people running commands on the same workspace will produce conflicting `state.json` and artifacts, and Sentinel's workspace lock does not protect files on network drives or synced folders such as OneDrive or Dropbox. Share through git instead.
 
-**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`: in an agent the hook denies the edit, and `/health` flags one made another way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([Workflows](_old/03-workflows.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
+**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`: in an agent the hook denies the edit, and `/health` flags one made another way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([Workflows](00-user-guide.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
 
 ## Audit trail
 
@@ -101,13 +101,13 @@ Git history plus the workspace's own logs answer "who decided what and when": `0
 ## Next
 
 - [Secure environments](19-appendix-security-admin.md): handling client data
-- [Workflows by situation](_old/03-workflows.md)
+- [Workflows by situation](00-user-guide.md)
 - [Artifact reference](14-what-each-step-produces.md)
 - [Traceability and memory](17-traceability-and-memory.md)
 
 ## Themes
 
-A theme controls how `/dashboard` and `/view` look: colours for light and dark mode, the meaning of each colour (which generates the legend on every page), typography and provenance. This page is for the person who customizes it, such as a developer or an admin applying a client palette or a corporate font. If you only read pages, you need just one thing: the `--theme` option, described in [Artifact views](_old/15-artifact-views.md) and [Dashboard](_old/14-dashboard.md).
+A theme controls how `/dashboard` and `/view` look: colours for light and dark mode, the meaning of each colour (which generates the legend on every page), typography and provenance. This page is for the person who customizes it, such as a developer or an admin applying a client palette or a corporate font. If you only read pages, you need just one thing: the `--theme` option, described in [Artifact views](06-deliver-and-follow.md) and [Dashboard](06-deliver-and-follow.md).
 
 The repository ships exactly one theme, `neutral`. Your own themes live on your machine and never enter git.
 
@@ -188,5 +188,29 @@ A local theme may embed `.woff2` fonts. They become `data:` URIs inside the page
 
 ## Next
 
-- [Artifact views](_old/15-artifact-views.md) and [Dashboard](_old/14-dashboard.md): where the theme applies.
+- [Artifact views](06-deliver-and-follow.md) and [Dashboard](06-deliver-and-follow.md): where the theme applies.
 - [Install: choose your path](02-install.md): set up the surface you work on.
+
+<!-- inc9b-split -->
+
+## Concepts
+
+### Organizing folders: one per client, one workspace per project
+
+The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project under its `workspaces/` folder. A good habit is **one root folder per client** and **one workspace per project** of that client:
+
+```text
+C:\clients\acme\               the folder you open: client ACME
+├── input\                     the client's files before you load them (optional)
+├── dashboard.html             /dashboard: every ACME project side by side
+└── workspaces\
+    ├── portal\                /init portal
+    ├── mobile-app\            /init mobile-app
+    └── reports\               /init reports
+```
+
+- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`portal`, not `acme-portal-2026`).
+- **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
+- **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
+- **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
+- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).

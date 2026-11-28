@@ -629,3 +629,15 @@ Version the workspace in a private repository to get a full history of every art
 On the Claude Code side:
 - OpenTelemetry events `claude_code.plugin_installed` and `claude_code.plugin_loaded` record installs and loads per machine (set `OTEL_LOG_TOOL_DETAILS=1` to keep the plugin name).
 - On the Enterprise plan, the Analytics API reports installs and invocations per plugin.
+
+<!-- inc9b-split -->
+
+## Privacy
+
+- **Sentinel itself makes no network calls.** Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too.
+- **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
+- **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
+- **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md).
+- When you share an example or report a problem, use made-up data, never real client names, systems or data.
+
+For an IT or security review, see [Secure environments](19-appendix-security-admin.md), the [threat model](19-appendix-security-admin.md) and the [admin guide](19-appendix-security-admin.md).

@@ -2,7 +2,7 @@
 
 This page explains how Sentinel keeps every statement tied to its evidence (the traceability graph), how it finds the right context again (memory and retrieval), and how paths are stored so a workspace can be moved or cloned. Read it if you review traceability, hand work to coding agents, version your workspaces in git, or wonder why `/retrieve` returns what it returns.
 
-For the files themselves see the [artifact reference](14-what-each-step-produces.md). Terms such as trace, context pack or governed artifact are in the [glossary](_old/00-user-guide.md).
+For the files themselves see the [artifact reference](14-what-each-step-produces.md). Terms such as trace, context pack or governed artifact are in the [glossary](01-what-is-ignite-sentinel.md).
 
 ## The three layers
 
@@ -143,7 +143,7 @@ A context pack is a snapshot of what was retrieved for a workflow, so a downstre
 
 Use packs when a workspace is too large to load fully, when a skill needs only part of it, when you want to keep what informed a workflow, or when you review change impact. Multi-section packs share one character budget and de-duplicate chunks across sections; the pack reports `disclosure_budget` and `candidate_source` (`lancedb-ann` or `json-fullscan`).
 
-`/context-request` is a different thing: it writes Markdown requests for the technology, design, quality, frontend and backend teams to `08_context_packs/requests/`. See the [workflows](_old/03-workflows.md).
+`/context-request` is a different thing: it writes Markdown requests for the technology, design, quality, frontend and backend teams to `08_context_packs/requests/`. See the [workflows](00-user-guide.md).
 
 ### Declarative retrieval plans
 
@@ -163,7 +163,7 @@ See [secure environments](19-appendix-security-admin.md).
 ## Next
 
 - [Artifact reference](14-what-each-step-produces.md): every folder and file.
-- [Workflows](_old/03-workflows.md): what to do after a change, a gate refusal or a new source.
+- [Workflows](00-user-guide.md): what to do after a change, a gate refusal or a new source.
 - [Command reference](16-command-reference.md): `/retrieve`, `/reindex`, `/trace`, `/health`.
 
 ---
@@ -215,3 +215,94 @@ To enable semantic retrieval offline:
 ### Eval harness
 
 `tests/test_evals_retrieval.py` scores each fixture with section-level golden queries over a shared distractor corpus and writes a JSON report under `tests/evals/reports/` (newest five kept; see `SENTINEL_EVAL_KEEP_REPORTS`). It compares recall@5, MRR, cross-lingual recall and distractor discrimination by backend and by embedder. With the hash fallback, same-language recall is deliberately below 1.0 and cross-lingual recall is near zero: that gap is the target a local semantic embedder should lift.
+
+<!-- inc9b-split -->
+
+## Concepts
+
+### Traceability
+
+Every item Sentinel writes has an id and a link to what it came from: a source (`F-01`), a gap (`GAP-...`), a requirement (`REQ-...`), the PRD (`PRD-...`), a spec unit (`SPEC-U-...`), an epic (`EPIC-...`), a story (`US-...`), an acceptance criterion (`AC-...`), a test case (`TC-...`), a change (`CHG-...`). Together these links answer "where did this story come from?" and "what does this change affect?". `/trace` rewrites the table of links. More in [Traceability and memory](17-traceability-and-memory.md).
+
+## Finding what was said about a topic
+
+**When this happens.** You need to know what the sources and the decisions say about a topic ("invoice history", "login") without reading every file.
+
+**What to do.**
+
+1. Ask.
+
+   **Tell the assistant:** "What do the sources say about invoice history months? Show me the three best passages."
+
+   **You'll see:** The best-matching passages, each with its file, section and line numbers, so you can open the place it came from.
+
+   **What it means:** The files are the source of truth; memory only helps find them. If a passage and the file disagree, the file wins.
+
+   ```text
+   /retrieve ACME_PORTAL --query "invoice history months" --workflow discovery --limit 3
+   ```
+
+   `--workflow` names what you need the context for (`discovery`, `sync`, `specs`, `implementation`, free text).
+
+2. To give an agent a focused bundle instead of whole files, ask for one.
+
+   **Tell the assistant:** "Prepare a context bundle about the invoice API contract for the developers."
+
+   **You'll see:** A saved bundle with the matching passages.
+
+   **What it means:** An agent reads a small bundle instead of the whole project.
+
+   ```text
+   /retrieve ACME_PORTAL --query "invoice API contract" --workflow implementation --write-pack
+   ```
+
+   Written under `08_context_packs/` (for example `discovery.json`).
+
+3. To see what happened recently, in order, ask for the timeline.
+
+   **Tell the assistant:** "What happened on ACME_PORTAL recently? Last ten events."
+
+   **You'll see:** The recent events in order.
+
+   **What it means:** It is a quick way to catch up.
+
+   ```text
+   /retrieve ACME_PORTAL --timeline --limit 10
+   ```
+
+**How you know it worked.** The passages quote the text you were looking for, with the file they come from.
+
+**If something goes wrong.** A retired source is never returned, by design. If results look out of date after many changes, ask the assistant to rebuild the search memory. A search needs to know what the context is for, unless you ask for the timeline.
+
+- "/retrieve requires --workflow unless --timeline is used"
+- Rebuild with `/reindex ACME_PORTAL`.
+</details>
+
+## Smaller situations
+
+### You cloned or moved a project and search looks empty, or health says something "is not indexed in memory"
+
+**Tell the assistant:** "Rebuild the search memory for ACME_PORTAL, then check health."
+
+**You'll see:** The search memory rebuilt and a health check.
+
+**What it means:** The local search index is not versioned. Rebuilding refreshes only the index; it never changes a governed file.
+
+```text
+/reindex ACME_PORTAL
+/health ACME_PORTAL
+```
+
+### You need focused context for one topic
+
+**Tell the assistant:** "Save a context bundle about claim rejection rules."
+
+**You'll see:** A saved bundle; without asking to save it, the matches are shown on screen.
+
+**What it means:** Agents read a small bundle instead of the whole project.
+
+```text
+/retrieve ACME_PORTAL --query "claim rejection rules" --workflow discovery --write-pack
+```
+
+Saved as `08_context_packs/discovery.json`.

@@ -78,7 +78,7 @@ Swap `memory.txt` for `memory-semantic.txt`, `embeddings.txt` or `mcp.txt` as ne
    - **A shell:** `claude plugin marketplace add jmatzkin1980/ignite-sentinel#stable`, then `claude plugin install ignite-sentinel@ignite-sentinel`.
 
    Without `#stable` you get `main`: everything merged, released or not.
-3. Open the folder where your project data should live (a good habit is one folder per client, one workspace per project: see [organizing folders](_old/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project)) and ask Claude to start a project:
+3. Open the folder where your project data should live (a good habit is one folder per client, one workspace per project: see [organizing folders](20-appendix-customization-team.md#organizing-folders-one-per-client-one-workspace-per-project)) and ask Claude to start a project:
 
    ```text
    sentinel /init ACME_PORTAL
@@ -238,7 +238,48 @@ Set `SENTINEL_PYTHON` to the full path of an approved interpreter to pin one. Th
 
 ## Next
 
-- [Start here: concepts and your first run](_old/00-user-guide.md)
+- [Start here: concepts and your first run](01-what-is-ignite-sentinel.md)
 - Your surface: [Claude Code](18-appendix-integrations.md), [Codex](18-appendix-integrations.md), [Kilo Code](18-appendix-integrations.md)
 - [Secure, offline and VDI use](19-appendix-security-admin.md) and [portability modes](19-appendix-security-admin.md)
 - [Command reference](16-command-reference.md)
+
+<!-- inc9b-split -->
+
+## Claude Code
+
+**Clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ACME_PORTAL`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md` and `04_backlog/*.md` and names the owning command.
+
+**Plugin.** The plugin ships skills and the hook, not slash commands. Type `sentinel /gaps ACME_PORTAL`, or ask in plain words ("show me the gaps for ACME_PORTAL"); the `sentinel-command-router` skill runs the command. To call a skill explicitly, use the plugin prefix:
+
+```text
+/ignite-sentinel:sentinel-command-router /next ACME_PORTAL
+/ignite-sentinel:sentinel-discovery
+/ignite-sentinel:sentinel-views
+```
+
+Workspaces are written in the folder you have open. Do not install the plugin in a clone: the skills would load twice.
+
+## Codex
+
+Codex keeps some slash commands for itself, so always prefix:
+
+```text
+sentinel /init ACME_PORTAL
+sentinel /ingest ACME_PORTAL --source input/acme-request.md
+sentinel /next ACME_PORTAL
+```
+
+`ignite /COMMAND ...` works too. Codex reads `AGENTS.md` and the skills in `.agents/skills/`; the router skill turns the line into `python -m sentinel /COMMAND ...`, or `.\installers\sentinel.ps1 /COMMAND ...` when `python` is missing. The Claude Code plugin is not supported in Codex: use the clone.
+
+## Kilo Code
+
+Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ACME_PORTAL --source input/acme-request.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
+
+## Terminal
+
+```powershell
+python -m sentinel /COMMAND PROJECT_ID [OPTIONS]
+python -m sentinel --help
+```
+
+Run it from the folder that holds `workspaces/`. With the wheel installed, `sentinel /COMMAND ...` works too. Leave chat for the terminal when the agent cannot execute commands under your policy, when you debug the Python setup, or when you script Sentinel (exit codes are listed in [Start here](06-deliver-and-follow.md#reading-results)).

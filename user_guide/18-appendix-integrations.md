@@ -238,7 +238,7 @@ Seven skills share one shape, the proposal channel: `sentinel-annotate`, `sentin
 
 - **Use it when** you type a chat command such as `/init PROJECT_ID`, `sentinel /health PROJECT_ID` or `ignite /status PROJECT_ID` and want it executed from chat.
 - **What it does** parses the command, runs it with `python -m sentinel` (or the repo launcher when `python` is missing), summarises the result, and routes to the skill of that stage to interpret it. It leads `/status` with the verdict and never calls a workspace ready unless the verdict is `READY`. If the chat UI swallows a slash command, send it with the `sentinel` prefix.
-- **Commands it drives** every command in the registry. See [Chat commands](_old/11-chat-commands.md) for the intent map.
+- **Commands it drives** every command in the registry. See [Chat commands](01-what-is-ignite-sentinel.md) for the intent map.
 - **Human-only** no.
 
 ### `sentinel-privacy-local-first`
@@ -260,9 +260,9 @@ Seven skills share one shape, the proposal channel: `sentinel-annotate`, `sentin
 
 ## Next
 
-- Worked examples that use these skills end to end: [Scenarios](_old/12-scenarios.md).
+- Worked examples that use these skills end to end: [Scenarios](11-scenarios-project.md).
 - Every command and flag: [Command reference](16-command-reference.md).
-- Typing commands in chat, and the intent map: [Chat commands](_old/11-chat-commands.md).
+- Typing commands in chat, and the intent map: [Chat commands](01-what-is-ignite-sentinel.md).
 - Per-surface setup: [Kilo Code](18-appendix-integrations.md), [Codex](18-appendix-integrations.md), [Claude Code](18-appendix-integrations.md).
 - The writing conventions for skills (maintainers): [Skill authoring checklist](references/skill-authoring-checklist.md).
 
@@ -294,7 +294,7 @@ All of it calls the same CLI as every other surface: `python -m sentinel /comman
    /ingest ACME_PORTAL --source input/client_requirement/request.md
    /next ACME_PORTAL
    ```
-4. A new project uses brief v2, so confirm its profile and genesis once before specs: `/brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. [The workflow guide](_old/03-workflows.md) walks through this.
+4. A new project uses brief v2, so confirm its profile and genesis once before specs: `/brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. [The workflow guide](00-user-guide.md) walks through this.
 
 You can also describe what you need: "The client answered the gaps in input/interactions/answers.md, process them for ACME_PORTAL." Kilo picks the matching command or agent, runs it and summarizes the result and the next step.
 
@@ -337,7 +337,7 @@ To make the skills available outside this repository, add the clone's `.agents/s
 | `permission.read` | Reads stay open; local secrets ask first. |
 | `permission.bash` | The Sentinel CLI (`python -m sentinel *`) and the clone launchers in the forms `powershell -ExecutionPolicy Bypass -File installers/sentinel.ps1 *`, `pwsh -ExecutionPolicy Bypass -File installers/sentinel.ps1 *` and `sh installers/sentinel.sh *` are pre-approved. Anything else follows Kilo's defaults. |
 
-The point of the first rule is that governed artifacts are written only by their command (`/ingest`, `/gaps`, `/resolve-gaps`, `/brief`, `/specs`, `/backlog`). When you need a change in one of them, edit its inputs or answer the gap, then regenerate: see [Workflows](_old/03-workflows.md). `/doctor` checks that `kilo.jsonc` denies the same files as the Claude Code and Codex hook, and `/health` also flags a hand edit of a hash-tracked file.
+The point of the first rule is that governed artifacts are written only by their command (`/ingest`, `/gaps`, `/resolve-gaps`, `/brief`, `/specs`, `/backlog`). When you need a change in one of them, edit its inputs or answer the gap, then regenerate: see [Workflows](00-user-guide.md). `/doctor` checks that `kilo.jsonc` denies the same files as the Claude Code and Codex hook, and `/health` also flags a hand edit of a hash-tracked file.
 
 > [!NOTE]
 > These are Kilo settings, not code Sentinel runs. `/doctor` verifies that the file is well formed and declares the rules, which is not proof that Kilo honours them. To confirm, try to edit a `04_backlog/*.md` with auto-approve off: Kilo should stop you.
@@ -364,9 +364,9 @@ A Kilo plugin is a JavaScript or TypeScript module, and Kilo documents no skills
 ## Next
 
 - [Command reference](16-command-reference.md)
-- [Workflows by situation](_old/03-workflows.md)
+- [Workflows by situation](00-user-guide.md)
 - [Skills catalog](18-appendix-integrations.md)
-- [Driving Sentinel from chat](_old/11-chat-commands.md)
+- [Driving Sentinel from chat](01-what-is-ignite-sentinel.md)
 
 ## Using Sentinel on Codex
 
@@ -396,7 +396,7 @@ The skills are authored in `.codex/skills/`, but **Codex does not read that fold
    sentinel /ingest ACME_PORTAL --source input/client_requirement/request.md
    sentinel /next ACME_PORTAL
    ```
-4. A new project uses brief v2, so confirm its profile and genesis once before specs: `sentinel /brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. See [Workflows](_old/03-workflows.md).
+4. A new project uses brief v2, so confirm its profile and genesis once before specs: `sentinel /brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. See [Workflows](00-user-guide.md).
 
 The `sentinel` prefix is the reliable form. The shorter `/init ACME_PORTAL` may also work, but Codex can take it for one of its own commands; when it does, resend with the prefix.
 
@@ -455,9 +455,9 @@ Run the CLI from any terminal (`python -m sentinel /health ACME_PORTAL`) or use 
 ## Next
 
 - [Command reference](16-command-reference.md)
-- [Workflows by situation](_old/03-workflows.md)
+- [Workflows by situation](00-user-guide.md)
 - [Skills catalog](18-appendix-integrations.md)
-- [Driving Sentinel from chat](_old/11-chat-commands.md)
+- [Driving Sentinel from chat](01-what-is-ignite-sentinel.md)
 
 ## Using Sentinel on Claude Code
 
@@ -489,7 +489,7 @@ The same Claude Code works in the terminal and in the VS Code extension. A chat-
    ```
 
    Claude Code has a built-in `/init` of its own. If it answers instead of Sentinel, send `/sentinel /init ACME_PORTAL`.
-4. A new project uses brief v2: confirm its profile and genesis once with `/brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until then `GAP-BRIEF-PROFILE` is open and `/specs` refuses. See [Workflows](_old/03-workflows.md).
+4. A new project uses brief v2: confirm its profile and genesis once with `/brief ACME_PORTAL --profile UI,API --genesis greenfield`. Until then `GAP-BRIEF-PROFILE` is open and `/specs` refuses. See [Workflows](00-user-guide.md).
 
 With the plugin the steps are the same, spelled `sentinel /init ACME_PORTAL` and `sentinel /doctor` (the plugin has no slash commands of its own, so a bare `/doctor` runs Claude Code's diagnostic). Sentinel's doctor runs in runtime mode, checking the runtime but not the clone's files (see the [plugin guide](18-appendix-integrations.md#first-run)).
 
@@ -505,7 +505,7 @@ You can also describe the situation and let Claude choose. `CLAUDE.md` and the r
 | "The client answered the gaps in this document." | `/resolve-gaps`, `/maturity`, `/next` |
 | "Technology updated its architecture notes." | `/sync`, `/reindex`, `/health` |
 
-The full map is in [Driving Sentinel from chat](_old/11-chat-commands.md).
+The full map is in [Driving Sentinel from chat](01-what-is-ignite-sentinel.md).
 
 ## Skills
 
@@ -523,7 +523,7 @@ Governed artifacts are written only by their command. A `PreToolUse` hook denies
 | `workspaces/<id>/03_specs/*.md` | `/specs` (`/compose` for the PRD) |
 | `workspaces/<id>/04_backlog/*.md` | `/backlog`, `/refine-backlog`, `/story-status` |
 
-These are the same files whose hand edits `/health` reports: one list in the runtime (`sentinel/governed_artifacts.py`) feeds both. When the hook denies, it names the command that owns the file. Reads are never blocked, and neither is the CLI, which is how those files are regenerated. Files you or the agent write as input stay allowed: raw drops under `00_raw/`, answer files, and the JSON files a command reads with `--source` or `--analysis`. If you need a different result in a governed file, answer the gap, ingest new evidence or sync a change, then run the command again ([Workflows](_old/03-workflows.md)).
+These are the same files whose hand edits `/health` reports: one list in the runtime (`sentinel/governed_artifacts.py`) feeds both. When the hook denies, it names the command that owns the file. Reads are never blocked, and neither is the CLI, which is how those files are regenerated. Files you or the agent write as input stay allowed: raw drops under `00_raw/`, answer files, and the JSON files a command reads with `--source` or `--analysis`. If you need a different result in a governed file, answer the gap, ingest new evidence or sync a change, then run the command again ([Workflows](00-user-guide.md)).
 
 The hook was watched refusing a write to the brief and the specs in Claude Code; the refusal for `gaps.md` and `requirements.md` has not been watched yet. It covers Claude's editor tools only: a write through some other channel is not seen by the hook, so `/health` also flags a hand edit of any hash-tracked file. In a clone, other rules Claude follows are in `CLAUDE.md`: gates are respected, missing information stays a visible `GAP-*`, and nothing is sent to external services. The plugin ships no `CLAUDE.md`; there the command gates and the skills carry these rules (see [Human-only skill](18-appendix-integrations.md#human-only-skill)).
 
@@ -564,8 +564,8 @@ In a clone: install the extra (`python -m pip install --require-hashes -r constr
 
 - [Claude Code plugin guide](18-appendix-integrations.md)
 - [Command reference](16-command-reference.md)
-- [Workflows by situation](_old/03-workflows.md)
-- [Driving Sentinel from chat](_old/11-chat-commands.md)
+- [Workflows by situation](00-user-guide.md)
+- [Driving Sentinel from chat](01-what-is-ignite-sentinel.md)
 
 ## Claude Code plugin
 
@@ -601,7 +601,7 @@ Use the plugin **or** a clone, not both: a clone already provides the skills and
 
 The plugin has no slash commands of its own: it ships skills and one hook. A skill is run with the plugin's name as a prefix, for example `/ignite-sentinel:sentinel-views`. To run Sentinel commands, send them in chat with the `sentinel` prefix, or describe what you want; the `sentinel-command-router` skill turns either into the CLI call.
 
-1. Open the folder where your project data should live, for example one folder per client ([organizing folders](_old/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project)). Workspaces, views and the dashboard are written there, never in the plugin folder.
+1. Open the folder where your project data should live, for example one folder per client ([organizing folders](20-appendix-customization-team.md#organizing-folders-one-per-client-one-workspace-per-project)). Workspaces, views and the dashboard are written there, never in the plugin folder.
 2. Start a project and ask for the next step:
 
    ```text
@@ -618,7 +618,7 @@ The plugin has no slash commands of its own: it ships skills and one hook. A ski
 >
 > On Windows, Claude Code runs the plugin's commands through Git Bash, which rewrites a leading `/init` into a path such as `C:/Program Files/Git/init`; Sentinel reads that path back as the command (since 0.12.1; observed with `sentinel /doctor` on 2026-11-15). Observed on 2026-11-15 with 0.12.0, installed from the GitHub marketplace in the Claude desktop app on Windows: the skills autocomplete as `/ignite-sentinel:...`; `init`, `ingest`, `next` (it asks for the brief settings), `brief`, `view` and `dashboard` run from plain requests; `specs` is refused until the brief settings are confirmed; `sentinel /doctor` passes in runtime mode; and a hand write to `03_specs/` or a hand edit of `project-brief.md` is denied by the hook, which names the owning command. The hook covers `gaps.md` and `requirements.md` too since IMP-343; that refusal has not been watched in the app yet. None of these observations has been repeated on the current release.
 
-The rest of the lifecycle is the same on every surface: see [Workflows](_old/03-workflows.md) and the [command reference](16-command-reference.md).
+The rest of the lifecycle is the same on every surface: see [Workflows](00-user-guide.md) and the [command reference](16-command-reference.md).
 
 ## What you get
 
@@ -720,6 +720,93 @@ The plugin targets Claude Code. In Codex and Kilo Code use the clone: see [Codex
 ## Next
 
 - [Using Sentinel on Claude Code](18-appendix-integrations.md)
-- [Start here: concepts and your first run](_old/00-user-guide.md)
+- [Start here: concepts and your first run](01-what-is-ignite-sentinel.md)
 - [Admin guide: managed settings and pinning](19-appendix-security-admin.md)
 - [Threat model](19-appendix-security-admin.md)
+
+<!-- inc9b-split -->
+
+## Claude Code
+
+**Clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ACME_PORTAL`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md` and `04_backlog/*.md` and names the owning command.
+
+**Plugin.** The plugin ships skills and the hook, not slash commands. Type `sentinel /gaps ACME_PORTAL`, or ask in plain words ("show me the gaps for ACME_PORTAL"); the `sentinel-command-router` skill runs the command. To call a skill explicitly, use the plugin prefix:
+
+```text
+/ignite-sentinel:sentinel-command-router /next ACME_PORTAL
+/ignite-sentinel:sentinel-discovery
+/ignite-sentinel:sentinel-views
+```
+
+Workspaces are written in the folder you have open. Do not install the plugin in a clone: the skills would load twice.
+
+## Codex
+
+Codex keeps some slash commands for itself, so always prefix:
+
+```text
+sentinel /init ACME_PORTAL
+sentinel /ingest ACME_PORTAL --source input/acme-request.md
+sentinel /next ACME_PORTAL
+```
+
+`ignite /COMMAND ...` works too. Codex reads `AGENTS.md` and the skills in `.agents/skills/`; the router skill turns the line into `python -m sentinel /COMMAND ...`, or `.\installers\sentinel.ps1 /COMMAND ...` when `python` is missing. The Claude Code plugin is not supported in Codex: use the clone.
+
+## Kilo Code
+
+Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ACME_PORTAL --source input/acme-request.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
+
+## Terminal
+
+```powershell
+python -m sentinel /COMMAND PROJECT_ID [OPTIONS]
+python -m sentinel --help
+```
+
+Run it from the folder that holds `workspaces/`. With the wheel installed, `sentinel /COMMAND ...` works too. Leave chat for the terminal when the agent cannot execute commands under your policy, when you debug the Python setup, or when you script Sentinel (exit codes are listed in [Start here](06-deliver-and-follow.md#reading-results)).
+
+## MCP
+
+Sentinel can run as a local MCP server over stdio, so any MCP client can call it. Nothing goes over the network; the same gates and logs apply.
+
+- **Clone:** `python -m pip install -e .[mcp]` (the hashed-lock install in [Install](02-install.md) is the reproducible form), then register `python -m sentinel.mcp` with the repository as working directory.
+- **Claude Code plugin:** install `ignite-sentinel-mcp@ignite-sentinel` (off by default; needs `pip install "mcp>=1.2,<3"` and `python` on `PATH`). See the [plugin guide](18-appendix-integrations.md).
+
+Example client configuration for a clone:
+
+```json
+{
+  "mcpServers": {
+    "ignite-sentinel": {
+      "command": "python",
+      "args": ["-m", "sentinel.mcp"],
+      "cwd": "C:/path/to/ignite-sentinel"
+    }
+  }
+}
+```
+
+The server exposes 39 tools: one per command, named `sentinel_<command>` with hyphens turned into underscores (`sentinel_resolve_gaps`, `sentinel_story_status`), plus `sentinel_gap_elicitation`, which asks one gap as a structured question when the client supports it.
+
+Each tool takes every option of its command and forwards each value you set to the CLI, so the CLI accepts or refuses the combination exactly as it does in a terminal. Nothing you pass is dropped in silence. A parameter is named like its option, without the leading `--` and with hyphens turned into underscores (`--trace-id` is `trace_id`, `--with-task-seeds` is `with_task_seeds`). These parameters have a different name or shape:
+
+| Command | CLI | MCP |
+|---|---|---|
+| `/view`, `/dashboard` | `--open` | `open_browser` |
+| `/story-status` | `--set` | `status` |
+| `/sources` | `--from` | `from_who` |
+| `/split` | `--from`, `--to` | `from_holder`, `to_holder` |
+| `/split` | `--assess`, `--propose`, `--confirm`, `--move`, `--close rN` | `mode` (`assess`, `propose`, `confirm`, `move`, `close`), with `release` for `close` only: `release` with another mode is refused |
+| `/prototype` | `--inventory`, `--trace`, `--manual` | `mode` (`inventory`, `trace`, `manual`) |
+| `/doctor`, `/dashboard` | `--root` | Not available: the server runs at its working directory |
+
+The defaults are the CLI's, with two exceptions:
+
+| Tool | CLI | MCP default |
+|---|---|---|
+| `sentinel_split` | A mode is required | `mode="assess"`, which only reads the brief and writes the split assessment |
+| `sentinel_prototype` | A mode is required | `mode="inventory"`, which only reads the ingested prototypes |
+
+`sentinel_retrieve` follows the CLI: `workflow` is required unless `timeline` is set, and no context pack is written unless `write_pack` is true. The chat command files of Claude Code and Kilo Code add `--write-pack` for you.
+
+A failed call returns an error with `code`, `kind`, `error` and `next_step`.

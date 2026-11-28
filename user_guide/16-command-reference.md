@@ -1,6 +1,6 @@
 ﻿# Command reference
 
-This page describes every Sentinel command: what it does, how to type it, every option it takes, what it reads and writes, when it refuses and what to run next. It is for business analysts, product managers and developers who already know the basic flow from the [user guide](_old/00-user-guide.md) and need to look something up.
+This page describes every Sentinel command: what it does, how to type it, every option it takes, what it reads and writes, when it refuses and what to run next. It is for business analysts, product managers and developers who already know the basic flow from the [user guide](01-what-is-ignite-sentinel.md) and need to look something up.
 
 Use it as a lookup. Find your command in the [command index](#command-index), jump to its block, and read the fields you need. The first sections (conventions, exit codes, protocol and gate matrix) apply to every command, so read them once.
 
@@ -22,7 +22,7 @@ The same command can be typed in three places. They all run the same code and wr
 
 The leading `/` is optional in the terminal (`python -m sentinel ingest ...` also works). If `python` is missing or points to the Windows Store alias, use the launcher: `.\installers\sentinel.ps1 /command ...` on Windows or `sh installers/sentinel.sh /command ...` elsewhere. `python -m sentinel --help` lists the commands; `python -m sentinel /command --help` lists one command's options.
 
-How each chat surface maps a message to a command is explained in [Driving Sentinel from chat](_old/11-chat-commands.md).
+How each chat surface maps a message to a command is explained in [Driving Sentinel from chat](01-what-is-ignite-sentinel.md).
 
 **MCP parameter names.** An MCP tool takes the same options as the command, with `_` instead of `-` (`artifact_type`, `max_chars`). A few differ:
 
@@ -53,7 +53,7 @@ Nine commands take `--release`: `/specs`, `/backlog`, `/quality`, `/story-status
 - Each release keeps its own phase, stories and gates in `.series_work/rN/`. The project's own `state.json` is not touched.
 - Without a confirmed series (`/split --confirm`) the command exits with code 4. With a release that is not in the series, or a value that is not a release id, it exits with code 3.
 
-Release series are explained in [Workflows](_old/03-workflows.md).
+Release series are explained in [Workflows](00-user-guide.md).
 
 ### Paths on this page
 
@@ -347,7 +347,7 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 
 **Next step.** `/ingest PROJECT_ID --source <file>`. A brief v2 project also needs `/brief PROJECT_ID --profile ... --genesis ...` once, right after the first ingest; `/next` asks for it.
 
-**See also.** [User guide: first run](_old/00-user-guide.md) · [`brief`](#brief).
+**See also.** [User guide: first run](01-what-is-ignite-sentinel.md) · [`brief`](#brief).
 
 ## `dashboard`
 
@@ -385,7 +385,7 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **Next step.** `/status PROJECT_ID` on the project you want to work on.
 
-**See also.** [Dashboard](_old/14-dashboard.md) · [Themes](20-appendix-customization-team.md).
+**See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
 
 ---
 
@@ -431,7 +431,7 @@ python -m sentinel /ingest ACME_PORTAL --source input/request.docx
 
 **Next step.** On the first ingest of a brief v2 project, confirm its settings now with `/brief PROJECT_ID --profile ... --genesis ...` (`/next` asks for it with suggested values). Then read `01_discovery/gaps.md`, deepen it with `/annotate`, `/challenge` or `/scrutinize` if useful, and share it with the client.
 
-**See also.** [Workflows: new project](_old/03-workflows.md) · skill `sentinel-discovery`.
+**See also.** [Workflows: new project](00-user-guide.md) · skill `sentinel-discovery`.
 
 ## `sync`
 
@@ -490,7 +490,7 @@ python -m sentinel /ingest ACME_PORTAL --source input/request.docx
 
 **Next step.** Review the impact report. If a proposed gap response was written, confirm it and run `/resolve-gaps`. For each `GAP-CHG`, decide with `/gaps --id GAP-CHG-x --disposition accepted`, or `--disposition rejected --reason TEXT`. Then `/maturity`.
 
-**See also.** [Workflows: requirement changes](_old/03-workflows.md) · [`sources`](#sources) · skill `sentinel-sync`.
+**See also.** [Workflows: requirement changes](00-user-guide.md) · [`sources`](#sources) · skill `sentinel-sync`.
 
 ## `harvest`
 
@@ -528,7 +528,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 
 **Next step.** `/brief PROJECT_ID --genesis brownfield-...` to confirm the genesis, then `/maturity`.
 
-**See also.** [Workflows: existing system](_old/03-workflows.md) · skill `sentinel-brownfield-harvest`.
+**See also.** [Workflows: existing system](00-user-guide.md) · skill `sentinel-brownfield-harvest`.
 
 ## `gaps`
 
@@ -592,7 +592,7 @@ Both count in the per-channel disposition metrics (channel `agent`).
 
 **Next step.** Send the client the interview script (`/export --artifact gaps --format interview`), not `gaps.md`. When the answered copy comes back, pass it to `/resolve-gaps` as it is.
 
-**See also.** [Artifact reference](14-what-each-step-produces.md) · [Workflows: client answers arrive](_old/03-workflows.md).
+**See also.** [Artifact reference](14-what-each-step-produces.md) · [Workflows: client answers arrive](00-user-guide.md).
 
 ## `annotate`
 
@@ -632,7 +632,7 @@ python -m sentinel /annotate ACME_PORTAL --source analysis.json
 
 **Next step.** `/gaps PROJECT_ID --id GAP-X --disposition ...` to record your call on each agent gap (it does not close the gap), answer or close the ones that matter with `/resolve-gaps`, then `/maturity`.
 
-**See also.** [Workflows: deepen discovery](_old/03-workflows.md) · skill `sentinel-annotate`.
+**See also.** [Workflows: deepen discovery](00-user-guide.md) · skill `sentinel-annotate`.
 
 ## `challenge`
 
@@ -788,7 +788,7 @@ python -m sentinel /resolve-gaps ACME_PORTAL --source input/client-gap-response.
 | `--source` | a Markdown file | required | The answered gaps. Field labels in the project language are accepted. |
 | `--change` | `CHG-nnn` | none | Apply the answers to that change's gaps (the findings come back in the language of the change). When `GAP-SCOPE` closes with a valid `Borde:` block (one line per surface: zone, type and name separated by bars), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written. In a change, `Closure reason: by_baseline` (`Motivo de cierre`) closes a gap only when the answer is confirmed and `Evidence or reference` holds a backticked `00_raw/` path followed by a quote of 20 or more characters that appears literally in that file; a change note never counts. Otherwise the gap stays `ANSWERED` with a finding. In a change, an answer phrased as EARS ("the system shall", "el sistema debe") also carries `- Delta: ADDED | MODIFIED | REMOVED | UNCHANGED` (`GAP-SCOPE` is exempt; plain prose needs none): without a valid Delta it does not close and stays `ANSWERED` with a proposal (`delta_findings`). Closed EARS answers become `REQ-EARS-nnn` rows in `02_requirements/CHG-nnn/requirements.md`; answering a gap again updates the Delta of a row in place (`delta_updated`) and moves rows whose wording is gone to a `Superseded requirements` table (`superseded_rows`), whose ids are never reused. When the workspace already has stories in `04_backlog/`, a confirmed `MODIFIED` or `REMOVED` answer also carries `- Afecta: US-001, US-007` or `- Afecta: ninguna` (`Affects` / `none`): without it, or naming a story that does not exist, it does not close and stays `ANSWERED` with `affects_findings` and candidate stories. It is ignored on `ADDED` and `UNCHANGED`, and optional in a workspace with no stories. Every confirmed EARS answer of a change except `GAP-SCOPE` also carries `- Superficie: <border name>[; <name>]` (`Surface` in English files), naming the surfaces of the confirmed border it touches; a missing line or a name outside the border keeps the answer `ANSWERED` with `surface_findings` and candidate surfaces. The surfaces travel into the requirement rows, the units and the stories. A border line may add a fourth field, a short alias: `zone | type | name | alias` (up to 40 characters, no `;` or `|`, no accents, unique in the border). `Superficie` accepts the name or the alias and always stores the canonical name; an alias that repeats a name or another alias rejects the file. |
 
-A gap closes when the answer is substantive and the decision status is confirmed or not applicable. A substantive answer marked pending becomes `ANSWERED` (awaiting confirmation, still blocking when severe); a vague answer or one with no recognizable status becomes `PARTIALLY_CLOSED`. The answer may be one line or indented bullets under `- Answer:`. A confirmed answer without `Evidence or reference` still closes, and the stored report lists it under `## Findings` ("closed without a citation"); an answer under an id that is not in `gaps.md` is not applied and is reported in `unknown_gap_ids`. A confirmed answer that holds two or more EARS sentences ("When ..., the system shall ...") gives one `REQ-EARS-*` row per sentence; a sentence that is not EARS stays with the EARS sentence before it. A gap answered in two `### GAP-...` sections of one file gets both answers, merged, and a finding ("answered in 2 sections; the answers were merged into one."); when the sections give different decision statuses, the gap does not close and the finding says so. Closure reasons, example-data rules and EARS normalization are explained in [Workflows: client answers arrive](_old/03-workflows.md).
+A gap closes when the answer is substantive and the decision status is confirmed or not applicable. A substantive answer marked pending becomes `ANSWERED` (awaiting confirmation, still blocking when severe); a vague answer or one with no recognizable status becomes `PARTIALLY_CLOSED`. The answer may be one line or indented bullets under `- Answer:`. A confirmed answer without `Evidence or reference` still closes, and the stored report lists it under `## Findings` ("closed without a citation"); an answer under an id that is not in `gaps.md` is not applied and is reported in `unknown_gap_ids`. A confirmed answer that holds two or more EARS sentences ("When ..., the system shall ...") gives one `REQ-EARS-*` row per sentence; a sentence that is not EARS stays with the EARS sentence before it. A gap answered in two `### GAP-...` sections of one file gets both answers, merged, and a finding ("answered in 2 sections; the answers were merged into one."); when the sections give different decision statuses, the gap does not close and the finding says so. Closure reasons, example-data rules and EARS normalization are explained in [Workflows: client answers arrive](00-user-guide.md).
 
 **Option and who drafted.** When the question offers lettered options `(A) ... (B) ...`, the answer names the one chosen in its own field: `- Opción: B` (`Option: B` in English files; the field wins over anything in the answer text). A confirmed answer that names two or more options in its text and has no `Opción` field does not close: it stays `ANSWERED` with a finding asking for the field. An `Opción` that is not one of the question's letters is refused with the same finding; on a question with no options the field is ignored, with a finding. `- Redactado por: <who wrote the text>` (`Drafted by`) records who drafted the answer when it is not who decides: the person in `Owner / source` decides, and an agent or inference token in that field is not a decision. When `Redactado por:` is present and the confirmed answer closes with no named person in `Owner / source`, it is recorded as `BA (sin nombre)` (`BA (unnamed)`) and the report lists a finding; without `Redactado por:` nothing changes. A field that sits under the decision status (a `Borde:` block that landed there, say) is named in the finding instead of being lost. An `Opción` that names several letters (`A y B`) is refused like several markers in the text. A file that declares itself not validated names the line and the word that made it so, and its confirmed answers stay `ANSWERED`.
 
@@ -976,7 +976,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 **Next step.** Send the request; bring the answer in with `/sync --source`.
 
-**See also.** [Workflows: domain context](_old/03-workflows.md) · skill `sentinel-domain-request`.
+**See also.** [Workflows: domain context](00-user-guide.md) · skill `sentinel-domain-request`.
 
 ## `retrieve`
 
@@ -1102,7 +1102,7 @@ python -m sentinel /maturity ACME_PORTAL
 
 **Next step.** `BLOCKED`: answer the blocking gaps (`/resolve-gaps`, `/assume`). If `GAP-BRIEF-PROFILE` is open, confirm the settings with `/brief PROJECT_ID --profile ... --genesis ...` (`/maturity` opens that gap itself on a brief v2 project with unconfirmed settings). `READY_FOR_SPECS`: `/specs`.
 
-**See also.** [User guide: maturity](_old/00-user-guide.md) · skill `sentinel-maturity`.
+**See also.** [User guide: maturity](01-what-is-ignite-sentinel.md) · skill `sentinel-maturity`.
 
 ## `brief`
 
@@ -1133,7 +1133,7 @@ python -m sentinel /maturity ACME_PORTAL
 | `--brief-version` | `1`, `2` | the project's | Switch the project's brief compiler. |
 | `--change` | `CHG-NNN` | none | Compile the brief of that change (`02_requirements/CHG-nnn/project-brief.md` and `change_brief_report.json`) instead of the project's. Nine sections, every line cited; open questions show as `⏳ PENDIENTE (GAP-X)` when blocking and `⏳ PENDIENTE DOMINIO (GAP-X)` when deferred. It takes no other flag (exit 3 with `--profile`, `--genesis`, `--validation-direction` or `--brief-version`), writes nothing of the project's, and produces no specs or backlog. An unknown or closed change → exit 4 naming the open ones. A workspace that only has changes refuses `/brief` without it (exit 4) and names the change to use. |
 
-A flag you leave out keeps the previous confirmation. Run it with `--profile` and `--genesis` once, right after the first `/ingest`; `/next` and `/status` ask for it until then, with values proposed from the raw input. Until profile and genesis are confirmed on a v2 project, `/maturity` (and so `/specs` and `/backlog`) opens the critical gap `GAP-BRIEF-PROFILE` and reports `BLOCKED` without compiling a brief. A `/brief` without flags opens the same gap, returns a `proposal` (never applied) and writes a provisional brief in the older v1 layout until you confirm. See [what happens if you skip it](_old/00-user-guide.md#if-you-skip-the-brief-settings).
+A flag you leave out keeps the previous confirmation. Run it with `--profile` and `--genesis` once, right after the first `/ingest`; `/next` and `/status` ask for it until then, with values proposed from the raw input. Until profile and genesis are confirmed on a v2 project, `/maturity` (and so `/specs` and `/backlog`) opens the critical gap `GAP-BRIEF-PROFILE` and reports `BLOCKED` without compiling a brief. A `/brief` without flags opens the same gap, returns a `proposal` (never applied) and writes a provisional brief in the older v1 layout until you confirm. See [what happens if you skip it](03-first-project.md#if-you-skip-the-brief-settings).
 
 Three checks can stop the brief phase from closing when no blocking gap is open. The command still exits 0, with `"blocked": true`, and `/next` gives *Fix what stopped the brief*: a confirmed answer the compiled brief does not carry (`self_correction`, always on); brief section readiness below `brief_gate.threshold` (default 0.5) with `brief_gate.strict: true` (stage `BRIEF_BELOW_THRESHOLD`); a requirement unit that is not implementable with `implementability_gate.strict: true`. Without `strict`, the last two only warn.
 
@@ -1150,7 +1150,7 @@ Three checks can stop the brief phase from closing when no blocking gap is open.
 
 **Next step.** Send the client the interview script (`/export --artifact gaps --format interview`) and process answers with `/resolve-gaps`; then `/maturity` and `/specs`. On a large brief, `/split --assess`.
 
-**See also.** [User guide: brief v1 and v2](_old/00-user-guide.md) · [Artifact reference](14-what-each-step-produces.md) · skill `sentinel-project-brief`.
+**See also.** [User guide: brief v1 and v2](01-what-is-ignite-sentinel.md) · [Artifact reference](14-what-each-step-produces.md) · skill `sentinel-project-brief`.
 
 ## `split`
 
@@ -1225,7 +1225,7 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **Next step.** After `--confirm`: `/specs PROJECT_ID --release r1`, then `/backlog`, `/quality` and `/status` with the same `--release`. `/view PROJECT_ID --artifact release-guide` shows the series.
 
-**See also.** [Workflows: release split](_old/03-workflows.md) · skill `sentinel-release-split`.
+**See also.** [Workflows: release split](00-user-guide.md) · skill `sentinel-release-split`.
 
 ## `prototype`
 
@@ -1270,7 +1270,7 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **Next step.** `/view PROJECT_ID --artifact prototype` (or `prototype-trace`, `prototype-manual`; with `--change CHG-nnn` for a change).
 
-**See also.** [Workflows: prototype available](_old/03-workflows.md) · skills `sentinel-prototype-trace`, `sentinel-prototype-manual`.
+**See also.** [Workflows: prototype available](00-user-guide.md) · skills `sentinel-prototype-trace`, `sentinel-prototype-manual`.
 
 ## `self-review`
 
@@ -1649,7 +1649,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Next step.** Share the file. Bring answers back with `/resolve-gaps` or `/sync`.
 
-**See also.** [Workflows: handoff and export](_old/03-workflows.md).
+**See also.** [Workflows: handoff and export](00-user-guide.md).
 
 ---
 
@@ -1695,7 +1695,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Next step.** Review `04_backlog/BACKLOG.md`; `/quality`; move stories with `/story-status`. On a brief v2, `/validate` warns about build items of §9.1 that no story covers.
 
-**See also.** [Workflows: backlog refinement](_old/03-workflows.md) · skill `sentinel-backlog`.
+**See also.** [Workflows: backlog refinement](00-user-guide.md) · skill `sentinel-backlog`.
 
 ## `backlog-status`
 
@@ -2074,7 +2074,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 
 **Next step.** Run the command in `next_action`. On a brief v2 project whose settings are not confirmed, it is *Confirm the brief settings*, with a suggested `/brief PROJECT_ID --profile ... --genesis ...` whose values come from the raw input (check them first).
 
-**See also.** [`next`](#next) · [Dashboard](_old/14-dashboard.md).
+**See also.** [`next`](#next) · [Dashboard](06-deliver-and-follow.md).
 
 ## `next`
 
@@ -2172,14 +2172,137 @@ Every next step also carries `skill`: the skill that holds the format and the ru
 
 **Next step.** Bring review feedback back with `/resolve-gaps` or `/sync`.
 
-**See also.** [Artifact views](_old/15-artifact-views.md) · [Themes](20-appendix-customization-team.md) · skill `sentinel-views`.
+**See also.** [Artifact views](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md) · skill `sentinel-views`.
 
 ---
 
 ## Where to go next
 
-- [Workflows](_old/03-workflows.md): which commands to run, in which order, for each situation.
+- [Workflows](00-user-guide.md): which commands to run, in which order, for each situation.
 - [Artifact reference](14-what-each-step-produces.md): what every generated file is and who reads it.
-- [Driving Sentinel from chat](_old/11-chat-commands.md): how each surface turns a message into a command.
+- [Driving Sentinel from chat](01-what-is-ignite-sentinel.md): how each surface turns a message into a command.
 - [Skills catalog](18-appendix-integrations.md): the skills that write the JSON inputs for `--source`.
 - [Traceability and memory](17-traceability-and-memory.md): the graph, retrieval and context packs.
+
+<!-- inc9b-split -->
+
+## Intent map
+
+Use this when you know what you want but not the command. Commands are in chat form; add the project id and, in Codex or with the plugin, the `sentinel ` prefix. Agents: this table is the canonical intent-to-command map.
+
+### Start and discover
+
+| You say | Run | Notes |
+|---|---|---|
+| "Is Sentinel working on this machine?" | `/doctor` | Full check in a clone, runtime check elsewhere (plugin, wheel, `.pyz`). `WARN` on LanceDB is healthy. With the Claude Code plugin, type `sentinel /doctor`: a bare `/doctor` is Claude Code's own diagnostic. In a Claude Code clone, if `/doctor` runs Claude Code's diagnostic, send `/sentinel /doctor`. |
+| "I have these documents, where do I start?" | `sentinel-intake-triage` skill (entry check), then the first step it names | The skill classifies what you hold (request, baseline, earlier plan, design, domains, people's answers) and proposes a starting point from the [flow matrix](15-flow-step-matrix.md); nothing runs until you confirm. |
+| "I got a pile of requests, how many projects is this?" | `sentinel-intake-triage` skill, then `/init` | Groups requests by theme before any project exists. |
+| "I have a new client requirement in this file" | `/init` → `/ingest --source FILE` → `/brief --profile ... --genesis ...` → `/next` | `gaps.md` is ready after `/ingest`. Confirm the brief settings right after the first `/ingest`; `/next` asks for it and suggests values. In a Claude Code clone, if `/init` starts Claude Code's own setup, send `/sentinel /init`. |
+| "Keep the older v1 brief on this new project" | `/init --brief-version 1` | New projects get the brief v2. Switch an existing project with `/brief --brief-version N`; `/init` on an existing workspace does not change it. |
+| "The client sent a new version of the main requirement" | `/ingest --source FILE --replace` | Replaces the primary requirement on purpose: gaps are rebuilt, answered ones open again, and the result lists the saved answer files to re-apply with `/resolve-gaps`. Without `--replace` a second `/ingest` is refused; to add a file instead, use `/sync --source FILE`. |
+| "Set up the brief for a new screen-based system" | `/brief` → `/brief --profile UI --genesis greenfield` | Required once on a new project, right after the first `/ingest`. If skipped, see [what happens](03-first-project.md#if-you-skip-the-brief-settings). |
+| "I want better memory search" / "turn on semantic memory" | `/setup --semantic-memory` | Your agent runs it at your request, never on its own; it is the one download Sentinel makes, one pinned model with every file's sha256 checked. Offline: `--offline-from FOLDER`; check: `--status`. Needs the `memory-semantic` extra first (it names the pip command). See [`/setup`](16-command-reference.md#setup). |
+| "What is still missing?" | `/status` or `/gaps` | `/status` gives the verdict and counts; `/status --full` adds the detailed dump (maturity metrics, readiness, assumptions, story gates). |
+| "Which questions should I ask first?" | `/gaps --top 5` | Writes `gap_round.md`, a planning aid for you. |
+| "Give me an interview script for the client" | `/export --artifact gaps --format interview` | Plain questions for the client, grouped by owner (by topic until stakeholders are registered). It holds every gap that is not closed, not only the round of `/gaps --top`; trim it if you want to ask fewer. Send this, not `gaps.md`. |
+| "This person owns billing questions" | `/stakeholders --add --name NAME --domain DOMAIN` | List with plain `/stakeholders`. |
+| "Read the existing codebase" | `sentinel-brownfield-harvest` skill → `/harvest --source harvest.md` | Tags `[HECHO repo:file]` / `[FACT ...]`, `[INFERIDO]` / `[INFERRED]`, and others. |
+| "We have an HTML prototype" | `/sync --source FILE` (or `/ingest` if it is the first material) → `/prototype --inventory` → `/prototype --trace --source trace.json` | Traces are written with `sentinel-prototype-trace`. |
+| "My prototype is built with JavaScript" / "the prototype is in Figma" (a change) | Ask the BA for a readable render or transcript, then `/sources --load RENDER --role diseno_nuevo --change CHG-nnn --derived-from F-NN` → `/cross --change CHG-nnn --kind diseno --claims FILE` → `/prototype --inventory --change CHG-nnn` | The render is a derived source of the prototype `F-NN`: quotes verify against it and `crosses.md` shows its origin. The manual and the technical backing of that prototype are `/prototype --manual\|--trace --change CHG-nnn`. |
+| "The baseline is only documentation" / "nobody read the code" (a change) | `/sources --load DOC --role linea_de_base --change CHG-nnn --reliability documental` → `/harvest --source HARVEST.md --change CHG-nnn` | What the documents do not mention reads "not found in a partial baseline: confirm" and is asked once, as a new-surface candidate: `/cross --change CHG-nnn --accept-new` or `--decline-new`. |
+| "Write a user manual from the prototype" | `/prototype --manual --source manual.json` | Written with `sentinel-prototype-manual`. |
+
+### Deepen discovery
+
+| You say | Run | Notes |
+|---|---|---|
+| "Find the gaps the checklist missed" | `/annotate --source analysis.json` | `origin: agent`; each gap quotes the source. |
+| "Run a pre-mortem / stress-test it" | `/challenge --source findings.json` | `origin: challenge`. |
+| "Check it lens by lens against domain context" | `/scrutinize --source scrutiny.json` | `--lens LENS` accepts the findings of one lens only. `--mode implementability-probe` or `--mode anchors` for the other passes. |
+| "We will proceed on this assumption" | `/assume --source assumptions.json` | Owner, risk, uncertainty, cited basis. |
+| "That agent gap is irrelevant" | `/gaps --id GAP-X --disposition irrelevant --reason TEXT` | Also `accepted`, and `rejected` (which needs `--reason` too). Only for gaps an agent pass raised; it records your call for the false-alarm metrics and does not close the gap. To take a blocking gap out of the way, close it with `/resolve-gaps` (for example `Decision status: not applicable`). |
+| "Is the brief enough to start building?" | `/self-review --sufficiency --source sufficiency.json` | Needs only the brief. |
+| "Do the brief's sections contradict each other?" | `/self-review --crosses --source crosses.json` | |
+
+### Answers, context and change
+
+| You say | Run | Notes |
+|---|---|---|
+| "I received client answers" | `/resolve-gaps --source FILE` → `/maturity` → `/status` | Closes only confirmed answers; the v2 brief recompiles. |
+| "Ask Technology for their input" | `/context-request --domain technology` | Also `design`, `quality`, `frontend`, `backend`. |
+| "Technology answered CTX-001" | `/sync --source FILE` (the file's text names `CTX-001`) → `/context-request --id CTX-001 --status closed --reason TEXT` | `/sync` marks the request `answered` only when the id is in the file; the `--note` is not read for it. Otherwise run `/context-request --id CTX-001 --status answered` first: an `active` request cannot be closed. |
+| "Here are meeting notes / an email with changes" | `/sync --source FILE --note TEXT` → `/health` | Traced change, not silent scope creep. |
+| "Metabolize this raw mail thread" | `/sync --digest --source FILE` | Proposes cited impacts without applying them. |
+| "This note reverses what we confirmed" | `/sync --source NOTE --analysis FILE` → `/gaps --id GAP-CHG-x --disposition accepted\|rejected` | The agent writes the cited analysis (skill `sentinel-sync`); prose alone never reopens anything. `rejected` needs `--reason TEXT`. |
+| "Pick up whatever changed in the input folders" | `/sync` | Autonomous scan. |
+| "I have a mature brief for a new project" (numbered rules, criteria, stories or decisions written with an id; before specs; brief v2) | `/cross --kind diseno\|contradicciones --claims FILE` → `/extract` → `--proposals FILE` → `--confirm SECTION\|all` → `/brief` | The same cross-reads and element-by-element extraction as a change, on the request of the project (no `--change`). Nothing is rewritten: each element is quoted and you confirm. Flagged items are confirmed one by one with `--confirm-item ID`; the brief transcribes what you confirmed. A request without ids does not see any of this; `/next` names each step. |
+| "This is a change or new feature on something that already exists" | `/ingest --source NOTE --change` → `/resolve-gaps --source ANSWERS --change CHG-nnn` → `/gaps --change CHG-nnn` | Opens a change (`CHG-nnn`) with a short scope round and never touches the project's artifacts. Answer `GAP-SCOPE` with a `Borde:` block (one line per surface: `zona \| tipo \| nombre`) to open the review round. `/brief --change CHG-nnn` compiles the change's brief (then `/view` or `/export` with the same `--change`); specs and backlog come later. Walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists). |
+| "This document is the request / the system as it is today / the prototype of the new design" | `/sources --load FILE --role pedido\|linea_de_base\|plan_previo\|diseno_nuevo --change CHG-nnn` | `--id F-NN --role ROLE` corrects a role. `--change CHG-nnn --no-baseline --reason TEXT` when nothing is built yet. Only a `linea_de_base` source can close a question by the baseline. |
+| "Cross the request with the prototype" / "with itself" / "with the existing system" | `/cross --change CHG-nnn --kind diseno\|contradicciones --claims FILE`; the existing system is `/harvest --change CHG-nnn` | Every claim quotes the request and the design word for word. Divergences and contradictions open blocking questions. Nothing found: one `[SIN HALLAZGOS]` claim. Not applicable: `--skip --reason TEXT`. `/next --change` asks for all three. |
+| "The harvest lists something that does not exist yet" | `/cross --change CHG-nnn --accept-new NEW-ID --type TYPE --name NAME` or `--decline-new NEW-ID --reason TEXT` | Decides each candidate new surface. A design-only question (`GAP-SED-…`) is accepted the same way. |
+| "A new version of the request arrived for the change" | `/sync --change CHG-nnn --source FILE --role pedido --supersedes F-NN` → `/cross --change CHG-nnn --kind diseno --claims FILE --delta` | Say which row it replaces: that is your confirmation. Without `--supersedes` the file stays a candidate and `/next --change` names `/sources --id F-OLD --superseded-by F-NEW`. Sentinel carries the claims whose quote is still literal, with their questions and answers, writes `01_discovery/CHG-nnn/sync_report.md` and asks only for what it touched. Without `--source`, `/sync --change CHG-nnn` scans the shared role folders for files not yet registered (it skips those of another change): confirm with the BA which change they belong to. |
+| "Challenge the change" / "scrutinize the change" / "find what the change misses" | `/challenge --change CHG-nnn --source FILE`; `/scrutinize --change CHG-nnn --source FILE`; `/annotate --change CHG-nnn --source FILE` | The quotable text is the change's own (request, answers, brief, baseline and design readings). Questions open in `01_discovery/CHG-nnn/gaps.md`; the reports are `challenge_report.md`, `scrutiny_report.md` and `agent_annotation_log.md` in `01_discovery/CHG-nnn/`. The probe and anchors modes do not go with `--change`. |
+| "Do the lenses of this change agree?" | `/self-review --crosses --change CHG-nnn` → `--source FILE` or `--skip --reason TEXT` | After the cross-reads and the new surfaces, before the extraction. Sentinel writes the lens view and the deterministic checks; the agent reports conflicts and missing counterparts with verbatim quotes. `{"crosses": []}` records a reading that found nothing. |
+| "Didn't I already answer this?" | `/gaps --change CHG-nnn --id GAP-X --accept-prior` | A question an earlier decision of the change already answers is born `PRE_DECIDED` and does not block. This confirms it with that decision as it stands now; answering it in `/resolve-gaps` changes it. A memory suggestion or a request already made to Design is not confirmed this way: answer it. |
+| "Go through everything the request says" | `/extract --change CHG-nnn` → `--proposals FILE` → `--confirm SECTION\|all` | Inventory, cited proposals, confirmation. What is flagged is confirmed one by one with `--confirm-item ID`. Coverage shows in `/status --change` and `/next --change`. |
+| "Record this as an assumption to validate with Design" | `/assume --change CHG-nnn --source FILE` → later `--id ASM-ID --validate\|--invalidate --reason TEXT` | The question closes as `assumed`, counted apart; the verdict warns without blocking. Say who validates and give your words as the reason. Not a decision: the decisions view lists it as "to validate". |
+| "Apply the decisions to the brief text" | `/extract --change CHG-nnn --consolidate FILE` → `--confirm-replacement ID` | The assistant writes the new text of each element a closed decision changed, with words of the request and of your answer only; you confirm each replacement. An extension (`Tipo: extension`) is confirmed on its own. |
+| "Keep the request text for this element" | `/extract --change CHG-nnn --keep-text ID --gap GAP --reason TEXT` | The element keeps what the request says although a decision touches it; the reason is yours. Refused if the option already keeps the text or takes the element out of the change. |
+| "Give me the final consolidated brief" | `/export --artifact brief --change CHG-nnn --final` | Decisions applied with their GAP reference, requirements as the request's literal text, discards only in 6.2, annex `A.decisions`. Refused while an element is pending to consolidate (`/next --change` says `consolidate`). |
+| "Generate the change PRD" | `/specs --change CHG-nnn` | Also writes `03_specs/CHG-nnn/prd.md` from the current final brief; pending (`prd_skipped`) when the final is missing. |
+| "Give me the change specs an AI can build from" | `/specs --change CHG-nnn` | `03_specs/CHG-nnn/specs.md` by functionality: eight blocks per functionality with only registered data and its line citation (`sin dato registrado` when there is none), the traceability table and the preserved behavior. |
+| "Slice the change into stories" | `/backlog --change CHG-nnn` | Stories by functionality and Delta (a group over 5 units is split by SPIDR), an enabler per new surface, `source_units` in each story and the plan `04_backlog/CHG-nnn/SLICE-PLAN.md`. Needs the specs first. |
+| "Confirm the extraction on my behalf" | `/extract --change CHG-nnn --confirm all --delegated --note TEXT` | Only when you said so, with your words in `--note`. What is flagged is still confirmed one by one; the delegated ones are listed to review. In an answer file: `Confirmado por: delegación del BA`. |
+| "We keep it as one change" | `/sources --change CHG-nnn --keep-single --reason TEXT` | Your decision on the escalation warning; it stops repeating. |
+| "The new contract replaces the old one" | `/sources` → `/sources --id F-NN --superseded-by F-MM` | Ask the BA which governs; never assume the newest. |
+| "Which source wins for payment rules?" | `/sources --precedence SCOPE --between F-NN,F-MM` | `SCOPE` is one of `business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`; another value is refused (exit 3). |
+| "This source was withdrawn" | `/sources --id F-NN --retire --reason TEXT --replacement F-MM` | `--replacement` is optional. Its files leave the local memory; `/sources --id F-NN --current` brings it back. |
+| "This source stops governing at the end of the year" | `/sources --id F-NN --expire YYYY-MM-DD` | Add `--topic TOPIC` to expire it for one topic only. |
+| "We carried this source into the brief" | `/sources --id F-NN --cell brief/business --mark updated` | `--mark reviewed --reason TEXT` when nothing had to change, `pending` to reopen the cell. `--authority`, `--from` and `--close` set the other row fields. |
+| "Write the closing report of the sources" | `/sources --report` | `07_changes/closing_report.md`. |
+| "Is it ready to move forward?" | `/maturity` → `/status` | `READY_FOR_SPECS` or `BLOCKED`. |
+| "What do I do next?" | `/next` | One step, one command. On a new project it first asks for the requirement (`/ingest`), then for the one-time brief settings. |
+| "Why did the command refuse?" | `/next`, then [A gate refused](13-when-something-went-wrong.md#a-command-refused) | Read the exit code. |
+
+### Releases, specs and backlog
+
+| You say | Run | Notes |
+|---|---|---|
+| "Is this too big for one release?" | `/split --assess` | Brief v2 only; nothing is split. |
+| "This change is too big for one release" | `/split --assess --change CHG-nnn`, then `/split --propose --source proposal.json --change CHG-nnn` and `/split --confirm --ba NAME --tech TEAM --change CHG-nnn` | The escalation notice offers it. Then "build the specs of r1" and "slice r1 into stories" run `/specs` and `/backlog --change CHG-nnn --release r1`; "close r1" runs `/split --close r1 --change CHG-nnn --evidence PATH --ba NAME --tech TEAM`, and `--move` adjusts the cut. See it with `/view --artifact release-guide --change CHG-nnn`. |
+| "Propose how to split it" | `sentinel-release-split` skill → `/split --propose --source proposal.json` | Stored as a proposal. |
+| "Confirm the release series" | `/split --confirm --ba NAME --tech TEAM` | Names come from the people, not the agent. |
+| "Move this unit to the next release" | `/split --move --unit C-NN --from r1 --to r2 --reason TEXT --ba NAME --tech TEAM` | |
+| "Release 1 is done" | `/split --close r1 --evidence FILE --ba NAME --tech TEAM` | Every story of r1 must be Done. |
+| "Generate the PRD and specs" | `/specs` → `/validate` | Add `--release rN` inside a series. |
+| "Polish the PRD wording with citations" | `/compose --source composition.json` | After `/specs`. |
+| "Review the PRD skeptically" | `/self-review --source review.json` | |
+| "Prepare the backlog" | `/backlog` → `/backlog-status` → `/quality` → `/trace` → `/health` → `/validate` | `--story-format job` for job stories; `--with-task-seeds` only on request. |
+| "Show me the backlog board" | `/backlog-status` | `04_backlog/BACKLOG.md`. `--override FILE` records cited decisions to proceed despite the board's warnings. |
+| "Move US-001 to Ready / Done" | `/story-status --story US-001 --set Ready --owner NAME` | Done takes `--evidence FILE`. |
+| "Reslice these stories" | `/refine-backlog --source refinement.json` | Proposals for BA review. Refused while health is `DIRTY`, for example while implementation feedback is still open. |
+| "Refine this change's stories" | `/refine-backlog --source refinement.json --change CHG-nnn` | The proposals cite the change's own text and name stories and units of that change; they open in `04_backlog/CHG-nnn/refinements/`. The change's quality audit goes stale: ask for `/quality --change CHG-nnn` again. |
+| "Compose the PRD of this change" | `/compose --source composition.json --change CHG-nnn` | After `/specs --change CHG-nnn`; the blocks are kept in `03_specs/CHG-nnn/compositions/` and `/specs --change` writes them back when it regenerates the PRD. |
+| "Implementation found a missing dependency" | `/implementation-feedback --source feedback.json` | May open `GAP-FEEDBACK-*`, kept in `01_discovery/implementation_feedback_gaps.md`, not in `gaps.md`. While a finding that blocks DoD is open, health is `DIRTY` and `/backlog`, `/quality` and `/refine-backlog` refuse. Close it with a new feedback file that gives the same finding `id` with `"status": "resolved"`, then run `/health`. |
+| "Score the stories and write test cases" | `/quality` | Needs stories. Refused while health is `DIRTY`. `--override FILE` records cited decisions to proceed despite the audit's warnings. |
+| "Check the quality of this change's stories" | `/quality --change CHG-nnn` | Audits only the change's stories into `05_quality/CHG-nnn/`; the verdict stays in the change. A workspace that only holds changes refuses `/quality` and `/maturity` without it and names the `--change` form. |
+
+### Review, share and maintain
+
+| You say | Run | Notes |
+|---|---|---|
+| "Show me what is missing per item and from whom" | `/view --artifact readiness` | Read-only HTML. |
+| "Show me the diagrams of the change" | `/view --artifact diagrams --change CHG-nnn` | The to-be diagrams with the as-is; a component's status only when the deliverable says it. Also `prototype`, `prototype-manual`, `prototype-trace` with `--change`. |
+| "Show me the brief / PRD / backlog as a page" | `/view --artifact brief` | 11 artifacts: `gaps`, `brief`, `prd`, `specs`, `backlog`, `readiness`, `release-guide`, `prototype`, `prototype-trace`, `prototype-manual`, `diagrams`. `--open` opens it in the browser, `--theme NAME` restyles it, `--release rN` shows one release. |
+| "Show me the portfolio dashboard" | `/dashboard` | `--theme NAME` to restyle, `--open` to open it in the browser, `--root PATH` to scan another folder (terminal only). |
+| "Export the brief for the client" | `/export --artifact brief --format md` | Stamped draft while marks remain; `--final` refuses then. |
+| "Export the PRD for our MDX renderer" | `/export --artifact prd --format mdx` | |
+| "Export the request for Technology" | `/export --artifact context-request --domain technology` | `--domain` is required for a context request. |
+| "Give me an FAQ of what was decided" | `/export --artifact gaps --format faq` | |
+| "Give me something to review the border with the client" | `/export --artifact borde --change CHG-nnn` (also `--artifact decisiones`, `/view --artifact borde\|decisiones --change CHG-nnn`, `--format faq --change CHG-nnn`) | The border explained surface by surface, and the decisions by domain with who decided and the assumptions apart. Always with `--change`. |
+| "Is it ready to hand off?" | `/trace` → `/health` → `/validate` → `/status` | Hand off on `CLEAN`, `VALID`, `READY`. |
+| "We accept this validation finding on purpose" | `/validate --override decisions.json` | Records cited decisions; the verdict stays. `/backlog-status` and `/quality` take `--override` the same way. |
+| "What changed since the backlog was generated?" | `/health` | Names the changed domains. |
+| "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result (all options in the [command reference](16-command-reference.md#retrieve)). |
+| "Refresh memory after context changed" | `/reindex` | `--full` for a total rebuild. |
+| "Give developers sample data" | `sentinel-handoff-datasets` skill | Synthetic, git-ignored, never evidence. |

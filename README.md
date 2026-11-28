@@ -6,9 +6,9 @@ It is for **business analysts and product managers** working on real client proj
 
 **What you get:** a list of open questions you can send to the client, a brief that cites every answer, a clear "what is still missing and from whom", a readiness verdict you can defend, and stories with acceptance criteria and test cases, each traced back to its source.
 
-**Your client's data.** Sentinel runs on your machine and makes no network calls: every file it writes stays in your project folder. Your AI assistant, though, reads the client's documents and Sentinel's files in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with it. When that is not allowed, run Sentinel from a plain terminal, and nothing leaves your machine. Details in [Privacy](user_guide/_old/00-user-guide.md#privacy).
+**Your client's data.** Sentinel runs on your machine and makes no network calls: every file it writes stays in your project folder. Your AI assistant, though, reads the client's documents and Sentinel's files in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with it. When that is not allowed, run Sentinel from a plain terminal, and nothing leaves your machine. Details in [Privacy](user_guide/19-appendix-security-admin.md#privacy).
 
-Version 0.16.1 · [What changed](CHANGELOG.md) · New words are explained in the [glossary](user_guide/_old/00-user-guide.md#glossary).
+Version 0.16.1 · [What changed](CHANGELOG.md) · New words are explained in the [glossary](user_guide/01-what-is-ignite-sentinel.md#glossary).
 
 ## Get started in 10 minutes
 
@@ -55,13 +55,13 @@ Then run these five commands, one at a time:
 1. `/doctor` checks your setup. You see the verdict `PASS`.
 2. `/init` creates the project folder `workspaces/ACME_PORTAL/`. You see its path. The project starts with health `DIRTY`, which is normal: nothing is known yet.
 3. `/ingest` reads the request and writes the list of open questions to `workspaces/ACME_PORTAL/01_discovery/gaps.md`. Open it: each question says why it matters and has an answer form.
-4. `/brief` tells Sentinel, once, what kind of system this is: a user interface (`UI`) on a new build (`greenfield`). You see the path of the project brief, with a pending mark wherever an answer is missing. ([What these values mean](user_guide/_old/00-user-guide.md#the-brief).)
+4. `/brief` tells Sentinel, once, what kind of system this is: a user interface (`UI`) on a new build (`greenfield`). You see the path of the project brief, with a pending mark wherever an answer is missing. ([What these values mean](user_guide/04-from-request-to-brief.md#the-brief).)
 5. `/next` tells you what to do now: *Waiting for client answers.* Send the client the interview script, which you create with `/export ACME_PORTAL --artifact gaps --format interview`.
 
 > [!NOTE]
 > In a Claude Code clone, `/init` and `/doctor` can start Claude Code's own built-in commands instead of Sentinel's. If that happens, send `/sentinel /init ACME_PORTAL` or `/sentinel /doctor`. With the plugin, always type `sentinel /doctor`.
 
-When the client's answers come back, `/resolve-gaps ACME_PORTAL --source input/acme-answers.md` reads them. The [first run end to end](user_guide/_old/00-user-guide.md#first-run-end-to-end) walks the whole project from here to test cases, with what you see at each step.
+When the client's answers come back, `/resolve-gaps ACME_PORTAL --source input/acme-answers.md` reads them. The [first run end to end](user_guide/03-first-project.md#first-run-end-to-end) walks the whole project from here to test cases, with what you see at each step.
 
 ## How it works
 
@@ -74,7 +74,7 @@ When the client's answers come back, `/resolve-gaps ACME_PORTAL --source input/a
 4. **Sentinel reads the answers.** Only a confirmed answer closes a question. Each one fills its place in the project brief; whatever is still unknown stays visible as a pending mark, never a guess.
 5. **Sentinel checks maturity.** When no blocking question is left, the requirement is ready for specs. If not, you plan another round of questions.
 6. **Sentinel writes the PRD, the backlog and the test cases**, each linked back to the answers and sources it came from.
-7. **Changes keep coming.** A meeting note or an email that updates what you are maturing goes through `/sync`, which records it as a change and shows what it affects, instead of silent scope creep. A change or new feature with its own identity on something that already exists uses `--change` instead: it opens its own change with a short scope round and leaves the project's artifacts alone. You load the documents with the role each plays (the request, the system as it is today, the new design), ask Sentinel to cross the request with the existing system, with the prototype and with itself, and to extract it element by element, so that nothing the request says is left out ([Scenario 11](user_guide/_old/12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)). A project too big for one delivery can be split into releases.
+7. **Changes keep coming.** A meeting note or an email that updates what you are maturing goes through `/sync`, which records it as a change and shows what it affects, instead of silent scope creep. A change or new feature with its own identity on something that already exists uses `--change` instead: it opens its own change with a short scope round and leaves the project's artifacts alone. You load the documents with the role each plays (the request, the system as it is today, the new design), ask Sentinel to cross the request with the existing system, with the prototype and with itself, and to extract it element by element, so that nothing the request says is left out ([Scenario 11](user_guide/12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)). A project too big for one delivery can be split into releases.
 
 At every point, `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
 
@@ -89,7 +89,7 @@ At every point, `/next` tells you the one thing to do, and a command that cannot
 | Know what to do next | `/next ACME_PORTAL` |
 | Get the questions to send to the client | `/export ACME_PORTAL --artifact gaps --format interview` |
 | Process the client's answers | `/resolve-gaps ACME_PORTAL --source input/acme-answers.md` |
-| A change or new feature on something that already exists | `/ingest ACME_PORTAL --source input/change-note.md --change` (walkthrough: [Scenario 11](user_guide/_old/12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)) |
+| A change or new feature on something that already exists | `/ingest ACME_PORTAL --source input/change-note.md --change` (walkthrough: [Scenario 11](user_guide/12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
 | Cross a change request with the existing system, the new prototype and itself | Say "cross the request with the prototype"; `/cross ACME_PORTAL --change CHG-001` (the existing system is crossed by `/harvest --change`) |
 | Extract a change request element by element | `/extract ACME_PORTAL --change CHG-001` |
 | Bring in a meeting note, an email or a new document version | `/sync ACME_PORTAL --source input/meeting-notes.md` |
@@ -99,25 +99,25 @@ At every point, `/next` tells you the one thing to do, and a command that cannot
 | Review a document in your browser | `/view ACME_PORTAL --artifact brief` |
 | See all projects of this client | `/dashboard` |
 
-Every command, with its options and what it refuses, is in the [command reference](user_guide/16-command-reference.md). What to do in each situation (the client answered, a change arrived, a command refused) is in [Workflows](user_guide/_old/03-workflows.md), and complete examples are in [Scenarios](user_guide/_old/12-scenarios.md).
+Every command, with its options and what it refuses, is in the [command reference](user_guide/16-command-reference.md). What to do in each situation (the client answered, a change arrived, a command refused) is in [Workflows](user_guide/00-user-guide.md), and complete examples are in [Scenarios](user_guide/11-scenarios-project.md).
 
 ## Good to know
 
-- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](user_guide/_old/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project).
-- **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/_old/00-user-guide.md#what-you-may-edit).
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](user_guide/20-appendix-customization-team.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/14-what-each-step-produces.md#what-you-may-edit).
 - **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](user_guide/18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
-- **Something went wrong?** A wrong file, a wrong answer, a refusal you do not understand: see [When something went wrong](user_guide/13-when-something-went-wrong.md) and [a gate refused](user_guide/_old/03-workflows.md#a-gate-refused).
+- **Something went wrong?** A wrong file, a wrong answer, a refusal you do not understand: see [When something went wrong](user_guide/13-when-something-went-wrong.md) and [a gate refused](user_guide/13-when-something-went-wrong.md#a-command-refused).
 
 ## Learn more
 
 | Page | For |
 |---|---|
-| [00 Start here](user_guide/_old/00-user-guide.md) | Concepts, first run end to end, glossary |
-| [03 Workflows](user_guide/_old/03-workflows.md) | What to do in each situation |
-| [12 Scenarios](user_guide/_old/12-scenarios.md) | Worked examples |
-| [11 Chat and MCP](user_guide/_old/11-chat-commands.md) | Driving Sentinel from chat; plain words to commands |
-| [14 Dashboard](user_guide/_old/14-dashboard.md) · [15 Artifact views](user_guide/_old/15-artifact-views.md) · [17 Themes](user_guide/20-appendix-customization-team.md) | HTML pages to review with the client and the team |
+| [00 Start here](user_guide/01-what-is-ignite-sentinel.md) | Concepts, first run end to end, glossary |
+| [03 Workflows](user_guide/00-user-guide.md) | What to do in each situation |
+| [12 Scenarios](user_guide/11-scenarios-project.md) | Worked examples |
+| [11 Chat and MCP](user_guide/01-what-is-ignite-sentinel.md) | Driving Sentinel from chat; plain words to commands |
+| [14 Dashboard](user_guide/06-deliver-and-follow.md) · [15 Artifact views](user_guide/06-deliver-and-follow.md) · [17 Themes](user_guide/20-appendix-customization-team.md) | HTML pages to review with the client and the team |
 | [21 When something went wrong](user_guide/13-when-something-went-wrong.md) | Wrong file or answer, hand edits, lost or damaged files, refusals |
 | [22 Flow and step matrix](user_guide/15-flow-step-matrix.md) | Which skill, command and artifacts each step uses, per starting point |
 | [06 Install](user_guide/02-install.md) | Choose your path |

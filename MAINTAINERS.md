@@ -1,6 +1,6 @@
 # Maintaining & Evolving Ignite Sentinel
 
-This document is for **contributors who evolve the framework itself**. If you just want to **use** Ignite to mature requirements in your own project, you don't need anything here — the [README](README.md) and the [User Guide](user_guide/_old/00-user-guide.md) are enough, and **none of these conventions constrain your own repository or data**.
+This document is for **contributors who evolve the framework itself**. If you just want to **use** Ignite to mature requirements in your own project, you don't need anything here — the [README](README.md) and the [User Guide](user_guide/01-what-is-ignite-sentinel.md) are enough, and **none of these conventions constrain your own repository or data**.
 
 The rules below exist because, in this repository, the framework and its trial projects share one public home. They are repository conventions and maintainer hygiene — not product behavior.
 

@@ -165,8 +165,14 @@ class FlowMatrixTest(unittest.TestCase):
         for rel in (ROOT / "README.md", PAGES["index"], PAGES["workflows"]):
             with self.subTest(file=rel.name):
                 self.assertIn("15-flow-step-matrix.md", rel.read_text(encoding="utf-8"))
-        scenarios = PAGES["scenarios"].read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r"^## Scenario ", scenarios, re.M)), 11)
+        titles = []
+        for key in ("scenarios", "scenarios_change", "when_wrong"):
+            text = PAGES[key].read_text(encoding="utf-8")
+            titles += re.findall(r"^## (Scenario .*)$", text, re.M)
+        self.assertEqual(len(titles), 11)
+        for number in range(1, 12):
+            with self.subTest(scenario=number):
+                self.assertTrue(any(t.startswith(f"Scenario {number}:") for t in titles), number)
 
 
 if __name__ == "__main__":

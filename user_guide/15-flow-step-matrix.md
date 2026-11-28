@@ -100,7 +100,7 @@ Once the backlog of a change is written, `/next P --change CHG-001` hands the ch
 
 ## Next
 
-- [Workflows by situation](_old/03-workflows.md)
-- [Scenarios: worked examples](_old/12-scenarios.md)
-- [Driving Sentinel from chat](_old/11-chat-commands.md)
+- [Workflows by situation](00-user-guide.md)
+- [Scenarios: worked examples](11-scenarios-project.md)
+- [Driving Sentinel from chat](01-what-is-ignite-sentinel.md)
 - [Skills catalog](18-appendix-integrations.md)

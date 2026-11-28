@@ -2,7 +2,7 @@
 
 This page lists every file and folder Sentinel creates inside a project workspace: what it is for, who reads it, whether you may edit it, and which command writes it. Read it when you open a workspace and wonder "what is this file, and can I touch it?". Business analysts and product managers need the lifecycle map and the edit rules; developers will also want the [developer appendix](#developer-appendix) at the end.
 
-Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](_old/00-user-guide.md). Commands are described in the [command reference](16-command-reference.md).
+Terms such as gap, brief, spec unit, governed artifact or release series are defined in the [glossary](01-what-is-ignite-sentinel.md). Commands are described in the [command reference](16-command-reference.md).
 
 ## Lifecycle map
 
@@ -30,7 +30,7 @@ Every artifact falls into one of three groups.
 >
 > A hand edit of a watched file is never absorbed silently. The warning stays until the file is reverted or regenerated, and before a command may overwrite the edit Sentinel copies the file to `.sentinel/hand_edits/<timestamp>-<command>/`. The command prints a `sentinel warning:` line when it changed the file, and `/health` keeps reporting the copy until you carry the change through the owning command or `/sync` and delete the copy.
 
-How answers get in without hand-editing: client answers go through `/resolve-gaps`, changes and new meeting notes go through `/sync`, the first request goes through `/ingest` and every later evidence file through `/sync --source` (the registry through `/sources`). See the [workflows](_old/03-workflows.md).
+How answers get in without hand-editing: client answers go through `/resolve-gaps`, changes and new meeting notes go through `/sync`, the first request goes through `/ingest` and every later evidence file through `/sync --source` (the registry through `/sources`). See the [workflows](00-user-guide.md).
 
 ## Workspace root
 
@@ -235,7 +235,7 @@ A place that has no evidence shows a pending mark with the `GAP-*` that tracks i
 
 ### Release series: `series/` and `<rN>/`
 
-Created when you split a large brief into releases with `/split`. See the [release split workflow](_old/03-workflows.md).
+Created when you split a large brief into releases with `/split`. See the [release split workflow](00-user-guide.md).
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
@@ -252,7 +252,7 @@ Commands that accept `--release rN` write their outputs into `<rN>/` sub-folders
 
 ### Prototype: `prototype/`
 
-Created when a prototype is among your sources. See the [prototype workflow](_old/03-workflows.md).
+Created when a prototype is among your sources. See the [prototype workflow](00-user-guide.md).
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
@@ -352,7 +352,7 @@ Most of this folder is regenerable. Packs are retrieval snapshots for agents and
 | `requests/*_context_request.md` | Requests for technology, design, quality, frontend and backend context, with cited candidate options. | Never edit | `/context-request` |
 | `requests/ctx_lifecycle.json` | State of each request (`active`, `answered`, `closed`, `obsolete`). | Never edit | `/context-request --id --status` |
 | `exports/` | Shareable copies made by `/export`, stamped as draft until `--final`. Formats: `md`, `mdx`, `interview`, `faq`. | Disposable | `/export` |
-| `views/*.html` | The HTML views of `/view`. See [Artifact views](_old/15-artifact-views.md). | Disposable | `/view` |
+| `views/*.html` | The HTML views of `/view`. See [Artifact views](06-deliver-and-follow.md). | Disposable | `/view` |
 | `<rN>/` (including `<rN>/views/`) | Packs and views of one release. | Disposable | Commands with `--release rN` |
 | `synthetic/` | Synthetic datasets for testing. Git-ignored. | Disposable | The handoff-datasets skill |
 
@@ -367,14 +367,14 @@ The local retrieval index: `lance/` (table `ba_memory`), `memory.json` (the JSON
 
 | Path | Purpose | Edit rule | Written by |
 |---|---|---|---|
-| `dashboard.html` (the folder you run `/dashboard` from) | The portfolio dashboard across all workspaces. Git-ignored in a clone. | Disposable | `/dashboard`; see [Dashboard](_old/14-dashboard.md) |
+| `dashboard.html` (the folder you run `/dashboard` from) | The portfolio dashboard across all workspaces. Git-ignored in a clone. | Disposable | `/dashboard`; see [Dashboard](06-deliver-and-follow.md) |
 | `input/` | Optional drop folder for evidence and answered gap documents. | Edit freely | You |
 
 ## Next
 
 - [Traceability and memory](17-traceability-and-memory.md): how the graph, the index and the packs fit together.
-- [Artifact views](_old/15-artifact-views.md) and [Dashboard](_old/14-dashboard.md): read artifacts in the browser.
-- [Workflows](_old/03-workflows.md): what to do in each situation.
+- [Artifact views](06-deliver-and-follow.md) and [Dashboard](06-deliver-and-follow.md): read artifacts in the browser.
+- [Workflows](00-user-guide.md): what to do in each situation.
 
 ---
 
@@ -430,3 +430,77 @@ Regeneration and delta reports use a closed set of markers: `ADDED`, `MODIFIED`,
 ### Memory internals
 
 Chunk fields, embedders, ranking and the retrieval eval harness are described in the developer section of [Traceability and memory](17-traceability-and-memory.md#developer-notes-memory-internals).
+
+<!-- inc9b-split -->
+
+## Concepts
+
+### Governed artifacts
+
+Some files may only change through a Sentinel command, because other files are built from them. They are called **governed artifacts**:
+
+| File | Written by |
+|---|---|
+| The gaps list (`01_discovery/gaps.md`) | `/ingest`, `/gaps`, `/resolve-gaps` and others |
+| The requirements (`02_requirements/requirements.md`) | `/ingest`, `/resolve-gaps` |
+| The brief (`02_requirements/project-brief.md`) | `/brief`, `/resolve-gaps`, `/maturity` |
+| The PRD and specs (`03_specs/`, top level) | `/specs` |
+| The backlog (`04_backlog/`, top level) | `/backlog`, `/story-status` |
+
+In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it (Codex and Kilo Code carry their own guards). If someone edits one another way, `/health` reports it.
+
+> [!IMPORTANT]
+> Never hand-edit a governed artifact. If something in it is wrong, fix the cause (the evidence or the answer) and run the command that owns the file again.
+
+### What you may edit
+
+| You may | You may not |
+|---|---|
+| The project settings in `sentinel.config.yaml` (domains, gate thresholds, language, privacy scan) | Any governed artifact (see the table above) |
+| Your own files in `input/` before you load them | `state.json`, the `.sentinel/` folder, the traceability files |
+| Bring in the first request with `/ingest`, and every later file (context, prototypes, notes) with `/sync --source` | Drop files into `00_raw/` by hand and leave them: until `/sync` picks them up, they skip secret masking, the source list and the contradiction checks |
+
+## Workspace shape
+
+Where the files of one project live, with what each folder holds:
+
+```text
+workspaces/ACME_PORTAL/
+  00_raw/              the evidence: the request and every file you load (secrets masked)
+  01_discovery/        the gaps, seeds, decisions, multi-lens review, maturity report
+  02_requirements/     the requirements and the project brief (and releases, prototypes)
+  03_specs/            the PRD, the spec index and the spec units
+  04_backlog/          epics, stories, the board BACKLOG.md and the build order SLICE-PLAN.md
+  05_quality/          test cases and the story quality audit
+  06_traceability/     the links between items, the health report, the command history
+  07_changes/          changes, client answers and their reports, implementation feedback
+  08_context_packs/    focused bundles for AI assistants, exports, readable HTML views
+  memory.lancedb/      the search index (rebuilt from the files when needed)
+  .sentinel/           working files: the lock, recomputed state, the command log
+  state.json  sentinel.config.yaml  .gitignore
+```
+
+Every file is described in the [artifact reference](14-what-each-step-produces.md).
+
+### A project split into releases
+
+When one brief is too big for one delivery, `/split` divides it into releases inside the same workspace. Nothing moves to another folder: each release gets a sub-folder next to the project-wide files.
+
+```text
+workspaces/portal/
+  02_requirements/
+    project-brief.md       the whole project's brief
+    series/                proposal, confirmed partition, index, release guide, scope changes
+    r1/project-brief.md    release 1's brief
+    r2/project-brief.md    release 2's brief
+  03_specs/r1/  03_specs/r2/            /specs portal --release r1
+  04_backlog/r1/  04_backlog/r2/        /backlog portal --release r1
+  05_quality/r1/  06_traceability/r1/  08_context_packs/r1/
+```
+
+1. `/split portal --assess` says whether a split is worth it; `--propose` stores a proposal; `--confirm` (with the names of the BA and the technical lead) compiles one brief per release.
+2. Downstream commands take `--release rN`: `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status` and `/next`. Their output goes to that release's sub-folder.
+3. Without `--release`, a command works on the whole project.
+4. `/split portal --close r1` closes a release once all its stories are Done, and unblocks the releases that wait for it.
+
+The full flow is in [Workflows](09-big-changes-in-releases.md#the-scope-is-too-big-for-one-release).
