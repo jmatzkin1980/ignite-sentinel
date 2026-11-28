@@ -6,13 +6,13 @@ Read this page first if you have never used Ignite Sentinel. It says what the to
 
 ## Ask it like this
 
-**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing."
+**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing."
 
 **What it does:** it creates the project folder, reads the request, and lists every missing or unclear point as a question for a person. Then it tells you the next step. These are the three commands behind that sentence, from a real run on a made-up request from Purchasing (supplier registration with approval by amount):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta.md
+/ingest ALTA_PROV --source input/request_alta_en.md
 /next ALTA_PROV
 ```
 
@@ -97,7 +97,7 @@ Say which kind of system it is ("It is a screen-based system on a new build"), r
 
 | What goes in | What comes out |
 |---|---|
-| Your file `input/request_alta.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/request_alta.md`. |
+| Your file `input/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/request_alta_en.md`. |
 | | The open questions: `workspaces/ALTA_PROV/01_discovery/gaps.md`. |
 | | The requirement and its parts: `workspaces/ALTA_PROV/02_requirements/requirements.md`. |
 | | The project brief (after `/brief`): `workspaces/ALTA_PROV/02_requirements/project-brief.md`, with a pending mark wherever an answer is missing. |
@@ -144,8 +144,8 @@ Two doors lead into a project, and a third path covers a change on something alr
 
 | Your situation | Tell the assistant | Go to |
 |---|---|---|
-| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
-| **Door 2: a project already started.** The team already has a request, minutes, a brief or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | The steps below, then [New source midway](10-new-source-midway.md) |
+| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
+| **Door 2: a project already started.** The team already has a request, minutes, a brief or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | [If the project was already started](03-first-project.md#if-the-project-was-already-started) (the full walk with real results), the commands below, then [New source midway](10-new-source-midway.md) |
 | **A change on something already built.** The system is in production and one piece of it changes. | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](07-open-a-change.md) |
 | **You are not sure.** | "I have these documents, where do I start?" | The assistant runs its entry check: it classifies each document, picks the path and gives you the first commands. The table of starting points is in [Flow and step matrix](15-flow-step-matrix.md). |
 
@@ -153,8 +153,8 @@ Two doors lead into a project, and a third path covers a change on something alr
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta.md
-/sync ALTA_PROV --source input/backlog_external_alta.md
+/ingest ALTA_PROV --source input/request_alta_en.md
+/sync ALTA_PROV --source input/backlog_external_alta_en.md
 ```
 
 What to know before you do it:
@@ -166,6 +166,7 @@ What to know before you do it:
   ```
 
   The result (abridged) also names the file's source and what it touches: `"source_id": "F-02"` and `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. Plain prose never closes a question by itself.
+- **A note that says something changed is flagged for your review.** If a loaded note says that something already agreed has changed (for example "must now be approved by ..."), Sentinel cannot tell what it replaces. It marks the note as a *semantic change* and the project health stays `DIRTY` until you review it: `/next` names the step (`/trace ALTA_PROV --reviewed CHG-nnn`, with the id it prints) and `/quality` refuses until you do it. You can also write the change as an answer (`### GAP-...`) instead. The walk is on [Your first project](03-first-project.md#the-review-that-door-2-adds)
 - **The old documents do not close questions.** The questions of the project stay open until someone answers them, with the source cited. The interview script still holds them; an answer can be one line and a citation.
 - **A mature brief is not rewritten.** If the request is a long brief whose rules, criteria, stories or decisions already carry numbered ids, the assistant offers to go through it element by element after the first answers; see [New source midway](10-new-source-midway.md).
 - **The existing system.** If its code is on your machine, ask the assistant to read it (`/harvest`); see [Open a change](07-open-a-change.md).
@@ -180,7 +181,7 @@ What to know before you do it:
 
 ## How to talk to the assistant
 
-Write in plain language, as you would to a colleague, one step at a time. The guide gives each situation the same parts: *When this happens*, *What to do*, *How you know it worked* and *If something goes wrong*. In *What to do*, each step has three lines: what you tell the assistant, what you will see, and what it means. Under each step, a collapsed block called "In a terminal" holds the exact commands for people who work in a terminal; you can skip it. Words such as *gap* (an open question), *brief* or *health* are defined in the [glossary](#glossary). The example project is called ALTA_PROV; use your own project name. This page also explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code, from a terminal, or through MCP, and which command answers which everyday request: business analysts and product managers can work almost entirely from the [intent map](#intent-map) below.
+Write in plain language, as you would to a colleague, one step at a time. The guide gives each situation the same parts: *When this happens*, *What to do*, *How you know it worked* and *If something goes wrong*. In *What to do*, each step has three lines: what you tell the assistant, what you will see, and what it means. Under each step, the exact command is shown for people who type it themselves; you can skip it and just ask. Words such as *gap* (an open question), *brief* or *health* are defined in the [glossary](#glossary). The example project is called ALTA_PROV; use your own project name. This page also explains how to run Sentinel from the chat of Claude Code, Codex or Kilo Code or from a terminal (MCP is on the [integrations page](18-appendix-integrations.md#mcp)), and which command answers which everyday request: business analysts and product managers can work almost entirely from the [intent map](#intent-map) below.
 
 ## Concepts
 
@@ -286,7 +287,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Genesis** | Where the project starts: `greenfield` (new), `brownfield-integration` (uses an existing system), `brownfield-extension` (extends one) or `brownfield-replacement` (replaces one). |
 | **Governed artifact** | A file only a Sentinel command may change; see [Governed artifacts](14-what-each-step-produces.md#governed-artifacts). |
 | **Harvest** | A tagged summary of an existing codebase, loaded with `/harvest` as evidence of what is already built. |
-| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. |
+| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` is the authority; the `health` line of `/status` can lag behind it. |
 | **Interview script** | The client-facing list of every open question with an answer form under each, written by `/export --artifact gaps --format interview`. |
 | **INVEST / SPIDR** | Story checks used by `/quality`: INVEST asks whether a story is Independent, Negotiable, Valuable, Estimable, Small and Testable, and SPIDR names ways to split a story that is too big (Spike, Paths, Interfaces, Data, Rules). |
 | **LanceDB** | An optional local database that improves search in the workspace (the `memory` extra); without it Sentinel uses a built-in local index. |
@@ -310,7 +311,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Story (`US-`)** | A user story with acceptance criteria, written by `/backlog` and moved with `/story-status` through `Draft`, `Ready`, `In Progress`, `In Review`, `Done`, `Blocked` or `Stale`. |
 | **Test case (`TC-`)** | A test written by `/quality` for a story's acceptance criteria. |
 | **Trace** | A link between two items (for example from a story to the answer it came from); `/trace` rewrites the table of links. |
-| **Umbrella gap** | A brief gap such as `GAP-BRIEF-S3` that covers the places of one brief section no other gap fills, answered one line per place (`3.1: ... 3.3: ...`). |
+| **Umbrella gap** | A brief gap such as `GAP-BRIEF-S3` that covers the places of one brief section no other gap fills, answered on one line that holds one piece per place, each starting with the place number (`3.1: ... 3.3: ...`); see [what the answers look like](06-deliver-and-follow.md#what-the-answers-look-like). |
 | **Validation direction** | Whether the brief describes what will be built (`to-build`, the default) or documents something that already exists (`built`), set with `/brief --validation-direction`. |
 | **Verdict** | The `/status` answer to "can the team build from this?": `READY`, `READY_WITH_WARNINGS` or `NOT_READY`, with its reasons. |
 | **View** | A read-only HTML page of one document (gaps, brief, PRD, backlog, ...), written by `/view` for review with a client or a team. |
@@ -329,6 +330,8 @@ When something is waiting on you, the agent closes with one question and a few o
 
 ## Surface matrix
 
+**Tell the assistant:** "How do I type a Sentinel command in this tool?"
+
 | Surface | How you type a command | What makes it work | If the command is swallowed | Guide |
 |---|---|---|---|---|
 | Claude Code, clone | `/init ALTA_PROV` | `.claude/commands/` (one file per command, plus `/sentinel`), `.claude/skills/`, `CLAUDE.md`, a hook | `/sentinel /init ALTA_PROV`, `/sentinel /doctor` | [Claude Code](18-appendix-integrations.md) |
@@ -336,7 +339,7 @@ When something is waiting on you, the agent closes with one question and a few o
 | Codex (Desktop, VS Code, CLI), clone | `sentinel /init ALTA_PROV` | `AGENTS.md`, `.agents/skills/` with the `sentinel-command-router` skill | Always use the `sentinel ` prefix | [Codex](18-appendix-integrations.md) |
 | Kilo Code, clone | `/init ALTA_PROV` | `.kilo/commands/` (one file per command, plus `/sentinel`), 7 agents, `.agents/skills/`, `kilo.jsonc` | `/sentinel /init ALTA_PROV` | [Kilo Code](18-appendix-integrations.md) |
 | Terminal | `python -m sentinel /init ALTA_PROV` | The Python package | `.\installers\sentinel.ps1 /init ALTA_PROV` or `sh installers/sentinel.sh /init ALTA_PROV` when `python` is missing | [Install](02-install.md#path-e-terminal-only-no-agent) |
-| MCP client | Call the tool `sentinel_init` with `project_id` | `python -m sentinel.mcp` (clone, needs `.[mcp]`) or the `ignite-sentinel-mcp` plugin | Not applicable | [MCP](18-appendix-integrations.md#mcp) below |
+| MCP client | Call the tool `sentinel_init` with `project_id` | `python -m sentinel.mcp` (clone, needs `.[mcp]`) or the `ignite-sentinel-mcp` plugin | Not applicable | [MCP](18-appendix-integrations.md#mcp) |
 
 All surfaces run the same 40 commands. The MCP server offers 40 tools: every command except `/setup`, plus the tool for gap elicitation. The full list with flags is in the [command reference](16-command-reference.md).
 

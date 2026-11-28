@@ -258,7 +258,7 @@ Every item Sentinel writes has an id and a link to what it came from: a source (
 
 | Goes in | Comes out |
 |---|---|
-| the workspace files | `06_traceability/traceability_graph.json` (the graph), `traceability_matrix.md` (a table of source-to-target links), `traceability_graph.md` (the graph as a Mermaid diagram), `health_report.md` and `.json` (stale artifacts, hand edits, missing evidence), `command_protocol_log.md` (the last 25 commands in plain text; the full log is `.sentinel/command_log.jsonl`) |
+| the workspace files | `06_traceability/traceability_graph.json` (the graph), `traceability_matrix.md` (a table of source-to-target links), `traceability_graph.md` (the graph as a Mermaid diagram), `command_protocol_log.md` (the last 25 commands in plain text; the full log is `.sentinel/command_log.jsonl`) |
 
 A real line of the matrix:
 

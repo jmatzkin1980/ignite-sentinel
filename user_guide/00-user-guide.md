@@ -9,7 +9,7 @@ Tell the assistant where you are and what you want to end up with, and use this 
 | I am at | Read first |
 |---|---|
 | **An initial requirement.** I have a request (a note, an email, minutes) and nothing else. | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
-| **A project already started.** The team has a request, minutes or a backlog and Sentinel has never seen them. | [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start), then [A project that started outside Sentinel](12-scenarios-change.md#a-project-that-started-outside-sentinel) |
+| **A project already started.** The team has a request, minutes or a backlog and Sentinel has never seen them. | [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start), then [If the project was already started](03-first-project.md#if-the-project-was-already-started) |
 
 **Where you want to arrive**
 

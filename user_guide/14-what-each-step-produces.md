@@ -23,7 +23,7 @@ Paths start at `workspaces/ALTA_PROV/`. The file in bold is the one to open firs
 
 ### A change to something already built
 
-A change keeps its files in sub-folders named `CHG-001` (the id Sentinel gives it) inside the same numbered folders. The steps run in the order `/next ALTA_PROV --change CHG-001` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
+A change keeps its files in sub-folders named `CHG-nnn` inside the same numbered folders. Sentinel assigns the id: the tables below show `CHG-001`, which is what a workspace that only holds changes gives its first one. In a workspace that already ran the project flow (`/ingest`, `/brief`, `/resolve-gaps`...) the project's own source events took `CHG-001` (and more), so the first change is the next free number, for example `CHG-002`. Read the id from the `/ingest --change` result or from `/next`, and use it wherever the commands below say `CHG-001`. The steps run in the order `/next ALTA_PROV --change CHG-nnn` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
 
 | Tell the assistant | Command | What goes in | What comes out |
 |---|---|---|---|
@@ -45,11 +45,11 @@ A change keeps its files in sub-folders named `CHG-001` (the id Sentinel gives i
 
 ### Looking at things without changing them
 
-`/status`, `/next`, `/validate` and `/dashboard` do not rewrite any artifact. In a real run on a workspace with a change, each one only added to `.sentinel/command_log.jsonl` and `06_traceability/command_protocol_log.md` and updated `state.json` (its `last_command`; the previous copy stays in `.sentinel/state.json.bak`). `/view` writes only the HTML view it was asked for, in `08_context_packs/views/`.
+`/status`, `/next` and `/validate` do not rewrite any artifact. In a real run on a workspace with a change, each one only added to `.sentinel/command_log.jsonl` and `06_traceability/command_protocol_log.md` and updated `state.json` (its `last_command`; the previous copy stays in `.sentinel/state.json.bak`). `/view` writes only the HTML view it was asked for, in `08_context_packs/views/`. `/dashboard` is not logged and touches nothing in any workspace: it writes only its own `dashboard.html`.
 
 ## Files of a change (`CHG-nnn`)
 
-A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders. The tables below list what a full change wrote in a real run (change `CHG-001`), folder by folder. The last-but-one column tells you what to do with each file: **Read** it, **Answer** through it (never type into the file; answer in a response file and run the command), or **Ignore** it (internal records Sentinel reads, not you). The paths are relative to `workspaces/ALTA_PROV/`.
+A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders. The tables below list what a full change wrote in a real run (a workspace that only holds changes, so the change was `CHG-001`), folder by folder. The last-but-one column tells you what to do with each file: **Read** it, **Answer** through it (never type into the file; answer in a response file and run the command), or **Ignore** it (internal records Sentinel reads, not you). The paths are relative to `workspaces/ALTA_PROV/`.
 
 > [!NOTE]
 > No editor guard covers these sub-folders (see the note on governed artifacts above). `01_discovery/CHG-nnn/gaps.md` and `02_requirements/CHG-nnn/project-brief.md` are generated all the same: answer through `/resolve-gaps --change CHG-nnn` and fix the brief through its evidence, not by hand.
@@ -62,12 +62,13 @@ A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders.
 | `gap_elicitation.json` | Side record behind the answer sections of `gaps.md`. | Ignore | Every command that rewrites `gaps.md` |
 | `crosses/crosses.md` | The report of the cross-reads of the request. | **Read** | `/cross`, `/harvest --change` |
 | `crosses/*.json`, `crosses/submitted/` | One JSON per kind of cross-read; your claims files as submitted. | Ignore | `/cross` |
-| `coherence/view.md`, `coherence/coherence.md` | The request by lens, and what the lens review found. | **Read** | `/self-review --crosses --change` |
+| `coherence/view.md`, `coherence/coherence.md` | The request by lens, and what the lens review found. | **Read** | `/self-review --crosses --change` (`view.md` and `checks.json` are also written by `/cross --accept-new`) |
 | `coherence/checks.json`, `coherence.json`, `fingerprint.json`, `submitted/` | The checks, the recorded review and the stamp that tells when it is out of date. | Ignore | `/self-review --crosses --change` |
 | `consolidation_control.md` and `.json` | The sheet of request elements that still need a consolidated text. | **Read** the `.md`; ignore the `.json` | `/brief --change` |
 | `split_assessment.md` and `.json` | Whether the change is too big for one release. Only after you ask. | **Read** | `/split --assess --change` |
 | `sync_report.md` | What a new source of the change touched, and the commands to run next. | **Read** | `/sync --change`, `/sources --superseded-by` |
-| `challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change. | **Read** | `/challenge`, `/scrutinize`, `/annotate` with `--change` |
+| `challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change. `/annotate --change` writes the two logs (the sweep log of the change appears only with `/annotate --change`). | **Read** | `/challenge`, `/scrutinize`, `/annotate` with `--change` |
+| `annotations/`, `challenges/`, `scrutiny/` | Your submitted files of `/annotate`, `/challenge` and `/scrutinize`, as received. | Ignore | `/annotate`, `/challenge`, `/scrutinize` with `--change` |
 
 **`02_requirements/CHG-nnn/`**
 
@@ -89,7 +90,9 @@ A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders.
 | `03_specs/CHG-nnn/specs.md` | The specification of the change by functionality. | **Read** | `/specs --change` |
 | `03_specs/CHG-nnn/prd.md` | The PRD of the change. | **Read** | `/specs --change` |
 | `03_specs/CHG-nnn/units/SPEC-U-nnn.md`, `change_specs_report.json` | One unit per requirement, and the report of the derivation. | Ignore | `/specs --change` |
+| `01_discovery/glossary.json` | The domain glossary (project level). | Ignore | `/specs --change` |
 | `04_backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. | **Read** | `/backlog --change` |
+| `04_backlog/BACKLOG.md` | The board at the top of `04_backlog/`: `/backlog --change` also refreshes it. | **Read** | `/backlog --change` |
 | `04_backlog/US-nnn.md` | One file per story; the story knows its change. | **Read**; change its status with `/story-status` | `/backlog --change` |
 | `04_backlog/CHG-nnn/SLICE-PLAN.md` | The build order of the change. | **Read** | `/backlog --change` |
 | `05_quality/CHG-nnn/backlog_readiness_audit.md`, `TC-nnn.md` | The quality audit of the stories and their test cases. | **Read** | `/quality --change` |
@@ -101,9 +104,10 @@ A change keeps its files in a `CHG-nnn/` sub-folder inside the numbered folders.
 | `08_context_packs/exports/CHG-nnn-project-brief.md` | The sealed final brief of the change (`CHG-nnn-project-brief-draft.md` is the working copy). | **Read**; this is the one you hand over | `/export --artifact brief --change --final` |
 | `08_context_packs/views/CHG-nnn-*.html` | The HTML views you asked for. | **Read** | `/view --change` |
 | `08_context_packs/CHG-nnn/backlog_generation.json`, `backlog_report.json`, `slice_plan.json` | The retrieval and the reports behind the stories. | Ignore | `/backlog --change` |
+| `08_context_packs/backlog_generation.json`, `implementation_readiness.json` | The project-level copies that `/backlog --change` also writes at the top of the folder. | Ignore | `/backlog --change` |
 | `06_traceability/id_registry.json` | The ids handed out so far. | Ignore | `/specs --change`, `/backlog --change` |
 
-The change flow has no export of its stories or its test cases, and no view of what changed in the specs, the PRD or the backlog: the files above are what exists.
+A project-level `01_discovery/agent_sweep_log.md` is written by `/self-review --crosses --change CHG-nnn --source FILE` (not a file of the change). The change flow has no export of its stories or its test cases, and no view of what changed in the specs, the PRD or the backlog: the files above are the main ones.
 
 ## Lifecycle map
 
@@ -121,7 +125,7 @@ Every artifact falls into one of three groups.
 | Group | Meaning | What to do instead of editing |
 |---|---|---|
 | **Never edit by hand** | A governed or generated artifact. Sentinel rebuilds it from evidence; a hand edit is flagged, and copied to `.sentinel/hand_edits/` before a command overwrites it. | Change the evidence and re-run the owning command. |
-| **Edit freely** | You own it: configuration, local themes, and the evidence files you drop into `00_raw/`. | Edit it, then run `/sync` so Sentinel notices new evidence. |
+| **Edit freely** | You own it: configuration, local themes, and your own files in `input/`. Evidence you drop into `00_raw/` is yours to add, but it only counts once Sentinel has picked it up. | Edit it. For evidence you dropped into `00_raw/`, run `/sync PROJECT_ID` (without `--source`) so Sentinel notices it. |
 | **Disposable and regenerable** | A view, a cache or an index. Safe to delete. | Re-run the command that builds it. |
 
 > [!IMPORTANT]
@@ -272,7 +276,7 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | `harvest.json` | What `/harvest` read from an existing system. | Never edit | `/harvest` |
 | `CHG-nnn/sync_report.md` | What a new source of the change touched: what was carried with its questions and answers, the claims and elements to read again, the commands (`/cross ... --delta`), in the language of the change; with `--note`, the BA's note in the header. Rewritten by each sync. | Never edit | `/sync --change`, `/sources --superseded-by` |
 | `CHG-nnn/challenge_report.md`, `scrutiny_report.md`, `agent_annotation_log.md`, `agent_sweep_log.md` | The adversarial reviews of the change: what each technique or lens found, in the language of the change, and the sweep log of the accepted findings. Their questions are in the change's `gaps.md`. The project's own reports do not change. | Never edit | `/challenge --change`, `/scrutinize --change`, `/annotate --change` |
-| `crosses/`, `crosses.md` | The cross-reads of the project request (only when it has elements with an id): one JSON per cross-read, the claims files as submitted and the report `crosses.md`. The questions they open are in `gaps.md` with their exact id. A project has no border, so it has no new-surface candidates. | BA, `/next` | Never edit | `/cross` |
+| `crosses/`, `crosses.md` | The cross-reads of the project request (only when it has elements with an id): one JSON per cross-read, the claims files as submitted and the report `crosses.md`. The questions they open are in `gaps.md` with their exact id. A project has no border, so it has no new-surface candidates. | Never edit | `/cross` |
 | `CHG-nnn/crosses/` | The cross-reads of a change request: one JSON per cross-read (against the existing system, against the new design, against itself), the claims files as submitted and the report `crosses.md`. A cross-read goes stale when a request or prototype is loaded after it; a new version leaves a `pending_delta` (the touched claims and elements) that `/cross --delta` completes. | Never edit | `/cross`, `/harvest --change` |
 | `split_assessment.md` and `.json` | Whether the brief should be split into releases. | Never edit | `/split --assess` |
 | `secret_alerts.md`, `pii_report.md` | Redacted secrets (type, line, hash) and, if enabled, personal data findings. | Never edit | `/ingest`, `/sync`; secret alerts also `/resolve-gaps`, `/harvest` and the payload commands (`/annotate`, `/challenge`, `/scrutinize` and `/self-review` in every mode, `/compose`, `/assume`, `/refine-backlog`, `/implementation-feedback`, `--override`) |

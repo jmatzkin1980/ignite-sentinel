@@ -187,7 +187,7 @@ built and validated without reinterpreting the PRD or inventing scope
 ```
 
 - The actor comes from the answers: "Purchasing analysts". When the answers do not confirm an actor, the story says "a user" instead of guessing one.
-- The story takes its language from the answers. Write them in the language of the project, or the sentence mixes two languages. Here "it" has no antecedent and the benefit is a fixed sentence, because the answers gave no benefit: both are known limits of the text, and you can improve them by answering the questions that feed the story. The title in the board is cut in the middle of a word ("... the system shall send i"), another known limit.
+- The story takes its language from the answers. Write them in the language of the project, or the sentence mixes two languages. Here "it" has no antecedent and the benefit is a fixed sentence, because the answers gave no benefit: both are known limits of the text, and you can improve them by answering the questions that feed the story. The title is cut in the middle of a word ("... the system shall send i") in the story file and in the epic file `EPIC-001.md`, another known limit. The board (`BACKLOG.md`) shows no title.
 - Below the sentence the file has the context references, the coverage by domain (a domain with no confirmed context says `[PENDING DOMAIN CONTEXT]`), the execution contract for an agent, the functional slice and the lifecycle (status and owner).
 - **Acceptance criteria**: five here, in a table with the classification of each (`AC-001-01` to `AC-001-05`: three fail-to-pass, one pass-to-pass, one evidence).
 - **Readiness and Done checklists**: what the story still misses before it is Ready or Done. For `US-001`: an implementation readiness score of 1.00 (it is 0.60 now, because technology and design context are pending) and an owner.
@@ -199,7 +199,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 **If something goes wrong.**
 
 - The assistant says health is dirty and names what to close first (for example the blocking questions): do that, in the order it gives.
-- `/backlog` before the specs refuses with the same message; run `/specs` first.
+- `/backlog` before the specs does not refuse: it writes the PRD and the specs first (`03_specs/prd.md`, `specs.md` and `units/`) and then the backlog (real run: exit 0, story `US-001`). Running `/specs` first is still the usual order, because you read the specs before the stories. It refuses only when health is dirty, with the message above.
 - Running `/backlog` again rewrites the epic and the stories. Refinements you accepted survive (see below); the status and the owner you set with `/story-status` are kept.
 
 **Next.** [Reshape the stories](#stories-need-reshaping-or-moving) or [check quality](#check-quality-and-write-the-test-cases).
@@ -489,7 +489,7 @@ Which questions to close to change that verdict is on [Deliver and follow](06-de
 
 **How you know it worked.** `/next` names the handoff step again, and `/health` is clean without warnings.
 
-**If something goes wrong.** More in [When something went wrong](13-when-something-went-wrong.md#you-edited-a-file-by-hand) and [A file was deleted or is corrupted](13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted).
+**If something goes wrong.** More in [When something went wrong](13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand) and [A file was deleted or is corrupted](13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted).
 
 ## Next
 

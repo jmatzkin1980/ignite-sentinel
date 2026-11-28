@@ -318,11 +318,11 @@ All of it calls the same CLI as every other surface: `python -m sentinel /comman
 
 1. Open the repository folder in VS Code and Kilo Code chat.
 2. `/doctor` should end with `PASS`.
-3. Create a project and ingest a source:
+3. Save your request as `input/client_requirement/request.md` (to try the example project, copy `tests/fixtures/inc9b/request_alta_en.md` from the repository to that path), then create a project and ingest it:
 
    ```text
    /init ALTA_PROV
-   /ingest ALTA_PROV --source input/client_requirement/request_alta_en.md
+   /ingest ALTA_PROV --source input/client_requirement/request.md
    /next ALTA_PROV
    ```
 4. A new project uses brief v2, so confirm its profile and genesis once before specs: `/brief ALTA_PROV --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. [Your first project](03-first-project.md) walks through this.
@@ -417,18 +417,18 @@ The skills are authored in `.codex/skills/`, but **Codex does not read that fold
 
 1. Open the repository folder in Codex.
 2. `sentinel /doctor` should end with `PASS`.
-3. Create a project, ingest a source, and ask for the next step:
+3. Save your request as `input/client_requirement/request.md` (to try the example project, copy `tests/fixtures/inc9b/request_alta_en.md` from the repository to that path), then create a project, ingest it and ask for the next step:
 
    ```text
    sentinel /init ALTA_PROV
-   sentinel /ingest ALTA_PROV --source input/client_requirement/request_alta_en.md
+   sentinel /ingest ALTA_PROV --source input/client_requirement/request.md
    sentinel /next ALTA_PROV
    ```
 4. A new project uses brief v2, so confirm its profile and genesis once before specs: `sentinel /brief ALTA_PROV --profile UI,API --genesis greenfield`. Until you do, `GAP-BRIEF-PROFILE` is open and `/specs` refuses. See [Your first project](03-first-project.md).
 
 The `sentinel` prefix is the reliable form. The shorter `/init ALTA_PROV` may also work, but Codex can take it for one of its own commands; when it does, resend with the prefix.
 
-You can also describe the situation: "I received new client input at input/client_requirement/request_alta_en.md. Create project ALTA_PROV, ingest it and explain the open gaps." Codex chooses the commands, runs them and summarizes the result and the next step.
+You can also describe the situation: "I received new client input at input/client_requirement/request.md. Create project ALTA_PROV, ingest it and explain the open gaps." Codex chooses the commands, runs them and summarizes the result and the next step.
 
 When `python` is not on the path, use the launcher in a terminal: `.\installers\sentinel.ps1 /doctor`. It also finds the Python runtime bundled with Codex Desktop.
 
@@ -504,11 +504,11 @@ The same Claude Code works in the terminal and in the VS Code extension. A chat-
 
 1. Open the repository folder in Claude Code.
 2. `/doctor` should end with `PASS`. Claude Code also has a built-in `/doctor`; if it answers instead of Sentinel, send `/sentinel /doctor`.
-3. Create a project, ingest a source, and ask for the next step:
+3. Save your request as `input/client_requirement/request.md` (to try the example project, copy `tests/fixtures/inc9b/request_alta_en.md` from the repository to that path), then create a project, ingest it and ask for the next step:
 
    ```text
    /init ALTA_PROV
-   /ingest ALTA_PROV --source input/client_requirement/request_alta_en.md
+   /ingest ALTA_PROV --source input/client_requirement/request.md
    /next ALTA_PROV
    ```
 
@@ -631,7 +631,7 @@ The plugin has no slash commands of its own: it ships skills and one hook. A ski
    sentinel /next ALTA_PROV
    ```
 
-3. Ingest your first source: `sentinel /ingest ALTA_PROV --source notes/request_alta_en.md`.
+3. Ingest your first source: `sentinel /ingest ALTA_PROV --source notes/request.md` (your own request file; to try the example, use `tests/fixtures/inc9b/request_alta_en.md` from the repository).
 
 **Check:** `claude plugin list` shows `ignite-sentinel` enabled and `workspaces/ALTA_PROV/` appears in your folder.
 
@@ -765,7 +765,7 @@ Codex keeps some slash commands for itself, so always prefix:
 
 ```text
 sentinel /init ALTA_PROV
-sentinel /ingest ALTA_PROV --source input/request_alta_en.md
+sentinel /ingest ALTA_PROV --source input/request.md
 sentinel /next ALTA_PROV
 ```
 
@@ -773,7 +773,7 @@ sentinel /next ALTA_PROV
 
 ### Kilo Code
 
-Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ALTA_PROV --source input/request_alta_en.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` (but asks before `/setup`) and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
+Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ALTA_PROV --source input/request.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` (but asks before `/setup`) and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
 
 ### Terminal
 

@@ -46,11 +46,11 @@ No git, a locked-down machine, no internet, or a terminal only? Every path, step
 
 | Your situation | Tell the assistant | Then read |
 |---|---|---|
-| **A new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing." | [Your first project](user_guide/03-first-project.md) |
+| **A new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | [Your first project](user_guide/03-first-project.md) |
 | **A project already started.** The team already has a request, minutes or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | [Where do I start?](user_guide/01-what-is-ignite-sentinel.md#where-do-i-start) |
 | **A change on something already built.** | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](user_guide/07-open-a-change.md) |
 
-The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV --source input/request_alta.md` and `/next ALTA_PROV`. Add the prefix for your tool (see [How to type the commands](user_guide/01-what-is-ignite-sentinel.md#ask-it-like-this)). At every point `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
+The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV --source input/request_alta_en.md` and `/next ALTA_PROV`. Add the prefix for your tool (see [How to type the commands](user_guide/01-what-is-ignite-sentinel.md#ask-it-like-this)). At every point `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
 
 ## Good to know
 

@@ -22,7 +22,7 @@ Tell the assistant what you want in your own words. Each request below is a sect
 
 Under each request the assistant runs a command. The commands are shown under every step, in case you type them yourself.
 
-The example is the made-up project **ALTA_PROV**: a supplier registration form for the Purchasing team, with an approvals queue. Every output on this page comes from a real run of these exact commands in an empty folder; long answers are abridged where marked, and paths start at `workspaces/` (the tool prints the full folder path). Sentinel writes each workspace in the language of its sources: this page uses English files, so the questions, the interview script and the brief come out in English. A Spanish request gives Spanish outputs, as on [Your first project](03-first-project.md).
+The example is the made-up project **ALTA_PROV**: a supplier registration form for the Purchasing team, with an approvals queue. Every output on this page comes from a real run of these exact commands. Each situation starts from its own state, named at its start (a new project, a project that has answers, and so on), so ids and counts can differ from one situation to the next: the record of the first answers is `CHG-001` in a project that loaded nothing before, `CHG-002` if minutes were loaded first, and the prototype is `F-08` or `F-09` depending on how many files came before it. Read ids from the output. Long answers are abridged where marked, and paths start at `workspaces/` (the tool prints the full folder path). Sentinel writes each workspace in the language of its sources: this page uses English files, so the questions, the interview script and the brief come out in English. A Spanish request gives Spanish outputs: the mature-brief section below is a Spanish run.
 
 <!-- Diagram source: user_guide/images/journey-project.mmd (re-render with tools/render_doc_diagrams.py) -->
 ![The project journey: the request arrives, the brief settings are confirmed once, then rounds of questions and answers repeat until /maturity says READY_FOR_SPECS, with /next naming the step at every point and side paths available at any time.](images/journey-project.svg)
@@ -70,7 +70,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
 **Maturity** answers "is discovery ready for specs?". `/maturity` says `READY_FOR_SPECS` when no blocking gap is left, or `BLOCKED` with the list of blocking gaps. It also gives a **maturity score** from 0 to 1 that shows progress; the score is not a gate.
 
-**Health** answers "is anything in the way?". It is `CLEAN` or `DIRTY`. `DIRTY` means something needs attention first: blocking questions are still open, a protected file was edited by hand, or a document is out of date after a change. A new project starts `DIRTY`, which is normal. While health is `DIRTY`, `/backlog`, `/quality` and `/refine-backlog` wait, and they say which commands to run, in order. `/health` lists every finding.
+**Health** answers "is anything in the way?". It is `CLEAN` or `DIRTY`. `DIRTY` means something needs attention first: blocking questions are still open, a protected file was edited by hand, or a document is out of date after a change. A new project starts `DIRTY`, which is normal. While health is `DIRTY`, `/backlog`, `/quality` and `/refine-backlog` wait, and they say which commands to run, in order. `/health` lists every finding and is the authority for health: the `health` line of `/status` is not always up to date (it can say `CLEAN` while documents are stale), so check `/health` before you rely on it.
 
 **Verdict** answers "can the team build from this?". `/status` says `READY`, `READY_WITH_WARNINGS` or `NOT_READY`, with the reasons. A project can be mature enough for specs and still be `NOT_READY` to build, for example while the brief has pending marks that block.
 
@@ -113,7 +113,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
    }
    ```
 
-   `/status ALTA_PROV` gives the count: in this run, `"project_language": "en"`, 30 gaps, 2 of them blocking.
+   `/status ALTA_PROV` gives the count: in this run, `"project_language": "en"`, 25 gaps, 2 of them blocking (`GAP-ACCEPTANCE` and `GAP-USERS`). The brief of the next step adds five more questions about its sections, which is why later counts show 30.
 
 2. Say what kind of system this is, once.
 
@@ -209,6 +209,8 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
    The minutes were a plain sentence, so Sentinel printed `sentinel warning: Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` See [Preparing a meeting](#preparing-a-meeting-and-processing-the-minutes).
 
+   **One more thing, if the note says something changed.** These minutes say a registration "must now be approved by" someone. Sentinel stores the line but cannot tell what it replaces, so it flags the note as a *semantic change* (a note that may change the meaning of something already agreed) and leaves the project health `DIRTY` until you look at it. The first sign is `/next`: after the first answers it names *Review the semantic change* with the command `/trace ALTA_PROV --reviewed CHG-001` (use the id it prints), and `/quality` refuses with exit 4 until you do. Either record the review (`/trace ALTA_PROV --reviewed CHG-001`, optionally `--reason "..."`; `"health": "CLEAN"` comes back) or write the change as an answer (`### GAP-...`) and run `/resolve-gaps`. The minutes changed no question and no document, but they are flagged for your review. More in [New source midway](10-new-source-midway.md).
+
 ### A mature request with numbered rules
 
 **Tell the assistant:** "The request is a long brief with numbered rules (RN-), criteria (CA-), stories (HU-) and decisions (PD-), and a prototype. Cross it with the prototype and with itself, then go through every rule and propose what each one becomes."
@@ -277,7 +279,7 @@ What the real run showed:
    |---|---|
    | The open gaps | `workspaces/ALTA_PROV/01_discovery/gap_round.md` |
 
-   Real result for the thin note (abridged: 31 gaps, 4 of them blocking):
+   Run `/brief ALTA_PROV --profile UI --genesis greenfield` once before this step (the brief adds five questions about its sections to the list). Without it the same command shows 25 open and 20 remaining, and the fifth question is `GAP-BUSINESS-RULES`. Real result for the thin note after the brief (abridged: 31 gaps, 4 of them blocking):
 
    ```json
    {
@@ -339,7 +341,7 @@ What the real run showed:
 
    Send this file, not `gaps.md`, which is your working list.
 
-3. When the answers come back, go to [The client sent answers](#the-client-sent-answers), then ask for the next round of five. Rounds repeat until nothing blocks. In this run, round 1 closed `GAP-SCOPE`, `GAP-OBJECTIVE` and `GAP-USERS` (3 closed, 1 blocking left: `/maturity` said `BLOCKED` with `GAP-ACCEPTANCE`). The second round of five was all medium questions (`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S4`; 22 remaining), and the acceptance answer closed the last blocking one: `/maturity` said `READY_FOR_SPECS`, with a maturity score of 0.065 (the score shows progress; it is not a gate).
+3. When the answers come back, go to [The client sent answers](#the-client-sent-answers), then ask for the next round of five. Rounds repeat until nothing blocks. In this run, round 1 closed `GAP-SCOPE`, `GAP-OBJECTIVE` and `GAP-USERS` (3 closed, 1 blocking left: `/maturity` said `BLOCKED` with `GAP-ACCEPTANCE`). The second round of five was all medium questions (`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S4`; 23 remaining), and the acceptance answer closed the last blocking one: `/maturity` said `READY_FOR_SPECS`, with a maturity score of 0.065 (the score shows progress; it is not a gate).
 
 If you received many unrelated requests at once and are not sure how many projects they are, ask the assistant to group them by theme before you create anything ("triage these requests"). It cites each source and creates nothing; it uses the `sentinel-intake-triage` skill before `/init`.
 
@@ -467,13 +469,13 @@ If you received many unrelated requests at once and are not sure how many projec
    }
    ```
 
-   The record id (`CHG-001`) is the log entry of this answer round, not a change request. If the answers came in another shape, the `sentinel-gap-response` skill helps put them in this one.
+   The record id (`CHG-001`) is the log entry of this answer round, not a change request. If the answers came in another shape, the `sentinel-gap-response` skill helps put them in this one. The five questions about the brief itself (`GAP-BRIEF-S1` to `S5`) take one line with one piece per brief place, each starting with the place number (`1.2: ...`, `3.4: ...`): see [what the answers look like](06-deliver-and-follow.md#what-the-answers-look-like).
 
 2. Repeat the round until the assistant stops saying it is waiting for the client.
 
    **Tell the assistant:** "What should I do next on ALTA_PROV?"
 
-   **You'll see:** Either *Waiting for client answers* with a new round to plan, or "No blocking gap is open. Close the remaining ones if you can, or move on: write the brief, then the specs."
+   **You'll see:** Either *Waiting for client answers* with a new round to plan, or "Run /specs ALTA_PROV. No blocking gap is open: /specs does not wait for the other gaps. Close them with /resolve-gaps whenever the answers arrive, or leave them marked as pending." (If the minutes of step 4 were loaded, `/next` first asks for the review described there.)
 
    **What it means:** With no blocking question left, you can go on to the specs.
 
@@ -559,6 +561,8 @@ and the matrix summary was 7 cells confirmed, 0 assumed, 17 open. Before the ans
 **When this happens.** A question is blocking the project, the client is silent, and the team decides to go ahead on a reasonable guess.
 
 **What to do.**
+
+Start from a project where `GAP-USERS` is still open (before the client answered): `/assume` is also accepted for a gap that is already closed, and then it only adds the assumption.
 
 1. Register the guess as an *assumption*: a statement you proceed on without confirmation, with a human owner, a risk (how bad it is if wrong) and an uncertainty (how likely it is to be wrong), each low, medium or high.
 
@@ -895,7 +899,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    /prototype ALTA_PROV --trace --source input/trace_registration_alta_en.json
    ```
 
-   The `sentinel-prototype-trace` skill writes the file. Each element is `established` (the brief says it, with a verbatim quote and its place), `inferred`, `unsupported` (an open gap names what would support it) or `demo`. Real result (abridged): four of the five elements of screen S1 traced (two established, one inferred, one unsupported); the verdict is `not_executed` because the agent said it did not walk the screen in a browser (`"executed": false`).
+   The file names the prototype by its source id (`"prototype": "F-08"` in the example file). The id is the one `/prototype --inventory` printed: if your project loaded one file more or less before the prototype, it is another number (for example `F-09`) and the file with `F-08` is refused (`[unknown_prototype] prototype: 'F-08' is not an inventoried prototype`). Change the id in the file to the one you read. The `sentinel-prototype-trace` skill writes the file. Each element is `established` (the brief says it, with a verbatim quote and its place), `inferred`, `unsupported` (an open gap names what would support it) or `demo`. Real result (abridged): four of the five elements of screen S1 traced (two established, one inferred, one unsupported); the verdict is `not_executed` because the agent said it did not walk the screen in a browser (`"executed": false`).
 
    ```json
    {
@@ -926,7 +930,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    /prototype ALTA_PROV --manual --source input/manual_alta_en.json
    ```
 
-   Skill: `sentinel-prototype-manual`. Real result: `"status": "written"`, `"screens_with_manual": 1`, `"screens_without_manual": 1`, and the manual at `02_requirements/prototype/manual.md`.
+   Skill: `sentinel-prototype-manual`. As with the trace, the file carries the prototype's source id (`"prototype": "F-08"`); use the id from the inventory. Real result: `"status": "written"`, `"screens_with_manual": 1`, `"screens_without_manual": 1`, and the manual at `02_requirements/prototype/manual.md`.
 
 5. Review the results ("show me the prototype trace page").
 

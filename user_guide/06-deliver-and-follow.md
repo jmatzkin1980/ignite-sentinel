@@ -52,7 +52,7 @@ Every command prints JSON on standard output. The fields to look at:
 | 5 | Unfavourable verdict: `/validate` not `VALID`, `/doctor` not `PASS` |
 | 6 | Workspace busy: another command holds the workspace lock (it waits 10 seconds first) |
 
-The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only read (such as `/status`, `/health`, `/next`, `/view`) do not rewrite any file of the project; they only add to `.sentinel/command_log.jsonl`, `06_traceability/command_protocol_log.md` and the `last_command` record.
+The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`; `/dashboard` adds nothing to it. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only look (such as `/status`, `/health`, `/next`, `/view`) change no document of the project and no answer. They still leave a trace: a line in `.sentinel/command_log.jsonl`, one in `06_traceability/command_protocol_log.md`, and the `last_command` record in `state.json`. Two of them also write their own result: `/health` refreshes `06_traceability/health_report.md` and `.json`, and `/view` writes its HTML page.
 
 ## When to hand off
 
@@ -64,7 +64,7 @@ The durable project state is `state.json`. Values that can be recomputed live in
 
 **What it means:** One rule decides it. Hand off when all three hold:
 
-1. Health is `CLEAN` (nothing blocks, nothing is stale).
+1. Health is `CLEAN` (nothing blocks, nothing is stale). Check it with `/health`: it is the authority for health. The `health` line of `/status` is not always up to date (it can say `CLEAN` while documents are stale), so do not rely on it alone.
 2. The validation says `VALID`.
 3. The verdict is `READY` or `READY_WITH_WARNINGS`, and you understand each warning.
 
@@ -107,7 +107,36 @@ Real result of `/status` (abridged): the verdict changed.
 }
 ```
 
-The answers for the four brief questions are lines that start with the place they fill (`1.2: ...`, `3.4: ...`), all on one line of the answer: see [the answers](04-from-request-to-brief.md#the-client-sent-answers). The new answers made the PRD, the specs and the backlog stale, so `/next` first says *Regenerate what the change made stale*: run `/specs`, `/backlog` and `/quality` again (your story statuses and accepted refinements are kept). Then `/next` says *Validate and hand off* again and:
+#### What the answers look like
+
+The client's file has one block per question, in the same four-line shape as the interview script (see [the client sent answers](04-from-request-to-brief.md#the-client-sent-answers)). In a clone the whole file is `tests/fixtures/inc9b/answers_alta_ready_en.md`; save it as `input/answers_alta_ready_en.md` to repeat this step. Five blocks answer a question in plain words. Here is the first one (the other four, `GAP-DESIGN-FLOW`, `GAP-DESIGN-PROTOTYPE-INPUT`, `GAP-QUALITY-HANDOFF` and `GAP-PRD-GLOSSARY-GOVERNANCE`, have the same shape):
+
+```markdown
+### GAP-BUSINESS-RULES
+- Answer: A registration above 5,000 euros of expected yearly purchases needs the approval of the Head of Purchasing. Registrations below the threshold are approved by the analyst. A supplier without a tax number is rejected.
+- Owner / source: Head of Purchasing
+- Evidence or reference: Synthetic Purchasing workshop
+- Decision status: confirmed
+```
+
+The four questions about the brief itself (`GAP-BRIEF-S1` to `S4`) fill several places of the brief at once. Their answer is one line that holds one piece per place, and each piece starts with the number of the place it fills (`1.2:`, `3.3:`, `3.4:`...). Everything stays on the single `- Answer:` line; do not break it into several lines. Two of the four, in full (`GAP-BRIEF-S2` and `GAP-BRIEF-S4` have the same shape):
+
+```markdown
+### GAP-BRIEF-S1
+- Answer: 1.2: Purchasing analysts register suppliers in a spreadsheet and the Head of Purchasing approves by e-mail, so nobody can tell who approved what. 1.3: A registration takes less than ten minutes and every approval leaves a record. The first release covers the form and the approvals queue only. 1.4: Today a registration starts as a spreadsheet row. It ends as an approved supplier record in the approvals queue.
+- Owner / source: Head of Purchasing
+- Evidence or reference: Synthetic Purchasing workshop
+- Decision status: confirmed
+
+### GAP-BRIEF-S3
+- Answer: 3.1: Registrations are done in a spreadsheet and approved by e-mail. 3.3: Analyst → Form: submit registration. Form → Approvals queue: send registration above the threshold. Approvals queue → Head of Purchasing: ask for a decision. 3.4: Submitted → Pending approval: amount above the threshold. Submitted → Approved: amount below the threshold. Pending approval → Approved: approved by the Head of Purchasing. Pending approval → Rejected: rejected by the Head of Purchasing. 3.5: Submitted moves to Pending approval when the amount is above the threshold, and to Approved when it is not. Pending approval moves to Approved or Rejected by the Head of Purchasing.
+- Owner / source: Product Owner
+- Evidence or reference: Synthetic Purchasing workshop
+- Decision status: confirmed
+```
+
+The lines of `3.3` (`Actor → Actor: message`) and `3.4` (`STATE → STATE: event`) are what the [diagrams page](#diagrams) draws: they give the flow and the lifecycle diagrams of this run. Without lines in that shape the diagrams page does not draw them.
+ The new answers made the PRD, the specs and the backlog stale, so `/next` first says *Regenerate what the change made stale*: run `/specs`, `/backlog` and `/quality` again (your story statuses and accepted refinements are kept). Then `/next` says *Validate and hand off* again and:
 
 ```text
 /export ALTA_PROV --artifact brief --format md --final
@@ -441,6 +470,8 @@ The readiness page here has three item cards and 20 requests to send, grouped fo
 
 ### Dashboard
 
+**Tell the assistant:** "Show me the Sentinel dashboard and summarize what needs attention."
+
 `/dashboard` builds one local HTML page that shows every Sentinel workspace side by side: phase, health, gaps, documents, backlog readiness and the recommended next step. Use it in review meetings, or whenever you manage several projects and want the picture without opening many Markdown files. For a single artifact use [Artifact views](#artifact-views).
 
 #### Build it
@@ -491,13 +522,13 @@ Each section appears only when there is data for it.
 | Documents / Documentos | The workspace documents, opened inside the dashboard. The canonical files stay in each workspace. |
 | Backlog, Story gates (DoR / DoD), Warnings | Backlog totals, the latest Definition of Ready and Done evaluation per story, and warnings. |
 
-The page also carries the colour legend and a provenance block. Their behaviour is the same as in the views, described under [Shared page shell](#shared-page-shell); on the dashboard, the provenance shows the cut-off date (the newest modification time among the files read), a 12-character sha256 of every `state.json`, and the command that regenerates the page. When you built the page with `--root` for another folder, that command keeps `--root` with the folder name only (never its full path), so run it from the folder that contains it. Two runs over the same workspaces give byte-identical HTML, and an inconsistent model fails instead of writing a misleading page.
+The page also carries the colour legend and a provenance block. Their behaviour is the same as in the views, described under [Shared page shell](#shared-page-shell); on the dashboard, the provenance shows the cut-off date (the newest modification time among the files read), a short fingerprint (12 characters) of every `state.json`, and the command that regenerates the page. When you built the page with `--root` for another folder, that command keeps `--root` with the folder name only (never its full path), so run it from the folder that contains it. Two runs over the same workspaces give the same page, and an inconsistent model fails instead of writing a misleading page.
 
 The dashboard has no feedback panel by design; capture and comments exist only in the artifact views.
 
 #### Guardrails
 
-- **Read-only.** It changes no governed file. Like every command it adds a line to the audit trail (`command_log.jsonl` and the protocol log).
+- **Read-only.** It changes no governed file. It writes only the page; it adds nothing to the command log.
 - **Local-first.** No remote rendering, no external services, no network calls.
 - **Governed.** Follow-up changes still go through the lifecycle commands: `/resolve-gaps`, `/sync`, `/story-status`, `/health`, `/validate`.
 
@@ -522,6 +553,8 @@ The dashboard follows the project language (`project_language` in each workspace
 Only the interface is translated. Project ids, file names, gap text and your documents stay as they are.
 
 ### Artifact views
+
+**Tell the assistant:** "Show me the PRD in a page I can read and comment on."
 
 `/view` turns one Sentinel artifact into a local HTML page that is easier to read, search and review than the Markdown. This section is for BAs, product managers, stakeholders and agents who review artifacts in a browser: it lists the 13 views, what each shows, where the file lands, and how the shared page behaves. For the portfolio page across all projects see [Dashboard](#dashboard); for the look and feel see [Themes](20-appendix-customization-team.md).
 
@@ -575,12 +608,12 @@ Nine of the views are built from one Markdown file: `gaps`, `brief`, `prd`, `spe
 ##### Reader edition and provenance
 
 - Inline provenance (`_(GAP-… / CHG-…)_`, `[Source: …]`) is hidden by default so the body reads cleanly. **Show provenance** reveals it and remembers the choice; the Markdown keeps every anchor.
-- The **Provenance** section lists the source path, its 12-character sha256, the cut-off (the source file's modification time, not the build time) and the command that regenerates the page. It is written in the page language: a Spanish workspace gets **Procedencia** with *Fuente*, *fecha de corte* and *Regenerar*, like the dashboard.
+- The **Provenance** section lists the source path, a short fingerprint of it (12 characters), the cut-off (the source file's modification time, not the build time) and the command that regenerates the page. It is written in the page language: a Spanish workspace gets **Procedencia** with *Fuente*, *fecha de corte* and *Regenerar*, like the dashboard.
 - Two runs over the same workspace produce identical HTML, and the page contains no absolute paths.
 
 ##### Review, answer and feedback
 
-Everything below is local to your browser (`localStorage`); nothing is written back to the workspace.
+Everything below stays in your own browser; nothing is written back to the workspace.
 
 - **Guided response** lists the gaps a client can answer (business and product) first, separates domain gaps (technology, design, quality, compliance, delivery) and BA-owned assumptions, and tracks draft progress.
 - **Comments** are anchored to a marker or section. They survive a rebuild; if the source changed since you saved, the page says so, and a comment whose target disappeared is marked orphaned, never deleted.
@@ -610,6 +643,8 @@ Both are read-only views of the change's files: nothing in them closes a questio
 
 #### Readiness
 
+**Tell the assistant:** "What is missing, and who do I need to ask?"
+
 ```bash
 /view ALTA_PROV --artifact readiness
 ```
@@ -622,6 +657,8 @@ This view answers "what is missing, and from whom?". It is not built from one Ma
 - **Local marks.** Tick a request once it was sent or answered. An open request lowers a `READY` item to "ready with warnings" until it is marked. Marks never upgrade a governed verdict: only `/resolve-gaps`, `/sync` and the backlog commands change what the workspace says. They live in this browser only; **Export** and **Import** move them to another browser, **Clear** removes them.
 
 #### Diagrams
+
+**Tell the assistant:** "Draw the flow and the lifecycle of the registration from the brief."
 
 ```bash
 /view ALTA_PROV --artifact diagrams
@@ -680,7 +717,7 @@ next step: Run /next ALTA_PROV to see which command comes first. (skill: sentine
 |---|---|
 | The prototype (source), its inventory and the manual file the assistant writes with the skill `sentinel-prototype-manual` | `workspaces/ALTA_PROV/02_requirements/prototype/manual.md` and, as a page you can print, `08_context_packs/views/prototype-manual.html` |
 
-The manual of this run starts like this (real file):
+The manual of this run starts like this (real file, abridged: the real file also has a line saying the prose is the assistant's, a heading for each screen element and a note on where the approval limit is shown):
 
 ```text
 # Prototype user manual — ALTA_PROV
@@ -762,7 +799,7 @@ For a split project the file is `02_requirements/series/release-guide.md` and th
 **If something goes wrong.**
 
 - Commands refuse on the new machine with a message about the project state: it did not come along. See [When something went wrong](13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted).
-- The health check warns about hand edits: see [You edited a file by hand](13-when-something-went-wrong.md#you-edited-a-file-by-hand), and note that a hand edit is a warning, not a block.
+- The health check warns about hand edits: see [You edited a file by hand](13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand), and note that a hand edit is a warning, not a block.
 - Another chat is working on the same project: commands wait 10 seconds, then refuse. Wait for it to finish.
 
 The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent events in order.

@@ -40,12 +40,12 @@ Pick your install on the [install page](02-install.md); the rest of this section
 
 ### No-install mode
 
-Run from a clone or the extracted ZIP, with no `pip` at all:
+Run from a clone or the extracted ZIP, with no `pip` at all. `input\client_requirement\request.md` is your own request file; to try the example, copy `tests\fixtures\inc9b\request_alta_en.md` from the repository to that path first:
 
 ```powershell
 python -m sentinel /doctor
 python -m sentinel /init ALTA_PROV
-python -m sentinel /ingest ALTA_PROV --source input\client_requirement\request_alta_en.md
+python -m sentinel /ingest ALTA_PROV --source input\client_requirement\request.md
 ```
 
 On Windows, if `python` is the Microsoft Store alias, `.\installers\sentinel.ps1 /doctor` finds a real interpreter.
@@ -608,7 +608,7 @@ For each release you approve:
 
 3. **Hooks.** `plugins/ignite-sentinel/hooks/hooks.json` declares one `PreToolUse` hook on `Write|Edit` that runs `deny-governed-artifact-write.py` through `python.sh`, the script that finds Python. Read the hook script and `python.sh`; `python.sh` only looks for an interpreter and runs it. Any new hook, matcher or command is a reason to stop and ask.
 4. **Surface.** The plugin still has no `bin/`, monitors, LSP servers or MCP servers (those live only in `ignite-sentinel-mcp`).
-5. **No network, one exception.** The only download is `/setup --semantic-memory`, which runs only when the user asks for it (the user, or their agent at their request in chat), never automatically and never as an MCP tool: one model (`minishlab/potion-multilingual-128M`, pinned revision `73908c3438cf03b6a01bcb9611d62b23d0726f08`), https only, every file's sha256 and size checked before activation. To allow it, let the machine reach `huggingface.co` and its CDN (subdomains of `.hf.co`); the list is `allowed_hosts` and `allowed_host_suffixes` in `templates/semantic_models.json`. To forbid it, allow nothing: `/setup --semantic-memory --offline-from FOLDER` installs from a folder prepared on an approved machine with the same checks, and `--status` verifies without network. `/setup` does not pip-install `model2vec`; if missing it refuses before downloading and prints the pip command (through your own index or proxy). `managed-settings.json` is unchanged. In a clone at the tag, `python -m sentinel /doctor` passes the checks "package imports no network module", "stdlib purity" and "Claude Code plugin and marketplace". Without a clone, unpack the release zip and read `ignite-sentinel/lib/sentinel/` yourself (the zip holds the plugin inside an `ignite-sentinel/` folder): it is the same source. (`/doctor` does run on the unpacked plugin folder, but in runtime mode it only checks the runtime, including "package imports no network module"; "stdlib purity" and "Claude Code plugin and marketplace" still need a clone.)
+5. **No network, one exception.** The only download is `/setup --semantic-memory`, which runs only when the user asks for it (the user, or their agent at their request in chat), never automatically and never as an MCP tool: one model (`minishlab/potion-multilingual-128M`, pinned revision `73908c3438cf03b6a01bcb9611d62b23d0726f08`), https only, every file's sha256 and size checked before activation. To allow it, let the machine reach `huggingface.co` and its CDN (subdomains of `.hf.co`); the list is `allowed_hosts` and `allowed_host_suffixes` in `sentinel/templates/semantic_models.json` (`lib/sentinel/templates/semantic_models.json` in the plugin). To forbid it, allow nothing: `/setup --semantic-memory --offline-from FOLDER` installs from a folder prepared on an approved machine with the same checks, and `--status` verifies without network. `/setup` does not pip-install `model2vec`; if missing it refuses before downloading and prints the pip command (through your own index or proxy). `managed-settings.json` is unchanged. In a clone at the tag, `python -m sentinel /doctor` passes the checks "package imports no network module", "stdlib purity" and "Claude Code plugin and marketplace". Without a clone, unpack the release zip and read `ignite-sentinel/lib/sentinel/` yourself (the zip holds the plugin inside an `ignite-sentinel/` folder): it is the same source. (`/doctor` does run on the unpacked plugin folder, but in runtime mode it only checks the runtime, including "package imports no network module"; "stdlib purity" and "Claude Code plugin and marketplace" still need a clone.)
 6. **Dependencies.** The SBOM (`ignite-sentinel-vX.Y.Z.cdx.json`) lists only the optional extras; the plugin itself uses none of them.
 
 ## Retention and cleanup

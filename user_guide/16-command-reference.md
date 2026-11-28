@@ -128,7 +128,7 @@ Each command then applies its own checks, listed under **Refuses when** in its b
 
 After a successful command:
 
-- **Every project command** appends a line to `.sentinel/command_log.jsonl`, records `last_command` in `state.json`, and rewrites `06_traceability/command_protocol_log.md` with the last 25 commands. For a read-only command this is all it writes into the workspace (plus the report or view it exists to produce): `/status`, `/next`, `/validate`, `/view` and `/dashboard` do not rewrite any other workspace file, with or without `--release`.
+- **Every project command** appends a line to `.sentinel/command_log.jsonl`, records `last_command` in `state.json`, and rewrites `06_traceability/command_protocol_log.md` with the last 25 commands. For a read-only command this is all it writes into the workspace (plus the report or view it exists to produce): `/status`, `/next`, `/validate` and `/view` do not rewrite any other workspace file, with or without `--release`. `/dashboard` is exempt (see below) and writes nothing in any workspace.
 - **Mutating commands** also:
   - refresh `06_traceability/traceability_matrix.md` and `traceability_graph.md`;
   - re-run an existing split assessment and recompile a confirmed release series if the brief changed (except `/split` itself);
@@ -325,7 +325,7 @@ python -m sentinel /setup --semantic-memory --status
 | `--status` | | | Re-verify the installed model without network. Cannot be combined with `--offline-from`. |
 | `--root` | a folder | `.` | Repository whose workspaces are reindexed. |
 
-**Reads.** The pinned model list (`templates/semantic_models.json`), the downloaded or supplied files.
+**Reads.** The pinned model list (`sentinel/templates/semantic_models.json` in a clone, `lib/sentinel/templates/semantic_models.json` in the plugin), the downloaded or supplied files.
 
 **Writes.** The model cache folder and `semantic.json` under the Sentinel home; each workspace's memory index. Nothing else.
 

@@ -10,11 +10,11 @@ Tell the assistant what you want in your own words. These are the requests this 
 
 | You say | What happens |
 |---|---|
-| "Create a Sentinel project ALTA_PROV from input/request_alta.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
+| "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
 | "What kind of system is this? Suggest the settings." | You confirm the brief settings once (step 3). |
 | "What should I do now?" | Sentinel names the one next step (step 4). |
 | "Prepare the questions for the client." | You get a short list for your meeting and an interview script to send (step 5). |
-| "The client answered: input/answers_alta.md." | The answers are read and the brief is rewritten (step 6). |
+| "The client answered: input/answers_alta_en.md." | The answers are read and the brief is rewritten (step 6). |
 | "Is the requirement ready for specs?" | The maturity check (step 7). |
 | "Write the PRD and specs, then the backlog and the test cases." | Steps 8, 9 and 10. |
 | "Check that everything is linked and healthy before I hand off." | The audit (step 11). |
@@ -28,7 +28,7 @@ The example is a made-up project, **ALTA_PROV**: a supplier registration form fo
 <!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
 ![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
 
-**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `input/request_alta.md`:
+**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `input/request_alta_en.md`:
 
 ```markdown
 # Request: supplier registration with approval by amount
@@ -72,15 +72,15 @@ Real result:
 
 ### 2. Load the request
 
-**Tell the assistant:** "Load input/request_alta.md as the request."
+**Tell the assistant:** "Load input/request_alta_en.md as the request."
 
 ```text
-/ingest ALTA_PROV --source input/request_alta.md
+/ingest ALTA_PROV --source input/request_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/request_alta.md`, read from the folder you run Sentinel from | A copy at `workspaces/ALTA_PROV/00_raw/request_alta.md`, the source register `00_raw/source_manifest.json`, the requirement `02_requirements/requirements.md`, and the open questions in `01_discovery/gaps.md` |
+| `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/ALTA_PROV/00_raw/request_alta_en.md`, the source register `00_raw/source_manifest.json`, the requirement `02_requirements/requirements.md`, and the open questions in `01_discovery/gaps.md` |
 
 Real result (abridged):
 
@@ -153,7 +153,7 @@ Real result (abridged):
 
 **What it means:** the brief exists, all its sections are still pending, and the warnings name the gap that feeds each one. Open `project-brief.md`: where nothing is confirmed yet it shows a pending mark (an hourglass followed by *PENDING (gap)*), and near the top a line *Ready to build: no.* From now on, every answer you process rewrites the brief in place.
 
-If you are not sure which values fit, run `/brief ALTA_PROV` without the settings first to see Sentinel's proposal. That run writes a provisional brief in the older layout and opens the critical gap `GAP-BRIEF-PROFILE`; both go away when you confirm. Profiles are `UI`, `API`, `BAT`, `INT`, `MIG`, `REG` and `MT`; combine them with commas (`--profile UI,REG`). Genesis is `greenfield`, `brownfield-integration`, `brownfield-extension` or `brownfield-replacement`. `MIG` only goes with `--genesis brownfield-replacement`.
+If you are not sure which values fit, run `/brief ALTA_PROV` without the settings first to see Sentinel's proposal. That run writes a provisional brief in the older layout and opens the critical gap `GAP-BRIEF-PROFILE`; confirming closes the gap, but it stays in the list as a closed gap: every later count then shows one more gap in total and one more closed than the walk below (31 gaps in total where it shows 30, and one more closed). Skip this optional run if you want your numbers to match the walk. Profiles are `UI`, `API`, `BAT`, `INT`, `MIG`, `REG` and `MT`; combine them with commas (`--profile UI,REG`). Genesis is `greenfield`, `brownfield-integration`, `brownfield-extension` or `brownfield-replacement`. `MIG` only goes with `--genesis brownfield-replacement`.
 
 #### If you skip the brief settings
 
@@ -255,7 +255,7 @@ Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/
 
 ### 6. Process the answers
 
-**Tell the assistant:** "The client answered: input/answers_alta.md. Process the answers."
+**Tell the assistant:** "The client answered: input/answers_alta_en.md. Process the answers."
 
 Confirmed answers are what close gaps and fill the brief. The client writes each answer in the form under its question, keeping the `### GAP-...` heading. The answered file of this run:
 
@@ -273,22 +273,22 @@ Confirmed answers are what close gaps and fill the brief. The client writes each
 - Decision status: confirmed
 ```
 
-Save the answered copy as `input/answers_alta.md` and process it:
+Save the answered copy as `input/answers_alta_en.md` and process it:
 
 ```text
-/resolve-gaps ALTA_PROV --source input/answers_alta.md
+/resolve-gaps ALTA_PROV --source input/answers_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/answers_alta.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
+| `input/answers_alta_en.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
 
 Real result (abridged):
 
 ```json
 {
   "change_id": "CHG-001",
-  "path": ".../07_changes/00_client_responses/answers_alta_gap_resolution_report.md",
+  "path": ".../07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
   "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
   "answered": [],
   "partially_closed": [],
@@ -298,7 +298,7 @@ Real result (abridged):
   "unknown_gap_ids": [],
   "brief_v2": {
     "summary": { "covered": 7, "pending_client": 15, "pending_domain": 56, "na": 7, "applicable": 78 },
-    "rewritten_places": ["1.1", "1.5", "2.1", "3.2", "6.1", "6.2"]
+    "rewritten_places": ["1.5", "2.1"]
   }
 }
 ```
@@ -307,7 +307,7 @@ Real result (abridged):
 
 **What it means:**
 
-- Both blocking gaps closed, so `blocking_open` is now 0. The brief was rewritten in six places.
+- Both blocking gaps closed, so `blocking_open` is now 0. The brief was rewritten in two places (1.5 and 2.1).
 - Only `confirmed` (or `not applicable`) closes a gap. `pending` leaves it `ANSWERED`; a vague answer or a missing status leaves it `PARTIALLY_CLOSED`.
 - Always fill *Evidence or reference*. Without it the gap still closes, but the report flags it as closed without a source.
 - An answer written as a testable sentence, like the one under `GAP-ACCEPTANCE`, becomes a testable requirement (an [EARS](01-what-is-ignite-sentinel.md#glossary) requirement): here `REQ-EARS-001`, pattern `event`.
@@ -421,7 +421,7 @@ Real result of `/backlog` (abridged):
 }
 ```
 
-**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text reads: "As the Purchasing analysts, I want to send it to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold, so that the confirmed capability can be planned, built and validated without reinterpreting the PRD or inventing scope". The story takes its language from the answers: write them in the language of the project, or the sentence mixes two languages. The title in the board is cut in the middle of a word ("... the system shall send i"): a known limit of the tool. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
+**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text reads: "As the Purchasing analysts, I want to send it to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold, so that the confirmed capability can be planned, built and validated without reinterpreting the PRD or inventing scope". The story takes its language from the answers: write them in the language of the project, or the sentence mixes two languages. The title of the story is cut in the middle of a word ("... the system shall send i") in `US-001.md` and in the epic file `EPIC-001.md`: a known limit of the tool. The board (`BACKLOG.md`) does not show the title. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
 
 ### 10. Check quality
 
@@ -490,7 +490,7 @@ Real results: `/health` answered
 }
 ```
 
-`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why:
+`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why. Read health from `/health`, not from the `health` line of `/status`: `/status` can show `CLEAN` while `/health` already says `DIRTY` (for example when documents are stale). `/health` is the authority for the hand-off check.
 
 ```json
 {
@@ -513,21 +513,21 @@ Real results: `/health` answered
 
 **Tell the assistant:** "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?"
 
-Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) uses the same walk, with one difference in step 2: load the main request with `/ingest`, then every other document with `/sync`, one at a time. A real run on the same project, with the committee minutes and a backlog built outside Sentinel:
+Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) uses the same walk, with one difference in step 2: load the main request with `/ingest`, then every other document with `/sync`, one at a time. A real run on the same project, with the committee minutes and a backlog built outside Sentinel (in a clone, the two example files are `tests/fixtures/inc9b/minutes_committee_en.md` and `tests/fixtures/inc9b/backlog_external_alta_en.md`; save them in `input/`):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta.md
-/sync ALTA_PROV --source input/minutes_committee.md
-/sync ALTA_PROV --source input/backlog_external_alta.md
+/ingest ALTA_PROV --source input/request_alta_en.md
+/sync ALTA_PROV --source input/minutes_committee_en.md
+/sync ALTA_PROV --source input/backlog_external_alta_en.md
 /brief ALTA_PROV --profile UI --genesis brownfield-extension
 ```
 
 | What | Which command | Role it gets | Where it lands |
 |---|---|---|---|
-| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `00_raw/request_alta.md` |
-| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee.md` |
-| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta.md` |
+| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `00_raw/request_alta_en.md` |
+| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee_en.md` |
+| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta_en.md` |
 
 Each `/sync` opens a record (`CHG-001`, `CHG-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
 
@@ -540,8 +540,33 @@ Each `/sync` opens a record (`CHG-001`, `CHG-002`) and names what the document t
 ```
 
 - **Genesis.** If the system already exists and the project adds to it, use `--genesis brownfield-extension`; the other values are in step 3. The brief then lists `F-01`, `F-02` and `F-03` under its sources.
-- **What is lost.** The minutes changed nothing: Sentinel printed `sentinel warning: Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` The backlog printed the same warning for 10 lines. Sentinel does not turn stories from Jira, Azure DevOps or a spreadsheet into its own stories: the file is evidence, and Sentinel writes its own backlog later from the brief and the specs. A decision in the old material that still holds must be written as an answer to the matching question, with its source.
+- **What is lost.** The minutes changed no question and no document: Sentinel printed `sentinel warning: Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` The backlog printed the same warning for 10 lines. Sentinel does not turn stories from Jira, Azure DevOps or a spreadsheet into its own stories: the file is evidence, and Sentinel writes its own backlog later from the brief and the specs. A decision in the old material that still holds must be written as an answer to the matching question, with its source.
+- **The minutes are flagged for your review.** Sentinel cannot tell whether the line you loaded changes what is already agreed (here: "must now be approved by ..."), so it marks the change for a review. Until you review it the project health is `DIRTY`: `/quality` refuses and `/next` asks for the review.
 - **The questions are asked again.** The old documents do not close any question by themselves.
+
+#### The review that door 2 adds
+
+**Tell the assistant:** "What should I do now?" (after the client answered)
+
+After the answers of step 6 (`/resolve-gaps ALTA_PROV --source input/answers_alta_en.md`), `/next` does not name `/specs` yet. It asks for the review (real result):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "key": "health",
+  "title": "Review the semantic change",
+  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Semantic change CHG-001 may invalidate downstream trace links (targets: GAP-001, DEC-001, DISC-003, REQ-001). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-001; or apply the change as an answer (### GAP-...) and regenerate.",
+  "command": "/trace ALTA_PROV --reviewed CHG-001",
+  "skill": "sentinel-health"
+}
+```
+
+A *semantic change* is a note that may change the meaning of something already agreed. The minutes say a registration must now be approved by someone; Sentinel stores the line but cannot tell what it replaces, so it asks you to look. You have two ways out:
+
+- **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed CHG-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
+- **It does change something.** Write it as an answer (`### GAP-...`) and run `/resolve-gaps`; the documents are regenerated from it.
+
+`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed CHG-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
 
 More on the choices in [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) and [New source midway](10-new-source-midway.md).
 
@@ -553,12 +578,12 @@ The commands of the walk, and the ones you reach next, with the example project:
 |---|---|
 | Check that Sentinel works | `/doctor` |
 | Start a project | `/init ALTA_PROV` |
-| Load the client's request | `/ingest ALTA_PROV --source input/request_alta.md` |
+| Load the client's request | `/ingest ALTA_PROV --source input/request_alta_en.md` |
 | Confirm what kind of system it is (once) | `/brief ALTA_PROV --profile UI --genesis greenfield` |
 | Know what to do next | `/next ALTA_PROV` |
 | Get the questions to send to the client | `/export ALTA_PROV --artifact gaps --format interview` |
-| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/answers_alta.md` |
-| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minutes_committee.md` |
+| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/answers_alta_en.md` |
+| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minutes_committee_en.md` |
 | Check whether it is ready for specs | `/maturity ALTA_PROV` |
 | Write the PRD, the backlog and the test cases | `/specs ALTA_PROV`, then `/backlog ALTA_PROV`, then `/quality ALTA_PROV` |
 | See where the project stands | `/status ALTA_PROV` |
