@@ -1,0 +1,3 @@
+{"findings": [{"id": "IFB-002", "type": "new-dependency", "story": "US-001", "status": "open",
+               "summary": "Retrying the tax id check needs a message queue the platform does not have yet.",
+               "evidence": "Platform team note, 2026-11-27"}]}

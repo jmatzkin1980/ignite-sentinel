@@ -1,0 +1,27 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-SELFREVIEW-BASELINE",
+      "lens": "business",
+      "severity": "high",
+      "question": "Which measured baseline supports the five days the PRD gives as today's registration time?",
+      "evidence": "reduce the supplier registration time from five days to one",
+      "description": "The PRD states a target with no cited measurement of the current time."
+    }
+  ],
+  "decisions": [
+    {
+      "id": "DEC-SELFREVIEW-HEAD-APPROVES",
+      "lens": "business",
+      "title": "The Head of Purchasing is the only approver",
+      "decision": "The specs treat the Head of Purchasing as the single approver of registrations above the threshold.",
+      "risk": "high",
+      "reversibility": "hard-to-reverse",
+      "evidence": "send it to the approvals queue of the Head of Purchasing",
+      "consequences": ["If a second approver is added later, the approvals queue and its stories need rework."]
+    }
+  ],
+  "absent": [],
+  "untouched": ["The tax id validation is described once and agrees across the brief, the PRD and the specs."],
+  "blocks": false
+}

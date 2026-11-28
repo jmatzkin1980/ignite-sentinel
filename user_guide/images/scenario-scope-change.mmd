@@ -1,0 +1,10 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart TD
+    A["Client email or board note"] --> B["/sync with a cited analysis"]
+    B --> C["A question quotes both sides"]
+    C --> D{{"Accept or reject?"}}
+    D -- "Reject" --> E["Nothing else moves"]
+    D -- "Accept" --> F["The old answer reopens"]
+    F --> G["/resolve-gaps with the new answer"]
+    G --> H["/specs, /backlog, /quality"]
+    H --> I["/trace --reviewed: health clean"]

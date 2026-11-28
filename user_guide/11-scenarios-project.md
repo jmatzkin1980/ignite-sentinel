@@ -47,12 +47,15 @@ A few terms come back often. A **gap** is an open question Sentinel found in you
 | The client changes a rule after the backlog is ready | [9. The client changes scope after the backlog is ready](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) |
 | A developer finds something the backlog does not cover | [10. Development finds a hole](#scenario-10-development-finds-a-hole) |
 | A change or new feature on something that already exists (no new project) | [11. A change on something that already exists](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists) |
+| You inherit a project, or come back after weeks | [You take over a project](#situation-you-take-over-a-project-or-come-back-after-weeks) |
+| The sponsor wants to see where the project stands | [You prepare the demo for the sponsor](#situation-you-prepare-the-demo-for-the-sponsor) |
+| The scope is split and development gets one release at a time | [You hand a project to development, one release at a time](#situation-you-hand-a-project-to-development-one-release-at-a-time) |
 | Something small: triage, domain teams, exports, the portfolio page | [Smaller situations](#smaller-situations) |
 
 | Role | Start with |
 | --- | --- |
-| Business analyst | 1, 2, 3, 9, 4 |
-| Product manager | 1, 5, 6, 9, and the readiness view in 1 |
+| Business analyst | 1, 2, 3, 9, 4, and taking over a project |
+| Product manager | 1, 5, 6, 9, the readiness view in 1, the sponsor demo and the hand-over by releases |
 | Developer | 8, 10, 4 |
 
 For one procedure per situation, without the story, see the guide index ([00-user-guide.md](00-user-guide.md)) and the [step matrix](15-flow-step-matrix.md).
@@ -747,127 +750,126 @@ An inventory of every screen element, a trace of screen S1 with one question for
 
 ### The situation
 
-`ACME_PORTAL` has four stories (`US-001` to `US-004`) and the team starts its first sprint. You are the product owner. You want to refine one story before it starts, move stories through their lifecycle, and keep the board honest.
+The backlog of ALTA_PROV is ready, with one story (`US-001`, the registration sent to the approvals queue), and the team starts its first sprint. You are the product owner. You want to refine the story before it starts, move it through its life, and keep the board honest.
 
-### Steps
+![A story moves Draft, Ready, In Progress, In Review, Done. It turns Stale when something it was built from changes.](images/scenario-story-lifecycle.svg)
 
-1. **Look at the board.**
+<!-- Diagram source: user_guide/images/scenario-story-lifecycle.mmd (re-render with tools/render_doc_diagrams.py) -->
 
-   **Tell the assistant:** "Refresh the backlog board for ACME_PORTAL."
+### What to ask, and what comes out
 
-   **You'll see:** Four stories, all draft; 0% ready; average readiness score 0.6.
+**1. Look at the board.**
 
-   **What it means:** The board shows stories by epic and status. It changes no status.
+**Tell the assistant:** "Refresh the backlog board for ALTA_PROV and tell me how ready it is."
 
-   ```text
-   /backlog-status ACME_PORTAL
-   ```
+```text
+/backlog-status ALTA_PROV
+```
 
-   ```text
-   stories_total: 4; Draft: 4; ready_percent: 0.0; avg_readiness_score: 0.6
-   ```
+| In | Out |
+|---|---|
+| The stories of `workspaces/ALTA_PROV/04_backlog/` | `04_backlog/BACKLOG.md`, the board by epic and status. It changes no status. |
 
-   Rebuilds `04_backlog/BACKLOG.md`.
+Real result (abridged): one story, all draft, none ready, average readiness score 0.6.
 
-2. **Refine a story that is too big.** US-002 mixes routing a large claim and the senior adjuster's decision.
+```json
+"summary": {
+  "stories_total": 1,
+  "epics_total": 1,
+  "status_counts": { "Draft": 1, "Ready": 0, "In Progress": 0, "In Review": 0, "Done": 0, "Blocked": 0, "Stale": 0 },
+  "ready_percent": 0.0,
+  "done_percent": 0.0,
+  "avg_readiness_score": 0.6
+}
+```
 
-   **Tell the assistant:** "US-002 is too big; propose a split, citing the spec unit."
+**2. Refine a story that is too big.**
 
-   **You'll see:** The proposal accepted and added to a refinements section in the epic and in US-002, for your review.
+**Tell the assistant:** "US-001 mixes the approval and the rejection email. Propose a reslice, citing the spec unit."
 
-   **What it means:** A proposal can be a split, a reslice, a merge, a missing story or an enabler candidate; it must quote the specs word for word. It rewrites no story: if you agree, the change reaches the backlog through the specs and a backlog run. A story still marked as pending input cannot be refined.
+```text
+/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+```
 
-   The `sentinel-backlog-refine` skill writes the file and runs:
+| In | Out |
+|---|---|
+| A refinement file the assistant writes (`tests/fixtures/inc9b/refinement_alta_en.json`), with word-for-word quotes from the specs | `04_backlog/refinements/refinement_report.md` and a section "Agent Backlog Refinements" in `EPIC-001.md` and `US-001.md` |
 
-   ```text
-   /refine-backlog ACME_PORTAL --source input/interactions/backlog-refinement.json
-   ```
+Real result: `"accepted": ["BREF-001"]`, `"rejected": []`. A proposal can be a split, a reslice, a merge, a missing story or an enabler candidate (`split-story`, `reslice`, `merge-stories`, `missing-story`, `enabler-candidate`). It rewrites no story: if you agree, the change reaches the backlog through the specs and a backlog run. A story still marked as pending input cannot be refined. More on [page 05](05-from-brief-to-backlog.md#stories-need-reshaping-or-moving).
 
-   ```text
-   accepted: BREF-001
-   rejected: []
-   ```
+**3. Move the story to Ready.**
 
-   Proposal kinds: `split-story`, `reslice`, `merge-stories`, `missing-story`, `enabler-candidate`; section "Agent Backlog Refinements" in `EPIC-001.md` and `US-002.md`.
+**Tell the assistant:** "Mark US-001 as ready. The Delivery Lead owns it."
 
-3. **Move the sprint's stories to Ready.**
+```text
+/story-status ALTA_PROV --story US-001 --set Ready --owner "Delivery Lead"
+```
 
-   **Tell the assistant:** "Mark US-001 as ready; the Delivery Lead owns it. Do the same for US-002, US-003 and US-004."
+Real result (abridged): `"status": "Ready"`, `"owner": "Delivery Lead"`, and a warning that the Definition of Ready is not fully met:
 
-   **You'll see:** The status ready and the owner, with a warning that the readiness score is 0.60 and must reach 1.00. A jump straight to done is refused.
+```text
+DoR missing: Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.
+```
 
-   **What it means:** Moving to ready checks the Definition of Ready and **freezes a dated copy of the story's acceptance criteria**, so later changes show up as differences. Missing items are warnings by default; with a strict gate the move is refused (scenario 4e). Only the status command changes a story's status or owner; never edit the story files or the board.
+Moving a story to Ready checks the Definition of Ready and **freezes a dated copy of its acceptance criteria** (`"acceptance_criteria_freeze"`, kept in the project state), so later changes show up as differences. Missing items are warnings by default; with a strict gate the move is refused ([scenario 4](13-when-something-went-wrong.md#scenario-4-a-command-refuses-and-how-to-recover)). Only this command changes a story's status or owner: never edit the story files or the board. A jump from Draft straight to Done is refused (exit 3):
 
-   ```text
-   /story-status ACME_PORTAL --story US-001 --set Ready --owner "Delivery Lead"
-   ```
+```text
+sentinel error: Illegal story transition: Draft -> Done.
+```
 
-   ```text
-   status: Ready
-   owner: Delivery Lead
-   warnings: DoR missing: Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.
-   ```
+**4. Start work.**
 
-   Draft to Done: *Illegal story transition: Draft -> Done.*
+**Tell the assistant:** "US-001 is in progress. Is the project still healthy?"
 
-4. **Start work.**
+```text
+/story-status ALTA_PROV --story US-001 --set "In Progress"
+/health ALTA_PROV
+```
 
-   **Tell the assistant:** "US-001 is in progress. Is the project still healthy?"
+Real result of `/health`: `"verdict": "CLEAN"`, `"findings": []`. Each move is recorded and added to the search memory at once, so health stays clean through the sprint. With several stories, moving one does not touch the others. A story turns **Stale** only when something it was built from changes ([scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)).
 
-   **You'll see:** In progress; health clean.
+**5. Finish the story with its acceptance evidence.**
 
-   **What it means:** Each move is recorded and added to the search memory at once, so health stays clean through the sprint. Moving US-001 does not touch the other stories: they stay ready. A story is marked stale only when something it was built from changes (scenario 9).
+**Tell the assistant:** "US-001 is in review. Then mark it done with the demo notes as evidence: input/evidence_us001_en.md."
 
-   ```text
-   /story-status ACME_PORTAL --story US-001 --set "In Progress"
-   /health ACME_PORTAL
-   ```
+```text
+/story-status ALTA_PROV --story US-001 --set "In Review"
+/story-status ALTA_PROV --story US-001 --set Done --evidence input/evidence_us001_en.md
+```
 
-5. **Finish the story with its acceptance evidence.**
+| In | Out |
+|---|---|
+| `input/evidence_us001_en.md`, the notes of a demo | A copy at `04_backlog/acceptance_evidence/US-001-evidence_us001_en.md`, traced to the story |
 
-   **Tell the assistant:** "US-001 is in review. Then mark it done with the demo notes as evidence: input/interactions/us-001-acceptance.md."
+Real result (abridged): `"status": "Done"`, with the evidence path and a warning that the Definition of Ready must pass before the Definition of Done can:
 
-   **You'll see:** Done, with the evidence stored with the story and a warning that the Definition of Ready must pass before the Definition of Done can.
+```text
+DoD missing: DoR must pass before DoD can pass.
+```
 
-   **What it means:** The evidence file (here the notes of a demo) is copied into the project and traced to the story. Done is checked against the Definition of Done; by default a missing item is a warning, with a strict gate the move is refused. Open implementation feedback on the story is one of those items (scenario 10).
+Done is checked against the Definition of Done; by default a missing item is a warning, with a strict gate the move is refused. Open implementation feedback on the story is one of those items ([scenario 10](#scenario-10-development-finds-a-hole)).
 
-   ```text
-   /story-status ACME_PORTAL --story US-001 --set "In Review"
-   /story-status ACME_PORTAL --story US-001 --set Done --evidence input/interactions/us-001-acceptance.md
-   ```
+**6. Report.**
 
-   ```text
-   status: Done
-   evidence: 04_backlog/acceptance_evidence/US-001-us-001-acceptance.md
-   warnings: DoD missing: DoR must pass before DoD can pass.
-   ```
+**Tell the assistant:** "Check health, refresh the board and build the dashboard."
 
-6. **Report.**
+```text
+/health ALTA_PROV
+/backlog-status ALTA_PROV
+/dashboard
+```
 
-   **Tell the assistant:** "Check health, refresh the board and build the dashboard."
+| In | Out |
+|---|---|
+| Every project in the folder you work in | `dashboard.html`, a read-only page (in a clone, written at the repository root, where it is git-ignored) |
 
-   **You'll see:** Health clean; three stories ready, one done (25%); and a dashboard page over every project.
-
-   **What it means:** The dashboard is a read-only page over every project in the folder you work in (in a clone, the repository root, where it is git-ignored).
-
-   ```text
-   /health ACME_PORTAL
-   /backlog-status ACME_PORTAL
-   /dashboard
-   ```
-
-   ```text
-   /health          verdict: CLEAN
-   /backlog-status  Ready: 3; Done: 1; done_percent: 0.25
-   ```
-
-   Writes `dashboard.html`.
+Real result: `/backlog-status` now says `"Done": 1` and `"done_percent": 1.0`, and `/dashboard` answers with `"count": 1` and `"workspaces": ["ALTA_PROV"]`. The dashboard has its own section on [page 06](06-deliver-and-follow.md#dashboard).
 
 ### What you have now
 
-One story done with traced evidence, three stories ready with frozen acceptance criteria, a refinement proposal on record, and health clean.
+One story done with traced evidence, a refinement proposal on record, a frozen copy of the acceptance criteria taken when the story became ready, and health clean.
 
-**Decision points.** The agent proposes refinements; you decide. If a story turns out to be the wrong shape because the scope changed, treat it as a change (scenario 9). When a developer finds something the backlog does not cover, register it as feedback (scenario 10).
+**Decision points.** The agent proposes refinements; you decide. If a story turns out to be the wrong shape because the scope changed, treat it as a change (scenario 9). When a developer finds something the backlog does not cover, register it as feedback (scenario 10). If a step refuses, see [page 13](13-when-something-went-wrong.md).
 
 ---
 
@@ -875,145 +877,130 @@ One story done with traced evidence, three stories ready with frozen acceptance 
 
 ### The situation
 
-`ACME_PORTAL` is ready to build: four stories, health clean. The client never said where "large claims" start, so early on you recorded an assumption to keep the team moving: *Only claims above 5,000 euros need a second approval; smaller claims need one* (`ASM-SECOND-APPROVAL-LARGE-ONLY`, owner BA, high risk). It stands in for the open question about business rules (`GAP-BUSINESS-RULES`).
-
-Then the claims director writes. Save this as input/interactions/email-approvals.md:
+ALTA_PROV is ready to build and health is clean. The Head of Purchasing had confirmed that a registration above the threshold goes to *the approvals queue of the Head of Purchasing* (`GAP-ACCEPTANCE`). Then the board writes. Save this as `input/board-note.md` (it is `tests/fixtures/inc9b/sync_note_board_en.md`):
 
 ```markdown
-From: Ana (ACME claims director)
-Subject: Approvals (FICTIONAL SAMPLE)
+# Board note, 2026-11-27
 
-After the audit last week, every claim needs a second approval from a senior adjuster,
-whatever the amount. Please update the plan.
+The board decided that registrations above the threshold now go to the Compliance reviewer instead of the Head of Purchasing. The approvals queue is for the Compliance reviewer only.
 ```
 
-You want the plan to follow the new rule, with a record of what changed and why.
+You want the plan to follow the new rule, with a record of what changed and why. Plain editing of the plan is not the way: every generated file changes only through Sentinel.
 
-### Steps
+![The flow of scenario 9: the note is registered with a cited analysis, a question quotes both sides, you accept or reject, accepting reopens the old answer, the new answer is processed and the documents are rebuilt.](images/scenario-scope-change.svg)
 
-1. **Register the email with a cited analysis.**
+<!-- Diagram source: user_guide/images/scenario-scope-change.mmd (re-render with tools/render_doc_diagrams.py) -->
 
-   **Tell the assistant:** "The client sent this email; it contradicts our approval assumption. Register it for ACME_PORTAL: input/interactions/email-approvals.md."
+### What to ask, and what comes out
 
-   **You'll see:** The email registered as source F-08, and a blocking question for you that quotes both sides: the email ("every claim needs a second approval from a senior adjuster, whatever the amount") and the assumption ("Only claims above 5,000 euros need a second approval"). It asks whether the change replaces the assumption; accepting invalidates the assumption and reopens the gap it holds; reject it if it does not.
+**1. Register the note with a cited analysis.**
 
-   **What it means:** Sentinel does not decide on its own that the email overrides the assumption. Without the analysis, the email would only be stored ("Prose is stored and indexed, not interpreted"). A quote that is not word for word in the email or the assumption makes the whole analysis refused, with nothing written.
+**Tell the assistant:** "The board sent this note and it contradicts the approval route we confirmed. Register it for ALTA_PROV: input/board-note.md."
 
-   The `sentinel-sync` skill reads the email and the assumption, writes a small analysis that quotes both, and runs:
+```text
+/sync ALTA_PROV --source input/board-note.md --analysis input/change-analysis.json
+```
 
-   ```text
-   /sync ACME_PORTAL --source input/interactions/email-approvals.md --note "approval rule changed" --analysis input/interactions/change-analysis.json
-   ```
+| In | Out |
+|---|---|
+| `input/board-note.md` and an analysis file the assistant writes (`tests/fixtures/inc9b/sync_analysis_board_en.json`) | The note stored as source `F-03` under `07_changes/03_domain_updates/`, the analysis under `01_discovery/change_analyses/`, and one blocking question in `01_discovery/gaps.md` |
 
-   ```text
-   source_id: F-08
-   change_analysis: opened GAP-CHG-FDC2C6
-   next: Ask the BA to confirm each one: /gaps ACME_PORTAL --id GAP-CHG-x --disposition accepted|rejected
-   ```
+The analysis quotes both sides word for word: the note ("now go to the Compliance reviewer instead of the Head of Purchasing") and the answer it would replace ("send it to the approvals queue of the Head of Purchasing"). Without it the note would only be stored: *Prose is stored and indexed, not interpreted*. A quote that is not word for word in the note or the answer makes the whole analysis refused, with nothing written. Real result (abridged):
 
-   ```text
-   Late change on ASM-SECOND-APPROVAL-LARGE-ONLY (invalidate_assumption): CHG-007: "every claim needs a second approval from a senior adjuster, whatever the amount"; ASM-SECOND-APPROVAL-LARGE-ONLY: "Only claims above 5,000 euros need a second approval"
-   Does the change in CHG-007 replace what ASM-SECOND-APPROVAL-LARGE-ONLY says? (accepting invalidates ASM-SECOND-APPROVAL-LARGE-ONLY and reopens the gap it holds; reject it if it does not.)
-   ```
+```json
+"change_analysis": {
+  "analysis": ".../01_discovery/change_analyses/CHG-002-change-analysis.json",
+  "opened": ["GAP-CHG-CEC9DD"],
+  "skipped_existing": [],
+  "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
+}
+```
 
-2. **Sentinel holds the backlog until you decide.**
+The question reads: *Late change on GAP-ACCEPTANCE (reopen_gap): ... Does the board decision of 27 November replace the confirmed approval route?*
 
-   **Tell the assistant:** "Update the backlog. And what's next?"
+**2. Sentinel holds the backlog until you decide.**
 
-   **You'll see:** A refusal: blocking questions remain open; decide the late change as accepted or rejected, then run the backlog again. "What's next" says: *Confirm a late change*: read the question (the note and the item it changes are both quoted), then accept it to apply the change or reject it as a false alarm.
+**Tell the assistant:** "Update the backlog. And what's next?"
 
-   **What it means:** Nobody builds a backlog on a decision still in doubt.
+```text
+/backlog ALTA_PROV
+/next ALTA_PROV
+```
 
-   ```text
-   /backlog ACME_PORTAL
-   /next ACME_PORTAL
-   ```
+Real result of `/backlog` (exit 4, nothing rebuilt):
 
-   ```text
-   /backlog  sentinel error: Cannot run /backlog while project health is DIRTY: Blocking gaps remain open. Decide the late change: run /gaps ACME_PORTAL --id GAP-CHG-FDC2C6 --disposition accepted|rejected. Then run /backlog again.
-   /next     Confirm a late change: A late change waits for your decision: GAP-CHG-FDC2C6. Read each one in gaps.md (the note and the item it changes are both quoted), then accept it to apply the change or reject it as a false alarm.
-   ```
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
+1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
+2. Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-002.
+```
 
-3. **Accept the change.** You agree the email replaces the assumption.
+Real result of `/next` (abridged): `"title": "Confirm a late change"`, `"command": "/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected"`. Nobody builds a backlog on a decision still in doubt.
 
-   **Tell the assistant:** "Accept the late change: the email replaces the assumption."
+**3. Accept the change.**
 
-   **You'll see:** The change applied; the assumption invalidated.
+**Tell the assistant:** "Accept the late change: the board's note replaces the confirmed route."
 
-   **What it means:** The assumption is marked invalidated in the assumptions list (it is kept, not deleted), and the brief, PRD, specs and backlog built on it are out of date. Had you rejected the change, with a reason, nothing else would move.
+```text
+/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted
+```
 
-   ```text
-   /gaps ACME_PORTAL --id GAP-CHG-FDC2C6 --disposition accepted
-   ```
+Real result (abridged): `"disposition": "accepted"` and
 
-   ```text
-   applied: kind invalidate_assumption, target ASM-SECOND-APPROVAL-LARGE-ONLY
-   invalidated_assumptions: ASM-SECOND-APPROVAL-LARGE-ONLY
-   ```
+```json
+"applied": { "kind": "reopen_gap", "target": "GAP-ACCEPTANCE", "reopened_gaps": ["GAP-ACCEPTANCE"], "invalidated_assumptions": [] }
+```
 
-   Status `INVALIDATED` in `01_discovery/assumptions.md`. Rejecting: `--disposition rejected --reason "..."`.
+The old answer is reopened, not deleted: its previous text stays on record. Had you rejected the change, with `--disposition rejected --reason "..."`, nothing else would move. If the late change contradicts an **assumption** you recorded earlier instead of a confirmed answer, the analysis says `invalidate_assumption`, accepting it marks the assumption `INVALIDATED` in `01_discovery/assumptions.md`, and the gap it stood in for reopens. This variant was not run here. The command only reopens the question: the brief, the specs and the backlog stay out of date.
 
-4. **Sentinel tells you what to rebuild.**
+**4. Give the new rule as the answer, then rebuild.** Save the answer as `input/acceptance-answer.md` (`tests/fixtures/inc9b/sync_answer_acceptance_en.md`):
 
-   **Tell the assistant:** "Update the backlog."
+```markdown
+### GAP-ACCEPTANCE
+- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer.
+- Owner / source: Head of Purchasing
+- Evidence or reference: board note 2026-11-27
+- Decision status: confirmed
+```
 
-   **You'll see:** A refusal that names the out-of-date files and the steps: the brief, then the specs, then the backlog. "What's next" says: regenerate what the change made stale, starting with the brief.
+**Tell the assistant:** "Process the answer in input/acceptance-answer.md, then rebuild the specs, the backlog and the quality check."
 
-   **What it means:** Rebuild in that order.
+```text
+/resolve-gaps ALTA_PROV --source input/acceptance-answer.md
+/specs ALTA_PROV
+/backlog ALTA_PROV
+/quality ALTA_PROV
+```
 
-   ```text
-   /backlog ACME_PORTAL
-   ```
+| In | Out |
+|---|---|
+| The answer file | `GAP-ACCEPTANCE` closed again (`"closed": ["GAP-ACCEPTANCE"]`), the brief rebuilt with the new rule, new `03_specs/`, `04_backlog/` and `05_quality/` files, and a change record under `07_changes/04_regeneration/` |
 
-   ```text
-   sentinel error: Cannot run /backlog while project health is DIRTY: knowledge changed after project-brief.md, prd.md, specs.md, BACKLOG.md, implementation_readiness.json were generated. Run /brief, then /specs, then /backlog.
-   next step: Run /brief, then /specs, then /backlog.
-   ```
+The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and the backlog has `"story_count": "2"`: the old story is not retired and nothing marks it as replaced. Tell the delivery team which story the new rule replaces. In another run, where `US-001` was already Ready, it stayed Ready and no file listing acceptance-criteria differences was written.
 
-   `/next` says *Regenerate what the change made stale*, with `/brief ACME_PORTAL`.
+**5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 
-5. **Record the new rule as the answer, then rebuild in order.** The question the assumption stood in for is still open. Answer it with the client's words. Save this as input/interactions/approval-answer.md:
+```text
+sentinel error: Cannot run /quality while project health is DIRTY: Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, ...). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-002; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
+```
 
-   ```markdown
-   ### GAP-BUSINESS-RULES
-   - Answer: Every claim needs a second approval from a senior adjuster, whatever the amount (email of 14 March).
-   - Owner / source: Ana, ACME claims director
-   - Evidence or reference: workshop minutes, 12 March
-   - Decision status: confirmed
-   ```
+You have already applied the change as an answer and regenerated, so record the review. The id is the one `/next` or `/health` names: it can differ from run to run.
 
-   **Tell the assistant:** "Process the answer in input/interactions/approval-answer.md, then rebuild the brief, specs, backlog and quality check, and check health and status."
+**Tell the assistant:** "I checked with the Head of Purchasing: the new route is the confirmed answer. Record the review."
 
-   **You'll see:** The business-rules question closed; four stories; health clean; verdict ready with warnings. The brief now says every claim needs a second approval from a senior adjuster, whatever the amount, cited to the answer file.
+```text
+/trace ALTA_PROV --reviewed CHG-002 --reason "Checked with the Head of Purchasing: the new route is the confirmed answer, and the specs and backlog were rebuilt from it."
+/quality ALTA_PROV
+/status ALTA_PROV
+```
 
-   **What it means:** A change record is kept for each regenerated file (spec units, PRD, specs, epic).
-
-   ```text
-   /resolve-gaps ACME_PORTAL --source input/interactions/approval-answer.md
-   /brief ACME_PORTAL
-   /specs ACME_PORTAL
-   /backlog ACME_PORTAL
-   /quality ACME_PORTAL
-   /health ACME_PORTAL
-   /status ACME_PORTAL
-   ```
-
-   ```text
-   /resolve-gaps  closed: GAP-BUSINESS-RULES
-   /backlog       story_count: 4
-   /health        verdict: CLEAN
-   /status        verdict: READY_WITH_WARNINGS
-   ```
-
-   Change records: `07_changes/04_regeneration/`.
+Real result of `/trace`: `"reviewed_links": 14`, `"health": "CLEAN"`. `/quality` then answers `"verdict": "PARTIAL"` for both stories, and `/status` shows `"health": "CLEAN"`. The verdict stays `NOT_READY` because of the 15 pending marks of the brief, as in a first project: closing them is [page 06](06-deliver-and-follow.md#when-to-hand-off).
 
 ### What you have now
 
-The new rule in the brief, specs and backlog; the old assumption kept and marked invalidated; the email registered as a source; your decision on record as a closed late-change question; and health clean. If stories had already been ready, the list of acceptance-criteria changes would show each criterion that changed after it was frozen.
+The new rule in the brief, the specs and the backlog; the old answer kept on record, reopened and closed again; the note registered as a source; your decision recorded as a closed late-change question; and health clean.
 
-**Decision points.** The agent proposes the change; you decide. If the email only answered an open question, you would not need the analysis: answer the question (scenario 3). If it contradicted a confirmed answer instead of an assumption, accepting it would reopen that question with its previous answer kept on record.
-
-A late change on a confirmed answer uses `reopen_gap` in the analysis; the criteria differences are in `04_backlog/acceptance_criteria_deltas.md`.
+**Decision points.** The agent proposes the change; you decide. If the note only answered an open question, you would not need the analysis: answer the question ([scenario 3](#scenario-3-a-requirement-changes-mid-flight)). The other cases (a note that changes nothing, two sources that contradict each other, a source that was wrong) are on [page 10](10-new-source-midway.md#the-scope-changes-after-the-backlog-exists).
 
 ---
 
@@ -1021,157 +1008,328 @@ A late change on a confirmed answer uses `reopen_gap` in the analysis; the crite
 
 ### The situation
 
-`ACME_PORTAL`'s four stories are ready. A developer picks up US-003 (*While a claim is under review, the system shall show its current status to the policyholder*) and finds two problems: the policy system has no call that returns a claim's status, and the upload gateway rejects photos larger than 10 MB. You want both on record, the backlog held until they are settled, and a clean state once they are.
+The only story of ALTA_PROV is in progress. A developer picks up `US-001` and finds that the approvals queue cannot receive registrations that carry a scanned tax certificate larger than 10 MB. You want it on record, the backlog held until it is settled, and a clean state afterwards.
 
-### Steps
+![The flow of scenario 10: the finding is registered with its evidence, health turns dirty and the backlog refuses, you settle it, health returns to clean and you rebuild.](images/scenario-feedback-loop.svg)
 
-1. **Register the findings.**
+<!-- Diagram source: user_guide/images/scenario-feedback-loop.mmd (re-render with tools/render_doc_diagrams.py) -->
 
-   **Tell the assistant:** "While preparing US-003 we found two problems: the policy system has no claim-status call, and the upload gateway rejects photos over 10 MB. Register them as implementation feedback with their evidence."
+### What to ask, and what comes out
 
-   **You'll see:** Two findings accepted (IFB-001, IFB-002) and one new question for the missing status call, open, tied to US-003. A report is written.
+**1. Register the finding.**
 
-   **What it means:** Each finding has a type: a question someone must answer, an acceptance criterion that cannot hold, a new dependency, or a surface not covered. Reporting is not rewriting: the backlog is untouched. A finding without evidence is rejected ("evidence is required; implementation feedback cannot be anonymous"); evidence is a file, a contract, an error; never a guess.
+**Tell the assistant:** "While building US-001 we found that the approvals queue cannot receive tax certificates over 10 MB. Register it as implementation feedback with its evidence: the build note of the backend team."
 
-   The `sentinel-implementation-feedback` skill writes each finding and runs:
+```text
+/implementation-feedback ALTA_PROV --source input/feedback_alta_en.json
+```
 
-   ```text
-   /implementation-feedback ACME_PORTAL --source input/interactions/feedback-us003.json
-   ```
+| In | Out |
+|---|---|
+| A feedback file the assistant writes (`tests/fixtures/inc9b/feedback_alta_en.json`) | `07_changes/05_implementation_feedback/feedback_report.md` and, for a finding of type `gap`, a row in `01_discovery/implementation_feedback_gaps.md` |
 
-   ```text
-   accepted: IFB-001, IFB-002
-   rejected: []
-   ```
+The file holds one finding: its `id` (you choose it: `IFB-001`), its `type`, the `story`, a `status` (`open`) and its `evidence`. Real result: `"accepted": ["IFB-001"]`, `"rejected": []`. The question it opened:
 
-   Types: `gap`, `ac-challenge`, `new-dependency`, `surface-not-covered`. The `gap` finding opened `GAP-FEEDBACK-001` in `01_discovery/implementation_feedback_gaps.md`:
+```text
+| `GAP-FEEDBACK-001` | `US-001` | gap | OPEN | The approvals queue cannot receive registrations that carry a scanned tax certificate larger than 10 MB. |
+```
 
-   ```text
-   | `GAP-FEEDBACK-001` | `US-003` | gap | OPEN | The claim status shown to the policyholder must come from somewhere; the policy system has no claim-status call. |
-   ```
+The types are `gap` (a question someone must answer), `ac-challenge` (an acceptance criterion that cannot hold), `new-dependency` and `surface-not-covered`. Reporting is not rewriting: the backlog is untouched. A finding without evidence is rejected (*evidence is required; implementation feedback cannot be anonymous*): the evidence is a file, a contract or an error, never a guess. A finding can also ask Sentinel to send the stories of the spec units it affects back for review; Sentinel then marks only those stories stale.
 
-   Report: `07_changes/05_implementation_feedback/feedback_report.md`.
+**2. Sentinel holds the backlog on purpose.**
 
-2. **Sentinel holds the backlog on purpose.**
+**Tell the assistant:** "Check health, update the backlog and apply the refinement proposal in input/refinement_alta_en.json."
 
-   **Tell the assistant:** "Check health, update the backlog and refine it with the proposal in input/interactions/backlog-refinement.json."
+```text
+/health ALTA_PROV
+/backlog ALTA_PROV
+/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+```
 
-   **You'll see:** Health dirty: open implementation feedback blocks the Definition of Done for US-003 (2). The backlog and the refinement both refuse and tell you to record the decision on each finding (same id, status resolved), then run again.
+Real result of `/health`: `"verdict": "DIRTY"` with the finding `Open implementation feedback blocks DoD for US-001 (1).` Both other commands refuse (exit 4):
 
-   **What it means:** While feedback is open, the backlog, the quality check and the refinement refuse by design, so nobody rebuilds or reshapes the backlog on top of an unsettled problem. US-003 can still move, but done reports "Resolve open implementation feedback before treating the story as Done."
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY: Open implementation feedback blocks DoD for US-001 (1). Record the decision on each finding with /implementation-feedback ALTA_PROV --source FILE (same id, status resolved). Then run /backlog again.
+sentinel error: Cannot run /refine-backlog while project health is DIRTY: Open implementation feedback blocks DoD for US-001 (1). ...
+```
 
-   ```text
-   /health ACME_PORTAL
-   /backlog ACME_PORTAL
-   /refine-backlog ACME_PORTAL --source input/interactions/backlog-refinement.json
-   ```
+While feedback is open, the backlog, the quality check and the refinement refuse by design, so nobody rebuilds or reshapes the backlog on top of an unsettled problem. The story can still move, but Done warns: *Resolve open implementation feedback before treating the story as Done.*
 
-   ```text
-   /health          verdict: DIRTY
-                    findings: Open implementation feedback blocks DoD for US-003 (2).
-   /backlog         sentinel error: Cannot run /backlog while project health is DIRTY: Open implementation feedback blocks DoD for US-003 (2). Record the decision on each finding with /implementation-feedback ACME_PORTAL --source FILE (same id, status resolved). Then run /backlog again.
-   /refine-backlog  sentinel error: Cannot run /refine-backlog while project health is DIRTY: Open implementation feedback blocks DoD for US-003 (2). ...
-   ```
+**3. Settle the finding.** This is the BA's call, with the client or the team. Here the Product Owner decided that certificates above 10 MB are out of scope.
 
-   Done reports *DoD missing: Resolve open implementation feedback before treating the story as Done.*
+**Tell the assistant:** "IFB-001 is settled: tax certificates above 10 MB are out of scope, the form rejects them with a clear message (mail of the Product Owner, 22 November). Mark it resolved."
 
-3. **Settle each finding.** This is the BA's call. The status question needs the client: you ask, and on 20 March ACME agrees the status comes from the claims database. The upload limit is a platform fix: the infrastructure team raises it to 25 MB.
+```text
+/implementation-feedback ALTA_PROV --source input/feedback_resolved_alta_en.json
+```
 
-   **Tell the assistant:** "Both are settled. IFB-001: the claim status comes from the claims database, agreed with the client on 20 March (meeting minutes). IFB-002: the gateway limit is raised to 25 MB (infra ticket INF-12). Mark both resolved."
+```json
+{"findings": [{"id": "IFB-001", "type": "gap", "story": "US-001", "status": "resolved",
+               "summary": "Tax certificates above 10 MB are out of scope; the form rejects them with a clear message.",
+               "evidence": "Product Owner mail of 2026-11-22"}]}
+```
 
-   **You'll see:** Both accepted; the feedback question shown as resolved with the agreed text.
+The new file repeats the finding's id and sets the status. Real result: `"accepted": ["IFB-001"]` and the row of the question is now
 
-   **What it means:** The new file repeats each finding's id, and for the question its gap id. The feedback question is not in the usual gaps document, so the answers channel does not know it; it closes through feedback.
+```text
+| `GAP-FEEDBACK-001` | `US-001` | gap | RESOLVED | Tax certificates above 10 MB are out of scope; the form rejects them with a clear message. |
+```
 
-   ```json
-   {"findings": [
-     {"id": "IFB-001", "gap_id": "GAP-FEEDBACK-001", "type": "gap", "story": "US-003", "status": "resolved",
-      "summary": "Claim status comes from the claims database, not the policy system; agreed with the client on 20 March.",
-      "evidence": "meeting minutes, 20 March (FICTIONAL SAMPLE)"},
-     {"id": "IFB-002", "type": "ac-challenge", "story": "US-003", "status": "resolved",
-      "summary": "The upload limit is raised to 25 MB at the gateway.",
-      "evidence": "infra change ticket INF-12 (FICTIONAL SAMPLE)"}
-   ]}
-   ```
+The feedback question is not in the usual questions list, so the answers channel does not know it: an answers file with `### GAP-FEEDBACK-001` was processed with `"closed": []` and changed nothing. The question closes through feedback only.
 
-   ```text
-   /implementation-feedback ACME_PORTAL --source input/interactions/feedback-us003-resolved.json
-   ```
+**4. Health comes back by itself.**
 
-   ```text
-   accepted: IFB-001, IFB-002
-   | `GAP-FEEDBACK-001` | `US-003` | gap | RESOLVED | Claim status comes from the claims database, not the policy system; agreed with the client on 20 March. |
-   ```
+**Tell the assistant:** "What's the status of ALTA_PROV?"
 
-   `/resolve-gaps` does not know `GAP-FEEDBACK-001`.
+```text
+/status ALTA_PROV
+```
 
-4. **Health comes back by itself.**
+Real result: `"health": "CLEAN"`. Once no feedback is open, Sentinel recomputes health: you do not need to ask for a health check. If something else were still wrong, health would stay dirty and `/health` would name it.
 
-   **Tell the assistant:** "What's the status of ACME_PORTAL?"
+**5. Act on what you learned.**
 
-   **You'll see:** Health clean.
+**Tell the assistant:** "Apply the backlog refinement proposal, then rebuild the backlog and run the quality check."
 
-   **What it means:** Once no feedback is open, Sentinel recomputes health; you do not need to ask for a health check. If something else were still wrong, health would stay dirty and the health check would name it.
+```text
+/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+/backlog ALTA_PROV
+/quality ALTA_PROV
+```
 
-   ```text
-   /status ACME_PORTAL
-   ```
+Real result: `"accepted": ["BREF-001"]`, `"story_count": "1"` and `"verdict": "PARTIAL"`. If the answer to a finding changes the scope, carry it in as a change: answer or add it, then regenerate ([scenarios 3 and 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)).
 
-   `health: CLEAN`.
+**6. Later findings add up.** A week later the backend team finds that retrying the tax id check needs a message queue the platform does not have yet.
 
-5. **Act on what you learned.** The status needs a story that reads it from the claims database. Now that health is clean, the agent's proposal is accepted.
+**Tell the assistant:** "Register this as feedback: the retry of the tax id check needs a message queue the platform does not have. Evidence: the platform team note of 27 November."
 
-   **Tell the assistant:** "Apply the backlog refinement proposal, then rebuild the backlog and run the quality check."
+```text
+/implementation-feedback ALTA_PROV --source input/feedback_alta_second_en.json
+```
 
-   **You'll see:** The proposal accepted, four stories, quality partial.
-
-   **What it means:** The proposal for the missing story is on record for review. If the client's answer changes the scope, carry it in as a change: answer or add it, then regenerate (scenarios 3 and 9).
-
-   ```text
-   /refine-backlog ACME_PORTAL --source input/interactions/backlog-refinement.json
-   /backlog ACME_PORTAL
-   /quality ACME_PORTAL
-   ```
-
-   ```text
-   /refine-backlog  accepted: BREF-001
-   /backlog         story_count: 4
-   /quality         verdict: PARTIAL
-   ```
-
-   The proposal kind is `missing-story`.
-
-6. **Later findings add up.** A week later, US-004 hits a missing message queue.
-
-   **Tell the assistant:** "US-004 needs a message queue the platform does not have yet, to retry the policy lookup. Register it as feedback: input/interactions/feedback-us004.json."
-
-   **You'll see:** Accepted as IFB-003, with a new open question; earlier rows are kept. Health is dirty again (open implementation feedback blocks the Definition of Done for US-004) until this one is settled.
-
-   **What it means:** Numbering continues and history is kept.
-
-   ```text
-   /implementation-feedback ACME_PORTAL --source input/interactions/feedback-us004.json
-   ```
-
-   ```text
-   accepted: IFB-003
-   | `GAP-FEEDBACK-001` | `US-003` | gap | RESOLVED | ... |
-   | `GAP-FEEDBACK-002` | `US-004` | gap | OPEN | Retrying the policy lookup needs a message queue the platform does not have yet. |
-   ```
-
-   *Open implementation feedback blocks DoD for US-004 (1).*
+Real result: `"accepted": ["IFB-002"]`. Its type is `new-dependency`, so it opens no question, but it blocks all the same: `/health` is `DIRTY` again with *Open implementation feedback blocks DoD for US-001 (1).* until this one is settled. The id is the one you choose in the file: use the next number. The report lists the findings of the file you sent last; the earlier files stay next to it in `07_changes/05_implementation_feedback/` and the findings stay in the project state.
 
 ### What you have now
 
-Both problems from US-003 on record with their evidence and resolution, the backlog rebuilt once they were settled, a proposal for the missing story, and a running history of findings in which a new one picks up the next number.
+The finding on record with its evidence and its resolution, the backlog rebuilt once it was settled, a refinement proposal accepted, and a second finding that holds the backlog again until it is settled.
 
-**Decision points.** The developer reports; the BA decides. If the developer cannot point to evidence, it is a conversation, not a finding. A finding can also ask Sentinel to send the stories of the spec units it affects back for review; Sentinel then marks only those stories stale.
+**Decision points.** The developer reports; the BA decides. If the developer cannot point to evidence, it is a conversation, not a finding. The same flow, from the delivery side, is on [page 06](06-deliver-and-follow.md#the-development-team-asks-a-question-or-finds-a-problem).
+
+---
+
+## Situation: You take over a project, or come back after weeks
+
+### The situation
+
+A colleague handed you ALTA_PROV, or you left it for a month. You do not know what was decided, what is waiting and whether the files can be trusted. You want to know where it stands and what to do first, without reading every file. Nothing in this situation changes anything: these commands only read.
+
+![Take over a project: status, next step, health, sources, then act.](images/situation-take-over.svg)
+
+<!-- Diagram source: user_guide/images/situation-take-over.mmd (re-render with tools/render_doc_diagrams.py) -->
+
+### What to ask, and what comes out
+
+**Tell the assistant:** "I'm taking over ALTA_PROV. Where does it stand, what do I do first, and is anything out of date?"
+
+```text
+/status ALTA_PROV
+/next ALTA_PROV
+/health ALTA_PROV
+```
+
+| In | Out |
+|---|---|
+| The workspace `workspaces/ALTA_PROV/` as your colleague left it | Three answers on the screen. Nothing is written except the command log (`.sentinel/command_log.jsonl`) |
+
+In this project the colleague had answered the client's questions, built the backlog, moved the story to In Progress and registered one open implementation finding. Real result of `/status` (abridged):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "phase": "quality_completed",
+  "health": "DIRTY",
+  "readiness_stage": "READY_FOR_BACKLOG",
+  "verdict": { "verdict": "READY_WITH_WARNINGS", "blockers": [],
+               "warnings": ["Not implementable from discovery evidence: RU-001.",
+                            "Development certainty: NOT_READY_OPEN_UNCERTAINTY."] },
+  "gap_counts": { "open": 19, "blocking_open": 0, "closed": 11, "total": 30 }
+}
+```
+
+How to read it: `health` says whether the files still match what they were built from (here dirty), `verdict` says whether the project is ready to hand off, and `phase` is the last step done. The stage keeps the name `READY_FOR_BACKLOG` after the backlog exists. Real result of `/next`:
+
+```json
+{
+  "key": "health",
+  "title": "Settle the open implementation feedback",
+  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Open implementation feedback blocks DoD for US-001 (1). Record the decision on each finding with /implementation-feedback ALTA_PROV --source FILE (same id, status resolved).",
+  "command": "/implementation-feedback ALTA_PROV --source FILE",
+  "skill": "sentinel-implementation-feedback"
+}
+```
+
+Real result of `/health` (abridged): `"verdict": "DIRTY"`, `"findings": ["Open implementation feedback blocks DoD for US-001 (1)."]`, and a warning that the domain context changed after the backlog was generated.
+
+To see what the project was built from, ask "Which sources does ALTA_PROV have?" (`/sources ALTA_PROV`): each source with its number (`F-01`...), where its copy is, when it was registered, whether it is current or replaced, and which places of the documents it feeds. To find a past decision, ask "What does the project say about the approval threshold?": that is a search of the project memory and is on [page 17](17-traceability-and-memory.md). The weeks-away version, with the dashboard, is on [page 06](06-deliver-and-follow.md#picking-up-a-project-after-weeks).
+
+### What you have now
+
+A picture of the project in three answers: it is ready to hand off with warnings, it is blocked on one open finding, and you know the one command that moves it.
+
+**Decision points.** Do what `/next` says before anything else. If health is dirty, read `/health` before you rebuild anything: [page 13](13-when-something-went-wrong.md) says what each finding means.
+
+---
+
+## Situation: You prepare the demo for the sponsor
+
+### The situation
+
+The sponsor wants to see where ALTA_PROV stands on Thursday, and does not read Markdown. You want pages they can open in a browser, and a brief and a PRD you can send without surprises.
+
+![Prepare the demo: with health clean, build the dashboard, the readiness view, the other views and the exports.](images/situation-demo.svg)
+
+<!-- Diagram source: user_guide/images/situation-demo.mmd (re-render with tools/render_doc_diagrams.py) -->
+
+### What to ask, and what comes out
+
+**1. Make sure there is nothing to explain away.**
+
+**Tell the assistant:** "Is ALTA_PROV healthy? Settle anything open before the demo."
+
+```text
+/health ALTA_PROV
+```
+
+Real result once the open finding was resolved: `"verdict": "CLEAN"`.
+
+**2. Build the pages.**
+
+**Tell the assistant:** "Build the dashboard, then the readiness page, the diagrams, the PRD page and the backlog page."
+
+```text
+/dashboard
+/view ALTA_PROV --artifact readiness
+/view ALTA_PROV --artifact diagrams
+/view ALTA_PROV --artifact prd
+/view ALTA_PROV --artifact backlog
+```
+
+| In | Out |
+|---|---|
+| The documents of the project | `dashboard.html` in the folder you work in; `workspaces/ALTA_PROV/08_context_packs/views/readiness.html`, `diagrams.html`, `prd.html` and `backlog.html`. Each is a read-only page: never edit it |
+
+Real results (abridged): the readiness page says `"verdict": "READY_WITH_WARNINGS"` with `"items": 3`; the diagrams page has `"cards": 3, "drawn": 2, "pending": 1` (two drawn, one pending); the PRD page has `"sections": 42` and `"citations": 28`; the backlog page `"sections": 11`; the dashboard `"count": 1`. Add `--open` to `/dashboard` or `/view` to open the page in the browser.
+
+Two views refuse here because there is nothing to show yet (exit 4, *Artifact not generated yet for /view*): `release-guide` (it exists only for a project split into releases, see the next situation) and `prototype-manual` (it needs a prototype, see [scenario 6](#scenario-6-a-prototype-arrives)). Both name `/next` as the way forward.
+
+**3. Export what you will send.**
+
+**Tell the assistant:** "Export the brief for the sponsor. Then export the PRD as a final version."
+
+```text
+/export ALTA_PROV --artifact brief --format md
+/export ALTA_PROV --artifact prd --format md --final
+```
+
+Real result of the first (abridged): `"deliverable": "final"`, `"pending_marks": 0`, written to `08_context_packs/exports/project-brief.md`. The second refuses (exit 4):
+
+```text
+sentinel error: /export --final refused: 15 pending marks remain in the prd. Close them (or export without --final to get a marked draft).
+```
+
+An export that still has pending marks and no `--final` is stamped as a **draft**. Send the draft with that word on it, or close the questions the marks name first ([when to hand off](06-deliver-and-follow.md#when-to-hand-off)). There is **no export of the backlog, the stories or the test cases**, and no Jira or Azure DevOps link: show the backlog through the `backlog` view or the board file `04_backlog/BACKLOG.md`.
+
+### What you have now
+
+A dashboard, a readiness page, a diagrams page, a PRD page and a backlog page to open in a browser, a final brief and a clear answer on the PRD: not final until its marks are closed. More on [page 06](06-deliver-and-follow.md#showing-progress-to-the-sponsor-or-the-client).
+
+**Decision points.** Show the verdict as it is. A sponsor who sees `READY_WITH_WARNINGS` and the three open items trusts the next demo more than one who finds them later.
+
+---
+
+## Situation: You hand a project to development, one release at a time
+
+### The situation
+
+The Supplier Portal is too big for one release. You confirmed three releases: r1 (online supplier registration), r2 (Compliance approval) and r3 (payment setup). You hand the team r1 now, and r2 only when r1 is closed. This is the series of [page 09](09-big-changes-in-releases.md): here is only the hand-over.
+
+![Hand over a series: derive r1, hand over its files and the release guide, the team builds, close r1 with evidence, r2 is unblocked.](images/situation-handoff-releases.svg)
+
+<!-- Diagram source: user_guide/images/situation-handoff-releases.mmd (re-render with tools/render_doc_diagrams.py) -->
+
+### What to ask, and what comes out
+
+**1. Derive the files of the first release.**
+
+**Tell the assistant:** "Build the PRD, the specs, the backlog and the quality check for release r1."
+
+```text
+/specs ALTA_PROV --release r1
+/backlog ALTA_PROV --release r1
+/quality ALTA_PROV --release r1
+```
+
+| In | Out |
+|---|---|
+| The confirmed series | `03_specs/r1/` (`prd.md`, `specs.md`), `04_backlog/r1/` (`BACKLOG.md`, `EPIC-001.md`, `US-001.md`, `SLICE-PLAN.md`), `05_quality/r1/` (`TC-001.md`, `backlog_readiness_audit.md`) and `02_requirements/r1/project-brief.md` |
+
+These folders are what you hand to the team for r1: it needs nothing from `r2` or `r3`.
+
+**2. Give the sponsor and the team the map.**
+
+**Tell the assistant:** "Build the release guide, so everyone sees what comes in which release."
+
+```text
+/view ALTA_PROV --artifact release-guide
+```
+
+Real result (abridged): `"artifact": "release-guide"`, `"sections": 7`, written to `08_context_packs/views/release-guide.html` from `02_requirements/series/release-guide.md`. The guide lists the waves, each release with its goal and what it depends on, the frozen contracts between releases and the coverage matrix. A release that depends on one still open is marked *NOT READY by inheritance*. The guide is read with `/view`: `/export --artifact release-guide` is refused (exit 3) and names `/view`.
+
+**3. Say what the handover is, and what it is not.** Real result of `/status ALTA_PROV --release r1`: the verdict is `NOT_READY` (*14 pending marks block*), so what you hand over for r1 is a **draft**, and `/export --artifact brief --format md` says `"deliverable": "draft"`. `/export` takes no `--release`: it exports the project brief only, and the PRD of a split project does not exist as a whole, so `/export --artifact prd` refuses with *03_specs/prd.md is missing* and names `/specs ALTA_PROV`. Hand over the files of the release folders. There is no export of the backlog, the stories or the test cases.
+
+**4. Follow the build, release by release.**
+
+**Tell the assistant:** "US-001 of r1 is ready, owned by the Delivery Lead. Then it is in progress."
+
+```text
+/story-status ALTA_PROV --release r1 --story US-001 --set Ready --owner "Delivery Lead"
+/story-status ALTA_PROV --release r1 --story US-001 --set "In Progress"
+```
+
+Real result: `"previous_status": "Draft"`, `"status": "Ready"`, then `"In Progress"`. Every command that works on a story takes `--release r1`.
+
+**5. The team finds a hole.** In a project that is not split, this is `/implementation-feedback` (scenario 10). In a split project it does not apply: `/implementation-feedback` has no `--release`, and it refuses (exit 4):
+
+```text
+sentinel error: Cannot process implementation feedback before /backlog creates 04_backlog/EPIC-001.md.
+next step: Run /backlog first. (skill: sentinel-backlog)
+```
+
+Bring the finding in as a new source instead: `/sync ALTA_PROV --source input/build-note.md --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
+
+**6. Close the release.**
+
+**Tell the assistant:** "US-001 is in review and done, with the closing check as evidence. Close release r1."
+
+```text
+/story-status ALTA_PROV --release r1 --story US-001 --set "In Review"
+/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md
+/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
+```
+
+Real result of the close: `"status": "closed"`, the date, the story `US-001`, the evidence hash, `"unblocked": ["r2"]`, and the guide recompiled with r1 `closed ... (evidence r1-closing-check.md)`. A release cannot close while a story is not Done, nor without evidence and the names of the BA and the technical team (page 09, step 6). `/next ALTA_PROV --release r2` now says *Prepare PRD and specs* with `/specs ALTA_PROV --release r2`.
+
+### What you have now
+
+The files of r1 handed over, a release guide the sponsor can open, r1 closed with its evidence, and r2 unblocked. Moving scope between releases, a unit that lands on a closed release and splitting a change are on [page 09](09-big-changes-in-releases.md).
+
+**Decision points.** Close a release only with real evidence; the next one starts from what it froze. If the client asks for more in a closed release, it is a change: [page 09, step 9](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release).
 
 ---
 
 ## Smaller situations
 
-Short recipes that do not need a full story.
+Short recipes that do not need a full story. Each one is a real run on ALTA_PROV unless it says otherwise.
 
 ### A pile of unstructured requests before any project exists
 
@@ -1181,94 +1339,86 @@ Short recipes that do not need a full story.
 
 **What it means:** It creates nothing. After you confirm, create each project and load its first file; later files are added as new sources.
 
-Skill `sentinel-intake-triage`; then `/init` and `/ingest` per project, `/sync --source` for each further file.
+Skill `sentinel-intake-triage`; then `/init` and `/ingest` per project, `/sync --source` for each further file. This is a skill, not a command, so there is no run to show. More on [page 04](04-from-request-to-brief.md).
 
 ### Design or Technology must deepen the analysis
 
-**Tell the assistant:** "Write a context request for Design on ACME_PORTAL. When the pack arrives, mark it answered; then close it: design pack delivered and synced."
-
-**You'll see:** A request for the team; it then moves from active to answered to closed (or to obsolete). Closing needs a reason.
-
-**What it means:** Domains are technology, design, quality, frontend and backend. Bring the team's delivery in as a new source, so it is registered, redacted and checked for contradictions.
+**Tell the assistant:** "Write a context request for Design on ALTA_PROV. When the pack arrives, mark it answered; then close it: design pack delivered and synced."
 
 ```text
-/context-request ACME_PORTAL --domain design
-/context-request ACME_PORTAL --id CTX-001 --status answered
-/context-request ACME_PORTAL --id CTX-001 --status closed --reason "design pack delivered and synced"
+/context-request ALTA_PROV --domain design
+/context-request ALTA_PROV --id CTX-001 --status answered
+/context-request ALTA_PROV --id CTX-001 --status closed --reason "design pack delivered and synced"
 ```
 
-Delivery: `/sync --source FILE`.
+**You'll see:** A request for the team at `08_context_packs/requests/design_context_request.md` (real result: `"context_request_id": "CTX-001"`); it then moves from `active` to `answered` to `closed`, or to `obsolete`. Closing needs a reason.
+
+**What it means:** The domains are technology, design, quality, frontend and backend. Bring the team's delivery in as a new source (`/sync --source FILE`), so it is registered, redacted and checked for contradictions.
 
 ### The PRD is accurate but thin
 
 **Tell the assistant:** "Improve the wording of the PRD overview with paragraphs that each cite local evidence."
 
-**You'll see:** Composed paragraphs. A block aimed at a section that still has pending input is refused: "section 1 still contains pending input; resolve the feeding gap before composing narrative."
-
-**What it means:** Citations must be exact. Never change the PRD by hand.
-
 ```text
-/compose ACME_PORTAL --source input/interactions/composition.json
+/compose ALTA_PROV --source input/composition_alta_en.json
 ```
 
-*COMP-001: section 1 still contains pending input; resolve the feeding gap before composing narrative.*
+**You'll see:** Real result: `"accepted": ["COMP-001"]`. The paragraph appears in the PRD under "Agent Composition", with `Origin: agent` and its citations. A block aimed at a section that still has pending input is refused (exit 3):
+
+```text
+sentinel error: No PRD composition blocks were accepted: COMP-001: section 2 still contains pending input; resolve the feeding gap before composing narrative. Details in 03_specs/compositions/composition_report.md.
+```
+
+**What it means:** Citations must be exact. Never change the PRD by hand. More on [page 05](05-from-brief-to-backlog.md#polish-the-prd-wording).
 
 ### Check that the brief's parts agree
 
-**Tell the assistant:** "Check whether any two parts of the ACME_PORTAL brief contradict each other, or a need has no counterpart."
-
-**You'll see:** Findings such as an in-scope item with no screen; each opens a question.
-
-**What it means:** It looks for two places that cannot both be true.
+**Tell the assistant:** "Check whether any two parts of the ALTA_PROV brief contradict each other, or a need has no counterpart."
 
 ```text
-/self-review ACME_PORTAL --crosses --source input/interactions/crosses.json
+/self-review ALTA_PROV --crosses --source input/crosses_alta_en.json
 ```
 
-Findings open `GAP-XRV-...` questions.
+**You'll see:** Real result: `"counts": {"conflict": 0, "missing": 1}` and `"gaps_opened": ["GAP-XRV-49767003"]`. The finding was a rule of section 2.2 ("A supplier without a tax number is rejected.") with no step in the process of section 3.2.
+
+**What it means:** It looks for two places that cannot both be true, and each finding opens a `GAP-XRV-...` question; the brief is never edited. Without a file the command refuses (exit 3, */self-review needs --source PATH*), and a file without a `crosses` list too (*The payload needs a non-empty `crosses` list.*). For a change, the same check is `--change CHG-nnn`: [page 07](07-open-a-change.md).
 
 ### A skeptical pass over the PRD before handoff
 
 **Tell the assistant:** "Do a skeptical review of the PRD before we hand off."
 
-**You'll see:** Cited skeptical findings registered as questions, and hard-to-reverse decisions listed in a decision register.
-
-**What it means:** It rewrites nothing.
-
 ```text
-/self-review ACME_PORTAL --source input/interactions/self-review.json
+/self-review ALTA_PROV --source input/self_review_alta_en.json
 ```
 
-Decisions are `DEC-...` entries in `03_specs/self_review/decision_register.md`.
+**You'll see:** Real result: one question registered (`"merged": ["GAP-SELFREVIEW-BASELINE"]`: *Which measured baseline supports the five days the PRD gives as today's registration time?*) and one hard-to-reverse decision (`"decisions": ["DEC-009"]`: the Head of Purchasing as the only approver).
+
+**What it means:** It rewrites nothing. Decisions are `DEC-...` entries in `03_specs/self_review/decision_register.md`, in the status `pending_review`, and the report is `03_specs/self_review/self_review_report.md`. The quotes must be word for word from the brief, the PRD or the specs. Before `/specs` the command refuses (exit 4, *Cannot self-review before /specs creates PRD/spec artifacts.*).
 
 ### Hand a draft to a stakeholder
 
-**Tell the assistant:** "Export the brief for the stakeholder. Then export the PRD as a final version."
-
-**You'll see:** The brief exported; an export with pending marks is stamped as a draft. The final PRD refuses until no pending marks remain: "17 pending marks remain in the prd. Close them (or export without final to get a marked draft)."
-
-**What it means:** You can export the brief, the PRD, the questions list or a context request (which needs a domain), as plain Markdown; the PRD also as MDX; the questions list also as an interview script or an FAQ with the confirmed answers.
+**Tell the assistant:** "Export the PRD for the stakeholder. Then export it as a final version."
 
 ```text
-/export ACME_PORTAL --artifact brief --format md
-/export ACME_PORTAL --artifact prd --format md --final
+/export ALTA_PROV --artifact prd --format md
+/export ALTA_PROV --artifact prd --format md --final
 ```
 
-*/export --final refused: 17 pending marks remain in the prd. Close them (or export without --final to get a marked draft).* Artifacts: `brief`, `prd`, `gaps`, `context-request` (needs `--domain`). Formats: `md`; `mdx` (PRD only); `interview` and `faq` (gaps only).
+**You'll see:** The first works and says `"deliverable": "draft"`, `"pending_marks": 15`, written to `08_context_packs/exports/prd.md` with a draft banner. The second refuses (exit 4): *15 pending marks remain in the prd. Close them (or export without --final to get a marked draft).*
+
+**What it means:** You can export the brief, the PRD, the questions list or a context request (which needs a domain), as plain Markdown; the PRD also as MDX; the questions list also as an interview script or an FAQ with the confirmed answers. `/export ALTA_PROV --artifact gaps --format interview` wrote `08_context_packs/exports/gaps-interview.md`. Artifacts: `brief`, `prd`, `gaps`, `context-request` (needs `--domain`), and for changes `borde`, `decisiones` and `release-guide` (read with `/view`). Formats: `md`; `mdx` (PRD only); `interview` and `faq` (gaps only).
 
 ### See every project at once
 
 **Tell the assistant:** "Build the dashboard of all my projects and open it."
 
-**You'll see:** A read-only page over every project. See [Dashboard](06-deliver-and-follow.md) and [Themes](20-appendix-customization-team.md).
-
-**What it means:** It is written in the folder you work in.
-
 ```text
 /dashboard --open
 ```
 
-Optionally `--theme NAME_OR_PATH`; writes `dashboard.html`.
+**You'll see:** A read-only page over every project, `dashboard.html`, in the folder you work in. Optionally `--theme NAME_OR_PATH`. See [Dashboard](06-deliver-and-follow.md#dashboard) and [Themes](20-appendix-customization-team.md).
+
+**What it means:** It is written where you run the command, not inside a project.
 
 ### Developers need sample data
 
@@ -1276,8 +1426,6 @@ Optionally `--theme NAME_OR_PATH`; writes `dashboard.html`.
 
 **You'll see:** Disposable CSV, JSON or SQL files, marked as synthetic.
 
-**What it means:** They are kept out of git, never evidence and never cited; validation flags any citation to them.
-
-There is no command; skill `sentinel-handoff-datasets` writes under `08_context_packs/synthetic/`.
+**What it means:** They are kept out of git, never evidence and never cited; validation flags any citation to them. There is no command; skill `sentinel-handoff-datasets` writes under `08_context_packs/synthetic/`.
 
 ---

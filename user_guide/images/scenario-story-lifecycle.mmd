@@ -1,0 +1,8 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart LR
+    A["Draft"] --> B["Ready"]
+    B --> C["In Progress"]
+    C --> D["In Review"]
+    D --> E["Done"]
+    B -. "source changed" .-> F["Stale"]
+    C -. "source changed" .-> F
