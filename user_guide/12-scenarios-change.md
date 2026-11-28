@@ -692,6 +692,59 @@ What happens to an affected story depends on how far it got. These three cases w
 
 A `REMOVED` requirement whose stories are all not implemented makes no story: the stories are marked `Stale` and nothing else. The project's `/backlog` keeps these stories when it runs again, and keeps `modificada_por`.
 
+### Variant: the request already says everything
+
+Sometimes the request is not a note but a finished document: objective, users, process, rules and acceptance criteria are all written, as in `change-request.md` above. After the scope round, no question asks for the rules or the acceptance criteria: the request already gives them (an itemized "Acceptance criteria" heading, or `CA-` and `AC-` ids, count as the acceptance signal). What happens if you compile the brief before extracting the request?
+
+**Tell the assistant:** "Compile the brief of CHG-001 now, and give me a draft I can read."
+
+**You'll see:** Section 7 (rules and acceptance) says `⏳ PENDING EXTRACTION: the request covers this and it is not in the brief yet`, and section 9 adds `extraction pending: §7`. The draft export is allowed; its banner says the request content is not extracted yet; the final export is refused.
+
+**What it means:** Sentinel does not write the rules of the request into the brief on its own and does not invent a question to ask for them: you transcribe them through `/extract` (inventory, cited proposals, confirmation), which is what `/next` asks for in the walk above. The marks block nothing by themselves, but they stop the final export, because they mean the brief does not hold what the request says. Once the extraction is confirmed the sections fill and the marks clear; a section whose elements were all discarded says so and points to section 9, where each discard keeps its reason. After the brief, the step is `requirements` only while no row carries `ADDED`, `MODIFIED` or `REMOVED`.
+
+```text
+/brief ALTA_PROV --change CHG-001
+/export ALTA_PROV --artifact brief --change CHG-001
+/export ALTA_PROV --artifact brief --change CHG-001 --final
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "path": "workspaces/ALTA_PROV/02_requirements/CHG-001/project-brief.md",
+  "summary": {
+    "pending": 16,
+    "blocking_open": 1
+  }
+}
+```
+
+(abridged)
+
+```json
+{
+  "artifact": "brief",
+  "path": "workspaces/ALTA_PROV/08_context_packs/exports/CHG-001-project-brief.md",
+  "deliverable": "draft",
+  "pending_marks": 1,
+  "extraction_pending": ["7"],
+  "deferred_marks": 15
+}
+```
+
+(abridged)
+
+```text
+sentinel error: /export --final refused: 1 section(s) of the brief not yet extracted from the request (§7).
+```
+
+The draft banner reads "DRAFT — 1 pending marks remain: this is a working document, not a deliverable. Once none remain, regenerate it with `/export --final`. Also, the request content is not yet extracted in §7." `pending_marks` is the blocking count only; the extraction sections are reported apart. A change written in Spanish shows the same marks as `⏳ PENDIENTE`, `⏳ PENDIENTE DOMINIO` and `⏳ PENDIENTE DE EXTRACCIÓN`: a change speaks the language of its request.
+
+The extraction steps `/next` names, in order: `extract_inventory` (`/extract`), `extract_proposals` (fill the worksheet, `--proposals FILE`), `extract_confirm` (`--confirm SECTION` or `--confirm all`; a flagged element with `--confirm-item ID`), `extract_orphans` when an element left the request but its rows still stand (`--reject-item ID --reason "..."`), and `preserved` until each preserved surface has its `UNCHANGED` row. If Sentinel cannot read a registered request file, the step is `extract_unreadable`: load a readable copy with `/sources ... --load FILE --role pedido --change CHG-001` and mark the unreadable one as superseded.
+
+The same works on a new project, without `--change`, when the request carries written ids ([A mature request with numbered rules](04-from-request-to-brief.md#a-mature-request-with-numbered-rules)). A request without written ids, a project that already has specs, and a project on the brief v1 see none of it. To delegate a question or classify an open item without an answer, see [page 08](08-consolidate-and-deliver-a-change.md#moving-on-without-an-answer-delegating-and-reviewing); a second version of the request while the change is open is on [page 10](10-new-source-midway.md).
+
 ### What you have now
 
 A change, `CHG-001`, with a confirmed border of seven surfaces, the questions the existing documents answered closed with their quotes, a request extracted element by element (23 of 23), a final brief, 7 units grouped by what they touch, five stories (one an enabler), five test cases, and the verdict `VALID` with `done` as the next step. The project itself is untouched. The stories of a change are derived and traced, but nothing marks them as built: their status moves with `/story-status`.
