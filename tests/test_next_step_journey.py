@@ -48,7 +48,16 @@ class NextStepTests(unittest.TestCase):
     def key(self, state, **kwargs):
         options = {"has_stories": True, "has_brief": True}
         options.update(kwargs)
-        return next_step("NXT", state, self.verdict, **options)
+        # IMP-441 (D-41): /next reads the workspace's own health findings. These cases inject a stage and a
+        # health that the bare /ingest workspace below does not have (its blocking gaps are open), so the
+        # workspace findings follow the injected health instead of contradicting it.
+        from unittest import mock
+
+        findings = [] if str(state.get("health", "CLEAN")).upper() != "DIRTY" else None
+        if findings is None:
+            return next_step("NXT", state, self.verdict, **options)
+        with mock.patch("sentinel.readiness_verdict._blocking_health_findings", return_value=findings):
+            return next_step("NXT", state, self.verdict, **options)
 
     def test_after_quality_the_next_step_is_handoff(self):
         state = {"readiness_stage": "READY_FOR_BACKLOG", "phase": "quality_completed", "health": "CLEAN"}
