@@ -333,7 +333,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
    - (inferred) Registrations are saved in one step, because the submit handler writes the supplier and its contacts together. (harvest B1)
    ```
 
-5. **Check the request against the code.** The request asks for an approval that the code does not have. The assistant writes the scrutiny finding (it reads the project's domain context, and the harvest is part of it) and Sentinel merges it as a question; scrutiny proposes questions and never closes one. To check that each sentence of the brief holds against its source, ask for the anchor review: it grades each line (holds, says less, says the opposite) and failures open questions (`GAP-ANC-...`); see [page 07](07-open-a-change.md).
+5. **Check the request against the code.** The request asks for an approval that the code does not have. The assistant writes the scrutiny finding (it reads the project's domain context, and the harvest is part of it) and Sentinel merges it as a question; scrutiny proposes questions and never closes one. To check that each sentence of the brief holds against its source, ask for the anchor review: it grades each line (holds, says less, says the opposite) and failures open questions (`GAP-ANC-...`); the request to make is "Check that each sentence of the brief holds against its source", and the command is `/scrutinize ALTA_PROV --mode anchors --source review.json` (see [`/scrutinize`](16-command-reference.md#scrutinize)). It does not go with `--change`, so run it on a project, not on a change.
 
    ```text
    /scrutinize ALTA_PROV --lens technical --source input/scrutiny.json
@@ -500,6 +500,7 @@ The last one has no command, and says what `done` means:
 - **Questions answered before they exist.** The first time the answer file `answers-crosses.md` was processed, the contradiction cross-read had not been recorded yet. The result said so, and nothing was lost: `closure_findings: ["GAP-CON-214484BC: not in gaps.md, so its answer was not applied; check the id."]`. After the cross-read the same file was processed again and both questions closed.
 - **The lenses step names a responses file.** `/next` says "answer them in a responses file (not in gaps.md, which Sentinel generates)": the questions are written by Sentinel; your answers go in your own file, in the format of [page 04](04-from-request-to-brief.md).
 - **The consolidation step.** The design said 1,000,000 where the request said 5,000,000, and the head chose the design. Sentinel will not seal a brief that holds both numbers. It marks `BR-02`, `Decision 1` and `Decision 3` for replacement; each replacement is shown and confirmed one at a time, and then the final brief reads as one text.
+- **The value has to be right everywhere, not only in the brief.** The proposal of `BR-02` quotes the request (5,000,000) but its statement says 1,000,000, the value the head chose. That is why the specs, the PRD, `US-003` and its test case all say 1,000,000 in this run: searching `03_specs/CHG-001/`, `04_backlog/` and `05_quality/CHG-001/` for `5,000,000` finds nothing. Sentinel does not check a statement against your decisions, so make that search yourself; see the warning on [page 08](08-consolidate-and-deliver-a-change.md#apply-the-decisions-to-the-brief-text).
 - **Deferred questions stop `--final`.** Nine non-blocking questions held back the final brief until each was classed as operational with a reason (`--impact operativo`); `construccion` instead if it blocks the build.
 - **The preserved surfaces.** The border had two preserved surfaces (the low-amount registration and the tax id check). Each one has to end with an `UNCHANGED` requirement; here those are `REQ-EARS-003` and `REQ-EARS-008`, and they come back in the specs as `preserved` and in the stories as pass-to-pass criteria.
 
@@ -511,7 +512,14 @@ The last one has no command, and says what `done` means:
 
 ### Variant: the project already has stories
 
-Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused and lists the known changes.
+Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. In an English workspace this refusal is printed in Spanish today:
+
+```text
+sentinel error: CHG-001 no es un cambio abierto de ALTA_PROV
+next step: Cambios conocidos: CHG-003.
+```
+
+This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-003` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.
 
 **Tell the assistant:** "Process the answers in input/rules.md for change CHG-003 of ALTA_PROV." The answer to `GAP-BUSINESS-RULES` has `- Delta: MODIFIED` and no `Affects` line.
 

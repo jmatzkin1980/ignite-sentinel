@@ -82,7 +82,7 @@ After `/init`, the same `/ingest` prints (abridged):
 
 The three questions are `GAP-OBJECTIVE`, `GAP-SCOPE` and `GAP-PRODUCT-ASIS-TOBE`. To get the change's questions again, ask: "Regenerate the questions of CHG-001." It rewrites the file and prints the counts (`/gaps ALTA_PROV --change CHG-001`). `--top` does not combine with `--change`.
 
-In a workspace that only has changes, a command written without `--change` answers with the change to use. [When something went wrong](13-when-something-went-wrong.md) lists those answers.
+In a workspace that only has changes, a command written without `--change` is refused (exit 4) and names the form that takes `--change`. The answers are on [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#3-specs-and-prd-of-the-change) and [what you can look at and send](08-consolidate-and-deliver-a-change.md#what-you-can-look-at-and-send).
 
 ## 2. Answer the scope with a border
 
@@ -313,7 +313,7 @@ Load the prototype with its role, then record the cross-read in a claims file. Y
   - Design: F-08 "Approval threshold: 1,000,000"
 ```
 
-(The full file, with two more claims, is `tests/fixtures/inc9b/change_cross_design_en.md`; there `F-REQ` and `F-DES` stand for `F-01` and `F-08`.)
+(The full file, with one more claim, is `tests/fixtures/inc9b/change_cross_design_en.md`; there `F-REQ` and `F-DES` stand for `F-01` and `F-08`.)
 
 ```text
 /cross ALTA_PROV --change CHG-001 --kind diseno --claims input/cross-design.md
@@ -373,33 +373,49 @@ Answer the blocking questions with a lettered option (`Option: A`) in a file (`t
 
 The accepted surface joins the border, so the extraction can cite it. The prototype's "Delegate approvals" (`GAP-SED-9C72B2D6`) can be accepted the same way, with the id of its question, or answered. The step `cross_new_surfaces` is gone from `/next` when every candidate is decided.
 
-**Already decided.** If a question the cross-read opens is one you already decided in this change, Sentinel does not ask it twice: it is born `PRE_DECIDED`, with your earlier answer loaded and its source named, and it does not block. In the example, recording the contradiction again (a second reading with other words, same quotes) opens `GAP-CON-89A32726` and the result lists it under `pre_decided`:
+**Already decided.** If a question the cross-read opens is one you already decided in this change, Sentinel does not ask it twice: it is born `PRE_DECIDED`, with your earlier answer loaded and its source named, and it does not block. In the example, a second reading of the same contradiction cites the same two statements with fewer words (`tests/fixtures/inc9b/change_cross_contradictions_again_en.md`, saved as `input/cross-contradictions-again.md`):
+
+```markdown
+- [CONTRADICTION] The request lets the Purchasing head approve what she entered herself in Decision 3 and forbids it in BR-04.
+  - Request: F-01 "cannot approve a registration she entered herself"
+  - Request: F-01 "can approve the registrations she entered herself"
+```
+
+```text
+/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims input/cross-contradictions-again.md
+```
+
+It opens `GAP-CON-5F5AE080` and the result lists it under `pre_decided`:
 
 ```json
 {
-  "gaps_opened": ["GAP-CON-89A32726"],
+  "gaps_opened": ["GAP-CON-5F5AE080"],
   "dropped_gaps": ["GAP-CON-214484BC"],
-  "pre_decided": ["GAP-CON-89A32726"]
+  "pre_decided": ["GAP-CON-5F5AE080"]
 }
 ```
 
-To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-89A32726"; to change it, answer it again; to refuse the earlier answer, answer it as pending.
+A question is identified by the words it quotes. A second reading that quotes exactly the same words gives the same question and nothing new opens (`gaps_opened` is empty).
+
+To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-5F5AE080"; to change it, answer it again; to refuse the earlier answer, answer it as pending.
 
 ```text
-/gaps ALTA_PROV --change CHG-001 --id GAP-CON-89A32726 --accept-prior
+/gaps ALTA_PROV --change CHG-001 --id GAP-CON-5F5AE080 --accept-prior
 ```
 
 ```json
 {
   "action": "accept_prior",
-  "gap_id": "GAP-CON-89A32726",
+  "gap_id": "GAP-CON-5F5AE080",
   "prior": "GAP-CON-214484BC",
   "match": "linked",
-  "basis": "quote",
+  "basis": "element",
   "option": "A",
-  "message": "CHG-001: GAP-CON-89A32726 closed with what GAP-CON-214484BC decided"
+  "message": "CHG-001: GAP-CON-5F5AE080 closed with what GAP-CON-214484BC decided"
 }
 ```
+
+**Check the letter.** `--accept-prior` carries the earlier option letter as it was. A letter means "the first quote" or "the second quote" of the question it is in. If the second reading quotes the same statements in the same order, as above, the letter still points at the same statement. If it quotes them in the other order, the letter now points at the other statement, and the closed question shows your earlier answer text next to a letter that says the opposite. In that case do not use `--accept-prior`: answer the new question again in your answers file, with the letter you mean.
 
 A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed.
 
@@ -505,7 +521,7 @@ The implementability probe and the anchors review do not go with `--change`.
 
 **You'll see:** The list of rules, criteria, stories and decisions of the request with the lines of each, a reading plan in batches, a cited proposal for each (with the lines the assistant read) and the coverage (how many are confirmed out of the total).
 
-**What it means:** Nothing is confirmed on your behalf. You confirm by section, and a section goes into the brief with the literal text of the request. What Sentinel flagged (a contradiction with the baseline, an element the design does not back) you confirm one by one; an element read only in part is not confirmed until the reading is completed ("Completar las lecturas parciales"). The change is `done` only with the whole request covered. The change is `done` only with the whole request covered.
+**What it means:** Nothing is confirmed on your behalf. You confirm by section, and a section goes into the brief with the literal text of the request. What Sentinel flagged (a contradiction with the baseline, an element the design does not back) you confirm one by one; an element read only in part is not confirmed until the reading is completed (`/next` asks to complete the partial readings; in a Spanish change it prints that sentence in Spanish). The change is `done` only with the whole request covered.
 
 ```text
 /extract ALTA_PROV --change CHG-001
@@ -542,10 +558,12 @@ All the extraction files are in `02_requirements/CHG-001/extraction/` (not in `0
 - Treatment: requirement
 - Lines: 31
 - Quote: "A registration with an estimated yearly amount above 5,000,000 requires approval by the Purchasing head."
-- Statement: When the estimated yearly amount of a registration is above 5,000,000, the system shall require approval by the Purchasing head.
+- Statement: When the estimated yearly amount of a registration is above 1,000,000, the system shall require approval by the Purchasing head.
   - Delta: ADDED
   - Surface: Approval by amount
 ```
+
+**The statement carries the value that was decided.** The quote is the request word for word (`5,000,000`). The statement is the requirement that the specs, the PRD, the stories and the test cases will be built from, so it must say what the cross-reads decided: in the example the design governs the threshold, so the statement says `1,000,000`. Sentinel checks the quote against the request. It does not check the statement against your decisions: if the statement kept `5,000,000`, the requirement, the PRD, the story and its test case would all carry the amount you rejected, and every check would still pass. Before you confirm, read each statement that touches a decided question. The same check comes again at the consolidation, in [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#2-consolidate-the-brief).
 
 The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved surface of the border must end with an `UNCHANGED` row (here `BR-01` covers the tax ID check and the preserved paragraph covers the low-amount registration).
 

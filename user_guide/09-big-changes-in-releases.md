@@ -52,6 +52,17 @@ Without `--release` a command works on the whole project, and nothing changes fo
 
 ## 1. Ask whether to split
 
+**Before you start (a project).** The assessment reads a compiled brief of the current format. **Tell the assistant:** "Open ALTA_PROV from input/request.md, process the answers in input/answers.md and compile the brief for a UI project that starts from scratch." That is the request and one round of answers, then the brief with its profile and genesis (the files are `tests/fixtures/inc9b/series_request_en.md` and `series_answers_en.md`, saved as `input/request.md` and `input/answers.md`):
+
+```text
+/init ALTA_PROV
+/ingest ALTA_PROV --source input/request.md
+/resolve-gaps ALTA_PROV --source input/answers.md
+/brief ALTA_PROV --profile UI --genesis greenfield
+```
+
+Without that brief, `/split --assess` is refused (exit 4: `/split --assess needs a compiled brief v2: ... does not exist; run /brief ALTA_PROV --profile ... --genesis ... first`). After a plain `/brief` it is refused again (exit 3: `a v1 brief cannot be split ... recompile it with /brief PROJECT_ID --brief-version 2`). For a change, the brief it needs is the sealed final brief of the change ([page 08](08-consolidate-and-deliver-a-change.md#export-the-final-brief)).
+
 **Tell the assistant:** "Should ALTA_PROV be split into releases?"
 
 **You'll see:** a recommendation with its reasons, and nothing is split yet. The recommendation is `split`, `no_split` or `cannot_decide`.
@@ -140,7 +151,7 @@ The assistant (skill `sentinel-release-split`) writes a proposal file and gives 
 }
 ```
 
-(Abridged.) A stored proposal is still only a proposal. When the assessment says `no_split` the answer carries `"warning": "the assessment says no_split: the BA decides whether a series is worth it"` and the proposal is stored all the same.
+(Abridged.) A stored proposal is still only a proposal. When the assessment says `no_split` or `cannot_decide` the answer carries a warning (`"warning": "the assessment says no_split: the BA decides whether a series is worth it"`, or the same with `cannot_decide`) and the proposal is stored all the same. The project example above printed the `cannot_decide` one.
 
 A proposal that does not hold is refused as a whole, with every finding, and nothing is stored. A cut quoted from a sentence the brief does not contain, for instance, gives exit 3:
 
@@ -267,7 +278,7 @@ The page is the **release summary** for a sponsor: for each release its goal, wh
 
 Below the table the guide lists the edges and why (`r2 → r1 (hard, K1): it reviews the registrations r1 records`), the frozen contracts, the coverage matrix (each unit of the brief and which release owns it) and what is without source or declared absent. A release that depends hard on one that is not closed is "NOT READY by inheritance".
 
-There is no `/export --artifact release-guide`: the guide is the Markdown file and the page above. It is read only; it is rebuilt with the series. See [the other views](06-deliver-and-follow.md#release-summary).
+For a project, the guide is the Markdown file and the page above, and `/export --artifact release-guide` refuses (exit 3: the guide of the project series is read with `/view`). For a change, `/export ALTA_PROV --artifact release-guide --change CHG-001` writes `08_context_packs/exports/CHG-001-release-guide.md` (exit 0). The guide is read only; it is rebuilt with the series. See [the other views](06-deliver-and-follow.md#release-summary).
 
 ## 6. Close a release
 
@@ -286,7 +297,7 @@ While a story is not Done, it refuses and names it (exit 4, nothing is written):
 sentinel error: r1 cannot close: stories not Done: US-001 (/story-status --release r1)
 ```
 
-Without the two names it refuses too: `/split --close records who closes: --ba NAME and --tech NAME are both required` (exit 3); the evidence is required as well. Move each story with `/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md` (for a change: `/story-status ALTA_PROV --story US-001 --set Done --evidence ...`, after Ready, In Progress and In Review).
+Without the two names it refuses too: `/split --close records who closes: --ba NAME and --tech NAME are both required` (exit 3); the evidence is required as well. Move each story with `/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md` (for a change: `/story-status ALTA_PROV --story US-001 --set Done --evidence ...`). A story cannot go straight from `Draft` to `Done`, in a project or in a change: it goes through `Ready`, `In Progress` and `In Review` first, one move at a time (`Illegal story transition: Draft -> Done.`, exit 3).
 
 **You'll see:** the release closed, with the evidence kept, and which releases it unblocks.
 
@@ -363,7 +374,7 @@ The change of the example (the approval of supplier registrations by amount, [pa
 3. **`/validate --change` has a fifth check, `release_series`**, next to `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`. It fails when a unit of the change has no open release to go to (see [step 9](#9-a-new-unit-lands-on-a-closed-release)).
 4. **The closing command needs everything.** `--close r1 --change CHG-001` alone is refused with exit 3 (`--ba NAME and --tech NAME are both required`, and the evidence); give `--evidence`, `--ba` and `--tech` as in [step 6](#6-close-a-release).
 
-`--move` works with `--change` too (step 9 shows a real one), and the old sentence that said it "comes with the sub-releases of a change" no longer applies. `/next --change CHG-001` always names the release it asks for.
+`--move` works with `--change` too (step 9 shows a real one). `/next --change CHG-001` always names the release it asks for.
 
 After each closed release the example walked on: `/specs` and `/backlog --change CHG-001 --release r2`, close, then r3. When every release is closed, `/next` goes on with `/quality ALTA_PROV --change CHG-001`.
 
