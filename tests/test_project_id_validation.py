@@ -20,7 +20,7 @@ from sentinel.cli import main
 from sentinel.core.paths import InvalidProjectId, validate_project_id
 
 INVALID = ["../x", "../../escape", "a/b", "a\\b", "C:\\x", "C:x", "", "x" * 65, "-lead", "_template", "a b", "a.b", "ü"]
-VALID = ["P", "ACME_PORTAL", "risk-dashboard-01", "a" * 64, "9LIVES"]
+VALID = ["P", "ALTA_PROV", "risk-dashboard-01", "a" * 64, "9LIVES"]
 
 
 class _TempRoot(unittest.TestCase):
@@ -57,7 +57,7 @@ class ValidatorTests(_TempRoot):
         for project_id in INVALID:
             with self.subTest(project_id=project_id), self.assertRaises(InvalidProjectId) as ctx:
                 validate_project_id(project_id)
-            self.assertIn("ACME_PORTAL", str(ctx.exception))
+            self.assertIn("ALTA_PROV", str(ctx.exception))
 
     def test_error_is_value_error(self) -> None:
         self.assertTrue(issubclass(InvalidProjectId, ValueError))
@@ -82,9 +82,9 @@ class CliBoundaryTests(_TempRoot):
         self.assertEqual(list(self.tmp.rglob("*")), [])
 
     def test_valid_id_still_works(self) -> None:
-        code, _ = self.run_cli("init", "ACME_PORTAL")
+        code, _ = self.run_cli("init", "ALTA_PROV")
         self.assertEqual(code, 0)
-        self.assertTrue((self.tmp / "workspaces" / "ACME_PORTAL" / "state.json").exists())
+        self.assertTrue((self.tmp / "workspaces" / "ALTA_PROV" / "state.json").exists())
 
     def test_slash_alias_is_validated_too(self) -> None:
         code, err = self.run_cli("/init", "../escape")

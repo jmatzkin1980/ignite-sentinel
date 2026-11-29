@@ -36,6 +36,7 @@ TEXT = {
         "no_backlog": "La historia no existe: {story}. Corré /backlog antes de /story-status.",
         "unknown_story": "La historia no existe: {story}. Historias conocidas: {known}.",
         "illegal": "Transición de historia no permitida: {current} -> {next}.",
+        "illegal_hint": "Desde {current} se puede pasar a: {legal}.",
         "dor": "La puerta DoR bloquea Ready: ",
         "dod": "La puerta DoD bloquea Done: ",
         "format": "la historia debe usar el formato US-NNN.",
@@ -45,6 +46,7 @@ TEXT = {
         "no_backlog": "Story does not exist: {story}. Run /backlog before /story-status.",
         "unknown_story": "Story does not exist: {story}. Known stories: {known}.",
         "illegal": "Illegal story transition: {current} -> {next}.",
+        "illegal_hint": "From {current} you can move to: {legal}.",
         "dor": "DoR gate blocks Ready: ",
         "dod": "DoD gate blocks Done: ",
         "format": "story must use the US-NNN format.",
@@ -162,18 +164,23 @@ def update_story_status(
     current = lifecycle_for_story(project_id, story_id)
     current_status = current["status"]
     illegal = text["illegal"].format(current=current_status, next=next_status)
-    if next_status != current_status and next_status not in LEGAL_TRANSITIONS[current_status]:
-        raise StoryStatusError(illegal)
-    if current_status == "Done" and next_status == "Done":  # A-34: after Done only Stale is legal
-        raise StoryStatusError(illegal)
+    if (next_status != current_status and next_status not in LEGAL_TRANSITIONS[current_status]) or (
+            current_status == "Done" and next_status == "Done"):  # A-34: after Done only Stale is legal
+        # D-20: the legal states from here, each as the command that makes the move
+        legal = sorted(LEGAL_TRANSITIONS[current_status], key=STORY_STATUSES.index)
+        moves = [f"/story-status {project_id} --story {story_id} --set {state}" for state in legal]
+        raise StoryStatusError(illegal + " " + text["illegal_hint"].format(current=current_status, legal=", ".join(legal)),
+                               next_step=" or ".join(moves) if len(moves) > 1 else moves[0])
 
     next_owner = current["owner"] if owner is None else str(owner).strip()
     evidence_record = register_acceptance_evidence(project_id, story_id, evidence) if evidence else None
     gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner))
     if next_status == "Ready" and gate_result["strict"] and not gate_result["dor"]["passed"]:
-        raise StoryGateRefusal(text["dor"] + "; ".join(gate_result["dor"]["missing"]))
+        raise StoryGateRefusal(text["dor"] + "; ".join(gate_result["dor"]["missing"]),
+                               next_step=f"/quality {project_id}")
     if next_status == "Done" and gate_result["strict"] and not gate_result["dod"]["passed"]:
-        raise StoryGateRefusal(text["dod"] + "; ".join(gate_result["dod"]["missing"]))
+        raise StoryGateRefusal(text["dod"] + "; ".join(gate_result["dod"]["missing"]),
+                               next_step=f"/quality {project_id}")
 
     freeze_record = None
     if next_status == "Ready":

@@ -13,7 +13,6 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX_ES, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
 from tests.test_guide_scenarios_project import FX
@@ -74,7 +73,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
         self.assertNotIn("|", next_step(res.err))
         self.assertNotIn("PROJECT_ID", next_step(res.err))
 
-    @expected_defect("D-18")
     def test_setup_status_alone_is_an_alias_and_bare_setup_names_both_flags(self) -> None:
         with _SentinelHome():
             alone = cli("setup", "--status")
@@ -84,7 +82,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
             step = next_step(bare.err)
             self.assertTrue("--semantic-memory" in step and "--status" in step, f"the next step names both flags:\n{bare.err}")
 
-    @expected_defect("D-19")
     @unittest.skipIf(importlib.util.find_spec("model2vec") is not None, "with model2vec installed the folder check already comes first")
     def test_offline_folder_is_checked_before_the_package(self) -> None:
         with _SentinelHome():
@@ -93,7 +90,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
             self.assertIn("no_such_folder", res.err)
             self.assertNotIn("model2vec", res.err.splitlines()[0])
 
-    @expected_defect("D-20")
     def test_illegal_story_move_has_a_next_step_in_both_languages(self) -> None:
         for language in ("en", "es"):
             if language == "es":
@@ -102,7 +98,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
             self.refused(res, 3, "/story-status")
             self.assertIn("Ready", next_step(res.err), f"[{language}] the next step names a legal state from Draft")
 
-    @expected_defect("D-21")
     def test_view_of_an_ungenerated_artifact_names_the_command_that_makes_it(self) -> None:
         for language in ("en", "es"):
             if language == "es":
@@ -111,7 +106,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
             self.refused(res, 4, "/prototype")
             self.assertIn("--trace", next_step(res.err), f"[{language}]")
 
-    @expected_defect("D-22")
     def test_split_assess_without_a_brief_names_brief_in_both_languages(self) -> None:
         for language, request, source in (("en", "request_alta_en.md", FX), ("es", "pedido_alta.md", FX_ES)):
             with workdir():
@@ -122,14 +116,12 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
                 self.refused(res, 4, "/brief")
                 self.assertTrue(next_step(res.err).startswith("/brief"), f"[{language}] {res.err}")
 
-    @expected_defect("D-28")
     def test_invalid_project_id_message_uses_a_neutral_example(self) -> None:
         res = cli("init", "bad id")
         self.assertEqual(res.code, 3, res.err)
         self.assertIn("for example", res.err)
         self.assertNotIn("ACME", res.err)
 
-    @expected_defect("D-26")
     def test_help_texts_carry_no_internal_ids(self) -> None:
         import argparse
 
@@ -148,16 +140,19 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
         walk(build_parser(), "")
         self.assertEqual(leaks, [], "internal ids in the --help texts")
 
-    @expected_defect("D-34")
     def test_assume_refuses_to_close_a_gap_that_is_already_closed(self) -> None:
         for language in ("en", "es"):
             if language == "es":
                 self.use_spanish()
-            res = cli("assume", P, "--source", "input/assumptions_alta_en.json")  # `closes_gap` is GAP-USERS, closed by the answers
+            source = "input/assumptions_alta_en.json"  # `closes_gap` is GAP-USERS, closed by the answers
+            if language == "es":  # the quote of the justification has to be in the Spanish evidence
+                source = "input/assumptions_alta_es.json"
+                Path(source).write_text(Path("input/assumptions_alta_en.json").read_text(encoding="utf-8").replace(
+                    "The analyst enters the supplier's tax and bank details", "Los analistas de Compras cargan las altas"), encoding="utf-8")
+            res = cli("assume", P, "--source", source)
             self.refused(res, 3, "/")
             self.assertIn("GAP-USERS", res.err, f"[{language}]")
 
-    @expected_defect("D-36")
     def test_digest_reports_the_closed_gap_it_would_have_matched(self) -> None:
         from sentinel.interaction_digest import gap_answer_candidates
 
@@ -173,7 +168,6 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
 
 
 class TestHarvestRefusalNamesWhatIsLoaded(unittest.TestCase):
-    @expected_defect("D-35")
     def test_harvest_doc_with_another_name_lists_the_loaded_files(self) -> None:
         with workdir():
             stage(["change_request_en.md", "change_baseline_sad_en.md", "change_harvest_missing_doc_en.md"])

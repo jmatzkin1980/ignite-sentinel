@@ -295,7 +295,12 @@ def _inputs(project_id: str, change_id: str | None = None) -> tuple[Any, dict[st
         from .errors import GateRefusal  # IMP-312: a prerequisite, not invalid input
 
         brief_path = base / "02_requirements" / "project-brief.md"
-        raise GateRefusal(f"/split --assess needs a compiled brief v2: {brief_path.as_posix()} does not exist; run /brief {project_id} --profile ... --genesis ... first")
+        step = f"/brief {project_id} --profile UI --genesis greenfield"
+        message = {
+            "es": f"/split --assess necesita un brief v2 compilado: {brief_path.as_posix()} no existe. Corré {step} primero.",
+            "en": f"/split --assess needs a compiled brief v2: {brief_path.as_posix()} does not exist. Run {step} first.",
+        }[scope.language if scope.language == "es" else "en"]
+        raise GateRefusal(message, next_step=step)
     if change_id:  # IMP-427: the change's own compile report; no project report or settings (defaults without them)
         report = scope.compile_report or {}  # paired with the text the scope pinned (a sealed export without one: none)
         settings = {}

@@ -845,7 +845,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         res = cli("view", P, "--artifact", "release-guide")
         self.assertEqual(res.code, 4)
         self.assertIn("Artifact not generated yet for /view: workspaces/ALTA_PROV/02_requirements/series/release-guide.md", res.err)
-        self.assertIn("Run /next ALTA_PROV to see which command comes first.", res.err)
+        self.assertIn("next step: /next ALTA_PROV", res.err)  # IMP-441 (D-21): the generic step is the bare command
         self.assertIn("Artifact not generated yet for /view", section(DELIVER, "Artifact views"))
 
     def test_dashboard_covers_every_workspace_of_the_folder(self) -> None:
