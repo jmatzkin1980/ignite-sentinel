@@ -15,7 +15,8 @@ from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
 from ..secrets_scan import ingest_source, pii_report_enabled
 from ..source_formats import read_source, target_suffix
-from ..sources import mark_source_processed, open_source_row
+from ..source_registry import write_source_log
+from ..sources import load_source_manifest, mark_source_processed, open_source_row, source_log_path
 from ..workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 from .detection import METRIC_RE, detect_unit_anchored_gaps, gap_question_warnings, requirement_sentences, split_evidence_sentences
@@ -289,6 +290,11 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
             "requirement_units": len(requirement_units),
         },
     )
+    # The row opened above rendered the source log before the language was known (English); render it again in the
+    # project's language so the brief cites the log under the heading the reader sees (IMP-439, D-07).
+    manifest = load_source_manifest(project_id)
+    if manifest.get("registry"):
+        write_source_log(project_id, manifest, source_log_path(project_id), language)
     return {
         "raw_id": raw_id,
         "secret_redactions": sanitized.redactions,
@@ -324,7 +330,7 @@ def extract_requirement(text: str) -> str:
 
 UNIT_TRIGGER_RE = re.compile(
     r"\b("
-    r"dashboard|tablero|panel|card|cards|tarjeta|tarjetas|metric|metrics|metrica|metricas|kpi|indicador|indicadores|"
+    r"dashboard|tablero|panel|card|cards|tarjeta|tarjetas|metric|metrics|metrica|metricas|métrica|métricas|kpi|indicador|indicadores|"
     r"login|logueo|auth|autenticacion|autenticación|roles?|permisos?|permission|permissions?|"
     r"workflow|flujo|journey|form|formulario|screen|pantalla|api|endpoint|integration|integracion|integración|"
     r"sync|sincronizacion|sincronización|export|reporte|report"
