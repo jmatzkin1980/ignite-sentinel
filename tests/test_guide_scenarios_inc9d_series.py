@@ -84,7 +84,6 @@ class TestSeriesFeedback(unittest.TestCase):
         ok("specs", P, "--release", "r1")
         ok("backlog", P, "--release", "r1")
 
-    @expected_defect("D-29")
     def test_release_feedback_registers_in_the_release_and_leaves_the_project_health(self) -> None:
         with workdir():
             self.series_with_r1()
@@ -96,8 +95,6 @@ class TestSeriesFeedback(unittest.TestCase):
             self.assertEqual((after["verdict"], after["findings"]), (before["verdict"], before["findings"]),
                              "the feedback of a release leaked into the project's health")
 
-    @expected_defect("D-29")
-    @expected_defect("D-30")
     def test_two_files_in_a_row_leave_both_findings_in_the_release_report(self) -> None:
         with workdir():
             self.series_with_r1()
@@ -117,7 +114,6 @@ class TestProjectFeedbackReport(unittest.TestCase):
             self.assertEqual(first.json["accepted"], ["IFB-001"])
             self.assertIn("IFB-001", report_text(first))
 
-    @expected_defect("D-30")
     def test_two_files_in_a_row_leave_both_findings_in_the_report(self) -> None:
         with workdir():
             stage(["feedback_alta_en.json", "feedback_alta_second_en.json"])
