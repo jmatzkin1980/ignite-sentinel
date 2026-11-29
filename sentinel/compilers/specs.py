@@ -288,7 +288,9 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     units_dir = base / "03_specs" / "units"
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
-    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [])
+    # owner decision 1: the rule starts after the first backlog; before it, answers to a question only accumulate
+    has_backlog = any((base / "04_backlog").glob("US-*.md"))
+    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else []) if has_backlog else {}
     unit_of = {str(ears): str(unit["id"]) for unit in units for ears in unit.get("ears", [])}
     for unit in units:  # a rule answered again: the old unit points at the one that replaced it
         newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")
