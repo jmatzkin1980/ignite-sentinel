@@ -13,7 +13,6 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from tests import test_guide_scenarios_change as C
-from tests.guide_paths import expected_defect
 from tests.inc9d_support import JsonBackend
 
 _BACKEND = JsonBackend()
@@ -58,13 +57,11 @@ class TestStoryWhenWhen(unittest.TestCase):
         plain = next(line for text in stories for line in text.splitlines() if "approval inbox" in line and "I want" in line)
         self.assertIn("when the Purchasing head opens the approval inbox", plain)
 
-    @expected_defect("D-38")
     def test_the_doubled_when_is_gone(self) -> None:
         self.assertNotIn("when when", self.story.lower(), self.story)
         self.assertEqual(len(re.findall(r"\bwhen\b", self.story.lower())), 1, self.story)
         self.assertIn("when the purchasing head opens the approval inbox", self.story.lower())
 
-    @expected_defect("D-39")
     def test_the_benefit_is_the_objective_the_change_confirmed(self) -> None:
         self.assertIn("so that", self.story, "the change confirmed its own GAP-OBJECTIVE: its story carries the benefit")
         benefit = self.story.split("so that", 1)[1].lower()

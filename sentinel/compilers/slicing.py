@@ -163,6 +163,8 @@ ENABLER_CANDIDATES = [
 # Spanish project's backlog is unchanged; an English project now gets the English set.
 _EARS_LEAD = re.compile(r"^(When|While|If|Where|Cuando|Mientras|Si|Donde)\s+", re.I)
 
+_CLAUSE_LEAD = re.compile(r"^(?:that|que)\s+", re.I)
+
 STORY_TEXT = {
     "es": {
         "description": "Entrega el comportamiento confirmado en `{unit}` como un slice vertical trazable.",
@@ -300,7 +302,8 @@ def story_statement_parts(statement: str) -> dict[str, str]:
         match = pattern.match(flat)
         if match:
             groups = match.groupdict()
-            return {"trigger": str(groups.get("trigger") or "").strip(), "capability": groups["response"].strip().rstrip(".")}
+            # IMP-441 (D-38): a trigger that repeats its EARS word ("When when ...") keeps it once; a nested "..., when Y" stays.
+            return {"trigger": strip_ears_lead(str(groups.get("trigger") or "").strip()), "capability": groups["response"].strip().rstrip(".")}
     return {"trigger": "", "capability": strip_ears_lead(flat).rstrip(".")}
 
 
@@ -333,14 +336,28 @@ def story_actor(users_answer: str, language: str = "en", *, strict: bool = False
 def confirmed_story_answers(project_id: str, change_id: str | None = None) -> dict[str, str]:
     """The confirmed `GAP-USERS` and `GAP-OBJECTIVE` answers the story statement is built from (empty when not confirmed).
 
-    IMP-439: with `change_id`, the `GAP-USERS` the change itself confirmed wins over the project's."""
+    IMP-439: with `change_id`, the `GAP-USERS` the change itself confirmed wins over the project's.
+    IMP-441 (D-39): the benefit of a change is the `GAP-OBJECTIVE` the change itself confirmed; the project's is not inherited."""
     from ..gaps import parse_gap_answers
 
     base = workspace_path(project_id) / "01_discovery"
     text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
     answers = parse_gap_answers(text)
     if change_id:
-        answers.update({gap: row for gap, row in parse_gap_answers(text, change_id).items() if gap == "GAP-USERS"})
+        own = parse_gap_answers(text, change_id)
+        answers.pop("GAP-OBJECTIVE", None)
+        answers.update({gap: row for gap, row in own.items() if gap in ("GAP-USERS", "GAP-OBJECTIVE")})
+        if "GAP-OBJECTIVE" not in answers:  # a change records its answers in its own gaps (`closed_decisions`), not in the seeds
+            from ..decision_memory import closed_decisions
+            from ..errors import GateRefusal
+
+            try:
+                objective = next((str(item.get("answer", "")).strip() for item in closed_decisions(project_id, change_id)
+                                  if item.get("id") == "GAP-OBJECTIVE"), "")
+            except GateRefusal:  # not an open change: it has no answers of its own, so no benefit clause
+                objective = ""
+            if objective:
+                answers["GAP-OBJECTIVE"] = {"statement": objective, "source": change_id}
     return {gap: str(answers[gap]["statement"]).strip() for gap in ("GAP-USERS", "GAP-OBJECTIVE") if gap in answers}
 
 
@@ -451,7 +468,11 @@ def story_statement_fields(unit: dict[str, Any], language: str, voice: dict[str,
     actor = voice["actor"] or (trigger_actor(parts["trigger"], language, roles) if roles else "")
     fields = {"goal": goal, "trigger": parts["trigger"], "actor": actor, "benefit": voice["benefit"], "language": language}
     if voice["benefit"]:
-        fields["benefit_is_goal"] = True  # the BA's objective is a purpose ("reduce ..."), not a clause
+        clause = _CLAUSE_LEAD.match(voice["benefit"])  # IMP-441: "That approvals happen inside ..." is a clause: "so that ...", not "to that ..."
+        if clause:
+            fields["benefit"] = voice["benefit"][clause.end():]
+        else:
+            fields["benefit_is_goal"] = True  # the BA's objective is a purpose ("reduce ..."), not a clause
     return fields
 
 
