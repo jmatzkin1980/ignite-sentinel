@@ -58,9 +58,9 @@ INC9C_LEDGER = {
     "D-11": "fixed", "D-12": "fixed", "D-13": "documented", "D-14": "deferred", "D-15": "fixed",
     "D-15b": "deferred", "D-16": "fixed", "D-17": "fixed",
     # IMP-441 (0.44.0): the inc 9d defects, `open` until the task that fixes one says `fixed` (docs/evolution/inc9d-ledger.md)
-    "D-18": "open", "D-19": "open", "D-20": "open", "D-21": "open", "D-22": "open", "D-23": "open", "D-24": "open",
+    "D-18": "open", "D-19": "open", "D-20": "open", "D-21": "open", "D-22": "open", "D-23": "open", "D-24": "fixed",
     "D-25": "fixed", "D-26": "open", "D-27": "fixed", "D-28": "open", "D-29": "open", "D-30": "open", "D-31": "open",
-    "D-32": "fixed", "D-33": "open", "D-34": "open", "D-35": "open", "D-36": "open", "D-37": "fixed", "D-38": "fixed",
+    "D-32": "fixed", "D-33": "fixed", "D-34": "open", "D-35": "open", "D-36": "open", "D-37": "fixed", "D-38": "fixed",
     "D-39": "fixed", "D-40": "open", "D-41": "fixed", "D-42": "open", "D-43": "open", "D-44": "open", "D-45": "fixed",
     "D-46": "open", "D-47": "open",
 }
