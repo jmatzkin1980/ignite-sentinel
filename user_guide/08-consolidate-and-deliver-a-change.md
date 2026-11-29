@@ -146,7 +146,7 @@ $ python -m sentinel /validate ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "verdict": "INVALID",
   "findings": [
-    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then regenerate with /specs ALTA_PROV --change CHG-001, /backlog ALTA_PROV --change CHG-001 and /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
   ],
   "checks": [
     {
@@ -171,7 +171,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "key": "validate",
   "title": "Validate the change",
-  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then regenerate with /specs ALTA_PROV --change CHG-001, /backlog ALTA_PROV --change CHG-001 and /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
+  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
   "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH",
   "skill": "sentinel-discovery §Extraction of a change",
   "warnings": []

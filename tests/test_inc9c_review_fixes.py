@@ -140,5 +140,46 @@ class TestI3LegacyStatusChangeNode(unittest.TestCase):
             self.assertEqual(cli("validate", P).json["verdict"], "VALID")
 
 
+class TestI4DecidedValueNextStep(unittest.TestCase):
+    def test_following_the_finding_literally_regenerates_the_overruled_change_in_place(self) -> None:
+        import tempfile
+
+        C.chain()  # builds the snapshots once
+        work = Path(tempfile.mkdtemp(prefix="sentinel_inc9c_i4_"))
+        self.addCleanup(shutil.rmtree, work, True)
+        shutil.rmtree(work)
+        C.restore(C.tmp_root() / "snap_inventory", work)
+        proposals = work / "input" / "proposals.md"
+        right = proposals.read_text(encoding="utf-8")
+        proposals.write_text(right.replace(f"is above {C.DECIDED}, the system shall require approval",
+                                           f"is above {C.LOSING}, the system shall require approval"), encoding="utf-8")
+        run = C.Run(work)
+        with C.isolated_flow(work):
+            cid = C.chain().facts["cid"]
+            C.inventory_to_final(run, work, cid)
+            C.derive(run, cid, validate_code=None)
+            finding = " ".join(run["validate"].json["findings"])
+            self.assertEqual(run["validate"].code, 5)
+            # the printed next step names the whole chain, in order
+            tail = finding[finding.index("--proposals"):]
+            positions = [tail.index(command) for command in
+                         ("--confirm all", f"/brief {P} --change {cid}", f"/export {P} --artifact brief --change {cid} --final",
+                          f"/specs {P} --change {cid}", f"/backlog {P} --change {cid}", f"/quality {P} --change {cid}")]
+            self.assertEqual(positions, sorted(positions), tail)
+            # ... and following it as printed converges: re-propose with the value in force, then the chain
+            proposals.write_text(right, encoding="utf-8")
+            c = ["--change", cid]
+            run.do("repropose", "extract", P, *c, "--proposals", str(proposals))
+            run.do("reconfirm", "extract", P, *c, "--confirm", "all")
+            run.do("reconfirm_item", "extract", P, *c, "--confirm-item", "Story 3", code=None)
+            run.do("rebrief", "brief", P, *c)
+            for element in ("BR-02", "Decision 1", "Decision 3"):
+                run.do(f"reconfirm_{element}", "extract", P, *c, "--confirm-replacement", element, code=None)
+            run.do("refinal", "export", P, "--artifact", "brief", *c, "--final")
+            C.derive(run, cid)
+            self.assertEqual(run["validate"].json["verdict"], "VALID", run["validate"].json["findings"])
+            self.assertEqual(run["next_done"].json["key"], "done")
+
+
 if __name__ == "__main__":
     unittest.main()
