@@ -207,6 +207,10 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
     def build_workspace(cls):
         grouped.GroupedRemovedBacklog.build_workspace.__func__(cls)
         run_ok(["backlog", "MIX", "--change", cls.cid])
+        # D-06 (0.43.0): a Stale story stops /refine-backlog; the fixture removed units, so the BA reviews them back to Draft
+        for story, item in sorted(read_json(workspace_path("MIX") / "state.json", {}).get("story_lifecycle", {}).items()):
+            if isinstance(item, dict) and item.get("status") == "Stale":
+                run_ok(["story-status", "MIX", "--story", story, "--set", "Draft"])
 
     def setUp(self):
         super().setUp()
