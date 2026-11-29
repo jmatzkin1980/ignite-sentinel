@@ -231,7 +231,7 @@ Real result of `/gaps --top 5` (abridged: the first of five questions):
 }
 ```
 
-The five questions of this round were `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1`, `GAP-BRIEF-S2` and `GAP-BRIEF-S3`. Real result of `/export`:
+The five questions of this round were `GAP-USERS`, `GAP-ACCEPTANCE`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` and `GAP-BRIEF-S2`: the two blocking questions come first. Real result of `/export`:
 
 ```json
 {

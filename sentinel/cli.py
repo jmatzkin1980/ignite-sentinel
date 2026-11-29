@@ -30,6 +30,17 @@ TEXT_GAPS_CLASH = {
     "en": {"message": "/gaps --change does not combine with {clash}: --change only regenerates the change's gaps.",
            "next": "/gaps {project} --change {change}"},
 }
+# IMP-439 (D-03): the message names the option that is missing, not both.
+TEXT_GAPS_DISPOSITION = {
+    "es": {"id": {"message": "/gaps --id necesita --disposition accepted, rejected o irrelevant: falta decir qué se hace con el gap.",
+                  "next": "/gaps {project} --id {gap} --disposition accepted"},
+           "disposition": {"message": "/gaps --disposition necesita --id GAP-X: falta decir a qué gap se aplica.",
+                           "next": "/gaps {project} --id {gap} --disposition accepted"}},
+    "en": {"id": {"message": "/gaps --id needs --disposition accepted, rejected or irrelevant: it is missing what to do with the gap.",
+                  "next": "/gaps {project} --id {gap} --disposition accepted"},
+           "disposition": {"message": "/gaps --disposition needs --id GAP-X: it is missing which gap it applies to.",
+                           "next": "/gaps {project} --id {gap} --disposition accepted"}},
+}
 TEXT_SELF_REVIEW_CROSSES = {
     "es": "/self-review --change va con --crosses",
     "en": "/self-review --change goes with --crosses",
@@ -376,7 +387,11 @@ def _run_project_command(args) -> int:
                 )
             elif args.gap_id or args.disposition:
                 if not (args.gap_id and args.disposition):
-                    raise ValueError("/gaps --disposition goes with --id GAP-X")
+                    from .core.text import project_language
+                    from .errors import InputError
+
+                    text = TEXT_GAPS_DISPOSITION[project_language(args.project_id)]["id" if args.gap_id else "disposition"]
+                    raise InputError(text["message"], next_step=text["next"].format(project=args.project_id, gap=args.gap_id or "GAP-X"))
                 from .discovery import record_gap_disposition
 
                 print_json(record_gap_disposition(args.project_id, args.gap_id, args.disposition, args.reason))

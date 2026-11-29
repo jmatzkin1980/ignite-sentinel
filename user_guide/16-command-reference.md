@@ -605,10 +605,10 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--id` | a `GAP-*` id | none | The gap to act on. Goes with `--disposition`, or with `--change` and `--impact` or `--accept-prior`. Alone it is refused (exit 3). |
+| `--id` | a `GAP-*` id | none | The gap to act on. Goes with `--disposition`, or with `--change` and `--impact` or `--accept-prior`. Alone it is refused (exit 3) and the message names `--disposition` as what is missing. |
 | `--disposition` | `accepted`, `rejected`, `irrelevant` | none | The BA's verdict on a gap raised by an agentic channel, that is a gap whose origin is `agent`, `challenge`, `scrutiny`, `implementability-probe`, `self-review`, `sufficiency` (`GAP-SUF-*`), `anchor-review` (`GAP-ANC-*`) or `cross-review` (`GAP-XRV-*`). |
 | `--reason` | text | empty | Why. Required for `rejected` and `irrelevant`. |
-| `--top` | an integer | none | Plan a round of at most N open gaps, ordered scope, then security and privacy, then UX, then technical, then by severity. |
+| `--top` | an integer | none | Plan a round of at most N open gaps. Every blocking gap comes first, even when they are more than N (the answer then carries `blocking_over_top` and `message`, and no medium gap is listed); then the medium ones, each group ordered scope, then security and privacy, then UX, then technical, then by severity. Not available for a change: a workspace that only has changes refuses it (exit 4) and points at `/next --change`. |
 | `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`01_discovery/CHG-nnn/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
