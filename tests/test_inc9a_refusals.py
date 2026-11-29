@@ -148,14 +148,12 @@ class ChangeOnlyCase(SnapshotWorkspaceCase):
 
 class ExtractRejected(ProposalsCase):
     def test_extract_all_rejected(self):
-        """B-38: a proposals file with nothing recorded says so on stderr, with the reason and the valid names."""
+        """B-38 / D-12: a proposals file with nothing recorded fails (exit 3) with the reason and the valid names."""
         quote = '- Cita: "la jefatura aprueba las altas de monto alto"'
         Path("p.md").write_text(block("SEC-objetivo", "- Treatment: section", "- Section: glosario", quote),
                                 encoding="utf-8")
         code, out, err = run_all(["extract", EXP_PID, "--change", EXP_CID, "--proposals", "p.md"])
-        self.assertEqual(code, 0, err)
-        self.assertEqual(len(json.loads(out)["rejected"]), 1)
-        self.assertIn("sentinel warning:", err)
+        self.assertEqual(code, 3, err)
         self.assertIn("SEC-objetivo", err)
         for name in ("objetivo", "usuarios", "proceso", "alcance", "preservado", "reglas", "aceptacion"):  # the change speaks Spanish
             self.assertIn(name, err)

@@ -581,12 +581,13 @@ The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved
 }
 ```
 
-`Story 3` is flagged because the design cross said the prototype has no screen for the history. If a proposal is wrong, it is rejected and nothing of it is recorded. When **every** proposal of a file is rejected, Sentinel prints a warning with the reasons and still exits 0, so read the line:
+`Story 3` is flagged because the design cross said the prototype has no screen for the history. If a proposal is wrong, it is rejected and nothing of it is recorded. When **every** proposal of a file is rejected, the command fails with exit 3, lists the reasons and gives the next step:
 
 ```text
 $ python -m sentinel /extract ALTA_PROV --change CHG-001 --proposals input/proposals-bad.md
-sentinel warning: CHG-001: no proposal was recorded, 1 rejected: SEC-objective: Section must be objective, users, process, scope, preserved, rules or acceptance
-[exit 0]
+sentinel error: CHG-001: no proposal was recorded, 1 rejected: SEC-objective: Section must be objective, users, process, scope, preserved, rules or acceptance
+next step: Fix the file and run /extract ALTA_PROV --change CHG-001 --proposals FILE again.
+[exit 3]
 ```
 
 **Confirm.** Everything not flagged goes at once; what is flagged is confirmed one by one:

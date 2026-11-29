@@ -123,13 +123,15 @@ def run_extract(
             else f"{who}: {n} proposal(s) recorded, {r} rejected, {f} flagged, "
             f"{u} unchanged (still confirmed), {s} without treatment"
         )
-        if r and not n and not u:  # B-38: nothing was recorded, and exit 0 alone says nothing; the reasons say why
-            import sys
+        if r and not n and not u:  # B-38, D-12: nothing was recorded; the 0.41.0 CHANGELOG says it fails, so it does (exit 3)
+            from ..errors import InputError
 
             reasons = "; ".join(reason for errors in result["rejected"].values() for reason in errors)
-            print(f"sentinel warning: {who}: " + (
-                f"ninguna propuesta se registró, {r} rechazada(s): {reasons}" if es
-                else f"no proposal was recorded, {r} rejected: {reasons}"), file=sys.stderr)
+            raise InputError(
+                f"{who}: ninguna propuesta se registró, {r} rechazada(s): {reasons}" if es
+                else f"{who}: no proposal was recorded, {r} rejected: {reasons}",
+                next_step=(f"Corregí el archivo y corré /extract {project_id}{where} --proposals ARCHIVO de nuevo." if es
+                           else f"Fix the file and run /extract {project_id}{where} --proposals FILE again."))
     elif action == "confirm":
         n, h, i = len(result["confirmed"]), len(result["held"]), len(result.get("invalid", {}))
         message = (
