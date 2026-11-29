@@ -11,7 +11,6 @@ import shutil
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX_ES, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
 
@@ -33,7 +32,6 @@ class TestEmptyWorkspaceValidate(unittest.TestCase):
             res = cli("validate", P)
             self.assertEqual((res.code, res.json["verdict"], res.json["findings"]), (0, "VALID", []), res.err)
 
-    @expected_defect("D-32")
     def test_init_then_validate_warns_that_nothing_is_generated_and_names_ingest(self) -> None:
         with workdir():
             ok("init", P)
@@ -100,13 +98,11 @@ class TestValidateTexts(SnapshotWorkspaceCase):
         self.assertEqual(res.code, 5)
         self.assertEqual(nothing_warnings(res), [])
 
-    @expected_defect("D-27")
     def test_scaffolding_warning_is_written_in_the_workspace_language(self) -> None:
         self.use_spanish()
         warnings = cli("validate", P).json["warnings"]
         self.assertFalse([w for w in warnings if "mostly scaffolding" in w], "the scaffolding warning is English in a Spanish workspace")
 
-    @expected_defect("D-45")
     def test_health_blocker_warning_and_its_next_step_follow_the_workspace_language(self) -> None:
         self.use_spanish()
         res = cli("validate", P)
@@ -114,7 +110,6 @@ class TestValidateTexts(SnapshotWorkspaceCase):
         self.assertFalse([w for w in res.json["warnings"] if "lists a blocker" in w], "the D-17 warning is English in a Spanish workspace")
         self.assertNotIn(", then ", res.json["health_blockers"][0]["next_step"])
 
-    @expected_defect("D-37")
     def test_readiness_view_explains_its_item_count(self) -> None:
         summary = ok("view", P, "--artifact", "readiness").json
         self.assertTrue("items_note" in summary or "rows" in summary, "`items` has no explanation and was not renamed")
