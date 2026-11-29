@@ -384,14 +384,12 @@ class TestStoryQuality(unittest.TestCase):
         for name, items in self.sets.items():
             self.assertTrue(items, f"{name}: no story was found to check")
 
-    @expected_defect("D-09")
     def test_no_dangling_pronoun(self) -> None:
         """D-09: "I want to send it to ..." / "quiero enviarla a ...": the pronoun has no antecedent in the sentence."""
         bad = {f"{name}/{s['id']}": s["sentence"] for name, items in self.sets.items() for s in items
                if re.search(r"\bwant to \w+ (it|them)\b", s["sentence"]) or re.search(r"\bquiero \w+(la|lo|las|los)\b", s["sentence"])}
         self.assertEqual(bad, {})
 
-    @expected_defect("D-09")
     def test_no_filler_benefit(self) -> None:
         """D-09 (owner decision): no confirmed benefit means no "so that / para que" clause, not a stock phrase."""
         bad = {}
@@ -404,7 +402,6 @@ class TestStoryQuality(unittest.TestCase):
                     bad[f"{name}/{s['id']}"] = s["sentence"]  # the fixtures confirm no benefit
         self.assertEqual(bad, {})
 
-    @expected_defect("D-09")
     def test_title_cut_on_word_boundary(self) -> None:
         """D-09: a cut title ends with an ellipsis or at a whole word of the unit it comes from, never mid-word."""
         bad = {}
@@ -435,7 +432,6 @@ class TestStoryQuality(unittest.TestCase):
                     bad[f"{name}/{s['id']}"] = s["sentence"]
         self.assertEqual(bad, {})
 
-    @expected_defect("D-09")
     def test_actor_is_not_a_bare_placeholder(self) -> None:
         """D-09: a change story is written for a role of the request, not for the placeholder `user`."""
         bad = {f"{name}/{s['id']}": s["sentence"] for name, items in self.sets.items() for s in items
