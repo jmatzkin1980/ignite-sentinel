@@ -251,7 +251,7 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 /sources ALTA_PROV --id F-08 --retire --reason "the steering minutes replaced the client reply" --replacement F-09
 ```
 
-**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (empty in this run) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
+**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (the memory ids that left the index; empty if the source had nothing indexed) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
 
 **What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles (`/retrieve`, context packs; `/reindex` skips it). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
 
@@ -261,14 +261,13 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 
 Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
-> **Known limit: a source that came in with `/sync` cannot stay retired today.** The client reply came in through a change record (in the run, `CHG-007`). Right after the retire, `/health` is `DIRTY` and says `CHG-007 is not indexed in memory.`, and `/backlog`, `/quality` and `/refine-backlog` refuse (exit 4):
->
-> ```text
-> sentinel error: Cannot run /backlog while project health is DIRTY: CHG-007 is not indexed in memory. Run /reindex ALTA_PROV. Then run /backlog again.
-> next step: Run /reindex ALTA_PROV, then /backlog. (skill: sentinel-sync)
-> ```
->
-> `/reindex` runs (exit 0) but skips retired sources, so it does not clear the finding: `/backlog` is refused again with the same message, and `/next` sends you back to `/reindex`. The way out is the reverse of what you wanted: bring the source back with `/sources ALTA_PROV --id F-08 --current`, then `/reindex ALTA_PROV`. In the run, `/health` was `CLEAN` again and `/backlog` ran. So retire a source this way only when you can live without a backlog update until the code is fixed; otherwise keep it current and answer or decline the questions it opened. [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested) has the same limit.
+If the reply came in with `/sync`, the change record it made (an event, `EVT-001` in the run) also leaves the index with it. Retiring is enough: `/health` does not ask for the index of a retired source's files, and `/reindex` and `/health` use the same idea of "retired". Real run, right after the retire and the semantic review (`/trace ALTA_PROV --reviewed EVT-001 --reason "..."`):
+
+- `/health ALTA_PROV` gave `"verdict": "CLEAN"` with `"findings": []`.
+- `/backlog ALTA_PROV` ran (exit 0).
+- `/reindex ALTA_PROV` ran and listed `"retired_skipped": ["EVT-001", "CTX-07-CHANGES-01-MEETINGS-MINUTES-MD"]`.
+
+The retire itself printed `"memory_removed": ["CTX-07-CHANGES-01-MEETINGS-MINUTES-MD", "EVT-001"]`: the ids that left the index. `/reindex` has nothing to do for them, and nothing sends you to it. If you bring the source back (`--current`, below), `/health` asks for the index again (`EVT-001 is not indexed in memory.`) until you run `/reindex ALTA_PROV`.
 
 **Check that it worked.** Search for a phrase of the retired file:
 

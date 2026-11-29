@@ -7,7 +7,7 @@ from pathlib import Path
 from .backlog.hooks import evaluate_backlog_privacy
 from .gaps import blocking_severities, is_blocking, parse_gap_table
 from .compilers.slicing import domain_context_snapshot
-from .memory import ContextBroker
+from .memory import ContextBroker, memory_key, retired_source_keys
 from .assumptions import assumptions_projection
 from .drift import derived_drift_warnings
 from .protocols import HAND_EDITS_DIR, evaluate_needs_context, hand_edited_artifacts, kept_hand_edits
@@ -118,7 +118,12 @@ def collect_health(project_id: str) -> dict:
     broker = ContextBroker(project_id)
     memory = broker.data
     indexed_paths = {item["source_path"] for item in memory.get("artifacts", [])}
+    # IMP-439 (D-02): a retired source is deliberately out of memory, and /reindex skips it
+    # with this same notion, so health does not ask for the index of its files either.
+    retired = retired_source_keys(project_id)
     for node in graph.get("nodes", []):
+        if retired and node.get("path") and memory_key(project_id, node["path"]) in retired:
+            continue
         # source_synthesis is deliberately never indexed (IMP-160): it is verbatim
         # citations of already-indexed raw sources, so absence from memory is by design.
         if node.get("path") and node["path"] not in indexed_paths and node["type"] not in {"acceptance_criteria", "source_synthesis"}:
