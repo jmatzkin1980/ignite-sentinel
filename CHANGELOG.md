@@ -8,7 +8,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ### Fixed
 
-- A decision that overrules a value now reaches the specs, the stories and the test cases, and `/validate --change` names where the old value still stands (D-01). `/next --change` then names the finding's own next step (propose the element again) instead of sending you back to `/validate`.
+- A decision that overrules a value is now detected: `/validate --change` is INVALID and names the file where the old value still stands, and the stories not yet started that carry it go Stale (D-01). Regenerating is still the BA's step: `/next --change` and the finding name the chain (propose the element again, `/extract --confirm`, `/brief`, `/export --final`, `/specs`, `/backlog`, `/quality`) instead of sending you back to `/validate`.
 - A retired source that came in with `/sync` no longer leaves `/health` DIRTY (D-02).
 - `/gaps --top` brings the blocking questions first, and its `--top` and `--id` messages say what happened (D-03).
 - Answering `GAP-SPLIT-CLIENT` no longer blocks the next `/split --move`, and a late unit on a closed release with no open release makes `/next` ask for `/split --propose` (D-04, D-05).
@@ -20,8 +20,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - `/extract --proposals` with every proposal rejected exits with an error (D-12).
 - The accented trigger `Métrica` counts as a unit in Spanish, as `Metric` does in English (D-16).
 - The memory index step no longer writes `WARN lance` to stderr (D-13).
-- `/extract --accept-prior` maps the option letter of the earlier answer to the quote it chose (D-15).
-- A new answer to the same question marks the old spec unit and story Stale with `replaced_by` pointing at the new one, and writes an `acceptance_criteria_deltas` file with the differences (D-15).
+- `/gaps --accept-prior` maps the option letter of the earlier answer to the quote it chose (D-15).
+- A new answer to the same question, given after the project's first backlog, marks the old spec unit and story Stale with `replaced_by` pointing at the new one, and writes an `acceptance_criteria_deltas` file with the differences (D-15). Answers given before the first backlog accumulate; workspaces of 0.42.0 never pair their earlier answers.
+- `/validate --release rN` and `/status --release rN` no longer report the memory index of the project as missing in the release mirror.
+- A `CHG-nnn` story status change recorded by 0.42.0 stays valid in `/validate`; the next `/story-status` returns a new `EVT-nnn`.
 
 ### Changed
 
@@ -30,6 +32,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - `/status` recalculates health instead of reading a stored value.
 - A story leaves out the "so that" clause when the benefit was not confirmed (the objective question stays open).
 - The JSON of the project commands no longer labels an event as a change.
+- **Breaking for JSON consumers (MCP, agents):** the key `change_id` became `event_id` in `/sync` (also in `already_loaded` and `prose_notice`), `/story-status` and `/trace --reviewed`, and `feedback_id` became `event_id` in `/implementation-feedback`. Ids are `EVT-nnn`; `--change` ids stay `CHG-nnn`.
 - `/extract --proposals` with everything rejected exits 3, as in 0.41.0.
 - `Border:` and the English zone and type words are accepted as aliases of `Borde:` and its words, in a change in either language.
 
