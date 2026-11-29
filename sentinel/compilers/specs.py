@@ -80,16 +80,17 @@ def project_backlog_exists(base: Path) -> bool:
     return False
 
 
-def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = None) -> dict[str, str]:
+def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = None, explicit: dict[str, str] | None = None) -> dict[str, str]:
     """IMP-439 (D-15): which EARS row a later answer to the same question replaced: {old id: new id}.
 
-    A question answered again after it was reopened adds rows under the same gap id and a newer record id; the rows of
-    each earlier record are replaced by the ones of the next, paired by position (an old row with no counterpart
-    points at the first new one).
+    A question answered again after it was reopened adds rows under the same gap id and a newer record id. When the new
+    record has the SAME NUMBER OF RULES OR MORE than the one before, its rows replace that one's paired by position (the
+    0.43.0 behavior). IMP-441 (D-43): when it has FEWER, nothing is paired by position, never: which rows it replaces is
+    the BA's answer to a `GAP-COV-*` question, carried in `explicit` ({old id: new id}, matched by statement text).
 
     Final review I-2: the decision is made at answer time. With `stamped` (the row ids recorded after the first project
     backlog), only a record whose rows are stamped replaces the one before it; unstamped rows (answers before the first
-    backlog, workspaces of 0.42.0) never pair. `None` pairs every record (the plain function).
+    backlog, workspaces of 0.42.0, a coverage question not answered A) never pair. `None` pairs every record.
     """
     by_gap: dict[str, dict[str, list[str]]] = {}
     for row in rows:
@@ -102,8 +103,12 @@ def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = No
         for older, newer in zip(groups, groups[1:]):
             if stamped is not None and not all(row_id in stamped for row_id in newer):
                 continue
+            if len(newer) < len(older):
+                continue  # covers less: asked (`GAP-COV-*`), never paired by position
             for index, old_id in enumerate(older):
-                replaced[old_id] = newer[index] if index < len(newer) else newer[0]
+                replaced[old_id] = newer[index]
+    known = {str(row.get("id", "")) for row in rows}
+    replaced.update({old: new for old, new in (explicit or {}).items() if old in known and new in known})
     return replaced
 
 
@@ -308,7 +313,10 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
     # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
     stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
-    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped)
+    from ..coverage_question import explicit_replacements
+
+    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped,
+                                  explicit_replacements(project_id))
     unit_of = {str(ears): str(unit["id"]) for unit in units for ears in unit.get("ears", [])}
     for unit in units:  # a rule answered again: the old unit points at the one that replaced it
         newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")

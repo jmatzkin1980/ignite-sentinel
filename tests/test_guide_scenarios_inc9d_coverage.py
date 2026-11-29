@@ -108,7 +108,6 @@ class _ProjectCoverage:
         self.regenerate()
 
     # --- the scenarios -----------------------------------------------------------------------------------------------
-    @expected_defect("D-43")
     def test_fewer_rules_after_the_backlog_open_a_question_and_mark_nothing(self) -> None:
         backlog = self.reanswer()
         self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"], "no GAP-COV question was opened")
@@ -117,7 +116,6 @@ class _ProjectCoverage:
         self.assertNotIn("Stale", set(self.statuses().values()))
         self.assertFalse((self.ws / "04_backlog" / "acceptance_criteria_deltas.md").exists())
 
-    @expected_defect("D-43")
     def test_the_question_says_what_the_new_answer_leaves_out(self) -> None:
         self.reanswer()
         gap_id = self.question_id()
@@ -126,13 +124,11 @@ class _ProjectCoverage:
         self.assertIn("REQ-EARS-002", text, "the rule the new answer does not cover is not named")
         self.assertTrue("(A)" in text and "(B)" in text, "the question does not offer both ways out")
 
-    @expected_defect("D-43")
     def test_the_question_does_not_block_and_next_names_it(self) -> None:
         self.reanswer()
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("D-43")
     def test_answer_a_replaces_the_covered_rule_and_keeps_the_other(self) -> None:
         self.reanswer()
         self.answer_question("A")
@@ -140,7 +136,6 @@ class _ProjectCoverage:
         self.assertIn("replaced_by: SPEC-U-003", self.unit_text(1), "the rule the new answer adjusts is not replaced")
         self.assertNotIn("replaced_by:", self.unit_text(2), "the rule the new answer leaves out was replaced")
 
-    @expected_defect("D-43")
     def test_answer_b_adds_the_new_rule_and_replaces_nothing(self) -> None:
         self.reanswer()
         self.answer_question("B")
@@ -148,7 +143,6 @@ class _ProjectCoverage:
         self.assertEqual(self.replaced_units(), [])
         self.assertEqual(self.unit_count(), 3, "the new rule is not added next to the two earlier ones")
 
-    @expected_defect("D-43")
     def test_an_answer_without_a_letter_stays_answered_and_changes_nothing(self) -> None:
         self.reanswer()
         self.answer_question(None)
