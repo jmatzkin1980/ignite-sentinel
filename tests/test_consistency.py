@@ -293,9 +293,13 @@ class TestFieldConsistency(unittest.TestCase):
         shutil.copytree(built["dirs"]["quality"], work)
         shutil.copy(FX / "minutes_committee_en.md", work / "input" / "minutes_committee_en.md")
         shutil.copy(FX / "feedback_alta_en.json", work / "input" / "feedback_alta_en.json")
+        for name in ("answers_alta_round2_en.md", "refinement_alta_en.json"):  # D-40: the project's two other event commands
+            shutil.copy(FX / name, work / "input" / name)
         ghosts: dict[str, set[str]] = {}
         with isolated_flow(work):
             commands = {
+                "refine-backlog": ["refine-backlog", PID, "--source", "input/refinement_alta_en.json"],
+                "resolve-gaps": ["resolve-gaps", PID, "--source", "input/answers_alta_round2_en.md"],
                 "story-status": ["story-status", PID, "--story", "US-001", "--set", "Ready"],
                 "implementation-feedback": ["implementation-feedback", PID, "--source", "input/feedback_alta_en.json"],
                 "sync": ["sync", PID, "--source", "input/minutes_committee_en.md"],

@@ -13,7 +13,6 @@ import re
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import P, JsonBackend, build_to_backlog, cli, ok, stage, workdir
 
@@ -38,26 +37,22 @@ class TestIdsOfProjectCommands(SnapshotWorkspaceCase):
         build_to_backlog()
         ok("quality", P)
 
-    @expected_defect("D-40")
     def test_resolve_gaps_of_a_project_prints_an_event_not_a_change(self) -> None:
         res = ok("resolve-gaps", P, "--source", "input/answers_alta_round2_en.md")
         self.assertEqual(res.json["closed"], ["GAP-BUSINESS-RULES"])
         self.assertEqual(CHANGE_ID.findall(res.out), [], "a project /resolve-gaps names a change that does not exist")
         self.assertRegex(str(res.json.get("event_id", "")), r"^EVT-\d{3}$")
 
-    @expected_defect("D-40")
     def test_refine_backlog_of_a_project_prints_no_change_id(self) -> None:
         res = ok("refine-backlog", P, "--source", "input/refinement_alta_en.json")
         self.assertEqual(CHANGE_ID.findall(res.out), [], "a project /refine-backlog names a change that does not exist")
 
-    @expected_defect("D-31")
     def test_saved_answers_list_only_the_answer_files(self) -> None:
         ok("resolve-gaps", P, "--source", "input/answers_alta_round2_en.md")
         saved = ok("ingest", P, "--source", "input/request_alta_en.md", "--replace").json["replaced"]["saved_answers"]
         names = sorted(Path(item).name for item in saved)
         self.assertEqual(names, ["answers_alta_en.md", "answers_alta_round2_en.md"], "`saved_answers` lists reports as well")
 
-    @expected_defect("D-23")
     def test_an_answer_to_a_feedback_gap_is_told_where_it_goes(self) -> None:
         ok("implementation-feedback", P, "--source", "input/feedback_alta_en.json")
         res = cli("resolve-gaps", P, "--source", "input/feedback-answer.md")

@@ -28,37 +28,37 @@ This matrix supports the Sentinel vNext golden thread. Source files remain autho
 | `DISC-003` | knowledge_ledger | `REQ-001` | requirement | grounds | product | active |
 | `RAW-001` | raw_input | `DISC-004` | source_synthesis | summarized_by | product | active |
 | `DISC-004` | source_synthesis | `REQ-001` | requirement | grounds | product | active |
-| `CHG-001` | change | `DEC-002` | gap_resolution_report | produces | product | active |
-| `CHG-001` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-001` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-001` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-001` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-001` | change | `DEC-002` | gap_resolution_report | produces | product | active |
+| `EVT-001` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-001` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-001` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-001` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
 | `DISC-002` | lens_review | `DISC-003` | knowledge_ledger | consolidated_by | product | active |
-| `CHG-002` | change | `DEC-004` | gap_resolution_report | produces | product | active |
-| `CHG-002` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-002` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-002` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-002` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
-| `CHG-003` | change | `DEC-005` | gap_resolution_report | produces | product | active |
-| `CHG-003` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-003` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-003` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-003` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
-| `CHG-004` | change | `DEC-006` | gap_resolution_report | produces | product | active |
-| `CHG-004` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-004` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-004` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-004` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
-| `CHG-005` | change | `DEC-007` | gap_resolution_report | produces | product | active |
-| `CHG-005` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-005` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-005` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-005` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
-| `CHG-006` | change | `DEC-008` | gap_resolution_report | produces | product | active |
-| `CHG-006` | change | `GAP-001` | gap_report | resolves | product | open |
-| `CHG-006` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
-| `CHG-006` | change | `DEC-003` | decision | confirms | quality | confirmed |
-| `CHG-006` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-002` | change | `DEC-004` | gap_resolution_report | produces | product | active |
+| `EVT-002` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-002` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-002` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-002` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-003` | change | `DEC-005` | gap_resolution_report | produces | product | active |
+| `EVT-003` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-003` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-003` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-003` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-004` | change | `DEC-006` | gap_resolution_report | produces | product | active |
+| `EVT-004` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-004` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-004` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-004` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-005` | change | `DEC-007` | gap_resolution_report | produces | product | active |
+| `EVT-005` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-005` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-005` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-005` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-006` | change | `DEC-008` | gap_resolution_report | produces | product | active |
+| `EVT-006` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-006` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-006` | change | `DEC-003` | decision | confirms | quality | confirmed |
+| `EVT-006` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
 | `REQ-001` | requirement | `REQ-003` | project_brief | crystallizes | product | active |
 | `SEED-001` | identity_seed_bank | `REQ-003` | project_brief | grounds | product | active |
 | `DISC-002` | lens_review | `REQ-003` | project_brief | informs | product | active |
@@ -137,20 +137,20 @@ This matrix supports the Sentinel vNext golden thread. Source files remain autho
 | `DISC-002` | lens_review | product | active | `workspaces/[PROJECT_ID]/01_discovery/lens_review.md` |
 | `DISC-003` | knowledge_ledger | product | active | `workspaces/[PROJECT_ID]/01_discovery/knowledge_state.md` |
 | `DISC-004` | source_synthesis | product | active | `workspaces/[PROJECT_ID]/01_discovery/source_synthesis.md` |
-| `CHG-001` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-1.md` |
+| `EVT-001` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-1.md` |
 | `DEC-002` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-1_gap_resolution_report.md` |
 | `SEED-002` | identity_seed | quality | confirmed | `workspaces/[PROJECT_ID]/01_discovery/identity_seeds.md` |
 | `DEC-003` | decision | quality | confirmed | `workspaces/[PROJECT_ID]/01_discovery/decisions.md` |
 | `REQ-002` | ears_requirement | quality | confirmed | `workspaces/[PROJECT_ID]/02_requirements/requirements.md` |
-| `CHG-002` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-2.md` |
+| `EVT-002` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-2.md` |
 | `DEC-004` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-2_gap_resolution_report.md` |
-| `CHG-003` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-3.md` |
+| `EVT-003` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-3.md` |
 | `DEC-005` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-3_gap_resolution_report.md` |
-| `CHG-004` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-4.md` |
+| `EVT-004` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-4.md` |
 | `DEC-006` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-4_gap_resolution_report.md` |
-| `CHG-005` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-5.md` |
+| `EVT-005` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-5.md` |
 | `DEC-007` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-5_gap_resolution_report.md` |
-| `CHG-006` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-6.md` |
+| `EVT-006` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-6.md` |
 | `DEC-008` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-6_gap_resolution_report.md` |
 | `REQ-003` | project_brief | product | active | `workspaces/[PROJECT_ID]/02_requirements/project-brief.md` |
 | `PRD-001` | prd | product | active | `workspaces/[PROJECT_ID]/03_specs/prd.md` |
