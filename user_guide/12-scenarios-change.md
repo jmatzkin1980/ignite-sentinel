@@ -67,7 +67,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
      "assessment": "cannot_decide",
      "releases": [{"id": "r1", "wave": 0}, {"id": "r2", "wave": 1}, {"id": "r3", "wave": 2}],
      "criteria": ["C1", "C2"],
-     "partition_preview": {"valid": true, "codes": []},
+     "partition_preview": {"valid": true, "codes": [], "findings": []},
      "warning": "the assessment says cannot_decide: the BA decides whether a series is worth it"
    }
    ```
@@ -749,7 +749,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
      "assessment": "no_split",
      "releases": [{"id": "r1", "wave": 0}, {"id": "r2", "wave": 1}, {"id": "r3", "wave": 2}],
      "criteria": ["C1", "C2"],
-     "partition_preview": {"valid": true, "codes": []},
+     "partition_preview": {"valid": true, "codes": [], "findings": []},
      "warning": "the assessment says no_split: the BA decides whether a series is worth it"
    }
    ```

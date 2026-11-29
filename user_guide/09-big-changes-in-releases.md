@@ -147,7 +147,7 @@ The assistant (skill `sentinel-release-split`) writes a proposal file and gives 
   ],
   "criteria": ["C1", "C2"],
   "...": "...",
-  "partition_preview": {"valid": true, "codes": []}
+  "partition_preview": {"valid": true, "codes": [], "findings": []}
 }
 ```
 
