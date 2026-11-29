@@ -87,12 +87,12 @@ These rows are parsed from `02_requirements/requirements.md` and remain source-o
 
 | ID | EARS Pattern | Testable Statement | Source |
 | --- | --- | --- | --- |
-| `REQ-EARS-001` | event | Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas. | GAP-ACCEPTANCE` / `CHG-001 |
-| `REQ-EARS-002` | event | Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto. | GAP-ACCEPTANCE` / `CHG-002 |
-| `REQ-EARS-003` | event | Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo. | GAP-ACCEPTANCE` / `CHG-003 |
-| `REQ-EARS-004` | state | Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos. | GAP-ACCEPTANCE` / `CHG-004 |
-| `REQ-EARS-005` | unwanted | Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido. | GAP-ACCEPTANCE` / `CHG-005 |
-| `REQ-EARS-006` | optional | Donde el registro de auditoria este habilitado, el sistema debe registrar el acceso al tablero. | GAP-ACCEPTANCE` / `CHG-006 |
+| `REQ-EARS-001` | event | Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas. | GAP-ACCEPTANCE` / `EVT-001 |
+| `REQ-EARS-002` | event | Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto. | GAP-ACCEPTANCE` / `EVT-002 |
+| `REQ-EARS-003` | event | Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo. | GAP-ACCEPTANCE` / `EVT-003 |
+| `REQ-EARS-004` | state | Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos. | GAP-ACCEPTANCE` / `EVT-004 |
+| `REQ-EARS-005` | unwanted | Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido. | GAP-ACCEPTANCE` / `EVT-005 |
+| `REQ-EARS-006` | optional | Donde el registro de auditoria este habilitado, el sistema debe registrar el acceso al tablero. | GAP-ACCEPTANCE` / `EVT-006 |
 
 ## Progressive Disclosure Context Map
 

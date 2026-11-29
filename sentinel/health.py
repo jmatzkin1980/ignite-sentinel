@@ -456,10 +456,26 @@ def pending_suspicious_links(project_id: str) -> dict | None:
     applied from that change followed by the regeneration, does. With everything regenerated and neither,
     it stays pending with an empty `pending` list.
     """
-    state = read_json(workspace_path(project_id) / "state.json", {})
-    payload = state.get("suspicious_trace_links", {})
-    if not isinstance(payload, dict):
-        return None
+    for payload in semantic_markers(read_json(workspace_path(project_id) / "state.json", {})):
+        found = _pending_of_marker(project_id, payload)
+        if found is not None:
+            return found
+    return None
+
+
+SEMANTIC_QUEUE_KEY = "suspicious_trace_links_queue"
+
+
+def semantic_markers(state: dict) -> list[dict]:
+    """D-37: the semantic-change markers of state.json, oldest first: the single `suspicious_trace_links` key
+    (the whole marker of 0.43.0 workspaces) and then the later /sync markers queued behind it, so the id that
+    /health and /view name does not depend on which /sync ran last."""
+    head = state.get("suspicious_trace_links", {})
+    queued = state.get(SEMANTIC_QUEUE_KEY, [])
+    return [item for item in [head, *(queued if isinstance(queued, list) else [])] if isinstance(item, dict) and item]
+
+
+def _pending_of_marker(project_id: str, payload: dict) -> dict | None:
     links = [item for item in payload.get("links", []) if isinstance(item, dict)]
     if not links or payload.get("reviewed"):
         return None
@@ -500,9 +516,13 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
 
     change_id = change_id.strip().upper()
     state = read_json(workspace_path(project_id) / "state.json", {})
-    payload = state.get("suspicious_trace_links", {})
-    links = payload.get("links", []) if isinstance(payload, dict) else []
-    current = str(payload.get("change_id", "")) if isinstance(payload, dict) else ""
+    markers = semantic_markers(state)
+    # D-37: the one /health names (the oldest still pending); with none pending, the oldest not yet reviewed
+    named = next((m for m in markers if _pending_of_marker(project_id, m) is not None), None)
+    named = named or next((m for m in markers if m.get("links") and not m.get("reviewed")), None)
+    payload = named or {}
+    links = payload.get("links", [])
+    current = str(payload.get("change_id", ""))
     if not links or payload.get("reviewed"):
         raise InputError(f"No semantic change is waiting for review (asked for {change_id}).",
                          next_step=f"Run /health {project_id} to see what keeps health DIRTY.")
@@ -518,7 +538,11 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
             edge["reviewed_at"] = reviewed["at"]
             edges += 1
     save_graph(project_id, graph)
-    update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
+    if state.get("suspicious_trace_links") == payload:
+        update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
+    else:
+        queue = [{**item, "reviewed": reviewed} if item == payload else item for item in state.get(SEMANTIC_QUEUE_KEY, [])]
+        update_state(project_id, **{SEMANTIC_QUEUE_KEY: queue})
     return {"event_id": current, "reviewed_links": edges, **reviewed}
 
 

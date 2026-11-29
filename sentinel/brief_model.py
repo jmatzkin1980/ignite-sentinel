@@ -167,7 +167,7 @@ class BriefModel:
     def citation_count(self, body: str) -> int:
         if self.version == 2:
             return len(parse_citations(body))
-        return body.count("00_raw/") + body.count("`GAP-") + body.count("`CHG-")
+        return body.count("00_raw/") + body.count("`GAP-") + body.count("`CHG-") + body.count("`EVT-")
 
     def section_id_at_line(self, line: int) -> str:
         """The innermost v2 section holding 1-based `line`, or ""."""

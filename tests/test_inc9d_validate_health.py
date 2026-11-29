@@ -178,7 +178,7 @@ class TestHealthNext(SnapshotWorkspaceCase):
 
         backlog = workspace_path(P) / "04_backlog" / "BACKLOG.md"
         update_state(P, suspicious_trace_links={
-            "change_id": "EVT-001", "count": 1, "links": [{"from": "EVT-001", "to": "US-001"}],
+            "change_id": "EVT-901", "count": 1, "links": [{"from": "EVT-901", "to": "US-001"}],
             "recorded_at": "2000-01-01T00:00:00+00:00", "recorded_at_ns": 1,
             "downstream_artifacts": [str(workspace_path(P) / "03_specs" / "specs.md"), str(backlog)]})
         text = suspicious_trace_link_findings(P)[0]
