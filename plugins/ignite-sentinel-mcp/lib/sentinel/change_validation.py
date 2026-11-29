@@ -152,6 +152,15 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
     return found
 
 
+def decided_value_next_step(project_id: str, change_id: str) -> str:
+    """The next step the `decided_values` finding prints (D-01), for `/next` to name instead of `/validate` again; "" when none."""
+    items = [item for item in losing_values(project_id, change_id) if item["derived_in"]]
+    if not items:
+        return ""
+    text = TEXT.get(change_language(project_id, get_change(project_id, change_id)), TEXT["es"])
+    return text["decided_next"].format(project=project_id, change=change_id, element=items[0]["element"])
+
+
 def validate_change(project_id: str, change_id: str) -> dict:
     change = get_change(project_id, change_id)
     text = TEXT.get(change_language(project_id, change), TEXT["es"])

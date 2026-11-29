@@ -171,9 +171,9 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "key": "validate",
   "title": "Validate the change",
-  "text": "Run /validate --change CHG-001: there are findings to fix.",
-  "command": "/validate ALTA_PROV --change CHG-001",
-  "skill": "sentinel-health",
+  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then regenerate with /specs ALTA_PROV --change CHG-001, /backlog ALTA_PROV --change CHG-001 and /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
+  "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH",
+  "skill": "sentinel-discovery §Extraction of a change",
   "warnings": []
 }
 ```

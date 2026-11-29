@@ -1268,6 +1268,13 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         walking = series_step(project_id, change_id, change)
         if walking is not None and walking["key"] == key:  # H27 inc 7d: the step names the release
             command, title, text = _series_step_texts(project_id, change_id, key, walking, language, command, title, text)
+    if key == "validate":
+        from .change_validation import decided_value_next_step
+
+        # D-01: an overruled value still in the derived files is not fixed by /validate again: name the finding's own next step
+        decided_next = decided_value_next_step(project_id, change_id)
+        if decided_next:
+            command, text = CHANGE_COMMANDS["extract_proposals"].format(**ctx), decided_next
     step = {"change_id": change_id, "key": key, "title": title, "text": text,
             "command": command, "skill": skill_for_command(command)}
     if versions:

@@ -778,6 +778,15 @@ class TestConsolidationValue(ScenarioCase):
         self.assertIn(LOSING, findings)
         self.assertTrue("US-003" in findings or "TC-003" in findings, findings)
 
+    def test_next_does_not_send_an_invalid_change_back_to_validate(self) -> None:
+        """/next names the finding's own next step (propose the element again), not /validate again (circular)."""
+        step = self.old["next_done"].json
+        self.assertEqual(step["key"], "validate")
+        self.assertTrue(step["command"].startswith("/extract "), step)
+        self.assertIn("--proposals", step["command"])
+        self.assertIn("propose BR-02, Decision 1 again", step["text"])
+        self.assertEqual(self.good["next_done"].json["key"], "done")
+
     def test_the_pages_document_what_validate_does_and_its_limit(self) -> None:
         self.check("value", "limit_text", "`/validate --change` then says `INVALID`")
         self.check("value", "statement_rule", "The statement carries the value that was decided")
