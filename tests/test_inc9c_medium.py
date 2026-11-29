@@ -98,19 +98,21 @@ def tearDownModule() -> None:
 
 
 class ReplacedEarsRows(unittest.TestCase):
-    def test_pairs_the_rows_of_an_earlier_record_with_the_next_one(self) -> None:
+    def test_pairs_the_rows_of_an_earlier_record_with_the_next_one_only_when_it_covers_as_many(self) -> None:
         from sentinel.compilers.specs import replaced_ears_rows
 
         def row(ears, source):
             return {"id": ears, "source": source}
 
+        # IMP-441 (D-43): the pairing by position is only for a record with the same number of rules or more; a record with
+        # fewer (REQ-EARS-004 after two) is asked (`GAP-COV-*`), never paired. Here: two rules answered by two.
         rows = [row("REQ-EARS-001", "`GAP-ACCEPTANCE` / `CHG-001`"), row("REQ-EARS-002", "`GAP-ACCEPTANCE` / `CHG-001`"),
                 row("REQ-EARS-003", "`GAP-USERS` / `CHG-001`"),
-                row("REQ-EARS-004", "`GAP-ACCEPTANCE` / `CHG-002`"),
+                row("REQ-EARS-004", "`GAP-ACCEPTANCE` / `CHG-002`"), row("REQ-EARS-007", "`GAP-ACCEPTANCE` / `CHG-002`"),
                 row("REQ-EARS-005", "`EXT:RN-01`"), row("REQ-EARS-006", "`GAP-ACCEPTANCE` / `CHG-003`")]
-        self.assertEqual(replaced_ears_rows(rows), {"REQ-EARS-001": "REQ-EARS-004", "REQ-EARS-002": "REQ-EARS-004",
-                                                    "REQ-EARS-004": "REQ-EARS-006"})
+        self.assertEqual(replaced_ears_rows(rows), {"REQ-EARS-001": "REQ-EARS-004", "REQ-EARS-002": "REQ-EARS-007"})
         self.assertEqual(replaced_ears_rows(rows[:3]), {})  # one record per question: nothing is replaced
+        self.assertEqual(replaced_ears_rows([rows[0], rows[1], rows[3]]), {})  # two rules answered by one: asked, not paired
 
 
 class ReplacedRule(unittest.TestCase):

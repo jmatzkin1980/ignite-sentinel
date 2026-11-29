@@ -182,11 +182,28 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
     recorded = dict(recorded) if isinstance(recorded, dict) else {}
     fresh = {old: new for old, new in pairs.items() if (recorded.get(old) or {}).get("replaced_by") != new}
     result: dict[str, Any] = {"pairs": pairs, "marked": {}, "review": {}}
+    reason = "a later answer to the same question replaced this story's rule"
+    # IMP-441 (D-43): a replacement a coverage answer withdrew (A flipped to B) is undone: the story goes back to the status
+    # it had, unless the BA already moved it (only entries that recorded `previous` are touched)
+    withdrawn = {old: rec for old, rec in recorded.items() if old not in pairs and isinstance(rec, dict) and rec.get("previous")}
+    if withdrawn:
+        lifecycle = story_lifecycle_state(project_id)
+        for old, rec in withdrawn.items():
+            item = lifecycle.get(old)
+            if isinstance(item, dict) and rec.get("action") == "stale" and item.get("status") == "Stale" and item.get("stale_reason") == reason:
+                lifecycle[old] = {k: v for k, v in {**item, "status": rec["previous"], "updated_at": utc_now()}.items()
+                                  if k not in ("stale_reason", "replaced_by")}
+                append_status_log(project_id, old, "Stale", str(rec["previous"]), str(item.get("owner", "")).strip())
+                if old in by_id:
+                    by_id[old]["status"] = rec["previous"]
+            elif isinstance(item, dict) and rec.get("action") == "review":
+                lifecycle[old] = {k: v for k, v in item.items() if k != "replacement_review"}
+            recorded.pop(old, None)
+        update_state(project_id, story_lifecycle=lifecycle, story_replacements=recorded)
     if not fresh:
         return result
     lifecycle = story_lifecycle_state(project_id)
     timestamp = utc_now()
-    reason = "a later answer to the same question replaced this story's rule"
     for old, new in fresh.items():
         previous = lifecycle.get(old, {})
         previous = previous if isinstance(previous, dict) else {}
@@ -206,7 +223,8 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
             lifecycle[old] = {**previous, "replacement_review": new}
             result["review"][old] = new
             action = "review"
-        recorded[old] = {"replaced_by": new, "action": action, "recorded_at": timestamp}
+        recorded[old] = {"replaced_by": new, "action": action, "recorded_at": timestamp,
+                         **({"previous": status} if action == "stale" and status in _NOT_IMPLEMENTED else {})}
     update_state(project_id, story_lifecycle=lifecycle, story_replacements=recorded, last_story_staleness_update=timestamp)
     return result
 
