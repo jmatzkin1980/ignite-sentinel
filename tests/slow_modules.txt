@@ -81,3 +81,9 @@ test_guide_scenarios_change  # 160 s (IMP-439: four scenario runs, change chain,
 test_consistency  # 130 s (IMP-439 task 2: project en/es, change chain and series checkpoints, measured 2026-11-28)
 test_inc9c_overruled_value
 test_inc9c_walk  # 136 s
+test_guide_scenarios_inc9d_coverage  # 159 s (IMP-441)
+test_guide_scenarios_inc9d_series  # 61 s (IMP-441)
+test_guide_scenarios_inc9d_story  # 48 s (IMP-441)
+test_guide_scenarios_inc9d_cli  # 26 s (IMP-441)
+test_guide_scenarios_inc9d_validate  # 23 s (IMP-441)
+test_guide_scenarios_inc9d_ids  # 15 s (IMP-441)
