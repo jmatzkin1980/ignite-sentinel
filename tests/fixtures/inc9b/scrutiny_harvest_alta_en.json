@@ -1,0 +1,13 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-SCRUTINY-APPROVAL-STEP",
+      "lens": "technical",
+      "severity": "high",
+      "finding_type": "mention-without-counterpart",
+      "question": "The request asks for approval by amount, but the code has no approval step. Where is the approval built: in this service or in another one?",
+      "evidence": "the system sends the registration for approval when the estimated purchase amount is above the threshold",
+      "description": "The request describes an approval that the harvest found nowhere in the code."
+    }
+  ]
+}

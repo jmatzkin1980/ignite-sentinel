@@ -22,6 +22,8 @@ from test_h27_change_release import cli  # noqa: E402
 
 PID = "BORR"
 CID = "CHG-001"
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 QUOTE = "Guardar borrador"
 
@@ -113,10 +115,10 @@ class Inc8bWalk(SnapshotWorkspaceCase):
             self.assertIn("[--change CHG-NNN]", entries[name]["argument_hint"])
             self.assertIn(f"/{name} PROJECT_ID --source PATH --change CHG-NNN", entries[name]["body"])
         self.assertIn("change", entries["implementation-feedback"]["body"].lower())
-        guide = ROOT / "user_guide"
-        self.assertIn("`CHG-nnn/refinements/`", (guide / "02-artifact-reference.md").read_text(encoding="utf-8"))
-        self.assertIn("`CHG-nnn/compositions/`", (guide / "02-artifact-reference.md").read_text(encoding="utf-8"))
-        chat = (guide / "11-chat-commands.md").read_text(encoding="utf-8")
+        self.assertIn("`CHG-nnn/refinements/`", PAGES["artifacts"].read_text(encoding="utf-8"))
+        self.assertIn("`CHG-nnn/compositions/`", PAGES["artifacts"].read_text(encoding="utf-8"))
+        chat = (PAGES["chat"].read_text(encoding="utf-8")
+                + PAGES["consolidate"].read_text(encoding="utf-8"))
         self.assertIn("Refine this change's stories", chat)
         self.assertIn("Compose the PRD of this change", chat)
         self.assertRegex((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), r"(?s)\[Unreleased\].*?`/refine-backlog --change CHG-NNN`")

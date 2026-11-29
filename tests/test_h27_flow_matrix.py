@@ -8,8 +8,12 @@ from pathlib import Path
 from sentinel.commands import build_parser, skill_for_command
 from sentinel.readiness_verdict import CHANGE_COMMANDS, NEXT_STEPS
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
-PAGE = ROOT / "user_guide" / "22-flow-step-matrix.md"
+PAGE = PAGES["matrix"]
 KEY = re.compile(r"^`([a-z_]+)`$")
 
 
@@ -158,11 +162,17 @@ class FlowMatrixTest(unittest.TestCase):
         self.assertEqual(letters, set("ABCDEFGHIJ"))
 
     def test_guide_links_the_page(self):
-        for rel in ("README.md", "user_guide/00-user-guide.md", "user_guide/03-workflows.md"):
-            with self.subTest(file=rel):
-                self.assertIn("22-flow-step-matrix.md", (ROOT / rel).read_text(encoding="utf-8"))
-        scenarios = (ROOT / "user_guide" / "12-scenarios.md").read_text(encoding="utf-8")
-        self.assertEqual(len(re.findall(r"^## Scenario ", scenarios, re.M)), 11)
+        for rel in (ROOT / "README.md", PAGES["index"], PAGES["workflows"]):
+            with self.subTest(file=rel.name):
+                self.assertIn("15-flow-step-matrix.md", rel.read_text(encoding="utf-8"))
+        titles = []
+        for key in ("scenarios", "scenarios_change", "when_wrong"):
+            text = PAGES[key].read_text(encoding="utf-8")
+            titles += re.findall(r"^## (Scenario .*)$", text, re.M)
+        self.assertEqual(len(titles), 11)
+        for number in range(1, 12):
+            with self.subTest(scenario=number):
+                self.assertTrue(any(t.startswith(f"Scenario {number}:") for t in titles), number)
 
 
 if __name__ == "__main__":

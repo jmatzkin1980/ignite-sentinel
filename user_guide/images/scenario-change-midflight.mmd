@@ -1,0 +1,11 @@
+%%{init: {"theme":"base","themeVariables":{"primaryColor":"#F3EEFF","primaryBorderColor":"#7C3AED","lineColor":"#7C3AED","primaryTextColor":"#1F1F2E"}}}%%
+flowchart TD
+    A["New material arrives"] --> B["/sync: stored as source F-nn"]
+    B --> C{{"Does it say something changed?"}}
+    C -- "No" --> E["Nothing else to do"]
+    C -- "Yes" --> D["Health is dirty: the change needs a review"]
+    D --> F["Apply it as an answer"]
+    D --> G["Or record that nothing downstream changes: /trace --reviewed"]
+    F --> H["/specs, /backlog, /quality"]
+    G --> H
+    H --> I["Health clean"]

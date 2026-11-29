@@ -1,0 +1,7 @@
+{"crosses": [
+  {"rule": "cross_b_business_product", "kind": "missing",
+   "a": {"place": "2.2", "quote": "A supplier without a tax number is rejected."},
+   "missing_in": "3.2",
+   "finding": "Section 2.2 rejects a supplier without a tax number; the process in section 3.2 has no step for that rejection.",
+   "question": "Which step of the process rejects a supplier without a tax number, and who sees the rejection?"}
+]}

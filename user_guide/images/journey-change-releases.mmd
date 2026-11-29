@@ -1,0 +1,12 @@
+flowchart TD
+    A["Final brief of the change<br/>/export --final"] --> B["Is one release enough?<br/>/split --assess --change"]
+    B -- "yes" --> Z["Derive the whole change<br/>/specs, /backlog --change"]
+    B -- "no, split it" --> C["Propose and confirm r1, r2, r3<br/>/split --propose, --confirm"]
+    C --> D["Derive r1: specs and stories<br/>/specs, /backlog --release r1"]
+    D --> E["Stories Done, closing check<br/>/split --close r1 --evidence"]
+    E --> F["Derive r2 with r1 as preserved behavior<br/>--release r2"]
+    F --> G["Close r2, then derive and close r3"]
+    G --> H["Every release closed<br/>/next, /quality --change"]
+    N["A new unit lands on a closed release"] -.-> M["Move it to an open release<br/>/split --move --unit"]
+    M -.-> F
+    N -.-> P["No release open: propose a new one<br/>/split --propose"]

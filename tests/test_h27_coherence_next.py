@@ -17,6 +17,8 @@ from sentinel.readiness_verdict import build_change_verdict  # noqa: E402
 from sentinel.status import change_status  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
 
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 KINDS = ("linea_de_base", "diseno", "contradicciones")
 
@@ -89,7 +91,7 @@ class CoherenceNext(NextCase):
         self.assertEqual(change_status(PID, CID)["coherence"]["state"], "missing")
 
     def test_flow_matrix_rows(self):
-        text = (ROOT / "user_guide" / "22-flow-step-matrix.md").read_text(encoding="utf-8")
+        text = PAGES["matrix"].read_text(encoding="utf-8")
         self.assertIn("| `coherence_view` | ", text)
         self.assertIn("| `coherence` | ", text)
 

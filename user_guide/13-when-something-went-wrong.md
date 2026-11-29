@@ -1,0 +1,609 @@
+# When something went wrong
+
+## When to use this page
+
+Use it after a mistake or a refusal: a command stopped and printed an error, a wrong file went in, a wrong answer was applied, someone edited a file by hand, or a file is missing. Each case says what happened, what to ask, what to run and what to check.
+
+The rule behind all of them is the same: fix the cause through the command that owns it, never by patching a generated file. A refusal is not a failure of the tool. The command checked something and stopped before it wrote anything.
+
+The example is **ALTA_PROV**, the made-up supplier registration project of [From request to brief](04-from-request-to-brief.md). Commands are written in chat form. In a terminal, prefix them with `python -m sentinel`; in Codex and with the plugin, with `sentinel `. Every output on this page comes from a real run in an empty folder (Sentinel 0.41.0); where a path is shortened, it says so.
+
+## Ask it like this
+
+| You say | Section |
+|---|---|
+| "The assistant stopped. What should I do next on ALTA_PROV?" | [A command refused](#a-command-refused) |
+| "I loaded the wrong first request. Replace it with input/the-right-request.md." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
+| "The file F-05 was loaded by mistake. Stop using it." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
+| "The answer to the question about users was wrong. Reopen it: the premise was false." | [A wrong answer was applied](#a-wrong-answer-was-applied) |
+| "Someone edited a file by hand. Check the health of ALTA_PROV." | [Someone edited a generated file by hand](#someone-edited-a-generated-file-by-hand) |
+| "The brief is gone. Write it again." | [A file was deleted or is corrupted](#a-file-was-deleted-or-is-corrupted) |
+| "The backlog won't run. Why, and what do I do?" | [Health is DIRTY](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4) |
+
+## A command refused
+
+**When this happens.** The assistant stopped and told you it cannot do something.
+
+**Tell the assistant:** "What should I do next on ALTA_PROV?"
+
+**You'll see:** One next step, with the reason.
+
+```text
+/next ALTA_PROV
+```
+
+**What it means:** A refusal prints two lines on standard error, in the language of the workspace: `sentinel error: ...` says what is wrong, and `next step: ...` says what to run. When the step is a command, the line ends with `(skill: ...)`: the assistant loads that skill before it tries again, because the skill holds the exact format of the file the command reads. The exit code tells you which kind of refusal it is:
+
+<!-- Diagram source: user_guide/images/gate-refused.mmd (re-render with tools/render_doc_diagrams.py) -->
+![What to do for each exit code: 2 fix the command line, 3 fix the input, 4 run the missing step, 5 read the verdict, 6 wait, 1 report a bug.](images/gate-refused.svg)
+
+| Code | What it means | Common causes | What to do |
+|---|---|---|---|
+| 2 | The command line is wrong. Printed by the argument parser, with its usage lines (for a mistyped option: `unrecognized arguments: ...`) and without `next step:`. | A required option is missing (`--set` on `/story-status`, `--source` on most commands, `--artifact`); a value outside the list; two `/split` or `/prototype` modes at once. | Fix the command; see the [command reference](16-command-reference.md). |
+| 3 | The input is wrong. Nothing was written. | A `--source` or `--override` file that does not exist, or a folder; a file that is not UTF-8 or not a supported format; an invalid project id; a story id that does not exist, an illegal story move or a status that is not on the list; an agent file with a quote that is not word for word; options that belong together used alone (`/gaps --disposition` without `--id`, `/prototype --trace` without `--source`); a disposition on a checklist question; a damaged `state.json`; a damaged workspace file. | Fix what the message names and run again. A path is read from the folder you run Sentinel from. |
+| 4 | A step is missing first. | No workspace yet; anything that needs the request before `/ingest`; `/specs` while maturity is `BLOCKED`; `/backlog`, `/quality` or `/refine-backlog` while health is `DIRTY`; `/story-status` before `/backlog`; `/quality` before any story (`Cannot generate quality artifacts without backlog user stories.`); `/export --final` with pending marks; an export of a document that was not generated yet; `/split --confirm` without a proposal; a strict gate in `sentinel.config.yaml`; a second `/ingest` of the first request. | Do the step the message or `/next` names. |
+| 5 | A check gave an unfavourable verdict. The full result is still printed. | `/validate` is not `VALID`; `/doctor` is not `PASS`. | Read the findings. To go ahead on purpose, record cited decisions with `/validate ALTA_PROV --override PATH`: your reason is kept and the verdict is not faked. |
+| 6 | Another command is working on the same project. | A second chat or terminal runs a command on the same workspace. | Wait for it and run again (the wait is 10 seconds by default); see [the workspace lock](19-appendix-security-admin.md#the-workspace-lock). |
+| 1 | An unexpected error with a traceback. | A genuine bug. | Keep the text and report it. |
+
+The full table is in [exit codes](16-command-reference.md#exit-codes), and the conditions per command are in the [gate matrix](16-command-reference.md#gate-matrix). Read the code with `echo $?` (Unix shells) or `$LASTEXITCODE` (PowerShell). Over MCP and in the plugin, the assistant sees the same text.
+
+**How you know it worked.** The step you retried runs, and `/next` moves on. If the same refusal comes back after you did the step, ask for the full status and read the question counts: a question you thought closed may only be answered, not confirmed.
+
+```text
+/status ALTA_PROV --full
+```
+
+**Do not retry hoping for a different answer.** Every refusal names a missing step; do that step.
+
+## Scenario 4: A command refuses, and how to recover
+
+You asked for something and the assistant stopped. This scenario shows each kind of refusal as it really reads, what it means, and the one thing to do. Three questions always help: "What should I do next?", "What's the status?" and "Give me the full status." The first gives the one next step; the second leads with the verdict and what blocks it; the third adds the details.
+
+```text
+/next ALTA_PROV
+/status ALTA_PROV
+/status ALTA_PROV --full
+```
+
+### The refusals follow the language of the workspace
+
+Sentinel writes the refusal in the language of the project (`project_language` in `/status`). The same refusal as the one in the specs case below, in a workspace whose request is in Spanish:
+
+```text
+sentinel error: No se puede generar specs mientras la madurez de los requisitos está BLOQUEADA por GAP-USERS, GAP-ACCEPTANCE, GAP-BRIEF-PROFILE. Confirmá los ajustes del brief (GAP-BRIEF-PROFILE): corré /brief ALTA_PROV --profile UI --genesis greenfield. Cerrá GAP-USERS, GAP-ACCEPTANCE con las respuestas del cliente: corré /resolve-gaps ALTA_PROV --source ANSWERS.
+next step: Corré /brief ALTA_PROV --profile UI --genesis greenfield, y después /resolve-gaps ALTA_PROV --source ANSWERS, y después /specs ALTA_PROV. (skill: sentinel-project-brief)
+```
+
+Command names and file names stay as they are. A refusal that comes before the request is loaded has no language to follow yet, and a few messages are still in English in a Spanish workspace (an unknown story id, a folder passed as `--source`). They read the same way; the next step is what matters.
+
+### Nothing is there yet (exit 4)
+
+**Tell the assistant:** "Show me the status of ALTA_PROV." (before creating it) or "Write the specs." (before loading a request)
+
+**You'll see:** The assistant says the project does not exist and offers to create it, or that no request is loaded yet and asks for the first file.
+
+**What it means:** Do what it says: create the project, then load the first file. Anything that needs the request refuses with exit 4 until `/ingest` has run: `/specs`, `/export --artifact gaps --format interview`, `/gaps --top`. The one exception is `/maturity`: before `/ingest` it does not refuse, it answers `BLOCKED` with an empty list of blockers.
+
+```text
+/status ALTA_PROV
+```
+
+```text
+sentinel error: Workspace not found: ALTA_PROV. Run /init ALTA_PROV first.
+next step: Run /init ALTA_PROV first. (skill: sentinel-discovery)
+```
+
+```text
+/export ALTA_PROV --artifact gaps --format interview
+```
+
+```text
+sentinel error: 01_discovery/gaps.md is missing, so gaps cannot be exported: it was not generated yet.
+next step: /ingest ALTA_PROV --source PATH (skill: sentinel-discovery)
+```
+
+```text
+/specs ALTA_PROV
+```
+
+```text
+sentinel error: Cannot generate downstream artifacts before /ingest creates discovery artifacts.
+next step: Run /ingest first. (skill: sentinel-discovery)
+```
+
+A second request is also refused: it would replace the first one and reopen every answered question (exit 4). Add the file as a later source, or replace the first one on purpose (see [A wrong file was ingested](#a-wrong-file-was-ingested)):
+
+```text
+sentinel error: ALTA_PROV already has its primary requirement (request_alta_en.md); a second /ingest would replace it and reopen every answered gap.
+next step: To add this file, run /sync ALTA_PROV --source input/request_alta_en.md. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source input/request_alta_en.md --replace.
+```
+
+### The specs refuse because questions are still blocking (exit 4)
+
+**Tell the assistant:** "Write the specs for ALTA_PROV."
+
+**You'll see:** A refusal: the requirement maturity is blocked. A blocking question is open, or the brief settings were never confirmed. The message names both and the commands that close them.
+
+**What it means:** There is no way around a blocking question. Confirm the brief settings (the assistant suggests them from the request; check them first), then send the client the interview script and process the answers ([From request to brief](04-from-request-to-brief.md#the-client-sent-answers)).
+
+```text
+/specs ALTA_PROV
+```
+
+```text
+sentinel error: Cannot generate specs while requirement maturity is BLOCKED by GAP-USERS, GAP-ACCEPTANCE, GAP-BRIEF-PROFILE. Confirm the brief settings (GAP-BRIEF-PROFILE): run /brief ALTA_PROV --profile UI --genesis greenfield. Close GAP-USERS, GAP-ACCEPTANCE with the client's answers: run /resolve-gaps ALTA_PROV --source ANSWERS.
+next step: Run /brief ALTA_PROV --profile UI --genesis greenfield, then /resolve-gaps ALTA_PROV --source ANSWERS, then /specs ALTA_PROV. (skill: sentinel-project-brief)
+```
+
+`/next` gives the first of those steps alone, with the command to copy.
+
+### `/backlog`, `/quality` and refinement refuse while health is DIRTY (exit 4)
+
+**Tell the assistant:** "Update the backlog."
+
+**You'll see:** A refusal that says why and what to do, with the first step to run. The reasons that keep health `DIRTY` are in this table; `/health` lists them, and the refusal says which fix goes with each.
+
+| Finding | Fix |
+|---|---|
+| `Blocking gaps remain open.` | Answer them (`/resolve-gaps`), or decide a late change (`/gaps --id GAP-CHG-... --disposition accepted` or `rejected`). |
+| `knowledge changed after ... were generated` | Regenerate what it names, in the order it gives: for example `/specs`, then `/backlog`. |
+| `Semantic change CHG-nnn may invalidate downstream trace links` | Rebuild the documents, or record your review (below). |
+| `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. The refusal appears once `/health` has recorded the finding: after a story turns `Stale`, run `/health` before `/backlog`, because `/backlog` alone runs and rebuilds the backlog first. |
+| `Open implementation feedback blocks DoD for US-001 (1).` | Record the decision on each finding with a new `/implementation-feedback` file (same id, status resolved). This blocks the backlog, the quality check and the refinement on purpose. |
+| `CHG-nnn is not indexed in memory.` | `/reindex ALTA_PROV`. Usually the local memory was lost (a moved or cloned workspace). One case `/reindex` does not clear: see [A wrong file was ingested](#a-wrong-file-was-ingested). |
+
+Never edit a file to silence a finding.
+
+**Something changed upstream.** Real case: after the client's third round of answers, `/specs` had been generated before the answers reached the brief. Health was `DIRTY`, and `/backlog` stopped:
+
+```text
+/backlog ALTA_PROV
+```
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY: knowledge changed after prd.md, specs.md were generated. Run /specs, then /backlog.
+next step: Run /specs, then /backlog. (skill: sentinel-specs)
+```
+
+Run what it says. When the specs are regenerated, `/backlog` runs: regenerating the backlog is what clears the finding. `/quality` and `/refine-backlog` keep refusing until it has. The same refusal follows `/resolve-gaps` when its answers recompiled the brief after the specs were generated. Answers that moved no gap (for example an answer under an id that is not in `gaps.md`) mark nothing stale. `/next` names the first command of the list:
+
+```json
+{
+  "key": "health",
+  "title": "Regenerate what the change made stale",
+  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Knowledge changed after prd.md, specs.md were generated. Run /specs, then /backlog.",
+  "command": "/specs ALTA_PROV",
+  "skill": "sentinel-specs"
+}
+```
+
+**Several findings at once.** The refusal numbers each finding with its fix, in the order to do them (an open blocking gap first, stale stories before the regeneration). Real case: an open finding from the delivery team and a new round of answers:
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
+1. Open implementation feedback blocks DoD for US-001 (1). Record the decision on each finding with /implementation-feedback ALTA_PROV --source FILE (same id, status resolved).
+2. Knowledge changed after prd.md, specs.md, BACKLOG.md, implementation_readiness.json were generated. Run /specs, then /backlog.
+next step: Run /implementation-feedback ALTA_PROV --source FILE, then /specs, then /backlog. (skill: sentinel-implementation-feedback)
+```
+
+For `/quality` the list ends with a last item, `3. Run /quality again.` After the feedback was resolved with a new file, `/specs` and `/backlog` ran and `/health` was `CLEAN` again. With one finding, the refusal is a single line, for example: *Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-... --disposition accepted|rejected. Then run /backlog again.* When nothing explains the state any more, the refusal says: *Run /health to recompute project health, then run /backlog again.*
+
+**The note changed the meaning of something.** A note loaded with `/sync` used words that signal a change of meaning ("now", "instead", "out of scope"). `/health`, `/next` and `/backlog` name the change and the two ways out:
+
+- Something downstream has to change: run `/brief`, then `/specs`, then `/backlog`; regenerating them after the change clears the finding.
+- Nothing has to change: record your review with a short reason.
+
+A later `/sync` without those words does not clear it, and neither does a note in plain prose: only a regeneration that applied the change, or your recorded review, does.
+
+```text
+/sync ALTA_PROV --source input/minutes_committee_en.md
+/backlog ALTA_PROV
+```
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change CHG-006 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-006.
+next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brief)
+```
+
+**Tell the assistant:** "I checked with the Product Owner: nothing downstream changes. Record the review of CHG-006."
+
+**You'll see:** The change, how many links you marked as reviewed (14), and health clean.
+
+```text
+/trace ALTA_PROV --reviewed CHG-006 --reason "Checked with the Product Owner: nothing downstream changes."
+```
+
+```json
+{
+  "change_id": "CHG-006",
+  "reviewed_links": 14,
+  "at": "2026-11-28T21:12:34+00:00",
+  "reason": "Checked with the Product Owner: nothing downstream changes.",
+  "health": "CLEAN"
+}
+```
+
+Use the change id that `/health` names. Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names CHG-006.`, with the next step `Run /trace ALTA_PROV --reviewed CHG-006.`
+
+**How you know it worked.** `/health ALTA_PROV` no longer reports the knowledge change, and `/backlog` and `/quality` run.
+
+### A story move or a story id is refused (exit 3)
+
+**Tell the assistant:** "Mark US-001 as done." or "Mark US-009 as ready."
+
+**You'll see:** The move from Draft to Done is not allowed; or the story does not exist, and the message lists the stories that do.
+
+**What it means:** Stories move one step at a time, and `In Review` comes before `Done`:
+
+| From | Allowed next |
+|---|---|
+| Draft | Ready, Blocked, Stale |
+| Ready | Draft, In Progress, Blocked, Stale |
+| In Progress | In Review, Blocked, Stale |
+| In Review | In Progress, Done, Blocked, Stale |
+| Done | Stale |
+| Blocked | Draft, Ready, In Progress, Stale |
+| Stale | Draft, Ready, Blocked |
+
+```text
+/story-status ALTA_PROV --story US-001 --set Done
+```
+
+```text
+sentinel error: Illegal story transition: Draft -> Done.
+```
+
+```text
+/story-status ALTA_PROV --story US-009 --set Ready
+```
+
+```text
+sentinel error: Story does not exist: US-009. Known stories: US-001.
+next step: /backlog-status ALTA_PROV (skill: sentinel-backlog)
+```
+
+A status that is not on the list is refused the same way: `Invalid story status 'Banana'. Allowed: Draft, Ready, In Progress, In Review, Done, Blocked, Stale.` Before the backlog exists, the same command is a missing step (exit 4): `Story does not exist: US-009. Run /backlog before /story-status.`
+
+By default, a move to Ready or Done that misses Definition-of-Ready or Definition-of-Done items goes through with warnings that read `DoR missing: ...`. If the project is set to a strict gate (`backlog_gate: strict: true` in `sentinel.config.yaml`), the move is refused with exit 4 and lists what is missing: acceptance classifications, the implementation readiness score, a human owner. Fix them upstream (usually a gap or missing domain context), regenerate the backlog if needed, then move the story again. In the real run below, the threshold was raised to 1.5 so that a story with the score 1.00 fails:
+
+```text
+sentinel error: DoR gate blocks Ready: Implementation readiness must be Ready With Domain Evidence and score >= 1.50; current score is 1.00.
+```
+
+### A file the agent wrote was rejected (exit 3)
+
+**Tell the assistant:** "Add the gap about duplicate suppliers, quoting the request."
+
+**You'll see:** A refusal: the quote is not found word for word in the raw input. An agent must cite real text, never invent it. For a prototype trace, the refusal names the element and the exact text it must quote. Every reason is listed and nothing was stored.
+
+**What it means:** Fix all of them and submit again. Never paraphrase a quote to get past the check: shorten it to the exact words in the source, or drop the finding.
+
+```text
+/annotate ALTA_PROV --source input/annotate_bad_quote_en.json
+```
+
+```text
+sentinel error: GAP-SUPPLIER-DUPLICATES: the evidence quote is not found verbatim in the raw input. An agent must cite real text, never invent it.
+```
+
+### Another prerequisite is missing (exit 3 or 4)
+
+**Tell the assistant:** "Confirm the release split." (no proposal yet) / "Draw the diagrams." (no brief yet) / "Export the design context request." (nobody asked for it yet) / "Export the PRD as final." (marks still pending) / "Add everything in the input folder." (a folder) / "Validate, with the decisions in decisions.json." (the file is not there)
+
+**You'll see:** Each time, a plain statement of what is missing and, in most cases, the step to run.
+
+**What it means:** Run the step the assistant names. All of these are real messages:
+
+```text
+sentinel error: /split --confirm needs a stored proposal; run /split --propose first
+```
+
+```text
+sentinel error: /view diagrams needs the brief: workspaces/ALTA_PROV/02_requirements/project-brief.md does not exist.
+next step: Run /brief ALTA_PROV first. (skill: sentinel-project-brief)
+```
+
+```text
+sentinel error: 08_context_packs/requests/design_context_request.md is missing, so context-request cannot be exported: it was not generated yet.
+next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)
+```
+
+```text
+sentinel error: /export --final refused: 17 pending marks remain in the prd. Close them (or export without --final to get a marked draft).
+```
+
+```text
+sentinel error: --source must be a file, not a folder: input
+next step: Pass the file itself.
+```
+
+That is what `/ingest --source input` answers. `/sync --source input`, which is what "add everything in the input folder" asks for once the project is running, answers (exit 3):
+
+```text
+sentinel error: --source must be a file, not a folder: input
+next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
+```
+
+```text
+sentinel error: --override file not found: input/nofile.json
+next step: Check the path; it is read relative to the folder you run Sentinel from (C:\...\w1).
+```
+
+```text
+sentinel error: /prototype --trace needs --source TRACE.json (written with the sentinel-prototype-trace skill)
+```
+
+(The folder in the `--override` message is shortened.) For a folder of new files, ask to scan the input and context folders instead: `/sync` without `--source` picks up new or modified files.
+
+### The workspace only holds a change (exit 4)
+
+A workspace that holds only changes has no project brief, no project specs and no project backlog. The commands that need them refuse and name the form that takes `--change`. The refusals of each command are on [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#3-specs-and-prd-of-the-change) (`/specs`, `/backlog`, `/quality`, `/brief`, `/maturity`) and [what you can look at and send](08-consolidate-and-deliver-a-change.md#what-you-can-look-at-and-send) (`/view`, `/export`); [Open a change](07-open-a-change.md) opens the change they need. Two situations in the split of a change confuse:
+
+- **`/split --move` and `--close` with `--change` do work.** They are refused only when their own prerequisite is missing, which is the ordinary gate (exit 4), not a "not available" refusal:
+
+  ```text
+  /split ALTA_PROV --move --unit X --from r1 --to r2 --reason r --ba a --tech t --change CHG-001
+  ```
+
+  ```text
+  sentinel error: /split --move needs a confirmed series; run /split --confirm first
+  ```
+
+  Confirming needs a stored proposal (`/split --propose` first), and `--close` needs `--ba` and `--tech` (exit 3).
+- **A warning can say "split" while the assessment says "no split".** When the border of a change adds a new role, `/next --change` carries a warning that asks the BA to decide: split the change, or keep it as one. The split assessment is a separate check of size and signals, and it can answer that no signal is lit (`"recommendation": "no_split"`, `"why": ["no split signal lit", ...]`). Both are true: the warning asks for your decision, the assessment informs it. [Big changes in releases](09-big-changes-in-releases.md) shows both outputs in one run.
+
+### The validation or the installation check is not green (exit 5)
+
+**Tell the assistant:** "Validate ALTA_PROV."
+
+**You'll see:** Invalid, with a finding. Here the backlog exists without its quality audit, because the quality check was never run.
+
+**What it means:** Invalid is a structural problem. Fix each finding with the step that owns it and validate again. Advisory warnings about thin content do not change the verdict. `--override PATH` takes a file of cited `DEC-*` decisions; it records your reasons, and it does not turn the verdict green. For the installation check, fix what it lists; a missing optional extra is only a `WARN` and keeps `PASS`.
+
+```text
+/validate ALTA_PROV
+```
+
+```text
+verdict: INVALID
+findings: Backlog exists without backlog_readiness_audit.
+```
+
+That is the start of the result (abridged): the real output continues with `semantic_quality` for each document and the advisory warnings, and ends with exit code 5. Run `/quality ALTA_PROV` and validate again.
+
+### The workspace is busy (exit 6)
+
+Only one command runs at a time per project. A second one waits (10 seconds by default; `SENTINEL_LOCK_TIMEOUT` changes it) and then stops with a message naming the command that holds the project. Nothing was changed. Wait and try again. Real message, with a short wait:
+
+```text
+sentinel error: Workspace ALTA_PROV is busy: /backlog (pid 721204) since 2026-11-28T17:59:22 holds it (waited 2 s).
+next step: Wait for /backlog to finish, then run this command again.
+```
+
+The lock belongs to the operating system, so a command that crashed never leaves it behind.
+
+### `/setup` refusals (exit 3 and 4)
+
+`/setup --semantic-memory` is the one command that may use the network (it downloads a model). It refuses with exit 4 when the Python package it needs is missing, and the next step is the install command to run with the same Python that runs Sentinel. Real message on a machine without it (the path to Python is shortened):
+
+```text
+sentinel error: model2vec is not installed; run & "C:\...\python.exe" -m pip install model2vec sentence-transformers, then retry. Install with the same Python that runs Sentinel.
+next step: & "C:\...\python.exe" -m pip install model2vec sentence-transformers
+```
+
+It exits 3 for bad input: a folder passed to `--offline-from` that lacks the model files, a failed download, or a file whose checksum does not match. That one was not run here (it needs the package installed first, and a real run would download), so no output is shown. `/setup --semantic-memory --status` re-verifies the installed model with no network. More in [Traceability and memory](17-traceability-and-memory.md).
+
+## A wrong file was ingested
+
+**Tell the assistant:** "I loaded the wrong first request. Replace it with input/the-right-request.md." or "The file F-05 was loaded by mistake. Stop using it."
+
+**If it was the first file (`/ingest`)** and it is not the client requirement you meant, replace the primary requirement on purpose:
+
+```text
+/ingest ALTA_PROV --source input/the-right-request.md --replace
+```
+
+Gaps are rebuilt from the new file, so answered gaps open again. The result lists the answer files it saved under `07_changes/00_client_responses/`, and how many gaps it reopened. Real result (abridged, paths shortened):
+
+```json
+"replaced": {
+  "previous_raw_input": "00_raw/request_alta_en.md",
+  "answered_gaps_reopened": 6,
+  "saved_answers": [
+    ".../07_changes/00_client_responses/answers_alta_en.md",
+    ".../07_changes/00_client_responses/answers_alta_round2_en.md",
+    "..."
+  ]
+}
+```
+
+The list holds the answer files and Sentinel's own reports about them. Re-apply the answers that still hold with `/resolve-gaps`, not the reports.
+
+**If it came in later (`/sync`, or any other source)**, retire its source row so it stops governing. First list the sources to get the number:
+
+```text
+/sources ALTA_PROV
+/sources ALTA_PROV --id F-05 --retire --reason "wrong file, loaded by mistake"
+```
+
+**You'll see:** The row with `"validity": "retired"` and your reason, and the list of what left the search memory:
+
+```json
+"memory_removed": [
+  "CHG-004",
+  "CTX-07-CHANGES-01-MEETINGS-MINUTES-COMMITTEE-EN-MD"
+]
+```
+
+Use `--replacement F-NN` when another row takes its place. Retiring does not delete any file:
+
+- The copy under `00_raw/` or `07_changes/` stays on disk for audit, but its text leaves the local memory. `/retrieve` and context packs stop returning it, and `/reindex` (with or without `--full`) skips it. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back, then run `/reindex ALTA_PROV`.
+- Sentinel's own reports about the file (its impact report, for example) stay in memory: they record what happened.
+- A retired source reaches every document: its row gets a `pending` impact cell for each one. Review each cell and close it with `/sources ALTA_PROV --id F-05 --cell DOCUMENT/SECTION --mark reviewed --reason "..."` (or `updated` after you regenerated it).
+- A note that used words of meaning change also left a semantic review. Retiring the file does not clear it: record `/trace ALTA_PROV --reviewed CHG-004 --reason "..."` (see [the semantic change](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)).
+- **Known limit.** When the retired file came in through a change record, `/health` then reports `CHG-004 is not indexed in memory.`, and `/backlog` refuses with `Run /reindex ALTA_PROV`. `/reindex` skips retired sources, so it cannot clear that finding, and no command clears it while the source stays retired. Today the way out is to bring the source back with `--current`, run `/reindex`, and keep it in the project. Real result of that path: `/health` is `CLEAN` again.
+- Gaps the wrong file opened stay in `gaps.md` until you close them. Close each one with an answer file whose decision status is `not applicable`, and say why in the answer (`tests/fixtures/inc9b/close_retired_gap_en.md` is a working example):
+
+  ```markdown
+  ### GAP-QUALITY
+  - Answer: Not applicable: this question came from F-05, a file loaded by mistake and now retired.
+  - Owner / source: BA
+  - Evidence or reference: /sources ALTA_PROV, F-05 retired
+  - Decision status: not applicable
+  ```
+
+  ```text
+  /resolve-gaps ALTA_PROV --source input/close-retired-gaps.md
+  ```
+
+  The gap closes as out of scope: the result lists `GAP-QUALITY` under `closed`, and `decisions.md` records it as a `non-goal` decision. A disposition (`/gaps ALTA_PROV --id GAP-X --disposition irrelevant --reason "..."`) does not close anything: it only records that a gap an agent raised was a false alarm, and it is refused for gaps from the checklist, a contradiction or `/sync` (exit 3): `sentinel error: GAP-QUALITY-HANDOFF has origin 'checklist'; a disposition applies only to gaps an agentic channel raised (...)`.
+
+**How you know it worked.** `/sources ALTA_PROV` shows the row as retired; a search for a phrase from the wrong file (`/retrieve ALTA_PROV --workflow discovery --query "..."`) no longer returns it; the pending cells are closed (`sources.impact_pending` in `/status` counts the rest).
+
+## A wrong answer was applied
+
+**Tell the assistant:** "The answer to the question about users was wrong. Reopen it: the premise was false."
+
+`/resolve-gaps` closed a gap with an answer that turned out to be wrong (a wrong value, a misunderstanding, an answer meant for another gap). Do not edit `gaps.md`. Reopen the gap through the same channel, with a response file that holds a block for it (`tests/fixtures/inc9b/reopen_users_en.md`):
+
+```markdown
+### GAP-USERS
+- Answer: The users we confirmed were for the old onboarding portal, not for supplier registration.
+- Owner / source: Head of Purchasing
+- Evidence or reference: email of 2026-11-20
+- Decision status: pending
+- Closure reason: reopened_false_premise
+```
+
+```text
+/resolve-gaps ALTA_PROV --source input/reopen-users.md
+/maturity ALTA_PROV
+```
+
+**You'll see:** The gap in the `open` list of the result, and the old closure kept in the resolution report: *The users we confirmed were for the old onboarding portal, not for supplier registration. _[reopened (false premise); previous closure kept: answered]_*. In `gaps.md` the gap is `OPEN` again and its response block is empty.
+
+Ask the question again and apply the right answer in the next round. In a Spanish workspace the label is `Motivo de cierre`.
+
+**How you know it worked.** The gap is `OPEN` in `gaps.md`; `/next ALTA_PROV` names it again if it blocks (key `resolve_blocking`, "Waiting for client answers").
+
+## Someone edited a generated file by hand
+
+<a id="you-edited-a-file-by-hand"></a>
+
+**When this happens.** You (or a colleague, or a script) changed a file that Sentinel writes, such as the open-questions list, the brief, the specs or a story. These are *governed artifacts*: only the command that owns each one should change it. The [artifact reference](14-what-each-step-produces.md) says which command writes each file.
+
+**Tell the assistant:** "Check the health of ALTA_PROV."
+
+```text
+/health ALTA_PROV
+```
+
+**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN`, no command refuses because of it, and nothing is reverted. Real result after one line was added by hand to `02_requirements/project-brief.md` and to `04_backlog/US-001.md` (abridged):
+
+```json
+{
+  "verdict": "CLEAN",
+  "findings": [],
+  "warnings": [
+    "Governed artifact edited outside the CLI: 02_requirements/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/hand_edits/ before it may change the file.",
+    "Governed artifact edited outside the CLI: 04_backlog/US-001.md. Its bytes differ from ...",
+    "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 02_requirements/project-brief.md. ..."
+  ]
+}
+```
+
+`/status` showed `"health": "CLEAN"` as well. The verdict turns `DIRTY` for other reasons (see [health is DIRTY](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)), not for the edit.
+
+**What it means:** A hand edit is never absorbed in silence:
+
+- Before a mutating command runs, Sentinel copies every hand-edited file to `.sentinel/hand_edits/<timestamp>-<command>/`.
+- If the command then changes that file, it prints a `sentinel warning:` on standard error naming the file and the copy. A command that does not touch the file leaves it flagged.
+
+Real case: a line was added to `01_discovery/gaps.md`, and then `/resolve-gaps` rewrote that file:
+
+```text
+sentinel warning: /resolve-gaps changed hand-edited 01_discovery/gaps.md; the edited text is kept in .sentinel/hand_edits/2026-11-28T210429Z-resolve-gaps/. Carry the change through the owning command or /sync, then delete the copy.
+```
+
+From then on `/health` warns about every kept copy whose text is no longer in the file: *Hand edit of 01_discovery/gaps.md was changed by a later command; the edited text is kept at .sentinel/hand_edits/2026-11-28T210429Z-resolve-gaps/01_discovery/gaps.md. Carry the change through the owning Sentinel command or /sync, then delete that copy to clear this warning.* The copies live in `.sentinel/`, which is not in git and exists only on the machine that ran the command.
+
+Then pick one:
+
+- **Revert it**: undo the edit (from git, or your editor's history) and run `/health` again.
+- **Carry it through the owning command**: if the edit held real new information, take it from the file or from its copy, put it where it belongs and let the command rewrite the file. Then delete the copy.
+
+| Your edit was | Tell the assistant | Command |
+|---|---|---|
+| A client answer | "Process this as the client's answer." | `/resolve-gaps` |
+| New information or a decision | "Add this as a new source." | `/sync --source` |
+| Better PRD wording | "Compose this into the PRD with citations." | `/compose` |
+| A backlog change | "Refine the backlog" or "move the story." | `/refine-backlog` or `/story-status` |
+
+**How you know it worked.** `/health` no longer reports the hand edit or a kept copy. After the folder under `.sentinel/hand_edits/` was deleted, the real `/health` no longer listed the warning.
+
+**If something goes wrong.**
+
+- The health check keeps saying the edited text was changed by a later command and is kept somewhere: delete that copy once you carried the change.
+- In Claude Code, an agent that tries to edit a governed file is stopped by a hook that names the owning command. That is expected.
+- Do not read a change in a file as a hand edit when a command wrote it. Commands that only read (`/status`, `/next`, `/validate`, `/dashboard`) do not rewrite your documents: they only add to the audit trail (`.sentinel/command_log.jsonl`, `06_traceability/command_protocol_log.md` and the `last_command` entry of `state.json`, whose previous copy is `.sentinel/state.json.bak`). `/health` refreshes its own report (`06_traceability/health_report.json` and `.md`), and `/view` writes the page it builds under `08_context_packs/views/`.
+
+## A file was deleted or is corrupted
+
+**Tell the assistant:** "The brief is gone. Write it again." (or the PRD, the specs, the backlog)
+
+Regenerate the file with the command that owns it. The [artifact reference](14-what-each-step-produces.md) has a "Written by" column for every file. Real case: `02_requirements/project-brief.md` was deleted.
+
+```text
+/health ALTA_PROV
+/validate ALTA_PROV
+```
+
+`/health` reports it as `DIRTY`: `REQ-002 points to a path that does not exist: 02_requirements/project-brief.md.` `/validate` fails (exit 5) with `REQ-002 points to missing artifact: <path>`. Run the command that writes the file:
+
+```text
+/brief ALTA_PROV --profile UI --genesis greenfield
+```
+
+`/health` is `CLEAN` again, with one warning that the specs may have drifted from the regenerated brief, and `/next` names the step: `/specs ALTA_PROV`. Regenerating a document marks what hangs from it as stale; run the commands it names, in order.
+
+Two kinds of file cannot be regenerated, because they are the input, not the output:
+
+- **Raw evidence** under `00_raw/` and the copies under `07_changes/`: restore them from git or your backup, or bring the original in again with `/sync --source`.
+- **`state.json`** (the project's state): while it does not parse, every command refuses with exit 3 and names the fix. While it is missing, commands refuse the same way once the workspace has artifacts or a backup exists. Every state update first copies the previous file to `.sentinel/state.json.bak`: copy that file back to `state.json` in the workspace folder (you lose at most the last update), or restore it from git. `.sentinel/` is git-ignored, so that backup, like the hand-edit copies, exists only on the machine that ran the last command: after a clone or a pull on another machine, restore from git. A workspace with no artifacts yet can be recreated with `/init`. `/doctor` lists the workspaces whose `state.json` is missing or damaged.
+
+Real refusals (exit 3):
+
+```text
+sentinel error: workspaces/ALTA_PROV/state.json is not valid JSON: Extra data at line 342, column 1. The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.
+next step: Keep the broken file aside if you want to inspect it, then copy workspaces/ALTA_PROV/.sentinel/state.json.bak to workspaces/ALTA_PROV/state.json (or restore workspaces/ALTA_PROV/state.json from git), then run the command again.
+```
+
+```text
+sentinel error: workspaces/ALTA_PROV/state.json is missing. Sentinel will not rebuild it, because a new state would lose the project's phase, settings and story lifecycle. The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.
+next step: Copy workspaces/ALTA_PROV/.sentinel/state.json.bak to workspaces/ALTA_PROV/state.json (or restore workspaces/ALTA_PROV/state.json from git), then run the command again.
+```
+
+After the backup was copied back, `/status` ran normally in both cases.
+
+Any other workspace JSON file that Sentinel reads and that does not parse stops the command with exit 3 and its name. The `next step:` says which fix applies: restore it from git or a backup, or regenerate it with the command that writes it; delete `.sentinel/derived/state.json` (the next command rebuilds it); for a file under `memory.lancedb/`, run `/reindex ALTA_PROV`.
+
+```text
+sentinel error: 01_discovery/knowledge_state.json in workspace ALTA_PROV is not valid JSON: Expecting property name enclosed in double quotes at line 1, column 2.
+next step: Restore 01_discovery/knowledge_state.json from git or a backup, or regenerate it by running the command that writes it again.
+```
+
+Then run `/health ALTA_PROV` and `/validate ALTA_PROV`.
+
+**How you know it worked.** The checks no longer report the problem, and the assistant gives a normal next step. If a command prints a traceback instead of `sentinel error:`, that is a bug (exit 1): keep the text and report it.
+
+## Next
+
+- [From request to brief](04-from-request-to-brief.md) and [From brief to backlog](05-from-brief-to-backlog.md): the steps the refusals send you back to.
+- [A new source arrives midway](10-new-source-midway.md): when the decision changes the scope, and for retiring or replacing a source.
+- [Artifact reference](14-what-each-step-produces.md): which command writes each file.
+- [Command reference](16-command-reference.md): exit codes and the gate matrix.
+
+---
+
+**Next:** [Artifact reference](14-what-each-step-produces.md) · [Guide index](00-user-guide.md)

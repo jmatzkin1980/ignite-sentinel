@@ -1,0 +1,3 @@
+{"findings": [{"id": "IFB-001", "type": "gap", "story": "US-001", "status": "open",
+               "summary": "The approvals queue cannot receive registrations that carry a scanned tax certificate larger than 10 MB.",
+               "evidence": "Build note of the backend team, 2026-11-20"}]}

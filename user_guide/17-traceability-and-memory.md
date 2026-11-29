@@ -1,0 +1,469 @@
+# Traceability and memory
+
+## When to use this page
+
+Use it when you want to answer one of these questions: where did this story come from, what does the project say about a topic, what happened lately, why does search look empty after I moved the project, or how do I turn on search by meaning. It also tells a reviewer or an IT person what is stored where and what is downloaded.
+
+The example is **ALTA_PROV**, the made-up supplier registration project, in the state that [Deliver and follow](06-deliver-and-follow.md) left it in (brief, PRD, specs and one story). Terms such as trace, context pack or governed artifact are in the [glossary](01-what-is-ignite-sentinel.md). The files themselves are in [What each step produces](14-what-each-step-produces.md).
+
+## The three layers
+
+<!-- Diagram source: user_guide/images/traceability-layers.mmd (re-render with tools/render_doc_diagrams.py) -->
+![The workspace files are the truth; the traceability graph and the memory search index are built from them, and the context packs for agents come from the memory.](images/traceability-layers.svg)
+
+| Layer | Where | Role | If it disagrees with the truth |
+|---|---|---|---|
+| **Truth** | `workspaces/<PROJECT_ID>/` | The versionable artifacts. Authority for requirements, gaps, decisions, specs, backlog, tests and changes. | It wins. |
+| **Traceability** | `06_traceability/` | Who derives from what: raw input to gap to requirement to spec unit to story to test. | Rebuilt by the next mutating command. |
+| **Memory** | `memory.lancedb/` | A local search index over the truth, so an agent loads only the context it needs. | Rebuild with `/reindex`. |
+
+> [!IMPORTANT]
+> Memory is never authority. If memory and a source file disagree, the source file wins.
+
+## Ask it like this
+
+| You say | Section |
+|---|---|
+| "What do the sources say about the approval threshold? Show me the best passages." | [Find what was said about a topic](#find-what-was-said-about-a-topic) |
+| "Prepare a context bundle about the approval threshold for the developers." | [Give an agent a focused bundle](#give-an-agent-a-focused-bundle) |
+| "What happened on ALTA_PROV recently? Last ten events." | [See what happened recently](#see-what-happened-recently) |
+| "Where did US-001 come from? Rebuild the traceability and show me the matrix." | [Traceability: where did this come from](#traceability-where-did-this-come-from) |
+| "I moved the project folder. Rebuild the search memory, then check health." | [You moved or cloned a project](#you-moved-or-cloned-a-project) |
+| "Is semantic memory installed? Turn it on." | [Search by meaning (semantic memory)](#search-by-meaning-semantic-memory) |
+| "The machine cannot install LanceDB. Does Sentinel still work?" | [When memory runs in degraded mode](#when-memory-runs-in-degraded-mode) |
+
+## Find what was said about a topic
+
+You need to know what the sources and the decisions say about a topic ("approval threshold", "tax number") without reading every file.
+
+**Tell the assistant:** "What do the sources say about the approval threshold? Show me the best passage."
+
+**What it does:** it searches the local memory and returns the best-matching passages, each with the file, the section and the line numbers, so you can open the place it came from. It only reads: no file of the project changes (the usual log lines are added, as for any read-only command).
+
+```text
+/retrieve ALTA_PROV --query "approval threshold" --workflow discovery --limit 1 --summary-only
+```
+
+`--workflow` says what the context is for (`discovery`, `sync`, `specs`, `implementation`, or free text). A real result (abridged: most fields and the long text are cut with `...`, and the paths printed in full on your machine start at `workspaces/` here):
+
+```json
+[
+  {
+    "score": 1.1786,
+    "project_id": "ALTA_PROV",
+    "artifact_id": "PRD-001",
+    "artifact_type": "prd",
+    "domain": "product",
+    "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements",
+    "line_start": 50,
+    "line_end": 55,
+    "summary": "| ID | Requirement | Priority | Source |\n| --- | --- | --- | --- |\n| FR-01 | Purchasing needs a supplier registration form in the backoffice. | ...",
+    "why_retrieved": "lexical match; LanceDB RRF match via hash_embedding (vector_rank=4, fts_rank=2); recency boost (iteration 1)",
+    "read_plan": {
+      "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+      "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements",
+      "line_start": 50,
+      "line_end": 55
+    },
+    "...": "..."
+  }
+]
+```
+
+Each result has `why_retrieved` and a **`read_plan`**: `source_path`, `section_path`, `line_start` and `line_end`. When the summary is not enough, open that exact section. `source_path` is written as `workspaces/<ID>/...`, relative to the repository root.
+
+| Goes in | Comes out |
+|---|---|
+| `workspaces/ALTA_PROV/memory.lancedb/` (the index), your query | The best passages on screen, with `read_plan` anchors. Nothing is written. |
+
+**How you know it worked.** The passages quote the text you were looking for, with the file they come from.
+
+### Options of `/retrieve`
+
+| Option | Effect |
+|---|---|
+| `--query`, `--workflow` | What to look for and for which workflow. |
+| `--limit N` | Number of results (default 5). |
+| `--domain`, `--trace-id`, `--artifact-type` | Filter by domain, trace id or artifact type. |
+| `--iteration-min N` | Only chunks from iteration N on (default 1). |
+| `--status`, `--language`, `--sensitivity`, `--section` | Progressive-disclosure filters. |
+| `--max-chars N`, `--summary-only` | Keep the answer short. |
+| `--order relevance` (default) or `recency` | Rank by relevance, or reorder newest-first. |
+| `--timeline` | A newest-first list of what changed and when (changes, impact reports, gap resolutions, interactions). Needs no `--query`. |
+| `--write-pack` | Also save the result as `08_context_packs/<workflow>.json`. |
+
+## Give an agent a focused bundle
+
+You want a developer, or a coding agent, to read a small bundle instead of the whole project.
+
+**Tell the assistant:** "Prepare a context bundle about the approval threshold for the developers."
+
+**What it does:** it runs the same search and also saves the result.
+
+```text
+/retrieve ALTA_PROV --query "approval threshold" --workflow implementation --write-pack
+```
+
+The bundle is saved as `08_context_packs/implementation.json` (the file name is the workflow). Without `--write-pack` the matches are only shown on screen. A **context pack** is a snapshot of what was retrieved for a workflow, so a downstream agent or a reviewer can audit the context used: it records the query, filters, backend, source hashes, retrieved rows and the active embedder.
+
+| Goes in | Comes out |
+|---|---|
+| your query and `--workflow implementation`, the memory index | `workspaces/ALTA_PROV/08_context_packs/implementation.json` |
+
+The packs Sentinel writes by itself:
+
+| Pack | Written by | Content |
+|---|---|---|
+| `08_context_packs/<workflow>.json` | `/retrieve --write-pack` | Whatever you asked for. |
+| `discovery_focus.json`, `sync_focus.json` | `/ingest`, `/sync` | Pointer-only packs: summaries plus `read_plan` anchors. |
+| `specs_generation.json` | `/specs` | Section-level retrieval behind the PRD, with `coverage_map` and `coverage_score`. |
+| `backlog_generation.json` | `/backlog` | Retrieval behind epics and stories, plus a mini-context per story. |
+| `implementation_readiness.json` | `/backlog` | Per-story handoff: readiness, required domains, execution contract, validation contract. |
+| `slice_plan.json` | `/backlog` | Implementation order: enabler phase, waves, checkpoints, per-story handoff. |
+
+**The documents do not quote the hits.** The governed Markdown (PRD, specs, backlog) never pastes retrieval results. For example, the PRD of ALTA_PROV has a section "Context Retrieved From Memory" that is only a table naming each need and the pack that holds the hits (`08_context_packs/specs_generation.json`). The hits themselves stay in `08_context_packs/*.json`. Open the pack when you want to audit what informed a document.
+
+Use packs when a workspace is too large to load fully, when a skill needs only part of it, when you want to keep what informed a workflow, or when you review change impact. Multi-section packs share one character budget and de-duplicate chunks across sections; the pack reports `disclosure_budget` and `candidate_source` (`lancedb-ann` or `json-fullscan`).
+
+`/context-request` is a different thing: it writes Markdown requests for the technology, design, quality, frontend and backend teams to `08_context_packs/requests/` (for example `technology_context_request.md`). With `--domain` it writes only that Markdown file. The status file `ctx_lifecycle.json` appears when you move a request through its states with `--id ... --status ...`. See [What each step produces](14-what-each-step-produces.md).
+
+## See what happened recently
+
+**Tell the assistant:** "What happened on ALTA_PROV recently? Last three events."
+
+**What it does:** it lists the newest changes, impact reports, gap resolutions and interactions first. It is a quick way to catch up.
+
+```text
+/retrieve ALTA_PROV --timeline --limit 3
+```
+
+A real result (abridged: the second and third events and long fields are cut, and the path is shortened):
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "backend": "lancedb-hybrid",
+  "count": 3,
+  "events": [
+    {
+      "artifact_id": "CTX-07-CHANGES-SOURCE-LOG-MD",
+      "artifact_type": "change_context",
+      "title": "source_log",
+      "indexed_at": "2026-11-28T21:25:04+00:00",
+      "index_seq": 46,
+      "iteration": 1,
+      "domain": "product",
+      "section_path": "Source log - ALTA_PROV",
+      "source_path": "workspaces/ALTA_PROV/07_changes/source_log.md",
+      "summary": "# Source log - ALTA_PROV ..."
+    },
+    "..."
+  ]
+}
+```
+
+## Rebuild the search memory
+
+**Tell the assistant:** "Rebuild the search memory for ALTA_PROV."
+
+```text
+/reindex ALTA_PROV
+/reindex ALTA_PROV --full
+```
+
+`/reindex` is mutating, but it only refreshes the index; it never changes a governed file. By default it is incremental: an artifact with the same hash, chunking version and embedding version is skipped, unless the LanceDB table has lost its rows, in which case it is embedded again. Switching embedders (for example after turning on semantic memory) changes the embedding version, so the next `/reindex` embeds everything again. `--full` rebuilds every chunk. A real `--full` run ends with:
+
+```json
+{
+  "...": "...",
+  "count": 37,
+  "embedded_count": 37,
+  "skipped_count": 0,
+  "retired_skipped": [],
+  "retired_removed": [],
+  "full": true
+}
+```
+
+(Abridged: the list of 37 `indexed` ids at the start is cut. A plain `/reindex` on an unchanged project lists most ids under `skipped` and only re-embeds a few.)
+
+Run it after a clone, after adding files to the context folders, and when `/health` reports a freshness warning.
+
+| Goes in | Comes out |
+|---|---|
+| the workspace files | `workspaces/ALTA_PROV/memory.lancedb/` rebuilt (`lance/`, `memory.json`, `artifact_manifest.json`) |
+
+`/health` warns when context changed after the backlog was generated, names stories marked `Stale` because a spec unit changed, reports knowledge staleness after `/sync` or `/resolve-gaps`, and names stories whose Definition of Done is blocked by open implementation feedback. Re-index and retrieve before handing work to implementation; regenerate artifacts only for a material change to scope, acceptance criteria, dependencies or execution contracts.
+
+### What is in the index
+
+`/ingest`, `/sync`, `/resolve-gaps`, `/self-review` and `/reindex` refresh the whole index. Most other commands that write an artifact (`/maturity`, `/specs`, `/backlog`, `/quality`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/compose`, `/context-request`, `/refine-backlog`, `/implementation-feedback` among them) index that artifact as they write it. The index holds:
+
+- every artifact that has a path in the graph (except `source_synthesis.md`, which only repeats already-indexed citations);
+- the context folders: `00_raw/00_client_requirement`, `00_raw/01_business_context`, `00_raw/02_technology_context`, `00_raw/03_design_context`, `00_raw/04_quality_context`, `00_raw/05_interactions` and `07_changes`;
+- the trace edges.
+
+These context folders are inputs owned by the relevant domains. Sentinel retrieves and cites them; it does not replace them with generated technical or design specs.
+
+Memory tags each chunk with the domain of its folder: `01_business_context` is `business`, `02_technology_context` `technical`, `03_design_context` `design`, `04_quality_context` `quality`, and `07_changes` `product`. A file brought in with `/sync --source PATH` is stored under `07_changes/`, so it is indexed as `product`, and gap detection does not read it as domain context. To have a file count as technology, design or quality context, put it in the matching `00_raw/` folder and run `/sync PROJECT_ID` without `--source`. More on bringing in a source in [A new source midway](10-new-source-midway.md).
+
+### Retired sources leave memory
+
+When you retire a source with `/sources PROJECT_ID --id F-NN --retire`, its files leave the index: the path it came in under and Sentinel's copy under `00_raw/` or `07_changes/`. A file belongs to the source row its latest record in `00_raw/source_manifest.json` points at, so a file whose content later changed belongs to the newer row and stays indexed.
+
+- Retiring removes those memory rows at once.
+- `/reindex`, with or without `--full`, skips those files and removes any rows still left from them. `/ingest` skips them too when it indexes the context folders.
+- `/retrieve`, context packs and the timeline also filter them out when they answer. A retired source is never returned, by design.
+- Nothing is deleted: the files, their graph nodes and Sentinel's own reports about the source (the impact report, for example) stay.
+
+A source brought back with `/sources PROJECT_ID --id F-NN --current` is indexed again on the next `/reindex`.
+
+## You moved or cloned a project
+
+**Tell the assistant:** "I copied the ALTA_PROV folder into a new repository. Rebuild the search memory for it, then check health."
+
+Because nothing absolute is stored, you can move a workspace folder, clone it from git, or copy it to another machine. Two rules keep a workspace portable:
+
+1. **Citations are repo-relative.** Every path a generated artifact cites (backlog anchors, the traceability matrix, reports, exports, context packs, `read_plan` anchors) is written as `workspaces/<PROJECT_ID>/...`, relative to the repository root. The same text works wherever the workspace lives, and you can open it as is from the repo root.
+2. **Storage is workspace-relative.** The graph (`traceability_graph.json`), the memory files and the artifact pointers in `state.json` store paths relative to the workspace folder, never absolute ones. (The JSON a command prints on screen may show full paths on your machine; the files hold relative ones, for example `"path": "00_raw/request_alta_en.md"`.)
+
+The steps:
+
+1. Put the folder at `workspaces/<PROJECT_ID>/` in the new repository.
+2. Run `/reindex PROJECT_ID`. This rewrites any absolute path left by an older workspace or by the old location, and rebuilds the index. `memory.lancedb/` is git-ignored, so after a clone the index must be rebuilt anyway.
+3. Run `/health PROJECT_ID`. It names any node that still points outside the workspace.
+4. Run `/doctor`. It reports how many absolute paths remain in the graph or memory of each workspace and tells you to run `/reindex`.
+
+```text
+/reindex ALTA_PROV
+/health ALTA_PROV
+/doctor
+```
+
+On a copied ALTA_PROV workspace (no absolute paths left in it) `/health` answers `"verdict": "CLEAN"` and the `/doctor` check `workspace state schema and portable paths` is `PASS` with the detail "every workspace is on the current schema with portable paths". A path that lies outside the workspace is kept as it is and reported, not guessed. Release mirrors under `.series_work/` are rebuilt by the release commands; they do not need moving.
+
+If health says something "is not indexed in memory", the cause is the same: the index is not versioned. Run `/reindex PROJECT_ID`.
+
+## Traceability: where did this come from
+
+Every item Sentinel writes has an id and a link to what it came from: a source (`F-01`), a gap (`GAP-...`), a requirement (`REQ-...`), the PRD (`PRD-...`), a spec unit (`SPEC-U-...`), an epic (`EPIC-...`), a story (`US-...`), an acceptance criterion (`AC-...`), a test case (`TC-...`), a change (`CHG-...`). Together these links answer "where did this story come from?" and "what does this change affect?".
+
+**Tell the assistant:** "Rebuild the traceability of ALTA_PROV and show me the matrix."
+
+```text
+/trace ALTA_PROV
+```
+
+`/trace` is a mutating command: it rewrites the matrix and the graph view. The graph is also refreshed automatically after any other mutating command, so you rarely need to run `/trace` by hand. With `--release rN` it writes under `06_traceability/<rN>/`, and the release graph is merged into the project graph. With `--reviewed CHG-NNN` (and optionally `--reason`) it records that you reviewed the links a semantic change flagged; see [A new source midway](10-new-source-midway.md). A note in plain prose does not clear that review.
+
+| Goes in | Comes out |
+|---|---|
+| the workspace files | `06_traceability/traceability_graph.json` (the graph), `traceability_matrix.md` (a table of source-to-target links), `traceability_graph.md` (the graph as a Mermaid diagram), `command_protocol_log.md` (the last 25 commands in plain text; the full log is `.sentinel/command_log.jsonl`) |
+
+A real line of the matrix:
+
+```text
+| `RAW-001` | raw_input | `REQ-001` | requirement | extracts | product | active |
+```
+
+Sentinel records evidence, staleness and feedback. It does not run your tests and it does not rewrite backlog scope on its own. There is no export of the graph to another tool: the files above are what exists.
+
+### What enters the graph
+
+| Event | Node | Link |
+|---|---|---|
+| `/ingest` | raw input, seeds, gaps, decisions, the knowledge ledger | linked from the raw input |
+| `/annotate`, `/challenge`, `/scrutinize` | an agent record per pass | the raw input to the gap report |
+| `/story-status` | `story_status_change` | `updates_story_status`; with `--evidence PATH` also `story_acceptance_evidence`, `acceptance_evidence_for` |
+| `/sync` | change event, impact report, `story_staleness` when a spec unit changed | `may_impact` |
+| `/implementation-feedback` | `implementation_feedback` | `feedback_from_implementation`; may open a feedback gap |
+| `/specs`, `/backlog` regeneration | `regeneration_diff` | `triggers_regeneration` |
+
+### Knowledge ledger and metabolism
+
+`01_discovery/knowledge_state.md` consolidates what is known by lens (`CONFIRMED`, `ASSUMED`, `OPEN`, `INFERRED`). `/resolve-gaps` and `/sync` rebuild it after confirmations or explicit invalidations. Impact reports name the affected `KLU-*` units and the stale downstream artifacts. Sentinel never invents a replacement fact: a validated assumption becomes confirmed because a gap answer closed it, and an invalidated assumption goes back to open until a BA supplies new evidence.
+
+When a change note carries scope cues such as "no longer", "replace", "out of scope" or "instead", `/sync` marks the affected links as suspicious and lists them in the impact report and in `/health`. A BA decides whether to regenerate. If a semantic embedder is active, `/sync` also lists assumptions that look related to the change by meaning, as **Associative Impact Candidates (BA review)**. These are suggestions only; nothing is closed or invalidated automatically.
+
+## Search by meaning (semantic memory)
+
+By default Sentinel finds text by its words. **Semantic memory** adds search by meaning, so "who approves a supplier" also finds a passage that says "the Head of Purchasing signs off", and a question in Spanish finds an English passage. It is optional. Without it everything works; only the ranking of `/retrieve` is less smart.
+
+**Tell the assistant:** "Is semantic memory installed on this machine?"
+
+**What it does:** it runs the check below. Nothing is downloaded and the network is not used.
+
+```text
+/setup --semantic-memory --status
+```
+
+A real answer on a machine where it is not installed (the path is on your own disk):
+
+```json
+{
+  "status": "missing",
+  "path": "<your home>\\models\\potion-multilingual-128M\\73908c3438cf",
+  "files": []
+}
+```
+
+**Tell the assistant:** "Turn on semantic memory."
+
+**What it does:** it runs `/setup --semantic-memory`. This is the one thing in Sentinel that uses the network: it downloads one model (about 512 MB, the pinned `minishlab/potion-multilingual-128M`), only over https from `huggingface.co` and its subdomains, and it checks every file's sha256 and size before using any of it. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. It is never automatic, no other command starts it, and retrieval never calls an outside service.
+
+```text
+/setup --semantic-memory
+/setup --semantic-memory --offline-from FOLDER
+/setup --semantic-memory --status
+```
+
+- In Kilo Code the assistant asks your permission first, because Kilo does not pre-approve `/setup`. Every other Sentinel command runs without a prompt.
+- On a machine that cannot reach the model host, prepare the model files on an approved machine and use `--offline-from FOLDER`: same sha256 and size checks, no network.
+- `/setup` never installs Python packages for you. If the `model2vec` package is missing it stops before downloading and prints the `pip` command, which you run through your organization's own index.
+- After it installs, run `/reindex PROJECT_ID`: a new embedder changes the embedding version, so the index is rebuilt with it.
+
+What a refusal looks like. `/setup` without `--semantic-memory` exits with code 2 and a usage line:
+
+```text
+usage: sentinel setup [-h] --semantic-memory [--offline-from DIR | --status]
+                      [--root ROOT]
+sentinel setup: error: the following arguments are required: --semantic-memory
+```
+
+With the extra package missing it exits with code 4 (a requirement is missing) and names the command to run (the path to Python is left out here):
+
+```text
+sentinel error: model2vec is not installed; run ... -m pip install model2vec sentence-transformers, then retry. Install with the same Python that runs Sentinel.
+next step: ... -m pip install model2vec sentence-transformers
+```
+
+Exit code 3 means bad input: a folder without the model files, a failed download or a checksum that does not match. The hosts it may reach and the offline steps are in the [security appendix](19-appendix-security-admin.md), and the install side is in [Install](02-install.md). `/doctor` shows whether the semantic embedder is active (`memory embedder: semantic local (optional)`: `WARN` while the fallback is used, never an error).
+
+## When memory runs in degraded mode
+
+Many locked-down machines cannot install native packages such as LanceDB. This is a supported mode, not an error.
+
+**Tell the assistant:** "The machine cannot install LanceDB. Does Sentinel still work? Check it."
+
+- The whole lifecycle, from `/init` to `/validate`, works.
+- Retrieval runs in `json-hybrid` mode: lexical search over a local JSON index with a deterministic hash embedding.
+- `/doctor` reports `memory dependency: lancedb (optional)`, `LanceDB local open/create` and `memory backend mode` as `WARN`, marks them as a healthy state, and the verdict stays `PASS`. The other optional pieces you did not install (the semantic embedder, `sentence_transformers`, `mcp`) are `WARN` too.
+- `/health` records `memory_backend` and the reason in `health_report.json`; this alone does not make a project `DIRTY`.
+- You lose vector-similarity ranking in `/retrieve`. Traceability is untouched.
+
+To see it without removing anything, the environment variable `SENTINEL_MEMORY_BACKEND=json` forces the JSON index even when LanceDB is installed. A real `/doctor` run in that mode (abridged: only the memory checks are shown, and the verdict is the first field of the answer):
+
+```json
+{
+  "verdict": "PASS",
+  "...": "...",
+  "checks": [
+    {"name": "memory dependency: lancedb (optional)", "status": "PASS", "detail": "available (0.33.0)"},
+    {"name": "LanceDB local open/create", "status": "PASS", "detail": "local table probe succeeded"},
+    {"name": "LanceDB pinned version", "status": "WARN", "detail": "lancedb 0.33.0 is installed but memory.txt pins 0.40.0: retrieval may rank hits differently. Install the pinned version: python -m pip install -c constraints/memory.txt lancedb==0.40.0"},
+    {"name": "memory backend mode", "status": "WARN", "detail": "json-hybrid; degradation cause: disabled by SENTINEL_MEMORY_BACKEND=json"}
+  ]
+}
+```
+
+(The checks are printed one object per block in the real answer; here they are folded to one line each. In this run LanceDB was installed, so its own checks were `PASS`; on a machine without it they are `WARN` as listed above.) The check `LanceDB pinned version` is a warning when the installed LanceDB differs from the one pinned in `constraints/memory.txt`: the search then still works, but hits may rank differently. The real `/health` in that mode:
+
+```json
+{
+  "verdict": "CLEAN",
+  "...": "...",
+  "memory_backend": "json-hybrid",
+  "memory_backend_degradation_reason": "disabled by SENTINEL_MEMORY_BACKEND=json"
+}
+```
+
+And a pack written in that mode says `"backend": "json-hybrid"` and `"candidate_source": "json-fullscan"`.
+
+To enable the vector layer later: install the `memory` extra, then run `/reindex PROJECT_ID` to rebuild the index. On a machine without internet, the offline wheel steps are in the [offline extras section of the security appendix](19-appendix-security-admin.md#offline-extras).
+
+## Declarative retrieval plans
+
+`/specs` and `/backlog` read section plans from `sentinel/retrieval_plans/specs_generation.json` and `backlog_generation.json`. Each section declares a query, filters, limit, budgets, preferred source sections and lenses. To tune retrieval for a section, edit the plan JSON in your clone and re-run the command; no Python change is needed. Story execution contracts carry the cited anchors as `execution_contract.<signal>.anchor`.
+
+## Privacy
+
+Sentinel is local-first.
+
+- `privacy_mode: local-only` is the default; the index lives under the workspace.
+- Semantic embeddings, when enabled, run only from local packages and local model files. Retrieval never calls an external embedding API. Sentinel never downloads, except /setup --semantic-memory, which runs only when you ask for it (you, or your agent at your request in chat) and which checks every file's sha256 before using it. Ask in chat to turn on semantic memory and your agent runs it at your request; see [`/setup`](16-command-reference.md#setup).
+- Hash embeddings are deterministic and local, and remain the fallback for restricted environments.
+- Do not use remote MCP servers, external vector databases or external embedding APIs for client data unless that is approved outside this framework.
+
+See [secure environments](19-appendix-security-admin.md).
+
+## If something goes wrong
+
+Start with [When something went wrong](13-when-something-went-wrong.md). The ones from this page:
+
+| What you see | What it means and what to do |
+|---|---|
+| `sentinel error: /retrieve requires --workflow unless --timeline is used` (exit 3) | A search needs to know what the context is for. Add `--workflow discovery` (or another), or use `--timeline`. |
+| Search looks empty or out of date after a clone, or many changes | Rebuild with `/reindex PROJECT_ID`. |
+| `/retrieve` never returns a passage you expect | The source may be retired (`/sources ... --retire`); bring it back with `--current` and re-index. |
+| `/setup` refused (exit 2, 3 or 4) | See [Search by meaning](#search-by-meaning-semantic-memory). Nothing was installed. |
+| `/doctor` warns that LanceDB is not the pinned version | Search still works. Install the pinned version it names if you want the same ranking as the team. |
+
+## Next
+
+- [What each step produces](14-what-each-step-produces.md): every folder and file.
+- [Command reference](16-command-reference.md): `/retrieve`, `/reindex`, `/trace`, `/health`, `/setup`.
+- [Security and administration](19-appendix-security-admin.md): the one download, offline installs, the retention table.
+
+---
+
+## Developer notes: memory internals
+
+None of this is needed to use Sentinel.
+
+### Backend
+
+Memory lives in `memory.lancedb/`. The primary store is a local LanceDB table `ba_memory` under `memory.lancedb/lance/`. When LanceDB is available, Sentinel keeps a full-text index on `text` and combines FTS ranks with vector ranks using reciprocal rank fusion; the same search also generates the candidate set that is then scored and re-ranked. `memory.json` is the JSON fallback and audit copy, and `artifact_manifest.json` is the local artifact manifest. The JSON store holds the verbatim content, and a full scan is the fallback whenever LanceDB is absent, returns nothing or yields stale ids, so `json-hybrid` behaves identically.
+
+LanceDB is a Python dependency installed with `.[memory]`; no database server is needed. It must be installed in the same Python environment that runs `python -m sentinel`. `/doctor` checks the import and a local open/create probe and reports the active backend and any degradation cause. `/health` includes the same fields without marking a project dirty merely because LanceDB is missing.
+
+### Chunks
+
+Chunks are heading-aware. Each carries `section_path` and approximate `line_start` and `line_end`. Markdown tables are never split across chunks. Before indexing, a deterministic local prefix (document title, artifact type, section path, domain, iteration, requirement units) is prepended to the text that is embedded and full-text indexed; the returned `content` and the `read_plan` anchors stay verbatim. The chunking version is `heading-table:v2`; an older workspace re-chunks on its next `/reindex`.
+
+Rows carry these fields:
+
+```text
+project_id, id, chunk_id, type, title, content, domain, iteration, status,
+file_path, trace_ids, source_hash, chunking_version, section_path,
+line_start, line_end, language, confidence, sensitivity, metadata,
+indexed_at, embedder, embedding_version, vector
+```
+
+### Ranking
+
+After lexical, semantic and vector signals are merged, a bounded second stage re-scores the shortlist by recency (later iteration, then later `indexed_at`) and domain coverage. Each result exposes `base_score`, `recency_score`, `coverage_score` and the final `score`. An optional neural reranker stays off.
+
+### Embedders
+
+Sentinel auto-detects local embedders in this order: `model2vec` with a local multilingual static model, `sentence-transformers` with a local multilingual model, then the deterministic `hash_embedding` fallback. Every chunk records `embedder` and `embedding_version`.
+
+To enable semantic retrieval offline:
+
+1. Install the extra in the environment that runs Sentinel: `python -m pip install -e .[memory-semantic]`.
+2. Ask in chat to turn on semantic memory, or run `/setup --semantic-memory`: it installs the one pinned model (`minishlab/potion-multilingual-128M`) after checking every file's sha256 and size. On an air-gapped machine use `/setup --semantic-memory --offline-from FOLDER` (same checks), and `--status` re-verifies the install without network. If you prefer, make a multilingual model available locally yourself, by pre-seeding the cache or pointing at a folder (these environment variables still override the installed model):
+
+   ```powershell
+   $env:SENTINEL_MODEL2VEC_MODEL = "C:\models\potion-multilingual-128M"
+   $env:SENTINEL_SENTENCE_TRANSFORMERS_MODEL = "C:\models\paraphrase-multilingual-MiniLM-L12-v2"
+   ```
+
+   Models load with `local_files_only` and remote (`http(s)://`) references are refused. If no local model is available, the hash fallback is used silently.
+3. Run `/doctor`. The check `memory embedder: semantic local (optional)` is `PASS` with the active level when a model loaded and `WARN` when the hash fallback is active; the detail names each candidate and why it is inactive. The fallback is never an error.
+
+### Eval harness
+
+`tests/test_evals_retrieval.py` scores each fixture with section-level golden queries over a shared distractor corpus and writes a JSON report under `tests/evals/reports/` (newest five kept; see `SENTINEL_EVAL_KEEP_REPORTS`). It compares recall@5, MRR, cross-lingual recall and distractor discrimination by backend and by embedder. With the hash fallback, same-language recall is deliberately below 1.0 and cross-lingual recall is near zero: that gap is the target a local semantic embedder should lift.
+
+---
+
+**Next:** [Integrations](18-appendix-integrations.md) · [Guide index](00-user-guide.md)

@@ -1,0 +1,14 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-APPROVER-ABSENCE",
+      "lens": "business",
+      "severity": "high",
+      "technique": "pre-mortem",
+      "question": "Who approves a registration when the Purchasing head is away?",
+      "evidence": "the registration goes to the inbox of the Purchasing head",
+      "description": "Only one approver is named, so the inbox stops when that person is away."
+    }
+  ],
+  "premortem": ["At three months the inbox grew for a week because the only approver was on leave."]
+}

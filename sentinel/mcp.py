@@ -91,7 +91,7 @@ TOOL_SPECS: list[tuple[str, str, list[str]]] = [
 TOOL_DESCRIPTIONS: dict[str, str] = {name: description for name, description, _ in TOOL_SPECS}
 MCP_ONLY_TOOLS = frozenset({"gap_elicitation"})  # tools with no CLI command
 # IMP-333: the only defaults that differ from the CLI, on purpose (tests/test_mcp_parity.py
-# checks every other default against the parser; user_guide/11-chat-commands.md lists these).
+# checks every other default against the parser; user_guide/16-command-reference.md lists these).
 MCP_DEFAULTS: dict[tuple[str, str], str] = {
     ("split", "mode"): "the CLI requires one of --assess/--propose/--confirm/--move/--close; the tool defaults to "
                        "assess, the step that only reads the brief and writes the split assessment",

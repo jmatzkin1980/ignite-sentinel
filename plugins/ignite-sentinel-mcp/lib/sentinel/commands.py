@@ -6,7 +6,7 @@ whether it takes ``--release``, its MCP tool and its arguments. The CLI parser,
 (``release_scope.py``) and the runtime list the adapters compare with the manifest
 all come from this registry. ``tests/test_command_registry.py`` checks the rest
 against it: MCP tools and their parameters, the commands manifest, the router skill
-and ``user_guide/01-command-reference.md``.
+and ``user_guide/16-command-reference.md``.
 
 Stdlib only; it imports nothing from the rest of the package.
 """

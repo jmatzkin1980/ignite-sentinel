@@ -1,0 +1,416 @@
+# A new source midway
+
+## When to use this page
+
+Use it when something arrives after the work started and it is not an answered interview script: meeting notes, an email, a chat thread, a late blocker, a new version of a document. Sentinel loads it as a traced change, shows what it may touch and keeps the documents honest. This page covers the project (`/sync`) and the change (`/sync --change`).
+
+The examples use the supplier registration project, `ALTA_PROV`, with its specs and stories already built. The real runs and the files they read are in `tests/fixtures/inc9b/` (`sync_*_en.*`).
+
+## Ask it like this
+
+| You say | Where it goes |
+|---|---|
+| "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
+| "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
+| "The client sent a new version of the request for CHG-001." | [A new version of a document for a change](#a-new-version-of-a-document-for-a-change) |
+| "Add the steering minutes. They disagree with the client's reply." | [Two sources contradict each other](#two-sources-contradict-each-other) |
+| "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
+| "The sponsor sent a note that changes the scope. Update the backlog." | [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists) |
+
+**Your numbers will differ.** The source numbers (`F-nn`) and change numbers (`CHG-nnn`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (changes), and replace them in each command.
+
+## Something changed after a meeting or an email
+
+**Tell the assistant:** "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md."
+
+```text
+/sync ALTA_PROV --source input/meeting-notes.md --note "steering meeting"
+```
+
+| Goes in | Comes out |
+|---|---|
+| One file and a short note on why it matters | A change record (`CHG-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
+| | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
+| | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
+
+**You'll see:** the result as JSON. These are the parts that matter (abridged):
+
+```json
+{
+  "change_id": "CHG-002",
+  "source_id": "F-03",
+  "source_authority": {"source_id": "F-03", "authority": "minutes"},
+  "affected": ["GAP-001", "DEC-001", "REQ-002", "PRD-001", "SPEC-U-001", "EPIC-001", "US-001", "AC-001", "TC-001", "..."],
+  "gaps": [],
+  "source_conflicts": {"source_id": "F-03", "facts": 0, "proposals": 0, "contradictions": [], "cited_not_delivered": []},
+  "...": "..."
+}
+```
+
+and, on standard error, a warning that matters:
+
+```text
+sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.
+```
+
+**What it means:** Sentinel stores the note, indexes it and lists what it may touch, but it only interprets answers written as `### GAP-...` sections and short `Subject: value` statements. Everything else is prose and changes nothing; the assistant must not say a note "went in" because the command succeeded. The warning comes back on every `/next` until the next `/sync`. A plain note like this one does not make the project dirty: `/health` stays clean with a warning that the context changed.
+
+**The same file twice.** Loading content that is already loaded writes nothing:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "already_loaded": {"source_id": "F-03", "change_id": "CHG-002"},
+  "source_id": "F-03",
+  "source": "input/meeting-notes.md",
+  "message": "meeting-notes.md is already loaded as F-03 (CHG-002); nothing was written."
+}
+```
+
+No new change, no new copy, no new review. If the same document sits under a second path it joins the same source number. A known path with new content is a candidate new version: see [A new version of a document for a change](#a-new-version-of-a-document-for-a-change).
+
+**What to do with a note that says something decisive.** Rewrite what it decides as answers to the open questions and give them to `/resolve-gaps` ([page 04](04-from-request-to-brief.md)), or add a cited analysis, below.
+
+### A late change to something already confirmed
+
+A note that reverses a scope decision, or replaces an assumption, does not reopen anything by itself. Ask the assistant to read the note and prove the change with quotes.
+
+**Tell the assistant:** "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it."
+
+The assistant (skill `sentinel-sync`) reads the note and the confirmed question, copies one quote from each side word for word and writes a small analysis file (`tests/fixtures/inc9b/sync_analysis_board_en.json`). Sentinel checks the quotes and opens one blocking question per change it proves:
+
+```text
+/sync ALTA_PROV --source input/board-note.md --analysis input/change-analysis.json
+```
+
+```json
+"change_analysis": {
+  "analysis": ".../01_discovery/change_analyses/CHG-003-change-analysis.json",
+  "opened": ["GAP-CHG-CEC9DD"],
+  "gap_counts": {"open": 29, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 1, "total": 31},
+  "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
+}
+```
+
+**You'll see:** a blocking question that quotes both sides, and `/next` asks you to *Confirm a late change*. An analysis whose quotes are not found in the note or in the confirmed item is refused as a whole (exit 3, every reason listed) and nothing is written, not even the note.
+
+**You decide.** Accepting applies the change: the confirmed question reopens (its old answer stays on record) or the assumption is invalidated, and the brief and PRD are marked out of date. Rejecting closes the question as a false alarm and needs a reason.
+
+```text
+/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted
+/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition rejected --reason "restates the old rule"
+```
+
+After an acceptance, answer the reopened question with `/resolve-gaps` (here `tests/fixtures/inc9b/sync_answer_acceptance_en.md`) and regenerate what became stale, as in [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists).
+
+### Several files, or a folder
+
+`/sync` takes one file at a time. A folder is refused with a next step:
+
+```text
+sentinel error: --source must be a file, not a folder: input
+next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
+```
+
+To pick up every new or changed file in the input folders, ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`).
+
+### When the kind of the source is not clear
+
+Sentinel takes the kind of a source from its path: a path that says meeting or minutes is meeting minutes, mail or slack is a mail or chat note, client, response or interaction is a client document. For a file whose path says none of this the kind stays `unclassified`, and the result tells you what to do:
+
+```text
+F-04 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-04 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...).
+```
+
+Tell the assistant the kind ("F-04 is a board decision record") and it sets it.
+
+If something goes wrong with a note, see [When something went wrong](13-when-something-went-wrong.md). Do not fix the brief, specs or backlog by hand: see [You edited a file by hand](13-when-something-went-wrong.md#you-edited-a-file-by-hand).
+
+## A new version of a document for a change
+
+When the client sends a new version of the request, a prototype or the baseline of a change, do not use the project `/sync`. Say it in chat.
+
+**Tell the assistant:** "The client sent a new version of the request for CHG-001: input/v2/change-request.md."
+
+```text
+/sync ALTA_PROV --change CHG-001 --source input/v2/change-request.md --role pedido --supersedes F-01
+```
+
+`--role` says what the document is (`pedido` for the request, `linea_de_base`, `plan_previo`, `diseno_nuevo`). A file is a candidate new version when it has the same path as a loaded one, or the same role and file name as a current one. Sentinel never decides which version governs: `--supersedes F-01` is your confirmation. Without it the old source stays and the next step is `/sources ALTA_PROV --id F-01 --superseded-by F-12` (or `--id F-12 --current` if both stay).
+
+**You'll see:** what the new version changes, and only that. Real result (abridged):
+
+```json
+{
+  "change_id": "CHG-001",
+  "loaded": [{"source_id": "F-12", "role": "pedido", "version_of": "F-01", "confirmed": true}],
+  "sync": [{
+    "extraction": {"new": ["SEC-to-be-process"], "changed": ["BR-02", "Decision 1"], "removed": ["SEC-process"]},
+    "crosses": {
+      "diseno": {"carried": [1, 2, 3], "touched": [5], "delta": true},
+      "contradicciones": {"carried": [1], "touched": [], "delta": true}
+    },
+    "commands": [
+      "/cross ALTA_PROV --change CHG-001 --kind diseno --claims FILE --delta",
+      "/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims FILE --delta"
+    ],
+    "report_path": ".../01_discovery/CHG-001/sync_report.md"
+  }],
+  "next_step": {"key": "crosses", "title": "Record the cross-reads of the request", "...": "..."}
+}
+```
+
+The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `01_discovery/CHG-001/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Without `--source` Sentinel scans the shared role folders and loads the files not yet registered: confirm with the BA which change they belong to.
+
+## Two sources contradict each other
+
+**When this happens.** One document says one thing and a later one says another: "The approval threshold is 5,000,000." against "The approval threshold is 1,000,000."
+
+**Tell the assistant:** "Add the client's reply and then the steering minutes to ALTA_PROV."
+
+```text
+/sync ALTA_PROV --source input/client/threshold-reply.md --note "client reply"
+/sync ALTA_PROV --source input/meetings/steering-minutes.md --note "steering meeting minutes"
+```
+
+**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `01_discovery/contradictions.md` keeps every contradiction:
+
+```markdown
+### `GAP-CTR-2DBC01` - the approval threshold (rule)
+
+- `F-08` line 3: "The approval threshold is 5,000,000."
+- `F-09` line 3: "The approval threshold is 1,000,000."
+- Interim value: none. No precedence rule settles it; a person decides.
+```
+
+Sentinel compares short statements (a subject and a value, with a number or at most three words) by subject across every source. A subject only one source mentions is not a contradiction. Both sources stay anchored until someone decides; nothing picks the newest. Sources are numbered (`F-01`, `F-02`, ...) and `/sources` lists them.
+
+**Ask which source governs on this kind of topic.**
+
+**Tell the assistant:** "Which source wins for business topics between the client's reply and the steering minutes?"
+
+```text
+/sources ALTA_PROV
+/sources ALTA_PROV --precedence business --between F-08,F-09
+/sources ALTA_PROV --id F-09 --authority minutes
+```
+
+```json
+{
+  "candidates": [{"id": "F-08", "authority": "client_document"}, {"id": "F-09", "authority": "minutes"}],
+  "scope": "business",
+  "winner": "F-09",
+  "rules": ["P01"],
+  "excluded": [],
+  "opens_gap": false,
+  "status": "resolved"
+}
+```
+
+Asking changes nothing. The rules are fixed and depend on the kind of source ("Minutes govern business."; "A spec governs over an example; an example never closes a rule."). The same two files on the topic `rule` give `"winner": null, "status": "unresolved"`: no rule settles it and a person decides. Precedence is asked for one of nine topics (`business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`), it needs `--between` and takes no other option. The kinds a source can have are `minutes`, `decision_record`, `tech_lead`, `built`, `prototype`, `prototype_signoff`, `api_contract`, `norm`, `external_review`, `legacy_artifact`, `reconstruction`, `spec`, `example`, `own_artifact`, `client_document`, `interaction` and `unclassified`; the rules are in `sentinel/templates/source_routing.json`. Your answer to the question is still what settles it.
+
+**Settle it.** The contradiction is a question like any other. Save the decision as `input/threshold-decision.md` (`tests/fixtures/inc9b/sync_decision_threshold_en.md`):
+
+```markdown
+### GAP-CTR-2DBC01
+- Answer: The approval threshold is 1,000,000; the steering meeting of 2026-11-26 replaced the 5,000,000 of the client reply.
+- Owner / source: Head of Purchasing
+- Evidence or reference: steering minutes 2026-11-26
+- Decision status: confirmed
+```
+
+**Tell the assistant:** "Process the decision in input/threshold-decision.md."
+
+```text
+/resolve-gaps ALTA_PROV --source input/threshold-decision.md
+```
+
+The result lists `GAP-CTR-2DBC01` under `"closed"`, and the value that governs and who decided are on record. While a contradiction is open, a resolved precedence gives an interim value marked `⏳` in the brief; an unresolved one gives none. A source that declares itself a draft only adds proposals, never facts. A source that cites a document never delivered opens a `GAP-CND-...` question.
+
+If the old document is now obsolete as a whole, say so: `/sources ALTA_PROV --id F-08 --superseded-by F-09`, or retire it ([next section](#a-source-was-wrong-or-is-outdated)).
+
+Because the project had a backlog, the answer made it stale. `/backlog` refuses and says what to do:
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY: knowledge changed after prd.md, specs.md, BACKLOG.md, implementation_readiness.json were generated. Run /specs, then /backlog.
+next step: Run /specs, then /backlog. (skill: sentinel-specs)
+```
+
+Run what it names; `/health` is clean again afterwards. The longer version is in [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists).
+
+**If something goes wrong.** The answer is "unresolved" even though one document is clearly the minutes: its kind is unset or wrong; check the list from `/sources` and correct it. The contradiction question says the same when one of its sources has no kind. Any other topic than the nine is refused with the list, and the two sources must be named.
+
+## A source was wrong or is outdated
+
+**When this happens.** A loaded document turns out to be wrong, loaded by mistake, or replaced by a newer agreement, and it must stop counting.
+
+**Tell the assistant:** "List the sources of ALTA_PROV." Then: "Retire the client's reply F-08: the steering minutes replaced it."
+
+```text
+/sources ALTA_PROV
+/sources ALTA_PROV --id F-08 --retire --reason "the steering minutes replaced the client reply" --replacement F-09
+```
+
+**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (empty in this run) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
+
+**What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles (`/retrieve`, context packs; `/reindex` skips it). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
+
+```text
+/sources ALTA_PROV --id F-08 --cell brief/business --mark reviewed --reason "nothing relied on it"
+```
+
+Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](13-when-something-went-wrong.md#a-wrong-answer-was-applied).
+
+> **Known limit: a source that came in with `/sync` cannot stay retired today.** The client reply came in through a change record (in the run, `CHG-007`). Right after the retire, `/health` is `DIRTY` and says `CHG-007 is not indexed in memory.`, and `/backlog`, `/quality` and `/refine-backlog` refuse (exit 4):
+>
+> ```text
+> sentinel error: Cannot run /backlog while project health is DIRTY: CHG-007 is not indexed in memory. Run /reindex ALTA_PROV. Then run /backlog again.
+> next step: Run /reindex ALTA_PROV, then /backlog. (skill: sentinel-sync)
+> ```
+>
+> `/reindex` runs (exit 0) but skips retired sources, so it does not clear the finding: `/backlog` is refused again with the same message, and `/next` sends you back to `/reindex`. The way out is the reverse of what you wanted: bring the source back with `/sources ALTA_PROV --id F-08 --current`, then `/reindex ALTA_PROV`. In the run, `/health` was `CLEAN` again and `/backlog` ran. So retire a source this way only when you can live without a backlog update until the code is fixed; otherwise keep it current and answer or decline the questions it opened. [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested) has the same limit.
+
+**Check that it worked.** Search for a phrase of the retired file:
+
+```text
+/retrieve ALTA_PROV --workflow sync --query "approval threshold 5,000,000"
+```
+
+After the retire the file name `threshold-reply` appears in none of the results (0 hits in the run log), and it comes back after the restore below (8 hits). `/retrieve` needs `--workflow`; without it, `sentinel error: /retrieve requires --workflow unless --timeline is used` (exit 3).
+
+**Bring it back** if you retired the wrong one: "Bring F-08 back, I retired it by mistake."
+
+```text
+/sources ALTA_PROV --id F-08 --current
+/reindex ALTA_PROV
+```
+
+The source is current again and the search memory is rebuilt; the same search finds it. For a wrong first request, replace it instead: see [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested).
+
+## The scope changes after the backlog exists
+
+**When this happens.** The backlog is written, and a decision changes what the project knows: an assumption proven wrong, a new data source, a changed rule. Tell the assistant about the change, then let it walk you through the steps; it always knows which one is next.
+
+### 1. A decision that reverses a confirmed item
+
+**Tell the assistant:** "The board sent a note that changes who approves: input/board-note.md. Analyse it with quotes and register it."
+
+The analysis and the question are as in [A late change to something already confirmed](#a-late-change-to-something-already-confirmed). Until you decide, the project cannot build on top of it. *Health* is Sentinel's structural check: clean means nothing is out of date or broken. Dirty means the documents no longer match what the project knows. Try to update the backlog:
+
+**Tell the assistant:** "Update the backlog for ALTA_PROV."
+
+```text
+/backlog ALTA_PROV
+```
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
+1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
+2. Semantic change CHG-003 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-003.
+next step: Run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected, then /brief, then /specs, then /backlog. (skill: sentinel-discovery)
+```
+
+This is expected, not a failure: Sentinel will not build a backlog on documents older than the change. It lists the steps in order, and `/next` names the same first one.
+
+### 2. Accept, answer and regenerate
+
+Accept the change, give the new answer (`/resolve-gaps`) and regenerate in the order the assistant gives. After the answer, `/next` says *Regenerate what the change made stale*:
+
+```text
+/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted
+/resolve-gaps ALTA_PROV --source input/acceptance-answer.md
+/specs ALTA_PROV
+/backlog ALTA_PROV
+```
+
+The reopened question closes with the new answer and the documents are rebuilt. The order is what `/next` or the refusal names, `/brief` first when it says so. `/quality` and `/refine-backlog` refuse in the same way until the backlog is regenerated ("Run /backlog, then /quality."). `/backlog`, `/quality` and `/refine-backlog` check the staleness markers of the documents even when the state file says clean, so nothing runs on specs older than the brief. One thing is not checked that way: a `Stale` story (see [step 4](#4-stale-stories)).
+
+### 3. A change of meaning that nothing downstream shows
+
+When a note uses words that signal a change of meaning ("now", "instead", "must not", "replaces", "out of scope", and similar), Sentinel also asks you to check the links between the documents the change may touch. Regenerating alone may not clear it. In the run, after the answer, the specs and the backlog were rebuilt and health was still dirty:
+
+```text
+Semantic change may invalidate downstream trace links for CHG-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. The documents were regenerated, but nothing of the change reached them. Apply it as an answer (### GAP-...) and regenerate, or record the review with /trace ALTA_PROV --reviewed CHG-003.
+```
+
+You read the change against those documents. If they have to change, apply it as an answer and regenerate. If nothing has to change, record why:
+
+**Tell the assistant:** "I checked with the Product Owner: the story names the approvals queue without naming who works it. Record that review."
+
+```text
+/trace ALTA_PROV --reviewed CHG-003 --reason "Checked with the Product Owner: the story names the approvals queue without naming who works it."
+```
+
+```json
+{
+  "change_id": "CHG-003",
+  "reviewed_links": 14,
+  "at": "2026-11-28T21:21:18+00:00",
+  "reason": "Checked with the Product Owner: the story names the approvals queue without naming who works it.",
+  "health": "CLEAN"
+}
+```
+
+**A note in prose does not clear it.** Only two things clear a change-of-meaning review: `/trace --reviewed` (with your reason) or an answer that is applied. A later note without those words changes nothing: in the run, a Purchasing note ("From now on the approval threshold is reviewed every quarter instead of once a year...") made health dirty with `CHG-005`, a follow-up note with no such words was synced, and the same finding stayed:
+
+```text
+Semantic change may invalidate downstream trace links for CHG-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed CHG-005.
+```
+
+Use the id that `/health` names. Another id is refused, and so is a review when none is waiting:
+
+```text
+sentinel error: CHG-003 is not the change waiting for review; /health names CHG-005.
+next step: Run /trace ALTA_PROV --reviewed CHG-005. (skill: sentinel-health)
+```
+
+`/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
+
+### 4. Stale stories
+
+When a change touches a part of the specs, the stories built from it are marked stale, and the assistant refuses to update the backlog until you review them. Regenerating does not clear a stale story: a person decides what happens to it (back to draft, to ready or to blocked; never straight to done). Moving another story forward never makes a story stale.
+
+**Tell the assistant:** "Story US-001 is stale after the change. I reviewed it; put it back to draft."
+
+**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself. In the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted and `/backlog` then ran without complaint (exit 0) and rebuilt the backlog, and `/next` said `quality` ("Check the backlog"). Only after `/health ALTA_PROV` had recorded it (`"verdict": "DIRTY"`, `Backlog contains Stale stories after source changes: US-001.`) did `/backlog` refuse, and `/next` changed to "Review the Stale stories". So after a change reaches your stories, run `/health` before you rebuild anything.
+
+The refusal (real, with US-001 marked stale and `/health` run):
+
+```text
+sentinel error: Cannot run /backlog while project health is DIRTY: Backlog contains Stale stories after source changes: US-001. Review each story against the change, then move it back: run /story-status ALTA_PROV --story US-001 --set Draft. Then run /backlog again.
+next step: Run /story-status ALTA_PROV --story US-001 --set Draft, then /backlog. (skill: sentinel-backlog)
+```
+
+```text
+/story-status ALTA_PROV --story US-001 --set Draft
+```
+
+After it, `/health` is clean. (In that run the story was set to stale by hand, `--set Stale`, to show the refusal; in a real project Sentinel marks it when a change touches its spec units.)
+
+**How you know it worked.** The assistant tells you the project is clean and the quality check runs; "what next?" returns to the normal backlog steps.
+
+**If something goes wrong.**
+
+- The refusal lists several problems: each comes with its fix, in the order to do them, and ends with "Run /backlog again." Do them in that order. The steps map to commands: `/reindex` for a record not indexed in memory, the `GAP-CHG` decision or `/resolve-gaps` for a blocking question, `/implementation-feedback` for open feedback from the development team, `/story-status ... --set Draft` for each stale story, then the chain (`/brief`, `/specs`, `/backlog`) for a change of knowledge or of meaning.
+- The assistant refuses because of an open blocking question or open feedback: deal with that first.
+- `/trace --reviewed` names another change than the one you gave: use the one it names. "No semantic change is waiting for review" means there is nothing to record.
+
+## Choosing between answering questions and adding a change
+
+Use the answers channel when the file has answered question sections (`### GAP-...`): the goal is to close known questions. Use `/resolve-gaps`.
+
+Use a change (adding a source with `/sync`) when the information is new or not tied to a question: a meeting note, an email, a new document version, a prototype. The goal is to register it and see its impact. Prose is stored, not interpreted; to change something already confirmed, add a cited analysis (above). Add `--analysis` for it.
+
+Often you use both: the answers first, then a change for what goes beyond them.
+
+Every command, flag and refusal is in the [command reference](16-command-reference.md), and the scenarios are on [page 11](11-scenarios-project.md) and [page 12](12-scenarios-change.md).
+
+## Next
+
+- [Big changes in releases](09-big-changes-in-releases.md): when the new scope is too big for one delivery.
+- [When something went wrong](13-when-something-went-wrong.md): a wrong file, a wrong answer, a refusal.
+- [Open a change](07-open-a-change.md): when the new information is a change to something that already exists.
+
+---
+
+**Next:** [Scenarios: a project](11-scenarios-project.md) · [Guide index](00-user-guide.md)

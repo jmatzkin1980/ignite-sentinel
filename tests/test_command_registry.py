@@ -32,10 +32,14 @@ from sentinel.commands import (
 )
 from sentinel.mcp import MCP_ONLY_TOOLS, TOOL_DESCRIPTIONS, TOOL_SPECS
 
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from guide_paths import PAGES  # noqa: E402
+
 ROOT = Path(__file__).resolve().parents[1]
 CLI = (ROOT / "sentinel" / "cli.py").read_text(encoding="utf-8")
 MCP = (ROOT / "sentinel" / "mcp.py").read_text(encoding="utf-8")
-GUIDE = (ROOT / "user_guide" / "01-command-reference.md").read_text(encoding="utf-8")
+GUIDE = PAGES["commands"].read_text(encoding="utf-8")
 
 
 def mcp_tool_parameters() -> dict[str, set[str]]:

@@ -1,139 +1,96 @@
 # Ignite Sentinel
 
-Ignite Sentinel helps you turn a client's raw request (a note, an email, meeting minutes, a prototype) into a project brief, a PRD, a backlog and test cases. It does not write requirements up for you: it finds what is missing, turns it into questions for the right person, and only builds on answers someone has confirmed. Everything it writes says where it came from.
+![Scattered client inputs flow through an AI core, guided by open questions and checks, into a clean backlog and deliverables](user_guide/images/readme-hero.jpg)
 
-It is for **business analysts and product managers** working on real client projects, and for the developers who receive their work. You use it from the AI assistant you already have (Claude Code, Codex or Kilo Code) or from a plain terminal.
+Ignite Sentinel helps you turn a client's raw request (a note, an email, meeting minutes, a prototype) into a project brief, a PRD, a backlog of user stories and test cases. It does not write requirements up for you: it finds what is missing, turns it into questions for the right person, and only builds on answers someone has confirmed. Everything it writes says where it came from.
 
-**What you get:** a list of open questions you can send to the client, a brief that cites every answer, a clear "what is still missing and from whom", a readiness verdict you can defend, and stories with acceptance criteria and test cases, each traced back to its source.
+## Who it is for
 
-**Your client's data.** Sentinel runs on your machine and makes no network calls: every file it writes stays in your project folder. Your AI assistant, though, reads the client's documents and Sentinel's files in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with it. When that is not allowed, run Sentinel from a plain terminal, and nothing leaves your machine. Details in [Privacy](user_guide/00-user-guide.md#privacy).
+**Business analysts and product managers** working on real client projects, and the developers who receive their work. You use it from the AI assistant you already have (Claude Code, Codex or Kilo Code) or from a plain terminal. You do not need to program: you ask in plain words and the assistant runs the commands.
 
-Version 0.16.1 · [What changed](CHANGELOG.md) · New words are explained in the [glossary](user_guide/00-user-guide.md#glossary).
+## What it solves
 
-## Get started in 10 minutes
+A client rarely brings a complete requirement, and the gaps show up late, when someone is already building. Sentinel treats what the client brings as **evidence**, lists every missing or unclear point as a question with an owner, and refuses to move on while a blocking question is open. What you get:
 
-You need **Python 3.10 or newer** and nothing else. Check with `python --version`.
+- a list of open questions you can send to the client, as an interview script;
+- a project brief that cites the answer behind every statement, and shows what is still missing and from whom;
+- a readiness verdict you can defend;
+- a PRD, user stories with acceptance criteria and test cases, each traced back to its source;
+- HTML pages to review the documents with the client and the team.
 
-### 1. Pick your tool
+It also handles what happens next: a meeting note or a new document version is recorded as a change and shows what it affects, a change on something already built gets its own path, and a project too big for one delivery can be split into releases.
 
-| You use | Install, in one step | Then type commands as |
-|---|---|---|
-| Claude Code, least setup | Add the plugin: `/plugin marketplace add jmatzkin1980/ignite-sentinel#stable`, then `/plugin install ignite-sentinel@ignite-sentinel` ([Path A](user_guide/06-installation-vscode.md#path-a-claude-code-plugin-from-the-marketplace)) | `sentinel /init ACME_PORTAL` |
-| Claude Code, with every command as `/command` | Copy the repository: `git clone https://github.com/jmatzkin1980/ignite-sentinel.git` and open the folder ([Path B](user_guide/06-installation-vscode.md#path-b-claude-code-clone)) | `/init ACME_PORTAL` |
-| Codex | Copy the repository and open the folder in Codex ([Path C](user_guide/06-installation-vscode.md#path-c-codex-clone)) | `sentinel /init ACME_PORTAL` |
-| Kilo Code (VS Code) | Copy the repository and open the folder in VS Code ([Path D](user_guide/06-installation-vscode.md#path-d-kilo-code-clone)) | `/init ACME_PORTAL` |
-| A terminal only | Copy the repository, or install the package file from a release ([Path E](user_guide/06-installation-vscode.md#path-e-terminal-only-no-agent)) | `python -m sentinel /init ACME_PORTAL` |
+What it does not do: it does not export the backlog, the stories or the test cases to Jira, Azure DevOps or a spreadsheet (you read them as files or as an HTML page), and it does not estimate stories.
 
-No git, a locked-down machine or no internet? Every path, step by step, is in **[Install: choose your path](user_guide/06-installation-vscode.md)** and [Secure environments](user_guide/09-secure-environments.md).
+**Your client's data.** Sentinel runs on your machine and makes no network calls, with one exception you start yourself: `/setup --semantic-memory`, an optional step that downloads one search model. Every file it writes stays in your project folder. Your AI assistant, though, reads the client's documents and Sentinel's files in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with it. When that is not allowed, run Sentinel from a plain terminal, and nothing leaves your machine. Details in [Privacy](user_guide/19-appendix-security-admin.md#privacy).
 
-The rest of this page shows commands in chat form (`/init ...`). Add the prefix from the last column of the table for your tool. You can also ask in plain words, for example: *"Create a Sentinel project ACME_PORTAL from input/acme-request.md and tell me what is missing."*
+[What changed](CHANGELOG.md) · New words are explained in the [glossary](user_guide/01-what-is-ignite-sentinel.md#glossary).
 
-### 2. Try it on a sample request
+## Install
 
-In the folder you run Sentinel from, create a folder `input/` and save this made-up request as `input/acme-request.md`:
+You need **Python 3.10 or newer** (check with `python --version`) and nothing else.
 
-```markdown
-# ACME customer portal
+1. **Claude Code, least setup:** add the plugin with `/plugin marketplace add jmatzkin1980/ignite-sentinel#stable`, then `/plugin install ignite-sentinel@ignite-sentinel`.
+2. **Claude Code with every command as `/command`, Codex, Kilo Code (VS Code):** `git clone https://github.com/jmatzkin1980/ignite-sentinel.git` and open the folder in your tool.
+3. **Check it works:** ask the assistant "Is Sentinel working on this machine?", or run `/doctor` (with the plugin or in Codex, `sentinel /doctor`; in a plain terminal, `python -m sentinel /doctor`). You see the verdict `PASS`.
 
-ACME wants a web portal where account holders see their open invoices.
-They log in with their customer number and download each invoice as a PDF.
-Overdue invoices should stand out. Payments stay out of this first version.
-The billing team owns the invoice data; it comes from the current billing system.
-Go-live is wanted before the end of the quarter.
-```
-
-Then run these five commands, one at a time:
-
-```text
-/doctor
-/init ACME_PORTAL
-/ingest ACME_PORTAL --source input/acme-request.md
-/brief ACME_PORTAL --profile UI --genesis greenfield
-/next ACME_PORTAL
-```
-
-1. `/doctor` checks your setup. You see the verdict `PASS`.
-2. `/init` creates the project folder `workspaces/ACME_PORTAL/`. You see its path. The project starts with health `DIRTY`, which is normal: nothing is known yet.
-3. `/ingest` reads the request and writes the list of open questions to `workspaces/ACME_PORTAL/01_discovery/gaps.md`. Open it: each question says why it matters and has an answer form.
-4. `/brief` tells Sentinel, once, what kind of system this is: a user interface (`UI`) on a new build (`greenfield`). You see the path of the project brief, with a pending mark wherever an answer is missing. ([What these values mean](user_guide/00-user-guide.md#the-brief).)
-5. `/next` tells you what to do now: *Waiting for client answers.* Send the client the interview script, which you create with `/export ACME_PORTAL --artifact gaps --format interview`.
+No git, a locked-down machine, no internet, or a terminal only? Every path, step by step, is in **[Install: choose your path](user_guide/02-install.md)**, and [Secure environments](user_guide/19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use) covers offline machines.
 
 > [!NOTE]
-> In a Claude Code clone, `/init` and `/doctor` can start Claude Code's own built-in commands instead of Sentinel's. If that happens, send `/sentinel /init ACME_PORTAL` or `/sentinel /doctor`. With the plugin, always type `sentinel /doctor`.
+> In a Claude Code clone, `/init` and `/doctor` can start Claude Code's own built-in commands instead of Sentinel's. If that happens, send `/sentinel /init ALTA_PROV` or `/sentinel /doctor`. With the plugin, always type `sentinel /doctor`.
 
-When the client's answers come back, `/resolve-gaps ACME_PORTAL --source input/acme-answers.md` reads them. The [first run end to end](user_guide/00-user-guide.md#first-run-end-to-end) walks the whole project from here to test cases, with what you see at each step.
+## Where to start: two doors
 
-## How it works
+<!-- Diagram source: user_guide/images/readme-overview.mmd (re-render with tools/render_doc_diagrams.py) -->
+![Two doors, a new requirement and a project already started, lead to the brief settings, the gaps, the answers and the maturity check, which loops back to the gaps until the requirement is ready; then come the PRD and specs, the backlog and the test cases. A change on something already built has its own path with questions, cross-reads, a final brief and its own specs, backlog and test cases. New material goes through the sync command into the gaps.](user_guide/images/readme-overview.svg)
 
-<!-- Diagram source: user_guide/images/readme-how-it-works.mmd (re-render with tools/render_doc_diagrams.py) -->
-![How Sentinel works: intake and brief settings produce gaps, answers go through a maturity check that loops back to the gaps until it is ready, then come the PRD and specs, the backlog and the test cases; changes, prototypes and release splits feed in on the side.](user_guide/images/readme-how-it-works.svg)
+| Your situation | Tell the assistant | Then read |
+|---|---|---|
+| **A new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | [Your first project](user_guide/03-first-project.md) |
+| **A project already started.** The team already has a request, minutes or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | [Where do I start?](user_guide/01-what-is-ignite-sentinel.md#where-do-i-start) |
+| **A change on something already built.** | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](user_guide/07-open-a-change.md) |
 
-1. **You load what the client gave you.** Sentinel keeps a copy in the project folder, masks anything that looks like a password or key, and lists every missing or unclear point as a question, called a **gap**.
-2. **You confirm what kind of system it is**, once: its profile (screens, API, batch, ...) and whether it is new or changes an existing system. Sentinel proposes the values; you decide.
-3. **You send the questions to the client** as an interview script. Each answer comes back under its question.
-4. **Sentinel reads the answers.** Only a confirmed answer closes a question. Each one fills its place in the project brief; whatever is still unknown stays visible as a pending mark, never a guess.
-5. **Sentinel checks maturity.** When no blocking question is left, the requirement is ready for specs. If not, you plan another round of questions.
-6. **Sentinel writes the PRD, the backlog and the test cases**, each linked back to the answers and sources it came from.
-7. **Changes keep coming.** A meeting note or an email that updates what you are maturing goes through `/sync`, which records it as a change and shows what it affects, instead of silent scope creep. A change or new feature with its own identity on something that already exists uses `--change` instead: it opens its own change with a short scope round and leaves the project's artifacts alone. You load the documents with the role each plays (the request, the system as it is today, the new design), ask Sentinel to cross the request with the existing system, with the prototype and with itself, and to extract it element by element, so that nothing the request says is left out ([Scenario 11](user_guide/12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)). A project too big for one delivery can be split into releases.
-
-At every point, `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
-
-## Commands at a glance
-
-| To... | Run |
-|---|---|
-| Check that Sentinel works | `/doctor` |
-| Start a project | `/init ACME_PORTAL` |
-| Load the client's request | `/ingest ACME_PORTAL --source input/acme-request.md` |
-| Confirm what kind of system it is (once) | `/brief ACME_PORTAL --profile UI --genesis greenfield` |
-| Know what to do next | `/next ACME_PORTAL` |
-| Get the questions to send to the client | `/export ACME_PORTAL --artifact gaps --format interview` |
-| Process the client's answers | `/resolve-gaps ACME_PORTAL --source input/acme-answers.md` |
-| A change or new feature on something that already exists | `/ingest ACME_PORTAL --source input/change-note.md --change` (walkthrough: [Scenario 11](user_guide/12-scenarios.md#scenario-11-a-change-on-something-that-already-exists)) |
-| Cross a change request with the existing system, the new prototype and itself | Say "cross the request with the prototype"; `/cross ACME_PORTAL --change CHG-001` (the existing system is crossed by `/harvest --change`) |
-| Extract a change request element by element | `/extract ACME_PORTAL --change CHG-001` |
-| Bring in a meeting note, an email or a new document version | `/sync ACME_PORTAL --source input/meeting-notes.md` |
-| Check whether it is ready for specs | `/maturity ACME_PORTAL` |
-| Write the PRD, the backlog and the test cases | `/specs ACME_PORTAL`, then `/backlog ACME_PORTAL`, then `/quality ACME_PORTAL` |
-| See where the project stands | `/status ACME_PORTAL` |
-| Review a document in your browser | `/view ACME_PORTAL --artifact brief` |
-| See all projects of this client | `/dashboard` |
-
-Every command, with its options and what it refuses, is in the [command reference](user_guide/01-command-reference.md). What to do in each situation (the client answered, a change arrived, a command refused) is in [Workflows](user_guide/03-workflows.md), and complete examples are in [Scenarios](user_guide/12-scenarios.md).
+The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV --source input/request_alta_en.md` and `/next ALTA_PROV`. Add the prefix for your tool (see [How to type the commands](user_guide/01-what-is-ignite-sentinel.md#ask-it-like-this)). At every point `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
 
 ## Good to know
 
-- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](user_guide/00-user-guide.md#organizing-folders-one-per-client-one-workspace-per-project).
-- **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/00-user-guide.md#what-you-may-edit).
-- **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](user_guide/18-claude-plugin.md#updating-the-plugin).
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](user_guide/03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/01-what-is-ignite-sentinel.md#what-you-may-edit).
+- **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](user_guide/18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
-- **Something went wrong?** A wrong file, a wrong answer, a refusal you do not understand: see [When something went wrong](user_guide/21-recovery.md) and [a gate refused](user_guide/03-workflows.md#a-gate-refused).
+- **Something went wrong?** A wrong file, a wrong answer, a refusal you do not understand: see [When something went wrong](user_guide/13-when-something-went-wrong.md) and [a gate refused](user_guide/13-when-something-went-wrong.md#a-command-refused).
 
-## Learn more
+## The user guide
+
+Start at the [guide index](user_guide/00-user-guide.md), which picks a page by where you start and where you want to arrive.
 
 | Page | For |
 |---|---|
-| [00 Start here](user_guide/00-user-guide.md) | Concepts, first run end to end, glossary |
-| [03 Workflows](user_guide/03-workflows.md) | What to do in each situation |
-| [12 Scenarios](user_guide/12-scenarios.md) | Worked examples |
-| [11 Chat and MCP](user_guide/11-chat-commands.md) | Driving Sentinel from chat; plain words to commands |
-| [14 Dashboard](user_guide/14-dashboard.md) · [15 Artifact views](user_guide/15-artifact-views.md) · [17 Themes](user_guide/17-themes.md) | HTML pages to review with the client and the team |
-| [21 When something went wrong](user_guide/21-recovery.md) | Wrong file or answer, hand edits, lost or damaged files, refusals |
-| [22 Flow and step matrix](user_guide/22-flow-step-matrix.md) | Which skill, command and artifacts each step uses, per starting point |
-| [06 Install](user_guide/06-installation-vscode.md) | Choose your path |
-| [07 Kilo Code](user_guide/07-kilo-code-adapter.md) · [08 Codex](user_guide/08-codex-adapter.md) · [13 Claude Code](user_guide/13-claude-adapter.md) · [18 Claude Code plugin](user_guide/18-claude-plugin.md) | Using Sentinel in that tool |
-| [01 Command reference](user_guide/01-command-reference.md) | Every command: options, outputs, refusals, exit codes |
-| [02 Artifact reference](user_guide/02-artifact-reference.md) | Every file Sentinel writes and who may change it |
-| [04 Skills catalog](user_guide/04-codex-skills-guide.md) | The 27 assistant skills |
-| [05 Traceability and memory](user_guide/05-traceability-and-memory.md) | Links between items, search, context packs |
-| [10 Versioning workspaces](user_guide/10-repo-and-branching-strategy.md) | Keeping your projects in git |
+| [01 What is Ignite Sentinel](user_guide/01-what-is-ignite-sentinel.md) | The idea, the two doors, concepts, glossary, driving Sentinel from chat |
+| [02 Install](user_guide/02-install.md) | Choose your path |
+| [03 Your first project](user_guide/03-first-project.md) | A first run end to end, with what you see at each step |
+| [04 From request to brief](user_guide/04-from-request-to-brief.md) | Questions, answers and the project brief |
+| [05 From brief to backlog](user_guide/05-from-brief-to-backlog.md) | PRD, specs, backlog and test cases |
+| [06 Deliver and follow](user_guide/06-deliver-and-follow.md) | Hand off, track stories, dashboard and HTML views to review |
+| [07 Open a change](user_guide/07-open-a-change.md) · [08 Consolidate and deliver a change](user_guide/08-consolidate-and-deliver-a-change.md) | A change on something that already exists |
+| [09 Big changes in releases](user_guide/09-big-changes-in-releases.md) | Splitting a project or a change into releases |
+| [10 A new source midway](user_guide/10-new-source-midway.md) | Meeting notes, emails, new versions of a document |
+| [11 Scenarios: a project](user_guide/11-scenarios-project.md) · [12 Scenarios: a change](user_guide/12-scenarios-change.md) | Worked examples |
+| [13 When something went wrong](user_guide/13-when-something-went-wrong.md) | Wrong file or answer, hand edits, lost or damaged files, refusals |
+| [14 Artifact reference](user_guide/14-what-each-step-produces.md) | Every file Sentinel writes and who may change it |
+| [15 Flow and step matrix](user_guide/15-flow-step-matrix.md) | Which skill, command and artifacts each step uses, per starting point |
+| [16 Command reference](user_guide/16-command-reference.md) | Every command: options, outputs, refusals, exit codes |
+| [17 Traceability and memory](user_guide/17-traceability-and-memory.md) | Links between items, search, context packs |
+| [18 Integrations](user_guide/18-appendix-integrations.md) | Kilo Code, Codex, Claude Code, the plugin, the skills catalog |
+| [19 Security and administration](user_guide/19-appendix-security-admin.md) | Secure environments, portability, threat model, admin guide |
+| [20 Customization and team](user_guide/20-appendix-customization-team.md) | Themes, versioning workspaces in git |
 
 ## For IT and security
 
-- [Secure environments](user_guide/09-secure-environments.md): offline machines, virtual desktops, approved installs, optional extras.
-- [Portability](user_guide/16-portability.md): modes without install, the single-file `.pyz`, and [a note for IT](user_guide/16-portability.md#a-note-for-it). An older note in Spanish: [PORTABILITY.md](PORTABILITY.md).
-- [Threat model](user_guide/19-threat-model.md): assets, threats, controls and how to verify each.
-- [Admin guide](user_guide/20-admin-guide.md): managed settings, version pinning, retention, audit trail.
+- [Secure environments](user_guide/19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use): offline machines, virtual desktops, approved installs, optional extras.
+- [Portability](user_guide/19-appendix-security-admin.md#portability-modes-and-the-it-note): modes without install, the single-file `.pyz`, and [a note for IT](user_guide/19-appendix-security-admin.md#a-note-for-it). An older note in Spanish: [PORTABILITY.md](PORTABILITY.md).
+- [Threat model](user_guide/19-appendix-security-admin.md#threat-model): assets, threats, controls and how to verify each.
+- [Admin guide](user_guide/19-appendix-security-admin.md#admin-guide-claude-code-plugin-under-managed-settings): managed settings, version pinning, retention, audit trail. All of it is on [one appendix page](user_guide/19-appendix-security-admin.md).
 - [Security policy](SECURITY.md): how to report a vulnerability, supported versions.
 
 Contributing to the framework itself? See [MAINTAINERS.md](MAINTAINERS.md). Release history: [CHANGELOG.md](CHANGELOG.md).

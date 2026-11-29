@@ -1,0 +1,16 @@
+flowchart TD
+    A["Open the change<br/>/init (once), /ingest --change"] --> B["Scope round: the border<br/>/resolve-gaps"]
+    B --> C["Load what exists, with its role<br/>/sources --load, /harvest"]
+    C --> D["Answer the blocking questions<br/>/resolve-gaps"]
+    D --> E["Cross-reads: existing system, design, the request itself<br/>/cross"]
+    E --> F["Decide the new surfaces, then the lenses<br/>/cross --accept-new, /self-review --crosses"]
+    F --> G["Extract the request element by element<br/>/extract, --proposals, --confirm"]
+    G --> H["Consolidate the decisions<br/>/extract --consolidate, --confirm-replacement"]
+    H --> I{{"Is the verdict READY or READY_WITH_WARNINGS?"}}
+    I -- "NOT_READY" --> J["Answer or class each open question<br/>/gaps --impact"]
+    J --> I
+    I -- "yes" --> K["Final brief<br/>/export --final"]
+    K --> L["Specs and PRD of the change<br/>/specs --change"]
+    L --> M["Stories and test cases<br/>/backlog, /quality --change"]
+    M --> N["/next says done"]
+    S["A new version of the request arrives<br/>/sync --change, /cross --delta"] -.-> E

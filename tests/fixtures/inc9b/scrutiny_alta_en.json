@@ -1,0 +1,13 @@
+{
+  "gaps": [
+    {
+      "id": "GAP-SCRUTINY-METRIC-SOURCE",
+      "lens": "quality",
+      "severity": "medium",
+      "finding_type": "mention-without-counterpart",
+      "question": "Which report field gives the registration start and end time used by the metric?",
+      "evidence": "average registration time measured on the monthly Purchasing report",
+      "description": "The metric names a report but not the fields it is computed from."
+    }
+  ]
+}

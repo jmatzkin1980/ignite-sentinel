@@ -1,0 +1,15 @@
+{
+  "assumptions": [
+    {
+      "id": "ASM-USERS-SCOPE",
+      "lens": "business",
+      "statement": "Only Purchasing analysts enter registrations; suppliers do not register themselves.",
+      "owner": "Product Owner",
+      "risk": "high",
+      "uncertainty": "high",
+      "justification": "The analyst enters the supplier's tax and bank details",
+      "closes_gap": "GAP-USERS",
+      "risk_category": "value"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+flowchart TD
+    N["Door 1: a new requirement<br/>/init, /ingest"] --> S["Brief settings, once<br/>/brief"]
+    X["Door 2: a project already started<br/>/ingest the main document<br/>/sync the others"] --> S
+    S --> G["Gaps: questions for the client<br/>gaps.md and the interview script"]
+    G --> R["Answers<br/>/resolve-gaps"]
+    R --> M{{"Ready for specs?<br/>/maturity"}}
+    M -- "no, blocking gaps remain" --> G
+    M -- "yes" --> P["PRD and specs<br/>/specs"]
+    P --> B["Backlog with user stories<br/>/backlog"]
+    B --> Q["Test cases<br/>/quality"]
+    Q --> O["What you hand over<br/>brief, PRD, stories, test cases,<br/>HTML views, dashboard"]
+    C["A change on something already built<br/>/ingest --change"] --> CG["Questions of the change, cross-reads<br/>/cross, /extract"]
+    CG --> CF["Final brief of the change<br/>/export --final"]
+    CF --> CS["Specs, backlog and test cases<br/>of the change, with --change"]
+    CS --> O
+    W["New material mid-way<br/>/sync"] -.-> G
