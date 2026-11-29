@@ -268,7 +268,6 @@ class TestFieldConsistency(unittest.TestCase):
         problems = {name: found for name, point in checkpoints() if (found := validate_ignores_health(point))}
         self.assertEqual(problems, {})
 
-    @expected_defect("D-08")
     def test_change_id_only_when_change_exists(self) -> None:
         """D-08: a command never prints a CHG-nnn as a change when the workspace has no open change with that id."""
         built = project("en")

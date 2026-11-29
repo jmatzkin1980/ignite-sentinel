@@ -191,7 +191,7 @@ class ProjectSyncUnchanged(unittest.TestCase):
         Path("n2.md").write_text("# N2\n\nA claim accepts at most 10 photos.\n", encoding="utf-8")
         result = json.loads(run_ok(["sync", "TPSU", "--source", "n2.md"]))
         self.assertEqual(sorted(result), [
-            "affected", "answered_context_requests", "change_id", "closed_gaps_detected_again", "context_pack", "gaps",
+            "affected", "answered_context_requests", "closed_gaps_detected_again", "context_pack", "event_id", "gaps",
             "impact_report_id", "injection_signals", "interaction_digest", "knowledge_metabolism", "merged_gaps",
             "path", "prose_review", "secret_redactions", "skipped_existing_gaps", "source", "source_authority",
             "source_conflicts", "source_format", "source_id", "staleness", "suspicious_trace_links", "sync_closed_gaps"])

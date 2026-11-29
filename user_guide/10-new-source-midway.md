@@ -17,7 +17,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 | "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
 | "The sponsor sent a note that changes the scope. Update the backlog." | [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists) |
 
-**Your numbers will differ.** The source numbers (`F-nn`) and change numbers (`CHG-nnn`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (changes), and replace them in each command.
+**Your numbers will differ.** The source numbers (`F-nn`) and event numbers (`EVT-nnn`, one per `/sync`; change numbers `CHG-nnn` only appear with `--change`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (events), and replace them in each command.
 
 ## Something changed after a meeting or an email
 
@@ -29,7 +29,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 | Goes in | Comes out |
 |---|---|
-| One file and a short note on why it matters | A change record (`CHG-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
+| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
 | | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
 | | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
 
@@ -37,7 +37,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 ```json
 {
-  "change_id": "CHG-002",
+  "event_id": "EVT-002",
   "source_id": "F-03",
   "source_authority": {"source_id": "F-03", "authority": "minutes"},
   "affected": ["GAP-001", "DEC-001", "REQ-002", "PRD-001", "SPEC-U-001", "EPIC-001", "US-001", "AC-001", "TC-001", "..."],
@@ -60,10 +60,10 @@ sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) change
 ```json
 {
   "project_id": "ALTA_PROV",
-  "already_loaded": {"source_id": "F-03", "change_id": "CHG-002"},
+  "already_loaded": {"source_id": "F-03", "event_id": "EVT-002"},
   "source_id": "F-03",
   "source": "input/meeting-notes.md",
-  "message": "meeting-notes.md is already loaded as F-03 (CHG-002); nothing was written."
+  "message": "meeting-notes.md is already loaded as F-03 (EVT-002); nothing was written."
 }
 ```
 
@@ -306,7 +306,7 @@ The analysis and the question are as in [A late change to something already conf
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
 1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
-2. Semantic change CHG-003 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-003.
+2. Semantic change EVT-003 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-003.
 next step: Run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected, then /brief, then /specs, then /backlog. (skill: sentinel-discovery)
 ```
 
@@ -330,7 +330,7 @@ The reopened question closes with the new answer and the documents are rebuilt. 
 When a note uses words that signal a change of meaning ("now", "instead", "must not", "replaces", "out of scope", and similar), Sentinel also asks you to check the links between the documents the change may touch. Regenerating alone may not clear it. In the run, after the answer, the specs and the backlog were rebuilt and health was still dirty:
 
 ```text
-Semantic change may invalidate downstream trace links for CHG-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. The documents were regenerated, but nothing of the change reached them. Apply it as an answer (### GAP-...) and regenerate, or record the review with /trace ALTA_PROV --reviewed CHG-003.
+Semantic change may invalidate downstream trace links for EVT-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. The documents were regenerated, but nothing of the change reached them. Apply it as an answer (### GAP-...) and regenerate, or record the review with /trace ALTA_PROV --reviewed EVT-003.
 ```
 
 You read the change against those documents. If they have to change, apply it as an answer and regenerate. If nothing has to change, record why:
@@ -338,12 +338,12 @@ You read the change against those documents. If they have to change, apply it as
 **Tell the assistant:** "I checked with the Product Owner: the story names the approvals queue without naming who works it. Record that review."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-003 --reason "Checked with the Product Owner: the story names the approvals queue without naming who works it."
+/trace ALTA_PROV --reviewed EVT-003 --reason "Checked with the Product Owner: the story names the approvals queue without naming who works it."
 ```
 
 ```json
 {
-  "change_id": "CHG-003",
+  "event_id": "EVT-003",
   "reviewed_links": 14,
   "at": "2026-11-28T21:21:18+00:00",
   "reason": "Checked with the Product Owner: the story names the approvals queue without naming who works it.",
@@ -354,14 +354,14 @@ You read the change against those documents. If they have to change, apply it as
 **A note in prose does not clear it.** Only two things clear a change-of-meaning review: `/trace --reviewed` (with your reason) or an answer that is applied. A later note without those words changes nothing: in the run, a Purchasing note ("From now on the approval threshold is reviewed every quarter instead of once a year...") made health dirty with `CHG-005`, a follow-up note with no such words was synced, and the same finding stayed:
 
 ```text
-Semantic change may invalidate downstream trace links for CHG-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed CHG-005.
+Semantic change may invalidate downstream trace links for EVT-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-005.
 ```
 
 Use the id that `/health` names. Another id is refused, and so is a review when none is waiting:
 
 ```text
-sentinel error: CHG-003 is not the change waiting for review; /health names CHG-005.
-next step: Run /trace ALTA_PROV --reviewed CHG-005. (skill: sentinel-health)
+sentinel error: EVT-003 is not the change waiting for review; /health names EVT-005.
+next step: Run /trace ALTA_PROV --reviewed EVT-005. (skill: sentinel-health)
 ```
 
 `/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).

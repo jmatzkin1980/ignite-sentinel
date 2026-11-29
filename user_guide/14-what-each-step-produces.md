@@ -23,7 +23,7 @@ Paths start at `workspaces/ALTA_PROV/`. The file in bold is the one to open firs
 
 ### A change to something already built
 
-A change keeps its files in sub-folders named `CHG-nnn` inside the same numbered folders. Sentinel assigns the id: the tables below show `CHG-001`, which is what a workspace that only holds changes gives its first one. In a workspace that already ran the project flow (`/ingest`, `/brief`, `/resolve-gaps`...) the project's own source events took `CHG-001` (and more), so the first change is the next free number, for example `CHG-002`. Read the id from the `/ingest --change` result or from `/next`, and use it wherever the commands below say `CHG-001`. The steps run in the order `/next ALTA_PROV --change CHG-nnn` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
+A change keeps its files in sub-folders named `CHG-nnn` inside the same numbered folders. Sentinel assigns the id: the tables below show `CHG-001`, which is what a workspace that only holds changes gives its first one. In a workspace that already ran the project flow, answering the first questions (`/resolve-gaps` without `--change`) took `CHG-001`, so the first change is the next free number, for example `CHG-002`. What `/sync`, `/story-status` and `/implementation-feedback` record for the project is numbered `EVT-nnn` and never takes a change number. Read the id from the `/ingest --change` result or from `/next`, and use it wherever the commands below say `CHG-001`. The steps run in the order `/next ALTA_PROV --change CHG-nnn` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
 
 | Tell the assistant | Command | What goes in | What comes out |
 |---|---|---|---|

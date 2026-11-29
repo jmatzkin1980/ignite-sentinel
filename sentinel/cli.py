@@ -856,7 +856,7 @@ def _run_project_command(args) -> int:
             from .traceability import write_mermaid_graph, write_traceability_matrix
 
             if args.reason:
-                raise ValueError("/trace --reason goes with --reviewed CHG-NNN")
+                raise ValueError("/trace --reason goes with --reviewed EVT-NNN")
             matrix = write_traceability_matrix(args.project_id)
             mermaid = write_mermaid_graph(args.project_id)
             result = {"graph": load_graph(args.project_id), "matrix": str(matrix), "mermaid": str(mermaid)}

@@ -936,7 +936,7 @@ Second section paragraph.
         self.assertTrue(diffs)
         diff_text = diffs[0].read_text(encoding="utf-8")
         self.assertIn("Regeneration Diff", diff_text)
-        self.assertIn("Triggering change: `CHG-001`", diff_text)
+        self.assertIn("Triggering change: `EVT-001`", diff_text)
         self.assertIn("Lines added:", diff_text)
         graph = (self.temp / "workspaces" / "REGEN" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
         self.assertIn('"type": "regeneration_diff"', graph)

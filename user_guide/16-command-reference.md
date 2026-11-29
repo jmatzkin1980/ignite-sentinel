@@ -531,9 +531,9 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 
 **Source kind.** The new row gets its authority (the source kind precedence uses) from its folder, as for any source. A file outside the known input folders takes the kind its sub-folder implies when the path named it: `minutes` for a meeting, `interaction` for mail or Slack, `client_document` for a client response. Otherwise it stays `unclassified`, and `source_authority.next_step` gives the command to set it (`/sources PROJECT_ID --id F-NN --authority KIND`).
 
-**You get.** With `--source`: the change id, the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
+**You get.** With `--source`: `event_id` (an `EVT-nnn`: the id of this `/sync`; no change is opened, so it is not a `CHG-nnn`), the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
 
-A file whose content is already loaded answers `already_loaded` with its `F-NN` and `CHG-NNN` and writes nothing: no new change, copy or review. A note whose prose changed nothing says so on stderr (the same hint `/next` shows until the next `/sync`).
+A file whose content is already loaded answers `already_loaded` with its `F-NN` and its `event_id` (`EVT-NNN`) and writes nothing: no new event, copy or review. A note whose prose changed nothing says so on stderr (the same hint `/next` shows until the next `/sync`).
 
 **Next step.** Review the impact report. If a proposed gap response was written, confirm it and run `/resolve-gaps`. For each `GAP-CHG`, decide with `/gaps --id GAP-CHG-x --disposition accepted`, or `--disposition rejected --reason TEXT`. Then `/maturity`.
 
@@ -1958,7 +1958,7 @@ Legal transitions:
 
 By default the Definition of Ready and Definition of Done only warn. With `backlog_gate.strict: true` in the config, an incomplete DoR blocks `Ready` and an incomplete DoD blocks `Done`.
 
-Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The change record (`CHG-NNN`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
+Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The event record (`EVT-NNN`, in the result as `event_id`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
 
 **Reads.** The story file, `state.json`, the gate config.
 
@@ -2055,7 +2055,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Refuses when.** Privacy scan in `block` mode → exit 4. No epic in `04_backlog/` (`/backlog` has not written one yet) → exit 4. A refused payload, or no finding accepted → exit 3; the message lists why each finding was refused and only `feedback_report.md` is written: gaps, stories, state and the graph are untouched.
 
-**You get.** The recorded findings and the stories affected.
+**You get.** `event_id` (an `EVT-nnn`, the id of this run; it is not a change), the ids accepted, the refused ones with the reason, the staleness it caused and the paths of the copy and the report.
 
 **Change stories.** A story of a change needs no flag: its `source_units` are checked against the units of that change (and of its releases), a finding that names another unit, a project unit included, is refused with `source unit does not exist for CHG-nnn` (so it never marks a project story `Stale`), and the report adds a `Change` column only when an accepted finding is on a change story.
 
@@ -2111,7 +2111,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Ask it like this.** Tell the assistant: "Refresh the traceability matrix."
 
-**What it does.** Rewrites the traceability matrix and graph views from the graph. With `--reviewed CHG-NNN` it records instead that you reviewed a semantic change: a `/sync` whose note reads like a change of meaning ("now", "instead", "must not", "replaces", "out of scope"...) flags the trace links of that change, and `/health` reports "Semantic change may invalidate downstream trace links for CHG-NNN" until you review it or regenerate what it feeds.
+**What it does.** Rewrites the traceability matrix and graph views from the graph. With `--reviewed EVT-NNN` (the id `/health` names; it comes from a project `/sync`) it records instead that you reviewed a semantic change: a `/sync` whose note reads like a change of meaning ("now", "instead", "must not", "replaces", "out of scope"...) flags the trace links of that change, and `/health` reports "Semantic change may invalidate downstream trace links for CHG-NNN" until you review it or regenerate what it feeds.
 
 **Type.** Mutating. Takes `--release`.
 

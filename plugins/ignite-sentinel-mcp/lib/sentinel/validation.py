@@ -35,6 +35,9 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         node_id = node.get("id", "")
         node_type = node.get("type", "")
         expected_prefix = prefix_for_node_type(node_type)
+        # D-08: a project /sync event is a `change` node numbered EVT-nnn, so that it never takes a change number
+        if expected_prefix == "CHG" and node_type == "change" and node_id.startswith("EVT-"):
+            expected_prefix = "EVT"
         if expected_prefix and not node_id.startswith(f"{expected_prefix}-"):
             findings.append(f"{node_id} prefix does not match type {node_type}.")
         if node_id in node_ids:
