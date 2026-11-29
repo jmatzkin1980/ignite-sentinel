@@ -220,8 +220,8 @@ EXPECT = {
                     "1,000,000 against the request's 5,000,000"),
         "losing": (LOSING, "consolidate", "### Apply the decisions to the brief text",
                    "1,000,000 against the request's 5,000,000"),
-        "limit_text": ("it can say `VALID` while a story tests the losing value", "consolidate",
-                       "### Apply the decisions to the brief text", "it can say `VALID` while a story tests the losing value"),
+        "limit_text": ("`/validate --change` then says `INVALID`", "consolidate",
+                       "### Apply the decisions to the brief text", "`/validate --change` then says `INVALID`"),
         "statement_rule": ("The statement carries the value that was decided", "workflows",
                            "## 6. Extract the request element by element", "**The statement carries the value that was decided.**"),
     },
@@ -769,7 +769,6 @@ class TestConsolidationValue(ScenarioCase):
         self.assertIn(f"above {DECIDED}", self.old.facts["final_text"])
         self.assertNotIn(LOSING, self.old.facts["final_text"])
 
-    @expected_defect("D-01")
     def test_validate_is_invalid_and_names_where_the_overruled_value_remains(self) -> None:
         """Owner decision: `/validate --change` fails while a unit, story or test case carries the overruled value."""
         validate = self.old["validate"]
@@ -779,10 +778,11 @@ class TestConsolidationValue(ScenarioCase):
         self.assertIn(LOSING, findings)
         self.assertTrue("US-003" in findings or "TC-003" in findings, findings)
 
-    def test_the_pages_document_the_limit_until_the_defect_is_fixed(self) -> None:
-        self.check("value", "limit_text", "it can say `VALID` while a story tests the losing value")
+    def test_the_pages_document_what_validate_does_and_its_limit(self) -> None:
+        self.check("value", "limit_text", "`/validate --change` then says `INVALID`")
         self.check("value", "statement_rule", "The statement carries the value that was decided")
         self.assertIn("The value has to be right everywhere, not only in the brief.", page_text("scenarios_change"))
+        self.assertIn("A paraphrase with no number", section("consolidate", "### Apply the decisions to the brief text"))
 
 
 # ---------------------------------------------------------------------------------------------------------------------
