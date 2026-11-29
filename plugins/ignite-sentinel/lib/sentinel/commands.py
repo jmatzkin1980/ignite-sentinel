@@ -439,7 +439,7 @@ REGISTRY: tuple[Command, ...] = (
     Command("assume", MUTATING, _assume, skill="sentinel-assume", skill_variants=(("--change", "sentinel-assume §Change assumptions"),)),
     Command("compose", MUTATING, _project_source_change, skill="sentinel-compose", skill_variants=(("--change", "sentinel-compose §Change"),)),
     Command("refine-backlog", MUTATING, _project_source_change, skill="sentinel-backlog-refine", skill_variants=(("--change", "sentinel-backlog-refine §Change"),)),
-    Command("implementation-feedback", MUTATING, _project_source, skill="sentinel-implementation-feedback"),
+    Command("implementation-feedback", MUTATING, _project_source, release=True, skill="sentinel-implementation-feedback"),  # IMP-441 (D-29)
     Command("story-status", MUTATING, _story_status, release=True, skill="sentinel-backlog"),
     Command("context-request", MUTATING, _context_request, mcp_params={"id": ("request_id",)}, skill="sentinel-domain-request"),
     Command("next", READ_ONLY, _next, release=True, skill="sentinel-command-router"),  # IMP-294: the next step of /status, alone

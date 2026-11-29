@@ -46,7 +46,11 @@ RELEASE_STATE_KEYS = {
     "phase", "health", "readiness_stage", "metrics", "prd_section_readiness", "specs_gate", "specs_gate_warnings",
     "story_lifecycle", "story_replacements", "story_gates", "acceptance_criteria_freezes", "stale_spec_units", "derived_source_fingerprints",
     "artifact_hashes", "command_log", "last_command", "last_command_at",
+    "implementation_feedback",  # IMP-441 (D-29): the feedback of a release is the release's, not the project's
 }
+# IMP-441 (D-29): the feedback outputs of the mirror go to `<folder>/<rN>/`; the project's own are not copied into the mirror
+FEEDBACK_DIR = ("07_changes", "05_implementation_feedback")
+FEEDBACK_GAPS = ("01_discovery", "implementation_feedback_gaps.md")
 PATH_OPTIONS = ("--evidence", "--override", "--source", "--theme")
 RELEASE_COMMANDS = _REGISTRY_RELEASE_COMMANDS  # IMP-303: from the single command registry
 _ACTIVE: dict[str, str] = {}
@@ -144,11 +148,21 @@ def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relati
     return {**mirror_graph, "nodes": inputs + derived, "edges": edges}
 
 
-def _copy_tree(src: Path, dst: Path) -> None:
+def _not_copied(relative: Path) -> bool:
+    """IMP-441: the project's feedback outputs (and the `<rN>/` folders of release outputs) stay out of the mirror."""
+    parts = relative.parts
+    if parts[:2] == FEEDBACK_DIR or parts[:2] == FEEDBACK_GAPS:
+        return True
+    return len(parts) > 1 and parts[0] == FEEDBACK_GAPS[0] and bool(RELEASE_ID_RE.match(parts[1]))
+
+
+def _copy_tree(src: Path, dst: Path, base: Path | None = None) -> None:
     from .core.io import copy_file_if_changed
 
     if src.is_dir():
         for path in sorted(p for p in src.rglob("*") if p.is_file()):
+            if base is not None and _not_copied(path.relative_to(base)):
+                continue
             copy_file_if_changed(path, dst / path.relative_to(src))
     elif src.is_file():
         copy_file_if_changed(src, dst)
@@ -161,8 +175,11 @@ def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
     main = root / "workspaces" / project_id
     if not RELEASE_ID_RE.match(rid):
         raise ReleaseSplitError(f"{rid!r} is not a release id (r<N> or r<N>.<M>)")
-    if rid not in _series_releases(main):
-        raise ReleaseSplitError(f"{rid} is not a release of the confirmed series")
+    releases = _series_releases(main)
+    if rid not in releases:
+        # IMP-441: the refusal names a release of the series to run instead
+        step = f"Run /next {project_id} --release {releases[0]}." if releases else f"Run /next {project_id}."
+        raise ReleaseSplitError(f"{rid} is not a release of the confirmed series", next_step=step)
     brief = main / "02_requirements" / rid / "project-brief.md"
     if not brief.is_file():
         raise ReleaseSplitError(f"{brief.as_posix()} is missing; the series compiles at /split --confirm", gate=True)
@@ -178,7 +195,7 @@ def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
     for child in sorted(main.iterdir()):
         if child.name in NOT_COPIED or child.name == "02_requirements":
             continue
-        _copy_tree(child, mirror / child.name)
+        _copy_tree(child, mirror / child.name, main)
     requirements = main / "02_requirements"
     # IMP-435 (C-15): the files the mirror rewrites are built from the project's copy, never copied first and then
     # rewritten, so a mirror already up to date is not written at all.
@@ -218,6 +235,9 @@ def remap(text: str, project_id: str, rid: str, root: Path) -> str:
         text = text.replace(src, dst)
     folders = "|".join(MIRRORED)
     text = re.sub(rf"(?<![\w.-])({folders})([/\\]{{1,2}})(?!{re.escape(rid)}[/\\])", rf"\1\2{rid}\2", text)
+    text = re.sub(rf"(?<![\w.-])07_changes([/\\]{{1,2}})05_implementation_feedback(?![\w.-])([/\\]{{1,2}})(?!{re.escape(rid)}[/\\])",
+                  rf"07_changes\g<1>05_implementation_feedback\g<2>{rid}\g<2>", text)
+    text = re.sub(rf"(?<![\w.-])01_discovery([/\\]{{1,2}})(?=implementation_feedback_gaps\.md)", rf"01_discovery\g<1>{rid}\g<1>", text)
     text = re.sub(r"(?<![\w.-])02_requirements([/\\]{1,2})project-brief\.md", rf"02_requirements\g<1>{rid}\g<1>project-brief.md", text)
     return text
 
@@ -252,6 +272,19 @@ def mirror_outputs(project_id: str, rid: str, root: Path) -> list[str]:
         for old in sorted(p for p in dst.rglob("*") if p.is_file()) if dst.is_dir() else []:
             if old not in produced:
                 remove(old)  # a generated mirror file the release no longer produces
+    # IMP-441 (D-29): the feedback of the release, kept under the release's own folder
+    for parts in (FEEDBACK_DIR, FEEDBACK_GAPS):
+        src = mirror.joinpath(*parts)
+        dst = main.joinpath(parts[0], rid) if parts is FEEDBACK_GAPS else main.joinpath(*parts, rid)
+        if parts is FEEDBACK_GAPS:
+            dst = dst / parts[1]
+        files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file()) if src.is_dir() else []
+        for path in files:
+            target = dst if src.is_file() else dst / path.relative_to(src)
+            changed = (write_text_if_changed(target, remap(path.read_text(encoding="utf-8", errors="replace"), project_id, rid, root))
+                       if path.suffix.lower() in TEXT_SUFFIXES else copy_file_if_changed(path, target))
+            if changed:
+                written.append(target.as_posix())
     return written
 
 

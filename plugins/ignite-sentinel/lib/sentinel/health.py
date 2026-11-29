@@ -14,7 +14,7 @@ from .protocols import HAND_EDITS_DIR, evaluate_needs_context, hand_edited_artif
 from .core.graph import children_of, load_graph, parents_of
 from .workspace import load_config, memory_path, read_json, state_path, update_state, workspace_path, write_json
 from .core.io import write_text
-from .core.markdown import parse_table_rows
+from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
@@ -171,6 +171,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     warnings.extend(out_of_cli_edit_warnings(project_id, base))
     warnings.extend(derived_drift_warnings(project_id))
     findings.extend(backlog_lifecycle_findings(project_id))
+    warnings.extend(story_lifecycle_warnings(project_id))  # IMP-441 (D-42, D-46)
     staleness = knowledge_staleness_findings(project_id)
     findings.extend(staleness)
     # IMP-360: findings /backlog itself clears by regenerating its own artifacts.
@@ -298,17 +299,76 @@ def domain_context_freshness_findings(project_id: str, base) -> list[str]:
     ]
 
 
-def backlog_lifecycle_findings(project_id: str) -> list[str]:
+def _story_change(project_id: str, story_id: str) -> str:
+    """The change a story belongs to (`change:` of its front matter), '' for a project story or a story without a file."""
+    path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
+    if not path.is_file():
+        return ""
+    return str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip()
+
+
+def _stale_stories(project_id: str) -> dict[str, str]:
+    """Stale stories nobody replaced, each with its change id ('' = project story), sorted by story id."""
     state = read_json(workspace_path(project_id) / "state.json", {})
     lifecycle = state.get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
-        return []
+        return {}
     # IMP-439 (D-15): a story a later answer replaced is Stale for good and says what replaced it: nothing to review
-    stale = sorted(story_id for story_id, item in lifecycle.items()
-                   if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by"))
+    return {story_id: _story_change(project_id, story_id) for story_id, item in sorted(lifecycle.items())
+            if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by")}
+
+
+def backlog_lifecycle_findings(project_id: str) -> list[str]:
+    # IMP-441 (D-46): the project gate counts the project's own stories; a change's Stale story waits for its change
+    stale = [story_id for story_id, change in _stale_stories(project_id).items() if not change]
     if not stale:
         return []
     return ["Backlog contains Stale stories after source changes: " + ", ".join(stale) + "."]
+
+
+STORY_WARNING_TEXT = {
+    "en": {
+        "replaced": "{story} was replaced by {new} while it is in progress: finish it, or move it to Stale or Draft "
+                    "(/story-status {pid} --story {story} --set Stale|Draft).",
+        "change_stale": "{change} has Stale stories: {stories}. They do not block the project; regenerate the change "
+                        "(/next {pid} --change {change}).",
+    },
+    "es": {
+        "replaced": "{story} fue reemplazada por {new} y está en curso: terminala, o pasala a Stale o Draft "
+                    "(/story-status {pid} --story {story} --set Stale|Draft).",
+        "change_stale": "{change} tiene historias Stale: {stories}. No frenan al proyecto; regenerá el cambio "
+                        "(/next {pid} --change {change}).",
+    },
+}
+_REPLACEMENT_REVIEW_DONE = ("Done", "Stale", "Draft")
+
+
+def replaced_in_progress_stories(project_id: str) -> dict[str, str]:
+    """IMP-441 (D-42): stories under way whose unit a later answer replaced (`replacement_review`), with the story that replaced them.
+
+    It lasts until the BA settles it: Done, Stale or Draft (a status change also rewrites the lifecycle entry).
+    """
+    lifecycle = read_json(workspace_path(project_id) / "state.json", {}).get("story_lifecycle", {})
+    if not isinstance(lifecycle, dict):
+        return {}
+    return {story_id: str(item["replacement_review"]) for story_id, item in sorted(lifecycle.items())
+            if isinstance(item, dict) and item.get("replacement_review") and item.get("status") not in _REPLACEMENT_REVIEW_DONE}
+
+
+def story_lifecycle_warnings(project_id: str) -> list[str]:
+    """IMP-441 (D-42, D-46): warnings (never findings: they do not stop a command) about replaced stories in progress and a change's Stale stories."""
+    from .core.text import project_language
+
+    text = STORY_WARNING_TEXT[project_language(project_id)]
+    warnings = [text["replaced"].format(story=story, new=new, pid=project_id)
+                for story, new in replaced_in_progress_stories(project_id).items()]
+    by_change: dict[str, list[str]] = {}
+    for story, change in _stale_stories(project_id).items():
+        if change:
+            by_change.setdefault(change, []).append(story)
+    warnings.extend(text["change_stale"].format(change=change, stories=", ".join(stories), pid=project_id)
+                    for change, stories in sorted(by_change.items()))
+    return warnings
 
 
 # IMP-360: the downstream artifacts only /backlog rewrites, and the command that
@@ -396,10 +456,26 @@ def pending_suspicious_links(project_id: str) -> dict | None:
     applied from that change followed by the regeneration, does. With everything regenerated and neither,
     it stays pending with an empty `pending` list.
     """
-    state = read_json(workspace_path(project_id) / "state.json", {})
-    payload = state.get("suspicious_trace_links", {})
-    if not isinstance(payload, dict):
-        return None
+    for payload in semantic_markers(read_json(workspace_path(project_id) / "state.json", {})):
+        found = _pending_of_marker(project_id, payload)
+        if found is not None:
+            return found
+    return None
+
+
+SEMANTIC_QUEUE_KEY = "suspicious_trace_links_queue"
+
+
+def semantic_markers(state: dict) -> list[dict]:
+    """D-37: the semantic-change markers of state.json, oldest first: the single `suspicious_trace_links` key
+    (the whole marker of 0.43.0 workspaces) and then the later /sync markers queued behind it, so the id that
+    /health and /view name does not depend on which /sync ran last."""
+    head = state.get("suspicious_trace_links", {})
+    queued = state.get(SEMANTIC_QUEUE_KEY, [])
+    return [item for item in [head, *(queued if isinstance(queued, list) else [])] if isinstance(item, dict) and item]
+
+
+def _pending_of_marker(project_id: str, payload: dict) -> dict | None:
     links = [item for item in payload.get("links", []) if isinstance(item, dict)]
     if not links or payload.get("reviewed"):
         return None
@@ -440,9 +516,13 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
 
     change_id = change_id.strip().upper()
     state = read_json(workspace_path(project_id) / "state.json", {})
-    payload = state.get("suspicious_trace_links", {})
-    links = payload.get("links", []) if isinstance(payload, dict) else []
-    current = str(payload.get("change_id", "")) if isinstance(payload, dict) else ""
+    markers = semantic_markers(state)
+    # D-37: the one /health names (the oldest still pending); with none pending, the oldest not yet reviewed
+    named = next((m for m in markers if _pending_of_marker(project_id, m) is not None), None)
+    named = named or next((m for m in markers if m.get("links") and not m.get("reviewed")), None)
+    payload = named or {}
+    links = payload.get("links", [])
+    current = str(payload.get("change_id", ""))
     if not links or payload.get("reviewed"):
         raise InputError(f"No semantic change is waiting for review (asked for {change_id}).",
                          next_step=f"Run /health {project_id} to see what keeps health DIRTY.")
@@ -458,7 +538,11 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
             edge["reviewed_at"] = reviewed["at"]
             edges += 1
     save_graph(project_id, graph)
-    update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
+    if state.get("suspicious_trace_links") == payload:
+        update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
+    else:
+        queue = [{**item, "reviewed": reviewed} if item == payload else item for item in state.get(SEMANTIC_QUEUE_KEY, [])]
+        update_state(project_id, **{SEMANTIC_QUEUE_KEY: queue})
     return {"event_id": current, "reviewed_links": edges, **reviewed}
 
 
@@ -532,6 +616,46 @@ _NOT_INDEXED_RE = re.compile(r"^(\S+) is not indexed in memory\.$")
 _STALE_STORIES_PREFIX = "Backlog contains Stale stories after source changes: "
 
 
+FIX_TEXT = {
+    "en": {
+        "reindex": "Run /reindex {pid}.",
+        "late_one": "Decide the late change: run {steps}.",
+        "late_many": "Decide the late changes: run {steps}.",
+        "feedback": "Record the decision on each finding with /implementation-feedback {pid} --source FILE (same id, status resolved).",
+        "stale": "Review each story against the change, then move it back: run {steps}.",
+        "other": "Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
+        "knowledge": "Knowledge changed after {stale} {verb} generated.",
+        "was": "was", "were": "were",
+        "semantic": "Semantic change {change} may invalidate downstream trace links",
+        "targets": " (targets: {targets}).",
+        "review_first": "Review the targets, then ",
+        "or_record": " If nothing downstream has to change, record the review instead with /trace {pid} --reviewed {change}.",
+        "record_only": "Review the targets, then record the review with /trace {pid} --reviewed {change}",
+        "or_apply": "; or apply the change as an answer (### GAP-...) and regenerate.",
+        "run": "Run {steps}.",
+        "then": ", then ",
+    },
+    "es": {
+        "reindex": "Corré /reindex {pid}.",
+        "late_one": "Decidí el cambio tardío: corré {steps}.",
+        "late_many": "Decidí los cambios tardíos: corré {steps}.",
+        "feedback": "Registrá la decisión sobre cada hallazgo con /implementation-feedback {pid} --source FILE (mismo id, estado resolved).",
+        "stale": "Revisá cada historia contra el cambio y devolvela a Draft: corré {steps}.",
+        "other": "Arreglalo con el comando dueño de ese artefacto (nunca a mano); /health {pid} lo lista.",
+        "knowledge": "El conocimiento cambió después de generar {stale}.",
+        "was": "", "were": "",
+        "semantic": "El cambio semántico {change} puede invalidar vínculos de trazabilidad aguas abajo",
+        "targets": " (destinos: {targets}).",
+        "review_first": "Revisá los destinos y después ",
+        "or_record": " Si nada aguas abajo tiene que cambiar, registrá la revisión con /trace {pid} --reviewed {change}.",
+        "record_only": "Revisá los destinos y registrá la revisión con /trace {pid} --reviewed {change}",
+        "or_apply": "; o aplicá el cambio como respuesta (### GAP-...) y regenerá.",
+        "run": "Corré {steps}.",
+        "then": ", luego ",
+    },
+}
+
+
 def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
     """IMP-369: each /health finding with the command that clears it, in the order to run them.
 
@@ -541,9 +665,13 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
     the BA reads) and `steps` (the commands, in order). The regeneration chain
     comes last and always ends with /backlog: it is what the DIRTY gate waits for.
     """
+    from .core.text import project_language
+
     collected = collected or collect_health(project_id)
     findings = list(collected["findings"])
     pid = project_id
+    text = FIX_TEXT[project_language(project_id)]  # IMP-441 (D-37): the sentences speak the workspace language
+    joiner = text["then"]
     entries: dict[str, dict] = {}
 
     def add(key: str, rank: int, finding: str, fix: str, steps: list[str]) -> None:
@@ -556,28 +684,23 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
         if finding in chain_findings:
             continue
         if _NOT_INDEXED_RE.match(finding):
-            add("reindex", 0, finding, f"Run /reindex {pid}.", [f"/reindex {pid}"])
+            add("reindex", 0, finding, text["reindex"].format(pid=pid), [f"/reindex {pid}"])
         elif finding == "Blocking gaps remain open.":
             changes = _open_change_gaps(project_id)
             if changes:
                 steps = [f"/gaps {pid} --id {gap} --disposition accepted|rejected" for gap in changes]
-                add("gaps", 1, finding, f"Decide the late change{'s' if len(changes) > 1 else ''}: run "
-                    + ", then ".join(steps) + ".", steps)
+                add("gaps", 1, finding, text["late_many" if len(changes) > 1 else "late_one"].format(steps=joiner.join(steps)), steps)
             else:
                 fix, steps = blocking_gap_fix(project_id)
                 add("gaps", 1, finding, fix, steps)
         elif finding.startswith("Open implementation feedback blocks DoD"):
-            add("feedback", 2, finding, f"Record the decision on each finding with /implementation-feedback {pid} "
-                "--source FILE (same id, status resolved).", [f"/implementation-feedback {pid} --source FILE"])
+            add("feedback", 2, finding, text["feedback"].format(pid=pid), [f"/implementation-feedback {pid} --source FILE"])
         elif finding.startswith(_STALE_STORIES_PREFIX):
             stories = [s.strip() for s in finding[len(_STALE_STORIES_PREFIX):].rstrip(".").split(",") if s.strip()]
             steps = [f"/story-status {pid} --story {story} --set Draft" for story in stories]
-            add("stale", 3, finding, "Review each story against the change, then move it back: run "
-                + ", then ".join(steps) + ".", steps)
+            add("stale", 3, finding, text["stale"].format(steps=joiner.join(steps)), steps)
         else:
-            add(f"other-{len(entries)}", 4, finding,
-                f"Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
-                [f"/health {pid}"])
+            add(f"other-{len(entries)}", 4, finding, text["other"].format(pid=pid), [f"/health {pid}"])
     knowledge = [f for f in findings if f in set(collected.get("knowledge_staleness", []))]
     suspicious = [f for f in findings if f in set(collected.get("suspicious_trace_links", []))]
     if knowledge:
@@ -590,24 +713,23 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
     if knowledge or suspicious:
         pending = list(dict.fromkeys(pending))
         steps = regeneration_steps(pending, project_id)
-        fix = "Run " + ", then ".join(steps) + "."
+        fix = text["run"].format(steps=joiner.join(steps))
         labels = []
         if knowledge:
             stale = ", ".join(rel.rsplit("/", 1)[-1] for rel in pending_stale_artifacts(project_id))
-            verb = "was" if len(pending_stale_artifacts(project_id)) == 1 else "were"
-            labels.append(f"Knowledge changed after {stale} {verb} generated.")
+            verb = text["was"] if len(pending_stale_artifacts(project_id)) == 1 else text["were"]
+            labels.append(text["knowledge"].format(stale=stale, verb=verb).replace("  ", " "))
         if review:
             targets = ", ".join(str(item.get("to")) for item in review["links"][:8] if item.get("to"))
-            labels.append(f"Semantic change {review['change_id']} may invalidate downstream trace links"
-                          + (f" (targets: {targets})." if targets else "."))
-            fix = ("Review the targets, then " + fix[0].lower() + fix[1:]
-                   + f" If nothing downstream has to change, record the review instead with "
-                   f"/trace {pid} --reviewed {review['change_id']}.")
+            labels.append(text["semantic"].format(change=review["change_id"])
+                          + (text["targets"].format(targets=targets) if targets else "."))
+            fix = (text["review_first"] + fix[0].lower() + fix[1:]
+                   + text["or_record"].format(pid=pid, change=review["change_id"]))
             if (review.get("legacy") or not review["pending"]) and not knowledge:
                 # recorded before IMP-369 (regeneration cannot be dated against it), or regenerated without applying anything
                 steps = [f"/trace {pid} --reviewed {review['change_id']}"]
-                fix = (f"Review the targets, then record the review with /trace {pid} --reviewed {review['change_id']}"
-                       + ("." if review.get("legacy") else "; or apply the change as an answer (### GAP-...) and regenerate."))
+                fix = (text["record_only"].format(pid=pid, change=review["change_id"])
+                       + ("." if review.get("legacy") else text["or_apply"]))
         entries["chain"] = {"kind": "review" if review and not knowledge else "chain", "rank": 5,
                             "findings": knowledge + suspicious, "label": " ".join(labels), "fix": fix,
                             "steps": steps, "pending": pending, "review": review}

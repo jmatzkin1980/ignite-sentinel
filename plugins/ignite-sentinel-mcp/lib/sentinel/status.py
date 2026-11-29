@@ -55,6 +55,14 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     }
     if "changes" in verdict:  # IMP-396: only a workspace with changes grows the key
         summary["changes"] = verdict["changes"]
+    from .core.text import project_language
+    from .health import STORY_WARNING_TEXT, replaced_in_progress_stories
+
+    replaced = replaced_in_progress_stories(project_id)  # IMP-441 (D-42): a line per replaced story still in progress, nothing otherwise
+    if replaced:
+        text = STORY_WARNING_TEXT[project_language(project_id)]["replaced"]
+        summary["warnings"] = [{"trigger": "story_replaced_in_progress", "message": text.format(story=story, new=new, pid=project_id)}
+                               for story, new in replaced.items()]
     if not full:
         return summary
     metrics = maturity_metrics(project_id)

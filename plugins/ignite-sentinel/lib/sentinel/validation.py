@@ -36,7 +36,8 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         node_type = node.get("type", "")
         expected_prefix = prefix_for_node_type(node_type)
         # D-08: a project /sync event is a `change` node numbered EVT-nnn, so that it never takes a change number
-        if expected_prefix == "CHG" and node_type == "change" and node_id.startswith("EVT-"):
+        # D-40: the same for the record of a project /resolve-gaps and of a project /refine-backlog
+        if expected_prefix == "CHG" and node_type in {"change", "backlog_refinement"} and node_id.startswith("EVT-"):
             expected_prefix = "EVT"
         # review I-3: `/story-status` of 0.42.0 numbered its node CHG-nnn; that stays valid, new ones are EVT-nnn
         if expected_prefix == "EVT" and node_type == "story_status_change" and node_id.startswith("CHG-"):

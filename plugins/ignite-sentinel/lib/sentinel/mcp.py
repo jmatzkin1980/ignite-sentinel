@@ -697,8 +697,8 @@ def build_server():
         return run_cli(["backlog-status", project_id, *override_arguments(override)])
 
     @tool(name="sentinel_implementation_feedback", description=TOOL_DESCRIPTIONS["implementation_feedback"])
-    def sentinel_implementation_feedback(project_id: str, source: str) -> dict:
-        return run_cli(["implementation-feedback", project_id, "--source", source])
+    def sentinel_implementation_feedback(project_id: str, source: str, release: str = "") -> dict:
+        return run_cli(["implementation-feedback", project_id, "--source", source, *release_arguments(release)])
 
     @tool(name="sentinel_self_review", description=TOOL_DESCRIPTIONS["self_review"])
     def sentinel_self_review(project_id: str, source: str = "", sufficiency: bool = False, crosses: bool = False,

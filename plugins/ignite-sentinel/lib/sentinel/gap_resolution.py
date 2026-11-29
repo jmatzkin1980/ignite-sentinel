@@ -58,11 +58,33 @@ def is_ears_eligible_gap(gap_id: str) -> bool:
 
 
 def saved_response_files(base: Path) -> list[str]:
-    """IMP-320: the answer files /resolve-gaps kept, so a replaced requirement can re-apply them."""
+    """IMP-320: the answer files /resolve-gaps kept, so a replaced requirement can re-apply them.
+
+    D-31: only the project's answers. Sentinel's own reports (`*_gap_resolution_report.md`) and the responses a
+    change keeps (`state.changes[*].responses`) share the folder but are not answers to re-apply to the project."""
     folder = base / "07_changes" / "00_client_responses"
     if not folder.is_dir():
         return []
-    return sorted(path.as_posix() for path in folder.iterdir() if path.is_file())
+    changes = read_json(base / "state.json", {}).get("changes", {})
+    of_changes = {str(item) for entry in changes.values() if isinstance(entry, dict) for item in entry.get("responses", [])}
+    return sorted(path.as_posix() for path in folder.iterdir()
+                  if path.is_file() and not path.name.endswith("_gap_resolution_report.md")
+                  and path.relative_to(base).as_posix() not in of_changes)
+
+
+UNKNOWN_GAP_ID = {
+    "es": "{gap_id}: no está en gaps.md, así que su respuesta no se aplicó; revisa el id.",
+    "en": "{gap_id}: not in gaps.md, so its answer was not applied; check the id.",
+}
+FEEDBACK_GAP_ID = {  # D-23: a GAP-FEEDBACK-nnn is opened by /implementation-feedback and answered there
+    "es": "{gap_id}: es una pregunta de feedback de implementación: se responde con /implementation-feedback {project_id} --source FILE.",
+    "en": "{gap_id}: this is an implementation-feedback question: answer it with /implementation-feedback {project_id} --source FILE.",
+}
+
+
+def unknown_gap_id_finding(project_id: str, gap_id: str, language: str) -> str:
+    table = FEEDBACK_GAP_ID if gap_id.startswith("GAP-FEEDBACK-") else UNKNOWN_GAP_ID
+    return table["es" if language == "es" else "en"].format(gap_id=gap_id, project_id=project_id)
 
 
 def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
@@ -131,7 +153,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     unknown_gap_ids = sorted(gap_id for gap_id in responses if gap_id not in known_ids)
     req_id = change_id or (existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001")
 
-    record_id = add_node(project_id, "CHG", "change", target, source.stem, status="pending", domain="product")
+    # D-40: the record of a project /resolve-gaps is an event (EVT-nnn), never a change number; `--change` keeps CHG-nnn
+    record_id = add_node(project_id, "CHG" if change_id else "EVT", "change", target, source.stem, status="pending", domain="product")
     # IMP-250b / IMP-251: an example, an own artifact (echo) or a source that declares
     # itself not validated never closes a rule; its confirmed answers stay ANSWERED.
     # IMP-382: the border's surface names ("Guardar borrador") are not a claim that the source is a draft.
@@ -155,9 +178,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     if trigger:
         resolution_results["findings"].insert(0, str(trigger.pop("finding")))
     # IMP-322: an answer under an id that is not in gaps.md used to vanish without a word.
-    resolution_results["findings"].extend(
-        f"{gap_id}: not in gaps.md, so its answer was not applied; check the id." for gap_id in unknown_gap_ids
-    )
+    unknown_language = change_lang or project_language(project_id)
+    resolution_results["findings"].extend(unknown_gap_id_finding(project_id, gap_id, unknown_language) for gap_id in unknown_gap_ids)
     resolution_results["findings"].extend(repeated_section_findings(responses))
     annotate_resolution_source_types(resolution_results, source)
     language = project_language(project_id)
@@ -246,7 +268,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     if brief_v2 and brief_path.exists() and brief_path.read_bytes() != brief_before:
         mark_downstream_of_rewritten_brief(project_id, record_id)
     result = {
-        "change_id": record_id,
+        "event_id": record_id,  # D-40: the id of this /resolve-gaps event (EVT-nnn); no change was opened
         "gap_resolution_report_id": report_id,
         "path": str(report_path.as_posix()),
         "closed": [item["id"] for item in resolution_results["closed"]],
@@ -1220,17 +1242,17 @@ def render_resolution_rows(gaps: object) -> str:
     )  # type: ignore[index]
 
 
-def append_gap_resolution_log(project_id: str, change_id: str, report_id: str, result: dict[str, object]) -> Path:
+def append_gap_resolution_log(project_id: str, event_id: str, report_id: str, result: dict[str, object]) -> Path:
     path = workspace_path(project_id) / "01_discovery" / "gap_resolution_log.md"
     if not path.exists():
         write_text(path, f"""# Gap Resolution Log - {project_id}
 
-| Timestamp | Change ID | Report ID | Closed | Partial | Open | Client Closed | Domain Closed | Inference Closed |
+| Timestamp | Event ID | Report ID | Closed | Partial | Open | Client Closed | Domain Closed | Inference Closed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 """)
     source_counts = closed_resolution_source_counts(result)
     append_text(
         path,
-        f"| {utc_now()} | `{change_id}` | `{report_id}` | {len(result['closed'])} | {len(result['partially_closed'])} | {len(result['open'])} | {source_counts['client']} | {source_counts['domain']} | {source_counts['inference']} |\n",
+        f"| {utc_now()} | `{event_id}` | `{report_id}` | {len(result['closed'])} | {len(result['partially_closed'])} | {len(result['open'])} | {source_counts['client']} | {source_counts['domain']} | {source_counts['inference']} |\n",
     )
     return path
