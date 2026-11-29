@@ -490,7 +490,7 @@ Real results: `/health` answered
 }
 ```
 
-`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why. Read health from `/health`, not from the `health` line of `/status`: `/status` can show `CLEAN` while `/health` already says `DIRTY` (for example when documents are stale). `/health` is the authority for the hand-off check.
+`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why. The `health` line of `/status` is what `/health` computes at that moment, so the two never disagree; `/status` writes nothing.
 
 ```json
 {

@@ -70,7 +70,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
 **Maturity** answers "is discovery ready for specs?". `/maturity` says `READY_FOR_SPECS` when no blocking gap is left, or `BLOCKED` with the list of blocking gaps. It also gives a **maturity score** from 0 to 1 that shows progress; the score is not a gate.
 
-**Health** answers "is anything in the way?". It is `CLEAN` or `DIRTY`. `DIRTY` means something needs attention first: blocking questions are still open, a protected file was edited by hand, or a document is out of date after a change. A new project starts `DIRTY`, which is normal. While health is `DIRTY`, `/backlog`, `/quality` and `/refine-backlog` wait, and they say which commands to run, in order. `/health` lists every finding and is the authority for health: the `health` line of `/status` is not always up to date (it can say `CLEAN` while documents are stale), so check `/health` before you rely on it.
+**Health** answers "is anything in the way?". It is `CLEAN` or `DIRTY`. `DIRTY` means something needs attention first: blocking questions are still open, a protected file was edited by hand, or a document is out of date after a change. A new project starts `DIRTY`, which is normal. While health is `DIRTY`, `/backlog`, `/quality` and `/refine-backlog` wait, and they say which commands to run, in order. `/health` lists every finding; the `health` line of `/status` shows the same verdict, computed at that moment (`/status` writes nothing).
 
 **Verdict** answers "can the team build from this?". `/status` says `READY`, `READY_WITH_WARNINGS` or `NOT_READY`, with the reasons. A project can be mature enough for specs and still be `NOT_READY` to build, for example while the brief has pending marks that block.
 

@@ -287,7 +287,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Genesis** | Where the project starts: `greenfield` (new), `brownfield-integration` (uses an existing system), `brownfield-extension` (extends one) or `brownfield-replacement` (replaces one). |
 | **Governed artifact** | A file only a Sentinel command may change; see [Governed artifacts](14-what-each-step-produces.md#governed-artifacts). |
 | **Harvest** | A tagged summary of an existing codebase, loaded with `/harvest` as evidence of what is already built. |
-| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` is the authority; the `health` line of `/status` can lag behind it. |
+| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` lists every finding; the `health` line of `/status` shows the same verdict. |
 | **Interview script** | The client-facing list of every open question with an answer form under each, written by `/export --artifact gaps --format interview`. |
 | **INVEST / SPIDR** | Story checks used by `/quality`: INVEST asks whether a story is Independent, Negotiable, Valuable, Estimable, Small and Testable, and SPIDR names ways to split a story that is too big (Spike, Paths, Interfaces, Data, Rules). |
 | **LanceDB** | An optional local database that improves search in the workspace (the `memory` extra); without it Sentinel uses a built-in local index. |

@@ -64,7 +64,7 @@ The durable project state is `state.json`. Values that can be recomputed live in
 
 **What it means:** One rule decides it. Hand off when all three hold:
 
-1. Health is `CLEAN` (nothing blocks, nothing is stale). Check it with `/health`: it is the authority for health. The `health` line of `/status` is not always up to date (it can say `CLEAN` while documents are stale), so do not rely on it alone.
+1. Health is `CLEAN` (nothing blocks, nothing is stale). Check it with `/health` (it lists each finding); the `health` line of `/status` shows the same verdict.
 2. The validation says `VALID`.
 3. The verdict is `READY` or `READY_WITH_WARNINGS`, and you understand each warning.
 

@@ -371,9 +371,9 @@ When a change touches a part of the specs, the stories built from it are marked 
 
 **Tell the assistant:** "Story US-001 is stale after the change. I reviewed it; put it back to draft."
 
-**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself. In the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted and `/backlog` then ran without complaint (exit 0) and rebuilt the backlog, and `/next` said `quality` ("Check the backlog"). Only after `/health ALTA_PROV` had recorded it (`"verdict": "DIRTY"`, `Backlog contains Stale stories after source changes: US-001.`) did `/backlog` refuse, and `/next` changed to "Review the Stale stories". So after a change reaches your stories, run `/health` before you rebuild anything.
+**A stale story stops `/backlog` at once.** Marking a story `Stale` stops `/backlog` at once, without running `/health` first: in the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted, `/status` already said `DIRTY`, and `/backlog` was refused (exit 4) with the finding `Backlog contains Stale stories after source changes: US-001.` `/next` changes to "Review the Stale stories".
 
-The refusal (real, with US-001 marked stale and `/health` run):
+The refusal (real, with US-001 marked stale):
 
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY: Backlog contains Stale stories after source changes: US-001. Review each story against the change, then move it back: run /story-status ALTA_PROV --story US-001 --set Draft. Then run /backlog again.

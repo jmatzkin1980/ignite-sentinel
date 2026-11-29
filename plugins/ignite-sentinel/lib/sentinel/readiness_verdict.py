@@ -219,9 +219,12 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
     development = compute_development_readiness(project_id)
     dev_summary = development.get("summary", {}) if isinstance(development, dict) else {}
     crystallization = dev_summary.get("crystallization_gate", {}) if isinstance(dev_summary.get("crystallization_gate"), dict) else {}
-    gate_matrix.append({"gate": "crystallization_gate", "state": str(crystallization.get("state", "NOT_RUN")), "blocks": False})
+    # IMP-439 (D-06): a workspace that only holds changes has no project knowledge or stories to grade; its changes answer
+    gate_matrix.append({"gate": "crystallization_gate", "state": "NOT_APPLICABLE" if change_only else str(crystallization.get("state", "NOT_RUN")), "blocks": False})
     if not dev_summary.get("cells_total"):
         partial.append({"check": "crystallization_gate", "reason": "No knowledge units; development certainty was not measured."})
+    elif change_only:
+        pass  # IMP-439 (D-06): the project has no discovery of its own here; the changes answer for it
     elif crystallization and not crystallization.get("ready_for_development", False):
         warnings.append(f"Development certainty: {crystallization.get('state')}.")
 
@@ -243,10 +246,10 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
     if risky:
         warnings.append(f"Test before advancing (high risk, high uncertainty): {', '.join(risky)}.")
 
-    stories = _story_items(base, state)
+    stories = {} if change_only else _story_items(base, state)  # IMP-439 (D-06): the stories there are the changes' own
     failed_dor = sorted(sid for sid, item in stories.items() if item["verdict"] != "READY")
-    gate_matrix.append({"gate": "story_dor", "state": ("FAILING" if failed_dor else "PASSED") if stories else "NOT_RUN", "blocks": False})
-    if not stories:
+    gate_matrix.append({"gate": "story_dor", "state": ("FAILING" if failed_dor else "PASSED") if stories else ("NOT_APPLICABLE" if change_only else "NOT_RUN"), "blocks": False})
+    if not stories and not change_only:
         partial.append({"check": "story_dor", "reason": "No backlog stories; Definition of Ready was not checked."})
 
     from .release_scope import active_main, active_release  # IMP-267b: the verdict knows the release it covers
@@ -513,7 +516,7 @@ def next_step(
     """The one next-step decision, derived from the verdict and the stage."""
     counts = verdict["counts"]
     stage = str(state.get("readiness_stage", "DISCOVERY_RAW"))
-    dirty = str(state.get("health", "")).upper() == "DIRTY"
+    dirty = str(state.get("health", "")).upper() == "DIRTY" or _stale_story_pending(project_id)  # IMP-439 (D-06)
     settings: dict[str, Any] | None = None
     if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
         key = "ingest"
@@ -1379,6 +1382,13 @@ HEALTH_FIX_TITLES = {
     "review": "Review the semantic change",
     "other": "Fix what makes the project unhealthy",
 }
+
+
+def _stale_story_pending(project_id: str) -> bool:
+    """IMP-439 (D-06): a Stale story is a `/health` finding even before `/health` recorded it in state.json."""
+    from .health import backlog_lifecycle_findings
+
+    return bool(backlog_lifecycle_findings(project_id))
 
 
 def _refresh_pending(project_id: str) -> bool:

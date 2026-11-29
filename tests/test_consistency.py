@@ -255,7 +255,6 @@ class TestFieldConsistency(unittest.TestCase):
                                  f"{name}: /{command} exited {point[command + '_code']}: {point[command + '_err']}")
                 self.assertTrue(point[command], f"{name}: /{command} printed no JSON")
 
-    @expected_defect("D-06")
     def test_status_next_health_validate_agree(self) -> None:
         """D-06: at every checkpoint of every scenario `/status`, `/next` and `/health` tell the same story (the `/validate`
         clause is its own test, D-17)."""
@@ -267,6 +266,15 @@ class TestFieldConsistency(unittest.TestCase):
         """D-17: `/validate` does not say VALID while `/health` lists a blocker of its own."""
         problems = {name: found for name, point in checkpoints() if (found := validate_ignores_health(point))}
         self.assertEqual(problems, {})
+
+    def test_status_changes_only_workspace_with_finished_change(self) -> None:
+        """D-06: `/status P` (no `--change`) in a workspace that only holds a finished change does not report project gates
+        the workspace has no project for (`story_dor` FAILING, development certainty)."""
+        point = probe(change_checkpoint("snap_done"), "done_plain")
+        verdict = point["status"]["verdict"]
+        gates = {gate["gate"]: gate["state"] for gate in verdict["gate_matrix"]}
+        self.assertNotEqual(gates.get("story_dor"), "FAILING", verdict["gate_matrix"])
+        self.assertFalse([w for w in verdict["warnings"] if "NOT_READY_OPEN_UNCERTAINTY" in w], verdict["warnings"])
 
     def test_change_id_only_when_change_exists(self) -> None:
         """D-08: a command never prints a CHG-nnn as a change when the workspace has no open change with that id."""
