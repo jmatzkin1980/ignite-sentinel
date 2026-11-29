@@ -512,11 +512,11 @@ The last one has no command, and says what `done` means:
 
 ### Variant: the project already has stories
 
-Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. In an English workspace this refusal is printed in Spanish today:
+Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. The refusal follows the language of the workspace:
 
 ```text
-sentinel error: CHG-001 no es un cambio abierto de ALTA_PROV
-next step: Cambios conocidos: CHG-003.
+sentinel error: CHG-001 is not an open change of ALTA_PROV
+next step: Known changes: CHG-003.
 ```
 
 This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-003` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.

@@ -368,11 +368,10 @@ class TestProjectJourney(_Folder):
         story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
         self.assertNotIn("so that the confirmed capability can be planned", story)
 
-    @expected_defect("D-10")
     def test_english_workspace_brief_report_has_english_section_titles(self) -> None:
         """D-10: an English workspace shows no fixed Spanish section title in what /brief reports."""
-        self.assertIn("stay in Spanish", section(FIRST, "First run end to end"))
-        self.assertIn("Lente de Negocio (actores)", section(FIRST, S2))
+        self.assertNotIn("stay in Spanish", section(FIRST, "First run end to end"))
+        self.assertIn("Business Lens (actors)", section(FIRST, S2))
         warnings = " ".join(self.r["brief"].json["warnings"])
         self.assertNotIn("Identidad y Valor", warnings)
         self.assertNotIn("Lente de Negocio", warnings)
@@ -526,11 +525,10 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
             self.assertIn(first, section(WRONG, "The refusals follow the language of the workspace"))
             self.assertEqual(ok("status", P).json["project_language"], "es")
 
-    @expected_defect("D-11")
     def test_spanish_workspace_refuses_story_moves_in_spanish(self) -> None:
-        """D-11: a Spanish workspace refuses an illegal story move in Spanish (today the message is English)."""
-        self.assertIn("a few messages are still in English in a Spanish workspace",
-                      section(WRONG, "The refusals follow the language of the workspace"))
+        """D-11: a Spanish workspace refuses an illegal story move in Spanish."""
+        self.assertNotIn("a few messages are still in English in a Spanish workspace",
+                         section(WRONG, "The refusals follow the language of the workspace"))
         self.use_spanish()
         res = cli("story-status", P, "--story", "US-001", "--set", "Done")
         self.assertEqual(res.code, 3)

@@ -90,13 +90,18 @@ def next_step_for(exc: BaseException) -> str:
     return getattr(exc, "next_step", "") or (infer_next_step(str(exc)) if exit_code_for(exc) != EXIT_BUG else "")
 
 
-def utf8_stderr() -> None:
-    """IMP-435 (C-05): refusals carry accents; a pipe or a file on Windows would get them in the console code page."""
+def utf8_streams() -> None:
+    """IMP-435 (C-05), IMP-439 (D-11): refusals and texts carry accents and the em dash; on Windows a pipe, a file or
+    the console would get them in the console code page (and `?` for the dash). The one place both streams are set."""
     import sys
 
-    reconfigure = getattr(sys.stderr, "reconfigure", None)
-    if reconfigure is not None:
-        try:
-            reconfigure(encoding="utf-8", errors="replace")
-        except (OSError, ValueError):
-            pass
+    for stream in (sys.stderr, sys.stdout):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if reconfigure is not None:
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except (OSError, ValueError):
+                pass
+
+
+utf8_stderr = utf8_streams  # the name the entry points already import

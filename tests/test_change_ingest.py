@@ -88,7 +88,7 @@ class ChangeLookupWithoutChanges(SnapshotWorkspaceCase):
     def test_refusal_points_to_ingest_change(self):
         with self.assertRaises(GateRefusal) as caught:
             get_change("VACIO", "CHG-001")
-        self.assertIn("/ingest VACIO --source NOTA --change", caught.exception.next_step)
+        self.assertIn("/ingest VACIO --source NOTE --change", caught.exception.next_step)
 
 
 if __name__ == "__main__":

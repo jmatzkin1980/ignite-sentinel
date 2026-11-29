@@ -11,7 +11,7 @@
       "domain": null,
       "filters": {},
       "lenses": ["business", "product"],
-      "source_sections": ["Identidad", "Executive Summary", "Problem", "Scope"]
+      "source_sections": ["Identidad", "Identity", "Executive Summary", "Problem", "Scope"]
     },
     "personas": {
       "query": "users personas actors goals pain points proficiency frequency impacted teams",
@@ -32,7 +32,7 @@
       "domain": null,
       "filters": {},
       "lenses": ["technical", "quality", "compliance", "business"],
-      "source_sections": ["Non-Functional", "KPI", "Metric", "Lente Tecnico"]
+      "source_sections": ["Non-Functional", "KPI", "Metric", "Lente Tecnico", "Technical Lens"]
     },
     "jtbd_traceability": {
       "query": "jobs to be done jtbd emotional social traceability functional requirements",

@@ -139,7 +139,7 @@ EXPECT = {
         "gaps_after_scope": ({"open": 15, "closed": 1, "blocking_open": 1, "total": 16}, "workflows",
                              "## 2. Answer the scope with a border",
                              '"gap_counts": { "open": 15, "closed": 1, "blocking_open": 1, "total": 16 }'),
-        "border_after_scope": (6, "workflows", "## 2. Answer the scope with a border", "preservado | regla | Tax ID check"),
+        "border_after_scope": (6, "workflows", "## 2. Answer the scope with a border", "preserved | rule | Tax ID check"),
         "next_after_scope": ("baseline", "workflows", "## 3. Load what the system already says", "linea_de_base"),
         "baseline_ids": (["F-03", "F-04"], "workflows", "## 5. Cross-read the request", '"linea_de_base": ["F-03", "F-04"]'),
         "gaps_after_baseline_answers": ({"open": 9, "closed": 7, "blocking_open": 1, "total": 16}, "workflows",

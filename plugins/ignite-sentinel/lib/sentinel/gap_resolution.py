@@ -461,7 +461,7 @@ def _finish_change_resolution(
     update_state(project_id, changes=changes)
     scope_closed = any(gap["id"] == "GAP-SCOPE" for gap in resolution_results["closed"])
     if scope_closed:
-        confirm_border(project_id, change_id, parse_border(_gap_block(text, "GAP-SCOPE"), f"{saved}#GAP-SCOPE"))
+        confirm_border(project_id, change_id, parse_border(_gap_block(text, "GAP-SCOPE"), f"{saved}#GAP-SCOPE", language))
         regenerate_change_gaps(project_id, change_id)
     else:
         changes = {key: dict(value) for key, value in read_state(project_id).get("changes", {}).items()}

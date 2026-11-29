@@ -37,7 +37,8 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
 
         check_change_deliverable(project_id, "export", artifact, change_id, fmt)
         if fmt not in ("md", "interview", "faq"):
-            raise InputError(f"/export --change admite los formatos md, interview y faq, no {fmt}.")
+            raise InputError(f"/export --change admite los formatos md, interview y faq, no {fmt}." if _language(project_id, change_id) == "es"
+                             else f"/export --change takes the formats md, interview and faq, not {fmt}.")
         if artifact.lower() in ("borde", "decisiones"):  # IMP-412: rebuilt from what is registered
             from .review_views import write_review_view
 

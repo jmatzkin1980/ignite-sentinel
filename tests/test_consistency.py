@@ -473,7 +473,6 @@ def refusal_cases(folder: str, workdir: Path) -> dict[str, list[str]]:
 
 
 class TestRefusalLanguage(unittest.TestCase):
-    @expected_defect("D-11")
     def test_refusals_follow_workspace_language(self) -> None:
         """D-11: each refusal is in the language of the workspace, in both directions (English and Spanish)."""
         wrong: dict[str, str] = {}
@@ -492,7 +491,6 @@ class TestRefusalLanguage(unittest.TestCase):
                         wrong[f"{lang}/{name}"] = f"in {seen}: {res.err.strip().splitlines()[0][:140]}"
         self.assertEqual(wrong, {})
 
-    @expected_defect("D-11")
     def test_next_change_placeholders_follow_workspace_language(self) -> None:
         """D-11: in an English workspace the `/next --change` text never shows the Spanish placeholders ARCHIVO, TIPO, NOMBRE."""
         texts = {key: step.json.get("text", "") for key, step in C.chain().steps.items() if key.startswith("next")}

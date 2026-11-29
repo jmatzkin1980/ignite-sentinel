@@ -644,97 +644,97 @@
     "id": "section-2",
     "line_end": 17,
     "line_start": 7,
-    "section_path": "Project Brief - [PROJECT_ID] > 1. Identidad y Valor"
+    "section_path": "Project Brief - [PROJECT_ID] > 1. Identity and Value"
    },
    {
     "id": "section-3",
     "line_end": 22,
     "line_start": 18,
-    "section_path": "Project Brief - [PROJECT_ID] > 2. Lente de Negocio: Actores y Necesidades"
+    "section_path": "Project Brief - [PROJECT_ID] > 2. Business Lens: Actors and Needs"
    },
    {
     "id": "section-4",
     "line_end": 29,
     "line_start": 23,
-    "section_path": "Project Brief - [PROJECT_ID] > 3. Lente de Producto: Proceso y Journey"
+    "section_path": "Project Brief - [PROJECT_ID] > 3. Product Lens: Process and Journey"
    },
    {
     "id": "section-5",
     "line_end": 33,
     "line_start": 30,
-    "section_path": "Project Brief - [PROJECT_ID] > 3. Lente de Producto: Proceso y Journey > No-Objetivos (Non-Goals)"
+    "section_path": "Project Brief - [PROJECT_ID] > 3. Product Lens: Process and Journey > Non-Goals"
    },
    {
     "id": "section-6",
     "line_end": 39,
     "line_start": 34,
-    "section_path": "Project Brief - [PROJECT_ID] > 4. Lente de Diseno: Flujos y Resiliencia UX"
+    "section_path": "Project Brief - [PROJECT_ID] > 4. Design Lens: Flows and UX Resilience"
    },
    {
     "id": "section-7",
     "line_end": 45,
     "line_start": 40,
-    "section_path": "Project Brief - [PROJECT_ID] > 5. Lente Tecnico: Datos, Conectividad y Arquitectura"
+    "section_path": "Project Brief - [PROJECT_ID] > 5. Technical Lens: Data, Connectivity and Architecture"
    },
    {
     "id": "section-8",
     "line_end": 51,
     "line_start": 46,
-    "section_path": "Project Brief - [PROJECT_ID] > 6. Gobernanza y Restricciones"
+    "section_path": "Project Brief - [PROJECT_ID] > 6. Governance and Constraints"
    },
    {
     "id": "section-9",
     "line_end": 53,
     "line_start": 52,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences"
    },
    {
     "id": "section-10",
     "line_end": 68,
     "line_start": 54,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias > Seeds Confirmadas o Pendientes"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences > Confirmed or Pending Seeds"
    },
    {
     "id": "section-11",
     "line_end": 74,
     "line_start": 69,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias > Decisiones"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences > Decisions"
    },
    {
     "id": "section-12",
     "line_end": 78,
     "line_start": 75,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias > Supuestos Gobernados"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences > Governed Assumptions"
    },
    {
     "id": "section-13",
     "line_end": 88,
     "line_start": 79,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias > Cobertura Multi-Lente"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences > Multi-Lens Coverage"
    },
    {
     "id": "section-14",
     "line_end": 93,
     "line_start": 89,
-    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisiones, Seeds e Inferencias > Inferencias Controladas"
+    "section_path": "Project Brief - [PROJECT_ID] > 7. Decisions, Seeds and Inferences > Controlled Inferences"
    },
    {
     "id": "section-15",
     "line_end": 122,
     "line_start": 94,
-    "section_path": "Project Brief - [PROJECT_ID] > 8. Radar de Incertidumbres: GAPs"
+    "section_path": "Project Brief - [PROJECT_ID] > 8. Uncertainty Radar: GAPs"
    },
    {
     "id": "section-16",
     "line_end": 132,
     "line_start": 123,
-    "section_path": "Project Brief - [PROJECT_ID] > 9. Preparacion para PRD, Specs y Backlog"
+    "section_path": "Project Brief - [PROJECT_ID] > 9. Readiness for PRD, Specs and Backlog"
    },
    {
     "id": "section-17",
     "line_end": 141,
     "line_start": 133,
-    "section_path": "Project Brief - [PROJECT_ID] > 9. Preparacion para PRD, Specs y Backlog > Backlog Readiness Signals"
+    "section_path": "Project Brief - [PROJECT_ID] > 9. Readiness for PRD, Specs and Backlog > Backlog Readiness Signals"
    },
    {
     "id": "section-18",
@@ -2219,37 +2219,37 @@
     "id": "section-5",
     "line_end": 33,
     "line_start": 23,
-    "section_path": "Project Brief - [PROJECT_ID] > 1. Identidad y Valor"
+    "section_path": "Project Brief - [PROJECT_ID] > 1. Identity and Value"
    },
    {
     "id": "section-6",
     "line_end": 38,
     "line_start": 34,
-    "section_path": "Project Brief - [PROJECT_ID] > 2. Lente de Negocio: Actores y Necesidades"
+    "section_path": "Project Brief - [PROJECT_ID] > 2. Business Lens: Actors and Needs"
    },
    {
     "id": "section-7",
     "line_end": 45,
     "line_start": 39,
-    "section_path": "Project Brief - [PROJECT_ID] > 3. Lente de Producto: Proceso y Journey"
+    "section_path": "Project Brief - [PROJECT_ID] > 3. Product Lens: Process and Journey"
    },
    {
     "id": "section-8",
     "line_end": 49,
     "line_start": 46,
-    "section_path": "Project Brief - [PROJECT_ID] > 3. Lente de Producto: Proceso y Journey > No-Objetivos (Non-Goals)"
+    "section_path": "Project Brief - [PROJECT_ID] > 3. Product Lens: Process and Journey > Non-Goals"
    },
    {
     "id": "section-9",
     "line_end": 55,
     "line_start": 50,
-    "section_path": "Project Brief - [PROJECT_ID] > 4. Lente de Diseno: Flujos y Resiliencia UX"
+    "section_path": "Project Brief - [PROJECT_ID] > 4. Design Lens: Flows and UX Resilience"
    },
    {
     "id": "section-10",
     "line_end": 61,
     "line_start": 56,
-    "section_path": "Project Brief - [PROJECT_ID] > 5. Lente Tecnico: Datos, Conectividad y Arquitectura"
+    "section_path": "Project Brief - [PROJECT_ID] > 5. Technical Lens: Data, Connectivity and Architecture"
    },
    {
     "id": "section-11",

@@ -7,7 +7,7 @@ import traceback
 from pathlib import Path
 
 from .commands import COMMANDS, VIEW_ARTIFACTS, build_parser, skill_for_next_text  # noqa: F401  IMP-303: the single command registry
-from .errors import EXIT_BUG, EXIT_OK, EXIT_VERDICT, exit_code_for, next_step_for, utf8_stderr
+from .errors import EXIT_BUG, EXIT_OK, EXIT_VERDICT, exit_code_for, next_step_for, utf8_streams
 from .protocols import postflight_command, preflight_command
 
 
@@ -62,6 +62,12 @@ TEXT_PROJECT = {
         "still_missing": "{what} todavía falta",
         "settings_warning": "los ajustes del brief no están confirmados: {what}; GAP-BRIEF-PROFILE sigue abierto. Corré {again}.",
         "refinements_dropped": "refinamientos aceptados que no se renderizaron de nuevo, su historia ya no existe: {ids}. Ver 04_backlog/refinements/rerender_report.md.",
+        "source_missing": "no se encontró el archivo de --source: {source}",
+        "source_is_folder": "--source debe ser un archivo, no una carpeta: {source}",
+        "source_folder_next": "Pasá el archivo.",
+        "source_folder_sync_next": "Pasá un archivo por vez, o corré /sync sin --source para revisar las carpetas de entrada y contexto en busca de archivos nuevos o modificados.",
+        "source_not_utf8": "--source no es texto UTF-8: {source}",
+        "source_not_utf8_next": "Guardá el archivo como UTF-8 (en PowerShell: Out-File -Encoding utf8) y corré el comando de nuevo.",
     },
     "en": {
         "override_missing": "--override file not found: {path}",
@@ -71,6 +77,12 @@ TEXT_PROJECT = {
         "still_missing": "{what} still missing",
         "settings_warning": "the brief settings are not confirmed: {what}; GAP-BRIEF-PROFILE stays open. Run {again}.",
         "refinements_dropped": "accepted refinements not rendered again, their target story is gone: {ids}. See 04_backlog/refinements/rerender_report.md.",
+        "source_missing": "--source file not found: {source}",
+        "source_is_folder": "--source must be a file, not a folder: {source}",
+        "source_folder_next": "Pass the file itself.",
+        "source_folder_sync_next": "Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.",
+        "source_not_utf8": "--source is not UTF-8 text: {source}",
+        "source_not_utf8_next": "Save the file as UTF-8 (in PowerShell: Out-File -Encoding utf8) and run the command again.",
     },
 }
 
@@ -82,7 +94,7 @@ def _project_text(project_id: str | None) -> dict:
 
 
 def main(argv: list[str] | None = None) -> int:
-    utf8_stderr()
+    utf8_streams()
     argv = normalize_slash_command(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
     from .core.lock import command_scope
@@ -136,31 +148,24 @@ def check_source_exists(args) -> None:
     from .errors import InputError
 
     path = Path(source)
+    text = _project_text(getattr(args, "project_id", None))  # IMP-439 (D-11): the refusal speaks the workspace language
     if not path.exists():
         raise InputError(
-            f"--source file not found: {source}",
-            next_step=f"Check the path; it is read relative to the folder you run Sentinel from ({Path.cwd()}).",
+            text["source_missing"].format(source=source),
+            next_step=text["override_next"].format(cwd=Path.cwd()),
         )
     if path.is_dir():
         # IMP-323: a folder used to end in exit 1 with a PermissionError traceback.
         # IMP-361: /sync too; it reads one file per run (without --source it scans the input folders).
-        next_step = "Pass the file itself."
-        if args.command == "sync":
-            next_step = (
-                "Pass one file at a time, or run /sync without --source to scan the input and "
-                "context folders for new or modified files."
-            )
-        raise InputError(f"--source must be a file, not a folder: {source}", next_step=next_step)
+        next_step = text["source_folder_sync_next"] if args.command == "sync" else text["source_folder_next"]
+        raise InputError(text["source_is_folder"].format(source=source), next_step=next_step)
     if path.suffix.lower() in _TEXT_SOURCE_SUFFIXES:
         # IMP-323: a UTF-16 file (what PowerShell 5.1 `>` writes) failed after the command had
         # already copied it into the workspace; refuse it before anything is written.
         try:
             path.read_bytes().decode("utf-8-sig")
         except UnicodeDecodeError:
-            raise InputError(
-                f"--source is not UTF-8 text: {source}",
-                next_step="Save the file as UTF-8 (in PowerShell: Out-File -Encoding utf8) and run the command again.",
-            ) from None
+            raise InputError(text["source_not_utf8"].format(source=source), next_step=text["source_not_utf8_next"]) from None
 
 
 def _warn_incomplete_brief_settings(project_id: str) -> None:
