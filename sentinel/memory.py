@@ -413,6 +413,14 @@ def embedder_diagnostics() -> dict[str, Any]:
     }
 
 
+def read_memory_snapshot(project_id: str) -> dict:
+    """The JSON memory index as the broker reads it, without opening LanceDB or the embedder (writes nothing)."""
+    return with_memory_paths(
+        read_json(memory_path(project_id), {"chunks": [], "artifacts": [], "trace_edges": []}),
+        lambda value: workspace_absolute(project_id, value),
+    )
+
+
 class ContextBroker:
     """Local-first retrieval broker backed by LanceDB when available.
 
@@ -451,10 +459,7 @@ class ContextBroker:
         self._connect_lancedb()
 
     def _load_data(self) -> None:
-        self.data = with_memory_paths(
-            read_json(self.path, {"chunks": [], "artifacts": [], "trace_edges": []}),
-            lambda value: workspace_absolute(self.project_id, value),
-        )
+        self.data = read_memory_snapshot(self.project_id)
         self._disk_state = self._file_state()
 
     def _file_state(self) -> tuple[int, int] | None:
