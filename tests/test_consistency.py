@@ -320,13 +320,11 @@ class TestLanguageParity(unittest.TestCase):
         self.assertEqual(es["gaps_after_ingest"], en["gaps_after_ingest"])
         self.assertEqual(es["gaps_after_answers"], en["gaps_after_answers"])
 
-    @expected_defect("D-07")
     def test_same_places_of_the_brief_are_rewritten(self) -> None:
         """D-07: the same answers rewrite the same places of the brief (today six in Spanish, two in English)."""
         en, es = project("en")["facts"], project("es")["facts"]
         self.assertEqual(es["rewritten_places"], en["rewritten_places"])
 
-    @expected_defect("D-16")
     def test_same_requirement_units_after_ingest(self) -> None:
         """D-16: the same request gives the same number of requirement units (an accented trigger like "Métrica" is missed)."""
         en, es = project("en")["facts"], project("es")["facts"]
