@@ -340,30 +340,31 @@ class TestProjectJourney(_Folder):
         self.assertEqual(status["gap_counts"]["total"], 30)
 
     def test_story_title_cut_is_documented(self) -> None:
-        """The page documents the cut title today (D-09); this pins the page text, the desired behaviour is below."""
-        self.assertIn("cut in the middle of a word", section(FIRST, S9))
+        """The page says the cut title ends at a whole word with an ellipsis (D-09 fixed in 0.43.0)."""
+        text = section(FIRST, S9)
+        self.assertNotIn("cut in the middle of a word", text)
+        self.assertIn("a whole word", text)
 
-    @expected_defect("D-09")
     def test_story_title_is_cut_at_a_word_boundary(self) -> None:
         """D-09: the title of the story ends at a whole word (or with an ellipsis), never in the middle of one."""
-        self.assertIn("cut in the middle of a word", section(FIRST, S9))
         text = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
         title = next(line for line in text.splitlines() if line.startswith("# US-001"))
         unit = (self.ws / "03_specs" / "units" / "SPEC-U-001.md").read_text(encoding="utf-8")
         last = title.rstrip(".… ").split()[-1]
         self.assertTrue(title.endswith(("…", "...")) or re.search(rf"\b{re.escape(last)}\b", unit), title)
+        self.assertTrue(title.endswith("…"), title)
 
-    @expected_defect("D-09")
     def test_story_has_no_pronoun_without_antecedent(self) -> None:
-        """D-09: 'I want to send it to ...' has no antecedent for 'it'."""
-        self.assertIn("I want to send it to the approvals queue", section(FIRST, S9))
+        """D-09: the story names the supplier registration instead of 'it'."""
+        self.assertIn("I want to send the supplier registration to the approvals queue", section(FIRST, S9))
         story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"I want to \w+ it\b", story))
+        self.assertIn("I want to send the supplier registration to the approvals queue", story)
 
-    @expected_defect("D-09")
     def test_story_has_no_filler_benefit(self) -> None:
         """D-09: a story without a stated benefit omits 'so that ...' instead of inventing one."""
-        self.assertIn("so that the confirmed capability can be planned", section(FIRST, S9))
+        self.assertNotIn("so that the confirmed capability can be planned", section(FIRST, S9))
+        self.assertIn("no \"so that ...\" clause", section(FIRST, S9))
         story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
         self.assertNotIn("so that the confirmed capability can be planned", story)
 

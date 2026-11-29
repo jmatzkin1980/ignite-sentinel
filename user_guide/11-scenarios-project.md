@@ -259,7 +259,7 @@ A question closes only when the answer is substantive **and** its decision statu
 
 Real results (abridged): `/resolve-gaps` closes nine questions (`gap_counts`: open 19, closed 11, blocking 0); `/specs` warns that some PRD sections are still below threshold (for example section 5, Non-Functional Requirements, fed by `GAP-TECH-NFR`); `/backlog` prints `"story_count": "1"`, `"epic_count": "1"`, `"foundation_warnings": []`; `/quality` prints `"count": 1` and `"verdict": "PARTIAL"`.
 
-Here the answers hold one behaviour, so there is one spec unit and one story. The story is written in the form "As the Purchasing analysts, I want ..., so that ...": the actor comes from the confirmed answer about users. `PARTIAL` means some Definition-of-Ready items are still missing; the audit lists them. The backlog also has a slice plan and the packs an implementation agent reads.
+Here the answers hold one behaviour, so there is one spec unit and one story. The story is written in the form "As the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold": the actor comes from the confirmed answer about users, and the "so that ..." clause appears only when the objective is confirmed. `PARTIAL` means some Definition-of-Ready items are still missing; the audit lists them. The backlog also has a slice plan and the packs an implementation agent reads.
 
 **7. Check everything before anyone builds.**
 

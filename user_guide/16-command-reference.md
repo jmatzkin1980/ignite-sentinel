@@ -1850,7 +1850,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--with-task-seeds` | flag | off | Add a task-seed contract to each story, only when a downstream consumer asks for it. Sentinel does not estimate or assign them. |
-| `--story-format` | `user`, `job` | `story_format` in the config, else `user` | `user`: "As a ..., I want ..., so that ...". `job`: "When ..., I want ..., so I can ...". Changes only the wording. |
+| `--story-format` | `user`, `job` | `story_format` in the config, else `user` | `user`: "As a ..., I want ..., so that ...". `job`: "When ..., I want ..., so I can ...". Changes only the wording. The last clause is left out when no benefit is confirmed. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | Generate for one release of a confirmed series. |
 | `--change` | `CHG-NNN` | none | Derive the stories of that change instead of the project's. Details below. |
 

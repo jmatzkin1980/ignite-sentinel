@@ -5,7 +5,7 @@ from hashlib import sha256
 import re
 from typing import Any
 
-from ..core.markdown import table_cell
+from ..core.markdown import table_cell, word_cut
 from ..memory import shared_broker
 from ..retrieval_plans import compose_plan_query, load_retrieval_plan
 from ..slicing_model import load_slicing_model
@@ -284,7 +284,11 @@ _ARTICLES = ("el", "la", "los", "las", "un", "una", "the", "a", "an")
 _LINKS = ("de", "del", "of", "for", "para", "y", "e", "and", "or", "o", "en", "in")
 _EN_VERBS = {"are", "is", "use", "uses", "load", "loads", "review", "reviews", "approve", "approves", "submit", "submits",
              "create", "creates", "manage", "manages", "operate", "operates", "can", "must", "should", "will", "only",
-             "who", "that", "enter", "enters", "register", "registers", "consume", "consumes", "see", "sees"}
+             "who", "that", "enter", "enters", "register", "registers", "consume", "consumes", "see", "sees",
+             "open", "opens", "reject", "rejects", "send", "sends", "request", "requests", "upload", "uploads", "receive",
+             "receives", "close", "closes", "cancel", "cancels", "select", "selects", "edit", "edits", "delete", "deletes",
+             "view", "views", "download", "downloads", "print", "prints", "sign", "signs", "pay", "pays", "check", "checks"}
+_NOT_ACTION = {"are", "is", "can", "must", "should", "will", "only", "who", "that", "son", "es", "puede", "debe"}
 STORY_ACTOR_DEFAULT = {"es": "usuario", "en": "a user"}
 STORY_ACTOR_ENABLER = {"es": "equipo de entrega", "en": "the delivery team"}
 
@@ -300,14 +304,17 @@ def story_statement_parts(statement: str) -> dict[str, str]:
     return {"trigger": "", "capability": strip_ears_lead(flat).rstrip(".")}
 
 
-def story_actor(users_answer: str, language: str = "en") -> str:
-    """The first actor of a confirmed `GAP-USERS` answer ("Los analistas de Compras cargan las altas..." -> "los analistas de Compras")."""
+def story_actor(users_answer: str, language: str = "en", *, strict: bool = False) -> str:
+    """The first actor of a confirmed `GAP-USERS` answer ("Los analistas de Compras cargan las altas..." -> "los analistas de Compras").
+
+    IMP-439: `strict` (the subject of a trigger, not an answer written for this) gives "" when no verb ends the subject."""
     clause = re.split(r"[.;:\n]| y | and ", " ".join(str(users_answer).split()), maxsplit=1)[0].strip(" ,")
     clause = _USERS_LEAD.sub("", clause + " ").strip()
     words = clause.split()
     if not words:
         return ""
     cut = min(len(words), 8)
+    found = False
     for index in range(1, len(words)):
         word, before = words[index].lower().strip(","), words[index - 1].lower()
         if before in _LINKS or before in _ARTICLES:
@@ -315,37 +322,136 @@ def story_actor(users_answer: str, language: str = "en") -> str:
         verb = word.endswith(("an", "en", "ó", "a", "e")) if language == "es" else word in _EN_VERBS
         if verb and word not in _LINKS and word not in _ARTICLES:
             cut = min(cut, index)
+            found = True
             break
+    if strict and not found:
+        return ""
     actor = " ".join(words[:cut]).strip(" ,")
     return actor[0].lower() + actor[1:] if words[0].lower() in _ARTICLES else actor
 
 
-def confirmed_story_answers(project_id: str) -> dict[str, str]:
-    """The confirmed `GAP-USERS` and `GAP-OBJECTIVE` answers the story statement is built from (empty when not confirmed)."""
+def confirmed_story_answers(project_id: str, change_id: str | None = None) -> dict[str, str]:
+    """The confirmed `GAP-USERS` and `GAP-OBJECTIVE` answers the story statement is built from (empty when not confirmed).
+
+    IMP-439: with `change_id`, the `GAP-USERS` the change itself confirmed wins over the project's."""
     from ..gaps import parse_gap_answers
 
     base = workspace_path(project_id) / "01_discovery"
     text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
     answers = parse_gap_answers(text)
+    if change_id:
+        answers.update({gap: row for gap, row in parse_gap_answers(text, change_id).items() if gap == "GAP-USERS"})
     return {gap: str(answers[gap]["statement"]).strip() for gap in ("GAP-USERS", "GAP-OBJECTIVE") if gap in answers}
 
 
-def story_voice(project_id: str, language: str) -> dict[str, str]:
+def story_voice(project_id: str, language: str, change_id: str | None = None) -> dict[str, str]:
     """What the value stories of a run say with the BA's own words: `actor` (GAP-USERS) and `benefit` (GAP-OBJECTIVE), or ""."""
-    answers = confirmed_story_answers(project_id)
+    answers = confirmed_story_answers(project_id, change_id)
     return {"actor": story_actor(answers.get("GAP-USERS", ""), language),
             "benefit": answers.get("GAP-OBJECTIVE", "").strip().rstrip(".")}
 
 
-def story_statement_fields(unit: dict[str, Any], language: str, voice: dict[str, str], benefit: str) -> dict[str, Any]:
-    """The parts of a value story's statement: what it does, when, for whom and why (the BA's words when confirmed)."""
+_USERS_HEADING = re.compile(r"^#{1,6}\s*(?:users?|actors?|roles?|usuarios?|actores)\b", re.I)
+_ROLE_BULLET = re.compile(r"^\s*[-*]\s*([^:\n]+?)\s*(?::|$)")
+
+
+def request_roles(project_id: str, change_id: str) -> list[str]:
+    """The roles a change request names under its Users section ("- Purchasing analyst: enters the registration" -> "Purchasing analyst")."""
+    from ..workspace import read_state
+
+    change = read_state(project_id).get("changes", {}).get(change_id, {})
+    source = str(change.get("source", ""))
+    path = workspace_path(project_id) / source if source else None
+    if path is None or not path.is_file():
+        return []
+    roles: list[str] = []
+    inside = False
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.lstrip().startswith("#"):
+            inside = bool(_USERS_HEADING.match(line.strip()))
+        elif inside:
+            match = _ROLE_BULLET.match(line)
+            if match:
+                roles.append(match.group(1).strip())
+    return roles
+
+
+def _head(words: str) -> str:
+    last = (words.split() or [""])[-1].lower().strip(".,;")
+    return last[:-1] if last.endswith("s") and not last.endswith("ss") else last
+
+
+def trigger_actor(trigger: str, language: str, roles: list[str]) -> str:
+    """The subject of a unit's trigger ("an internal auditor opens ...") when it is a role the change request names; else ""."""
+    subject = story_actor(trigger, language, strict=True)
+    if not subject:
+        return ""
+    verb = trigger.split()[len(subject.split())].lower().strip(",") if len(trigger.split()) > len(subject.split()) else ""
+    if verb in _NOT_ACTION:
+        return ""
+    return subject if any(_head(role) == _head(subject) for role in roles) else ""
+
+
+_NP_ARTICLES = {"es": {"un": "el", "una": "la", "unos": "los", "unas": "las", "el": "el", "la": "la", "los": "los", "las": "las"},
+                "en": {"a": "the", "an": "the", "the": "the", "each": "the", "any": "the", "every": "the"}}
+_NP_STOP = {
+    "es": {"por", "con", "sin", "que", "para", "en", "sobre", "desde", "a", "al", "ante", "cuando", "si", "y", "o", "e", "hasta",
+           "tras", "durante", "según", "supera", "superior", "mayor", "menor", "es", "son", "está", "están"},
+    "en": {"above", "below", "over", "under", "with", "without", "that", "which", "for", "from", "in", "of", "to", "into", "on",
+           "at", "by", "exceeding", "exceeds", "exceed", "greater", "more", "less", "than", "after", "before", "during", "when",
+           "while", "if", "and", "or", "is", "are", "has", "have", "was", "were", "being"},
+}
+_PRONOUN_FALLBACK = {"es": {"la": "la solicitud", "las": "las solicitudes", "lo": "el pedido", "los": "los pedidos"},
+                     "en": {"it": "the request", "them": "the requests"}}
+_ES_CLITIC = re.compile(r"^(\w+(?:ar|er|ir))(las|los|la|lo)\b", re.I)
+_EN_PRONOUN = re.compile(r"^(\w+)\s+(it|them)\b", re.I)
+
+
+def trigger_object(trigger: str, language: str) -> str:
+    """The thing the trigger is about ("an analyst submits a supplier registration above ..." -> "the supplier registration"), or ""."""
+    articles, stops = _NP_ARTICLES[language], _NP_STOP[language]
+    words = [word.strip(",;:") for word in str(trigger).split()]
+    starts = [i for i, word in enumerate(words) if word.lower() in articles]
+    if len(starts) < 2:  # the one noun phrase is the subject: nothing to point back to
+        return ""
+    start = starts[1]  # the first noun phrase after the subject: the object of the trigger
+    phrase = [articles[words[start].lower()]]
+    for word in words[start + 1:start + 6]:
+        if word.lower() in stops or word.lower() in articles:
+            break
+        phrase.append(word)
+    while len(phrase) > 1 and phrase[-1].lower() in ("de", "del", "of"):
+        phrase.pop()
+    return " ".join(phrase) if len(phrase) > 1 else ""
+
+
+def resolve_pronoun(capability: str, trigger: str, language: str) -> str:
+    """IMP-439 (D-09): the capability names its object ("send the supplier registration to ...") instead of a pronoun
+    whose antecedent stayed in the trigger ("send it to ..."): the trigger's object, else a plain noun, never a bare pronoun."""
+    match = _ES_CLITIC.match(capability) if language == "es" else None
+    if match:
+        noun = trigger_object(trigger, "es") or _PRONOUN_FALLBACK["es"][match.group(2).lower()]
+        return f"{match.group(1)} {noun}{capability[match.end():]}"
+    match = _EN_PRONOUN.match(capability)  # also in a Spanish workspace whose answer was written in English
+    if not match:
+        return capability
+    noun = trigger_object(trigger, "en") or _PRONOUN_FALLBACK["en"][match.group(2).lower()]
+    return f"{match.group(1)} {noun}{capability[match.end():]}"
+
+
+def story_statement_fields(unit: dict[str, Any], language: str, voice: dict[str, str], roles: list[str] | None = None) -> dict[str, Any]:
+    """The parts of a value story's statement: what it does, when, for whom and why (the BA's words when confirmed).
+
+    IMP-439 (D-09): a benefit nobody confirmed is left out (no stock phrase); `roles` (a change's request) name the actor
+    of a story when no `GAP-USERS` did, taken from the trigger's own subject."""
     statement = str(unit.get("statement", "")).strip()
     parts = story_statement_parts(statement) if statement else {"trigger": "", "capability": ""}
     fallback = STORY_TEXT.get(language, STORY_TEXT["en"])["goal_fallback"].format(unit=unit.get("id", "SPEC-U-PENDING"))
-    fields = {"goal": parts["capability"] or fallback, "trigger": parts["trigger"], "actor": voice["actor"],
-              "benefit": voice["benefit"] or benefit, "language": language}
+    goal = resolve_pronoun(parts["capability"], parts["trigger"], language) if parts["capability"] else fallback
+    actor = voice["actor"] or (trigger_actor(parts["trigger"], language, roles) if roles else "")
+    fields = {"goal": goal, "trigger": parts["trigger"], "actor": actor, "benefit": voice["benefit"], "language": language}
     if voice["benefit"]:
-        fields["benefit_is_goal"] = True  # the BA's objective is a purpose ("reduce ..."), the generic benefit is a clause
+        fields["benefit_is_goal"] = True  # the BA's objective is a purpose ("reduce ..."), not a clause
     return fields
 
 
@@ -404,7 +510,7 @@ def build_backlog_story_specs(
             "slicing": slicing_decision["slicing"],
             "slicing_rationale": slicing_decision["rationale"],
             "description": text["description"].format(unit=unit.get("id", "SPEC-U-PENDING")),
-            **story_statement_fields(unit, language, voice, text["benefit"]),
+            **story_statement_fields(unit, language, voice),
             "domain": domain_for_spec_unit(unit),
             "trace": trace,
             "context": source_context,
@@ -567,9 +673,9 @@ def title_for_spec_unit_story(unit: dict[str, Any]) -> str:
     if statement:
         cleaned = re.sub(r"^(When|While|If|Where|The system shall|Cuando|Mientras|Si|Donde)\s+", "", statement, flags=re.I)
         cleaned = cleaned.rstrip(".")
-        return f"{unit_id} - {table_cell(cleaned, 96)}"
+        return f"{unit_id} - {table_cell(word_cut(cleaned, 96))}"
     raw_title = str(unit.get("title", unit_id)).strip()
-    return f"{unit_id} - {table_cell(raw_title, 96)}"
+    return f"{unit_id} - {table_cell(word_cut(raw_title, 96))}"
 
 
 def goal_for_spec_unit(unit: dict[str, Any], language: str = "en") -> str:
@@ -1006,7 +1112,13 @@ def build_slice_story_specs(
     """IMP-416: one value story per slice (functionality x delta); the project path keeps build_backlog_story_specs."""
     language = language if language in STORY_TEXT else "en"
     text = STORY_TEXT[language]
-    voice = story_voice(project_id, language)
+    voices: dict[str, dict[str, str]] = {}
+
+    def change_voice(change_id: str) -> dict[str, str]:  # IMP-439: the actor the change itself confirmed, else the project's
+        if change_id not in voices:
+            voices[change_id] = story_voice(project_id, language, change_id or None)
+        return voices[change_id]
+
     rationale_text = {
         "es": "{fun}: {n} unidad(es) de {name}; {rationale}",
         "en": "{fun}: {n} unit(s) of {name}; {rationale}",
@@ -1035,7 +1147,7 @@ def build_slice_story_specs(
                     trace.append(entry)
         extra = len(units) - 1
         statement = strip_ears_lead(str(first.get("statement", ""))).rstrip(".")
-        title = f"{item['name']}: {table_cell(statement, 80)}" + (f" (+{extra})" if extra else "")
+        title = f"{item['name']}: {table_cell(word_cut(statement, 80))}" + (f" (+{extra})" if extra else "")
         story = {
             "id": story_id,
             "type": "value_story",
@@ -1048,7 +1160,7 @@ def build_slice_story_specs(
                 fun=item["functionality"], n=len(units), name=item["name"], rationale=item["rationale"]
             ),
             "description": text["description"].format(unit=", ".join(item["units"])),
-            **story_statement_fields(first, language, voice, text["benefit"]),
+            **story_statement_fields(first, language, change_voice(change), request_roles(project_id, change) if change else None),
             "domain": domain_for_spec_unit(first),
             "trace": sorted(trace),
             "context": context_row_for_spec_unit(first),

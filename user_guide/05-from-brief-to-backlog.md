@@ -181,13 +181,13 @@ This is the real `US-001` of this run (abridged, from `04_backlog/US-001.md`). A
 ```text
 ## User Story
 
-As the Purchasing analysts, I want to send it to the approvals queue of the Head of Purchasing when an analyst
-submits a supplier registration above the approval threshold, so that the confirmed capability can be planned,
-built and validated without reinterpreting the PRD or inventing scope
+As the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing
+when an analyst submits a supplier registration above the approval threshold
 ```
 
 - The actor comes from the answers: "Purchasing analysts". When the answers do not confirm an actor, the story says "a user" instead of guessing one.
-- The story takes its language from the answers. Write them in the language of the project, or the sentence mixes two languages. Here "it" has no antecedent and the benefit is a fixed sentence, because the answers gave no benefit: both are known limits of the text, and you can improve them by answering the questions that feed the story. The title is cut in the middle of a word ("... the system shall send i") in the story file and in the epic file `EPIC-001.md`, another known limit. The board (`BACKLOG.md`) shows no title.
+- The story takes its language from the answers. Write them in the language of the project, or the sentence mixes two languages. The capability names its object ("send the supplier registration"), never a bare "it": the answer said "send it", and the story takes the thing from the trigger. The story has no "so that ..." clause because the answers gave no benefit: Sentinel does not invent one. When you confirm the objective of the project (`GAP-OBJECTIVE`), it becomes that clause ("to reduce ..."). The gap stays open until you answer it.
+- The title of the story (`# US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send…`) ends at a whole word, with an ellipsis, when the sentence is longer than the title allows. The same title is in the epic file `EPIC-001.md`. The board (`BACKLOG.md`) shows no title.
 - Below the sentence the file has the context references, the coverage by domain (a domain with no confirmed context says `[PENDING DOMAIN CONTEXT]`), the execution contract for an agent, the functional slice and the lifecycle (status and owner).
 - **Acceptance criteria**: five here, in a table with the classification of each (`AC-001-01` to `AC-001-05`: three fail-to-pass, one pass-to-pass, one evidence).
 - **Readiness and Done checklists**: what the story still misses before it is Ready or Done. For `US-001`: an implementation readiness score of 1.00 (it is 0.60 now, because technology and design context are pending) and an owner.
