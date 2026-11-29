@@ -167,7 +167,7 @@ class BriefBeforeAnswers(SnapshotWorkspaceCase):
         """A-13.3: /backlog before any specs exist asks for /specs, which compiles what it needs, not /brief."""
         code, _out, err = run_all(["backlog", "ALTA"])
         self.assertEqual(code, 4, err)
-        self.assertIn("Run /specs, then /backlog", err)
+        self.assertIn("Corré /specs, luego /backlog", err)  # IMP-441: the fix sentence follows the Spanish workspace
         self.assertNotIn("Run /brief, then /backlog", err)
         self.assertNotIn("resolve-gaps", err)
         assert_runnable(self, next_step_line(err))
