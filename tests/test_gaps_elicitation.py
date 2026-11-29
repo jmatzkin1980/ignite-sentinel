@@ -177,8 +177,10 @@ class WorkspaceTests(unittest.TestCase):
                 round_ = json.loads(out.getvalue())
                 self.assertEqual(len(round_["round"]), 2)
                 self.assertGreater(round_["remaining"], 0)
-                lenses = [item["lens"] for item in round_["round"]]
-                self.assertTrue(all(lens in {"business", "product"} for lens in lenses), lenses)
+                # IMP-439 (D-03): every blocking question comes first, then the rest by lens
+                severities = [item["severity"].strip("`").lower() for item in round_["round"]]
+                blocking_flags = [severity in {"critical", "high"} for severity in severities]
+                self.assertEqual(blocking_flags, sorted(blocking_flags, reverse=True), severities)
                 for item in round_["round"]:
                     self.assertEqual(item["choices"][-1]["text"], "Leave pending")
                     if len(item["choices"]) > 1:

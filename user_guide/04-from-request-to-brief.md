@@ -279,7 +279,7 @@ What the real run showed:
    |---|---|
    | The open gaps | `workspaces/ALTA_PROV/01_discovery/gap_round.md` |
 
-   Run `/brief ALTA_PROV --profile UI --genesis greenfield` once before this step (the brief adds five questions about its sections to the list). Without it the same command shows 25 open and 20 remaining, and the fifth question is `GAP-BUSINESS-RULES`. Real result for the thin note after the brief (abridged: 31 gaps, 4 of them blocking):
+   Run `/brief ALTA_PROV --profile UI --genesis greenfield` once before this step (the brief adds five questions about its sections to the list). Without it the same command shows 25 open and 20 remaining, and the fifth question is `GAP-BACKLOG-SLICING-READINESS`. Real result for the thin note after the brief (abridged: 31 gaps, 4 of them blocking):
 
    ```json
    {
@@ -296,7 +296,7 @@ What the real run showed:
    }
    ```
 
-   The first round was `GAP-SCOPE`, `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS` and `GAP-BRIEF-S1`. The round is a plan for your meeting: it does not list every blocking question (here `GAP-ACCEPTANCE` is blocking and was not in it), so rely on the interview script of the next step to send all of them.
+   The first round was `GAP-SCOPE`, `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-ACCEPTANCE` and `GAP-BACKLOG-SLICING-READINESS`: the four blocking questions come first and the rest of the five is filled with medium ones. A round never leaves a blocking question out while it lists a medium one; if more questions block than the number you asked for, the round brings every blocking one in full and says how many go over (`blocking_over_top` and `message` in the answer).
 
 2. Prepare the questions for the client.
 
@@ -341,13 +341,13 @@ What the real run showed:
 
    Send this file, not `gaps.md`, which is your working list.
 
-3. When the answers come back, go to [The client sent answers](#the-client-sent-answers), then ask for the next round of five. Rounds repeat until nothing blocks. In this run, round 1 closed `GAP-SCOPE`, `GAP-OBJECTIVE` and `GAP-USERS` (3 closed, 1 blocking left: `/maturity` said `BLOCKED` with `GAP-ACCEPTANCE`). The second round of five was all medium questions (`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S4`; 23 remaining), and the acceptance answer closed the last blocking one: `/maturity` said `READY_FOR_SPECS`, with a maturity score of 0.065 (the score shows progress; it is not a gate).
+3. When the answers come back, go to [The client sent answers](#the-client-sent-answers), then ask for the next round of five. Rounds repeat until nothing blocks. In this run, round 1 closed `GAP-SCOPE`, `GAP-OBJECTIVE` and `GAP-USERS` (3 closed, 1 blocking left: `/maturity` said `BLOCKED` with `GAP-ACCEPTANCE`). The second round of five opened with the blocking question still open (`GAP-ACCEPTANCE`) and went on with four medium ones (`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S3`; 23 remaining), and the acceptance answer closed the last blocking one: `/maturity` said `READY_FOR_SPECS`, with a maturity score of 0.065 (the score shows progress; it is not a gate).
 
 If you received many unrelated requests at once and are not sure how many projects they are, ask the assistant to group them by theme before you create anything ("triage these requests"). It cites each source and creates nothing; it uses the `sentinel-intake-triage` skill before `/init`.
 
 **How you know it worked.** The round lists at most the number of questions you asked for and says how many remain. The interview script opens with "These are the questions we need answered to complete the requirement, the most urgent first."
 
-**If something goes wrong.** The assistant says it cannot plan a round before the request is loaded: load the request first. Real: `sentinel error: Cannot plan a round before /ingest creates 01_discovery/gaps.md.` (exit 4, next step *Run /ingest first*). In a workspace that only has a change, `/gaps --top` does not apply to the change: use `/export ALTA_PROV --artifact gaps --format interview --change CHG-001` for its script.
+**If something goes wrong.** The assistant says it cannot plan a round before the request is loaded: load the request first. Real: `sentinel error: Cannot plan a round before /ingest creates 01_discovery/gaps.md.` (exit 4, next step *Run /ingest first*). In a workspace that only has a change, `/gaps --top` does not apply to the change: real, `sentinel error: ALTA_PROV only has changes: /gaps --top does not apply to the change, which has no round planner; use /next --change or /gaps --change --id GAP --impact` (exit 4, next step `/next ALTA_PROV --change CHG-001`). For the change's script use `/export ALTA_PROV --artifact gaps --format interview --change CHG-001`.
 
 ## Preparing a meeting and processing the minutes
 

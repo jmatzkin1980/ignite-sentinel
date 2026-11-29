@@ -136,8 +136,8 @@ EXPECT = {
         "status_health": ("DIRTY", FIRST, S3, '"health": "DIRTY"'),
         "status_verdict": ("NOT_READY", FIRST, S3, '"verdict": "NOT_READY"'),
         "blocking_ids": (["GAP-ACCEPTANCE", "GAP-USERS"], FIRST, S3, '"blocking_open": ["GAP-ACCEPTANCE", "GAP-USERS"]'),
-        "round_ids": (["GAP-USERS", "GAP-BACKLOG-SLICING-READINESS", "GAP-BRIEF-S1", "GAP-BRIEF-S2", "GAP-BRIEF-S3"],
-                      FIRST, S4, "`GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1`, `GAP-BRIEF-S2` and `GAP-BRIEF-S3`"),
+        "round_ids": (["GAP-USERS", "GAP-ACCEPTANCE", "GAP-BACKLOG-SLICING-READINESS", "GAP-BRIEF-S1", "GAP-BRIEF-S2"],
+                      FIRST, S4, "`GAP-USERS`, `GAP-ACCEPTANCE`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` and `GAP-BRIEF-S2`"),
         "round_open_total": (30, FIRST, S4, '"open_total": 30'),
         "round_remaining": (25, FIRST, S4, '"remaining": 25'),
         "interview_deliverable": ("working", FIRST, S4, '"deliverable": "working"'),
@@ -168,16 +168,16 @@ EXPECT = {
         "final_stage": ("READY_FOR_BACKLOG", FIRST, S11, '"readiness_stage": "READY_FOR_BACKLOG"'),
     },
     "thin": {
-        "no_brief_round": ((25, 20, "GAP-BUSINESS-RULES"), THIN, THIN_H,
-                           "25 open and 20 remaining, and the fifth question is `GAP-BUSINESS-RULES`"),
-        "round1": (["GAP-SCOPE", "GAP-OBJECTIVE", "GAP-USERS", "GAP-BACKLOG-SLICING-READINESS", "GAP-BRIEF-S1"], THIN, THIN_H,
-                   "`GAP-SCOPE`, `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS` and `GAP-BRIEF-S1`"),
+        "no_brief_round": ((25, 20, "GAP-BACKLOG-SLICING-READINESS"), THIN, THIN_H,
+                           "25 open and 20 remaining, and the fifth question is `GAP-BACKLOG-SLICING-READINESS`"),
+        "round1": (["GAP-SCOPE", "GAP-OBJECTIVE", "GAP-USERS", "GAP-ACCEPTANCE", "GAP-BACKLOG-SLICING-READINESS"], THIN, THIN_H,
+                   "`GAP-SCOPE`, `GAP-OBJECTIVE`, `GAP-USERS`, `GAP-ACCEPTANCE` and `GAP-BACKLOG-SLICING-READINESS`"),
         "round1_counts": ((31, 26), THIN, THIN_H, '"open_total": 31'),
         "blocking_after_brief": (4, THIN, THIN_H, "31 gaps, 4 of them blocking"),
         "round1_closed": (["GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE"], THIN, THIN_H, "round 1 closed `GAP-SCOPE`, `GAP-OBJECTIVE` and `GAP-USERS`"),
         "blocked_by": (["GAP-ACCEPTANCE"], THIN, THIN_H, "`/maturity` said `BLOCKED` with `GAP-ACCEPTANCE`"),
-        "round2": (["GAP-BACKLOG-SLICING-READINESS", "GAP-BRIEF-S1", "GAP-BRIEF-S2", "GAP-BRIEF-S3", "GAP-BRIEF-S4"], THIN, THIN_H,
-                   "`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S4`; 23 remaining"),
+        "round2": (["GAP-ACCEPTANCE", "GAP-BACKLOG-SLICING-READINESS", "GAP-BRIEF-S1", "GAP-BRIEF-S2", "GAP-BRIEF-S3"], THIN, THIN_H,
+                   "`GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` to `S3`; 23 remaining"),
         "round2_remaining": (23, THIN, THIN_H, "23 remaining"),
         "ready": ("READY_FOR_SPECS", THIN, THIN_H, "`/maturity` said `READY_FOR_SPECS`"),
         "score": (0.065, THIN, THIN_H, "maturity score of 0.065"),
@@ -421,10 +421,9 @@ class TestThinNoteRounds(_Folder):
         self.check("thin", "score", self.mat2["metrics"]["maturity_score"])
         self.assertEqual(self.next2["key"], "specs")
 
-    @expected_defect("D-03")
     def test_round_lists_every_blocking_question(self) -> None:
-        """D-03: the first round holds GAP-ACCEPTANCE, which blocks; today the page says it was left out."""
-        self.assertIn("`GAP-ACCEPTANCE` is blocking and was not in it", section(THIN, THIN_H))
+        """D-03: the first round holds GAP-ACCEPTANCE, which blocks, and the page no longer says it was left out."""
+        self.assertNotIn("was not in it", section(THIN, THIN_H))
         self.assertIn("GAP-ACCEPTANCE", [g["id"] for g in self.r1["round"]])
 
 
@@ -612,10 +611,9 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
                       "t", "--change", "CHG-001")
             self.refused(res, 4, "/split --move needs a confirmed series; run /split --confirm first", h)
 
-    @expected_defect("D-03")
     def test_gaps_top_in_change_only_workspace_points_at_the_change(self) -> None:
         """D-03: /gaps --top in a workspace that only has a change names the change form, not '/ingest first'."""
-        self.assertIn("`/gaps --top` does not apply to the change", section(THIN, THIN_H))
+        self.assertIn("/gaps --top does not apply to the change, which has no round planner; use /next --change", section(THIN, THIN_H))
         with workdir():
             stage(["change_request_en.md"])
             ok("init", P)
