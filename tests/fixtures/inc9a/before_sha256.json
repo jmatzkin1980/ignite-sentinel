@@ -17,7 +17,7 @@
     "08_context_packs/discovery_focus.json": "4644a3c06473c3a84051b7947667681b97002175712f7543f0adb0862ae0bac5",
     "08_context_packs/implementation_readiness.json": "fadfa7cb39d5e1091dcc6a86710efc02998b24447952bdde1fc92e7d21ab9b42",
     "08_context_packs/slice_plan.json": "10969cd8cdf16fcffd4e23eb4f7e317749e08e2e8009c97981c783962bec2311",
-    "08_context_packs/specs_generation.json": "f7668f3f923984b15471a1a28f6e66d249f25b81b76d28a1321e9980e6b07cbc"
+    "08_context_packs/specs_generation.json": "8aededb4d3ce9f34238278bf002441be3c73a3b84a8bbf02c304827503184cfa"
   },
   "borrador": {
     "02_requirements/CHG-001/change_brief_report.json": "a20b1c4642b739ae6efa6c2e8575bc36d139424cbdfbf47ed2082fa8eb6d24ef",
@@ -77,6 +77,6 @@
     "08_context_packs/r1/backlog_generation.json": "307b73a885715b2e94d500f7eb934bf52e9a0823b9893e7583f63f9b8b07db6b",
     "08_context_packs/r1/implementation_readiness.json": "759498847b7efc87a76c4364ffa7a6484b172c15100ff66d54a7df1ff5b1488a",
     "08_context_packs/r1/slice_plan.json": "9e7084d8d32a28f7883b745a8530aeca110f78cc4c8bb1015e04caf0116b6d63",
-    "08_context_packs/r1/specs_generation.json": "ea67a6d01c97b4fe046bdda212018972bbde6c6dfb2363e698d134351b4a2686"
+    "08_context_packs/r1/specs_generation.json": "d677330d7ca849347e76ef2110709005757b5f9f752a96db39215b8b3a481302"
   }
 }
