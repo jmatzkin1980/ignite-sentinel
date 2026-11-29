@@ -138,7 +138,14 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     # IMP-439 (D-02): a retired source is deliberately out of memory, and /reindex skips it
     # with this same notion, so health does not ask for the index of its files either.
     retired = retired_source_keys(project_id)
+    # IMP-439 (final review I-1): the memory index is project-wide. A release runs in its mirror, which has none,
+    # so every node would be "not indexed" and `/reindex` could not clear it: the project's own /health owns this check.
+    from .release_scope import active_release
+
+    in_release = active_release() is not None
     for node in graph.get("nodes", []):
+        if in_release:
+            break
         if retired and node.get("path") and memory_key(project_id, node["path"]) in retired:
             continue
         # source_synthesis is deliberately never indexed (IMP-160): it is verbatim
