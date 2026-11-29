@@ -65,8 +65,9 @@ class AnsweredRoundTest(unittest.TestCase):
                 resolved = run(["resolve-gaps", pid, "--source", str(ANSWERS)])
             after = json.loads(report.read_text(encoding="utf-8"))
             answered = re.findall(r"^### (GAP-[A-Z0-9-]+)", ANSWERS.read_text(encoding="utf-8"), re.M)
-            # the fixture answers exactly the round the runtime asks
-            self.assertEqual(sorted(item["id"] for item in round_["round"]), sorted(answered))
+            # the fixture answers the round the runtime asks, and one gap beyond it (the counterpart)
+            # D-03 (0.43.0): a round plans the blocking gaps first, so GAP-ACCEPTANCE is in it and GAP-CTP-EXCLUSION is not
+            self.assertEqual(sorted(item["id"] for item in round_["round"]), sorted(set(answered) - {"GAP-CTP-EXCLUSION"}))
             self.assertEqual(sorted(resolved["closed"]), sorted(answered))
             self.assertEqual(resolved["closure_findings"], [])
 

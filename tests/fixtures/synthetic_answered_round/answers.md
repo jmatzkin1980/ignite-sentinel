@@ -4,6 +4,12 @@ These answers are invented for a test. They answer the first `/gaps --top 8` rou
 support-dashboard eval fixture, so the test can prove the circuit round → answer → fewer `⏳` marks.
 They measure the mechanism, not the real drop: that is measured on the first real project.
 
+### GAP-ACCEPTANCE
+- Answer: When the nightly refresh finishes, the system shall display the queue overview for the current quarter. When a team lead selects a queue, the system shall show its ticket volume, resolution time and backlog ageing.
+- Owner / source: Synthetic client round
+- Evidence or reference: Synthetic answered-round fixture
+- Decision status: confirmed
+
 ### GAP-BACKLOG-SLICING-READINESS
 - Answer: The first slice is the read-only queue overview for the current quarter; ageing drill-down and export are deferred, and splitting the overview by metric would stop producing value.
 - Owner / source: Synthetic client round
