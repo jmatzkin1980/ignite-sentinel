@@ -478,7 +478,7 @@ Real result (abridged):
 
 ```json
 {
-  "change_id": "CHG-003",
+  "event_id": "EVT-003",
   "source_id": "F-04",
   "source_authority": { "source_id": "F-04", "authority": "interaction" },
   "affected": ["GAP-001", "DEC-001", "REQ-002", "PRD-001", "SPEC-001", "SPEC-U-001", "US-001", "..."],
@@ -504,8 +504,8 @@ Real results (exit 4 for the backlog):
 
 ```text
 /health   "verdict": "DIRTY"
-          Semantic change may invalidate downstream trace links for CHG-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed CHG-003.
-/backlog  sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change CHG-003 may invalidate downstream trace links (...). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-003.
+          Semantic change may invalidate downstream trace links for EVT-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-003.
+/backlog  sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change EVT-003 may invalidate downstream trace links (...). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-003.
           next step: Run /brief, then /specs, then /backlog.
 ```
 
@@ -557,19 +557,19 @@ Real results (abridged): `/resolve-gaps` closes `GAP-BUSINESS-RULES` again with 
 
 If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`, and so are the criteria of a story that a new answer replaced.
 
-`/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `CHG-004` is still there:
+`/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `EVT-004` is still there:
 
 ```text
-sentinel error: Cannot run /quality while project health is DIRTY: Semantic change CHG-004 may invalidate downstream trace links (...). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-004; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
-next step: Run /trace ALTA_PROV --reviewed CHG-004, then /quality.
+sentinel error: Cannot run /quality while project health is DIRTY: Semantic change EVT-004 may invalidate downstream trace links (...). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-004; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
+next step: Run /trace ALTA_PROV --reviewed EVT-004, then /quality.
 ```
 
 The answer you applied cleared the flag of the change request. The minutes were prose only, and their one line is now covered by that answer, so you record the review:
 
-**Tell the assistant:** "The committee answer covers what the minutes said. Record that I reviewed CHG-004, then run the quality check and check health."
+**Tell the assistant:** "The committee answer covers what the minutes said. Record that I reviewed EVT-004, then run the quality check and check health."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-004 --reason "The committee answer is applied; the minutes add nothing else"
+/trace ALTA_PROV --reviewed EVT-004 --reason "The committee answer is applied; the minutes add nothing else"
 /quality ALTA_PROV
 /health ALTA_PROV
 ```
@@ -913,7 +913,7 @@ The analysis quotes both sides word for word: the note ("now go to the Complianc
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/CHG-002-change-analysis.json",
+  "analysis": ".../01_discovery/change_analyses/EVT-002-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "skipped_existing": [],
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -936,7 +936,7 @@ Real result of `/backlog` (exit 4, nothing rebuilt):
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
 1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
-2. Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-002.
+2. Semantic change EVT-002 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-002.
 ```
 
 Real result of `/next` (abridged): `"title": "Confirm a late change"`, `"command": "/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected"`. Nobody builds a backlog on a decision still in doubt.
@@ -997,7 +997,7 @@ The answer rebuilds the brief by itself, so `/brief` is not needed here. Real re
 **5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 
 ```text
-sentinel error: Cannot run /quality while project health is DIRTY: Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, ...). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-002; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
+sentinel error: Cannot run /quality while project health is DIRTY: Semantic change EVT-002 may invalidate downstream trace links (targets: GAP-001, ...). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-002; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
 ```
 
 You have already applied the change as an answer and regenerated, so record the review. The id is the one `/next` or `/health` names: it can differ from run to run.
@@ -1005,7 +1005,7 @@ You have already applied the change as an answer and regenerated, so record the 
 **Tell the assistant:** "I checked with the Head of Purchasing: the new route is the confirmed answer. Record the review."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-002 --reason "Checked with the Head of Purchasing: the new route is the confirmed answer, and the specs and backlog were rebuilt from it."
+/trace ALTA_PROV --reviewed EVT-002 --reason "Checked with the Head of Purchasing: the new route is the confirmed answer, and the specs and backlog were rebuilt from it."
 /quality ALTA_PROV
 /status ALTA_PROV
 ```

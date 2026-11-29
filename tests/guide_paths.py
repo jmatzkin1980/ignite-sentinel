@@ -48,3 +48,13 @@ def expected_defect(defect_id: str):
         fn.expected_defect_id = defect_id
         return unittest.expectedFailure(fn)
     return wrap
+
+
+# IMP-439 (inc 9c): status of every defect id, kept in step with docs/evolution/inc9c-ledger.md (git-ignored).
+# `tests/test_inc9c_ledger.py` fails when an `expected_defect` mark names an id that is `fixed` here.
+INC9C_LEDGER = {
+    "D-01": "fixed", "D-02": "fixed", "D-03": "fixed", "D-04": "fixed", "D-05": "fixed",
+    "D-06": "fixed", "D-07": "fixed", "D-08": "fixed", "D-09": "fixed", "D-10": "fixed",
+    "D-11": "fixed", "D-12": "fixed", "D-13": "documented", "D-14": "deferred", "D-15": "fixed",
+    "D-15b": "deferred", "D-16": "fixed", "D-17": "fixed",
+}

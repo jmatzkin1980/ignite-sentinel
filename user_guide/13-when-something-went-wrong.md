@@ -202,21 +202,21 @@ A later `/sync` without those words does not clear it, and neither does a note i
 ```
 
 ```text
-sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change CHG-006 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-006.
+sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change EVT-006 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-006.
 next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brief)
 ```
 
-**Tell the assistant:** "I checked with the Product Owner: nothing downstream changes. Record the review of CHG-006."
+**Tell the assistant:** "I checked with the Product Owner: nothing downstream changes. Record the review of EVT-006."
 
 **You'll see:** The change, how many links you marked as reviewed (14), and health clean.
 
 ```text
-/trace ALTA_PROV --reviewed CHG-006 --reason "Checked with the Product Owner: nothing downstream changes."
+/trace ALTA_PROV --reviewed EVT-006 --reason "Checked with the Product Owner: nothing downstream changes."
 ```
 
 ```json
 {
-  "change_id": "CHG-006",
+  "event_id": "EVT-006",
   "reviewed_links": 14,
   "at": "2026-11-28T21:12:34+00:00",
   "reason": "Checked with the Product Owner: nothing downstream changes.",
@@ -224,7 +224,7 @@ next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brie
 }
 ```
 
-Use the change id that `/health` names. Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names CHG-006.`, with the next step `Run /trace ALTA_PROV --reviewed CHG-006.`
+Use the id that `/health` names (`EVT-nnn` for a note loaded with `/sync`). Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names EVT-006.`, with the next step `Run /trace ALTA_PROV --reviewed EVT-006.`
 
 **How you know it worked.** `/health ALTA_PROV` no longer reports the knowledge change, and `/backlog` and `/quality` run.
 
@@ -382,6 +382,17 @@ next step: Wait for /backlog to finish, then run this command again.
 ```
 
 The lock belongs to the operating system, so a command that crashed never leaves it behind.
+
+### A command takes too long
+
+A command such as `/ingest`, `/brief`, `/sync` or `/reindex` normally ends in seconds to a minute, even with the optional LanceDB index installed. If one has run for several minutes with no output, the step that stalled is almost always the search index (LanceDB) on a machine with very little free memory. A hang was not reproduced in the tests of 0.43.0 (sixteen full runs, some under a memory cap, eight at the same time), so treat this as a precaution, not a known defect. What to do:
+
+1. **Stop it.** Press Ctrl+C in the terminal; if it does not end, close the terminal or end the `python` process in the Task Manager. In an agent session, interrupt the command.
+2. **Run it again with the JSON index.** In PowerShell: `$env:SENTINEL_MEMORY_BACKEND = "json"`, then the same command. (Linux or macOS: `export SENTINEL_MEMORY_BACKEND=json`.) The variable lasts for that terminal window.
+3. **Know what you give up.** With the JSON index, `/retrieve` and the packs lose the vector candidates (semantic retrieval): the search is lexical over the full JSON index. The traceability, the quotes and the results of the commands are the same; the search is slower on a very large workspace. [When memory runs in degraded mode](17-traceability-and-memory.md#when-memory-runs-in-degraded-mode) shows the real `/doctor` and `/health` in that mode.
+4. **Come back later.** When the machine has memory again, close that terminal (or remove the variable) and run `/reindex PROJECT_ID` to rebuild the index.
+
+**The lock file.** A command you stopped may leave `workspaces/<PROJECT_ID>/.sentinel/lock` behind, with the old command named in it. The file is not the lock: the lock belongs to the operating system and is released when the process ends, so there is nothing to clear and the next command runs. If the next command still stops with exit 6 ("Workspace ... is busy"), the old process is still alive: read the pid in the message, end that process, and run the command again. Do not delete the file to "release" it; deleting it releases nothing ([The workspace lock](19-appendix-security-admin.md#the-workspace-lock)).
 
 ### `/setup` refusals (exit 3 and 4)
 

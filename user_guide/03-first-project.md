@@ -529,7 +529,7 @@ Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) us
 | Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee_en.md` |
 | The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta_en.md` |
 
-Each `/sync` opens a record (`CHG-001`, `CHG-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
+Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
 
 ```json
 "source_authority": {
@@ -555,18 +555,18 @@ After the answers of step 6 (`/resolve-gaps ALTA_PROV --source input/answers_alt
   "project_id": "ALTA_PROV",
   "key": "health",
   "title": "Review the semantic change",
-  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Semantic change CHG-001 may invalidate downstream trace links (targets: GAP-001, DEC-001, DISC-003, REQ-001). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-001; or apply the change as an answer (### GAP-...) and regenerate.",
-  "command": "/trace ALTA_PROV --reviewed CHG-001",
+  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Semantic change EVT-001 may invalidate downstream trace links (targets: GAP-001, DEC-001, DISC-003, REQ-001). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-001; or apply the change as an answer (### GAP-...) and regenerate.",
+  "command": "/trace ALTA_PROV --reviewed EVT-001",
   "skill": "sentinel-health"
 }
 ```
 
 A *semantic change* is a note that may change the meaning of something already agreed. The minutes say a registration must now be approved by someone; Sentinel stores the line but cannot tell what it replaces, so it asks you to look. You have two ways out:
 
-- **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed CHG-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
+- **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed EVT-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
 - **It does change something.** Write it as an answer (`### GAP-...`) and run `/resolve-gaps`; the documents are regenerated from it.
 
-`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed CHG-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
+`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed EVT-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
 
 More on the choices in [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) and [New source midway](10-new-source-midway.md).
 

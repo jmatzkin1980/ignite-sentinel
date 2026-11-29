@@ -85,7 +85,7 @@ The assistant (skill `sentinel-sync`) reads the note and the confirmed question,
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/CHG-003-change-analysis.json",
+  "analysis": ".../01_discovery/change_analyses/EVT-003-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "gap_counts": {"open": 29, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 1, "total": 31},
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"

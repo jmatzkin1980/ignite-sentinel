@@ -565,6 +565,51 @@ All the extraction files are in `02_requirements/CHG-001/extraction/` (not in `0
 
 **The statement carries the value that was decided.** The quote is the request word for word (`5,000,000`). The statement is the requirement that the specs, the PRD, the stories and the test cases will be built from, so it must say what the cross-reads decided: in the example the design governs the threshold, so the statement says `1,000,000`. Sentinel checks the quote against the request. If the statement kept `5,000,000`, the requirement, the PRD, the story and its test case would carry the amount you rejected, and `/validate --change` would say `INVALID` and name the files (the number is what it looks for: a statement that overrules a value without a number is not detected). The fix is to propose that element again with the right statement; `/next --change` leads you through it. Read each statement that touches a decided question before you confirm it. The same check comes again at the consolidation, in [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#2-consolidate-the-brief).
 
+Real result of `/validate` on a change whose `BR-02` statement kept the request's value (abridged: the other four checks are `PASS`, and the `detail` of the check repeats the finding):
+
+```text
+$ python -m sentinel /validate ALTA_PROV --change CHG-001
+[exit 5]
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "verdict": "INVALID",
+  "findings": [
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then regenerate with /specs ALTA_PROV --change CHG-001, /backlog ALTA_PROV --change CHG-001 and /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+  ],
+  "checks": [
+    {
+      "id": "decided_values",
+      "status": "FAIL",
+      "detail": "(the same text as the finding)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+`/next --change CHG-001` on the same workspace does not hide it. It sends you to the command that names the fix:
+
+```text
+$ python -m sentinel /next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "validate",
+  "title": "Validate the change",
+  "text": "Run /validate --change CHG-001: there are findings to fix.",
+  "command": "/validate ALTA_PROV --change CHG-001",
+  "skill": "sentinel-health",
+  "warnings": []
+}
+```
+
 The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved surface of the border must end with an `UNCHANGED` row (here `BR-01` covers the tax ID check and the preserved paragraph covers the low-amount registration).
 
 ```text

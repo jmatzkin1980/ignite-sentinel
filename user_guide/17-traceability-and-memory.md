@@ -396,6 +396,12 @@ Sentinel is local-first.
 
 See [secure environments](19-appendix-security-admin.md).
 
+## If a command takes too long
+
+If `/ingest`, `/brief`, `/sync` or `/reindex` has run for minutes with no output on a machine with little free memory, stop it and repeat it with `SENTINEL_MEMORY_BACKEND=json` (PowerShell: `$env:SENTINEL_MEMORY_BACKEND = "json"`). Nothing is lost in what the commands write; you give up the vector candidates of `/retrieve` (semantic retrieval), which falls back to the lexical full scan of the JSON index described [above](#when-memory-runs-in-degraded-mode), and it is slower on a big workspace. Once memory is available again, remove the variable and run `/reindex PROJECT_ID`. A stopped command can leave a `.sentinel/lock` file; the lock itself is released by the operating system, so nothing has to be cleared (if exit 6 persists, end the old process: [the full steps](13-when-something-went-wrong.md#a-command-takes-too-long)). A hang was not reproduced in testing, so this is a precaution.
+
+The first time LanceDB creates its table it used to print a `WARN lance::dataset::write::insert ... it will be created` line on stderr. Since 0.43.0 Sentinel sets `LANCEDB_LOG=error` for its own process (a value you set yourself wins), so that line no longer appears; it was information, not a failure.
+
 ## If something goes wrong
 
 Start with [When something went wrong](13-when-something-went-wrong.md). The ones from this page:

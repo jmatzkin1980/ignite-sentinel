@@ -660,7 +660,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertEqual(res.code, 4)
         self.assertIn(f"Cannot run /backlog while project health is DIRTY: Semantic change {chg} may invalidate downstream "
                       "trace links", res.err)
-        self.assertIn("Semantic change CHG-", section(WRONG, h))
+        self.assertIn("Semantic change EVT-", section(WRONG, h))
         self.assertIn(f"/trace ALTA_PROV --reviewed {chg}", res.err)
         wrong = cli("trace", P, "--reviewed", "CHG-001")
         self.assertEqual(wrong.code, 3)

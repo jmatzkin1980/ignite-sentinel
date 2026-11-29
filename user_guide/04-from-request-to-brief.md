@@ -179,7 +179,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
    **You'll see:** The assistant confirms the file was added and says what it changed in what the project knows.
 
-   **What it means:** The project learns from the new file without replacing the first request or reopening questions already answered. The record it opens is called `CHG-001` even though it is not a change in the sense of [Open a change](07-open-a-change.md): it is the log entry for the new source.
+   **What it means:** The project learns from the new file without replacing the first request or reopening questions already answered. The record it opens is an event, `EVT-001`: the log entry for the new source. Change ids (`CHG-nnn`) only exist for a change in the sense of [Open a change](07-open-a-change.md).
 
    ```text
    /sync ALTA_PROV --source input/minutes_committee_en.md --note "committee 2026-11-14"
@@ -189,7 +189,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
    ```json
    {
-     "change_id": "CHG-001",
+     "event_id": "EVT-001",
      "source_id": "F-02",
      "source_authority": { "source_id": "F-02", "authority": "minutes" },
      "affected": ["GAP-001", "DEC-001", "REQ-002", "DISC-003", "REQ-001"],
@@ -200,10 +200,10 @@ These decide which parts of the brief are required. Sentinel proposes values fro
    ```json
    {
      "project_id": "ALTA_PROV",
-     "already_loaded": { "source_id": "F-02", "change_id": "CHG-001" },
+     "already_loaded": { "source_id": "F-02", "event_id": "EVT-001" },
      "source_id": "F-02",
      "source": "input/minutes_committee_en.md",
-     "message": "minutes_committee_en.md is already loaded as F-02 (CHG-001); nothing was written."
+     "message": "minutes_committee_en.md is already loaded as F-02 (EVT-001); nothing was written."
    }
    ```
 

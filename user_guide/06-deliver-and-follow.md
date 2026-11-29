@@ -387,7 +387,7 @@ Which files are safe to share is in the table under [Handing off to the delivery
 
    ```json
    {
-     "feedback_id": "CHG-003",
+     "event_id": "EVT-003",
      "accepted": [ "IFB-001" ],
      "rejected": [],
      "staleness": [],

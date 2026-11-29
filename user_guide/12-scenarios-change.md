@@ -504,6 +504,51 @@ The last one has no command, and says what `done` means:
 - **Deferred questions stop `--final`.** Nine non-blocking questions held back the final brief until each was classed as operational with a reason (`--impact operativo`); `construccion` instead if it blocks the build.
 - **The preserved surfaces.** The border had two preserved surfaces (the low-amount registration and the tax id check). Each one has to end with an `UNCHANGED` requirement; here those are `REQ-EARS-003` and `REQ-EARS-008`, and they come back in the specs as `preserved` and in the stories as pass-to-pass criteria.
 
+**The overruled value, as the CLI shows it.** Real result of `/validate` on a change whose `BR-02` statement kept the request's value (abridged: the other four checks are `PASS`, and the `detail` of the check repeats the finding):
+
+```text
+$ python -m sentinel /validate ALTA_PROV --change CHG-001
+[exit 5]
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "verdict": "INVALID",
+  "findings": [
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then regenerate with /specs ALTA_PROV --change CHG-001, /backlog ALTA_PROV --change CHG-001 and /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+  ],
+  "checks": [
+    {
+      "id": "decided_values",
+      "status": "FAIL",
+      "detail": "(the same text as the finding)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+`/next --change CHG-001` on the same workspace does not hide it. It sends you to the command that names the fix:
+
+```text
+$ python -m sentinel /next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "validate",
+  "title": "Validate the change",
+  "text": "Run /validate --change CHG-001: there are findings to fix.",
+  "command": "/validate ALTA_PROV --change CHG-001",
+  "skill": "sentinel-health",
+  "warnings": []
+}
+```
+
 | Goes in | Comes out |
 | --- | --- |
 | `input/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `01_discovery/CHG-001/` (questions, cross-reads, coherence view), `02_requirements/CHG-001/` (requirements, extraction, brief) |
