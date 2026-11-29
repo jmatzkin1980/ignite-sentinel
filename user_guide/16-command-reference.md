@@ -2204,6 +2204,20 @@ A hand-edit warning means: revert the edit, or carry the change through the owni
 
 **What it does.** Validates workspace structure and graph integrity: required files, id prefixes and duplicates, missing paths and edges, expected sections, structured citations, and on a brief v2 its marks, forbidden values, anchors and cross-consistency. It also reports non-blocking quality signals (requirement quality, semantic quality, cross-artifact consistency, ISO 29148 coverage) that never change the verdict.
 
+**`VALID` is not "healthy".** `VALID` says the artifacts are well formed. A blocker that `/health` lists (open blocking questions, a `Stale` story, a semantic change waiting for review) does not change the verdict, but `/validate` does not hide it: the field `health_blockers` lists each one with its next step, and each one is also the first entry of `warnings`. Real result of a project right after `/ingest` (abridged):
+
+```json
+{
+  "verdict": "VALID",
+  "health_blockers": [
+    { "finding": "Blocking gaps remain open.", "next_step": "/resolve-gaps ALTA_PROV --source ANSWERS" }
+  ],
+  "warnings": ["/health lists a blocker: Blocking gaps remain open. Next step: /resolve-gaps ALTA_PROV --source ANSWERS.", "..."]
+}
+```
+
+With a story set to `Stale` the blocker is `Backlog contains Stale stories after source changes: US-001.` and its next step `/story-status ALTA_PROV --story US-001 --set Draft`. `health_blockers` is `[]` when `/health` is `CLEAN`. `/validate --change` does not carry the field.
+
 **Type.** Read-only. Takes `--release` or `--change`.
 
 **Use it when.** Before a handoff or a release review.

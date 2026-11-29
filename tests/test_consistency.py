@@ -27,7 +27,6 @@ from pathlib import Path
 from tests import test_guide_scenarios_change as C
 from tests import test_guide_scenarios_project as GP
 from tests.change_inc8b_flow import isolated_flow
-from tests.guide_paths import expected_defect
 
 PID = GP.P
 FX = GP.FX
@@ -218,12 +217,20 @@ def disagreements(point: dict) -> list[str]:
     return found
 
 
-def validate_ignores_health(point: dict) -> list[str]:
-    """`/validate` says VALID although `/health` lists a blocker of its own (open blocking gaps, a Stale story...)."""
+def validate_hides_health(point: dict) -> list[str]:
+    """`/validate` does not name a blocker `/health` lists (open blocking gaps, a Stale story...) with its next step.
+
+    D-17: the verdict stays "the artifacts are well formed"; the blockers are the `health_blockers` field and one warning each.
+    """
     health, validate = point["health"], point["validate"]
-    if health.get("findings") and validate.get("verdict") == "VALID":
-        return [f"/health lists {health['findings']} but /validate says VALID"]
-    return []
+    found: list[str] = []
+    listed = {item["finding"]: item for item in validate.get("health_blockers", [])}
+    for finding in health.get("findings", []):
+        item = listed.get(finding)
+        warned = [w for w in validate.get("warnings", []) if finding in w and "Next step: " in w]
+        if not item or not item.get("next_step") or not warned:
+            found.append(f"/health lists {finding!r} but /validate does not name it with a next step")
+    return found
 
 
 CHG_ID = re.compile(r"(?<![A-Z-])CHG-\d+")
@@ -261,11 +268,14 @@ class TestFieldConsistency(unittest.TestCase):
         problems = {name: found for name, point in checkpoints() if (found := disagreements(point))}
         self.assertEqual(problems, {})
 
-    @expected_defect("D-17")
-    def test_validate_is_not_valid_with_a_health_blocker(self) -> None:
-        """D-17: `/validate` does not say VALID while `/health` lists a blocker of its own."""
-        problems = {name: found for name, point in checkpoints() if (found := validate_ignores_health(point))}
+    def test_validate_names_every_health_blocker(self) -> None:
+        """D-17: `/validate` keeps VALID for well-formed artifacts and names each blocker of `/health` with its next step."""
+        problems = {name: found for name, point in checkpoints() if (found := validate_hides_health(point))}
         self.assertEqual(problems, {})
+        blocked = [point for _, point in checkpoints() if point["health"].get("findings")]
+        self.assertTrue(blocked, "no checkpoint has a health blocker: the test would prove nothing")
+        for point in blocked:
+            self.assertEqual(point["validate"]["verdict"], "VALID", point["label"])  # the verdict is not the blockers
 
     def test_status_changes_only_workspace_with_finished_change(self) -> None:
         """D-06: `/status P` (no `--change`) in a workspace that only holds a finished change does not report project gates

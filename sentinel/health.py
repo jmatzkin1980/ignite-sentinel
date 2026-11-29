@@ -604,6 +604,20 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             for entry in sorted(entries.values(), key=lambda e: e["rank"])]
 
 
+def health_blockers(project_id: str) -> list[dict[str, str]]:
+    """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
+
+    The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
+    """
+    collected = collect_health(project_id)
+    blockers: list[dict[str, str]] = []
+    for fix in health_fixes(project_id, collected):
+        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
+        for finding in fix["findings"]:
+            blockers.append({"finding": finding, "next_step": ", then ".join(dict.fromkeys(steps))})
+    return blockers
+
+
 def open_blocking_gaps(project_id: str) -> list[str]:
     """The ids of the blocking gaps still open in gaps.md, in the order the file lists them."""
     path = workspace_path(project_id) / "01_discovery" / "gaps.md"
