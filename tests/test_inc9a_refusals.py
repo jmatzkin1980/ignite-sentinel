@@ -103,8 +103,8 @@ class StoryCase(SnapshotWorkspaceCase):
         """A-34: the backlog exists; it is the id that is wrong."""
         code, _, err = run_all(["story-status", "ALTA", "--story", "US-099", "--set", "Ready"])
         self.assertEqual(code, 3, err)
-        self.assertIn("Story does not exist: US-099", err)
-        self.assertIn("Known stories: US-001", err)
+        self.assertIn("La historia no existe: US-099", err)  # ALTA is a Spanish workspace (IMP-439, D-11)
+        self.assertIn("Historias conocidas: US-001", err)
         self.assertNotIn("Run /backlog", err)
         parse_command(next_step_of(err))
 

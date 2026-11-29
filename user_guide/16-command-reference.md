@@ -863,7 +863,7 @@ python -m sentinel /resolve-gaps ALTA_PROV --source input/client-gap-response.md
 
 **`--change` in detail.**
 
-- When `GAP-SCOPE` closes with a valid `Borde:` block (one line per surface: zone, type and name separated by bars), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written.
+- When `GAP-SCOPE` closes with a valid `Borde:` or `Border:` block (one line per surface: zone, type and name separated by bars; the zone and type words are accepted in Spanish or English), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written.
 - In a change, `Closure reason: by_baseline` (`Motivo de cierre`) closes a gap only when the answer is confirmed and `Evidence or reference` holds a backticked `00_raw/` path followed by a quote of 20 or more characters that appears literally in that file; a change note never counts.
 - Otherwise the gap stays `ANSWERED` with a finding.
 - In a change, an answer phrased as EARS ("the system shall", "el sistema debe") also carries `- Delta: ADDED | MODIFIED | REMOVED | UNCHANGED` (`GAP-SCOPE` is exempt; plain prose needs none): without a valid Delta it does not close and stays `ANSWERED` with a proposal (`delta_findings`).

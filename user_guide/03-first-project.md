@@ -42,7 +42,7 @@ In scope: registration form, approvals queue and tax id validation. Out of scope
 Metric: average registration time measured on the monthly Purchasing report.
 ```
 
-Sentinel writes each workspace in the language of its sources. This request is in English, so the questions, the interview script and the brief come out in English (a few fixed section titles of the brief, such as *Identidad y Valor*, stay in Spanish), and the client answers in English too. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
+Sentinel writes each workspace in the language of its sources. This request is in English, so the questions, the interview script and the brief come out in English, and the client answers in English too. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
 
 Optionally, check the setup first (`/doctor`; see [Install](02-install.md)). The verdict is the first field of its answer and should be `"verdict": "PASS"`. In a Claude Code clone, send `/sentinel /doctor`, because Claude Code has its own `/doctor`; with the plugin, `sentinel /doctor`.
 
@@ -141,7 +141,7 @@ Real result (abridged):
   "project_id": "ALTA_PROV",
   "project_brief": ".../02_requirements/project-brief.md",
   "brief_section_readiness": { "coverage_score": 0.0, "sections_populated": 0, "sections_total": 6, "...": "..." },
-  "warnings": [ "Section 2 (Lente de Negocio (actores)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
+  "warnings": [ "Section 2 (Business Lens (actors)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
   "blocked": false,
   "brief_settings": {
     "confirmed": true,

@@ -4,7 +4,7 @@ This brief is the mature discovery output. It reflects iterated requirement evid
 
 Depth principle: the brief should be complete enough to guide domain work without becoming the domain deliverable itself. Design, Technology, and Quality may deepen the analysis later in dedicated context packs.
 
-## 1. Identidad y Valor
+## 1. Identity and Value
 
 Initiative: Operations Risk Dashboard _(source: `00_raw/`)_
 
@@ -15,43 +15,43 @@ Outcome and metrics:
 - Expected outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `00_raw/`)_
 - Metric: `30 percent` — "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
 
-## 2. Lente de Negocio: Actores y Necesidades
+## 2. Business Lens: Actors and Needs
 
 - Objective: let operations leads review risk queues before the daily meeting. _(source: `00_raw/`)_
 - Users: operations leads. _(source: `00_raw/`)_
 
-## 3. Lente de Producto: Proceso y Journey
+## 3. Product Lens: Process and Journey
 
 - Current state (as-is): "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
 - Target process (to-be): tracked by `GAP-PRODUCT-ASIS-TOBE`.
 - In scope: "In scope: read-only risk dashboard for open queues." _(source: `00_raw/`)_
 - Out of scope: "Out of scope: editing cases." _(source: `00_raw/`)_
 
-### No-Objetivos (Non-Goals)
+### Non-Goals
 
 - No non-goals recorded: no out-of-scope/not-applicable gap closures or scope decisions exclude work yet. Populated only from governed data; never invented.
 
-## 4. Lente de Diseno: Flujos y Resiliencia UX
+## 4. Design Lens: Flows and UX Resilience
 
 - [PENDING INPUT]: no evidence in client input yet; tracked by `GAP-DESIGN-FLOW`. Provide via the domain context pack.
 
 Sweet spot: identify affected journeys, screens, decisions, states, and UX constraints; detailed prototypes and final interaction specs belong in the design context pack.
 
-## 5. Lente Tecnico: Datos, Conectividad y Arquitectura
+## 5. Technical Lens: Data, Connectivity and Architecture
 
 - [PENDING INPUT]: no evidence in client input yet; tracked by `GAP-TECH-DATA-SOURCE`. Provide via the domain context pack.
 
 Data and contract depth: include key entities, critical fields, and contract direction only when needed; exhaustive dictionaries, schemas, and sequence diagrams belong in the technology context pack.
 
-## 6. Gobernanza y Restricciones
+## 6. Governance and Constraints
 
 - [PENDING INPUT]: no evidence in client input yet; tracked by `GAP-GOVERNANCE-CONSTRAINTS`. Provide via the domain context pack.
 
 Auditability and traceability expectations: all downstream artifacts must cite this brief and raw evidence.
 
-## 7. Decisiones, Seeds e Inferencias
+## 7. Decisions, Seeds and Inferences
 
-### Seeds Confirmadas o Pendientes
+### Confirmed or Pending Seeds
 
 | Seed ID | Lens | Origin Type | Origin Ref | Atomic Statement | Status | Node Type |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -66,17 +66,17 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 | SEED-009 | product | INPUT | `RAW-001` | Current state and target state are not both explicit enough to compare impact. | PENDING | GAP_PLACEHOLDER |
 | SEED-010 | product | INPUT | `RAW-001` | Backlog slicing signals are not explicit enough: first value slice, workflow paths, variants, rule deferral, or story boundaries are unclear. | PENDING | GAP_PLACEHOLDER |
 
-### Decisiones
+### Decisions
 
 | Decision ID | Status | Parent | Decision Needed |
 | --- | --- | --- | --- |
 | DEC-001 | PENDING | `REQ-001` | Confirm scope, success criteria, and implementation constraints with stakeholders. |
 
-### Supuestos Gobernados
+### Governed Assumptions
 
 - No structured evidence found yet.
 
-### Cobertura Multi-Lente
+### Multi-Lens Coverage
 
 | Lens | Reviewer Stance | Evidence Found | Critical Questions | Related Gaps |
 | --- | --- | --- | --- | --- |
@@ -86,12 +86,12 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 | design | UX/UI Designer | Source only; no domain context folder evidence | Which journey, screens, states, error/empty/loading behavior, or accessibility requirements are unresolved? | `GAP-DESIGN-FLOW`, `GAP-DESIGN-PROTOTYPE-INPUT`, `GAP-DESIGN-STATES` |
 | quality | Quality Lead | Source only; no domain context folder evidence | What acceptance criteria, risks, negative paths, stale/missing data cases, or test evidence are missing? | `GAP-ACCEPTANCE`, `GAP-PRD-NFR-KPI`, `GAP-QUALITY`, `GAP-QUALITY-HANDOFF` |
 
-### Inferencias Controladas
+### Controlled Inferences
 
 - Any inference must name the source signal and the risk if wrong.
 - Inferences cannot close critical or high gaps without client/domain confirmation.
 
-## 8. Radar de Incertidumbres: GAPs
+## 8. Uncertainty Radar: GAPs
 
 - `GAP-BUSINESS-RULES` (business, medium): Business rules, exclusions, or decision rules are not explicit enough for downstream slicing.
 - `GAP-PRD-PERSONA-DETAIL` (business, medium): Persona attributes are not complete enough for a PRD: goals, pain points, proficiency, and usage frequency are unclear.
@@ -120,7 +120,7 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 - `GAP-DESIGN-STATES` (design, medium): Required UI states for loading, empty, error, and recovery are not explicit.
 - `GAP-DESIGN-PROTOTYPE-INPUT` (design, medium): The requirement does not make clear what Design must prototype or validate in user flows.
 
-## 9. Preparacion para PRD, Specs y Backlog
+## 9. Readiness for PRD, Specs and Backlog
 
 - PRD can expand this brief only from confirmed seeds, decisions, context folders, and traceable source material.
 - Specs must preserve system boundaries, data ownership, UX states, NFRs, and acceptance strategy.

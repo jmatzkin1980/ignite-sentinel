@@ -36,6 +36,55 @@ LENS_TITLES = {
     "5": "Lente Técnico",
     "6": "Gobernanza y Restricciones",
 }
+# IMP-439 (D-10): the titles above are the internal keys and the Spanish display; an English workspace
+# shows these. `display_title` is the only way a report or the v1 compiler prints a section title.
+LENS_TITLES_EN = {
+    "1": "Identity and Value",
+    "2": "Business Lens (actors)",
+    "3": "Product Lens (process/journey)",
+    "4": "Design Lens",
+    "5": "Technical Lens",
+    "6": "Governance and Constraints",
+}
+# The nine numbered sections of the compiled v1 brief, as the compiler prints them (es / en).
+BRIEF_SECTION_HEADINGS = {
+    "es": {
+        "1": "Identidad y Valor",
+        "2": "Lente de Negocio: Actores y Necesidades",
+        "3": "Lente de Producto: Proceso y Journey",
+        "4": "Lente de Diseno: Flujos y Resiliencia UX",
+        "5": "Lente Tecnico: Datos, Conectividad y Arquitectura",
+        "6": "Gobernanza y Restricciones",
+        "7": "Decisiones, Seeds e Inferencias",
+        "8": "Radar de Incertidumbres: GAPs",
+        "9": "Preparacion para PRD, Specs y Backlog",
+    },
+    "en": {
+        "1": "Identity and Value",
+        "2": "Business Lens: Actors and Needs",
+        "3": "Product Lens: Process and Journey",
+        "4": "Design Lens: Flows and UX Resilience",
+        "5": "Technical Lens: Data, Connectivity and Architecture",
+        "6": "Governance and Constraints",
+        "7": "Decisions, Seeds and Inferences",
+        "8": "Uncertainty Radar: GAPs",
+        "9": "Readiness for PRD, Specs and Backlog",
+    },
+}
+
+
+def display_title(section: str, language: str = "es") -> str:
+    """The short title of lens `section` ("1".."6") in the workspace language (the key stays Spanish)."""
+    table = LENS_TITLES_EN if language == "en" else LENS_TITLES
+    return table.get(section, LENS_TITLES.get(section, section))
+
+
+def section_heading(section: str, language: str = "es") -> str:
+    """The `## N.` heading text of the compiled v1 brief in the workspace language."""
+    table = BRIEF_SECTION_HEADINGS["en" if language == "en" else "es"]
+    return table[section]
+
+
 # lens -> (v2 ids it includes, v2 ids carved out of those)
 V2_LENS_MAP: dict[str, tuple[tuple[str, ...], tuple[str, ...]]] = {
     "1": (("1",), ()),

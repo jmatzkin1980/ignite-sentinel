@@ -178,13 +178,30 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
     raise HarvestError("Harvest rejected:\n- " + "\n- ".join(lines) + "\n" + tail, next_step=command)
 
 
+_OWNER_RE = {
+    False: re.compile(r"^who\s+owns\s+(?:the\s+)?", re.I),
+    True: re.compile(r"^qui[eé]n\s+(?:es\s+(?:el\s+)?(?:due[nñ]o|responsable)\s+de|posee)\s+", re.I),
+}
+
+
+def _confirm_subject(text: str, es: bool) -> str:
+    """IMP-439: what follows "Who confirms:" is a noun phrase; an "out of code" line that is itself a question
+    ("Who owns the X.") becomes "the owner of the X", and the closing period goes."""
+    text = text.strip().rstrip(".?").strip()
+    found = _OWNER_RE[es].match(text)
+    if found:
+        return ("el responsable de " if es else "the owner of the ") + text[found.end():]
+    return text
+
+
 def _gap(entry: dict[str, str], language: str, change: bool = False) -> dict[str, str] | None:
     digest = hashlib.sha256(f"{entry['kind']}|{entry['ref']}|{entry['text']}".encode("utf-8")).hexdigest()[:8].upper()
     es = language == "es"
     if entry["kind"] == "out_of_code":
         return {"id": f"GAP-HRV-{digest}", "lens": "technical", "severity": "low", "status": "OPEN", "kind": "domain",
                 "description": f"Out of code ({entry['ref']}): {entry['text']}"[:240],
-                "question": (f"¿Quién confirma: {entry['text']}?" if es else f"Who confirms: {entry['text']}?"),
+                "question": (f"¿Quién confirma: {_confirm_subject(entry['text'], True)}?" if es
+                             else f"Who confirms: {_confirm_subject(entry['text'], False)}?"),
                 "evidence_mention": f"harvest {entry['block']}", "origin": "harvest", "resolution_note": ""}
     if entry["kind"] == "divergence":
         if change:  # IMP-398: the change harvest speaks the change language and offers "build or fix it in this change"

@@ -75,7 +75,7 @@ sentinel error: No se puede generar specs mientras la madurez de los requisitos 
 next step: Corré /brief ALTA_PROV --profile UI --genesis greenfield, y después /resolve-gaps ALTA_PROV --source ANSWERS, y después /specs ALTA_PROV. (skill: sentinel-project-brief)
 ```
 
-Command names and file names stay as they are. A refusal that comes before the request is loaded has no language to follow yet, and a few messages are still in English in a Spanish workspace (an unknown story id, a folder passed as `--source`). They read the same way; the next step is what matters.
+Command names and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English.
 
 ### Nothing is there yet (exit 4)
 

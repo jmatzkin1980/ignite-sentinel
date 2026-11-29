@@ -812,7 +812,7 @@ CHANGE_COMMANDS = {
     "baseline": "/sources {pid} --load PATH --role linea_de_base --change {cid}",
     "lenses": "/resolve-gaps {pid} --source PATH --change {cid}",
     "crosses": "{cross_command}",
-    "cross_new_surfaces": "/cross {pid} --change {cid} --accept-new {first_candidate} --type TIPO --name NOMBRE",
+    "cross_new_surfaces": "/cross {pid} --change {cid} --accept-new {first_candidate} --type {type_word} --name {name_word}",
     "coherence_view": "/self-review {pid} --crosses --change {cid}",
     "coherence": "/self-review {pid} --crosses --change {cid} --source PATH",
     "extract_inventory": "/extract {pid} --change {cid}",
@@ -1075,10 +1075,11 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
     labels = CROSS_MISSING["es" if language == "es" else "en"]
     status = cross_status(project_id, change_id)
     pid, cid = project_id, change_id
+    file_word = "ARCHIVO" if language == "es" else "FILE"  # IMP-439 (D-11)
     commands = {
-        "linea_de_base": f"/harvest {pid} --source ARCHIVO --change {cid}",
-        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims ARCHIVO",
-        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims ARCHIVO",
+        "linea_de_base": f"/harvest {pid} --source {file_word} --change {cid}",
+        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims {file_word}",
+        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims {file_word}",
     }
     parts: list[str] = []
     first = ""
@@ -1108,7 +1109,7 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
         parts.append(part)
         if not first:
             first = (f"/cross {pid} --change {cid} --kind diseno --skip --reason \"…\"" if no_design
-                     else command.replace("ARCHIVO", "PATH"))
+                     else command.replace(file_word, "PATH"))
     return {"missing": "; ".join(parts), "n_missing": str(len(parts)), "cross_command": first}
 
 
@@ -1213,6 +1214,8 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         ctx["checks"] = (f"{warn} advertencia(s), {passed} sin observaciones" if change_language(project_id, change) == "es"
                          else f"{warn} warning(s), {passed} clean")
     language = change_language(project_id, change)
+    # IMP-439 (D-11): the placeholders of a command speak the change language
+    ctx["type_word"], ctx["name_word"] = ("TIPO", "NOMBRE") if language == "es" else ("TYPE", "NAME")
     if key == "crosses":
         found = _cross_step_context(project_id, change_id, language)
         ctx.update(missing=found["missing"], cross_command=found["cross_command"], n=int(found["n_missing"]))

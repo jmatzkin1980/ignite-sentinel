@@ -90,18 +90,18 @@ In a workspace that only has changes, a command written without `--change` is re
 
 **You'll see:** The scope question closed, the border confirmed with its surfaces, and a new round of review questions opened for the change, scoped to the border.
 
-**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. The words stay in Spanish even in an English file, and so does the label of the block, `Borde:`.
+**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. In an English file write them in English: the block is `Border:`, the zones are `new`, `adjacent` and `preserved`, and the types are `screen`, `process`, `endpoint`, `data`, `role`, `integration` and `rule`. The Spanish words and the label `Borde:` keep working in any file, so a border you already wrote does not change.
 
 ```markdown
 ### GAP-SCOPE
 - Answer: Supplier registration in the Purchasing backoffice, with approval by amount.
-- Borde:
-  - nuevo | pantalla | Approval inbox
-  - nuevo | regla | Approval by amount
-  - adyacente | endpoint | Supplier registration
-  - adyacente | dato | Suppliers table
-  - preservado | proceso | Low-amount registration
-  - preservado | regla | Tax ID check
+- Border:
+  - new | screen | Approval inbox
+  - new | rule | Approval by amount
+  - adjacent | endpoint | Supplier registration
+  - adjacent | data | Suppliers table
+  - preserved | process | Low-amount registration
+  - preserved | rule | Tax ID check
 - Owner / source: Head of Purchasing
 - Evidence or reference: Purchasing workshop notes, 2026-11-18
 - Decision status: confirmed
@@ -127,14 +127,14 @@ Printed (abridged):
 }
 ```
 
-Because the border has a screen, the new round includes the design and frontend questions. A border with no screen (only a process and a data table, say) opens none of them. Each border line cites the answer it came from.
+The border is stored with the Spanish words (`nuevo`, `pantalla`) whichever language you wrote it in. Because the border has a screen, the new round includes the design and frontend questions. A border with no screen (only a process and a data table, say) opens none of them. Each border line cites the answer it came from.
 
-One line that does not follow the format rejects the whole file and nothing is written. If the block is missing or called `Border:` the answer is this (the message is printed in Spanish, as the border words are):
+One line that does not follow the format rejects the whole file and nothing is written. If the block is missing the answer is this (the message follows the language of the workspace):
 
 ```text
-$ python -m sentinel /resolve-gaps ALTA_PROV --source input/scope-english-key.md --change CHG-001
-sentinel error: La respuesta a GAP-SCOPE no trae el bloque `Borde:` (una línea `zona | tipo | nombre` por superficie; zonas: nuevo, adyacente, preservado; tipos: pantalla, proceso, endpoint, dato, rol, integracion, regla).
-next step: Agregá `- Borde:` debajo de la respuesta de GAP-SCOPE y volvé a correr /resolve-gaps.
+$ python -m sentinel /resolve-gaps ALTA_PROV --source input/scope-no-border.md --change CHG-001
+sentinel error: The answer to GAP-SCOPE has no `Border:` block (one `zone | type | name` line per surface; zones: new, adjacent, preserved; types: screen, process, endpoint, data, role, integration, rule).
+next step: Add `- Border:` under the GAP-SCOPE answer and run /resolve-gaps again.
 [exit 3]
 ```
 
@@ -696,7 +696,7 @@ sentinel error: Harvest rejected:
 ## If something goes wrong
 
 - **`Workspace not found`.** Run `/init` first (step 1).
-- **The scope answer is rejected.** The `Borde:` block is missing or a line is wrong; fix the line and process the file again. Nothing was written.
+- **The scope answer is rejected.** The `Border:` block is missing or a line is wrong; fix the line and process the file again. Nothing was written.
 - **A baseline quote does not close the question.** The file was not loaded with `/sources --role linea_de_base`, or the quote is shorter than 20 characters or not literal.
 - **`/next --change` keeps asking for `crosses`.** One of the three cross-reads is missing. With a baseline registered, the harvest is required; waive it with `/cross ... --kind linea_de_base --skip --reason "..."`.
 - **`/next --change` names `lenses` and you have no blocking question.** Look for the new questions the cross-reads or the challenge opened (`/gaps --change`).

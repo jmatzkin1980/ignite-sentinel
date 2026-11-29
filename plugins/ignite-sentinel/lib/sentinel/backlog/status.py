@@ -29,6 +29,37 @@ class StoryGateRefusal(GateRefusal, StoryStatusError):
     """IMP-302: a DoR/DoD gate or a missing backlog stops the update (exit code 4)."""
 
 
+# IMP-439 (D-11): the refusals of /story-status speak the workspace language (the status names are vocabulary and stay).
+TEXT = {
+    "es": {
+        "invalid_status": "Estado de historia inválido '{value}'. Permitidos: {allowed}.",
+        "no_backlog": "La historia no existe: {story}. Corré /backlog antes de /story-status.",
+        "unknown_story": "La historia no existe: {story}. Historias conocidas: {known}.",
+        "illegal": "Transición de historia no permitida: {current} -> {next}.",
+        "dor": "La puerta DoR bloquea Ready: ",
+        "dod": "La puerta DoD bloquea Done: ",
+        "format": "la historia debe usar el formato US-NNN.",
+    },
+    "en": {
+        "invalid_status": "Invalid story status '{value}'. Allowed: {allowed}.",
+        "no_backlog": "Story does not exist: {story}. Run /backlog before /story-status.",
+        "unknown_story": "Story does not exist: {story}. Known stories: {known}.",
+        "illegal": "Illegal story transition: {current} -> {next}.",
+        "dor": "DoR gate blocks Ready: ",
+        "dod": "DoD gate blocks Done: ",
+        "format": "story must use the US-NNN format.",
+    },
+}
+
+
+def _text(project_id: str | None) -> dict[str, str]:
+    if not project_id:
+        return TEXT["en"]
+    from ..core.text import project_language
+
+    return TEXT[project_language(project_id)]
+
+
 STORY_STATUSES = ("Draft", "Ready", "In Progress", "In Review", "Done", "Blocked", "Stale")
 STATUS_ALIASES = {status.lower(): status for status in STORY_STATUSES}
 STATUS_ALIASES.update({status.lower().replace(" ", "-"): status for status in STORY_STATUSES})
@@ -46,10 +77,10 @@ LEGAL_TRANSITIONS = {
 AC_FREEZE_VERSION = 1
 
 
-def normalize_story_status(value: str) -> str:
+def normalize_story_status(value: str, project_id: str | None = None) -> str:
     status = STATUS_ALIASES.get(str(value).strip().lower())
     if not status:
-        raise StoryStatusError(f"Invalid story status '{value}'. Allowed: {', '.join(STORY_STATUSES)}.")
+        raise StoryStatusError(_text(project_id)["invalid_status"].format(value=value, allowed=", ".join(STORY_STATUSES)))
     return status
 
 
@@ -114,33 +145,35 @@ def update_story_status(
     owner: str | None = None,
     evidence: Path | None = None,
 ) -> dict[str, object]:
-    story_id = normalize_story_id(story_id)
-    next_status = normalize_story_status(status)
+    text = _text(project_id)
+    story_id = normalize_story_id(story_id, project_id)
+    next_status = normalize_story_status(status, project_id)
     base = workspace_path(project_id)
     story_path = base / "04_backlog" / f"{story_id}.md"
     if not story_path.exists():
         known = sorted(path.stem for path in (base / "04_backlog").glob("US-*.md"))
         if not known:
-            raise StoryGateRefusal(f"Story does not exist: {story_id}. Run /backlog before /story-status.",
+            raise StoryGateRefusal(text["no_backlog"].format(story=story_id),
                                    next_step=f"/backlog {project_id}")
         # A-34: the backlog is there; the id is what is wrong
-        raise StoryStatusError(f"Story does not exist: {story_id}. Known stories: {', '.join(known)}.",
+        raise StoryStatusError(text["unknown_story"].format(story=story_id, known=", ".join(known)),
                                next_step=f"/backlog-status {project_id}")
 
     current = lifecycle_for_story(project_id, story_id)
     current_status = current["status"]
+    illegal = text["illegal"].format(current=current_status, next=next_status)
     if next_status != current_status and next_status not in LEGAL_TRANSITIONS[current_status]:
-        raise StoryStatusError(f"Illegal story transition: {current_status} -> {next_status}.")
+        raise StoryStatusError(illegal)
     if current_status == "Done" and next_status == "Done":  # A-34: after Done only Stale is legal
-        raise StoryStatusError(f"Illegal story transition: {current_status} -> {next_status}.")
+        raise StoryStatusError(illegal)
 
     next_owner = current["owner"] if owner is None else str(owner).strip()
     evidence_record = register_acceptance_evidence(project_id, story_id, evidence) if evidence else None
     gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner))
     if next_status == "Ready" and gate_result["strict"] and not gate_result["dor"]["passed"]:
-        raise StoryGateRefusal("DoR gate blocks Ready: " + "; ".join(gate_result["dor"]["missing"]))
+        raise StoryGateRefusal(text["dor"] + "; ".join(gate_result["dor"]["missing"]))
     if next_status == "Done" and gate_result["strict"] and not gate_result["dod"]["passed"]:
-        raise StoryGateRefusal("DoD gate blocks Done: " + "; ".join(gate_result["dod"]["missing"]))
+        raise StoryGateRefusal(text["dod"] + "; ".join(gate_result["dod"]["missing"]))
 
     freeze_record = None
     if next_status == "Ready":
@@ -449,10 +482,10 @@ def slicing_from_story_markdown(text: str) -> str:
     return ""
 
 
-def normalize_story_id(value: str) -> str:
+def normalize_story_id(value: str, project_id: str | None = None) -> str:
     candidate = str(value).strip().upper()
     if not re.fullmatch(r"US-\d{3}", candidate):
-        raise StoryStatusError("story must use the US-NNN format.")
+        raise StoryStatusError(_text(project_id)["format"])
     return candidate
 
 
