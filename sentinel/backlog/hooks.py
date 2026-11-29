@@ -157,6 +157,60 @@ def mark_stories_stale(project_id: str, story_ids: list[str], reason: str, chang
     return marked
 
 
+_NOT_IMPLEMENTED = ("Draft", "Ready", "Blocked")
+
+
+def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dict[str, Any]:
+    """IMP-439 (D-15): the story of a unit that a later answer replaced is Stale with `replaced_by`, once.
+
+    `pairs` is every old story with the one that replaced it (it is also set on the story specs, so the file carries
+    `replaced_by`). A story not implemented goes Stale; one in progress or Done is only flagged for review (its work
+    exists, nobody restales it); a story already Stale just learns what replaced it, so it stops blocking health.
+    The pair is recorded in `story_replacements`: what the BA does with the story afterwards is not undone by the next
+    `/backlog`. Returns `pairs`, `marked` (Stale now) and `review` (flagged now).
+    """
+    from ..compilers.specs import read_spec_units
+
+    replaced_unit = {str(unit["id"]): str(unit["replaced_by"]) for unit in read_spec_units(project_id) if unit.get("replaced_by")}
+    story_of_unit = {str(story.get("source_unit", "")): str(story["id"]) for story in stories if story.get("source_unit")}
+    pairs = {story_of_unit[old]: story_of_unit[new] for old, new in replaced_unit.items() if old in story_of_unit and new in story_of_unit}
+    by_id = {str(story["id"]): story for story in stories}
+    for old, new in pairs.items():
+        by_id[old]["replaced_by"] = new
+    state = read_json(workspace_path(project_id) / "state.json", {})
+    recorded = state.get("story_replacements", {})
+    recorded = dict(recorded) if isinstance(recorded, dict) else {}
+    fresh = {old: new for old, new in pairs.items() if (recorded.get(old) or {}).get("replaced_by") != new}
+    result: dict[str, Any] = {"pairs": pairs, "marked": {}, "review": {}}
+    if not fresh:
+        return result
+    lifecycle = story_lifecycle_state(project_id)
+    timestamp = utc_now()
+    reason = "a later answer to the same question replaced this story's rule"
+    for old, new in fresh.items():
+        previous = lifecycle.get(old, {})
+        previous = previous if isinstance(previous, dict) else {}
+        status = str(previous.get("status", "Draft"))
+        owner = str(previous.get("owner", "")).strip()
+        if status in _NOT_IMPLEMENTED:
+            lifecycle[old] = {"status": "Stale", "owner": owner, "updated_at": timestamp, "stale_reason": reason, "replaced_by": new}
+            append_status_log(project_id, old, status, "Stale", owner)
+            by_id[old]["status"] = "Stale"
+            result["marked"][old] = new
+            action = "stale"
+        elif status == "Stale":
+            lifecycle[old] = {**previous, "replaced_by": new}
+            result["marked"][old] = new
+            action = "stale"
+        else:
+            lifecycle[old] = {**previous, "replacement_review": new}
+            result["review"][old] = new
+            action = "review"
+        recorded[old] = {"replaced_by": new, "action": action, "recorded_at": timestamp}
+    update_state(project_id, story_lifecycle=lifecycle, story_replacements=recorded, last_story_staleness_update=timestamp)
+    return result
+
+
 def story_spec_units(item: dict[str, Any]) -> set[str]:
     units: set[str] = set()
     grouped = item.get("source_units", [])  # IMP-433: a grouped story of a change lists every unit it covers

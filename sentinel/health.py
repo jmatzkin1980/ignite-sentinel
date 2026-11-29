@@ -295,7 +295,9 @@ def backlog_lifecycle_findings(project_id: str) -> list[str]:
     lifecycle = state.get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
         return []
-    stale = sorted(story_id for story_id, item in lifecycle.items() if isinstance(item, dict) and item.get("status") == "Stale")
+    # IMP-439 (D-15): a story a later answer replaced is Stale for good and says what replaced it: nothing to review
+    stale = sorted(story_id for story_id, item in lifecycle.items()
+                   if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by"))
     if not stale:
         return []
     return ["Backlog contains Stale stories after source changes: " + ", ".join(stale) + "."]

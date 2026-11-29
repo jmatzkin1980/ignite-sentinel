@@ -292,10 +292,31 @@ def register_acceptance_criteria_freeze(project_id: str, story_id: str, story_pa
     return record
 
 
-def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def replacement_deltas(stories: list[dict[str, Any]], replacements: dict[str, str]) -> list[dict[str, Any]]:
+    """IMP-439 (D-15): the old story's criteria against the ones of the story that replaced it, one row per old criterion."""
+    by_id = {str(story.get("id", "")): story for story in stories}
+    deltas: list[dict[str, Any]] = []
+    for old_id, new_id in sorted(replacements.items()):
+        old, new = by_id.get(old_id), by_id.get(new_id)
+        if not old or not new:
+            continue
+        old_items = acceptance_snapshot_from_items(old.get("acceptance", []))
+        new_items = acceptance_snapshot_from_items(new.get("acceptance", []))
+        for position, frozen in enumerate(old_items):
+            current = dict(new_items[position]) if position < len(new_items) else {}
+            if current:
+                current["criterion"] = f"{new_id} {current['id']}: {current['criterion']}"
+            deltas.append(acceptance_delta(old_id, frozen["id"], "replaced", frozen, current or None))
+    return deltas
+
+
+def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, Any]],
+                                      replacements: dict[str, str] | None = None) -> list[dict[str, Any]]:
     state = read_json(state_path(project_id), {})
     freezes = state.get("acceptance_criteria_freezes", {})
-    if not isinstance(freezes, dict) or not freezes:
+    if not isinstance(freezes, dict):
+        freezes = {}
+    if not freezes and not replacements:
         return []
 
     deltas: list[dict[str, Any]] = []
@@ -316,6 +337,7 @@ def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, A
         for ac_id, current in current_items.items():
             if ac_id not in frozen_items:
                 deltas.append(acceptance_delta(story_id, ac_id, "added_after_freeze", None, current))
+    deltas += replacement_deltas(stories, replacements or {})
 
     if deltas:
         report_path = write_acceptance_criteria_delta_report(project_id, deltas)
@@ -431,6 +453,12 @@ def write_acceptance_criteria_delta_report(project_id: str, deltas: list[dict[st
         )
         for delta in deltas
     )
+    replaced_note = (
+        "\nRows with change `replaced` list the criteria of a story that a later answer to the same question replaced "
+        "(`REMOVED`): the left cell is the old criterion, the right one is the criterion of the story that replaces it. "
+        "A story in progress or Done is flagged for review, not changed.\n"
+        if any(delta["change_type"] == "replaced" for delta in deltas) else ""
+    )
     write_text(path, f"""# Acceptance Criteria Delta Report - {project_id}
 
 Generated: {timestamp}
@@ -438,7 +466,7 @@ Generated: {timestamp}
 This report records explicit diffs against acceptance criteria frozen by `/story-status --set Ready`.
 Existing frozen criteria must not change silently during backlog regeneration; new criteria are listed as `added_after_freeze` for review.
 {DELTA_LEGEND}
-
+{replaced_note}
 | Story | AC | Delta | Change | Frozen Criterion | Current Criterion |
 | --- | --- | --- | --- | --- | --- |
 {rows}

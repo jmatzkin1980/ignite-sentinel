@@ -553,9 +553,9 @@ Real results (abridged): after the second `/sync` the register says `"unconfirme
 
 Real results (abridged): `/resolve-gaps` closes `GAP-BUSINESS-RULES` again with `"rewritten_places": ["2.2"]`: the brief now states the Finance manager as approver in section 2.2. `/specs` and `/backlog` run with `"foundation_warnings": []` (they list only what is still out of date, never the file the command just rewrote) and the spec-unit change record says `"changed": []`. Change records are in `07_changes/04_regeneration/`.
 
-> **Warning: the story did not change.** The brief now names the Finance manager as approver, but the specs and `US-001` still send the registration to the queue of the Head of Purchasing. `"changed": []` means no confirmed behaviour moved: an answer to the rules question reaches the brief, not the behaviour a story already holds. Do not hand `US-001` over as it is. To change what the story says, answer the question that holds the behaviour (here `GAP-ACCEPTANCE`, as in [Scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)) and rebuild the specs and the backlog.
+> **Warning: the story did not change.** The brief now names the Finance manager as approver, but the specs and `US-001` still send the registration to the queue of the Head of Purchasing. `"changed": []` means no confirmed behaviour moved: an answer to the rules question reaches the brief, not the behaviour a story already holds. Sentinel marks an old story as replaced only when a new answer arrives to the **same question** that holds the behaviour ([Scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) shows it: `US-001` goes `Stale` with `replaced_by`); this answer belongs to another question (`GAP-BUSINESS-RULES`), so nothing links it to `US-001`. Do not hand `US-001` over as it is. To change what the story says, answer the question that holds the behaviour (here `GAP-ACCEPTANCE`, as in Scenario 9) and rebuild the specs and the backlog.
 
-If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`.
+If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`, and so are the criteria of a story that a new answer replaced.
 
 `/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `CHG-004` is still there:
 
@@ -980,9 +980,19 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 |---|---|
 | The answer file | `GAP-ACCEPTANCE` closed again (`"closed": ["GAP-ACCEPTANCE"]`), the brief rebuilt with the new rule, new `03_specs/`, `04_backlog/` and `05_quality/` files, and a change record under `07_changes/04_regeneration/` |
 
-The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and the backlog has `"story_count": "2"`. In another run, where `US-001` was already Ready, it stayed Ready and no file listing acceptance-criteria differences was written.
+The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer). Because `GAP-ACCEPTANCE` was answered again, `SPEC-U-001` now says `replaced_by: SPEC-U-002` in its file. `/backlog` answers `"story_count": "2"` and (abridged):
 
-> **Warning: two stories now contradict each other, and Sentinel does not say so.** `US-001` still sends the registration to the Head of Purchasing and `US-002` sends it to the Compliance reviewer. The old story is not retired and nothing marks it as replaced, and `/status` still ends `READY_WITH_WARNINGS`. Do this before anyone builds: (1) open `03_specs/units/SPEC-U-001.md` and `SPEC-U-002.md` and name the unit the board note replaced; (2) tell the delivery team in writing which story is replaced by which (`US-001` by `US-002` here); (3) if you want the board to show it, set the old story by hand to a status that stops work, for example `/story-status ALTA_PROV --story US-001 --set Blocked` (it is only a mark: Sentinel does not link it to its replacement).
+```json
+"replaced_stories": { "US-001": "US-002" }
+```
+
+`US-001` is `Stale` and its file says `replaced_by: US-002`; the line is in `04_backlog/status_log.md` (`Draft -> Stale`). `04_backlog/acceptance_criteria_deltas.md` lists the criteria of `US-001` against the ones of `US-002`, one row per old criterion, marked `REMOVED` with the change `replaced` (the first row, abridged):
+
+```text
+| US-001 | `AC-001-01` | REMOVED | replaced | Given `SPEC-U-001` is confirmed ..., the system shall send it to the approvals queue of the Head of Purchasing. ... | US-002 AC-002-01: Given `SPEC-U-002` is confirmed ..., the system shall send it to the approvals queue of the Compliance reviewer. ... |
+```
+
+> **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**: the second answer to `GAP-ACCEPTANCE` replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
 
 **5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 

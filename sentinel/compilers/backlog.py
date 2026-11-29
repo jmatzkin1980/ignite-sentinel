@@ -776,6 +776,7 @@ def render_story(project_id: str, epic_id: str, story: dict[str, Any], story_for
         product_requirement = f"`{story['change']}`, `{story['fr']}`, `{story['jtbd']}`"
     else:
         product_requirement = f"`REQ-001`, `PRD-001`, `SPEC-001`, `{story['fr']}`, `{story['jtbd']}`"
+    replaced_front = f"replaced_by: {story['replaced_by']}\n" if story.get("replaced_by") else ""
     return f"""---
 id: {story['id']}
 project: {project_id}
@@ -784,7 +785,7 @@ status: {story.get('status', 'Draft')}
 owner: "{story.get('owner', '')}"
 label: {story['label']}
 type: {story['type']}
-{change_front}trace:
+{change_front}{replaced_front}trace:
 {frontmatter_list(story['trace'])}
 ---
 
