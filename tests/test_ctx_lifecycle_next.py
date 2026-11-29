@@ -67,7 +67,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(self._status(), "answered")
         history = load_ctx_lifecycle("CTXL")[self.ctx]["history"]
         self.assertEqual((history[0]["from"], history[0]["to"]), ("active", "answered"))
-        self.assertTrue(history[0]["via"].startswith("sync CHG-"))
+        self.assertTrue(history[0]["via"].startswith("sync EVT-"))
 
         again = self.temp / "01_meetings" / "tech-reply-2.md"
         again.write_text(f"# More on {self.ctx}\n", encoding="utf-8")
