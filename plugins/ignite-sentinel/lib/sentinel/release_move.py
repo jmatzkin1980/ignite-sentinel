@@ -203,7 +203,8 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
     if change_id:
         return _moved_in_change(project_id, change_id, change, touched, confirmed, source, target)
     return {"status": "moved", "change": change, "releases_changed": touched,
-            "stale_derivations": [rid for rid in touched if (base / "03_specs" / rid).is_dir() or (base / "04_backlog" / rid).is_dir()],
+            "stale_derivations": [rid for rid in touched if rid not in (partition.get("closed") or {})  # a closed release is not derived again
+                                  and ((base / "03_specs" / rid).is_dir() or (base / "04_backlog" / rid).is_dir())],
             "confirmed_by": confirmed["confirmed_by"], "series": confirmed["series"],
             "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"}
 

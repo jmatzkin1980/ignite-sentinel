@@ -204,6 +204,12 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # specs and backlog stale.
     before_status = {gap["id"]: str(gap.get("status", "")).upper() for gap in existing}
     moved = any(before_status.get(gap["id"]) != str(gap.get("status", "")).upper() for gap in resolution_results["gaps"])
+    # Q3: the series' own gaps (GAP-SPLIT-*) are operational: answering them is recorded and moves nothing downstream,
+    # and rebuilds no brief, because the series' guard compares the brief it was confirmed on
+    closed_ids = [item["id"] for item in resolution_results["closed"]]
+    series_only = (bool(closed_ids) and not resolution_results["answered"] and not resolution_results["partially_closed"]
+                   and all(str(i).strip("`").startswith("GAP-SPLIT-") for i in closed_ids))
+    moved = moved and not series_only
     metabolism = metabolize_knowledge(
         project_id,
         record_id,
@@ -236,7 +242,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
 
     brief_path = base / "02_requirements" / "project-brief.md"
     brief_before = brief_path.read_bytes() if brief_path.exists() else b""
-    brief_v2 = rewrite_after_gap_close(project_id, [item["id"] for item in resolution_results["closed"]])
+    brief_v2 = None if series_only else rewrite_after_gap_close(project_id, closed_ids)
     if brief_v2 and brief_path.exists() and brief_path.read_bytes() != brief_before:
         mark_downstream_of_rewritten_brief(project_id, record_id)
     result = {

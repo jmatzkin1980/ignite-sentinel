@@ -686,6 +686,10 @@ CHANGE_TEXT = {
         "series_closed_units": ("Mover lo que llegó a una release cerrada",
                                 "Estas unidades de {cid} llegaron a una release ya cerrada y nadie las construye: {units}. "
                                 "Movelas a la release abierta {rid_to} con el comando de abajo (una por vez)."),
+        "series_closed_units_none": ("Proponer una release nueva para lo que llegó tarde",
+                                     "Estas unidades de {cid} llegaron a una release ya cerrada y no queda ninguna abierta: {units}. "
+                                     "Proponé una release nueva con el comando de abajo (/split --propose con la propuesta nueva) y "
+                                     "confirmala con --confirm."),
         "quality": ("Auditar la calidad de las historias del cambio",
                     "Corré /quality --change {cid}: las historias del cambio no tienen una auditoría vigente."),
         "validate": ("Validar el cambio", "Corré /validate --change {cid}: hay hallazgos por corregir."),
@@ -800,6 +804,10 @@ CHANGE_TEXT = {
         "series_closed_units": ("Move what landed on a closed release",
                                 "These units of {cid} landed on a release that is already closed and nobody builds them: {units}. "
                                 "Move them to the open release {rid_to} with the command below (one at a time)."),
+        "series_closed_units_none": ("Propose a new release for what landed late",
+                                     "These units of {cid} landed on a release that is already closed and none is left open: {units}. "
+                                     "Propose a new release with the command below (/split --propose with the new proposal) and "
+                                     "confirm it with --confirm."),
         "quality": ("Check the change stories",
                     "Run /quality --change {cid}: the change stories have no current audit."),
         "validate": ("Validate the change", "Run /validate --change {cid}: there are findings to fix."),
@@ -837,6 +845,7 @@ CHANGE_COMMANDS = {
     "backlog": "/backlog {pid} --change {cid}",
     "series_closed_units": "/split {pid} --change {cid} --move --unit {unit} --from {rid_from} --to {rid_to} "
                            "--reason TEXT --ba NAME --tech NAME",
+    "series_closed_units_none": "/split {pid} --change {cid} --propose --source PROPOSAL.json",
     "quality": "/quality {pid} --change {cid}",
     "validate": "/validate {pid} --change {cid}",
     "done": "",
@@ -1166,6 +1175,9 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
 
         walking = series_step(project_id, change_id, change) or {}
         late = walking.get("units") or {}
+        if not walking.get("release"):  # Q4: every release is closed, nowhere to move it to: a new release is proposed
+            text_key = "series_closed_units_none"
+            title, text = texts[text_key]
         rid_from = next(iter(late), "rA")
         ctx.update(units="; ".join(f"{unit} ({rid})" for rid, found in late.items() for unit in found),
                    unit=(late.get(rid_from) or ["SPEC-U-NNN"])[0], rid_from=rid_from, rid_to=walking.get("release", "rB"))
@@ -1228,7 +1240,7 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         partial_asked = any(c["partial"] for c in pending)  # H27 inc 7a: a partial baseline asks, it does not assert
     command_key = text_key if text_key in (
         "extract_confirm_flagged", "extract_partial", "preserved_answer", "preserved_source",
-        "export_not_ready", "extract_verify_result", "coherence_view") else key
+        "export_not_ready", "extract_verify_result", "coherence_view", "series_closed_units_none") else key
     command_key = "extract_proposals" if text_key == "requirements_none" else command_key
     text = text.format(**ctx)
     if key == "cross_new_surfaces" and partial_asked:

@@ -141,7 +141,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
    "Show me the release guide" (`/view ALTA_PROV --artifact release-guide`) opens the whole series as one page: `08_context_packs/views/release-guide.html`.
 
-6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here only r1, because r2 was not derived yet).
+6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here none: r1 is closed, so it is never rebuilt, and r2 and r3 were not derived yet).
 
    ```json
    {
@@ -153,7 +153,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
        "reason": "the client asked for payment setup together with approval"
      },
      "releases_changed": ["r1", "r2", "r3"],
-     "stale_derivations": ["r1"],
+     "stale_derivations": [],
      "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"
    }
    ```
@@ -166,7 +166,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
    sentinel error: round trip: C-03 already went r3 → r2; a cut criterion is not written [A42]. GAP-SPLIT-CRITERION is open: name the written criterion that decides it with --criterion Cn (written in the proposal and used by r3)
    ```
 
-   Once you name the criterion (`--criterion C1`) the move goes through. A unit can also be moved by screen id or exact quote, or sent outside the plan with `--to sketch:NAME`; moving to a sketch closes no gap. If the client's answer to `GAP-SPLIT-CLIENT` rebuilds the brief first, the next move says `the brief changed since the series was confirmed; run /split --propose again`.
+   Once you name the criterion (`--criterion C1`) the move goes through. A unit can also be moved by screen id or exact quote, or sent outside the plan with `--to sketch:NAME`; moving to a sketch closes no gap. The client's answer to `GAP-SPLIT-CLIENT` (`/resolve-gaps` with the answer file) does not rebuild the brief, so the move above is accepted before or after it. An answer that does change the brief is another matter: the next move says `the brief changed since the series was confirmed; run /split --propose again`.
 
 | Goes in | Comes out |
 | --- | --- |
@@ -865,7 +865,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
    (abridged)
 
-   From here `r2` is built like `r1` (backlog, stories Done, close), then `r3`. If every release were closed when the new unit arrived, `/next` would not offer a release to move it to: `/validate --change` names the way out, a new release proposed with `/split --propose` ([page 09](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release)).
+   From here `r2` is built like `r1` (backlog, stories Done, close), then `r3`. If every release were closed when the new unit arrived, there would be no release to move it to: `/next --change` and `/validate --change` would both ask for a new release proposed with `/split --propose` ([page 09](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release)).
 
 | Goes in | Comes out |
 | --- | --- |
