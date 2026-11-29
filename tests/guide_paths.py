@@ -22,3 +22,29 @@ PAGES = {
     "workflows": GUIDE / "07-open-a-change.md",
     "consolidate": GUIDE / "08-consolidate-and-deliver-a-change.md",
 }
+
+PAGES.update({
+    "what_is": GUIDE / "01-what-is-ignite-sentinel.md",
+    "first_project": GUIDE / "03-first-project.md",
+    "request_to_brief": GUIDE / "04-from-request-to-brief.md",
+    "brief_to_backlog": GUIDE / "05-from-brief-to-backlog.md",
+    "deliver": GUIDE / "06-deliver-and-follow.md",
+    "releases": GUIDE / "09-big-changes-in-releases.md",
+    "new_source": GUIDE / "10-new-source-midway.md",
+})
+
+
+def page_text(key: str) -> str:
+    """The text of one guide page, by its key in PAGES."""
+    return PAGES[key].read_text(encoding="utf-8")
+
+
+def expected_defect(defect_id: str):
+    """Mark a test that pins the desired behaviour of a known defect (D-nn); the fixing task removes it."""
+    import unittest
+
+    def wrap(fn):
+        fn.__doc__ = f"expected defect {defect_id}: {fn.__doc__ or fn.__name__}"
+        fn.expected_defect_id = defect_id
+        return unittest.expectedFailure(fn)
+    return wrap
