@@ -44,7 +44,7 @@ TEXT_SUFFIXES = {".md", ".html", ".json", ".txt", ".mdx", ".csv"}
 # what the release's own pipeline writes into state: kept in the mirror, never taken from the project
 RELEASE_STATE_KEYS = {
     "phase", "health", "readiness_stage", "metrics", "prd_section_readiness", "specs_gate", "specs_gate_warnings",
-    "story_lifecycle", "story_gates", "acceptance_criteria_freezes", "stale_spec_units", "derived_source_fingerprints",
+    "story_lifecycle", "story_replacements", "story_gates", "acceptance_criteria_freezes", "stale_spec_units", "derived_source_fingerprints",
     "artifact_hashes", "command_log", "last_command", "last_command_at",
 }
 PATH_OPTIONS = ("--evidence", "--override", "--source", "--theme")

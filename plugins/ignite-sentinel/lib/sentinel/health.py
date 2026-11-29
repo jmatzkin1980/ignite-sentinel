@@ -295,7 +295,9 @@ def backlog_lifecycle_findings(project_id: str) -> list[str]:
     lifecycle = state.get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
         return []
-    stale = sorted(story_id for story_id, item in lifecycle.items() if isinstance(item, dict) and item.get("status") == "Stale")
+    # IMP-439 (D-15): a story a later answer replaced is Stale for good and says what replaced it: nothing to review
+    stale = sorted(story_id for story_id, item in lifecycle.items()
+                   if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by"))
     if not stale:
         return []
     return ["Backlog contains Stale stories after source changes: " + ", ".join(stale) + "."]
@@ -600,6 +602,20 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
                             "steps": steps, "pending": pending, "review": review}
     return [{k: v for k, v in entry.items() if k != "rank"}
             for entry in sorted(entries.values(), key=lambda e: e["rank"])]
+
+
+def health_blockers(project_id: str) -> list[dict[str, str]]:
+    """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
+
+    The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
+    """
+    collected = collect_health(project_id)
+    blockers: list[dict[str, str]] = []
+    for fix in health_fixes(project_id, collected):
+        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
+        for finding in fix["findings"]:
+            blockers.append({"finding": finding, "next_step": ", then ".join(dict.fromkeys(steps))})
+    return blockers
 
 
 def open_blocking_gaps(project_id: str) -> list[str]:

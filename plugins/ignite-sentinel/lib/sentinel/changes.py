@@ -928,6 +928,13 @@ def accept_prior_decision(project_id: str, change_id: str, gap_id: str) -> dict:
             else f"{gap_id}: a memory suggestion or a request to Design is not accepted as is: answer it with /resolve-gaps")
     from .prior_decisions import live_prior_answer, prior_note
 
+    if entry.get("option_unmapped"):
+        raise InputError(
+            f"{gap_id}: la letra de la decisión previa ya no apunta a la misma frase (las citas cambiaron): "
+            f"respondela con /resolve-gaps {project_id} --change {change_id}" if es
+            else f"{gap_id}: the earlier decision's option letter no longer points at the same statement "
+            f"(the quotes changed): answer it with /resolve-gaps {project_id} --change {change_id}")
+
     answer = live_prior_answer(project_id, change_id, entry)
     if answer is None:
         raise InputError(

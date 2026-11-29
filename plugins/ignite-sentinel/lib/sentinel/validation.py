@@ -73,14 +73,20 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
     iso29148_coverage = iso29148_standard_coverage(base)
 
     verdict = "VALID" if not findings else "INVALID"
+    # IMP-439 (D-17): VALID says the artifacts are well formed; a blocker of `/health` is named beside it, not hidden by it
+    from .health import health_blockers
+
+    blockers = health_blockers(project_id)
+    health_warnings = [f"/health lists a blocker: {item['finding']} Next step: {item['next_step']}." for item in blockers]
     result = {
         "verdict": verdict,
+        "health_blockers": blockers,
         "findings": findings,
         "semantic_quality": semantic_quality,
         "requirement_quality": requirement_quality,
         "cross_artifact_consistency": cross_consistency,
         "iso29148_coverage": iso29148_coverage,
-        "warnings": [*quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
+        "warnings": [*health_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
     }
     if override_source:
         result["override"] = register_gate_override(
