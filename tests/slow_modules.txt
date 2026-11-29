@@ -79,3 +79,4 @@ test_inc9a_walk  # 43 s (IMP-435 inc 9a task 8, measured 2026-11-28)
 test_guide_scenarios_project  # 64 s (IMP-439 task 1a, measured 2026-11-28)
 test_guide_scenarios_change  # 160 s (IMP-439: four scenario runs, change chain, series, retire)
 test_consistency  # 130 s (IMP-439 task 2: project en/es, change chain and series checkpoints, measured 2026-11-28)
+test_inc9c_overruled_value
