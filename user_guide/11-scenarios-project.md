@@ -551,7 +551,11 @@ Real results (abridged): after the second `/sync` the register says `"unconfirme
 /health ALTA_PROV
 ```
 
-Real results (abridged): `/resolve-gaps` closes `GAP-BUSINESS-RULES` again with `"rewritten_places": ["2.2"]`: the brief now states the Finance manager as approver in section 2.2. `/specs` and `/backlog` run with `"foundation_warnings": []` (they list only what is still out of date, never the file the command just rewrote) and the spec-unit change record says `"changed": []`: no confirmed behaviour changed, so the story is the same. Change records are in `07_changes/04_regeneration/`. If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`.
+Real results (abridged): `/resolve-gaps` closes `GAP-BUSINESS-RULES` again with `"rewritten_places": ["2.2"]`: the brief now states the Finance manager as approver in section 2.2. `/specs` and `/backlog` run with `"foundation_warnings": []` (they list only what is still out of date, never the file the command just rewrote) and the spec-unit change record says `"changed": []`. Change records are in `07_changes/04_regeneration/`.
+
+> **Warning: the story did not change.** The brief now names the Finance manager as approver, but the specs and `US-001` still send the registration to the queue of the Head of Purchasing. `"changed": []` means no confirmed behaviour moved: an answer to the rules question reaches the brief, not the behaviour a story already holds. Do not hand `US-001` over as it is. To change what the story says, answer the question that holds the behaviour (here `GAP-ACCEPTANCE`, as in [Scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)) and rebuild the specs and the backlog.
+
+If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`.
 
 `/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `CHG-004` is still there:
 
@@ -877,7 +881,7 @@ One story done with traced evidence, a refinement proposal on record, a frozen c
 
 ### The situation
 
-ALTA_PROV is ready to build and health is clean. The Head of Purchasing had confirmed that a registration above the threshold goes to *the approvals queue of the Head of Purchasing* (`GAP-ACCEPTANCE`). Then the board writes. Save this as `input/board-note.md` (it is `tests/fixtures/inc9b/sync_note_board_en.md`):
+ALTA_PROV is ready to build and health is clean. The run below starts from a project with one round of answers: the request, one answers file, the brief, the specs, the backlog and the quality check, and nothing else. If you come from [Scenario 1](#scenario-1-a-new-project-from-one-request), which goes further, your numbers differ (the board note is `F-04` and the change `CHG-003`, not `F-03` and `CHG-002`; the review in step 5 names `CHG-003`) and the last verdict is `READY_WITH_WARNINGS`, not `NOT_READY` with 15 pending marks. The Head of Purchasing had confirmed that a registration above the threshold goes to *the approvals queue of the Head of Purchasing* (`GAP-ACCEPTANCE`). Then the board writes. Save this as `input/board-note.md` (it is `tests/fixtures/inc9b/sync_note_board_en.md`):
 
 ```markdown
 # Board note, 2026-11-27
@@ -976,7 +980,9 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 |---|---|
 | The answer file | `GAP-ACCEPTANCE` closed again (`"closed": ["GAP-ACCEPTANCE"]`), the brief rebuilt with the new rule, new `03_specs/`, `04_backlog/` and `05_quality/` files, and a change record under `07_changes/04_regeneration/` |
 
-The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and the backlog has `"story_count": "2"`: the old story is not retired and nothing marks it as replaced. Tell the delivery team which story the new rule replaces. In another run, where `US-001` was already Ready, it stayed Ready and no file listing acceptance-criteria differences was written.
+The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and the backlog has `"story_count": "2"`. In another run, where `US-001` was already Ready, it stayed Ready and no file listing acceptance-criteria differences was written.
+
+> **Warning: two stories now contradict each other, and Sentinel does not say so.** `US-001` still sends the registration to the Head of Purchasing and `US-002` sends it to the Compliance reviewer. The old story is not retired and nothing marks it as replaced, and `/status` still ends `READY_WITH_WARNINGS`. Do this before anyone builds: (1) open `03_specs/units/SPEC-U-001.md` and `SPEC-U-002.md` and name the unit the board note replaced; (2) tell the delivery team in writing which story is replaced by which (`US-001` by `US-002` here); (3) if you want the board to show it, set the old story by hand to a status that stops work, for example `/story-status ALTA_PROV --story US-001 --set Blocked` (it is only a mark: Sentinel does not link it to its replacement).
 
 **5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 

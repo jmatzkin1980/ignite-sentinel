@@ -41,7 +41,7 @@ The example is **ALTA_PROV**, the made-up supplier registration project of [From
 |---|---|---|---|
 | 2 | The command line is wrong. Printed by the argument parser, with its usage lines (for a mistyped option: `unrecognized arguments: ...`) and without `next step:`. | A required option is missing (`--set` on `/story-status`, `--source` on most commands, `--artifact`); a value outside the list; two `/split` or `/prototype` modes at once. | Fix the command; see the [command reference](16-command-reference.md). |
 | 3 | The input is wrong. Nothing was written. | A `--source` or `--override` file that does not exist, or a folder; a file that is not UTF-8 or not a supported format; an invalid project id; a story id that does not exist, an illegal story move or a status that is not on the list; an agent file with a quote that is not word for word; options that belong together used alone (`/gaps --disposition` without `--id`, `/prototype --trace` without `--source`); a disposition on a checklist question; a damaged `state.json`; a damaged workspace file. | Fix what the message names and run again. A path is read from the folder you run Sentinel from. |
-| 4 | A step is missing first. | No workspace yet; anything that needs the request before `/ingest`; `/specs` while maturity is `BLOCKED`; `/backlog`, `/quality` or `/refine-backlog` while health is `DIRTY`; `/story-status` before `/backlog`; `/export --final` with pending marks; an export of a document that was not generated yet; `/split --confirm` without a proposal; a strict gate in `sentinel.config.yaml`; a second `/ingest` of the first request. | Do the step the message or `/next` names. |
+| 4 | A step is missing first. | No workspace yet; anything that needs the request before `/ingest`; `/specs` while maturity is `BLOCKED`; `/backlog`, `/quality` or `/refine-backlog` while health is `DIRTY`; `/story-status` before `/backlog`; `/quality` before any story (`Cannot generate quality artifacts without backlog user stories.`); `/export --final` with pending marks; an export of a document that was not generated yet; `/split --confirm` without a proposal; a strict gate in `sentinel.config.yaml`; a second `/ingest` of the first request. | Do the step the message or `/next` names. |
 | 5 | A check gave an unfavourable verdict. The full result is still printed. | `/validate` is not `VALID`; `/doctor` is not `PASS`. | Read the findings. To go ahead on purpose, record cited decisions with `/validate ALTA_PROV --override PATH`: your reason is kept and the verdict is not faked. |
 | 6 | Another command is working on the same project. | A second chat or terminal runs a command on the same workspace. | Wait for it and run again (the wait is 10 seconds by default); see [the workspace lock](19-appendix-security-admin.md#the-workspace-lock). |
 | 1 | An unexpected error with a traceback. | A genuine bug. | Keep the text and report it. |
@@ -149,7 +149,7 @@ next step: Run /brief ALTA_PROV --profile UI --genesis greenfield, then /resolve
 | `Blocking gaps remain open.` | Answer them (`/resolve-gaps`), or decide a late change (`/gaps --id GAP-CHG-... --disposition accepted` or `rejected`). |
 | `knowledge changed after ... were generated` | Regenerate what it names, in the order it gives: for example `/specs`, then `/backlog`. |
 | `Semantic change CHG-nnn may invalidate downstream trace links` | Rebuild the documents, or record your review (below). |
-| `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. |
+| `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. The refusal appears once `/health` has recorded the finding: after a story turns `Stale`, run `/health` before `/backlog`, because `/backlog` alone runs and rebuilds the backlog first. |
 | `Open implementation feedback blocks DoD for US-001 (1).` | Record the decision on each finding with a new `/implementation-feedback` file (same id, status resolved). This blocks the backlog, the quality check and the refinement on purpose. |
 | `CHG-nnn is not indexed in memory.` | `/reindex ALTA_PROV`. Usually the local memory was lost (a moved or cloned workspace). One case `/reindex` does not clear: see [A wrong file was ingested](#a-wrong-file-was-ingested). |
 
@@ -318,6 +318,13 @@ sentinel error: --source must be a file, not a folder: input
 next step: Pass the file itself.
 ```
 
+That is what `/ingest --source input` answers. `/sync --source input`, which is what "add everything in the input folder" asks for once the project is running, answers (exit 3):
+
+```text
+sentinel error: --source must be a file, not a folder: input
+next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
+```
+
 ```text
 sentinel error: --override file not found: input/nofile.json
 next step: Check the path; it is read relative to the folder you run Sentinel from (C:\...\w1).
@@ -331,7 +338,7 @@ sentinel error: /prototype --trace needs --source TRACE.json (written with the s
 
 ### The workspace only holds a change (exit 4)
 
-A workspace that holds only changes has no project brief, no project specs and no project backlog. The commands that need them refuse and name the form that takes `--change`. [Open a change](07-open-a-change.md) and [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md) show each one. Two situations in the split of a change confuse:
+A workspace that holds only changes has no project brief, no project specs and no project backlog. The commands that need them refuse and name the form that takes `--change`. The refusals of each command are on [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#3-specs-and-prd-of-the-change) (`/specs`, `/backlog`, `/quality`, `/brief`, `/maturity`) and [what you can look at and send](08-consolidate-and-deliver-a-change.md#what-you-can-look-at-and-send) (`/view`, `/export`); [Open a change](07-open-a-change.md) opens the change they need. Two situations in the split of a change confuse:
 
 - **`/split --move` and `--close` with `--change` do work.** They are refused only when their own prerequisite is missing, which is the ordinary gate (exit 4), not a "not available" refusal:
 

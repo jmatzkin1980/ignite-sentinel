@@ -60,7 +60,7 @@
 - Treatment: requirement
 - Lines: 31-31
 - Quote: "A registration with an estimated yearly amount above 5,000,000 requires approval by the Purchasing head."
-- Statement: When the estimated yearly amount of a registration is above 5,000,000, the system shall require approval by the Purchasing head.
+- Statement: When the estimated yearly amount of a registration is above 1,000,000, the system shall require approval by the Purchasing head.
   - Delta: ADDED
   - Surface: Approval by amount
 

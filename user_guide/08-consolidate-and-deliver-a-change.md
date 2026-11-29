@@ -4,7 +4,7 @@
 
 Use it when the extraction of the change is confirmed (see [Open a change](07-open-a-change.md)) and you want the change as one final brief, specs, stories and test cases that a team can build from. It also covers what you can do without answering a question, how to hand a decision to someone else, and what you can look at and send.
 
-The example is the same: change `CHG-001` of **ALTA_PROV**, the approval of supplier registrations by amount. When this page starts, `/next --change CHG-001` says `brief`; when it ends, it says `done`.
+The example is the same: change `CHG-001` of **ALTA_PROV**, the approval of supplier registrations by amount. When this page starts, `/next --change CHG-001` says `brief`; when it ends, it says `done`. The order of the page is the real order of the tool: compile the brief, consolidate it, class what is left, export the final brief, then specs, stories and quality.
 
 A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, stories and test cases are Markdown files you read in the workspace (the paths are below). There is no export of the backlog, the stories or the test cases to other tools: no Jira, no Azure DevOps, no spreadsheet, and Sentinel does not estimate. What a change does have as pages and exports is listed in [What you can look at and send](#what-you-can-look-at-and-send).
 
@@ -13,8 +13,9 @@ A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, 
 | You say | Section |
 |---|---|
 | "Is CHG-001 ready?" | [See whether the change is ready](#1-see-whether-the-change-is-ready) |
+| "Compile the brief of CHG-001." | [Compile the brief](#compile-the-brief-of-the-change) |
+| "Apply the decisions to the brief text for CHG-001." | [Consolidate the brief](#apply-the-decisions-to-the-brief-text) |
 | "The Purchasing area resolves GAP-SED-9C72B2D6, it does not stop the build." | [Class what is left](#class-the-questions-that-are-left) |
-| "Apply the decisions to the brief text for CHG-001." | [Consolidate the brief](#2-consolidate-the-brief) |
 | "Export the final brief of CHG-001." | [Export the final brief](#export-the-final-brief) |
 | "Give me the change specs an AI can build from." | [Specs and PRD](#3-specs-and-prd-of-the-change) |
 | "Slice the change into stories." | [Stories](#4-stories-of-the-change) |
@@ -29,8 +30,9 @@ A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, 
 |---|---|
 | The consolidation of each decision that touches the request | `01_discovery/CHG-001/consolidation_control.md` (internal, not for sending) |
 | The class of each open question (`--impact`) | the verdict of the change and the seal of the final brief |
-| `/export --final` | `08_context_packs/exports/CHG-001-project-brief.md` (the final brief) |
-| `/brief --change`, `/export` without `--final` | `02_requirements/CHG-001/project-brief.md` and `08_context_packs/exports/CHG-001-project-brief-draft.md` (the working draft) |
+| `/brief --change` | `02_requirements/CHG-001/project-brief.md` (the working brief) |
+| `/export` without `--final` | the working draft: `08_context_packs/exports/CHG-001-project-brief.md` until a final exists, then `CHG-001-project-brief-draft.md` |
+| `/export --final` | `08_context_packs/exports/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
 | `/specs --change` | `03_specs/CHG-001/specs.md`, `03_specs/CHG-001/prd.md`, `03_specs/CHG-001/units/` |
 | `/backlog --change` | `04_backlog/EPIC-CHG-001.md`, `04_backlog/US-001.md` ..., `04_backlog/CHG-001/SLICE-PLAN.md` |
 | `/quality --change` | `05_quality/CHG-001/` (test cases `TC-001.md` ... and `backlog_readiness_audit.md`) |
@@ -42,13 +44,126 @@ A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, 
 
 **You'll see:** A verdict (`READY`, `READY_WITH_WARNINGS` or `NOT_READY`) with what blocks it.
 
-**What it means:** The questions that do not block the conversation can still hold the build back. Each open question that does not block is of class `construccion` by default, and `construccion` questions hold the change back until they are answered or classed. `/status --change` also tells you why a workspace is not `CLEAN`.
+**What it means:** The questions that do not block the conversation can still hold the build back. Each open question that does not block is of class `construccion` by default, and `construccion` questions hold the change back until they are answered or classed. `/status --change` also tells you why a workspace is not `CLEAN`. Before the brief of the change is compiled the verdict is always `NOT_READY` (`the change brief is not compiled`), whatever you class.
 
 ```text
 /status ALTA_PROV --change CHG-001
 ```
 
+## 2. Consolidate the brief
+
+This is the longest part of the page, and the order matters. The real order is: compile the brief, apply the decisions to its text, class the questions that are left, and only then export the final brief. `/next --change` names each one in turn (`brief`, `consolidate`, `consolidate_confirm`, `export_final`); if you ask for a step too early, it is refused and the refusal names the step that comes first.
+
+### Compile the brief of the change
+
+**Tell the assistant:** "Compile the brief of CHG-001."
+
+**You'll see:** The brief of the change is written to `02_requirements/CHG-001/project-brief.md`, and the answer counts what is still pending in it.
+
+**What it means:** The brief is built from the confirmed extraction, the answers and the decisions. Pending lines are the open questions that do not block the conversation but are not answered yet; in the example there are nine and none blocks.
+
+```text
+/brief ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "path": ".../02_requirements/CHG-001/project-brief.md",
+  "report": {
+    "language": "en",
+    "pending_gaps": ["GAP-BUSINESS-RULE-WEAK-WORD-SMELL", "GAP-CTP-MANUAL-STEP", "...", "GAP-SED-9C72B2D6"],
+    "blocking_open": 0,
+    "...": "..."
+  },
+  "summary": { "pending": 9, "blocking_open": 0 }
+}
+```
+
+(Abridged: the report also counts the filled and pending lines of each section and the coverage of the extraction, 23 of 23.) `/next --change CHG-001` now says `consolidate`.
+
+### Look at the working draft
+
+**Tell the assistant:** "Give me the working draft of the brief of CHG-001."
+
+```text
+/export ALTA_PROV --artifact brief --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "artifact": "brief",
+  "format": "md",
+  "source": ".../02_requirements/CHG-001/project-brief.md",
+  "path": ".../08_context_packs/exports/CHG-001-project-brief.md",
+  "deliverable": "final",
+  "pending_marks": 0,
+  "deferred_marks": 9
+}
+```
+
+**Do not trust the file name or the `deliverable` field here: open the file and read its header.** Before a final brief exists, the working draft is written to the same file name the final will use, `CHG-001-project-brief.md`, and the line under the title says:
+
+```text
+> **Status:** draft · **Date:** ... · **Verdict:** NOT_READY
+```
+
+Only `--final` writes `Status: final` (below). `deliverable` says `draft` when marks are pending; with none pending it says `final` even though the file is still a draft. Once a final is sealed and current, a later `/export` without `--final` goes to `CHG-001-project-brief-draft.md` instead and never touches the final (shown after the final export, below). In both cases the draft is for you, not for sending.
+
+### Apply the decisions to the brief text
+
+When a closed decision changes a rule of the request, the final brief must read as one text, not as the old rule next to the decision. In the example the design governs the approval threshold (1,000,000, not 5,000,000), and the contradiction was settled in favor of `BR-04`. Sentinel marks each element a decision touches as pending to consolidate, and `/next --change` says so (`consolidate`): "3 element(s) of CHG-001 not consolidated".
+
+If you ask for the final brief now, it is refused:
+
+```text
+$ python -m sentinel /export ALTA_PROV --artifact brief --change CHG-001 --final
+sentinel error: /export --final refused: 3 element(s) of CHG-001 not consolidated (BR-02, Decision 1, Decision 3). Propose the text with /extract ALTA_PROV --change CHG-001 --consolidate PATH (worksheet: 01_discovery/CHG-001/consolidation_control.md), confirm each one with --confirm-replacement ID or mark --keep-text ID --gap GAP --reason TEXT.
+next step: /extract ALTA_PROV --change CHG-001 --consolidate PATH (skill: sentinel-project-brief §Consolidating the change brief)
+[exit 4]
+```
+
+**Tell the assistant:** "Apply the decisions to the brief text for CHG-001." It writes the new text of each element, using only words of the request and of your answer, and shows it to you. Then confirm each one: "Confirm the replacement of BR-02." If you answered that the request governs, nothing else is needed: the element stays as written. Only when a decision does change the content and you still want the request text: "Keep the request text for BR-02, the decision only affects the prototype." Finally: "Give me the final consolidated brief of CHG-001."
+
+**You'll see:** For each element, its new text next to the decision it comes from. `/status --change` counts how many are included, modified, excluded or pending. The final brief carries the decisions applied with their `GAP` reference, the requirements as the literal text of the request (no EARS rows), what was left out only under 6.2 "Out of Scope", and the annex `A.decisions` with the record of decisions. The working export (the draft) does not change.
+
+**What it means:** A closed decision linked to an element that does not choose an option keeping the request text leaves the element pending to consolidate; the final export is refused until you confirm a replacement or keep the text, one element at a time, with your reason. The assistant never invents a sentence: a number, amount or date that is not in the request or in your answer, or a lost "no", is refused, and so is a "no" the request and your answer do not have, unless it declares an extension, which you confirm on its own. The consolidation table (`01_discovery/CHG-001/consolidation_control.md`) is internal; it is not part of what you send.
+
+> **Warning: check the value yourself.** When a decision overrules a value (here 1,000,000 against the request's 5,000,000), Sentinel checks only part of what carries it. It marks the brief elements that still hold the losing number, and finds them by the number, so a threshold written in words is not detected. It does not check the requirement rows written from your proposals, the PRD, the stories or the test cases against your decisions, and `/validate --change` does not either: it can say `VALID` while a story tests the losing value. So, before you confirm each replacement, (1) read the statement of every proposal that touches the decided question and make sure it says the governing value ([Open a change](07-open-a-change.md#6-extract-the-request-element-by-element) shows the one of `BR-02`); and (2) after `/specs`, `/backlog` and `/quality`, search `03_specs/CHG-001/`, `04_backlog/` and `05_quality/CHG-001/` for the losing value. In the example, with the statement of `BR-02` written as 1,000,000, the search for `5,000,000` finds nothing in them. If a requirement carries the wrong value, propose that element again with the right statement and generate the specs and the stories again.
+
+The working brief (`02_requirements/CHG-001/project-brief.md`) keeps the words of the request, so `Decision 1` still reads 5,000,000 there. The consolidated text is in the final brief, which is the one you send.
+
+The file has one block per element: `### BR-02`, `Decision: GAP-...`, `Lines: 31` and `Text: ...` (the labels are `Decisión:`, `Líneas:` and `Texto:` in a Spanish change; see the example in the skill `sentinel-project-brief`). The file of the example is `tests/fixtures/inc9b/change_consolidation_en.md`:
+
+```markdown
+### BR-02
+- Decision: GAP-DIS-23156935
+- Lines: 31
+- Text: A registration with an estimated yearly amount above 1,000,000 requires approval by the Purchasing head.
+```
+
+```text
+/extract ALTA_PROV --change CHG-001 --consolidate input/consolidation.md
+/extract ALTA_PROV --change CHG-001 --confirm-replacement BR-02
+/extract ALTA_PROV --change CHG-001 --keep-text BR-02 --gap GAP-DIS-23156935 --reason "the decision only affects the prototype"
+```
+
+The second line confirms the replacement of one element and the third shows the syntax to keep the request text (the example confirmed the replacement instead). The first command answers `"recorded": ["BR-02", "Decision 1", "Decision 3"]` and `/next` becomes `consolidate_confirm` ("3 replacement(s) of CHG-001 wait for confirmation, one by one"). Each `--confirm-replacement` confirms one, so it runs three times (`BR-02`, `Decision 1`, `Decision 3`). Then `/next --change` says `export_final`.
+
 ### Class the questions that are left
+
+The final brief is sealed with a verdict, and the questions that do not block the conversation can still hold it back. If you ask for the final brief now, it is refused until each one is answered or classed:
+
+```text
+$ python -m sentinel /export ALTA_PROV --artifact brief --change CHG-001 --final
+sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (9 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, ... GAP-SED-9C72B2D6). Items that hold back the build: ... Answer them or class them with /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (operativo does not block; use construccion if it does); /export without --final leaves a draft.
+next step: /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (skill: sentinel-discovery)
+[exit 4]
+```
+
+(Abridged where marked with `...`; the message lists every id.)
 
 **Tell the assistant:** "The Purchasing area resolves GAP-SED-9C72B2D6, it does not stop the build." Say it for each question that is not needed to build, with the reason in your own words.
 
@@ -69,7 +184,7 @@ Each command prints the new verdict (abridged):
 }
 ```
 
-In the example there are nine such questions. The first eight leave the verdict `NOT_READY`; the ninth makes it `READY_WITH_WARNINGS`. Questions that block the build stay `construccion` and you answer them with `/resolve-gaps`.
+In the example there are nine such questions. The first eight leave the verdict `NOT_READY` ("N deferred item(s) hold back the build"); the ninth makes it `READY_WITH_WARNINGS`. Questions that block the build stay `construccion` and you answer them with `/resolve-gaps`.
 
 ### Export the final brief
 
@@ -77,22 +192,11 @@ In the example there are nine such questions. The first eight leave the verdict 
 
 **You'll see:** The brief of the change in the format of the project brief, sealed with status, date, verdict, coverage and deferred items. After the export, `/next --change` goes on to the specs.
 
-**What it means:** `--final` refuses while the verdict is `NOT_READY`. The deferred questions do stop it: the message lists them and names the command to class each one.
+**What it means:** `--final` refuses while an element is not consolidated or while the verdict is `NOT_READY`: the message names the command to fix each.
 
 ```text
 /export ALTA_PROV --artifact brief --change CHG-001 --final
 ```
-
-Before the questions are classed:
-
-```text
-$ python -m sentinel /export ALTA_PROV --artifact brief --change CHG-001 --final
-sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (9 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, ... GAP-SED-9C72B2D6). Items that hold back the build: ... Answer them or class them with /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (operativo does not block; use construccion if it does); /export without --final leaves a draft.
-next step: /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (skill: sentinel-discovery)
-[exit 4]
-```
-
-(Abridged where marked with `...`; the message lists every id.) After the nine are classed:
 
 ```json
 {
@@ -107,9 +211,20 @@ next step: /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SME
 }
 ```
 
-The header of the final brief reads `Status: final · Date: ... · Verdict: READY_WITH_WARNINGS`. The final brief is the milestone before `/specs --change`. If the change changes afterwards, the export is out of date and `/next --change` asks for it again.
+The header of the final brief reads `Status: final · Date: ... · Verdict: READY_WITH_WARNINGS`. In the final brief, `Decision 1` and `BR-02` read 1,000,000, and these lines are in it:
 
-**Draft and final are two files.** `/export` without `--final` writes the working draft to `CHG-001-project-brief-draft.md` (the rows `REQ-EARS-nnn` appear in it) and never touches the sealed final:
+```text
+### 6.2 Out of Scope
+- [preserved] proceso — Low-amount registration (`GAP-SCOPE`) ...
+- Not included: BR-06 — Foreign suppliers are out of this change. ...
+- Not included: SEC-out-of-scope — Migrating the historical paper registrations is out of this change. ...
+## A.decisions Decision log
+| GAP-DIS-23156935 | 2.2 | The design governs: the approval threshold is 1,000,000 and the request is corrected in the extraction. | A | Head of Purchasing |
+```
+
+The final brief is the milestone before `/specs --change`. If the change changes afterwards, the export is out of date and `/next --change` asks for it again.
+
+**The draft and the final are two files once a final exists.** From now on `/export` without `--final` writes the working draft to `CHG-001-project-brief-draft.md` (header `Status: draft`) and never touches the sealed final:
 
 ```json
 {
@@ -121,44 +236,7 @@ The header of the final brief reads `Status: final · Date: ... · Verdict: READ
 }
 ```
 
-Send the file without `-draft`. `/next --change` still says `done` after a draft export.
-
-## 2. Consolidate the brief
-
-When a closed decision changes a rule of the request, the final brief must read as one text, not as the old rule next to the decision. In the example the design governs the approval threshold (1,000,000, not 5,000,000), and the contradiction was settled in favor of `BR-04`. Sentinel marks each element a decision touches as pending to consolidate, and `/next --change` says so (`consolidate`): "3 element(s) of CHG-001 not consolidated".
-
-**Tell the assistant:** "Apply the decisions to the brief text for CHG-001." It writes the new text of each element, using only words of the request and of your answer, and shows it to you. Then confirm each one: "Confirm the replacement of BR-02." If you answered that the request governs, nothing else is needed: the element stays as written. Only when a decision does change the content and you still want the request text: "Keep the request text for BR-02, the decision only affects the prototype." Finally: "Give me the final consolidated brief of CHG-001."
-
-**You'll see:** For each element, its new text next to the decision it comes from. `/status --change` counts how many are included, modified, excluded or pending. The final brief carries the decisions applied with their `GAP` reference, the requirements as the literal text of the request (no EARS rows), what was left out only under 6.2 "Out of Scope", and the annex `A.decisions` with the record of decisions. The working export (the draft) does not change.
-
-**What it means:** A closed decision linked to an element that does not choose an option keeping the request text leaves the element pending to consolidate; the final export is refused until you confirm a replacement or keep the text, one element at a time, with your reason. The assistant never invents a sentence: a number, amount or date that is not in the request or in your answer, or a lost "no", is refused, and so is a "no" the request and your answer do not have, unless it declares an extension, which you confirm on its own. Sentinel marks the elements that still carry the losing value; it finds them by the number, so a threshold written in words is not detected. The consolidation table (`01_discovery/CHG-001/consolidation_control.md`) is internal; it is not part of what you send.
-
-The file has one block per element: `### BR-02`, `Decision: GAP-...`, `Lines: 31` and `Text: ...` (the labels are `Decisión:`, `Líneas:` and `Texto:` in a Spanish change; see the example in the skill `sentinel-project-brief`). The file of the example is `tests/fixtures/inc9b/change_consolidation_en.md`:
-
-```markdown
-### BR-02
-- Decision: GAP-DIS-23156935
-- Lines: 31
-- Text: A registration with an estimated yearly amount above 1,000,000 requires approval by the Purchasing head.
-```
-
-```text
-/extract ALTA_PROV --change CHG-001 --consolidate input/consolidation.md
-/extract ALTA_PROV --change CHG-001 --confirm-replacement BR-02
-/extract ALTA_PROV --change CHG-001 --keep-text BR-02 --gap GAP-DIS-23156935 --reason "the decision only affects the prototype"
-/export ALTA_PROV --artifact brief --change CHG-001 --final
-```
-
-The third line shows the syntax to keep the request text (the example confirmed the replacement instead). The first command answers `"recorded": ["BR-02", "Decision 1", "Decision 3"]` and `/next` becomes `consolidate_confirm` ("3 replacement(s) of CHG-001 wait for confirmation, one by one"). Each `--confirm-replacement` confirms one. In the final brief, `Decision 1` and `BR-02` read 1,000,000, and these lines are in it:
-
-```text
-### 6.2 Out of Scope
-- [preserved] proceso — Low-amount registration (`GAP-SCOPE`) ...
-- Not included: BR-06 — Foreign suppliers are out of this change. ...
-- Not included: SEC-out-of-scope — Migrating the historical paper registrations is out of this change. ...
-## A.decisions Decision log
-| GAP-DIS-23156935 | 2.2 | The design governs: the approval threshold is 1,000,000 and the request is corrected in the extraction. | A | Head of Purchasing |
-```
+Send the file whose header says `Status: final`, which is `CHG-001-project-brief.md`. `/next --change` still says `done` after a draft export.
 
 ## 3. Specs and PRD of the change
 
@@ -364,10 +442,11 @@ next step: /view ALTA_PROV --artifact diagrams --change CHG-001 (skill: sentinel
 
 ## If something goes wrong
 
-- **`/export --final` is refused.** The verdict is `NOT_READY`: class or answer each open question (the message names the command).
+- **`/export --final` is refused.** Either an element is not consolidated yet (`3 element(s) of CHG-001 not consolidated`: use the commands of [the consolidation](#apply-the-decisions-to-the-brief-text)) or the verdict is `NOT_READY` (class or answer each open question; the message names the command). Either way it is not a failure: it is the order of the steps.
+- **`/export --final` says the brief is missing.** The brief of the change is not compiled yet: `/brief ALTA_PROV --change CHG-001` first (`02_requirements/CHG-001/project-brief.md is missing, so brief cannot be exported`, exit 4).
 - **`/next --change` says `consolidate` or `consolidate_confirm`.** An element is pending to consolidate or to confirm; use the commands of step 2. `/next` always names the step in progress (`crosses`, `cross_new_surfaces`, `extract_inventory`, ...), and `/status --change CHG-001` shows the cross-reads and the coverage.
 - **`/specs`, `/backlog`, `/quality`, `/brief` or `/maturity` is refused in a workspace with only changes.** Add `--change CHG-001`. `/maturity` has no change form: use `/next --change`.
-- **The stories are `Stale`.** A modified or removed requirement affected stories of the project; the answer says which (`Affects`). Those become `Stale`, or get a change request when they are already implemented.
+- **The stories are `Stale`.** A modified or removed requirement affected stories of the project; the answer says which (`Affects`). Those become `Stale`, or get a change request when they are already implemented. `/backlog` does not refuse a `Stale` story until a health check has recorded it: run `/health ALTA_PROV` after a change reaches the stories and before you rebuild the backlog (see [A new source midway](10-new-source-midway.md#4-stale-stories)).
 - **The change looks too big.** `/next` and `/status` also warn when the border looks too big for a change (several processes, new roles, a contract third parties use): the warning never blocks, you decide whether to split the change ([Big changes in releases](09-big-changes-in-releases.md)) or to keep it as one.
 - **Anything else.** [When something went wrong](13-when-something-went-wrong.md).
 

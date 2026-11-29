@@ -14,8 +14,10 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 | "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
 | "The client sent a new version of the request for CHG-001." | [A new version of a document for a change](#a-new-version-of-a-document-for-a-change) |
 | "Add the steering minutes. They disagree with the client's reply." | [Two sources contradict each other](#two-sources-contradict-each-other) |
-| "Retire the outdated deck F-06: it was replaced by the commercial agreement, F-07." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
+| "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
 | "The sponsor sent a note that changes the scope. Update the backlog." | [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists) |
+
+**Your numbers will differ.** The source numbers (`F-nn`) and change numbers (`CHG-nnn`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (changes), and replace them in each command.
 
 ## Something changed after a meeting or an email
 
@@ -259,6 +261,15 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 
 Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
+> **Known limit: a source that came in with `/sync` cannot stay retired today.** The client reply came in through a change record (in the run, `CHG-007`). Right after the retire, `/health` is `DIRTY` and says `CHG-007 is not indexed in memory.`, and `/backlog`, `/quality` and `/refine-backlog` refuse (exit 4):
+>
+> ```text
+> sentinel error: Cannot run /backlog while project health is DIRTY: CHG-007 is not indexed in memory. Run /reindex ALTA_PROV. Then run /backlog again.
+> next step: Run /reindex ALTA_PROV, then /backlog. (skill: sentinel-sync)
+> ```
+>
+> `/reindex` runs (exit 0) but skips retired sources, so it does not clear the finding: `/backlog` is refused again with the same message, and `/next` sends you back to `/reindex`. The way out is the reverse of what you wanted: bring the source back with `/sources ALTA_PROV --id F-08 --current`, then `/reindex ALTA_PROV`. In the run, `/health` was `CLEAN` again and `/backlog` ran. So retire a source this way only when you can live without a backlog update until the code is fixed; otherwise keep it current and answer or decline the questions it opened. [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested) has the same limit.
+
 **Check that it worked.** Search for a phrase of the retired file:
 
 ```text
@@ -312,7 +323,7 @@ Accept the change, give the new answer (`/resolve-gaps`) and regenerate in the o
 /backlog ALTA_PROV
 ```
 
-The reopened question closes with the new answer and the documents are rebuilt. The order is what `/next` or the refusal names, `/brief` first when it says so. `/quality` and `/refine-backlog` refuse in the same way until the backlog is regenerated ("Run /backlog, then /quality."). `/backlog`, `/quality` and `/refine-backlog` check the staleness markers even when the state file says clean, so nothing runs on specs older than the brief.
+The reopened question closes with the new answer and the documents are rebuilt. The order is what `/next` or the refusal names, `/brief` first when it says so. `/quality` and `/refine-backlog` refuse in the same way until the backlog is regenerated ("Run /backlog, then /quality."). `/backlog`, `/quality` and `/refine-backlog` check the staleness markers of the documents even when the state file says clean, so nothing runs on specs older than the brief. One thing is not checked that way: a `Stale` story (see [step 4](#4-stale-stories)).
 
 ### 3. A change of meaning that nothing downstream shows
 
@@ -361,7 +372,9 @@ When a change touches a part of the specs, the stories built from it are marked 
 
 **Tell the assistant:** "Story US-001 is stale after the change. I reviewed it; put it back to draft."
 
-The refusal (real, with US-001 marked stale):
+**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself. In the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted and `/backlog` then ran without complaint (exit 0) and rebuilt the backlog, and `/next` said `quality` ("Check the backlog"). Only after `/health ALTA_PROV` had recorded it (`"verdict": "DIRTY"`, `Backlog contains Stale stories after source changes: US-001.`) did `/backlog` refuse, and `/next` changed to "Review the Stale stories". So after a change reaches your stories, run `/health` before you rebuild anything.
+
+The refusal (real, with US-001 marked stale and `/health` run):
 
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY: Backlog contains Stale stories after source changes: US-001. Review each story against the change, then move it back: run /story-status ALTA_PROV --story US-001 --set Draft. Then run /backlog again.
@@ -390,7 +403,7 @@ Use a change (adding a source with `/sync`) when the information is new or not t
 
 Often you use both: the answers first, then a change for what goes beyond them.
 
-The old table of which scenario uses which command no longer exists, because the scenarios were renumbered; every command, flag and refusal is in the [command reference](16-command-reference.md), and the scenarios are on [page 11](11-scenarios-project.md) and [page 12](12-scenarios-change.md).
+Every command, flag and refusal is in the [command reference](16-command-reference.md), and the scenarios are on [page 11](11-scenarios-project.md) and [page 12](12-scenarios-change.md).
 
 ## Next
 
