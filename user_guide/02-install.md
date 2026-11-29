@@ -309,6 +309,8 @@ A clone can build a one-file copy with `python -m sentinel.build` (output `dist/
 | `WARN` | An optional piece is missing, for example LanceDB, or LanceDB is not the version the lock file pins. Healthy; the verdict stays `PASS`. | Nothing, unless you want that feature. For the pin warning, run the `pip install` line the warning prints. |
 | `FAIL` | A required file or condition is missing. The verdict is `FAIL` and the exit code is 5. | Read the failing line: it names the path or the condition. |
 
+If you installed `.[memory]`, the first command that creates the index no longer prints a `WARN lance::dataset::write::insert` line on stderr (since 0.43.0 Sentinel sets `LANCEDB_LOG=error`; a value you set yourself wins). That line was information; if you still see a `WARN` from `/doctor`, it is the table above. If a command runs for minutes on a machine with little memory, see [A command takes too long](13-when-something-went-wrong.md#a-command-takes-too-long).
+
 ## How you type commands on each tool
 
 Once installed, every command has four forms. They run the same code and write the same files.

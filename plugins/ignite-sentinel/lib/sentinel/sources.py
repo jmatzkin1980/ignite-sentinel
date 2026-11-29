@@ -539,7 +539,7 @@ def discover_pending_sources(project_id: str) -> list[dict[str, Any]]:
 
 
 def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
-    """IMP-435 (A-10): the F-NN row and the change a file with this very content was already synced as, or None.
+    """IMP-435 (A-10): the F-NN row and the /sync event a file with this very content was already synced as, or None.
 
     The same reconnection `/sync` without `--source` makes (`duplicate_content`), for `/sync --source FILE`."""
     row = row_for_hash(load_source_manifest(project_id), file_hash(path))
@@ -547,7 +547,7 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
         return None
     for event in reversed(row.get("events") or []):
         if event.get("via") == "synced" and event.get("event_id"):
-            return {"source_id": str(row["id"]), "change_id": str(event["event_id"])}
+            return {"source_id": str(row["id"]), "event_id": str(event["event_id"])}
     return None
 
 

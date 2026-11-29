@@ -29,6 +29,37 @@ class StoryGateRefusal(GateRefusal, StoryStatusError):
     """IMP-302: a DoR/DoD gate or a missing backlog stops the update (exit code 4)."""
 
 
+# IMP-439 (D-11): the refusals of /story-status speak the workspace language (the status names are vocabulary and stay).
+TEXT = {
+    "es": {
+        "invalid_status": "Estado de historia inválido '{value}'. Permitidos: {allowed}.",
+        "no_backlog": "La historia no existe: {story}. Corré /backlog antes de /story-status.",
+        "unknown_story": "La historia no existe: {story}. Historias conocidas: {known}.",
+        "illegal": "Transición de historia no permitida: {current} -> {next}.",
+        "dor": "La puerta DoR bloquea Ready: ",
+        "dod": "La puerta DoD bloquea Done: ",
+        "format": "la historia debe usar el formato US-NNN.",
+    },
+    "en": {
+        "invalid_status": "Invalid story status '{value}'. Allowed: {allowed}.",
+        "no_backlog": "Story does not exist: {story}. Run /backlog before /story-status.",
+        "unknown_story": "Story does not exist: {story}. Known stories: {known}.",
+        "illegal": "Illegal story transition: {current} -> {next}.",
+        "dor": "DoR gate blocks Ready: ",
+        "dod": "DoD gate blocks Done: ",
+        "format": "story must use the US-NNN format.",
+    },
+}
+
+
+def _text(project_id: str | None) -> dict[str, str]:
+    if not project_id:
+        return TEXT["en"]
+    from ..core.text import project_language
+
+    return TEXT[project_language(project_id)]
+
+
 STORY_STATUSES = ("Draft", "Ready", "In Progress", "In Review", "Done", "Blocked", "Stale")
 STATUS_ALIASES = {status.lower(): status for status in STORY_STATUSES}
 STATUS_ALIASES.update({status.lower().replace(" ", "-"): status for status in STORY_STATUSES})
@@ -46,10 +77,10 @@ LEGAL_TRANSITIONS = {
 AC_FREEZE_VERSION = 1
 
 
-def normalize_story_status(value: str) -> str:
+def normalize_story_status(value: str, project_id: str | None = None) -> str:
     status = STATUS_ALIASES.get(str(value).strip().lower())
     if not status:
-        raise StoryStatusError(f"Invalid story status '{value}'. Allowed: {', '.join(STORY_STATUSES)}.")
+        raise StoryStatusError(_text(project_id)["invalid_status"].format(value=value, allowed=", ".join(STORY_STATUSES)))
     return status
 
 
@@ -114,33 +145,35 @@ def update_story_status(
     owner: str | None = None,
     evidence: Path | None = None,
 ) -> dict[str, object]:
-    story_id = normalize_story_id(story_id)
-    next_status = normalize_story_status(status)
+    text = _text(project_id)
+    story_id = normalize_story_id(story_id, project_id)
+    next_status = normalize_story_status(status, project_id)
     base = workspace_path(project_id)
     story_path = base / "04_backlog" / f"{story_id}.md"
     if not story_path.exists():
         known = sorted(path.stem for path in (base / "04_backlog").glob("US-*.md"))
         if not known:
-            raise StoryGateRefusal(f"Story does not exist: {story_id}. Run /backlog before /story-status.",
+            raise StoryGateRefusal(text["no_backlog"].format(story=story_id),
                                    next_step=f"/backlog {project_id}")
         # A-34: the backlog is there; the id is what is wrong
-        raise StoryStatusError(f"Story does not exist: {story_id}. Known stories: {', '.join(known)}.",
+        raise StoryStatusError(text["unknown_story"].format(story=story_id, known=", ".join(known)),
                                next_step=f"/backlog-status {project_id}")
 
     current = lifecycle_for_story(project_id, story_id)
     current_status = current["status"]
+    illegal = text["illegal"].format(current=current_status, next=next_status)
     if next_status != current_status and next_status not in LEGAL_TRANSITIONS[current_status]:
-        raise StoryStatusError(f"Illegal story transition: {current_status} -> {next_status}.")
+        raise StoryStatusError(illegal)
     if current_status == "Done" and next_status == "Done":  # A-34: after Done only Stale is legal
-        raise StoryStatusError(f"Illegal story transition: {current_status} -> {next_status}.")
+        raise StoryStatusError(illegal)
 
     next_owner = current["owner"] if owner is None else str(owner).strip()
     evidence_record = register_acceptance_evidence(project_id, story_id, evidence) if evidence else None
     gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner))
     if next_status == "Ready" and gate_result["strict"] and not gate_result["dor"]["passed"]:
-        raise StoryGateRefusal("DoR gate blocks Ready: " + "; ".join(gate_result["dor"]["missing"]))
+        raise StoryGateRefusal(text["dor"] + "; ".join(gate_result["dor"]["missing"]))
     if next_status == "Done" and gate_result["strict"] and not gate_result["dod"]["passed"]:
-        raise StoryGateRefusal("DoD gate blocks Done: " + "; ".join(gate_result["dod"]["missing"]))
+        raise StoryGateRefusal(text["dod"] + "; ".join(gate_result["dod"]["missing"]))
 
     freeze_record = None
     if next_status == "Ready":
@@ -159,7 +192,7 @@ def update_story_status(
     append_status_log(project_id, story_id, current_status, next_status, next_owner)
     change_id = add_node(
         project_id,
-        "CHG",
+        "EVT",
         "story_status_change",
         base / "04_backlog" / "status_log.md",
         f"{story_id} {current_status} -> {next_status}",
@@ -188,7 +221,7 @@ def update_story_status(
         "evidence": evidence_record,
         "acceptance_criteria_freeze": freeze_record,
         "backlog_board": board["path"],
-        "change_id": change_id,
+        "event_id": change_id,
         "path": str(story_path.as_posix()),
     }
 
@@ -259,10 +292,31 @@ def register_acceptance_criteria_freeze(project_id: str, story_id: str, story_pa
     return record
 
 
-def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def replacement_deltas(stories: list[dict[str, Any]], replacements: dict[str, str]) -> list[dict[str, Any]]:
+    """IMP-439 (D-15): the old story's criteria against the ones of the story that replaced it, one row per old criterion."""
+    by_id = {str(story.get("id", "")): story for story in stories}
+    deltas: list[dict[str, Any]] = []
+    for old_id, new_id in sorted(replacements.items()):
+        old, new = by_id.get(old_id), by_id.get(new_id)
+        if not old or not new:
+            continue
+        old_items = acceptance_snapshot_from_items(old.get("acceptance", []))
+        new_items = acceptance_snapshot_from_items(new.get("acceptance", []))
+        for position, frozen in enumerate(old_items):
+            current = dict(new_items[position]) if position < len(new_items) else {}
+            if current:
+                current["criterion"] = f"{new_id} {current['id']}: {current['criterion']}"
+            deltas.append(acceptance_delta(old_id, frozen["id"], "replaced", frozen, current or None))
+    return deltas
+
+
+def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, Any]],
+                                      replacements: dict[str, str] | None = None) -> list[dict[str, Any]]:
     state = read_json(state_path(project_id), {})
     freezes = state.get("acceptance_criteria_freezes", {})
-    if not isinstance(freezes, dict) or not freezes:
+    if not isinstance(freezes, dict):
+        freezes = {}
+    if not freezes and not replacements:
         return []
 
     deltas: list[dict[str, Any]] = []
@@ -283,6 +337,7 @@ def audit_acceptance_criteria_freezes(project_id: str, stories: list[dict[str, A
         for ac_id, current in current_items.items():
             if ac_id not in frozen_items:
                 deltas.append(acceptance_delta(story_id, ac_id, "added_after_freeze", None, current))
+    deltas += replacement_deltas(stories, replacements or {})
 
     if deltas:
         report_path = write_acceptance_criteria_delta_report(project_id, deltas)
@@ -398,6 +453,12 @@ def write_acceptance_criteria_delta_report(project_id: str, deltas: list[dict[st
         )
         for delta in deltas
     )
+    replaced_note = (
+        "\nRows with change `replaced` list the criteria of a story that a later answer to the same question replaced "
+        "(`REMOVED`): the left cell is the old criterion, the right one is the criterion of the story that replaces it. "
+        "A story in progress or Done is flagged for review, not changed.\n"
+        if any(delta["change_type"] == "replaced" for delta in deltas) else ""
+    )
     write_text(path, f"""# Acceptance Criteria Delta Report - {project_id}
 
 Generated: {timestamp}
@@ -405,7 +466,7 @@ Generated: {timestamp}
 This report records explicit diffs against acceptance criteria frozen by `/story-status --set Ready`.
 Existing frozen criteria must not change silently during backlog regeneration; new criteria are listed as `added_after_freeze` for review.
 {DELTA_LEGEND}
-
+{replaced_note}
 | Story | AC | Delta | Change | Frozen Criterion | Current Criterion |
 | --- | --- | --- | --- | --- | --- |
 {rows}
@@ -449,10 +510,10 @@ def slicing_from_story_markdown(text: str) -> str:
     return ""
 
 
-def normalize_story_id(value: str) -> str:
+def normalize_story_id(value: str, project_id: str | None = None) -> str:
     candidate = str(value).strip().upper()
     if not re.fullmatch(r"US-\d{3}", candidate):
-        raise StoryStatusError("story must use the US-NNN format.")
+        raise StoryStatusError(_text(project_id)["format"])
     return candidate
 
 

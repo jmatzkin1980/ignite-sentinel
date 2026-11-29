@@ -35,6 +35,17 @@ def run_ok(argv: list[str]) -> str:
     return out
 
 
+def review_stale_stories(project_id: str) -> list[str]:
+    """The BA's review of the stories a change staled: each goes back to Draft (D-06, 0.43.0: a Stale story stops the project /backlog)."""
+    from sentinel.workspace import read_json, workspace_path
+
+    stale = sorted(story for story, item in read_json(workspace_path(project_id) / "state.json", {}).get("story_lifecycle", {}).items()
+                   if isinstance(item, dict) and item.get("status") == "Stale")
+    for story in stale:
+        run_ok(["story-status", project_id, "--story", story, "--set", "Draft"])
+    return stale
+
+
 def place_harvest_docs(project_id: str, text: str) -> None:
     """IMP-435 (B-37): a harvest lists documents the workspace has; put the ones `text` names where it says they are."""
     from sentinel.harvest import harvest_doc_paths

@@ -81,7 +81,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         (self.temp / "scope-cut.md").write_text(SCOPE_CUT, encoding="utf-8")
         result = ok(["sync", PROJECT, "--source", str(self.temp / "scope-cut.md"), "--note", "steering decision"])
         self.assertTrue(result["suspicious_trace_links"], "the change words must flag the trace links")
-        return str(result["change_id"])
+        return str(result["event_id"])
 
     def age_semantic_marker(self) -> None:
         """Move the change and the artifacts generated before it into the past (1 s mtime granularity)."""
@@ -110,7 +110,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         code, _, err = run(["trace", PROJECT, "--reviewed", "CHG-999"])
         self.assertEqual(code, 3, err)  # only the change /health names
         result = ok(["trace", PROJECT, "--reviewed", change, "--reason", "Export cut agreed; stories unaffected."])
-        self.assertEqual(result["change_id"], change)
+        self.assertEqual(result["event_id"], change)
         self.assertGreater(result["reviewed_links"], 0)
         self.assertFalse([f for f in run_health(PROJECT)["findings"] if SEMANTIC in f])
         graph = json.loads((self.ws() / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))

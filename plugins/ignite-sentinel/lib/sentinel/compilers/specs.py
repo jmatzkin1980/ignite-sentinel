@@ -60,9 +60,51 @@ def read_spec_units(project_id: str) -> list[dict[str, Any]]:
                 "sources": [str(item) for item in frontmatter.get("sources", []) if str(item).strip()],
                 "statement": spec_unit_statement(text),
                 "pattern": spec_unit_pattern(text),
+                "replaced_by": str(frontmatter.get("replaced_by", "")).strip(),
             }
         )
     return units
+
+
+_EARS_SOURCE_RE = re.compile(r"^`?(GAP-[A-Z0-9-]+)`?\s*/\s*`?([A-Z]+-\d+)`?$")
+
+
+def project_backlog_exists(base: Path) -> bool:
+    """The PROJECT backlog has stories: `US-*.md` that a change wrote (`change:` in the front matter) do not count."""
+    for path in (base / "04_backlog").glob("US-*.md"):
+        try:
+            if not str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = None) -> dict[str, str]:
+    """IMP-439 (D-15): which EARS row a later answer to the same question replaced: {old id: new id}.
+
+    A question answered again after it was reopened adds rows under the same gap id and a newer record id; the rows of
+    each earlier record are replaced by the ones of the next, paired by position (an old row with no counterpart
+    points at the first new one).
+
+    Final review I-2: the decision is made at answer time. With `stamped` (the row ids recorded after the first project
+    backlog), only a record whose rows are stamped replaces the one before it; unstamped rows (answers before the first
+    backlog, workspaces of 0.42.0) never pair. `None` pairs every record (the plain function).
+    """
+    by_gap: dict[str, dict[str, list[str]]] = {}
+    for row in rows:
+        found = _EARS_SOURCE_RE.match(str(row.get("source", "")).strip())
+        if found:
+            by_gap.setdefault(found.group(1), {}).setdefault(found.group(2), []).append(str(row.get("id", "")))
+    replaced: dict[str, str] = {}
+    for records in by_gap.values():
+        groups = list(records.values())
+        for older, newer in zip(groups, groups[1:]):
+            if stamped is not None and not all(row_id in stamped for row_id in newer):
+                continue
+            for index, old_id in enumerate(older):
+                replaced[old_id] = newer[index] if index < len(newer) else newer[0]
+    return replaced
 
 
 def spec_unit_title(text: str, fallback: str) -> str:
@@ -263,6 +305,15 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     units_dir = base / "03_specs" / "units"
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
+    # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
+    # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
+    stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
+    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped)
+    unit_of = {str(ears): str(unit["id"]) for unit in units for ears in unit.get("ears", [])}
+    for unit in units:  # a rule answered again: the old unit points at the one that replaced it
+        newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")
+        if newer and newer != unit["id"]:
+            unit["replaced_by"] = newer
     active_paths: set[Path] = set()
     for unit in units:
         path = units_dir / f"{unit['id']}.md"
@@ -352,6 +403,7 @@ UNIT_LABELS = {
         "no_source": "No source anchor was available.", "requirement": "Normalized Requirement",
         "ears_id": "EARS ID", "statement": "Statement", "no_ears": "No confirmed EARS row was available.",
         "execution": "Execution Pointer", "project": "Project", "pattern": "Pattern", "answer": "Source answer",
+        "replaced": "Replaced by {unit}: a later answer to the same question changed this rule; do not build from this unit.",
         "bounded": ("Use this unit as the bounded execution context for backlog slicing. Retrieve domain context only for "
                     "the surfaces, risks, and validation evidence needed by this statement."),
         "missing": ("Missing implementation detail remains a `GAP-*` or `[PENDING DOMAIN CONTEXT]`; do not infer "
@@ -362,6 +414,7 @@ UNIT_LABELS = {
         "no_source": "No había ancla de fuente.", "requirement": "Requisito normalizado",
         "ears_id": "ID EARS", "statement": "Enunciado", "no_ears": "No había fila EARS confirmada.",
         "execution": "Puntero de ejecución", "project": "Proyecto", "pattern": "Patrón", "answer": "Respuesta de origen",
+        "replaced": "Reemplazada por {unit}: una respuesta posterior a la misma pregunta cambió esta regla; no construyas desde esta unidad.",
         "bounded": ("Usá esta unidad como el contexto de ejecución acotado para cortar el backlog. Recuperá contexto de "
                     "dominio sólo para las superficies, riesgos y evidencia de validación que pide este enunciado."),
         "missing": ("El detalle de implementación que falte sigue siendo un `GAP-*` o `[PENDING DOMAIN CONTEXT]`; no "
@@ -383,10 +436,12 @@ def render_spec_unit(project_id: str, unit: dict[str, object], language: str = "
         surfaces = [str(item) for item in unit.get("surfaces", []) if str(item).strip()]
         if surfaces:
             change_lines += f"surfaces:\n{frontmatter_list(surfaces)}\n"
+    replaced_line = f"replaced_by: {unit['replaced_by']}\n" if unit.get("replaced_by") else ""
+    replaced_body = f"- {lab['replaced'].format(unit=unit['replaced_by'])}\n" if unit.get("replaced_by") else ""
     return f"""---
 id: {unit['id']}
 status: {unit['status']}
-{change_lines}trace_ids:
+{replaced_line}{change_lines}trace_ids:
 {frontmatter_list(trace_ids)}
 ears:
 {frontmatter_list(ears_ids)}
@@ -413,7 +468,7 @@ sources:
 - {lab['project']}: `{project_id}`
 - {lab['pattern']}: `{unit.get('pattern', 'unknown')}`
 - {lab['answer']}: {unit.get('source', '`02_requirements/requirements.md`')}
-- {lab['bounded']}
+{replaced_body}- {lab['bounded']}
 - {lab['missing']}
 """
 

@@ -121,7 +121,9 @@ def add_node(
     # Upsert: regenerating an artifact at the same path with the same type keeps
     # its stable trace ID instead of accumulating duplicate nodes (IMP-009).
     for node in graph["nodes"]:
-        if node.get("type") == artifact_type and _same_path(project_id, node.get("path"), path):
+        # review I-3: a node numbered with another prefix (a CHG-nnn status change of 0.42.0) is not this node: a new id is taken
+        if (node.get("type") == artifact_type and _same_path(project_id, node.get("path"), path)
+                and str(node.get("id", "")).startswith(f"{prefix}-")):
             # IMP-330: rewrite the graph only when the node actually changed.
             if (node.get("title"), node.get("status"), node.get("domain")) != (title, status, domain):
                 node["title"] = title

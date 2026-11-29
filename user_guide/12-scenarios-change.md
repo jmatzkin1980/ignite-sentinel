@@ -141,7 +141,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
    "Show me the release guide" (`/view ALTA_PROV --artifact release-guide`) opens the whole series as one page: `08_context_packs/views/release-guide.html`.
 
-6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here only r1, because r2 was not derived yet).
+6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here none: r1 is closed, so it is never rebuilt, and r2 and r3 were not derived yet).
 
    ```json
    {
@@ -153,7 +153,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
        "reason": "the client asked for payment setup together with approval"
      },
      "releases_changed": ["r1", "r2", "r3"],
-     "stale_derivations": ["r1"],
+     "stale_derivations": [],
      "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"
    }
    ```
@@ -166,7 +166,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
    sentinel error: round trip: C-03 already went r3 → r2; a cut criterion is not written [A42]. GAP-SPLIT-CRITERION is open: name the written criterion that decides it with --criterion Cn (written in the proposal and used by r3)
    ```
 
-   Once you name the criterion (`--criterion C1`) the move goes through. A unit can also be moved by screen id or exact quote, or sent outside the plan with `--to sketch:NAME`; moving to a sketch closes no gap. If the client's answer to `GAP-SPLIT-CLIENT` rebuilds the brief first, the next move says `the brief changed since the series was confirmed; run /split --propose again`.
+   Once you name the criterion (`--criterion C1`) the move goes through. A unit can also be moved by screen id or exact quote, or sent outside the plan with `--to sketch:NAME`; moving to a sketch closes no gap. The client's answer to `GAP-SPLIT-CLIENT` (`/resolve-gaps` with the answer file) does not rebuild the brief, so the move above is accepted before or after it. An answer that does change the brief is another matter: the next move says `the brief changed since the series was confirmed; run /split --propose again`.
 
 | Goes in | Comes out |
 | --- | --- |
@@ -500,9 +500,54 @@ The last one has no command, and says what `done` means:
 - **Questions answered before they exist.** The first time the answer file `answers-crosses.md` was processed, the contradiction cross-read had not been recorded yet. The result said so, and nothing was lost: `closure_findings: ["GAP-CON-214484BC: not in gaps.md, so its answer was not applied; check the id."]`. After the cross-read the same file was processed again and both questions closed.
 - **The lenses step names a responses file.** `/next` says "answer them in a responses file (not in gaps.md, which Sentinel generates)": the questions are written by Sentinel; your answers go in your own file, in the format of [page 04](04-from-request-to-brief.md).
 - **The consolidation step.** The design said 1,000,000 where the request said 5,000,000, and the head chose the design. Sentinel will not seal a brief that holds both numbers. It marks `BR-02`, `Decision 1` and `Decision 3` for replacement; each replacement is shown and confirmed one at a time, and then the final brief reads as one text.
-- **The value has to be right everywhere, not only in the brief.** The proposal of `BR-02` quotes the request (5,000,000) but its statement says 1,000,000, the value the head chose. That is why the specs, the PRD, `US-003` and its test case all say 1,000,000 in this run: searching `03_specs/CHG-001/`, `04_backlog/` and `05_quality/CHG-001/` for `5,000,000` finds nothing. Sentinel does not check a statement against your decisions, so make that search yourself; see the warning on [page 08](08-consolidate-and-deliver-a-change.md#apply-the-decisions-to-the-brief-text).
+- **The value has to be right everywhere, not only in the brief.** The proposal of `BR-02` quotes the request (5,000,000) but its statement says 1,000,000, the value the head chose. That is why the specs, the PRD, `US-003` and its test case all say 1,000,000 in this run. If a statement kept the losing value, `/validate --change` would say `INVALID`, naming the element, the value and the files where it remains, and `/next --change` would lead you to propose the element again and regenerate; see [page 08](08-consolidate-and-deliver-a-change.md#apply-the-decisions-to-the-brief-text). It finds the value by its number (also in words for round quantities), not a paraphrase.
 - **Deferred questions stop `--final`.** Nine non-blocking questions held back the final brief until each was classed as operational with a reason (`--impact operativo`); `construccion` instead if it blocks the build.
 - **The preserved surfaces.** The border had two preserved surfaces (the low-amount registration and the tax id check). Each one has to end with an `UNCHANGED` requirement; here those are `REQ-EARS-003` and `REQ-EARS-008`, and they come back in the specs as `preserved` and in the stories as pass-to-pass criteria.
+
+**The overruled value, as the CLI shows it.** Real result of `/validate` on a change whose `BR-02` statement kept the request's value (abridged: the other four checks are `PASS`, and the `detail` of the check repeats the finding):
+
+```text
+$ python -m sentinel /validate ALTA_PROV --change CHG-001
+[exit 5]
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "verdict": "INVALID",
+  "findings": [
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+  ],
+  "checks": [
+    {
+      "id": "decided_values",
+      "status": "FAIL",
+      "detail": "(the same text as the finding)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+`/next --change CHG-001` on the same workspace does not hide it. It sends you to the command that names the fix:
+
+```text
+$ python -m sentinel /next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "validate",
+  "title": "Validate the change",
+  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
+  "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH",
+  "skill": "sentinel-discovery §Extraction of a change",
+  "warnings": []
+}
+```
 
 | Goes in | Comes out |
 | --- | --- |
@@ -512,11 +557,11 @@ The last one has no command, and says what `done` means:
 
 ### Variant: the project already has stories
 
-Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. In an English workspace this refusal is printed in Spanish today:
+Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. The refusal follows the language of the workspace:
 
 ```text
-sentinel error: CHG-001 no es un cambio abierto de ALTA_PROV
-next step: Cambios conocidos: CHG-003.
+sentinel error: CHG-001 is not an open change of ALTA_PROV
+next step: Known changes: CHG-003.
 ```
 
 This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-003` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.
@@ -865,7 +910,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
    (abridged)
 
-   From here `r2` is built like `r1` (backlog, stories Done, close), then `r3`. If every release were closed when the new unit arrived, `/next` would not offer a release to move it to: `/validate --change` names the way out, a new release proposed with `/split --propose` ([page 09](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release)).
+   From here `r2` is built like `r1` (backlog, stories Done, close), then `r3`. If every release were closed when the new unit arrived, there would be no release to move it to: `/next --change` and `/validate --change` would both ask for a new release proposed with `/split --propose` ([page 09](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release)).
 
 | Goes in | Comes out |
 | --- | --- |

@@ -38,7 +38,7 @@ Every command prints JSON on standard output. The fields to look at:
 | `/next` | `title`, `text`, `command` |
 | `/maturity` | `readiness`, `blocking_gaps` |
 | `/brief` | `brief_settings.confirmed`, `brief_settings.proposal`, `warnings` |
-| `/validate` | `verdict` |
+| `/validate` | `verdict`, `health_blockers` |
 
 `/status` always exits 0, even for `NOT_READY`; read the verdict. A failing command prints `sentinel error: ...` and often `next step: ...` on standard error, and exits with:
 
@@ -64,8 +64,8 @@ The durable project state is `state.json`. Values that can be recomputed live in
 
 **What it means:** One rule decides it. Hand off when all three hold:
 
-1. Health is `CLEAN` (nothing blocks, nothing is stale). Check it with `/health`: it is the authority for health. The `health` line of `/status` is not always up to date (it can say `CLEAN` while documents are stale), so do not rely on it alone.
-2. The validation says `VALID`.
+1. Health is `CLEAN` (nothing blocks, nothing is stale). Check it with `/health` (it lists each finding); the `health` line of `/status` shows the same verdict.
+2. The validation says `VALID`. `VALID` means the files are well formed; if `/health` still lists a blocker, `/validate` names it in `health_blockers` and in its warnings with the next step, so rule 1 is the one that stops you.
 3. The verdict is `READY` or `READY_WITH_WARNINGS`, and you understand each warning.
 
 The verdict looks at the **pending marks** of the brief: the places where the client still owes an answer. While a mark that blocks remains, the verdict is `NOT_READY`, and `/export --final` refuses. A first project normally ends there: [Your first project](03-first-project.md#11-audit-and-hand-off) ends with 15 pending marks that block, so the first hand-off is a **draft**: the exported brief and PRD carry a "DRAFT" banner. That is a fine way to hand off what is confirmed, as long as you and the receiver know it. To change the verdict, close the questions the marks name.
@@ -387,7 +387,7 @@ Which files are safe to share is in the table under [Handing off to the delivery
 
    ```json
    {
-     "feedback_id": "CHG-003",
+     "event_id": "EVT-003",
      "accepted": [ "IFB-001" ],
      "rejected": [],
      "staleness": [],

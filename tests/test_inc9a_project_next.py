@@ -258,7 +258,7 @@ class Briefed(SnapshotWorkspaceCase):
         last_change = read_json(self.base / "state.json", {}).get("last_change_id")
         forget_read_snapshots()
         second = json.loads(run_ok(["sync", "ALTA", "--source", source]))
-        self.assertEqual(second["already_loaded"], {"source_id": first["source_id"], "change_id": first["change_id"]})
+        self.assertEqual(second["already_loaded"], {"source_id": first["source_id"], "event_id": first["event_id"]})
         self.assertNotIn("change_id", second)
         self.assertEqual(sorted(p.name for p in (self.base / "07_changes" / "01_meetings").glob("minuta_comite*.md")), copies)
         self.assertFalse((self.base / "07_changes" / "01_meetings" / "minuta_comite-2.md").exists())
@@ -273,7 +273,7 @@ class Briefed(SnapshotWorkspaceCase):
     def test_regeneration_without_applied_change_keeps_review(self):
         """A-01 (Q1): brief, specs and backlog regenerated from the same answers do not clear the semantic-change review."""
         first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_comite.md")]))
-        change = first["change_id"]
+        change = first["event_id"]
         self.assertEqual(self.health()["verdict"], "DIRTY")
         self.regenerate()
         health = self.health()

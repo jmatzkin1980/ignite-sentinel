@@ -17,7 +17,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 | "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
 | "The sponsor sent a note that changes the scope. Update the backlog." | [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists) |
 
-**Your numbers will differ.** The source numbers (`F-nn`) and change numbers (`CHG-nnn`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (changes), and replace them in each command.
+**Your numbers will differ.** The source numbers (`F-nn`) and event numbers (`EVT-nnn`, one per `/sync`; change numbers `CHG-nnn` only appear with `--change`) on this page come from one long run, and the sections below are not in the order that run followed. In your project take the numbers from `/sources` (sources) and `/health` (events), and replace them in each command.
 
 ## Something changed after a meeting or an email
 
@@ -29,7 +29,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 | Goes in | Comes out |
 |---|---|
-| One file and a short note on why it matters | A change record (`CHG-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
+| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
 | | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
 | | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
 
@@ -37,7 +37,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 ```json
 {
-  "change_id": "CHG-002",
+  "event_id": "EVT-002",
   "source_id": "F-03",
   "source_authority": {"source_id": "F-03", "authority": "minutes"},
   "affected": ["GAP-001", "DEC-001", "REQ-002", "PRD-001", "SPEC-U-001", "EPIC-001", "US-001", "AC-001", "TC-001", "..."],
@@ -60,10 +60,10 @@ sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) change
 ```json
 {
   "project_id": "ALTA_PROV",
-  "already_loaded": {"source_id": "F-03", "change_id": "CHG-002"},
+  "already_loaded": {"source_id": "F-03", "event_id": "EVT-002"},
   "source_id": "F-03",
   "source": "input/meeting-notes.md",
-  "message": "meeting-notes.md is already loaded as F-03 (CHG-002); nothing was written."
+  "message": "meeting-notes.md is already loaded as F-03 (EVT-002); nothing was written."
 }
 ```
 
@@ -85,7 +85,7 @@ The assistant (skill `sentinel-sync`) reads the note and the confirmed question,
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/CHG-003-change-analysis.json",
+  "analysis": ".../01_discovery/change_analyses/EVT-003-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "gap_counts": {"open": 29, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 1, "total": 31},
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -251,7 +251,7 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 /sources ALTA_PROV --id F-08 --retire --reason "the steering minutes replaced the client reply" --replacement F-09
 ```
 
-**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (empty in this run) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
+**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (the memory ids that left the index; empty if the source had nothing indexed) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
 
 **What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles (`/retrieve`, context packs; `/reindex` skips it). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
 
@@ -261,14 +261,13 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 
 Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
-> **Known limit: a source that came in with `/sync` cannot stay retired today.** The client reply came in through a change record (in the run, `CHG-007`). Right after the retire, `/health` is `DIRTY` and says `CHG-007 is not indexed in memory.`, and `/backlog`, `/quality` and `/refine-backlog` refuse (exit 4):
->
-> ```text
-> sentinel error: Cannot run /backlog while project health is DIRTY: CHG-007 is not indexed in memory. Run /reindex ALTA_PROV. Then run /backlog again.
-> next step: Run /reindex ALTA_PROV, then /backlog. (skill: sentinel-sync)
-> ```
->
-> `/reindex` runs (exit 0) but skips retired sources, so it does not clear the finding: `/backlog` is refused again with the same message, and `/next` sends you back to `/reindex`. The way out is the reverse of what you wanted: bring the source back with `/sources ALTA_PROV --id F-08 --current`, then `/reindex ALTA_PROV`. In the run, `/health` was `CLEAN` again and `/backlog` ran. So retire a source this way only when you can live without a backlog update until the code is fixed; otherwise keep it current and answer or decline the questions it opened. [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested) has the same limit.
+If the reply came in with `/sync`, the change record it made (an event, `EVT-001` in the run) also leaves the index with it. Retiring is enough: `/health` does not ask for the index of a retired source's files, and `/reindex` and `/health` use the same idea of "retired". Real run, right after the retire and the semantic review (`/trace ALTA_PROV --reviewed EVT-001 --reason "..."`):
+
+- `/health ALTA_PROV` gave `"verdict": "CLEAN"` with `"findings": []`.
+- `/backlog ALTA_PROV` ran (exit 0).
+- `/reindex ALTA_PROV` ran and listed `"retired_skipped": ["EVT-001", "CTX-07-CHANGES-01-MEETINGS-MINUTES-MD"]`.
+
+The retire itself printed `"memory_removed": ["CTX-07-CHANGES-01-MEETINGS-MINUTES-MD", "EVT-001"]`: the ids that left the index. `/reindex` has nothing to do for them, and nothing sends you to it. If you bring the source back (`--current`, below), `/health` asks for the index again (`EVT-001 is not indexed in memory.`) until you run `/reindex ALTA_PROV`.
 
 **Check that it worked.** Search for a phrase of the retired file:
 
@@ -306,7 +305,7 @@ The analysis and the question are as in [A late change to something already conf
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
 1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
-2. Semantic change CHG-003 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-003.
+2. Semantic change EVT-003 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-003.
 next step: Run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected, then /brief, then /specs, then /backlog. (skill: sentinel-discovery)
 ```
 
@@ -330,7 +329,7 @@ The reopened question closes with the new answer and the documents are rebuilt. 
 When a note uses words that signal a change of meaning ("now", "instead", "must not", "replaces", "out of scope", and similar), Sentinel also asks you to check the links between the documents the change may touch. Regenerating alone may not clear it. In the run, after the answer, the specs and the backlog were rebuilt and health was still dirty:
 
 ```text
-Semantic change may invalidate downstream trace links for CHG-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. The documents were regenerated, but nothing of the change reached them. Apply it as an answer (### GAP-...) and regenerate, or record the review with /trace ALTA_PROV --reviewed CHG-003.
+Semantic change may invalidate downstream trace links for EVT-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. The documents were regenerated, but nothing of the change reached them. Apply it as an answer (### GAP-...) and regenerate, or record the review with /trace ALTA_PROV --reviewed EVT-003.
 ```
 
 You read the change against those documents. If they have to change, apply it as an answer and regenerate. If nothing has to change, record why:
@@ -338,12 +337,12 @@ You read the change against those documents. If they have to change, apply it as
 **Tell the assistant:** "I checked with the Product Owner: the story names the approvals queue without naming who works it. Record that review."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-003 --reason "Checked with the Product Owner: the story names the approvals queue without naming who works it."
+/trace ALTA_PROV --reviewed EVT-003 --reason "Checked with the Product Owner: the story names the approvals queue without naming who works it."
 ```
 
 ```json
 {
-  "change_id": "CHG-003",
+  "event_id": "EVT-003",
   "reviewed_links": 14,
   "at": "2026-11-28T21:21:18+00:00",
   "reason": "Checked with the Product Owner: the story names the approvals queue without naming who works it.",
@@ -354,14 +353,14 @@ You read the change against those documents. If they have to change, apply it as
 **A note in prose does not clear it.** Only two things clear a change-of-meaning review: `/trace --reviewed` (with your reason) or an answer that is applied. A later note without those words changes nothing: in the run, a Purchasing note ("From now on the approval threshold is reviewed every quarter instead of once a year...") made health dirty with `CHG-005`, a follow-up note with no such words was synced, and the same finding stayed:
 
 ```text
-Semantic change may invalidate downstream trace links for CHG-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed CHG-005.
+Semantic change may invalidate downstream trace links for EVT-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-005.
 ```
 
 Use the id that `/health` names. Another id is refused, and so is a review when none is waiting:
 
 ```text
-sentinel error: CHG-003 is not the change waiting for review; /health names CHG-005.
-next step: Run /trace ALTA_PROV --reviewed CHG-005. (skill: sentinel-health)
+sentinel error: EVT-003 is not the change waiting for review; /health names EVT-005.
+next step: Run /trace ALTA_PROV --reviewed EVT-005. (skill: sentinel-health)
 ```
 
 `/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
@@ -372,9 +371,9 @@ When a change touches a part of the specs, the stories built from it are marked 
 
 **Tell the assistant:** "Story US-001 is stale after the change. I reviewed it; put it back to draft."
 
-**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself. In the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted and `/backlog` then ran without complaint (exit 0) and rebuilt the backlog, and `/next` said `quality` ("Check the backlog"). Only after `/health ALTA_PROV` had recorded it (`"verdict": "DIRTY"`, `Backlog contains Stale stories after source changes: US-001.`) did `/backlog` refuse, and `/next` changed to "Review the Stale stories". So after a change reaches your stories, run `/health` before you rebuild anything.
+**A stale story stops `/backlog` at once.** Marking a story `Stale` stops `/backlog` at once, without running `/health` first: in the run, `/story-status ALTA_PROV --story US-001 --set Stale` was accepted, `/status` already said `DIRTY`, and `/backlog` was refused (exit 4) with the finding `Backlog contains Stale stories after source changes: US-001.` `/next` changes to "Review the Stale stories".
 
-The refusal (real, with US-001 marked stale and `/health` run):
+The refusal (real, with US-001 marked stale):
 
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY: Backlog contains Stale stories after source changes: US-001. Review each story against the change, then move it back: run /story-status ALTA_PROV --story US-001 --set Draft. Then run /backlog again.

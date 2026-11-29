@@ -42,7 +42,7 @@ In scope: registration form, approvals queue and tax id validation. Out of scope
 Metric: average registration time measured on the monthly Purchasing report.
 ```
 
-Sentinel writes each workspace in the language of its sources. This request is in English, so the questions, the interview script and the brief come out in English (a few fixed section titles of the brief, such as *Identidad y Valor*, stay in Spanish), and the client answers in English too. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
+Sentinel writes each workspace in the language of its sources. This request is in English, so the questions, the interview script and the brief come out in English, and the client answers in English too. Sentinel reads `.md`, `.txt`, `.html` and `.docx` files and refuses a PDF or another binary file.
 
 Optionally, check the setup first (`/doctor`; see [Install](02-install.md)). The verdict is the first field of its answer and should be `"verdict": "PASS"`. In a Claude Code clone, send `/sentinel /doctor`, because Claude Code has its own `/doctor`; with the plugin, `sentinel /doctor`.
 
@@ -141,7 +141,7 @@ Real result (abridged):
   "project_id": "ALTA_PROV",
   "project_brief": ".../02_requirements/project-brief.md",
   "brief_section_readiness": { "coverage_score": 0.0, "sections_populated": 0, "sections_total": 6, "...": "..." },
-  "warnings": [ "Section 2 (Lente de Negocio (actores)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
+  "warnings": [ "Section 2 (Business Lens (actors)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
   "blocked": false,
   "brief_settings": {
     "confirmed": true,
@@ -231,7 +231,7 @@ Real result of `/gaps --top 5` (abridged: the first of five questions):
 }
 ```
 
-The five questions of this round were `GAP-USERS`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1`, `GAP-BRIEF-S2` and `GAP-BRIEF-S3`. Real result of `/export`:
+The five questions of this round were `GAP-USERS`, `GAP-ACCEPTANCE`, `GAP-BACKLOG-SLICING-READINESS`, `GAP-BRIEF-S1` and `GAP-BRIEF-S2`: the two blocking questions come first. Real result of `/export`:
 
 ```json
 {
@@ -421,7 +421,7 @@ Real result of `/backlog` (abridged):
 }
 ```
 
-**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text reads: "As the Purchasing analysts, I want to send it to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold, so that the confirmed capability can be planned, built and validated without reinterpreting the PRD or inventing scope". The story takes its language from the answers: write them in the language of the project, or the sentence mixes two languages. The title of the story is cut in the middle of a word ("... the system shall send i") in `US-001.md` and in the epic file `EPIC-001.md`: a known limit of the tool. The board (`BACKLOG.md`) does not show the title. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
+**What it means:** one story exists, `US-001`, from the one confirmed requirement. It is `Draft`: not ready to start until it passes the Definition of Ready. Its text reads: "As the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold". The story takes its language from the answers: write them in the language of the project, or the sentence mixes two languages. It has no "so that ..." clause: the answers gave no benefit and Sentinel does not invent one (confirm the project objective and it appears). A title longer than the limit ends at a whole word with an ellipsis ("... the system shall send…") in `US-001.md` and in the epic file `EPIC-001.md`. The board (`BACKLOG.md`) does not show the title. Whatever is missing stays visible in the story as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
 
 ### 10. Check quality
 
@@ -490,7 +490,7 @@ Real results: `/health` answered
 }
 ```
 
-`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why. Read health from `/health`, not from the `health` line of `/status`: `/status` can show `CLEAN` while `/health` already says `DIRTY` (for example when documents are stale). `/health` is the authority for the hand-off check.
+`/next` then names the step *Validate and hand off*. `/status` (abridged) still says the project is not ready to build, and why. The `health` line of `/status` is what `/health` computes at that moment, so the two never disagree; `/status` writes nothing.
 
 ```json
 {
@@ -529,7 +529,7 @@ Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) us
 | Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee_en.md` |
 | The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta_en.md` |
 
-Each `/sync` opens a record (`CHG-001`, `CHG-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
+Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
 
 ```json
 "source_authority": {
@@ -555,18 +555,18 @@ After the answers of step 6 (`/resolve-gaps ALTA_PROV --source input/answers_alt
   "project_id": "ALTA_PROV",
   "key": "health",
   "title": "Review the semantic change",
-  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Semantic change CHG-001 may invalidate downstream trace links (targets: GAP-001, DEC-001, DISC-003, REQ-001). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-001; or apply the change as an answer (### GAP-...) and regenerate.",
-  "command": "/trace ALTA_PROV --reviewed CHG-001",
+  "text": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. Semantic change EVT-001 may invalidate downstream trace links (targets: GAP-001, DEC-001, DISC-003, REQ-001). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-001; or apply the change as an answer (### GAP-...) and regenerate.",
+  "command": "/trace ALTA_PROV --reviewed EVT-001",
   "skill": "sentinel-health"
 }
 ```
 
 A *semantic change* is a note that may change the meaning of something already agreed. The minutes say a registration must now be approved by someone; Sentinel stores the line but cannot tell what it replaces, so it asks you to look. You have two ways out:
 
-- **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed CHG-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
+- **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed EVT-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
 - **It does change something.** Write it as an answer (`### GAP-...`) and run `/resolve-gaps`; the documents are regenerated from it.
 
-`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed CHG-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
+`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed EVT-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
 
 More on the choices in [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) and [New source midway](10-new-source-midway.md).
 

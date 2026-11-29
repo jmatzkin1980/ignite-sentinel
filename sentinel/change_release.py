@@ -399,7 +399,7 @@ def series_step(project_id: str, change_id: str, change: dict[str, Any]) -> dict
         owned = None
     late = closed_owner_units(project_id, change_id)
     first_open = next((rid for rid in releases if rid not in closed), "")
-    if late and first_open:  # B-04: a unit that landed on a closed release is moved to an open one before that one is built
+    if late:  # B-04: a unit on a closed release is moved to an open one; Q4: with none open, a new release is proposed
         return {"key": "series_closed_units", "release": first_open, "units": late}
     for rid in releases:
         if rid in closed:

@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
+from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, review_stale_stories, run_ok  # noqa: E402
 from sentinel.backlog.hooks import mark_stories_stale  # noqa: E402
 from sentinel.id_registry import registry_path  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
@@ -183,6 +183,7 @@ class ChangeAffectedStories(SnapshotWorkspaceCase):
         set_status("US-001", "Ready", "In Progress", "In Review", "Done")
         res = self.run_backlog()
         new = self.by_delta(res)["MODIFIED"]
+        review_stale_stories("MIX")  # D-06: a Stale story stops the project /backlog; the BA reviews it back to Draft
         run_ok(["backlog", "MIX"])
         after = story("US-001")
         self.assertEqual(parse_frontmatter(after)["modificada_por"], [new])

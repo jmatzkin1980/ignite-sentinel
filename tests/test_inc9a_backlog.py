@@ -102,8 +102,8 @@ class AltaCase(SnapshotWorkspaceCase):
             self.assertNotIn("the system shall", text)
             self.assertNotIn("target user", text)
             self.assertNotIn("quiero an analyst", text)
-        self.assertIn("quiero send it to the approvals queue of the Head of Purchasing cuando an analyst submits", story)
-        self.assertIn("para que la capacidad confirmada se puede planificar", story)
+        self.assertIn("quiero send the supplier registration to the approvals queue of the Head of Purchasing cuando an analyst submits", story)
+        self.assertNotIn("para que", story.split("## User Story", 1)[1].split("\n## ", 1)[0])  # IMP-439: no confirmed benefit, no clause
 
 
 class BorrCase(SnapshotWorkspaceCase):

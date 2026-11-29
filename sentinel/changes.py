@@ -114,12 +114,16 @@ def refuse_change_only_specs(project_id: str, command: str = "specs") -> None:
 
 
 def refusal_language(project_id: str, change_id: str | None = None) -> str:
-    """The language of a refusal on a change path: the change in the command, else the first one (English if none)."""
+    """The language of a refusal on a change path: the change in the command, else the first one, else the workspace's."""
     changes = list_changes(project_id)
     change = changes.get(change_id) if change_id else None
     if change is None and changes:
         change = changes[sorted(changes)[0]]
-    return change_language(project_id, change) if change else "en"
+    if change:
+        return change_language(project_id, change)
+    from .core.text import project_language
+
+    return project_language(project_id)  # IMP-439 (D-11): no change to read it from, the workspace speaks
 
 
 def refuse_change_only_channel(project_id: str, command: str) -> None:
@@ -174,14 +178,14 @@ def get_change(project_id: str, change_id: str) -> dict:
     changes = list_changes(project_id)
     if change_id not in changes:
         known = ", ".join(sorted(changes))
-        raise GateRefusal(
-            f"{change_id} no es un cambio abierto de {project_id}",
-            next_step=(
-                f"Cambios conocidos: {known}."
-                if known
-                else f"Abrí uno con /ingest {project_id} --source NOTA --change."
-            ),
-        )
+        es = refusal_language(project_id, change_id) == "es"  # IMP-439 (D-11): the refusal speaks the workspace language
+        if es:
+            message = f"{change_id} no es un cambio abierto de {project_id}"
+            step = f"Cambios conocidos: {known}." if known else f"Abrí uno con /ingest {project_id} --source NOTA --change."
+        else:
+            message = f"{change_id} is not an open change of {project_id}"
+            step = f"Known changes: {known}." if known else f"Open one with /ingest {project_id} --source NOTE --change."
+        raise GateRefusal(message, next_step=step)
     return changes[change_id]
 
 
@@ -413,9 +417,17 @@ def ingest_change(project_id: str, source: Path) -> dict:
 
 
 BORDER_ZONES: tuple[str, ...] = ("nuevo", "adyacente", "preservado")
-_BORDER_TYPE_ALIASES = {"integración": "integracion"}
-_BORDER_FIELD = re.compile(r"^([ 	]*)-[ 	]*Borde[ 	]*:[ 	]*(.*)$", re.I | re.M)
+_BORDER_TYPE_ALIASES = {
+    "integración": "integracion",
+    # IMP-439 (owner decision 2): an English workspace writes the border in English; `Borde:` and Spanish keep working
+    "screen": "pantalla", "process": "proceso", "data": "dato", "role": "rol", "integration": "integracion", "rule": "regla",
+}
+_BORDER_ZONE_ALIASES = {"new": "nuevo", "adjacent": "adyacente", "preserved": "preservado"}
+_BORDER_FIELD = re.compile(r"^([ 	]*)-[ 	]*(?:Borde|Border)[ 	]*:[ 	]*(.*)$", re.I | re.M)
 
+
+BORDER_ZONES_EN = tuple(en for en in _BORDER_ZONE_ALIASES)
+SURFACE_TYPES_EN = ("screen", "process", "endpoint", "data", "role", "integration", "rule")
 
 ALIAS_MAX = 40
 
@@ -469,12 +481,16 @@ def parse_border(response_block: str, cite: str, language: str = "es") -> list[d
 
     The border comes only from what the BA wrote; an invalid line rejects the whole block.
     """
+    es = language == "es"
     match = _BORDER_FIELD.search(response_block)
     if not match:
         raise InputError(
-            "La respuesta a GAP-SCOPE no trae el bloque `Borde:` "
-            f"(una línea `zona | tipo | nombre` por superficie; zonas: {', '.join(BORDER_ZONES)}; tipos: {', '.join(SURFACE_TYPES)}).",
-            next_step="Agregá `- Borde:` debajo de la respuesta de GAP-SCOPE y volvé a correr /resolve-gaps.",
+            ("La respuesta a GAP-SCOPE no trae el bloque `Borde:` "
+             f"(una línea `zona | tipo | nombre` por superficie; zonas: {', '.join(BORDER_ZONES)}; tipos: {', '.join(SURFACE_TYPES)})." if es
+             else "The answer to GAP-SCOPE has no `Border:` block "
+             f"(one `zone | type | name` line per surface; zones: {', '.join(BORDER_ZONES_EN)}; types: {', '.join(SURFACE_TYPES_EN)})."),
+            next_step=("Agregá `- Borde:` debajo de la respuesta de GAP-SCOPE y volvé a correr /resolve-gaps." if es
+                       else "Add `- Border:` under the GAP-SCOPE answer and run /resolve-gaps again."),
         )
     indent = len(match.group(1).expandtabs(4))
     lines = [match.group(2).strip()] if match.group(2).strip() else []
@@ -483,27 +499,34 @@ def parse_border(response_block: str, cite: str, language: str = "es") -> list[d
             break
         lines.append(line.strip())
     border: list[dict[str, str]] = []
+    fix_line = ("Corregí la línea y volvé a correr /resolve-gaps con el mismo archivo." if es
+                else "Fix the line and run /resolve-gaps again with the same file.")
     for raw in lines:
         text = raw.lstrip("-*").strip()
         parts = [part.strip() for part in text.split("|", 3)]
         if len(parts) not in (3, 4) or not all(parts[:3]):
             raise InputError(
-                f"Línea de borde inválida: «{text}». El formato es `zona | tipo | nombre [| alias]` (alias opcional) "
-                f"(zonas válidas: {', '.join(BORDER_ZONES)}; tipos válidos: {', '.join(SURFACE_TYPES)}).",
-                next_step="Corregí la línea y volvé a correr /resolve-gaps con el mismo archivo.",
+                (f"Línea de borde inválida: «{text}». El formato es `zona | tipo | nombre [| alias]` (alias opcional) "
+                 f"(zonas válidas: {', '.join(BORDER_ZONES)}; tipos válidos: {', '.join(SURFACE_TYPES)})." if es
+                 else f"Invalid border line: «{text}». The format is `zone | type | name [| alias]` (alias optional) "
+                 f"(valid zones: {', '.join(BORDER_ZONES_EN)}; valid types: {', '.join(SURFACE_TYPES_EN)})."),
+                next_step=fix_line,
             )
         zone, kind, name = parts[0].lower(), parts[1].lower(), parts[2]
+        zone = _BORDER_ZONE_ALIASES.get(zone, zone)
         kind = _BORDER_TYPE_ALIASES.get(kind, kind)
         if zone not in BORDER_ZONES:
             raise InputError(
-                f"Zona de borde inválida «{parts[0]}» en la línea «{text}». Zonas válidas: {', '.join(BORDER_ZONES)}.",
-                next_step="Corregí la línea y volvé a correr /resolve-gaps con el mismo archivo.",
+                (f"Zona de borde inválida «{parts[0]}» en la línea «{text}». Zonas válidas: {', '.join(BORDER_ZONES)}." if es
+                 else f"Invalid border zone «{parts[0]}» in the line «{text}». Valid zones: {', '.join(BORDER_ZONES_EN)}."),
+                next_step=fix_line,
             )
         if kind not in SURFACE_TYPES:
             raise InputError(
-                f"Tipo de borde inválido «{parts[1]}» en la línea «{text}». "
-                f"Tipos válidos: {', '.join(SURFACE_TYPES)} (integración se acepta con tilde).",
-                next_step="Corregí la línea y volvé a correr /resolve-gaps con el mismo archivo.",
+                (f"Tipo de borde inválido «{parts[1]}» en la línea «{text}». "
+                 f"Tipos válidos: {', '.join(SURFACE_TYPES)} (integración se acepta con tilde)." if es
+                 else f"Invalid border type «{parts[1]}» in the line «{text}». Valid types: {', '.join(SURFACE_TYPES_EN)}."),
+                next_step=fix_line,
             )
         if ";" in name:
             raise InputError(
@@ -519,9 +542,12 @@ def parse_border(response_block: str, cite: str, language: str = "es") -> list[d
     _check_alias_collisions(border, language)
     if not border:
         raise InputError(
-            "El bloque `Borde:` de GAP-SCOPE no tiene ninguna línea "
-            f"(`zona | tipo | nombre`; zonas: {', '.join(BORDER_ZONES)}; tipos: {', '.join(SURFACE_TYPES)}).",
-            next_step="Agregá al menos una superficie y volvé a correr /resolve-gaps.",
+            ("El bloque `Borde:` de GAP-SCOPE no tiene ninguna línea "
+             f"(`zona | tipo | nombre`; zonas: {', '.join(BORDER_ZONES)}; tipos: {', '.join(SURFACE_TYPES)})." if es
+             else "The `Border:` block of GAP-SCOPE has no line "
+             f"(`zone | type | name`; zones: {', '.join(BORDER_ZONES_EN)}; types: {', '.join(SURFACE_TYPES_EN)})."),
+            next_step=("Agregá al menos una superficie y volvé a correr /resolve-gaps." if es
+                       else "Add at least one surface and run /resolve-gaps again."),
         )
     return border
 
@@ -901,6 +927,13 @@ def accept_prior_decision(project_id: str, change_id: str, gap_id: str) -> dict:
             f"{gap_id}: la sugerencia de memoria o el pedido a Diseño no se aceptan solos: respondela con /resolve-gaps" if es
             else f"{gap_id}: a memory suggestion or a request to Design is not accepted as is: answer it with /resolve-gaps")
     from .prior_decisions import live_prior_answer, prior_note
+
+    if entry.get("option_unmapped"):
+        raise InputError(
+            f"{gap_id}: la letra de la decisión previa ya no apunta a la misma frase (las citas cambiaron): "
+            f"respondela con /resolve-gaps {project_id} --change {change_id}" if es
+            else f"{gap_id}: the earlier decision's option letter no longer points at the same statement "
+            f"(the quotes changed): answer it with /resolve-gaps {project_id} --change {change_id}")
 
     answer = live_prior_answer(project_id, change_id, entry)
     if answer is None:

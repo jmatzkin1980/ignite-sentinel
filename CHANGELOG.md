@@ -6,6 +6,41 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Fixed
+
+- A decision that overrules a value is now detected: `/validate --change` is INVALID and names the file where the old value still stands, and the stories not yet started that carry it go Stale (D-01). Regenerating is still the BA's step: `/next --change` and the finding name the chain (propose the element again, `/extract --confirm`, `/brief`, `/export --final`, `/specs`, `/backlog`, `/quality`) instead of sending you back to `/validate`.
+- A retired source that came in with `/sync` no longer leaves `/health` DIRTY (D-02).
+- `/gaps --top` brings the blocking questions first, and its `--top` and `--id` messages say what happened (D-03).
+- Answering `GAP-SPLIT-CLIENT` no longer blocks the next `/split --move`, and a late unit on a closed release with no open release makes `/next` ask for `/split --propose` (D-04, D-05).
+- `/status` recalculates health, so it agrees with `/next` and `/health`; a Stale story stops `/backlog`; `/status` works in a change-only workspace (D-06).
+- The same answers rewrite the same places of the brief in Spanish and in English (D-07).
+- `/sync`, `/story-status`, `/implementation-feedback` and `/trace --reviewed` of a project print `event_id` (`EVT-nnn`), not a made-up change id (D-08).
+- A story no longer has a pronoun with no antecedent, a filler benefit, a title cut in the middle of a word, or the actor `user` in a change (D-09).
+- Brief section titles, refusals and placeholders follow the language of the workspace; the em dash prints correctly on the console (D-10, D-11).
+- `/extract --proposals` with every proposal rejected exits with an error (D-12).
+- The accented trigger `Métrica` counts as a unit in Spanish, as `Metric` does in English (D-16).
+- The memory index step no longer writes `WARN lance` to stderr (D-13).
+- `/gaps --accept-prior` maps the option letter of the earlier answer to the quote it chose (D-15).
+- A new answer to the same question, given after the project's first backlog, marks the old spec unit and story Stale with `replaced_by` pointing at the new one, and writes an `acceptance_criteria_deltas` file with the differences (D-15). Answers given before the first backlog accumulate; workspaces of 0.42.0 never pair their earlier answers.
+- `/validate --release rN` and `/status --release rN` no longer report the memory index of the project as missing in the release mirror.
+- A `CHG-nnn` story status change recorded by 0.42.0 stays valid in `/validate`; the next `/story-status` returns a new `EVT-nnn`.
+
+### Changed
+
+- `/validate --change` is INVALID when an overruled value survives in a derived file (the check looks for numbers and a short Spanish/English vocabulary).
+- `/validate` keeps VALID for a well-formed project and adds `health_blockers` and warnings that name each blocker `/health` lists, with its next step (D-17).
+- `/status` recalculates health instead of reading a stored value.
+- A story leaves out the "so that" clause when the benefit was not confirmed (the objective question stays open).
+- The JSON of the project commands no longer labels an event as a change.
+- **Breaking for JSON consumers (MCP, agents):** the key `change_id` became `event_id` in `/sync` (also in `already_loaded` and `prose_notice`), `/story-status` and `/trace --reviewed`, and `feedback_id` became `event_id` in `/implementation-feedback`. Ids are `EVT-nnn`; `--change` ids stay `CHG-nnn`.
+- `/extract --proposals` with everything rejected exits 3, as in 0.41.0.
+- `Border:` and the English zone and type words are accepted as aliases of `Borde:` and its words, in a change in either language.
+
+### Documented
+
+- Known limits documented in the guide: a decision that overrules a value with a paraphrase and no number is not detected (D-01); a possible LanceDB stall at the index step on low memory was not reproduced (D-13); a mature brief still opens blocking questions to answer first.
+- Deferred to 0.44.0: the rest of the minor and medium findings (D-14, D-15b).
+
 ## [0.42.0] — 2026-11-28
 
 ### Changed

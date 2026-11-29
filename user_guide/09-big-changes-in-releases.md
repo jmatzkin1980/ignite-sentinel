@@ -199,7 +199,7 @@ When the BA and the technical team agree, confirm with their names. They give th
 /resolve-gaps ALTA_PROV --source input/client-confirms-series.md
 ```
 
-The result lists `GAP-SPLIT-CLIENT` under `"closed"`. Do this when the cut is final: an answer rebuilds the brief, and once the brief has changed after the confirmation, Sentinel asks for the cut again (see [If something goes wrong](#if-something-goes-wrong)).
+The result lists `GAP-SPLIT-CLIENT` under `"closed"`. The answer is recorded, and it does not rebuild the brief or hold anything: the next `/split --move` is accepted as it was before the answer. A different answer, one that changes the brief, does ask for the cut again (see [If something goes wrong](#if-something-goes-wrong)).
 
 ## 4. Work one release at a time
 
@@ -343,13 +343,13 @@ Scope moves with a reason and both names, never by editing a release brief.
     "confirmed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"}
   },
   "releases_changed": ["r1", "r2", "r3"],
-  "stale_derivations": ["r1"],
+  "stale_derivations": [],
   "...": "...",
   "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"
 }
 ```
 
-(Abridged.) The move is written in `02_requirements/series/scope_changes.md`. Derive again each release listed in `stale_derivations` that is not closed yet (here r1 was already closed, so nothing is derived again; a closed release is never rebuilt). The first move is not held up by `GAP-SPLIT-CLIENT`, which was still open.
+(Abridged.) The move is written in `02_requirements/series/scope_changes.md`. Derive again each release listed in `stale_derivations` (a closed release is never listed or rebuilt: here r1 was already closed and r2 and r3 were not derived yet, so the list is empty). The move is not held up by `GAP-SPLIT-CLIENT`, whether it is still open or already answered.
 
 **A round trip is refused.** Moving the same unit back where it came from needs a written cut criterion. It opens a question, `GAP-SPLIT-CRITERION`, until you name the criterion:
 
@@ -406,20 +406,34 @@ Something arrives after r1 was closed: a late answer adds a requirement (`Delta:
 
 The move is recorded in `02_requirements/CHG-001/series/scope_changes.md` and `unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
 
-**When no release is open.** If every release is closed and another unit lands, there is no open release to take it. `/validate --change CHG-001` then fails its `release_series` check and says what to do:
+**When no release is open.** If every release is closed and another unit lands (here `SPEC-U-009` on r3), there is no open release to take it, so there is nothing to move it to. `/next --change CHG-001` gives the same key and asks for a new release:
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "series_closed_units",
+  "title": "Propose a new release for what landed late",
+  "text": "These units of CHG-001 landed on a release that is already closed and none is left open: SPEC-U-009 (r3). Propose a new release with the command below (/split --propose with the new proposal) and confirm it with --confirm.",
+  "command": "/split ALTA_PROV --change CHG-001 --propose --source PROPOSAL.json",
+  "skill": "sentinel-release-split §Release split of a change"
+}
+```
+
+`/validate --change CHG-001` fails its `release_series` check and says the same:
 
 ```text
 SPEC-U-009 lands on r3, which is closed: propose a new release with /split ALTA_PROV --change CHG-001 --propose Next step: Propose the series again with /split ALTA_PROV --change CHG-001 --propose --source PROPOSAL.json and confirm it with --confirm.
 ```
 
-(The verdict is `INVALID` until then; `/next` still says to check the quality of the stories, so read `/validate` here.) Ask the assistant to "propose a new release for what arrived late" and confirm it as in [steps 2 and 3](#2-propose-the-releases).
+The verdict is `INVALID` until then. Ask the assistant to "propose a new release for what arrived late" and confirm it as in [steps 2 and 3](#2-propose-the-releases).
 
 ## If something goes wrong
 
 Every refusal here names the next step. The ones you are most likely to meet:
 
 - **A brief in the older format cannot be split.** Confirm the brief settings first: `/brief ALTA_PROV --profile UI --genesis greenfield` (or the profile and genesis of your project).
-- **`/split --confirm` without a stored proposal** (`/split --confirm needs a stored proposal; run /split --propose first`, exit 4), or **after the brief changed** (`the brief changed since the series was confirmed; run /split --propose again`). Answering a question, such as `GAP-SPLIT-CLIENT`, rebuilds the brief, so do it before a move or propose and confirm again afterwards.
+- **`/split --confirm` without a stored proposal** (`/split --confirm needs a stored proposal; run /split --propose first`, exit 4), or **after the brief changed** (`the brief changed since the series was confirmed; run /split --propose again`). Answering `GAP-SPLIT-CLIENT` does not change the brief, so it never causes this; an answer that does change the brief (a business rule, say) does, and then you propose and confirm again.
 - **A proposal, a cut or a move lists every finding.** Fix them and run again; nothing is written.
 - **`--release` without a confirmed series** (exit 4): run `/split --confirm` first.
 - **`--close` while a story is not Done** (exit 4) or without names or evidence (exit 3): see [step 6](#6-close-a-release).

@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .discovery import extract_functional_signals, extract_metric_signals, extract_personas, raw_input_text, split_evidence_sentences
-from .brief_model import LENS_TITLES, LENSES, load_brief_model, parse_brief
+from .brief_model import BRIEF_SECTION_HEADINGS, LENS_TITLES, LENSES, display_title, load_brief_model, parse_brief
 from .core.markdown import parse_table_rows
 from .agent_sweep import channel_dispositions
 from .ears import requirements_quality_report
@@ -116,9 +116,9 @@ def brief_gate_warnings(readiness: dict[str, object], language: str = "en") -> l
     for poor in readiness.get("poor_sections", []):  # type: ignore[union-attr]
         gaps = ", ".join(f"`{g}`" for g in poor["feeding_gaps"]) or ("contexto de dominio" if language == "es" else "domain context")
         if language == "es":
-            warnings.append(f"Sección {poor['section']} ({poor['title']}) sin evidencia suficiente; alimentarla vía {gaps}.")
+            warnings.append(f"Sección {poor['section']} ({display_title(poor['section'], 'es')}) sin evidencia suficiente; alimentarla vía {gaps}.")
         else:
-            warnings.append(f"Section {poor['section']} ({poor['title']}) lacks enough evidence; feed it via {gaps}.")
+            warnings.append(f"Section {poor['section']} ({display_title(poor['section'], 'en')}) lacks enough evidence; feed it via {gaps}.")
     return warnings
 
 
@@ -853,6 +853,14 @@ def compile_brief_sections(
     return blocks
 
 
+_BRIEF_SUBHEADINGS = {
+    "es": {"non_goals": "No-Objetivos (Non-Goals)", "seeds": "Seeds Confirmadas o Pendientes", "decisions": "Decisiones",
+           "assumptions": "Supuestos Gobernados", "coverage": "Cobertura Multi-Lente", "inferences": "Inferencias Controladas"},
+    "en": {"non_goals": "Non-Goals", "seeds": "Confirmed or Pending Seeds", "decisions": "Decisions",
+           "assumptions": "Governed Assumptions", "coverage": "Multi-Lens Coverage", "inferences": "Controlled Inferences"},
+}
+
+
 def render_project_brief(
     project_id: str,
     req_text: str,
@@ -872,74 +880,76 @@ def render_project_brief(
     sec = compile_brief_sections(raw_text, gap_answers or {}, req_text, language, project_id=project_id)
     assumptions = summarize_table_artifact(assumptions_text, "Assumption ID", max_rows=8)
     non_goals = render_non_goals_block(parse_non_goals(decisions_text), language)
+    h = BRIEF_SECTION_HEADINGS["en" if language == "en" else "es"]
+    sub = _BRIEF_SUBHEADINGS["en" if language == "en" else "es"]
     return f"""# Project Brief - {project_id}
 
 This brief is the mature discovery output. It reflects iterated requirement evidence and is the source handoff for PRD, specs, backlog, acceptance criteria, and tests.
 
 Depth principle: the brief should be complete enough to guide domain work without becoming the domain deliverable itself. Design, Technology, and Quality may deepen the analysis later in dedicated context packs.
 
-## 1. Identidad y Valor
+## 1. {h['1']}
 
 {sec['1']}
 
-## 2. Lente de Negocio: Actores y Necesidades
+## 2. {h['2']}
 
 {sec['2']}
 
-## 3. Lente de Producto: Proceso y Journey
+## 3. {h['3']}
 
 {sec['3']}
 
-### No-Objetivos (Non-Goals)
+### {sub['non_goals']}
 
 {non_goals}
 
-## 4. Lente de Diseno: Flujos y Resiliencia UX
+## 4. {h['4']}
 
 {sec['4']}
 
 Sweet spot: identify affected journeys, screens, decisions, states, and UX constraints; detailed prototypes and final interaction specs belong in the design context pack.
 
-## 5. Lente Tecnico: Datos, Conectividad y Arquitectura
+## 5. {h['5']}
 
 {sec['5']}
 
 Data and contract depth: include key entities, critical fields, and contract direction only when needed; exhaustive dictionaries, schemas, and sequence diagrams belong in the technology context pack.
 
-## 6. Gobernanza y Restricciones
+## 6. {h['6']}
 
 {sec['6']}
 
 Auditability and traceability expectations: all downstream artifacts must cite this brief and raw evidence.
 
-## 7. Decisiones, Seeds e Inferencias
+## 7. {h['7']}
 
-### Seeds Confirmadas o Pendientes
+### {sub['seeds']}
 
 {seeds}
 
-### Decisiones
+### {sub['decisions']}
 
 {decisions}
 
-### Supuestos Gobernados
+### {sub['assumptions']}
 
 {assumptions}
 
-### Cobertura Multi-Lente
+### {sub['coverage']}
 
 {coverage}
 
-### Inferencias Controladas
+### {sub['inferences']}
 
 - Any inference must name the source signal and the risk if wrong.
 - Inferences cannot close critical or high gaps without client/domain confirmation.
 
-## 8. Radar de Incertidumbres: GAPs
+## 8. {h['8']}
 
 {open_gaps}
 
-## 9. Preparacion para PRD, Specs y Backlog
+## 9. {h['9']}
 
 - PRD can expand this brief only from confirmed seeds, decisions, context folders, and traceable source material.
 - Specs must preserve system boundaries, data ownership, UX states, NFRs, and acceptance strategy.

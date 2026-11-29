@@ -198,7 +198,7 @@ class ArtifactViewTest(unittest.TestCase):
         )
         state = json.loads((self.temp / "workspaces" / "FEEDBACK" / "state.json").read_text(encoding="utf-8"))
         self.assertEqual(state["last_command"], "sync")
-        self.assertTrue(state.get("last_change_id", "").startswith("CHG-"))
+        self.assertTrue(state.get("last_change_id", "").startswith("EVT-"))
 
     def test_gap_markers_include_elicitation_metadata_and_section_badges(self) -> None:
         fixture = ROOT / "fixtures" / "incomplete_requirement.md"

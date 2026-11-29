@@ -341,17 +341,33 @@ def gap_round(project_id: str, top: int = 5) -> dict[str, object]:
     base = workspace_path(project_id)
     gaps_path = base / "01_discovery" / "gaps.md"
     if not gaps_path.exists():
+        from ..changes import is_change_only, list_changes, refusal_language
+
+        if is_change_only(project_id):  # IMP-439 (D-03): a change has no round planner; point at what it has
+            first = sorted(list_changes(project_id))[0]
+            es = refusal_language(project_id, first) == "es"
+            raise GateRefusal(
+                f"{project_id} sólo tiene cambios: /gaps --top no aplica al cambio, que no tiene planificador de ronda; usá /next --change o /gaps --change --id GAP --impact" if es
+                else f"{project_id} only has changes: /gaps --top does not apply to the change, which has no round planner; use /next --change or /gaps --change --id GAP --impact",
+                next_step=f"/next {project_id} --change {first}",
+            )
         raise GateRefusal("Cannot plan a round before /ingest creates 01_discovery/gaps.md.")
     state = read_state(project_id, {})
     language = state.get("project_language") if state.get("project_language") in {"es", "en"} else "en"
     gaps = [gap for gap in parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
             if gap.get("id") != "NONE" and str(gap.get("status", "OPEN")).upper() != "CLOSED"]
-    gaps.sort(key=lambda gap: (ROUND_LENS_ORDER.get(str(gap.get("lens", "")).strip("`"), 4),
+    # IMP-439 (D-03): the interview script puts every blocking question first (`/export --format interview`); the round
+    # does the same, so it never leaves a blocking question out while it lists a medium one.
+    gaps.sort(key=lambda gap: (0 if is_blocking(gap) else 1, ROUND_LENS_ORDER.get(str(gap.get("lens", "")).strip("`"), 4),
                                ROUND_SEVERITY_ORDER.get(str(gap.get("severity", "")).strip("`").lower(), 4), gap["id"]))
     meanwhile = gap_meanwhile_map(project_id)
     leave = "Dejar pendiente" if language == "es" else "Leave pending"
+    limit = max(1, int(top))
+    blocking_total = sum(1 for gap in gaps if is_blocking(gap))
+    over = max(0, blocking_total - limit)
+    notice = ROUND_OVER_TEXT[language].format(blocking=blocking_total, top=limit, over=over) if over else ""
     items = []
-    for gap in gaps[:max(1, int(top))]:
+    for gap in gaps[:max(limit, blocking_total)]:
         options = candidate_options_for_gap(gap, language)
         choices = [{"label": o["label"], "text": o["text"], "recommended": index == 0, "inferred": index == 0}
                    for index, o in enumerate(options)]
@@ -366,16 +382,28 @@ def gap_round(project_id: str, top: int = 5) -> dict[str, object]:
             "meanwhile": meanwhile.get(gap["id"]),
         })
     path = base / "01_discovery" / "gap_round.md"
-    write_text(path, render_gap_round(project_id, items, len(gaps), language))
-    return {"project_id": project_id, "round": items, "open_total": len(gaps), "remaining": max(0, len(gaps) - len(items)),
-            "path": str(path.as_posix())}
+    write_text(path, render_gap_round(project_id, items, len(gaps), language, notice))
+    result: dict[str, object] = {"project_id": project_id, "round": items, "open_total": len(gaps),
+                                 "remaining": max(0, len(gaps) - len(items)), "path": str(path.as_posix())}
+    if notice:
+        result["blocking_over_top"] = over
+        result["message"] = notice
+    return result
 
 
-def render_gap_round(project_id: str, items: list[dict[str, object]], total: int, language: str) -> str:
+ROUND_OVER_TEXT = {
+    "es": "Hay {blocking} preguntas bloqueantes, {over} más que las {top} pedidas: la ronda trae todas las bloqueantes completas y ningún medio.",
+    "en": "There are {blocking} blocking questions, {over} more than the {top} asked for: the round brings every blocking one in full and no medium one.",
+}
+
+
+def render_gap_round(project_id: str, items: list[dict[str, object]], total: int, language: str, notice: str = "") -> str:
     es = language == "es"
     lines = [f"# {'Ronda de preguntas' if es else 'Question round'} - {project_id}", "",
              (f"{len(items)} de {total} gaps abiertos. Una decisión por pregunta; la recomendada es una inferencia y no se aplica sola."
               if es else f"{len(items)} of {total} open gaps. One decision per question; the recommended option is an inference and never applies by itself."), ""]
+    if notice:
+        lines += [notice, ""]
     for number, item in enumerate(items, start=1):
         lines += [f"## {number}. {item['id']} ({item['kind']}, {item['severity']})", "", str(item["question"]), ""]
         for choice in item["choices"]:  # type: ignore[union-attr]

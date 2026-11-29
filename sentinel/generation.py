@@ -9,7 +9,7 @@ from typing import Any
 from .memory import apply_pack_disclosure_budget, get_multi_domain_context, shared_broker, shared_brokers
 from . import id_registry
 from .story_ids import carry_modificada_por, ensure_story_ids_seeded, is_change_story
-from .backlog.hooks import assert_backlog_privacy_clean
+from .backlog.hooks import assert_backlog_privacy_clean, mark_replaced_stories
 from .backlog.status import apply_lifecycle_to_stories, audit_acceptance_criteria_freezes
 from .backlog.gates import evaluate_story_gates, update_story_gate_state
 from .backlog.rollup import backlog_status
@@ -449,7 +449,8 @@ def _generate_backlog(
     enabler_specs = build_cross_cutting_enabler_specs(project_id, story_specs, backlog_context, stable_ids=stable_ids)
     all_story_specs = [*story_specs, *enabler_specs]
     apply_lifecycle_to_stories(project_id, all_story_specs)
-    audit_acceptance_criteria_freezes(project_id, all_story_specs)
+    replacements = mark_replaced_stories(project_id, story_specs)  # IMP-439 (D-15)
+    audit_acceptance_criteria_freezes(project_id, all_story_specs, replacements["pairs"])
     if with_task_seeds:
         attach_task_seed_contracts(all_story_specs)
     readiness_pack = build_implementation_readiness_pack(project_id, all_story_specs, backlog_context)
@@ -590,6 +591,8 @@ def _generate_backlog(
         # IMP-370: what is still stale AFTER this run (a stale specs stays stale; the backlog was just rebuilt).
         "foundation_warnings": foundation_drift_warnings(project_id, "backlog"),
         **({"refinements_dropped": refinements["dropped"]} if refinements["dropped"] else {}),
+        **({"replaced_stories": replacements["marked"]} if replacements["marked"] else {}),
+        **({"replacement_review": replacements["review"]} if replacements["review"] else {}),
     }
 
 

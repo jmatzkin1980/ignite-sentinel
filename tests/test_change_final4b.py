@@ -7,7 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
+from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, review_stale_stories, run_ok  # noqa: E402
 from sentinel.compilers.change_backlog import compile_change_backlog  # noqa: E402
 from sentinel.errors import GateRefusal, InputError  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
@@ -63,6 +63,7 @@ class ChangeOnChangeStory(SnapshotWorkspaceCase):
 
     def test_project_backlog_summary_counts_change_items(self):
         run_ok(["backlog", "MIX", "--change", self.first])
+        review_stale_stories("MIX")  # D-06: the change staled US-001 and US-002; the BA reviews them before the project /backlog
         run_ok(["backlog", "MIX"])
         pack = read_json(workspace_path("MIX") / "08_context_packs" / "implementation_readiness.json", {})
         self.assertEqual(pack["summary"]["stories_total"], len(pack["stories"]))

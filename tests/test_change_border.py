@@ -60,9 +60,9 @@ class ParseBorder(unittest.TestCase):
 
     def test_bad_type_names_the_line_and_valid_values(self):
         with self.assertRaises(InputError) as caught:
-            parse_border(scope_answer(["nuevo | screen | X"]), CITE)
+            parse_border(scope_answer(["nuevo | widget | X"]), CITE)
         message = str(caught.exception)
-        self.assertIn("nuevo | screen | X", message)
+        self.assertIn("nuevo | widget | X", message)
         self.assertIn("pantalla", message)
         self.assertIn("integracion", message)
 
@@ -92,7 +92,7 @@ class ChangeBorder(SnapshotWorkspaceCase):
         (root / "scope_backend.md").write_text(
             scope_answer(["nuevo | endpoint | Alta de borrador", "adyacente | dato | Tabla de proveedores"]), encoding="utf-8"
         )
-        (root / "scope_bad.md").write_text(scope_answer(["nuevo | screen | X"]), encoding="utf-8")
+        (root / "scope_bad.md").write_text(scope_answer(["nuevo | widget | X"]), encoding="utf-8")
         (root / "scope_noborder.md").write_text(scope_answer(None), encoding="utf-8")
         (root / "scope_pending.md").write_text(scope_answer(GOOD_BORDER, "pendiente"), encoding="utf-8")
         (root / "project_answers.md").write_text(
@@ -161,7 +161,7 @@ class ChangeBorder(SnapshotWorkspaceCase):
         self.assertEqual(files_before, self.workspace_files())
 
     def test_bad_border_line_rejects_everything(self):
-        self.assert_rejected("scope_bad.md", ("screen", "pantalla"))
+        self.assert_rejected("scope_bad.md", ("widget", "pantalla"))
 
     def test_missing_border_rejects_everything(self):
         self.assert_rejected("scope_noborder.md", ("Borde",))

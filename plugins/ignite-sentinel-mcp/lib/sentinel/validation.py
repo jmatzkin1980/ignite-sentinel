@@ -35,6 +35,12 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         node_id = node.get("id", "")
         node_type = node.get("type", "")
         expected_prefix = prefix_for_node_type(node_type)
+        # D-08: a project /sync event is a `change` node numbered EVT-nnn, so that it never takes a change number
+        if expected_prefix == "CHG" and node_type == "change" and node_id.startswith("EVT-"):
+            expected_prefix = "EVT"
+        # review I-3: `/story-status` of 0.42.0 numbered its node CHG-nnn; that stays valid, new ones are EVT-nnn
+        if expected_prefix == "EVT" and node_type == "story_status_change" and node_id.startswith("CHG-"):
+            expected_prefix = "CHG"
         if expected_prefix and not node_id.startswith(f"{expected_prefix}-"):
             findings.append(f"{node_id} prefix does not match type {node_type}.")
         if node_id in node_ids:
@@ -70,14 +76,20 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
     iso29148_coverage = iso29148_standard_coverage(base)
 
     verdict = "VALID" if not findings else "INVALID"
+    # IMP-439 (D-17): VALID says the artifacts are well formed; a blocker of `/health` is named beside it, not hidden by it
+    from .health import health_blockers
+
+    blockers = health_blockers(project_id)
+    health_warnings = [f"/health lists a blocker: {item['finding']} Next step: {item['next_step']}." for item in blockers]
     result = {
         "verdict": verdict,
+        "health_blockers": blockers,
         "findings": findings,
         "semantic_quality": semantic_quality,
         "requirement_quality": requirement_quality,
         "cross_artifact_consistency": cross_consistency,
         "iso29148_coverage": iso29148_coverage,
-        "warnings": [*quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
+        "warnings": [*health_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
     }
     if override_source:
         result["override"] = register_gate_override(

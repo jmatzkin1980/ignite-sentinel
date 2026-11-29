@@ -20,7 +20,7 @@ This brief is the mature discovery output. It reflects iterated requirement evid
 
 Depth principle: the brief should be complete enough to guide domain work without becoming the domain deliverable itself. Design, Technology, and Quality may deepen the analysis later in dedicated context packs.
 
-## 1. Identidad y Valor
+## 1. Identity and Value
 
 Initiative: Operations Risk Dashboard _(source: `00_raw/`)_
 
@@ -31,29 +31,29 @@ Outcome and metrics:
 - Expected outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `00_raw/`)_
 - Metric: `30 percent` — "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
 
-## 2. Lente de Negocio: Actores y Necesidades
+## 2. Business Lens: Actors and Needs
 
 - Objective: let operations leads review risk queues before the daily meeting. _(source: `00_raw/`)_
 - Users: operations leads. _(source: `00_raw/`)_
 
-## 3. Lente de Producto: Proceso y Journey
+## 3. Product Lens: Process and Journey
 
 - Current state (as-is): "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
 - Target process (to-be): tracked by `GAP-PRODUCT-ASIS-TOBE`.
 - In scope: "In scope: read-only risk dashboard for open queues." _(source: `00_raw/`)_
 - Out of scope: "Out of scope: editing cases." _(source: `00_raw/`)_
 
-### No-Objetivos (Non-Goals)
+### Non-Goals
 
 - No non-goals recorded: no out-of-scope/not-applicable gap closures or scope decisions exclude work yet. Populated only from governed data; never invented.
 
-## 4. Lente de Diseno: Flujos y Resiliencia UX
+## 4. Design Lens: Flows and UX Resilience
 
 - [PENDING INPUT]: no evidence in client input yet; tracked by `GAP-DESIGN-FLOW`. Provide via the domain context pack.
 
 Sweet spot: identify affected journeys, screens, decisions, states, and UX constraints; detailed prototypes and final interaction specs belong in the design context pack.
 
-## 5. Lente Tecnico: Datos, Conectividad y Arquitectura
+## 5. Technical Lens: Data, Connectivity and Architecture
 
 - [PENDING INPUT]: no evidence in client input yet; tracked by `GAP-TECH-DATA-SOURCE`. Provide via the domain context pack.
 

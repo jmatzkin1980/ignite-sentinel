@@ -63,6 +63,18 @@ def table_cell(value: object, limit: int | None = None) -> str:
     return _UNESCAPED_PIPE.sub(r"\\|", text)
 
 
+def word_cut(value: object, limit: int) -> str:
+    """IMP-439 (D-09): `value` as one line of at most `limit` characters, cut at the last word boundary before the limit
+    with an ellipsis ("…") when it had to be cut; never in the middle of a word."""
+    text = " ".join(str(value).split())
+    if len(text) <= limit:
+        return text
+    head = text[:limit]
+    if text[limit] != " " and " " in head:
+        head = head.rsplit(" ", 1)[0]
+    return head.rstrip(" ,;:-") + "…"
+
+
 def split_table_row(line: str, *, strip_code_ticks: bool = True) -> list[str]:
     """Split a table row on unescaped pipes; `\\|` inside a cell is read back as `|`."""
     row = line.strip()

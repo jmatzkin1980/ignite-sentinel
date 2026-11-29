@@ -28,6 +28,7 @@ _ALIASES: dict[str, DeltaStatus] = {
     "modified": DeltaStatus.MODIFIED,
     "changed": DeltaStatus.MODIFIED,
     "removed": DeltaStatus.REMOVED,
+    "replaced": DeltaStatus.REMOVED,  # IMP-439 (D-15): the old story's criterion, replaced by another story's
     "unchanged": DeltaStatus.UNCHANGED,
 }
 

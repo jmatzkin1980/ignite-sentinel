@@ -161,6 +161,7 @@ class PriorDecision:
     answer: str
     option: str = ""
     score: float = 0.0
+    option_unmapped: bool = False
 
 
 def candidate_from_claim(gap: dict, claim: dict) -> dict:
@@ -301,6 +302,26 @@ def _surface_answer(decision: dict, language: str) -> str:
     return ("Descartada como superficie nueva" if es else "Declined as a new surface") + (f": {reason}" if reason else "")
 
 
+def carry_option(gap_id: str, candidate: dict, decision: dict) -> tuple[str, bool]:
+    """The option letter of an earlier answer for the new question, and whether it could not be carried.
+
+    In a contradiction `A` is "the first quote governs" and `B` "the second": when the new question quotes the same
+    statements in the other order the letter follows the statement the earlier answer chose. A letter that cannot be
+    pointed at a quote of the new question is not carried (the flag makes `--accept-prior` refuse).
+    """
+    letter = str(decision.get("option", "")).strip().upper()
+    if not letter or not gap_id.startswith("GAP-CON-") or letter not in ("A", "B"):
+        return str(decision.get("option", "")), False
+    before = [c for c in decision.get("citations", []) if c.get("side") == "pedido"]
+    now = [c for c in candidate.get("citations", []) if c.get("side") == "pedido"]
+    if len(before) != 2 or len(now) != 2:
+        return "", True
+    for position, cite in enumerate(now):
+        if _cite_matched(before[ord(letter) - ord("A")], cite):
+            return chr(ord("A") + position), False
+    return "", True
+
+
 def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index: _Index | None = None) -> PriorDecision | None:
     """The earlier decision that already answers a question about to be opened: a direct link first, then memory."""
     index = _index or _Index(project_id, change_id)
@@ -309,11 +330,15 @@ def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index
                  and (_family(d["id"]) == _family(gap_id) or not d["id"].startswith(_WEAK_PRIORS))]
 
     def carried(decision: dict) -> str:
-        return decision["option"] if _family(decision["id"]) == _family(gap_id) else ""
+        return carry_option(gap_id, candidate, decision)[0] if _family(decision["id"]) == _family(gap_id) else ""
+
+    def unmapped(decision: dict) -> bool:
+        return _family(decision["id"]) == _family(gap_id) and carry_option(gap_id, candidate, decision)[1]
 
     for decision in decisions:  # (a) the same quote
         if _quote_link(candidate, decision):
-            return PriorDecision(decision["id"], "linked", "quote", decision["answer"], carried(decision))
+            return PriorDecision(decision["id"], "linked", "quote", decision["answer"], carried(decision),
+                                 option_unmapped=unmapped(decision))
     mine = {_flat(c.get("quote")).lower() for c in candidate.get("citations", []) if c.get("side") == "diseno" and c.get("quote")}
     if mine and gap_id.startswith("GAP-SED-"):  # (b) a surface already decided
         for key, decision, quotes in index.surfaces:
@@ -327,7 +352,8 @@ def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index
     if wanted and complete:  # (c) every element the candidate touches is one the prior decided on
         for decision in decisions:
             if wanted <= {e for e in decision["elements"] if _linkable(e)}:
-                return PriorDecision(decision["id"], "linked", "element", decision["answer"], carried(decision))
+                return PriorDecision(decision["id"], "linked", "element", decision["answer"], carried(decision),
+                                     option_unmapped=unmapped(decision))
     sources = set(candidate.get("sources") or []) or {str(c["source_id"]) for c in candidate.get("citations", []) if c.get("source_id")}
     query = " ".join(_flat(c.get("quote")) for c in candidate.get("citations", []) if c.get("quote")) or _flat(candidate.get("text"))
     if change_id is None or not decisions or not sources or not query:
@@ -343,7 +369,8 @@ def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index
     decision = next((d for d in decisions if d["id"] == found), None)
     if decision is None:
         return None
-    return PriorDecision(found, "suggested", "memory", decision["answer"], carried(decision), float(row["score"]))
+    return PriorDecision(found, "suggested", "memory", decision["answer"], carried(decision), float(row["score"]),
+                         option_unmapped=unmapped(decision))
 
 
 def design_request_ref(project_id: str, change_id: str, claim: dict) -> dict | None:
@@ -394,7 +421,8 @@ def apply_prior_decisions(project_id: str, change_id: str, gaps: list[dict], can
         ref = (refs or {}).get(gap_id)
         if found is not None:
             entry = {"prior": found.gap_id, "match": found.match, "basis": found.basis, "answer": found.answer,
-                     "option": found.option, **({"score": found.score} if found.match == "suggested" else {})}
+                     "option": found.option, **({"score": found.score} if found.match == "suggested" else {}),
+                     **({"option_unmapped": True} if found.option_unmapped else {})}
         elif ref:
             quoted = f"{ref['ref']}: «{ref['text']}»" if es else f"{ref['ref']}: “{ref['text']}”"
             entry = {"prior": ref["ref"], "match": "design_request", "basis": "pd", "option": "B",

@@ -489,7 +489,9 @@ def render_story_narrative(story: dict[str, Any], story_format: str = "user", *,
     """
     if story_format == "job":
         motivation = story["goal"].strip().lower() or "[PENDING INPUT]"
-        outcome = story["benefit"].strip().lower() or "[PENDING INPUT]"
+        outcome = str(story.get("benefit") or "").strip().lower()
+        if not outcome:  # IMP-439: no confirmed benefit, no clause
+            return f"When {_JOB_STORY_SITUATION}, I want {motivation}" if inline else f"When {_JOB_STORY_SITUATION},\nI want {motivation}"
         if inline:
             return f"When {_JOB_STORY_SITUATION}, I want {motivation} so I can {outcome}"
         return f"When {_JOB_STORY_SITUATION},\nI want {motivation},\nSo I can {outcome}"
@@ -508,14 +510,18 @@ def _story_statement(story: dict[str, Any], inline: bool) -> str:
     def lowered(text: str) -> str:
         return text[:1].lower() + text[1:]
 
-    goal, benefit = lowered(str(story["goal"]).strip()), lowered(str(story["benefit"]).strip())
+    goal, benefit = lowered(str(story["goal"]).strip()), lowered(str(story.get("benefit") or "").strip())
     trigger = lowered(str(story.get("trigger") or "").strip())
     if language == "es":
         want = f"quiero {goal}" + (f" cuando {trigger}" if trigger else "")
-        parts = [f"Como {actor}", want, ("para " if story.get("benefit_is_goal") else "para que ") + benefit]
+        parts = [f"Como {actor}", want]
+        if benefit:  # IMP-439: no confirmed benefit, no clause
+            parts.append(("para " if story.get("benefit_is_goal") else "para que ") + benefit)
     else:
         want = f"I want to {goal}" + (f" when {trigger}" if trigger else "")
-        parts = [f"As {actor}", want, ("to " if story.get("benefit_is_goal") else "so that ") + benefit]
+        parts = [f"As {actor}", want]
+        if benefit:
+            parts.append(("to " if story.get("benefit_is_goal") else "so that ") + benefit)
     return ", ".join(parts) if inline else ",\n".join(parts)
 
 
@@ -770,6 +776,7 @@ def render_story(project_id: str, epic_id: str, story: dict[str, Any], story_for
         product_requirement = f"`{story['change']}`, `{story['fr']}`, `{story['jtbd']}`"
     else:
         product_requirement = f"`REQ-001`, `PRD-001`, `SPEC-001`, `{story['fr']}`, `{story['jtbd']}`"
+    replaced_front = f"replaced_by: {story['replaced_by']}\n" if story.get("replaced_by") else ""
     return f"""---
 id: {story['id']}
 project: {project_id}
@@ -778,7 +785,7 @@ status: {story.get('status', 'Draft')}
 owner: "{story.get('owner', '')}"
 label: {story['label']}
 type: {story['type']}
-{change_front}trace:
+{change_front}{replaced_front}trace:
 {frontmatter_list(story['trace'])}
 ---
 

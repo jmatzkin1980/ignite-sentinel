@@ -64,7 +64,7 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
 
     run_id = add_node(
         project_id,
-        "CHG",
+        "EVT",
         "implementation_feedback",
         report_path,
         f"Implementation feedback from {source.name}",
@@ -117,7 +117,7 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
     recompute_health_without_open_feedback(project_id)
 
     return {
-        "feedback_id": run_id,
+        "event_id": run_id,
         "accepted": [item["id"] for item in accepted],
         "rejected": rejected,
         "staleness": stale_results,

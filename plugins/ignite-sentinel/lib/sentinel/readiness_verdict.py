@@ -219,9 +219,12 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
     development = compute_development_readiness(project_id)
     dev_summary = development.get("summary", {}) if isinstance(development, dict) else {}
     crystallization = dev_summary.get("crystallization_gate", {}) if isinstance(dev_summary.get("crystallization_gate"), dict) else {}
-    gate_matrix.append({"gate": "crystallization_gate", "state": str(crystallization.get("state", "NOT_RUN")), "blocks": False})
+    # IMP-439 (D-06): a workspace that only holds changes has no project knowledge or stories to grade; its changes answer
+    gate_matrix.append({"gate": "crystallization_gate", "state": "NOT_APPLICABLE" if change_only else str(crystallization.get("state", "NOT_RUN")), "blocks": False})
     if not dev_summary.get("cells_total"):
         partial.append({"check": "crystallization_gate", "reason": "No knowledge units; development certainty was not measured."})
+    elif change_only:
+        pass  # IMP-439 (D-06): the project has no discovery of its own here; the changes answer for it
     elif crystallization and not crystallization.get("ready_for_development", False):
         warnings.append(f"Development certainty: {crystallization.get('state')}.")
 
@@ -243,10 +246,10 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
     if risky:
         warnings.append(f"Test before advancing (high risk, high uncertainty): {', '.join(risky)}.")
 
-    stories = _story_items(base, state)
+    stories = {} if change_only else _story_items(base, state)  # IMP-439 (D-06): the stories there are the changes' own
     failed_dor = sorted(sid for sid, item in stories.items() if item["verdict"] != "READY")
-    gate_matrix.append({"gate": "story_dor", "state": ("FAILING" if failed_dor else "PASSED") if stories else "NOT_RUN", "blocks": False})
-    if not stories:
+    gate_matrix.append({"gate": "story_dor", "state": ("FAILING" if failed_dor else "PASSED") if stories else ("NOT_APPLICABLE" if change_only else "NOT_RUN"), "blocks": False})
+    if not stories and not change_only:
         partial.append({"check": "story_dor", "reason": "No backlog stories; Definition of Ready was not checked."})
 
     from .release_scope import active_main, active_release  # IMP-267b: the verdict knows the release it covers
@@ -513,7 +516,7 @@ def next_step(
     """The one next-step decision, derived from the verdict and the stage."""
     counts = verdict["counts"]
     stage = str(state.get("readiness_stage", "DISCOVERY_RAW"))
-    dirty = str(state.get("health", "")).upper() == "DIRTY"
+    dirty = str(state.get("health", "")).upper() == "DIRTY" or _stale_story_pending(project_id)  # IMP-439 (D-06)
     settings: dict[str, Any] | None = None
     if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
         key = "ingest"
@@ -686,6 +689,10 @@ CHANGE_TEXT = {
         "series_closed_units": ("Mover lo que llegó a una release cerrada",
                                 "Estas unidades de {cid} llegaron a una release ya cerrada y nadie las construye: {units}. "
                                 "Movelas a la release abierta {rid_to} con el comando de abajo (una por vez)."),
+        "series_closed_units_none": ("Proponer una release nueva para lo que llegó tarde",
+                                     "Estas unidades de {cid} llegaron a una release ya cerrada y no queda ninguna abierta: {units}. "
+                                     "Proponé una release nueva con el comando de abajo (/split --propose con la propuesta nueva) y "
+                                     "confirmala con --confirm."),
         "quality": ("Auditar la calidad de las historias del cambio",
                     "Corré /quality --change {cid}: las historias del cambio no tienen una auditoría vigente."),
         "validate": ("Validar el cambio", "Corré /validate --change {cid}: hay hallazgos por corregir."),
@@ -800,6 +807,10 @@ CHANGE_TEXT = {
         "series_closed_units": ("Move what landed on a closed release",
                                 "These units of {cid} landed on a release that is already closed and nobody builds them: {units}. "
                                 "Move them to the open release {rid_to} with the command below (one at a time)."),
+        "series_closed_units_none": ("Propose a new release for what landed late",
+                                     "These units of {cid} landed on a release that is already closed and none is left open: {units}. "
+                                     "Propose a new release with the command below (/split --propose with the new proposal) and "
+                                     "confirm it with --confirm."),
         "quality": ("Check the change stories",
                     "Run /quality --change {cid}: the change stories have no current audit."),
         "validate": ("Validate the change", "Run /validate --change {cid}: there are findings to fix."),
@@ -812,7 +823,7 @@ CHANGE_COMMANDS = {
     "baseline": "/sources {pid} --load PATH --role linea_de_base --change {cid}",
     "lenses": "/resolve-gaps {pid} --source PATH --change {cid}",
     "crosses": "{cross_command}",
-    "cross_new_surfaces": "/cross {pid} --change {cid} --accept-new {first_candidate} --type TIPO --name NOMBRE",
+    "cross_new_surfaces": "/cross {pid} --change {cid} --accept-new {first_candidate} --type {type_word} --name {name_word}",
     "coherence_view": "/self-review {pid} --crosses --change {cid}",
     "coherence": "/self-review {pid} --crosses --change {cid} --source PATH",
     "extract_inventory": "/extract {pid} --change {cid}",
@@ -837,6 +848,7 @@ CHANGE_COMMANDS = {
     "backlog": "/backlog {pid} --change {cid}",
     "series_closed_units": "/split {pid} --change {cid} --move --unit {unit} --from {rid_from} --to {rid_to} "
                            "--reason TEXT --ba NAME --tech NAME",
+    "series_closed_units_none": "/split {pid} --change {cid} --propose --source PROPOSAL.json",
     "quality": "/quality {pid} --change {cid}",
     "validate": "/validate {pid} --change {cid}",
     "done": "",
@@ -1075,10 +1087,11 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
     labels = CROSS_MISSING["es" if language == "es" else "en"]
     status = cross_status(project_id, change_id)
     pid, cid = project_id, change_id
+    file_word = "ARCHIVO" if language == "es" else "FILE"  # IMP-439 (D-11)
     commands = {
-        "linea_de_base": f"/harvest {pid} --source ARCHIVO --change {cid}",
-        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims ARCHIVO",
-        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims ARCHIVO",
+        "linea_de_base": f"/harvest {pid} --source {file_word} --change {cid}",
+        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims {file_word}",
+        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims {file_word}",
     }
     parts: list[str] = []
     first = ""
@@ -1108,7 +1121,7 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
         parts.append(part)
         if not first:
             first = (f"/cross {pid} --change {cid} --kind diseno --skip --reason \"…\"" if no_design
-                     else command.replace("ARCHIVO", "PATH"))
+                     else command.replace(file_word, "PATH"))
     return {"missing": "; ".join(parts), "n_missing": str(len(parts)), "cross_command": first}
 
 
@@ -1166,6 +1179,9 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
 
         walking = series_step(project_id, change_id, change) or {}
         late = walking.get("units") or {}
+        if not walking.get("release"):  # Q4: every release is closed, nowhere to move it to: a new release is proposed
+            text_key = "series_closed_units_none"
+            title, text = texts[text_key]
         rid_from = next(iter(late), "rA")
         ctx.update(units="; ".join(f"{unit} ({rid})" for rid, found in late.items() for unit in found),
                    unit=(late.get(rid_from) or ["SPEC-U-NNN"])[0], rid_from=rid_from, rid_to=walking.get("release", "rB"))
@@ -1213,6 +1229,8 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         ctx["checks"] = (f"{warn} advertencia(s), {passed} sin observaciones" if change_language(project_id, change) == "es"
                          else f"{warn} warning(s), {passed} clean")
     language = change_language(project_id, change)
+    # IMP-439 (D-11): the placeholders of a command speak the change language
+    ctx["type_word"], ctx["name_word"] = ("TIPO", "NOMBRE") if language == "es" else ("TYPE", "NAME")
     if key == "crosses":
         found = _cross_step_context(project_id, change_id, language)
         ctx.update(missing=found["missing"], cross_command=found["cross_command"], n=int(found["n_missing"]))
@@ -1228,7 +1246,7 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         partial_asked = any(c["partial"] for c in pending)  # H27 inc 7a: a partial baseline asks, it does not assert
     command_key = text_key if text_key in (
         "extract_confirm_flagged", "extract_partial", "preserved_answer", "preserved_source",
-        "export_not_ready", "extract_verify_result", "coherence_view") else key
+        "export_not_ready", "extract_verify_result", "coherence_view", "series_closed_units_none") else key
     command_key = "extract_proposals" if text_key == "requirements_none" else command_key
     text = text.format(**ctx)
     if key == "cross_new_surfaces" and partial_asked:
@@ -1250,6 +1268,13 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         walking = series_step(project_id, change_id, change)
         if walking is not None and walking["key"] == key:  # H27 inc 7d: the step names the release
             command, title, text = _series_step_texts(project_id, change_id, key, walking, language, command, title, text)
+    if key == "validate":
+        from .change_validation import decided_value_next_step
+
+        # D-01: an overruled value still in the derived files is not fixed by /validate again: name the finding's own next step
+        decided_next = decided_value_next_step(project_id, change_id)
+        if decided_next:
+            command, text = CHANGE_COMMANDS["extract_proposals"].format(**ctx), decided_next
     step = {"change_id": change_id, "key": key, "title": title, "text": text,
             "command": command, "skill": skill_for_command(command)}
     if versions:
@@ -1367,6 +1392,13 @@ HEALTH_FIX_TITLES = {
     "review": "Review the semantic change",
     "other": "Fix what makes the project unhealthy",
 }
+
+
+def _stale_story_pending(project_id: str) -> bool:
+    """IMP-439 (D-06): a Stale story is a `/health` finding even before `/health` recorded it in state.json."""
+    from .health import backlog_lifecycle_findings
+
+    return bool(backlog_lifecycle_findings(project_id))
 
 
 def _refresh_pending(project_id: str) -> bool:

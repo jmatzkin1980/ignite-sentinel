@@ -34,7 +34,7 @@
     "flag": {"pattern": "ff\\.[a-z0-9_]+(?:\\.[a-z0-9_]+)*", "example": "ff.double_signature"},
     "route": {"pattern": "/[a-z0-9_{}/-]*", "example": "/invoices/{id}/approve"}
   },
-  "graph_node_prefixes": ["RAW", "REQ", "GAP", "DEC", "SEED", "DISC", "PRD", "SPEC", "EPIC", "US", "AC", "TC", "QA", "CHG", "EV", "CTX"],
+  "graph_node_prefixes": ["RAW", "REQ", "GAP", "DEC", "SEED", "DISC", "PRD", "SPEC", "EPIC", "US", "AC", "TC", "QA", "CHG", "EVT", "EV", "CTX"],
   "graph_upserted_families": ["RU", "SPEC-U", "REQ", "GAP"],
   "citation_documents": {
     "brief": "02_requirements/project-brief.md",

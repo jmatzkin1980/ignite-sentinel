@@ -7,7 +7,7 @@ from pathlib import Path
 from .backlog.hooks import evaluate_backlog_privacy
 from .gaps import blocking_severities, is_blocking, parse_gap_table
 from .compilers.slicing import domain_context_snapshot
-from .memory import ContextBroker
+from .memory import ContextBroker, memory_key, read_memory_snapshot, retired_source_keys
 from .assumptions import assumptions_projection
 from .drift import derived_drift_warnings
 from .protocols import HAND_EDITS_DIR, evaluate_needs_context, hand_edited_artifacts, kept_hand_edits
@@ -63,6 +63,22 @@ def reconcile_change_only_health(project_id: str) -> str | None:
     return str(run_health(project_id)["verdict"])
 
 
+def current_health(project_id: str, collected: dict | None = None) -> str:
+    """IMP-439 (D-06): the verdict `/health` would give now, computed in memory (writes nothing).
+
+    `/status` and the DIRTY gate read this instead of the `health` field of state.json, which only `/health` and a few
+    commands refresh. A project that was just created (phase `initialized`) keeps the DIRTY `/init` leaves.
+    """
+    state = read_json(state_path(project_id), {})
+    if collected is None:
+        collected = collect_health(project_id, read_only=True)
+    if collected["findings"]:
+        return "DIRTY"
+    if state.get("phase") == "initialized" and str(state.get("health", "")).upper() == "DIRTY":
+        return "DIRTY"
+    return "CLEAN"
+
+
 def health_explanation(project_id: str) -> dict | None:
     """IMP-406: why health is not CLEAN and the command that clears it (writes nothing); None when it is CLEAN."""
     from .readiness_verdict import health_fix_step
@@ -81,7 +97,7 @@ def health_explanation(project_id: str) -> dict | None:
             "command": f"/health {project_id}"}
 
 
-def collect_health(project_id: str) -> dict:
+def collect_health(project_id: str, read_only: bool = False) -> dict:
     """The /health findings and warnings, computed without writing anything.
 
     IMP-360: `remediated_by_backlog` is the subset of findings that /backlog
@@ -115,10 +131,23 @@ def collect_health(project_id: str) -> dict:
         if METRIC_RE.search(text) and not re.search(r"(source|fuente|baseline|measured|medido)", text, re.I):
             findings.append(f"Metric without explicit source detected in {path.name}.")
 
-    broker = ContextBroker(project_id)
-    memory = broker.data
+    # read_only (IMP-439, D-06 `/status`): only the JSON index is read; no broker, so LanceDB is not imported or opened.
+    broker = None if read_only else ContextBroker(project_id)
+    memory = read_memory_snapshot(project_id) if read_only else broker.data
     indexed_paths = {item["source_path"] for item in memory.get("artifacts", [])}
+    # IMP-439 (D-02): a retired source is deliberately out of memory, and /reindex skips it
+    # with this same notion, so health does not ask for the index of its files either.
+    retired = retired_source_keys(project_id)
+    # IMP-439 (final review I-1): the memory index is project-wide. A release runs in its mirror, which has none,
+    # so every node would be "not indexed" and `/reindex` could not clear it: the project's own /health owns this check.
+    from .release_scope import active_release
+
+    in_release = active_release() is not None
     for node in graph.get("nodes", []):
+        if in_release:
+            break
+        if retired and node.get("path") and memory_key(project_id, node["path"]) in retired:
+            continue
         # source_synthesis is deliberately never indexed (IMP-160): it is verbatim
         # citations of already-indexed raw sources, so absence from memory is by design.
         if node.get("path") and node["path"] not in indexed_paths and node["type"] not in {"acceptance_criteria", "source_synthesis"}:
@@ -274,7 +303,9 @@ def backlog_lifecycle_findings(project_id: str) -> list[str]:
     lifecycle = state.get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
         return []
-    stale = sorted(story_id for story_id, item in lifecycle.items() if isinstance(item, dict) and item.get("status") == "Stale")
+    # IMP-439 (D-15): a story a later answer replaced is Stale for good and says what replaced it: nothing to review
+    stale = sorted(story_id for story_id, item in lifecycle.items()
+                   if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by"))
     if not stale:
         return []
     return ["Backlog contains Stale stories after source changes: " + ", ".join(stale) + "."]
@@ -355,13 +386,13 @@ def pending_suspicious_links(project_id: str) -> dict | None:
 
     A /sync whose note reads like a change of meaning ("now", "instead",
     "out of scope"...) flags the trace links of that change for BA review. Two
-    things clear it: the BA records the review (`/trace --reviewed CHG-NNN`),
+    things clear it: the BA records the review (`/trace --reviewed EVT-NNN`),
     or regenerates the downstream artifacts the change feeds (brief, PRD,
     specs, backlog) after it. Markers written before IMP-369 carry no
     `recorded_at`; only the review clears those.
 
     IMP-435 (A-01, Q1): regenerating alone no longer clears it: the documents are rebuilt from the same
-    confirmed answers, so nothing of the change reached them. Only `/trace --reviewed CHG-NNN`, or an answer
+    confirmed answers, so nothing of the change reached them. Only `/trace --reviewed EVT-NNN`, or an answer
     applied from that change followed by the regeneration, does. With everything regenerated and neither,
     it stays pending with an empty `pending` list.
     """
@@ -393,7 +424,7 @@ def _answer_applied_from(project_id: str, change_id: str) -> bool:
 
 
 def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -> dict:
-    """IMP-369: `/trace --reviewed CHG-NNN` records that the BA reviewed a semantic change.
+    """IMP-369: `/trace --reviewed EVT-NNN` records that the BA reviewed a semantic change.
 
     The BA read the trace links the change flagged and decided nothing
     downstream has to change (or already changed it). The review is stored in
@@ -426,7 +457,7 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
             edges += 1
     save_graph(project_id, graph)
     update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
-    return {"change_id": current, "reviewed_links": edges, **reviewed}
+    return {"event_id": current, "reviewed_links": edges, **reviewed}
 
 
 def regeneration_steps(pending: list[str], project_id: str | None = None) -> list[str]:
@@ -579,6 +610,20 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
                             "steps": steps, "pending": pending, "review": review}
     return [{k: v for k, v in entry.items() if k != "rank"}
             for entry in sorted(entries.values(), key=lambda e: e["rank"])]
+
+
+def health_blockers(project_id: str) -> list[dict[str, str]]:
+    """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
+
+    The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
+    """
+    collected = collect_health(project_id)
+    blockers: list[dict[str, str]] = []
+    for fix in health_fixes(project_id, collected):
+        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
+        for finding in fix["findings"]:
+            blockers.append({"finding": finding, "next_step": ", then ".join(dict.fromkeys(steps))})
+    return blockers
 
 
 def open_blocking_gaps(project_id: str) -> list[str]:

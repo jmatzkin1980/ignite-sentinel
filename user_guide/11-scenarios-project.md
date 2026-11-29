@@ -259,7 +259,7 @@ A question closes only when the answer is substantive **and** its decision statu
 
 Real results (abridged): `/resolve-gaps` closes nine questions (`gap_counts`: open 19, closed 11, blocking 0); `/specs` warns that some PRD sections are still below threshold (for example section 5, Non-Functional Requirements, fed by `GAP-TECH-NFR`); `/backlog` prints `"story_count": "1"`, `"epic_count": "1"`, `"foundation_warnings": []`; `/quality` prints `"count": 1` and `"verdict": "PARTIAL"`.
 
-Here the answers hold one behaviour, so there is one spec unit and one story. The story is written in the form "As the Purchasing analysts, I want ..., so that ...": the actor comes from the confirmed answer about users. `PARTIAL` means some Definition-of-Ready items are still missing; the audit lists them. The backlog also has a slice plan and the packs an implementation agent reads.
+Here the answers hold one behaviour, so there is one spec unit and one story. The story is written in the form "As the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration above the approval threshold": the actor comes from the confirmed answer about users, and the "so that ..." clause appears only when the objective is confirmed. `PARTIAL` means some Definition-of-Ready items are still missing; the audit lists them. The backlog also has a slice plan and the packs an implementation agent reads.
 
 **7. Check everything before anyone builds.**
 
@@ -478,7 +478,7 @@ Real result (abridged):
 
 ```json
 {
-  "change_id": "CHG-003",
+  "event_id": "EVT-003",
   "source_id": "F-04",
   "source_authority": { "source_id": "F-04", "authority": "interaction" },
   "affected": ["GAP-001", "DEC-001", "REQ-002", "PRD-001", "SPEC-001", "SPEC-U-001", "US-001", "..."],
@@ -504,8 +504,8 @@ Real results (exit 4 for the backlog):
 
 ```text
 /health   "verdict": "DIRTY"
-          Semantic change may invalidate downstream trace links for CHG-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed CHG-003.
-/backlog  sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change CHG-003 may invalidate downstream trace links (...). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-003.
+          Semantic change may invalidate downstream trace links for EVT-003; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-003.
+/backlog  sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change EVT-003 may invalidate downstream trace links (...). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-003.
           next step: Run /brief, then /specs, then /backlog.
 ```
 
@@ -553,23 +553,23 @@ Real results (abridged): after the second `/sync` the register says `"unconfirme
 
 Real results (abridged): `/resolve-gaps` closes `GAP-BUSINESS-RULES` again with `"rewritten_places": ["2.2"]`: the brief now states the Finance manager as approver in section 2.2. `/specs` and `/backlog` run with `"foundation_warnings": []` (they list only what is still out of date, never the file the command just rewrote) and the spec-unit change record says `"changed": []`. Change records are in `07_changes/04_regeneration/`.
 
-> **Warning: the story did not change.** The brief now names the Finance manager as approver, but the specs and `US-001` still send the registration to the queue of the Head of Purchasing. `"changed": []` means no confirmed behaviour moved: an answer to the rules question reaches the brief, not the behaviour a story already holds. Do not hand `US-001` over as it is. To change what the story says, answer the question that holds the behaviour (here `GAP-ACCEPTANCE`, as in [Scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)) and rebuild the specs and the backlog.
+> **Warning: the story did not change.** The brief now names the Finance manager as approver, but the specs and `US-001` still send the registration to the queue of the Head of Purchasing. `"changed": []` means no confirmed behaviour moved: an answer to the rules question reaches the brief, not the behaviour a story already holds. Sentinel marks an old story as replaced only when a new answer arrives to the **same question** that holds the behaviour ([Scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) shows it: `US-001` goes `Stale` with `replaced_by`); this answer belongs to another question (`GAP-BUSINESS-RULES`), so nothing links it to `US-001`. Do not hand `US-001` over as it is. To change what the story says, answer the question that holds the behaviour (here `GAP-ACCEPTANCE`, as in Scenario 9) and rebuild the specs and the backlog.
 
-If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`.
+If stories were already Ready, read `04_backlog/acceptance_criteria_deltas.md` before anyone builds: criteria that changed after they were frozen are marked `ADDED`, `MODIFIED` or `REMOVED`, and so are the criteria of a story that a new answer replaced.
 
-`/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `CHG-004` is still there:
+`/quality` is refused (exit 4) and `/health` stays dirty. The reason is the steering minutes of step 3: they said "now ... instead", nothing of them reached the documents, and the flag for `EVT-004` is still there:
 
 ```text
-sentinel error: Cannot run /quality while project health is DIRTY: Semantic change CHG-004 may invalidate downstream trace links (...). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-004; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
-next step: Run /trace ALTA_PROV --reviewed CHG-004, then /quality.
+sentinel error: Cannot run /quality while project health is DIRTY: Semantic change EVT-004 may invalidate downstream trace links (...). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-004; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
+next step: Run /trace ALTA_PROV --reviewed EVT-004, then /quality.
 ```
 
 The answer you applied cleared the flag of the change request. The minutes were prose only, and their one line is now covered by that answer, so you record the review:
 
-**Tell the assistant:** "The committee answer covers what the minutes said. Record that I reviewed CHG-004, then run the quality check and check health."
+**Tell the assistant:** "The committee answer covers what the minutes said. Record that I reviewed EVT-004, then run the quality check and check health."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-004 --reason "The committee answer is applied; the minutes add nothing else"
+/trace ALTA_PROV --reviewed EVT-004 --reason "The committee answer is applied; the minutes add nothing else"
 /quality ALTA_PROV
 /health ALTA_PROV
 ```
@@ -913,7 +913,7 @@ The analysis quotes both sides word for word: the note ("now go to the Complianc
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/CHG-002-change-analysis.json",
+  "analysis": ".../01_discovery/change_analyses/EVT-002-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "skipped_existing": [],
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -936,7 +936,7 @@ Real result of `/backlog` (exit 4, nothing rebuilt):
 ```text
 sentinel error: Cannot run /backlog while project health is DIRTY. Do these in order:
 1. Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected.
-2. Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-002.
+2. Semantic change EVT-002 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-002.
 ```
 
 Real result of `/next` (abridged): `"title": "Confirm a late change"`, `"command": "/gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted|rejected"`. Nobody builds a backlog on a decision still in doubt.
@@ -980,14 +980,24 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 |---|---|
 | The answer file | `GAP-ACCEPTANCE` closed again (`"closed": ["GAP-ACCEPTANCE"]`), the brief rebuilt with the new rule, new `03_specs/`, `04_backlog/` and `05_quality/` files, and a change record under `07_changes/04_regeneration/` |
 
-The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and the backlog has `"story_count": "2"`. In another run, where `US-001` was already Ready, it stayed Ready and no file listing acceptance-criteria differences was written.
+The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer). Because `GAP-ACCEPTANCE` was answered again, `SPEC-U-001` now says `replaced_by: SPEC-U-002` in its file. `/backlog` answers `"story_count": "2"` and (abridged):
 
-> **Warning: two stories now contradict each other, and Sentinel does not say so.** `US-001` still sends the registration to the Head of Purchasing and `US-002` sends it to the Compliance reviewer. The old story is not retired and nothing marks it as replaced, and `/status` still ends `READY_WITH_WARNINGS`. Do this before anyone builds: (1) open `03_specs/units/SPEC-U-001.md` and `SPEC-U-002.md` and name the unit the board note replaced; (2) tell the delivery team in writing which story is replaced by which (`US-001` by `US-002` here); (3) if you want the board to show it, set the old story by hand to a status that stops work, for example `/story-status ALTA_PROV --story US-001 --set Blocked` (it is only a mark: Sentinel does not link it to its replacement).
+```json
+"replaced_stories": { "US-001": "US-002" }
+```
+
+`US-001` is `Stale` and its file says `replaced_by: US-002`; the line is in `04_backlog/status_log.md` (`Draft -> Stale`). `04_backlog/acceptance_criteria_deltas.md` lists the criteria of `US-001` against the ones of `US-002`, one row per old criterion, marked `REMOVED` with the change `replaced` (the first row, abridged):
+
+```text
+| US-001 | `AC-001-01` | REMOVED | replaced | Given `SPEC-U-001` is confirmed ..., the system shall send it to the approvals queue of the Head of Purchasing. ... | US-002 AC-002-01: Given `SPEC-U-002` is confirmed ..., the system shall send it to the approvals queue of the Compliance reviewer. ... |
+```
+
+> **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**: the second answer to `GAP-ACCEPTANCE` replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. The mark is decided when the answer arrives: only an answer that comes **after the project's first backlog** replaces the one before it. Answers to the same question given before the first `/backlog` accumulate (each adds a rule and its story), and the stories of a change do not count as that first backlog. A workspace created before this rule keeps its earlier answers as they are. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
 
 **5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 
 ```text
-sentinel error: Cannot run /quality while project health is DIRTY: Semantic change CHG-002 may invalidate downstream trace links (targets: GAP-001, ...). Review the targets, then record the review with /trace ALTA_PROV --reviewed CHG-002; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
+sentinel error: Cannot run /quality while project health is DIRTY: Semantic change EVT-002 may invalidate downstream trace links (targets: GAP-001, ...). Review the targets, then record the review with /trace ALTA_PROV --reviewed EVT-002; or apply the change as an answer (### GAP-...) and regenerate. Then run /quality again.
 ```
 
 You have already applied the change as an answer and regenerated, so record the review. The id is the one `/next` or `/health` names: it can differ from run to run.
@@ -995,7 +1005,7 @@ You have already applied the change as an answer and regenerated, so record the 
 **Tell the assistant:** "I checked with the Head of Purchasing: the new route is the confirmed answer. Record the review."
 
 ```text
-/trace ALTA_PROV --reviewed CHG-002 --reason "Checked with the Head of Purchasing: the new route is the confirmed answer, and the specs and backlog were rebuilt from it."
+/trace ALTA_PROV --reviewed EVT-002 --reason "Checked with the Head of Purchasing: the new route is the confirmed answer, and the specs and backlog were rebuilt from it."
 /quality ALTA_PROV
 /status ALTA_PROV
 ```

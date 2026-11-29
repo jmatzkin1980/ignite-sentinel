@@ -413,6 +413,14 @@ def embedder_diagnostics() -> dict[str, Any]:
     }
 
 
+def read_memory_snapshot(project_id: str) -> dict:
+    """The JSON memory index as the broker reads it, without opening LanceDB or the embedder (writes nothing)."""
+    return with_memory_paths(
+        read_json(memory_path(project_id), {"chunks": [], "artifacts": [], "trace_edges": []}),
+        lambda value: workspace_absolute(project_id, value),
+    )
+
+
 class ContextBroker:
     """Local-first retrieval broker backed by LanceDB when available.
 
@@ -451,10 +459,7 @@ class ContextBroker:
         self._connect_lancedb()
 
     def _load_data(self) -> None:
-        self.data = with_memory_paths(
-            read_json(self.path, {"chunks": [], "artifacts": [], "trace_edges": []}),
-            lambda value: workspace_absolute(self.project_id, value),
-        )
+        self.data = read_memory_snapshot(self.project_id)
         self._disk_state = self._file_state()
 
     def _file_state(self) -> tuple[int, int] | None:
@@ -487,6 +492,9 @@ class ContextBroker:
             self.lancedb_degraded_reason = "disabled by SENTINEL_MEMORY_BACKEND=json"
             return
         try:
+            # IMP-439 (D-13): lance logs a WARN to stderr when it creates the first table; the
+            # BA reads it as a failure. The level is read when lancedb is first imported.
+            os.environ.setdefault("LANCEDB_LOG", "error")
             import lancedb  # type: ignore
 
             self.lance_dir.mkdir(parents=True, exist_ok=True)

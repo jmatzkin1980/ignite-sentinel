@@ -531,9 +531,9 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 
 **Source kind.** The new row gets its authority (the source kind precedence uses) from its folder, as for any source. A file outside the known input folders takes the kind its sub-folder implies when the path named it: `minutes` for a meeting, `interaction` for mail or Slack, `client_document` for a client response. Otherwise it stays `unclassified`, and `source_authority.next_step` gives the command to set it (`/sources PROJECT_ID --id F-NN --authority KIND`).
 
-**You get.** With `--source`: the change id, the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
+**You get.** With `--source`: `event_id` (an `EVT-nnn`: the id of this `/sync`; no change is opened, so it is not a `CHG-nnn`), the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
 
-A file whose content is already loaded answers `already_loaded` with its `F-NN` and `CHG-NNN` and writes nothing: no new change, copy or review. A note whose prose changed nothing says so on stderr (the same hint `/next` shows until the next `/sync`).
+A file whose content is already loaded answers `already_loaded` with its `F-NN` and its `event_id` (`EVT-NNN`) and writes nothing: no new event, copy or review. A note whose prose changed nothing says so on stderr (the same hint `/next` shows until the next `/sync`).
 
 **Next step.** Review the impact report. If a proposed gap response was written, confirm it and run `/resolve-gaps`. For each `GAP-CHG`, decide with `/gaps --id GAP-CHG-x --disposition accepted`, or `--disposition rejected --reason TEXT`. Then `/maturity`.
 
@@ -605,10 +605,10 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--id` | a `GAP-*` id | none | The gap to act on. Goes with `--disposition`, or with `--change` and `--impact` or `--accept-prior`. Alone it is refused (exit 3). |
+| `--id` | a `GAP-*` id | none | The gap to act on. Goes with `--disposition`, or with `--change` and `--impact` or `--accept-prior`. Alone it is refused (exit 3) and the message names `--disposition` as what is missing. |
 | `--disposition` | `accepted`, `rejected`, `irrelevant` | none | The BA's verdict on a gap raised by an agentic channel, that is a gap whose origin is `agent`, `challenge`, `scrutiny`, `implementability-probe`, `self-review`, `sufficiency` (`GAP-SUF-*`), `anchor-review` (`GAP-ANC-*`) or `cross-review` (`GAP-XRV-*`). |
 | `--reason` | text | empty | Why. Required for `rejected` and `irrelevant`. |
-| `--top` | an integer | none | Plan a round of at most N open gaps, ordered scope, then security and privacy, then UX, then technical, then by severity. |
+| `--top` | an integer | none | Plan a round of at most N open gaps. Every blocking gap comes first, even when they are more than N (the answer then carries `blocking_over_top` and `message`, and no medium gap is listed); then the medium ones, each group ordered scope, then security and privacy, then UX, then technical, then by severity. Not available for a change: a workspace that only has changes refuses it (exit 4) and points at `/next --change`. |
 | `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`01_discovery/CHG-nnn/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
@@ -863,7 +863,7 @@ python -m sentinel /resolve-gaps ALTA_PROV --source input/client-gap-response.md
 
 **`--change` in detail.**
 
-- When `GAP-SCOPE` closes with a valid `Borde:` block (one line per surface: zone, type and name separated by bars), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written.
+- When `GAP-SCOPE` closes with a valid `Borde:` or `Border:` block (one line per surface: zone, type and name separated by bars; the zone and type words are accepted in Spanish or English), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written.
 - In a change, `Closure reason: by_baseline` (`Motivo de cierre`) closes a gap only when the answer is confirmed and `Evidence or reference` holds a backticked `00_raw/` path followed by a quote of 20 or more characters that appears literally in that file; a change note never counts.
 - Otherwise the gap stays `ANSWERED` with a finding.
 - In a change, an answer phrased as EARS ("the system shall", "el sistema debe") also carries `- Delta: ADDED | MODIFIED | REMOVED | UNCHANGED` (`GAP-SCOPE` is exempt; plain prose needs none): without a valid Delta it does not close and stays `ANSWERED` with a proposal (`delta_findings`).
@@ -1026,7 +1026,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 - `--load` of a file that is the harvest (or has the same content as a harvest draft), a Sentinel output or not UTF-8 text, or whose content already has another declared role → exit 3, the message says why; nothing is registered.
 - `--id F-NN --role ROLE` on a row the harvest registered → exit 3: the harvest is Sentinel's reading and has no role.
 
-**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids it took out. With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
+**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids that left the index (the file's own entry and the change record, `EVT-nnn`, when it came in with `/sync`); it is empty when the source had nothing indexed. A retired source is not asked for again: `/health` does not report its files as not indexed, so `/reindex` is not needed after a retire (only after `--current`). With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
 
 **Next step.** `/status PROJECT_ID` to see the `sources` gate clear.
 
@@ -1850,7 +1850,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--with-task-seeds` | flag | off | Add a task-seed contract to each story, only when a downstream consumer asks for it. Sentinel does not estimate or assign them. |
-| `--story-format` | `user`, `job` | `story_format` in the config, else `user` | `user`: "As a ..., I want ..., so that ...". `job`: "When ..., I want ..., so I can ...". Changes only the wording. |
+| `--story-format` | `user`, `job` | `story_format` in the config, else `user` | `user`: "As a ..., I want ..., so that ...". `job`: "When ..., I want ..., so I can ...". Changes only the wording. The last clause is left out when no benefit is confirmed. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | Generate for one release of a confirmed series. |
 | `--change` | `CHG-NNN` | none | Derive the stories of that change instead of the project's. Details below. |
 
@@ -1867,7 +1867,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Reads.** `03_specs/units/`, the spec, the slicing model, domain context.
 
-**Writes.** `04_backlog/EPIC-001.md` (and `EPIC-002-cross-cutting-enablers.md` when needed), `04_backlog/US-NNN.md`, `04_backlog/BACKLOG.md`, `04_backlog/SLICE-PLAN.md`, `04_backlog/acceptance_criteria_deltas.md` when frozen criteria changed, `08_context_packs/backlog_generation.json`, `implementation_readiness.json`, `slice_plan.json`. With `--release`, under `04_backlog/rN/` and `08_context_packs/rN/`. With `--change CHG-nnn` (the maturity run does not apply): `04_backlog/EPIC-CHG-nnn.md`, `04_backlog/CHG-nnn/SLICE-PLAN.md`, one `04_backlog/US-NNN.md` per slice (frontmatter `change`, `source_unit`, `source_units`, `delta`; a `change_request` story also has `modifica`), the readiness items of those stories merged into `implementation_readiness.json`, `08_context_packs/CHG-nnn/backlog_generation.json`, `08_context_packs/CHG-nnn/backlog_report.json` and `08_context_packs/CHG-nnn/slice_plan.json`. An existing story that a change request modifies gets `modificada_por` and nothing else.
+**Writes.** `04_backlog/EPIC-001.md` (and `EPIC-002-cross-cutting-enablers.md` when needed), `04_backlog/US-NNN.md`, `04_backlog/BACKLOG.md`, `04_backlog/SLICE-PLAN.md`, `04_backlog/acceptance_criteria_deltas.md` when frozen criteria changed or a story was replaced by a new answer to the same question (the old story goes `Stale` with `replaced_by`; one in progress or `Done` is only flagged, `replacement_review`), `08_context_packs/backlog_generation.json`, `implementation_readiness.json`, `slice_plan.json`. With `--release`, under `04_backlog/rN/` and `08_context_packs/rN/`. With `--change CHG-nnn` (the maturity run does not apply): `04_backlog/EPIC-CHG-nnn.md`, `04_backlog/CHG-nnn/SLICE-PLAN.md`, one `04_backlog/US-NNN.md` per slice (frontmatter `change`, `source_unit`, `source_units`, `delta`; a `change_request` story also has `modifica`), the readiness items of those stories merged into `implementation_readiness.json`, `08_context_packs/CHG-nnn/backlog_generation.json`, `08_context_packs/CHG-nnn/backlog_report.json` and `08_context_packs/CHG-nnn/slice_plan.json`. An existing story that a change request modifies gets `modificada_por` and nothing else.
 
 **Refuses when.** Phase `initialized`, health `DIRTY` (except when only the backlog is stale after a knowledge change; see [preflight](#2-preflight)), maturity `BLOCKED`, privacy scan in `block` mode, `drift_gate.strict` with a stale foundation, or `backlog_gate.strict` with a story failing DoR → exit 4. With `--change`: the change has no specs (`/specs --change` first), blocking gaps are still open, or the specs are not current with the requirements (they changed since `/specs --change`, or they come from a version before 0.32 and have no functionalities) → exit 4; `--change --release rN` without a confirmed series, or before `/specs --change --release rN` → exit 4. A plain `/backlog` in a workspace that only has changes → exit 4, naming the change.
 
@@ -1958,7 +1958,7 @@ Legal transitions:
 
 By default the Definition of Ready and Definition of Done only warn. With `backlog_gate.strict: true` in the config, an incomplete DoR blocks `Ready` and an incomplete DoD blocks `Done`.
 
-Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The change record (`CHG-NNN`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
+Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The event record (`EVT-NNN`, in the result as `event_id`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
 
 **Reads.** The story file, `state.json`, the gate config.
 
@@ -2055,7 +2055,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Refuses when.** Privacy scan in `block` mode → exit 4. No epic in `04_backlog/` (`/backlog` has not written one yet) → exit 4. A refused payload, or no finding accepted → exit 3; the message lists why each finding was refused and only `feedback_report.md` is written: gaps, stories, state and the graph are untouched.
 
-**You get.** The recorded findings and the stories affected.
+**You get.** `event_id` (an `EVT-nnn`, the id of this run; it is not a change), the ids accepted, the refused ones with the reason, the staleness it caused and the paths of the copy and the report.
 
 **Change stories.** A story of a change needs no flag: its `source_units` are checked against the units of that change (and of its releases), a finding that names another unit, a project unit included, is refused with `source unit does not exist for CHG-nnn` (so it never marks a project story `Stale`), and the report adds a `Change` column only when an accepted finding is on a change story.
 
@@ -2111,7 +2111,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Ask it like this.** Tell the assistant: "Refresh the traceability matrix."
 
-**What it does.** Rewrites the traceability matrix and graph views from the graph. With `--reviewed CHG-NNN` it records instead that you reviewed a semantic change: a `/sync` whose note reads like a change of meaning ("now", "instead", "must not", "replaces", "out of scope"...) flags the trace links of that change, and `/health` reports "Semantic change may invalidate downstream trace links for CHG-NNN" until you review it or regenerate what it feeds.
+**What it does.** Rewrites the traceability matrix and graph views from the graph. With `--reviewed EVT-NNN` (the id `/health` names; it comes from a project `/sync`) it records instead that you reviewed a semantic change: a `/sync` whose note reads like a change of meaning ("now", "instead", "must not", "replaces", "out of scope"...) flags the trace links of that change, and `/health` reports "Semantic change may invalidate downstream trace links for CHG-NNN" until you review it or regenerate what it feeds.
 
 **Type.** Mutating. Takes `--release`.
 
@@ -2140,7 +2140,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Refuses when.** Only the common gates. With `--reviewed`: no semantic change waits for review, or the id is not the one `/health` names (exit 3, with the right id in the next step); `--reason` without `--reviewed` (exit 3).
 
-**You get.** The graph, and the `matrix` and `mermaid` paths. With `--reviewed`: `change_id`, `reviewed_links`, `at`, `reason` and the `health` verdict after the review.
+**You get.** The graph, and the `matrix` and `mermaid` paths. With `--reviewed`: `event_id` (the id `/health` names: `EVT-nnn` after a project `/sync`, `CHG-nnn` in a change), `reviewed_links`, `at`, `reason` and the `health` verdict after the review.
 
 **Next step.** `/health` or `/validate`. After `--reviewed`, continue with `/next`.
 
@@ -2204,6 +2204,20 @@ A hand-edit warning means: revert the edit, or carry the change through the owni
 
 **What it does.** Validates workspace structure and graph integrity: required files, id prefixes and duplicates, missing paths and edges, expected sections, structured citations, and on a brief v2 its marks, forbidden values, anchors and cross-consistency. It also reports non-blocking quality signals (requirement quality, semantic quality, cross-artifact consistency, ISO 29148 coverage) that never change the verdict.
 
+**`VALID` is not "healthy".** `VALID` says the artifacts are well formed. A blocker that `/health` lists (open blocking questions, a `Stale` story, a semantic change waiting for review) does not change the verdict, but `/validate` does not hide it: the field `health_blockers` lists each one with its next step, and each one is also the first entry of `warnings`. Real result of a project right after `/ingest` (abridged):
+
+```json
+{
+  "verdict": "VALID",
+  "health_blockers": [
+    { "finding": "Blocking gaps remain open.", "next_step": "/resolve-gaps ALTA_PROV --source ANSWERS" }
+  ],
+  "warnings": ["/health lists a blocker: Blocking gaps remain open. Next step: /resolve-gaps ALTA_PROV --source ANSWERS.", "..."]
+}
+```
+
+With a story set to `Stale` the blocker is `Backlog contains Stale stories after source changes: US-001.` and its next step `/story-status ALTA_PROV --story US-001 --set Draft`. `health_blockers` is `[]` when `/health` is `CLEAN`. `/validate --change` does not carry the field.
+
 **Type.** Read-only. Takes `--release` or `--change`.
 
 **Use it when.** Before a handoff or a release review.
@@ -2231,8 +2245,54 @@ A hand-edit warning means: revert the edit, or carry the change through the owni
 - `unit_citations` (each unit cites the change brief and points at a current requirement row of the change), `preserved_pass_to_pass` (each `UNCHANGED` row is a pass-to-pass criterion in the stories), `rows_have_surfaces` (every row names surfaces of the border) and `stories_inside_border` (each story stays inside the border).
 - A check whose artifact does not exist yet shows `SKIP`.
 - A change with a confirmed series has a fifth check, `release_series`: the series is current, its release briefs pass integrity, and no unit of the change is owned by two releases or by none.
+- A check `decided_values` appears only when a value that a decision overruled still stands in the requirement rows, the specs, the PRD, the stories or the test cases. It fails (`INVALID`) and names the element, the losing value and the files; the files that cannot be regenerated by themselves (a closed release, a story already Done or under way) come as a `warnings` entry to review. The detection is by number, also in words for round quantities (`five million`, `cinco millones`); a paraphrase with no number is not detected.
 - The result has `verdict` (`VALID` or `INVALID`), `findings`, `checks` and the escalation `warnings`.
 - It does not combine with `--release` (exit 3).
+
+Real result of `/validate` on a change whose `BR-02` statement kept the request's value (abridged: the other four checks are `PASS`, and the `detail` of the check repeats the finding):
+
+```text
+$ python -m sentinel /validate ALTA_PROV --change CHG-001
+[exit 5]
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "verdict": "INVALID",
+  "findings": [
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+  ],
+  "checks": [
+    {
+      "id": "decided_values",
+      "status": "FAIL",
+      "detail": "(the same text as the finding)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+`/next --change CHG-001` on the same workspace does not hide it. It sends you to the command that names the fix:
+
+```text
+$ python -m sentinel /next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "validate",
+  "title": "Validate the change",
+  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
+  "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH",
+  "skill": "sentinel-discovery §Extraction of a change",
+  "warnings": []
+}
+```
 
 On a project with a series, a plain `/validate` also reports the series' sync findings and each release's integrity.
 
@@ -2333,7 +2393,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 - Both come before the request is inventoried.
 - The extraction steps come from the coverage of the request: `extract_inventory` until `/extract` has inventoried it (or again when it changed), `extract_proposals` while elements have no proposal, `extract_confirm` while proposals wait for the BA, `preserved` while a preserved surface has no UNCHANGED row; `done` has an empty `command` and needs full coverage; it never reaches the PRD.
 - With a confirmed series the `specs`, `backlog` and `done` steps name the release: `/specs P --change CHG --release rN`, `/backlog P --change CHG --release rN`, then `/split P --change CHG --close rN`, one open release after another; a closed release is never asked for again and the `done` of the change comes when all are closed.
-- A unit added later whose release is already closed is named under `series_closed_units`, with the `/split --move` that sends it to the open release. With every release closed, `/validate` asks for a new release (`/split --propose`).
+- A unit added later whose release is already closed is named under `series_closed_units`, with the `/split --move` that sends it to the open release. With every release closed, `/next --change` (same key) and `/validate` ask for a new release (`/split --propose`).
 - It does not combine with `--release` (exit 3).
 
 **Reads.** The same as `/status`.

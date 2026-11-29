@@ -7,6 +7,7 @@ from .change_escalation import escalation_warnings
 from .change_requirements import load_change_ears, parse_surfaces
 from .changes import change_language, get_change
 from .compilers.change_backlog import read_change_units
+from .consolidation_control import losing_values
 from .core.markdown import parse_frontmatter
 from .workspace import workspace_path
 
@@ -38,6 +39,10 @@ TEXT = {
         "release_backlog_old": "Las historias de {rid} (04_backlog/{change}/{rid}/stories.md) no salen de sus unidades actuales.",
         "release_specs_next": "/specs {project} --change {change} --release {rid} y después /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
+        "decided_value": "{files} todavía dice {value}, que la decisión {gap} dejó de lado{decided}: viene de {element}.",
+        "decided_decided": " (el valor vigente es {decided})",
+        "decided_next": "/extract {project} --change {change} --proposals <propuestas> — re-proponé {element} con el valor vigente (cada elemento); después, en este orden: {chain} (/next --change te guía).",
+        "decided_review": "{files} dice {value}, que la decisión {gap} dejó de lado, y no se regenera sola (release cerrada o historia ya empezada): revisalo a mano.",
         "ok": "Sin hallazgos.",
         "next": "Siguiente paso",
     },
@@ -66,6 +71,10 @@ TEXT = {
         "release_backlog_old": "The stories of {rid} (04_backlog/{change}/{rid}/stories.md) do not come from its current units.",
         "release_specs_next": "/specs {project} --change {change} --release {rid}, then /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
+        "decided_value": "{files} still says {value}, which decision {gap} gave up{decided}: it comes from {element}.",
+        "decided_decided": " (the value in force is {decided})",
+        "decided_next": "/extract {project} --change {change} --proposals <proposals> — propose {element} again with the value in force (each element); then, in this order: {chain} (/next --change guides you).",
+        "decided_review": "{files} says {value}, which decision {gap} gave up, and it does not regenerate by itself (closed release or story already started): review it by hand.",
         "ok": "No findings.",
         "next": "Next step",
     },
@@ -141,6 +150,30 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
             message = text[f"release_{row['layer']}_{row['why']}"].format(change=change_id, **fields)
             found.append((message, f"release_{row['layer']}_next", fields))
     return found
+
+
+_DECIDED_CHAIN = ("extract_confirm", "brief", "export_final", "specs", "backlog", "quality")
+
+
+def decided_next_text(text: dict, project_id: str, change_id: str, element: str) -> str:
+    """The next step of the `decided_values` finding: the proposal, then the chain `/next --change` walks (review I-4).
+
+    Re-proposing alone leaves the old PRD in place (it is rewritten only from a current final export), so the chain is
+    named from the same commands `/next` uses.
+    """
+    from .readiness_verdict import CHANGE_COMMANDS
+
+    chain = " → ".join(CHANGE_COMMANDS[key].format(pid=project_id, cid=change_id) for key in _DECIDED_CHAIN)
+    return text["decided_next"].format(project=project_id, change=change_id, element=element, chain=chain)
+
+
+def decided_value_next_step(project_id: str, change_id: str) -> str:
+    """The next step the `decided_values` finding prints (D-01), for `/next` to name instead of `/validate` again; "" when none."""
+    items = [item for item in losing_values(project_id, change_id) if item["derived_in"]]
+    if not items:
+        return ""
+    text = TEXT.get(change_language(project_id, get_change(project_id, change_id)), TEXT["es"])
+    return decided_next_text(text, project_id, change_id, items[0]["element"])
 
 
 def validate_change(project_id: str, change_id: str) -> dict:
@@ -231,11 +264,28 @@ def validate_change(project_id: str, change_id: str) -> dict:
         findings.extend(found)
         checks.append({"id": "release_series", "status": "FAIL" if found else "PASS", "detail": "; ".join(found) or text["ok"]})
 
+    # 6. decided_values (IMP-439, D-01): only a change where a decided value still stands in what was derived has this check
+    review: list[dict] = []
+    overruled = losing_values(project_id, change_id)
+    found = []
+    for item in overruled:
+        fields = {"gap": item["decision"], "value": item["value"], "element": item["element"],
+                  "decided": text["decided_decided"].format(decided=item["decided_value"]) if item["decided_value"] else ""}
+        if item["derived_in"]:
+            message = text["decided_value"].format(files=", ".join(item["derived_in"]), **fields)
+            found.append(f"{message} {text['next']}: {decided_next_text(text, project_id, change_id, item['element'])}")
+        if item["review"]:
+            review.append({"trigger": "decided_value_review", "surfaces": [], "rows": [], "decided": False,
+                           "message": text["decided_review"].format(files=", ".join(item["review"]), **fields)})
+    if found:
+        findings.extend(found)
+        checks.append({"id": "decided_values", "status": "FAIL", "detail": "; ".join(found)})
+
     return {
         "project_id": project_id,
         "change_id": change_id,
         "verdict": "INVALID" if findings else "VALID",
         "findings": findings,
         "checks": checks,
-        "warnings": escalation_warnings(project_id, change_id),
+        "warnings": [*escalation_warnings(project_id, change_id), *review],
     }

@@ -90,18 +90,18 @@ In a workspace that only has changes, a command written without `--change` is re
 
 **You'll see:** The scope question closed, the border confirmed with its surfaces, and a new round of review questions opened for the change, scoped to the border.
 
-**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. The words stay in Spanish even in an English file, and so does the label of the block, `Borde:`.
+**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. In an English file write them in English: the block is `Border:`, the zones are `new`, `adjacent` and `preserved`, and the types are `screen`, `process`, `endpoint`, `data`, `role`, `integration` and `rule`. The Spanish words and the label `Borde:` keep working in any file, so a border you already wrote does not change.
 
 ```markdown
 ### GAP-SCOPE
 - Answer: Supplier registration in the Purchasing backoffice, with approval by amount.
-- Borde:
-  - nuevo | pantalla | Approval inbox
-  - nuevo | regla | Approval by amount
-  - adyacente | endpoint | Supplier registration
-  - adyacente | dato | Suppliers table
-  - preservado | proceso | Low-amount registration
-  - preservado | regla | Tax ID check
+- Border:
+  - new | screen | Approval inbox
+  - new | rule | Approval by amount
+  - adjacent | endpoint | Supplier registration
+  - adjacent | data | Suppliers table
+  - preserved | process | Low-amount registration
+  - preserved | rule | Tax ID check
 - Owner / source: Head of Purchasing
 - Evidence or reference: Purchasing workshop notes, 2026-11-18
 - Decision status: confirmed
@@ -127,14 +127,14 @@ Printed (abridged):
 }
 ```
 
-Because the border has a screen, the new round includes the design and frontend questions. A border with no screen (only a process and a data table, say) opens none of them. Each border line cites the answer it came from.
+The border is stored with the Spanish words (`nuevo`, `pantalla`) whichever language you wrote it in. Because the border has a screen, the new round includes the design and frontend questions. A border with no screen (only a process and a data table, say) opens none of them. Each border line cites the answer it came from.
 
-One line that does not follow the format rejects the whole file and nothing is written. If the block is missing or called `Border:` the answer is this (the message is printed in Spanish, as the border words are):
+One line that does not follow the format rejects the whole file and nothing is written. If the block is missing the answer is this (the message follows the language of the workspace):
 
 ```text
-$ python -m sentinel /resolve-gaps ALTA_PROV --source input/scope-english-key.md --change CHG-001
-sentinel error: La respuesta a GAP-SCOPE no trae el bloque `Borde:` (una línea `zona | tipo | nombre` por superficie; zonas: nuevo, adyacente, preservado; tipos: pantalla, proceso, endpoint, dato, rol, integracion, regla).
-next step: Agregá `- Borde:` debajo de la respuesta de GAP-SCOPE y volvé a correr /resolve-gaps.
+$ python -m sentinel /resolve-gaps ALTA_PROV --source input/scope-no-border.md --change CHG-001
+sentinel error: The answer to GAP-SCOPE has no `Border:` block (one `zone | type | name` line per surface; zones: new, adjacent, preserved; types: screen, process, endpoint, data, role, integration, rule).
+next step: Add `- Border:` under the GAP-SCOPE answer and run /resolve-gaps again.
 [exit 3]
 ```
 
@@ -415,7 +415,7 @@ To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-5F5
 }
 ```
 
-**Check the letter.** `--accept-prior` carries the earlier option letter as it was. A letter means "the first quote" or "the second quote" of the question it is in. If the second reading quotes the same statements in the same order, as above, the letter still points at the same statement. If it quotes them in the other order, the letter now points at the other statement, and the closed question shows your earlier answer text next to a letter that says the opposite. In that case do not use `--accept-prior`: answer the new question again in your answers file, with the letter you mean.
+**The letter follows the statement.** A letter means "the first quote" or "the second quote" of the question it is in. `--accept-prior` carries your earlier choice to the statement it chose: if the second reading quotes the same statements in the other order, the letter changes with them (an earlier `Option: A` on the first quote becomes `B` when that statement is now the second quote), so the closed question never shows an answer text next to a letter that says the opposite. If the letter cannot be pointed at a quote of the new question, `--accept-prior` refuses and its next step is `/resolve-gaps`: answer the new question in your answers file with the letter you mean.
 
 A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed.
 
@@ -563,7 +563,52 @@ All the extraction files are in `02_requirements/CHG-001/extraction/` (not in `0
   - Surface: Approval by amount
 ```
 
-**The statement carries the value that was decided.** The quote is the request word for word (`5,000,000`). The statement is the requirement that the specs, the PRD, the stories and the test cases will be built from, so it must say what the cross-reads decided: in the example the design governs the threshold, so the statement says `1,000,000`. Sentinel checks the quote against the request. It does not check the statement against your decisions: if the statement kept `5,000,000`, the requirement, the PRD, the story and its test case would all carry the amount you rejected, and every check would still pass. Before you confirm, read each statement that touches a decided question. The same check comes again at the consolidation, in [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#2-consolidate-the-brief).
+**The statement carries the value that was decided.** The quote is the request word for word (`5,000,000`). The statement is the requirement that the specs, the PRD, the stories and the test cases will be built from, so it must say what the cross-reads decided: in the example the design governs the threshold, so the statement says `1,000,000`. Sentinel checks the quote against the request. If the statement kept `5,000,000`, the requirement, the PRD, the story and its test case would carry the amount you rejected, and `/validate --change` would say `INVALID` and name the files (the number is what it looks for: a statement that overrules a value without a number is not detected). The fix is to propose that element again with the right statement; `/next --change` leads you through it. Read each statement that touches a decided question before you confirm it. The same check comes again at the consolidation, in [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#2-consolidate-the-brief).
+
+Real result of `/validate` on a change whose `BR-02` statement kept the request's value (abridged: the other four checks are `PASS`, and the `detail` of the check repeats the finding):
+
+```text
+$ python -m sentinel /validate ALTA_PROV --change CHG-001
+[exit 5]
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "verdict": "INVALID",
+  "findings": [
+    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+  ],
+  "checks": [
+    {
+      "id": "decided_values",
+      "status": "FAIL",
+      "detail": "(the same text as the finding)"
+    }
+  ],
+  "warnings": []
+}
+```
+
+`/next --change CHG-001` on the same workspace does not hide it. It sends you to the command that names the fix:
+
+```text
+$ python -m sentinel /next ALTA_PROV --change CHG-001
+```
+
+```json
+{
+  "project_id": "ALTA_PROV",
+  "change_id": "CHG-001",
+  "key": "validate",
+  "title": "Validate the change",
+  "text": "/extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you).",
+  "command": "/extract ALTA_PROV --change CHG-001 --proposals PATH",
+  "skill": "sentinel-discovery §Extraction of a change",
+  "warnings": []
+}
+```
 
 The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved surface of the border must end with an `UNCHANGED` row (here `BR-01` covers the tax ID check and the preserved paragraph covers the low-amount registration).
 
@@ -581,12 +626,13 @@ The whole file is `tests/fixtures/inc9b/change_proposals_en.md`. Every preserved
 }
 ```
 
-`Story 3` is flagged because the design cross said the prototype has no screen for the history. If a proposal is wrong, it is rejected and nothing of it is recorded. When **every** proposal of a file is rejected, Sentinel prints a warning with the reasons and still exits 0, so read the line:
+`Story 3` is flagged because the design cross said the prototype has no screen for the history. If a proposal is wrong, it is rejected and nothing of it is recorded. When **every** proposal of a file is rejected, the command fails with exit 3, lists the reasons and gives the next step:
 
 ```text
 $ python -m sentinel /extract ALTA_PROV --change CHG-001 --proposals input/proposals-bad.md
-sentinel warning: CHG-001: no proposal was recorded, 1 rejected: SEC-objective: Section must be objective, users, process, scope, preserved, rules or acceptance
-[exit 0]
+sentinel error: CHG-001: no proposal was recorded, 1 rejected: SEC-objective: Section must be objective, users, process, scope, preserved, rules or acceptance
+next step: Fix the file and run /extract ALTA_PROV --change CHG-001 --proposals FILE again.
+[exit 3]
 ```
 
 **Confirm.** Everything not flagged goes at once; what is flagged is confirmed one by one:
@@ -695,7 +741,7 @@ sentinel error: Harvest rejected:
 ## If something goes wrong
 
 - **`Workspace not found`.** Run `/init` first (step 1).
-- **The scope answer is rejected.** The `Borde:` block is missing or a line is wrong; fix the line and process the file again. Nothing was written.
+- **The scope answer is rejected.** The `Border:` block is missing or a line is wrong; fix the line and process the file again. Nothing was written.
 - **A baseline quote does not close the question.** The file was not loaded with `/sources --role linea_de_base`, or the quote is shorter than 20 characters or not literal.
 - **`/next --change` keeps asking for `crosses`.** One of the three cross-reads is missing. With a baseline registered, the harvest is required; waive it with `/cross ... --kind linea_de_base --skip --reason "..."`.
 - **`/next --change` names `lenses` and you have no blocking question.** Look for the new questions the cross-reads or the challenge opened (`/gaps --change`).

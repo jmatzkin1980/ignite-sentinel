@@ -569,7 +569,7 @@ def confirm_replacement(
     project_id: str, change_id: str, element_id: str, delegated: bool = False, note: str = "",
 ) -> dict:
     """Confirm the replacement of one element; the BA confirming what was delegated ratifies it."""
-    from ..consolidation_control import write_consolidation_control
+    from ..consolidation_control import stale_losing_stories, write_consolidation_control
     from ..readiness_verdict import change_next_step
     from .confirm import _context, _source_lines
     from .inventory import element_text
@@ -615,6 +615,7 @@ def confirm_replacement(
             item.pop(key, None)
     write_json(consolidation_path(base, change_id), store)
     write_consolidation_control(project_id, change_id)
+    stale_losing_stories(project_id, change_id)  # IMP-439 (D-01): what was derived with the overruled value is stale now
     result.update({"replacement": item, "next_step": change_next_step(project_id, change_id)})
     return result
 

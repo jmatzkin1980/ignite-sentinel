@@ -63,7 +63,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         out = json.loads(run_ok(["implementation-feedback", "BORR", "--source", self._write("g.json", [finding(story, source_units=units)])]))
         self.assertEqual(out["rejected"], [])
         self.assertEqual(len(out["accepted"]), 1)
-        edges = [(e["from"], e["relation"]) for e in load_graph("BORR")["edges"] if e["to"] == out["feedback_id"]]
+        edges = [(e["from"], e["relation"]) for e in load_graph("BORR")["edges"] if e["to"] == out["event_id"]]
         self.assertIn((CID, "feedback_for"), edges)
 
     def _write(self, name: str, findings: list[dict]) -> str:

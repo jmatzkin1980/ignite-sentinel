@@ -75,7 +75,7 @@ sentinel error: No se puede generar specs mientras la madurez de los requisitos 
 next step: Corré /brief ALTA_PROV --profile UI --genesis greenfield, y después /resolve-gaps ALTA_PROV --source ANSWERS, y después /specs ALTA_PROV. (skill: sentinel-project-brief)
 ```
 
-Command names and file names stay as they are. A refusal that comes before the request is loaded has no language to follow yet, and a few messages are still in English in a Spanish workspace (an unknown story id, a folder passed as `--source`). They read the same way; the next step is what matters.
+Command names and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English.
 
 ### Nothing is there yet (exit 4)
 
@@ -202,21 +202,21 @@ A later `/sync` without those words does not clear it, and neither does a note i
 ```
 
 ```text
-sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change CHG-006 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed CHG-006.
+sentinel error: Cannot run /backlog while project health is DIRTY: Semantic change EVT-006 may invalidate downstream trace links (targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, REQ-001). Review the targets, then run /brief, then /specs, then /backlog. If nothing downstream has to change, record the review instead with /trace ALTA_PROV --reviewed EVT-006.
 next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brief)
 ```
 
-**Tell the assistant:** "I checked with the Product Owner: nothing downstream changes. Record the review of CHG-006."
+**Tell the assistant:** "I checked with the Product Owner: nothing downstream changes. Record the review of EVT-006."
 
 **You'll see:** The change, how many links you marked as reviewed (14), and health clean.
 
 ```text
-/trace ALTA_PROV --reviewed CHG-006 --reason "Checked with the Product Owner: nothing downstream changes."
+/trace ALTA_PROV --reviewed EVT-006 --reason "Checked with the Product Owner: nothing downstream changes."
 ```
 
 ```json
 {
-  "change_id": "CHG-006",
+  "event_id": "EVT-006",
   "reviewed_links": 14,
   "at": "2026-11-28T21:12:34+00:00",
   "reason": "Checked with the Product Owner: nothing downstream changes.",
@@ -224,7 +224,7 @@ next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brie
 }
 ```
 
-Use the change id that `/health` names. Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names CHG-006.`, with the next step `Run /trace ALTA_PROV --reviewed CHG-006.`
+Use the id that `/health` names (`EVT-nnn` for a note loaded with `/sync`). Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names EVT-006.`, with the next step `Run /trace ALTA_PROV --reviewed EVT-006.`
 
 **How you know it worked.** `/health ALTA_PROV` no longer reports the knowledge change, and `/backlog` and `/quality` run.
 
@@ -383,6 +383,17 @@ next step: Wait for /backlog to finish, then run this command again.
 
 The lock belongs to the operating system, so a command that crashed never leaves it behind.
 
+### A command takes too long
+
+A command such as `/ingest`, `/brief`, `/sync` or `/reindex` normally ends in seconds to a minute, even with the optional LanceDB index installed. If one has run for several minutes with no output, the step that stalled is almost always the search index (LanceDB) on a machine with very little free memory. A hang was not reproduced in the tests of 0.43.0 (sixteen full runs, some under a memory cap, eight at the same time), so treat this as a precaution, not a known defect. What to do:
+
+1. **Stop it.** Press Ctrl+C in the terminal; if it does not end, close the terminal or end the `python` process in the Task Manager. In an agent session, interrupt the command.
+2. **Run it again with the JSON index.** In PowerShell: `$env:SENTINEL_MEMORY_BACKEND = "json"`, then the same command. (Linux or macOS: `export SENTINEL_MEMORY_BACKEND=json`.) The variable lasts for that terminal window.
+3. **Know what you give up.** With the JSON index, `/retrieve` and the packs lose the vector candidates (semantic retrieval): the search is lexical over the full JSON index. The traceability, the quotes and the results of the commands are the same; the search is slower on a very large workspace. [When memory runs in degraded mode](17-traceability-and-memory.md#when-memory-runs-in-degraded-mode) shows the real `/doctor` and `/health` in that mode.
+4. **Come back later.** When the machine has memory again, close that terminal (or remove the variable) and run `/reindex PROJECT_ID` to rebuild the index.
+
+**The lock file.** A command you stopped may leave `workspaces/<PROJECT_ID>/.sentinel/lock` behind, with the old command named in it. The file is not the lock: the lock belongs to the operating system and is released when the process ends, so there is nothing to clear and the next command runs. If the next command still stops with exit 6 ("Workspace ... is busy"), the old process is still alive: read the pid in the message, end that process, and run the command again. Do not delete the file to "release" it; deleting it releases nothing ([The workspace lock](19-appendix-security-admin.md#the-workspace-lock)).
+
 ### `/setup` refusals (exit 3 and 4)
 
 `/setup --semantic-memory` is the one command that may use the network (it downloads a model). It refuses with exit 4 when the Python package it needs is missing, and the next step is the install command to run with the same Python that runs Sentinel. Real message on a machine without it (the path to Python is shortened):
@@ -431,8 +442,8 @@ The list holds the answer files and Sentinel's own reports about them. Re-apply 
 
 ```json
 "memory_removed": [
-  "CHG-004",
-  "CTX-07-CHANGES-01-MEETINGS-MINUTES-COMMITTEE-EN-MD"
+  "CTX-07-CHANGES-01-MEETINGS-MINUTES-MD",
+  "EVT-001"
 ]
 ```
 
@@ -441,8 +452,8 @@ Use `--replacement F-NN` when another row takes its place. Retiring does not del
 - The copy under `00_raw/` or `07_changes/` stays on disk for audit, but its text leaves the local memory. `/retrieve` and context packs stop returning it, and `/reindex` (with or without `--full`) skips it. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back, then run `/reindex ALTA_PROV`.
 - Sentinel's own reports about the file (its impact report, for example) stay in memory: they record what happened.
 - A retired source reaches every document: its row gets a `pending` impact cell for each one. Review each cell and close it with `/sources ALTA_PROV --id F-05 --cell DOCUMENT/SECTION --mark reviewed --reason "..."` (or `updated` after you regenerated it).
-- A note that used words of meaning change also left a semantic review. Retiring the file does not clear it: record `/trace ALTA_PROV --reviewed CHG-004 --reason "..."` (see [the semantic change](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)).
-- **Known limit.** When the retired file came in through a change record, `/health` then reports `CHG-004 is not indexed in memory.`, and `/backlog` refuses with `Run /reindex ALTA_PROV`. `/reindex` skips retired sources, so it cannot clear that finding, and no command clears it while the source stays retired. Today the way out is to bring the source back with `--current`, run `/reindex`, and keep it in the project. Real result of that path: `/health` is `CLEAN` again.
+- A note that used words of meaning change also left a semantic review. Retiring the file does not clear it: record `/trace ALTA_PROV --reviewed EVT-001 --reason "..."` (see [the semantic change](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)).
+- A file that came in through `/sync` has its own change record (an event, `EVT-001` here); it leaves the memory with the file, and `/health` does not ask for its index while the source stays retired. Real result right after the retire and the review: `/health` is `CLEAN` and `/backlog` runs. `/reindex` has nothing to clear and nothing sends you to it.
 - Gaps the wrong file opened stay in `gaps.md` until you close them. Close each one with an answer file whose decision status is `not applicable`, and say why in the answer (`tests/fixtures/inc9b/close_retired_gap_en.md` is a working example):
 
   ```markdown

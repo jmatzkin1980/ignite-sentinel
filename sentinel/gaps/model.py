@@ -366,11 +366,15 @@ def extract_field(block: str, labels: tuple[str, ...]) -> str:
     return ""
 
 
-def parse_gap_answers(text: str) -> dict[str, dict[str, str]]:
-    """Map gap_id -> confirmed answer from the gap-resolution seed/decision tables."""
+def parse_gap_answers(text: str, source: str | None = None) -> dict[str, dict[str, str]]:
+    """Map gap_id -> confirmed answer from the gap-resolution seed/decision tables.
+
+    IMP-439: with `source` (a change id), only the rows that change's resolution wrote."""
     answers: dict[str, dict[str, str]] = {}
     for row in parse_table_rows(text, skip_separator_rows=True):
         if len(row) >= 5 and row[1].startswith("GAP-") and row[2].upper() == "CONFIRMED":
+            if source is not None and row[4].strip().strip("`") != source:
+                continue
             answers.setdefault(row[1], {"statement": row[3], "source": row[4]})
     return answers
 

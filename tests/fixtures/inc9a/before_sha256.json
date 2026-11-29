@@ -7,17 +7,17 @@
     "03_specs/specs.md": "3d6fe2f10edabfb89a27b308cb146aeaa30af41e40d581c814b1e26cc4ee0e93",
     "03_specs/units/SPEC-U-001.md": "68de535021eaf3c6bd27098082ae2ffaf396fafbd53261b85accb0087f3eb7ee",
     "04_backlog/BACKLOG.md": "5db592aa435cab590b5d7e97a9737682dadd67a292ce090acd21eb5924d6e888",
-    "04_backlog/EPIC-001.md": "ef12a6af8e1b2f62abfd5ea617704284fedee8e814f760b43947efb47bcba012",
+    "04_backlog/EPIC-001.md": "e768f641c27dbf41a312f647ec78cf937efddd13118f00cc03b96adbb3987514",
     "04_backlog/SLICE-PLAN.md": "79f953dd5fd0af1b65dab8ee7d83bbcd508d33f6bc2b08d5660f1c96880a8842",
-    "04_backlog/US-001.md": "c9dce1f928a515fc495123bcfb54c462d84f9833a21f355dfaa5b2eab3d9bc56",
+    "04_backlog/US-001.md": "833b77af6edc7835d0173e4680c5ede5ac6bf7607ef3e0d1e138b11dd3ec3af9",
     "05_quality/TC-001.md": "c576b30084368cd848652de309d7464acc8053f7261d209a013e05a49275c7b4",
-    "05_quality/backlog_readiness_audit.md": "e8015c5f44cc84eb203701d6ed5f61f39b6f47e6da14d081d16d85a571c7fd60",
+    "05_quality/backlog_readiness_audit.md": "247254a5e3740bf20539b161b3b61ef82e3a5d6ae9f044b378df995b0311faa8",
     "08_context_packs/assumptions_projection.json": "67aca859e3f2cba3193919ce1bb50c3dd93424f771b58485da286578be624316",
     "08_context_packs/backlog_generation.json": "4dcf24e0517cae20e109dcc1ae1d8b6ea93db938d71eb0e65bef002153638eba",
     "08_context_packs/discovery_focus.json": "4644a3c06473c3a84051b7947667681b97002175712f7543f0adb0862ae0bac5",
-    "08_context_packs/implementation_readiness.json": "7892f2c8ccb37082f3a3980e21b1fcd14247e0f972b117a82e3972b67e9fd4cc",
-    "08_context_packs/slice_plan.json": "5c512a368e4f4ffd396f61a30ccbc0363885ef99bbada0d9e5663c48ba4da285",
-    "08_context_packs/specs_generation.json": "f7668f3f923984b15471a1a28f6e66d249f25b81b76d28a1321e9980e6b07cbc"
+    "08_context_packs/implementation_readiness.json": "fadfa7cb39d5e1091dcc6a86710efc02998b24447952bdde1fc92e7d21ab9b42",
+    "08_context_packs/slice_plan.json": "10969cd8cdf16fcffd4e23eb4f7e317749e08e2e8009c97981c783962bec2311",
+    "08_context_packs/specs_generation.json": "8aededb4d3ce9f34238278bf002441be3c73a3b84a8bbf02c304827503184cfa"
   },
   "borrador": {
     "02_requirements/CHG-001/change_brief_report.json": "a20b1c4642b739ae6efa6c2e8575bc36d139424cbdfbf47ed2082fa8eb6d24ef",
@@ -38,18 +38,18 @@
     "03_specs/CHG-001/units/SPEC-U-003.md": "c08324e75bc951cdad61d41a82065f88e343bd982ba7696b7ed32df5713f903f",
     "04_backlog/BACKLOG.md": "6634adf7ef1e2b7bf3a5e0a7159cee5ad1b6162363b0e25e4249712f1dc45ef4",
     "04_backlog/CHG-001/SLICE-PLAN.md": "bd5931034674e3a0e8e9c03e198bba60a7ab3753cd324c80ad0a2ca83b72a9ee",
-    "04_backlog/EPIC-CHG-001.md": "49de0cd5d9f3bf21b3e1aa6598c9dda3fe5e031c43a0298865dd42c10cb5dfc4",
-    "04_backlog/US-001.md": "1dba0f8778498a2179f1f13227d9c747d7ea0690de0d88cb1c46bb6fbc176c86",
-    "04_backlog/US-002.md": "bef13bc73793fd24c5dd7d5a25d6c6e8cc98218b7b3757ba8c83ab231aae13a6",
+    "04_backlog/EPIC-CHG-001.md": "a92d4888a663180de0819c906e3b0591a7b1064a292bf88877ae5fb52c998fc2",
+    "04_backlog/US-001.md": "ea26cb70a51f0a6d74833cba0c38e42346a5befeed1127abbfbeb8a49f460633",
+    "04_backlog/US-002.md": "3543cac4a51606f393f203271fd324dacc223dec60b25b2ce1fe47c9e5b6c922",
     "05_quality/CHG-001/TC-001.md": "f5ba5ce56d171ce809de69f19cb0ecb3267f0f69aa08ee4dd115fd8f7ab51bbf",
     "05_quality/CHG-001/TC-002.md": "15075793392a8636abf23b7cc74c5d25d449194ffac3ef91821ccd6cb0786348",
-    "05_quality/CHG-001/backlog_readiness_audit.md": "d8a6cd2ee9cd7029d63ccb51d265fa145363813946cda5c479a49a5ceddc509a",
+    "05_quality/CHG-001/backlog_readiness_audit.md": "45c2eff73bd0260351546dc5f327dbc44b919a03ce703be905d57bebd44f8683",
     "08_context_packs/CHG-001/backlog_generation.json": "d4fd88f736420ba2a51664240c2f939dd2b0764e2ecd23d2646fd65920b4ca53",
     "08_context_packs/CHG-001/backlog_report.json": "1f5e2415d683048f43e3528d9531580bef9d8eb6b189772e1cdba5a3e086edfc",
-    "08_context_packs/CHG-001/slice_plan.json": "410f3a8fdfd33b7be96597cde7489db2cff17474066b096296a046b3d6c76d9f",
+    "08_context_packs/CHG-001/slice_plan.json": "382458bf50f77abd3b929a29d5d6b28b3f73154b2cb1ba6d9736a513004d045b",
     "08_context_packs/backlog_generation.json": "51c8f9e8bd5022f1c03ed74d841a69e2fb37669707c454787ff01d9faaba2c66",
     "08_context_packs/exports/CHG-001-project-brief.md": "6e117db006ad73420f681f63a43be4350e653b5536e991b5fea98c011c9f220d",
-    "08_context_packs/implementation_readiness.json": "cb3dd91e9f3c4ef908d20d0009f9b15d154f854d3e617f9e5b93bba13491dd0c"
+    "08_context_packs/implementation_readiness.json": "8dc6c83ae8753387adf767720cfa351e1569930fac9e7fd77e334422bec5518f"
   },
   "series": {
     "02_requirements/brief_compile_report.json": "cae7fd9d2948bd3f572628cb77a4f7e14f10c6231596a26cd65e528679c25fd9",
@@ -77,6 +77,6 @@
     "08_context_packs/r1/backlog_generation.json": "307b73a885715b2e94d500f7eb934bf52e9a0823b9893e7583f63f9b8b07db6b",
     "08_context_packs/r1/implementation_readiness.json": "759498847b7efc87a76c4364ffa7a6484b172c15100ff66d54a7df1ff5b1488a",
     "08_context_packs/r1/slice_plan.json": "9e7084d8d32a28f7883b745a8530aeca110f78cc4c8bb1015e04caf0116b6d63",
-    "08_context_packs/r1/specs_generation.json": "ea67a6d01c97b4fe046bdda212018972bbde6c6dfb2363e698d134351b4a2686"
+    "08_context_packs/r1/specs_generation.json": "d677330d7ca849347e76ef2110709005757b5f9f752a96db39215b8b3a481302"
   }
 }

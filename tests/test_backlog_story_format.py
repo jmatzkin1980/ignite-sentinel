@@ -68,11 +68,13 @@ class StoryNarrativeUnitTests(unittest.TestCase):
         self.assertIn("So I can prepare before the meeting", block)
         self.assertNotIn("As a", block)
 
-    def test_job_outcome_missing_stays_pending_input(self):
+    def test_job_outcome_missing_is_left_out(self):
+        """IMP-439 (D-09): no confirmed benefit, no clause (it used to read `so I can [PENDING INPUT]`)."""
         story = {"goal": "Review the queues", "benefit": "   "}
         block = render_story_narrative(story, "job", inline=True)
-        self.assertIn("so I can [PENDING INPUT]", block)
-        self.assertNotIn("so I can  so", block)
+        self.assertTrue(block.endswith("I want review the queues"), block)
+        self.assertNotIn("so I can", block)
+        self.assertNotIn("So I can", render_story_narrative(story, "job"))
 
     def test_unknown_format_is_not_accepted_by_renderer(self):
         # render_story_narrative only branches on "job"; anything else renders user.
