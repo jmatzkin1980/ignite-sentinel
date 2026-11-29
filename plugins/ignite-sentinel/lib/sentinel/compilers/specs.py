@@ -69,12 +69,27 @@ def read_spec_units(project_id: str) -> list[dict[str, Any]]:
 _EARS_SOURCE_RE = re.compile(r"^`?(GAP-[A-Z0-9-]+)`?\s*/\s*`?([A-Z]+-\d+)`?$")
 
 
-def replaced_ears_rows(rows: list[dict[str, Any]]) -> dict[str, str]:
+def project_backlog_exists(base: Path) -> bool:
+    """The PROJECT backlog has stories: `US-*.md` that a change wrote (`change:` in the front matter) do not count."""
+    for path in (base / "04_backlog").glob("US-*.md"):
+        try:
+            if not str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip():
+                return True
+        except OSError:
+            continue
+    return False
+
+
+def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = None) -> dict[str, str]:
     """IMP-439 (D-15): which EARS row a later answer to the same question replaced: {old id: new id}.
 
     A question answered again after it was reopened adds rows under the same gap id and a newer record id; the rows of
     each earlier record are replaced by the ones of the next, paired by position (an old row with no counterpart
     points at the first new one).
+
+    Final review I-2: the decision is made at answer time. With `stamped` (the row ids recorded after the first project
+    backlog), only a record whose rows are stamped replaces the one before it; unstamped rows (answers before the first
+    backlog, workspaces of 0.42.0) never pair. `None` pairs every record (the plain function).
     """
     by_gap: dict[str, dict[str, list[str]]] = {}
     for row in rows:
@@ -85,6 +100,8 @@ def replaced_ears_rows(rows: list[dict[str, Any]]) -> dict[str, str]:
     for records in by_gap.values():
         groups = list(records.values())
         for older, newer in zip(groups, groups[1:]):
+            if stamped is not None and not all(row_id in stamped for row_id in newer):
+                continue
             for index, old_id in enumerate(older):
                 replaced[old_id] = newer[index] if index < len(newer) else newer[0]
     return replaced
@@ -288,9 +305,10 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     units_dir = base / "03_specs" / "units"
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
-    # owner decision 1: the rule starts after the first backlog; before it, answers to a question only accumulate
-    has_backlog = any((base / "04_backlog").glob("US-*.md"))
-    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else []) if has_backlog else {}
+    # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
+    # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
+    stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
+    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped)
     unit_of = {str(ears): str(unit["id"]) for unit in units for ears in unit.get("ears", [])}
     for unit in units:  # a rule answered again: the old unit points at the one that replaced it
         newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")
