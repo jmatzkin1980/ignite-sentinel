@@ -829,7 +829,7 @@ EXPECT["series_project"] = {
                          "sentinel error: r1 cannot close: stories not Done: US-001 (/story-status --release r1)"),
     "closed_stories": (["US-001"], "releases", SERIES_CLOSE, '"stories": ["US-001"]'),
     "move_releases_changed": (["r1", "r2", "r3"], "releases", SERIES_MOVE, '"releases_changed": ["r1", "r2", "r3"]'),
-    "stale_today": (["r1"], "releases", SERIES_MOVE, '"stale_derivations": ["r1"]'),
+    "stale_closed_excluded": ([], "releases", SERIES_MOVE, '"stale_derivations": []'),
     "round_trip": ("GAP-SPLIT-CRITERION is open", "releases", SERIES_MOVE, "GAP-SPLIT-CRITERION is open"),
     "client_closed": (["GAP-SPLIT-CLIENT"], "releases", SERIES_CONFIRM, 'The result lists `GAP-SPLIT-CLIENT` under `"closed"`'),
     "unknown_release": ("r9 is not a release of the confirmed series", "scenarios_change", "## Scenario 5: Splitting a release into r1, r2 and r3",
@@ -840,9 +840,9 @@ EXPECT["series_project"] = {
 class TestSeries(ScenarioCase):
     """Page 09 and scenario 5 of page 12: assess, propose, confirm, derive, close and move, for a project and for a change.
 
-    D-04 (Q3: answering `GAP-SPLIT-CLIENT` must not hold the next `--move`; `stale_derivations` must not list a closed release)
-    and D-05 (Q4: with every release closed, a unit that lands late makes `/next --change` ask for `/split --propose`) are
-    written with the behaviour wanted; the guide documents today's limit and is checked in its own test.
+    Q3 (answering `GAP-SPLIT-CLIENT` does not hold the next `--move`; `stale_derivations` never lists a closed release) and Q4
+    (with every release closed, a unit that lands late makes `/next --change` ask for `/split --propose`) are the owner's
+    decisions; the pages show the behaviour and `test_the_pages_show_q3_and_q4` checks it.
     """
 
     @classmethod
@@ -925,7 +925,6 @@ class TestSeries(ScenarioCase):
         self.check("series_change", "no_open_release_finding", finding.split(" Next step:")[0])
         self.assertIn("release_series", json.dumps(validate.json))
 
-    @expected_defect("D-05")
     def test_change_without_an_open_release_next_asks_for_split_propose(self) -> None:
         """Q4: every release closed and a unit lands late: `/next --change` says `series_closed_units` with `/split --propose`."""
         nxt = self.change["next_no_open_release"].json
@@ -933,10 +932,12 @@ class TestSeries(ScenarioCase):
         self.assertIn("SPEC-U-009", nxt["text"])
         self.assertTrue(nxt["command"].startswith(f"/split ALTA_PROV --change {chain().facts['cid']} --propose"), nxt["command"])
 
-    def test_the_page_says_next_still_asks_for_quality_there(self) -> None:
-        """The limit of D-05, as the page documents it today: it goes with the fix of the defect."""
-        self.assertEqual(self.change["next_no_open_release"].json["key"], "quality")
-        self.assertIn("`/next` still says to check the quality of the stories", section("releases", SERIES_LATE))
+    def test_the_page_shows_next_asking_for_split_propose(self) -> None:
+        nxt = self.change["next_no_open_release"].json
+        late = section("releases", SERIES_LATE)
+        self.assertIn(f'"title": "{nxt["title"]}"', late)
+        self.assertIn(f'"command": "{nxt["command"]}"', late)
+        self.assertNotIn("still says to check the quality", late)
 
     # -- a project in releases ----------------------------------------------------------------------------------------
     def test_project_assess_propose_confirm(self) -> None:
@@ -974,25 +975,23 @@ class TestSeries(ScenarioCase):
         self.assertEqual(p["unknown_release"].code, 3)
         self.assertIn("r9", section("scenarios_change", "## Scenario 5: Splitting a release into r1, r2 and r3"))
 
-    @expected_defect("D-04")
     def test_move_does_not_list_a_closed_release_as_stale(self) -> None:
         """`--move` after r1 is closed: r1 is never derived again, so it is not in `stale_derivations` (and `/next` does not ask)."""
         self.assertNotIn("r1", self.project["move"].json["stale_derivations"])
 
-    @expected_defect("D-04")
     def test_q3_answering_split_client_does_not_hold_the_next_move(self) -> None:
         """Q3: `GAP-SPLIT-CLIENT` is operational. Answering it rebuilds no source of the series, so the next move is accepted."""
         move = self.project["move_with_criterion"]
         self.assertEqual(move.code, 0, move.err)
         self.assertEqual(move.json["status"], "moved")
 
-    def test_the_pages_document_the_limits_until_the_defects_are_fixed(self) -> None:
-        """D-04: today the stale list names r1 and the move after the client's answer asks to propose again; D-05: `/next` says quality."""
-        self.check("series_project", "stale_today", self.project["move"].json["stale_derivations"])
-        self.assertEqual(self.project["move_with_criterion"].code, 4)
-        self.assertIn("the brief changed since the series was confirmed; run /split --propose again", self.project["move_with_criterion"].err)
-        self.assertIn("the brief changed since the series was confirmed; run /split --propose again", page_text("scenarios_change"))
-        self.assertIn("so do it before a move or propose and confirm again afterwards", page_text("releases"))
+    def test_the_pages_show_q3_and_q4(self) -> None:
+        """The pages show the empty stale list and no longer say that answering the client's gap holds the next move."""
+        self.check("series_project", "stale_closed_excluded", self.project["move"].json["stale_derivations"])
+        self.assertEqual(self.project["move_with_criterion"].json["stale_derivations"], [])
+        self.assertIn("does not rebuild the brief", page_text("scenarios_change"))
+        self.assertNotIn("so do it before a move or propose and confirm again afterwards", page_text("releases"))
+        self.assertNotIn("an answer rebuilds the brief, and once the brief has changed", page_text("releases"))
 
 
 class TestRetireAndStale(ScenarioCase):
