@@ -248,6 +248,12 @@ def _run_project_command(args) -> int:
         elif args.command == "setup":
             from . import semantic_setup
 
+            if not (args.semantic_memory or args.status):
+                from .errors import InputError
+
+                # D-18: `--status` alone is the alias of `--semantic-memory --status`; bare `/setup` names both
+                raise InputError("/setup needs --semantic-memory (install) or --status (re-verify the installed model).",
+                                 next_step="/setup --semantic-memory --status")
             try:
                 if args.status:
                     result = semantic_setup.semantic_status()

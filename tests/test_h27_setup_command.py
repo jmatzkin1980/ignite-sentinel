@@ -97,7 +97,7 @@ class SetupCommandTests(unittest.TestCase):
         self.assertEqual((code, json.loads(out)["status"]), (1, "mismatch"))
 
     def test_cli_requires_flag(self) -> None:
-        self.assertEqual(run_cli_err(["/setup"])[0], 2)
+        self.assertEqual(run_cli_err(["/setup"])[0], 3)  # IMP-441 (D-18): bare /setup is an InputError with a next step, not a usage error
         self.assertEqual(run_cli_err(["/setup", "--semantic-memory", "--status", "--offline-from", "x"])[0], 2)
 
     def test_cli_offline_from(self) -> None:

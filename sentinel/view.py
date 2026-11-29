@@ -94,6 +94,18 @@ def citation_pattern(text: str) -> re.Pattern[str]:
     return V2_CITATION_RE if is_v2_artifact(text) else CITATION_RE
 
 
+# D-21: the command that writes each artifact (the rest: /next says which one comes first)
+_MAKING_COMMAND = {
+    "prototype-trace": "/prototype {project} --trace --source TRACE.json",
+    "prototype": "/prototype {project} --inventory",
+    "prototype-manual": "/prototype {project} --manual --source MANUAL.json",
+}
+_NOT_GENERATED = {
+    "es": "El artefacto todavía no se generó para /view: {path}",
+    "en": "Artifact not generated yet for /view: {path}",
+}
+
+
 def collect_artifact_model(project_id: str, artifact: str, change_id: str | None = None) -> dict[str, Any]:
     if artifact not in ARTIFACTS:
         raise ValueError(f"Unsupported artifact: {artifact}. Expected one of: {', '.join(sorted(ARTIFACTS))}.")
@@ -112,9 +124,17 @@ def collect_artifact_model(project_id: str, artifact: str, change_id: str | None
         # IMP-312: a prerequisite (the command that writes the artifact has not run), so a gate refusal
         from .errors import GateRefusal
 
+        from .core.text import project_language
+
+        language = project_language(project_id)
+        if change_id:
+            from .changes import change_language, get_change
+
+            language = change_language(project_id, get_change(project_id, change_id))
+        command = _MAKING_COMMAND.get(artifact, "/next {project}").format(project=project_id)
         raise GateRefusal(
-            f"Artifact not generated yet for /view: workspaces/{project_id}/{relative}",
-            next_step=f"Run /next {project_id} to see which command comes first.",
+            _NOT_GENERATED["es" if language == "es" else "en"].format(path=f"workspaces/{project_id}/{relative}"),
+            next_step=command,
         )
 
     text = path.read_text(encoding="utf-8")

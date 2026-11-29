@@ -9,7 +9,7 @@ from pathlib import Path
 # IMP-243: one id grammar for every command (CLI, slash aliases and MCP tools).
 PROJECT_ID_PATTERN = r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}"
 _PROJECT_ID_RE = re.compile(PROJECT_ID_PATTERN, re.ASCII)
-PROJECT_ID_EXAMPLE = "ACME_PORTAL"
+PROJECT_ID_EXAMPLE = "ALTA_PROV"
 # Windows device names cannot be used as folder names reliably (git, zip, Explorer).
 _RESERVED_RE = re.compile(r"(CON|PRN|AUX|NUL|COM[0-9]|LPT[0-9])", re.IGNORECASE)
 

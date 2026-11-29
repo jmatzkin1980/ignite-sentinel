@@ -602,6 +602,31 @@ def render_prd_assumption_rows(project_id: str) -> str:
     )
 
 
+# D-34: an assumption of the project cannot close a question that is already closed
+_CLOSED_TARGET_TEXT = {
+    "es": "{asm}: closes_gap {gap} ya está CERRADO; un supuesto no puede cerrarlo de nuevo.",
+    "en": "{asm}: closes_gap {gap} is already CLOSED; an assumption cannot close it again.",
+}
+_CLOSED_TARGET_STEP = {
+    "es": "dejá el supuesto sin closes_gap o reabrí el gap con /gaps {project} --id {gap} --disposition accepted",
+    "en": "leave the assumption without closes_gap or reopen the gap with /gaps {project} --id {gap} --disposition accepted",
+}
+
+
+def _refuse_closed_gap_targets(project_id: str, rows: list[dict[str, Any]], gaps_path: Path) -> None:
+    closed = {str(g.get("id", "")).strip("`").upper() for g in parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
+              if str(g.get("status", "")).strip("`").upper() == "CLOSED"}
+    for row in rows:
+        gap = str(row.get("closes_gap") or "").upper()
+        if gap and gap in closed:
+            from .core.text import project_language
+
+            language = project_language(project_id)
+            raise AssumptionError(
+                _CLOSED_TARGET_TEXT[language].format(asm=row["id"], gap=gap),
+                next_step=_CLOSED_TARGET_STEP[language].format(project=project_id, gap=gap))
+
+
 def apply_assumptions(project_id: str, source: Path) -> dict[str, Any]:
     base = workspace_path(project_id)
     if not base.exists():
@@ -616,6 +641,7 @@ def apply_assumptions(project_id: str, source: Path) -> dict[str, Any]:
     existing = load_assumptions(project_id)
     existing_ids = {row["id"] for row in existing}
     accepted = [row for row in rows if row["id"] not in existing_ids]
+    _refuse_closed_gap_targets(project_id, accepted, gaps_path)
     skipped = [row["id"] for row in rows if row["id"] in existing_ids]
     merged = existing + accepted
     write_text(assumption_path, render_assumptions(project_id, merged))
