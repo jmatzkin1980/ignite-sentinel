@@ -159,7 +159,7 @@ def update_story_status(
     append_status_log(project_id, story_id, current_status, next_status, next_owner)
     change_id = add_node(
         project_id,
-        "CHG",
+        "EVT",
         "story_status_change",
         base / "04_backlog" / "status_log.md",
         f"{story_id} {current_status} -> {next_status}",
@@ -188,7 +188,7 @@ def update_story_status(
         "evidence": evidence_record,
         "acceptance_criteria_freeze": freeze_record,
         "backlog_board": board["path"],
-        "change_id": change_id,
+        "event_id": change_id,
         "path": str(story_path.as_posix()),
     }
 

@@ -653,8 +653,8 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         h = "refuse while health is DIRTY"
         ok("quality", P)
         sync = ok("sync", P, "--source", "input/minutes_committee_en.md").json
-        chg = sync["change_id"]
-        self.assertRegex(chg, r"^CHG-\d{3}$")
+        chg = sync["event_id"]
+        self.assertRegex(chg, r"^EVT-\d{3}$")
         health = ok("health", P).json
         self.assertEqual(health["verdict"], "DIRTY")
         self.assertIn(f"Semantic change may invalidate downstream trace links for {chg}", health["findings"][0])
@@ -668,7 +668,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertEqual(wrong.code, 3)
         self.assertIn(f"/health names {chg}", wrong.err)
         review = ok("trace", P, "--reviewed", chg, "--reason", "Checked with the Product Owner: nothing downstream changes.").json
-        self.assertEqual((review["change_id"], review["health"]), (chg, "CLEAN"))
+        self.assertEqual((review["event_id"], review["health"]), (chg, "CLEAN"))
         self.assertGreater(review["reviewed_links"], 0)
         self.assertIn('"health": "CLEAN"', section(WRONG, h))
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")

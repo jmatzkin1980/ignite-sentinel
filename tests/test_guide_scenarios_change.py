@@ -476,7 +476,7 @@ def retire_and_stale() -> Run:
         run.do("backlog", "backlog", PID)
         run.do("health_before", "health", PID)
         sync = run.do("sync", "sync", PID, "--source", f("minutes.md"))
-        source, change = sync.json["source_id"], sync.json["change_id"]
+        source, change = sync.json["source_id"], sync.json["event_id"]
         run.facts.update(source=source, change=change)
         run.do("health_after_sync", "health", PID)
         run.do("retire", "sources", PID, "--id", source, "--retire", "--reason", "wrong file, loaded by mistake")
@@ -1013,7 +1013,7 @@ class TestRetireAndStale(ScenarioCase):
     def test_sync_registers_a_source_and_a_change_record(self) -> None:
         self.assertEqual(self.step("health_before").json["verdict"], "CLEAN")
         self.assertRegex(self.run_.facts["source"], r"^F-\d+$")
-        self.assertRegex(self.run_.facts["change"], r"^CHG-\d+$")
+        self.assertRegex(self.run_.facts["change"], r"^EVT-\d+$")
         retire = self.step("retire").json
         self.assertEqual(retire["row"]["validity"], "retired")
         self.assertIn('"validity": "retired"', section("new_source", "## Several documents disagree") if False else page_text("new_source"))

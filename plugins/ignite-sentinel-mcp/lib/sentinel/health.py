@@ -355,13 +355,13 @@ def pending_suspicious_links(project_id: str) -> dict | None:
 
     A /sync whose note reads like a change of meaning ("now", "instead",
     "out of scope"...) flags the trace links of that change for BA review. Two
-    things clear it: the BA records the review (`/trace --reviewed CHG-NNN`),
+    things clear it: the BA records the review (`/trace --reviewed EVT-NNN`),
     or regenerates the downstream artifacts the change feeds (brief, PRD,
     specs, backlog) after it. Markers written before IMP-369 carry no
     `recorded_at`; only the review clears those.
 
     IMP-435 (A-01, Q1): regenerating alone no longer clears it: the documents are rebuilt from the same
-    confirmed answers, so nothing of the change reached them. Only `/trace --reviewed CHG-NNN`, or an answer
+    confirmed answers, so nothing of the change reached them. Only `/trace --reviewed EVT-NNN`, or an answer
     applied from that change followed by the regeneration, does. With everything regenerated and neither,
     it stays pending with an empty `pending` list.
     """
@@ -393,7 +393,7 @@ def _answer_applied_from(project_id: str, change_id: str) -> bool:
 
 
 def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -> dict:
-    """IMP-369: `/trace --reviewed CHG-NNN` records that the BA reviewed a semantic change.
+    """IMP-369: `/trace --reviewed EVT-NNN` records that the BA reviewed a semantic change.
 
     The BA read the trace links the change flagged and decided nothing
     downstream has to change (or already changed it). The review is stored in
@@ -426,7 +426,7 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
             edges += 1
     save_graph(project_id, graph)
     update_state(project_id, suspicious_trace_links={**payload, "reviewed": reviewed})
-    return {"change_id": current, "reviewed_links": edges, **reviewed}
+    return {"event_id": current, "reviewed_links": edges, **reviewed}
 
 
 def regeneration_steps(pending: list[str], project_id: str | None = None) -> list[str]:

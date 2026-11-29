@@ -38,12 +38,12 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         raise GateRefusal(f"Workspace not found: {project_id}")
     if not reload and source.is_file() and (loaded := already_loaded_source(project_id, source)):
         # IMP-435 (A-10): the same content again is the change it already was, not a second CHG that dirties the project again
-        # `source_id` as in any sync result; no top-level `change_id`, since no change was opened (it is in `already_loaded`).
+        # `source_id` as in any sync result; no `change_id`, since no change was opened (the event is `already_loaded.event_id`).
         return {"project_id": project_id, "already_loaded": loaded, "source_id": loaded["source_id"],
                 "source": str(source.as_posix()),
-                "message": (f"{source.name} ya está cargado como {loaded['source_id']} ({loaded['change_id']}); no se escribió nada."
+                "message": (f"{source.name} ya está cargado como {loaded['source_id']} ({loaded['event_id']}); no se escribió nada."
                             if project_language(project_id) == "es" else
-                            f"{source.name} is already loaded as {loaded['source_id']} ({loaded['change_id']}); nothing was written.")}
+                            f"{source.name} is already loaded as {loaded['source_id']} ({loaded['event_id']}); nothing was written.")}
 
     target_dir = change_target_dir(base, source)
     target = unique_path(target_dir / f"{source.stem}{target_suffix(source)}")
@@ -54,7 +54,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     # IMP-285: same redaction as /ingest before the change is analyzed or stored.
     text, sanitized = ingest_source(base, source, target, pii_report_enabled(load_config(project_id)), extracted)
     text, injection_ids = shield_source(base, source.name, text)  # IMP-286
-    change_id = add_node(project_id, "CHG", "change", target, source.stem, status="pending", domain="product")
+    change_id = add_node(project_id, "EVT", "change", target, source.stem, status="pending", domain="product")
 
     affected = impacted_nodes(project_id)
     blast_radius = summarize_impact(project_id, affected)
@@ -84,7 +84,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     stale_result = mark_stale_stories_for_spec_units(
         project_id,
         stale_units,
-        f"/sync change {change_id} touched Spec Unit source.",
+        f"/sync event {change_id} touched Spec Unit source.",
         change_id,
     )
     broker = ContextBroker(project_id)
@@ -195,11 +195,11 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         ),
         last_change_id=change_id,
         # IMP-435 (A-01): what this note changed nothing of, kept for /next until the next /sync
-        prose_notice={"change_id": change_id, "notice": prose["notice"]} if prose["notice"] else {},
+        prose_notice={"event_id": change_id, "notice": prose["notice"]} if prose["notice"] else {},
         **suspicious_links_state(project_id, change_id, suspicious_links),
     )
     return {
-        "change_id": change_id,
+        "event_id": change_id,  # D-08: the id of this /sync event (EVT-nnn); no change was opened, `--change` ids are CHG-nnn
         "source_id": source_id,
         "source_authority": source_authority_report(project_id, source_id),
         "secret_redactions": sanitized.redactions,
@@ -245,7 +245,7 @@ def sync_change_with_analysis(
     result = sync_change(project_id, source, note, digest=digest, reload=True)  # the analysis is new input on a note
     result["change_analysis"] = apply_change_analysis(
         project_id, analysis, data, candidates,
-        change_id=str(result["change_id"]), source_id=str(result["source_id"]), note_text=note_text,
+        change_id=str(result["event_id"]), source_id=str(result["source_id"]), note_text=note_text,
     )
     return result
 

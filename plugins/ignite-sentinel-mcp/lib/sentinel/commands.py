@@ -399,7 +399,7 @@ def _gaps(p: argparse.ArgumentParser) -> None:  # IMP-271 / F7: BA disposition o
 def _trace(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     # IMP-369: record the BA review of a semantic change /health flagged (CHG-NNN)
-    p.add_argument("--reviewed", metavar="CHG-NNN")
+    p.add_argument("--reviewed", metavar="EVT-NNN")
     p.add_argument("--reason", default="")
 
 
