@@ -117,5 +117,28 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
         self.assertNotIn("replaced_by", self.unit(1))
 
 
+class TestI3LegacyStatusChangeNode(unittest.TestCase):
+    def test_a_chg_story_status_change_node_of_0_42_0_stays_valid_and_the_next_id_is_an_event(self) -> None:
+        from sentinel.core.paths import graph_path
+
+        with workdir():
+            for argv in (["init", P], ["ingest", P, "--source", "input/request_alta_en.md"]):
+                if argv[0] == "ingest":
+                    stage(["request_alta_en.md", "answers_alta_en.md"])
+                ok(*argv)
+            for argv in (["brief", P, "--profile", "UI", "--genesis", "greenfield"],
+                         ["resolve-gaps", P, "--source", "input/answers_alta_en.md"], ["specs", P], ["backlog", P], ["quality", P]):
+                ok(*argv)
+            first = ok("story-status", P, "--story", "US-001", "--set", "Ready").json
+            self.assertTrue(first["event_id"].startswith("EVT-"), first)
+            path = graph_path(P)
+            path.write_text(path.read_text(encoding="utf-8").replace(first["event_id"], "CHG-901"), encoding="utf-8")
+            validate = cli("validate", P)
+            self.assertEqual((validate.code, validate.json["verdict"]), (0, "VALID"), validate.json["findings"])
+            second = ok("story-status", P, "--story", "US-001", "--set", "In Progress").json
+            self.assertTrue(second["event_id"].startswith("EVT-"), second)
+            self.assertEqual(cli("validate", P).json["verdict"], "VALID")
+
+
 if __name__ == "__main__":
     unittest.main()
