@@ -76,3 +76,4 @@ test_inc9a_change_final  # 18 s
 test_inc9a_change_series  # 93 s
 test_inc9a_deterministic  # 64 s (IMP-435 inc 9a, measured 2026-11-28)
 test_inc9a_walk  # 43 s (IMP-435 inc 9a task 8, measured 2026-11-28)
+test_guide_scenarios_change  # 160 s (IMP-439: four scenario runs, change chain, series, retire)
