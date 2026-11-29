@@ -274,8 +274,11 @@ def tmp_root() -> Path:
 
 
 def tearDownModule() -> None:
+    global _TMP, _CHAIN, _SERIES, _RETIRE, _PSERIES, _CONTROL
     if _TMP is not None:
         shutil.rmtree(_TMP, ignore_errors=True)
+    # the cached runs point into the folder just removed: another module that shares them (tests.test_consistency) rebuilds
+    _TMP = _CHAIN = _SERIES = _RETIRE = _PSERIES = _CONTROL = None
 
 
 def scope_to_inventory(run: Run, work: Path) -> str:
@@ -444,6 +447,7 @@ def change_series() -> Run:
         run.do("late2_specs", "specs", PID, *c)
         run.do("next_no_open_release", "next", PID, *c)
         run.do("validate_no_open_release", "validate", PID, *c, code=None)
+        snapshot(work, tmp_root() / "snap_series_end")  # checkpoint for tests.test_consistency
     _SERIES = run
     return run
 
@@ -541,6 +545,7 @@ def project_series() -> Run:
         run.do("move_with_criterion", "split", PID, "--move", "--unit", "C-03", "--from", "r2", "--to", "r3",
                "--reason", "payment setup waits for the treasury contract", "--criterion", "C1", *BA_ARGS, code=None)
         run.do("unknown_release", "specs", PID, "--release", "r9", code=3)
+        snapshot(work, tmp_root() / "snap_pseries_end")  # checkpoint for tests.test_consistency
     _PSERIES = run
     return run
 
