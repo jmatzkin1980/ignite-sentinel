@@ -329,7 +329,9 @@ class AssumptionLifecycleTests(unittest.TestCase):
         self.assertFalse(brief["blocked"])
         brief_text = (self.ws / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
         self.assertIn("governed assumption: `ASM-TECH-METRICS-SOURCE`", brief_text)
-        self.assertIn("Supuestos Gobernados", brief_text)
+        # D-10 (0.43.0): RAW is English, so the workspace is English and the brief titles are English
+        self.assertIn("### Governed Assumptions", brief_text)
+        self.assertNotIn("Supuestos Gobernados", brief_text)
 
         self._resolve_blocking_gaps()
         self.assertEqual(main(["maturity", "ASM"]), 0)

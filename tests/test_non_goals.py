@@ -75,7 +75,9 @@ class NonGoalsInArtifactsTests(unittest.TestCase):
         brief = render_project_brief(
             "DEMO", "req", "", "", DECISIONS_WITH_NON_GOAL, "", raw_text="", language="en"
         )
-        self.assertIn("No-Objetivos (Non-Goals)", brief)
+        # D-10 (0.43.0): language="en" prints the English section title (the "es" test below keeps the Spanish one)
+        self.assertIn("### Non-Goals", brief)
+        self.assertNotIn("No-Objetivos", brief)
         self.assertIn("A native mobile app is out of scope", brief)
         self.assertIn("`GAP-PRODUCT-ASIS-TOBE`", brief)
 
