@@ -227,7 +227,7 @@ def validate_hides_health(point: dict) -> list[str]:
     listed = {item["finding"]: item for item in validate.get("health_blockers", [])}
     for finding in health.get("findings", []):
         item = listed.get(finding)
-        warned = [w for w in validate.get("warnings", []) if finding in w and "Next step: " in w]
+        warned = [w for w in validate.get("warnings", []) if finding in w and ("Next step: " in w or "Próximo paso: " in w)]  # IMP-441 (D-45)
         if not item or not item.get("next_step") or not warned:
             found.append(f"/health lists {finding!r} but /validate does not name it with a next step")
     return found

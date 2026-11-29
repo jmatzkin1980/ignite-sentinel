@@ -68,7 +68,10 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
 
     findings.extend(series_validation_findings(base))
 
-    semantic_quality, quality_warnings = semantic_quality_report(base)
+    from .core.text import project_language
+
+    language = project_language(project_id)
+    semantic_quality, quality_warnings = semantic_quality_report(base, language)
     requirement_quality, requirement_warnings = requirement_quality_validation(base)
     cross_consistency = cross_artifact_consistency(project_id, base)
     consistency_warnings = [str(item["message"]) for item in cross_consistency.get("warnings", []) if isinstance(item, dict)]
@@ -80,7 +83,9 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
     from .health import health_blockers
 
     blockers = health_blockers(project_id)
-    health_warnings = [f"/health lists a blocker: {item['finding']} Next step: {item['next_step']}." for item in blockers]
+    health_warnings = [VALIDATE_TEXT[language]["blocker"].format(finding=item["finding"], next_step=item["next_step"]) for item in blockers]
+    # IMP-441 (D-32): a workspace that only has `/init` is VALID (nothing to be wrong), and says so beside the verdict
+    nothing_warnings = [VALIDATE_TEXT[language]["nothing"].format(pid=project_id)] if _nothing_generated_yet(project_id, graph) else []
     result = {
         "verdict": verdict,
         "health_blockers": blockers,
@@ -89,7 +94,7 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         "requirement_quality": requirement_quality,
         "cross_artifact_consistency": cross_consistency,
         "iso29148_coverage": iso29148_coverage,
-        "warnings": [*health_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
+        "warnings": [*nothing_warnings, *health_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
     }
     if override_source:
         result["override"] = register_gate_override(
@@ -100,6 +105,41 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
             findings=[*findings, *result["warnings"]],
         )
     return result
+
+
+VALIDATE_TEXT = {
+    "en": {
+        "blocker": "/health lists a blocker: {finding} Next step: {next_step}.",
+        "nothing": "nothing_generated_yet: the workspace was just created and holds nothing to validate yet. "
+                   "Next step: /ingest {pid} --source PATH.",
+        "scaffolding": "{name} has no evidence-backed signals ({pending} pending markers): it is mostly scaffolding. "
+                       "Resolve gaps and re-run /specs before downstream handoff.",
+        "no_markers": "{name} carries no evidence markers (`Evidence:`); its claims cite the source with `[[...]]`.",
+        "mixed": "{name} is partially evidence-backed (score {score}): {pending} pending markers remain.",
+    },
+    "es": {
+        "blocker": "/health lista un bloqueo: {finding} Próximo paso: {next_step}.",
+        "nothing": "nothing_generated_yet: el workspace recién se creó y todavía no hay nada que validar. "
+                   "Próximo paso: /ingest {pid} --source PATH.",
+        "scaffolding": "{name} no tiene señales con evidencia ({pending} marcas pendientes): es sobre todo andamio. "
+                       "Resolvé los gaps y corré /specs de nuevo antes de entregarlo.",
+        "no_markers": "{name} no lleva marcadores de evidencia (`Evidence:`); sus afirmaciones citan la fuente con `[[…]]`.",
+        "mixed": "{name} tiene evidencia parcial (puntaje {score}): quedan {pending} marcas pendientes.",
+    },
+}
+
+
+def _nothing_generated_yet(project_id: str, graph: dict) -> bool:
+    """IMP-441 (D-32): freshly `/init`ed: phase `initialized`, no `raw_input` in the graph, no change in the workspace.
+
+    A workspace of changes only is refused by the project `/validate` before it gets here (exit 4, `--change`)."""
+    from .changes import list_changes
+
+    if read_json(state_path(project_id), {}).get("phase") != "initialized":
+        return False
+    if any(node.get("type") == "raw_input" for node in graph.get("nodes", [])):
+        return False
+    return not list_changes(project_id)
 
 
 def resolve_path(base: Path, path_value: str) -> Path:
@@ -231,8 +271,9 @@ def score_artifact_text(text: str, report: dict | None = None) -> dict[str, obje
     }
 
 
-def semantic_quality_report(base: Path) -> tuple[dict[str, dict[str, object]], list[str]]:
-    """Score generated artifacts and emit non-blocking warnings for scaffolding."""
+def semantic_quality_report(base: Path, language: str = "en") -> tuple[dict[str, dict[str, object]], list[str]]:
+    """Score generated artifacts and emit non-blocking warnings for scaffolding (IMP-441: in the workspace language)."""
+    text = VALIDATE_TEXT.get(language, VALIDATE_TEXT["en"])
     targets = {
         "project-brief.md": base / "02_requirements" / "project-brief.md",
         "prd.md": base / "03_specs" / "prd.md",
@@ -248,15 +289,11 @@ def semantic_quality_report(base: Path) -> tuple[dict[str, dict[str, object]], l
         result = score_artifact_text(path.read_text(encoding="utf-8"), compile_report_for(path))
         report[name] = result
         if result["classification"] == "scaffolding":
-            warnings.append(
-                f"{name} has no evidence-backed signals ({result['pending_markers']} pending markers): "
-                "it is mostly scaffolding. Resolve gaps and re-run /specs before downstream handoff."
-            )
+            # IMP-441 (D-27): a closed brief has no pending marks and cites with [[...]]: "scaffolding" would contradict it
+            key = "scaffolding" if result["pending_markers"] else "no_markers"
+            warnings.append(text[key].format(name=name, pending=result["pending_markers"]))
         elif result["classification"] == "mixed":
-            warnings.append(
-                f"{name} is partially evidence-backed (score {result['score']}): "
-                f"{result['pending_markers']} pending markers remain."
-            )
+            warnings.append(text["mixed"].format(name=name, score=result["score"], pending=result["pending_markers"]))
     return report, warnings
 
 
