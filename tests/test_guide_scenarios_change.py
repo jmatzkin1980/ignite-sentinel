@@ -1020,7 +1020,7 @@ class TestRetireAndStale(ScenarioCase):
     def test_reindex_skips_the_retired_source(self) -> None:
         reindex = self.step("reindex_after_retire").json
         self.assertIn(self.run_.facts["change"], reindex["retired_skipped"])
-        self.assertIn("`/reindex` runs (exit 0) but skips retired sources", page_text("new_source"))
+        self.assertIn("`/reindex ALTA_PROV` ran and listed `\"retired_skipped\": [\"EVT-001\", \"CTX-07-CHANGES-01-MEETINGS-MINUTES-MD\"]`", page_text("new_source"))
 
     def test_the_way_back_is_current_and_reindex(self) -> None:
         """The path both pages give today (and the one that keeps working after the fix): `--current`, `/reindex`, `/health` CLEAN."""
@@ -1029,13 +1029,11 @@ class TestRetireAndStale(ScenarioCase):
         self.assertEqual(self.step("health_after_current").json["verdict"], "CLEAN")
         self.assertEqual(self.step("backlog_after_current").code, 0)
 
-    @expected_defect("D-02")
     def test_retired_synced_source_leaves_health_clean(self) -> None:
         """After `--retire` and the semantic review, `/health` is CLEAN and `/backlog` runs: the source stays retired."""
         self.assertEqual(self.step("health_after_retire").json["verdict"], "CLEAN", self.step("health_after_retire").out[:400])
         self.assertEqual(self.step("backlog_after_retire").code, 0, self.step("backlog_after_retire").err)
 
-    @expected_defect("D-02")
     def test_a_retired_source_never_sends_the_reader_to_reindex(self) -> None:
         """No refusal and no `/health` finding names `/reindex` when the only reason is a retired source."""
         self.assertNotIn("is not indexed in memory", json.dumps(self.step("health_after_reindex").json["findings"]))
@@ -1064,16 +1062,15 @@ class TestRetireAndStale(ScenarioCase):
 
     def test_status_follows_health_once_health_has_run(self) -> None:
         self.assertEqual(self.step("status_after_health").json["health"], "DIRTY")
-        self.assertEqual(self.step("status_after_retire").json["health"], "DIRTY")
+        self.assertEqual(self.step("status_after_retire").json["health"], "CLEAN")  # D-02: a retired source is not asked for
 
     def test_the_pages_document_the_limits_until_the_defects_are_fixed(self) -> None:
-        """Today: the retired synced source keeps health DIRTY (D-02) and Stale needs `/health` first (D-06)."""
-        self.assertEqual(self.step("health_after_retire").json["verdict"], "DIRTY")
-        self.assertIn("is not indexed in memory", json.dumps(self.step("health_after_retire").json["findings"]))
-        self.assertEqual(self.step("backlog_after_retire").code, 4)
-        self.assertIn("Run /reindex ALTA_PROV", self.step("backlog_after_retire").err)
-        self.assertIn("**Known limit: a source that came in with `/sync` cannot stay retired today.**", page_text("new_source"))
-        self.assertIn("**Known limit.** When the retired file came in through a change record", page_text("when_wrong"))
+        """D-02 fixed (the retired synced source is not asked for again); D-06 still documented (Stale needs `/health` first)."""
+        self.assertEqual(self.step("health_after_retire").json["verdict"], "CLEAN")
+        self.assertEqual(self.step("backlog_after_retire").code, 0)
+        self.assertNotIn("Known limit: a source that came in with `/sync`", page_text("new_source"))
+        self.assertNotIn("**Known limit.** When the retired file came in through a change record", page_text("when_wrong"))
+        self.assertIn("`/health` does not ask for the index of a retired source's files", page_text("new_source"))
         self.assertEqual(self.step("backlog_after_stale").code, 0)
         self.assertEqual(self.step("status_after_stale").json["health"], "CLEAN")
         self.assertIn("**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself.", page_text("new_source"))

@@ -1026,7 +1026,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 - `--load` of a file that is the harvest (or has the same content as a harvest draft), a Sentinel output or not UTF-8 text, or whose content already has another declared role → exit 3, the message says why; nothing is registered.
 - `--id F-NN --role ROLE` on a row the harvest registered → exit 3: the harvest is Sentinel's reading and has no role.
 
-**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids it took out. With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
+**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids that left the index (the file's own entry and the change record, `EVT-nnn`, when it came in with `/sync`); it is empty when the source had nothing indexed. A retired source is not asked for again: `/health` does not report its files as not indexed, so `/reindex` is not needed after a retire (only after `--current`). With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
 
 **Next step.** `/status PROJECT_ID` to see the `sources` gate clear.
 
