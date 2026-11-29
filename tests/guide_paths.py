@@ -61,6 +61,6 @@ INC9C_LEDGER = {
     "D-18": "fixed", "D-19": "fixed", "D-20": "fixed", "D-21": "fixed", "D-22": "fixed", "D-23": "fixed", "D-24": "fixed",
     "D-25": "fixed", "D-26": "fixed", "D-27": "fixed", "D-28": "fixed", "D-29": "fixed", "D-30": "fixed", "D-31": "fixed",
     "D-32": "fixed", "D-33": "fixed", "D-34": "fixed", "D-35": "fixed", "D-36": "fixed", "D-37": "fixed", "D-38": "fixed",
-    "D-39": "fixed", "D-40": "fixed", "D-41": "fixed", "D-42": "fixed", "D-43": "open", "D-44": "open", "D-45": "fixed",
+    "D-39": "fixed", "D-40": "fixed", "D-41": "fixed", "D-42": "fixed", "D-43": "open", "D-44": "fixed", "D-45": "fixed",
     "D-46": "fixed", "D-47": "open",
 }
