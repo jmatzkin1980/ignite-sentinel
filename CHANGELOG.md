@@ -6,6 +6,8 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.43.0] — 2026-11-29
+
 ### Fixed
 
 - A decision that overrules a value is now detected: `/validate --change` is INVALID and names the file where the old value still stands, and the stories not yet started that carry it go Stale (D-01). Regenerating is still the BA's step: `/next --change` and the finding name the chain (propose the element again, `/extract --confirm`, `/brief`, `/export --final`, `/specs`, `/backlog`, `/quality`) instead of sending you back to `/validate`.
