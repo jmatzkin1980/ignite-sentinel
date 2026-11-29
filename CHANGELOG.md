@@ -6,6 +6,8 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.42.0] — 2026-11-28
+
 ### Changed
 
 - README rewritten: what Ignite Sentinel is, who it is for, what it solves and what it does not do (no Jira or Azure DevOps export, no estimation). It also covers the one network exception (`/setup --semantic-memory`), a three-line install, two ways in (a new requirement or a project already started), an overview diagram and a cover image (IMP-437).
