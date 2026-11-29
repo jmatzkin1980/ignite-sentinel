@@ -64,30 +64,30 @@ def _project_source(parser: argparse.ArgumentParser) -> None:
 
 def _project_source_change(parser: argparse.ArgumentParser) -> None:
     _project_source(parser)
-    parser.add_argument("--change", metavar="CHG-NNN", help="IMP-418: review this change's request, brief and gaps instead of the project's")
+    parser.add_argument("--change", metavar="CHG-NNN", help="review this change's request, brief and gaps instead of the project's")
 
 
 def _assume(parser: argparse.ArgumentParser) -> None:
     parser.add_argument("project_id")
     parser.add_argument("--source", help="the assumptions JSON (project: required; change: or --id with --validate|--invalidate)")
     # IMP-412: the assumptions of a change close its question; --validate/--invalidate move one
-    parser.add_argument("--change", metavar="CHG-NNN", help="IMP-412: register the assumptions of this change (they close its question)")
-    parser.add_argument("--id", metavar="ASM-ID", help="IMP-412: the change assumption to validate or invalidate")
-    parser.add_argument("--validate", action="store_true", help="IMP-412: the assumption holds; the question keeps its closure")
-    parser.add_argument("--invalidate", action="store_true", help="IMP-412: the assumption fails; the question opens again")
-    parser.add_argument("--reason", help="IMP-412: why it was validated or invalidated")
+    parser.add_argument("--change", metavar="CHG-NNN", help="register the assumptions of this change (they close its question)")
+    parser.add_argument("--id", metavar="ASM-ID", help="the change assumption to validate or invalidate")
+    parser.add_argument("--validate", action="store_true", help="the assumption holds; the question keeps its closure")
+    parser.add_argument("--invalidate", action="store_true", help="the assumption fails; the question opens again")
+    parser.add_argument("--reason", help="why it was validated or invalidated")
 
 
 def _resolve_gaps(parser: argparse.ArgumentParser) -> None:
     _project_source(parser)
     # IMP-382: answer this change's gaps (and confirm its border) instead of the project's
-    parser.add_argument("--change", metavar="CHG-NNN", help="IMP-382: resolve this change's gaps instead of the project's")
+    parser.add_argument("--change", metavar="CHG-NNN", help="resolve this change's gaps instead of the project's")
 
 
 def _harvest(parser: argparse.ArgumentParser) -> None:
     _project_source(parser)
     # IMP-384: send the harvest's gaps to this change instead of the project's
-    parser.add_argument("--change", metavar="CHG-NNN", help="IMP-384: open the harvest's gaps in this change instead of the project's")
+    parser.add_argument("--change", metavar="CHG-NNN", help="open the harvest's gaps in this change instead of the project's")
 
 
 def _ingest(parser: argparse.ArgumentParser) -> None:
@@ -106,7 +106,7 @@ def _project_override(parser: argparse.ArgumentParser) -> None:
 
 def _quality(p: argparse.ArgumentParser) -> None:
     _project_override(p)
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-431: audit only this change's stories into 05_quality/CHG-NNN/")
+    p.add_argument("--change", metavar="CHG-NNN", help="audit only this change's stories into 05_quality/CHG-NNN/")
 
 
 def _doctor(p: argparse.ArgumentParser) -> None:
@@ -114,12 +114,13 @@ def _doctor(p: argparse.ArgumentParser) -> None:
 
 
 def _setup(p: argparse.ArgumentParser) -> None:
-    p.add_argument("--semantic-memory", action="store_true", required=True,
+    # D-18: not `required` - `--status` alone is the alias of `--semantic-memory --status`; cli.py checks that one of them is there
+    p.add_argument("--semantic-memory", action="store_true",
                    help="install the pinned local semantic model (the one command that may use the network)")
     group = p.add_mutually_exclusive_group()
     group.add_argument("--offline-from", metavar="DIR", help="copy the model files from DIR instead of downloading")
-    group.add_argument("--status", action="store_true", help="re-verify the installed model, no network")
-    p.add_argument("--root", default=".")
+    group.add_argument("--status", action="store_true", help="re-verify the installed model, no network (alone, it is the alias of --semantic-memory --status)")
+    p.add_argument("--root", default=".", help="only decides the install command shown for the package; the model lives in SENTINEL_HOME")
 
 
 def _dashboard(p: argparse.ArgumentParser) -> None:
@@ -133,12 +134,12 @@ def _view(p: argparse.ArgumentParser) -> None:
     p.add_argument("--artifact", required=True, choices=sorted(VIEW_ARTIFACTS))
     p.add_argument("--open", action="store_true")
     p.add_argument("--theme", default=None, help="built-in theme name or path to a local theme JSON (default: workspace config theme, else neutral)")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-386: view this change's brief or gaps (views/CHG-nnn-<artifact>.html)")
+    p.add_argument("--change", metavar="CHG-NNN", help="view this change's brief or gaps (views/CHG-nnn-<artifact>.html)")
 
 
 def _init(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
-    p.add_argument("--brief-version", type=int, choices=(1, 2), help="IMP-26w: 2 (default) compiles the brief v2; 1 keeps v1")
+    p.add_argument("--brief-version", type=int, choices=(1, 2), help="2 (default) compiles the brief v2; 1 keeps v1")
 
 
 def _retrieve(p: argparse.ArgumentParser) -> None:
@@ -167,7 +168,7 @@ def _sync(p: argparse.ArgumentParser) -> None:
     p.add_argument("--source")
     p.add_argument("--note", default="")
     p.add_argument("--digest", action="store_true")
-    p.add_argument("--analysis", help="IMP-337: an agent's cited change analysis of the --source note (JSON); "
+    p.add_argument("--analysis", help="an agent's cited change analysis of the --source note (JSON); "
                                       "each valid candidate opens a blocking GAP-CHG")
     # H27 inc 6a: /sync --change CHG-nnn loads the change's new source by role (--source goes with --role)
     p.add_argument("--change", help="H27: sync this change: load --source PATH --role ROLE (or scan the role folders), "
@@ -181,7 +182,7 @@ def _scrutinize(p: argparse.ArgumentParser) -> None:
     p.add_argument("--source", required=True)
     p.add_argument("--lens")
     p.add_argument("--mode", default="scrutiny", choices=["scrutiny", "implementability-probe", "anchors"])
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-418: review this change's request, brief and gaps instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="review this change's request, brief and gaps instead of the project's")
 
 
 def _split(p: argparse.ArgumentParser) -> None:  # IMP-263/265/266 (H17a): release series
@@ -190,13 +191,13 @@ def _split(p: argparse.ArgumentParser) -> None:  # IMP-263/265/266 (H17a): relea
     mode.add_argument("--assess", action="store_true",
                       help="deterministic split signals over the brief v2: split, no split or cannot decide")
     mode.add_argument("--propose", action="store_true",
-                      help="IMP-265: validate an agent-written series proposal (--source PROPOSAL.json) and store it")
+                      help="validate an agent-written series proposal (--source PROPOSAL.json) and store it")
     mode.add_argument("--confirm", action="store_true",
-                      help="IMP-266: validate the partition of the stored proposal and confirm it (--ba, --tech)")
+                      help="validate the partition of the stored proposal and confirm it (--ba, --tech)")
     mode.add_argument("--move", action="store_true",
-                      help="IMP-268: move a unit between releases (--unit, --from, --to, --reason, --ba, --tech)")
+                      help="move a unit between releases (--unit, --from, --to, --reason, --ba, --tech)")
     mode.add_argument("--close", metavar="RELEASE",
-                      help="IMP-269: close a release (every story Done, --evidence of its closing check, --ba, --tech)")
+                      help="close a release (every story Done, --evidence of its closing check, --ba, --tech)")
     p.add_argument("--evidence", help="--close: a local file with the result of the release's closing check")
     p.add_argument("--source", help="the proposal JSON for --propose")
     p.add_argument("--ba", help="the BA who confirms the partition (--confirm, --move)")
@@ -208,7 +209,7 @@ def _split(p: argparse.ArgumentParser) -> None:  # IMP-263/265/266 (H17a): relea
     p.add_argument("--finding", default="", help="--move: the finding that motivated it (F-NN, GAP-..., DEC-...)")
     p.add_argument("--criterion", default="", help="--move: the written cut criterion that decides a round trip")
     p.add_argument("--change", metavar="CHG-NNN",
-                   help="H27 inc 7c: split this change into releases (--assess, --propose, --confirm) instead of the project's brief")
+                   help="split this change into releases (--assess, --propose, --confirm) instead of the project's brief")
 
 
 def _prototype(p: argparse.ArgumentParser) -> None:  # IMP-274/275/276 (H17b): HTML prototypes
@@ -217,24 +218,24 @@ def _prototype(p: argparse.ArgumentParser) -> None:  # IMP-274/275/276 (H17b): H
     mode.add_argument("--inventory", action="store_true",
                       help="inventory of visible elements per screen and JS copy of the ingested HTML prototypes")
     mode.add_argument("--trace", action="store_true",
-                      help="IMP-275: validate and store one screen trace (--source TRACE.json, sentinel-prototype-trace skill)")
+                      help="validate and store one screen trace (--source TRACE.json, sentinel-prototype-trace skill)")
     mode.add_argument("--manual", action="store_true",
-                      help="IMP-276: validate and merge the user manual (--source MANUAL.json, sentinel-prototype-manual skill)")
+                      help="validate and merge the user manual (--source MANUAL.json, sentinel-prototype-manual skill)")
     p.add_argument("--source", help="--inventory: only this source (F-NN); --trace/--manual: the JSON")
     p.add_argument("--change", metavar="CHG-NNN",
-                   help="H27 inc 7a: the prototype of this change (its diseno_nuevo rows) instead of the project's")
+                   help="the prototype of this change (its diseno_nuevo rows) instead of the project's")
 
 
 def _self_review(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--source", help="the review payload (required unless --change --skip)")
     p.add_argument("--sufficiency", action="store_true",
-                   help="IMP-259: a clean-context reader checks the brief v2 is enough to start building")
+                   help="a clean-context reader checks the brief v2 is enough to start building")
     p.add_argument("--crosses", action="store_true",
-                   help="IMP-260b: semantic crosses between the lenses of the brief v2")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-410: with --crosses, the lens view of this change (--source PATH or --skip --reason)")
-    p.add_argument("--skip", action="store_true", help="IMP-410: with --crosses --change, waive the coherence reading (needs --reason)")
-    p.add_argument("--reason", help="IMP-410: why the coherence reading is waived")
+                   help="semantic crosses between the lenses of the brief v2")
+    p.add_argument("--change", metavar="CHG-NNN", help="with --crosses, the lens view of this change (--source PATH or --skip --reason)")
+    p.add_argument("--skip", action="store_true", help="with --crosses --change, waive the coherence reading (needs --reason)")
+    p.add_argument("--reason", help="why the coherence reading is waived")
 
 
 def _story_status(p: argparse.ArgumentParser) -> None:
@@ -284,18 +285,18 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
     p.add_argument("--between", metavar="F-NN,F-NN")
     p.add_argument("--report", action="store_true")
     # IMP-400: load a source with the role it plays in a change, or fix a row's role.
-    p.add_argument("--load", metavar="PATH", help="IMP-400: register this file with --role (a redacted copy in the role's folder)")
-    p.add_argument("--role", help="IMP-400: pedido, linea_de_base, plan_previo or diseno_nuevo")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-400: with --load, the change this source belongs to")
+    p.add_argument("--load", metavar="PATH", help="register this file with --role (a redacted copy in the role's folder)")
+    p.add_argument("--role", help="pedido, linea_de_base, plan_previo or diseno_nuevo")
+    p.add_argument("--change", metavar="CHG-NNN", help="with --load, the change this source belongs to")
     p.add_argument("--derived-from", dest="derived_from", metavar="F-NN",
-                   help="H27 inc 7a: with --load --role diseno_nuevo, the original prototype this readable copy derives from")
+                   help="with --load --role diseno_nuevo, the original prototype this readable copy derives from")
     p.add_argument("--reliability", metavar="documental|codigo|mixta",
-                   help="H27 inc 7a: with --load --role linea_de_base, how the baseline was read; documental and mixta are partial: "
+                   help="with --load --role linea_de_base, how the baseline was read; documental and mixta are partial: "
                         "a NOT FOUND against them asks to confirm")
     p.add_argument("--no-baseline", action="store_true", dest="no_baseline",
-                   help="IMP-400: with --change and --reason, the change has no baseline to load")
+                   help="with --change and --reason, the change has no baseline to load")
     p.add_argument("--keep-single", action="store_true", dest="keep_single",
-                   help="T2-05: with --change and --reason, the BA decides the change stays one change")
+                   help="with --change and --reason, the BA decides the change stays one change")
 
 
 def _export(p: argparse.ArgumentParser) -> None:
@@ -303,64 +304,64 @@ def _export(p: argparse.ArgumentParser) -> None:
     p.add_argument("--artifact", required=True, choices=list(EXPORT_ARTIFACTS))
     p.add_argument("--format", "--fmt", default="md", choices=["md", "mdx", "interview", "faq"])
     p.add_argument("--domain")
-    p.add_argument("--final", action="store_true", help="IMP-272: refuse to export while pending marks remain")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-386: export this change's brief, gaps, borde or decisiones (exports/CHG-nnn-<name>)")
+    p.add_argument("--final", action="store_true", help="refuse to export while pending marks remain")
+    p.add_argument("--change", metavar="CHG-NNN", help="export this change's brief, gaps, borde or decisiones (exports/CHG-nnn-<name>)")
 
 
 def _backlog(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--with-task-seeds", action="store_true")
     p.add_argument("--story-format", choices=("user", "job"), default=None)
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-393: build this change's stories (one epic per change) instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="build this change's stories (one epic per change) instead of the project's")
 
 
 def _status(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--full", action="store_true")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-396: where this change stands instead of the project")
+    p.add_argument("--change", metavar="CHG-NNN", help="where this change stands instead of the project")
 
 
 def _next(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-396: the next step of this change instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="the next step of this change instead of the project's")
 
 
 def _extract(p: argparse.ArgumentParser) -> None:  # IMP-402: extraction of a change request with coverage
     p.add_argument("project_id")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-402: the change whose request is extracted; IMP-420: omit it for the project's request")
-    p.add_argument("--proposals", metavar="PATH", help="IMP-402: record the cited proposals in this file")
-    p.add_argument("--confirm", metavar="SECTION|all", help="IMP-402: confirm the proposals of a section (or all); flagged ones are held")
-    p.add_argument("--confirm-item", dest="confirm_item", metavar="ID", help="IMP-402: confirm one proposal, flagged or not")
-    p.add_argument("--reject-item", dest="reject_item", metavar="ID", help="IMP-402: take one element back to pending (needs --reason)")
-    p.add_argument("--reason", help="IMP-402: with --reject-item, why")
-    p.add_argument("--verify", action="store_true", help="IMP-406: draw a sample of the confirmed elements to re-read against the request")
-    p.add_argument("--sample", type=int, metavar="N", help="IMP-406: with --verify, how many elements (default 10)")
-    p.add_argument("--verify-result", dest="verify_result", metavar="PATH", help="IMP-406: record the results of the open verification")
+    p.add_argument("--change", metavar="CHG-NNN", help="the change whose request is extracted; omit it for the project's request")
+    p.add_argument("--proposals", metavar="PATH", help="record the cited proposals in this file")
+    p.add_argument("--confirm", metavar="SECTION|all", help="confirm the proposals of a section (or all); flagged ones are held")
+    p.add_argument("--confirm-item", dest="confirm_item", metavar="ID", help="confirm one proposal, flagged or not")
+    p.add_argument("--reject-item", dest="reject_item", metavar="ID", help="take one element back to pending (needs --reason)")
+    p.add_argument("--reason", help="with --reject-item, why")
+    p.add_argument("--verify", action="store_true", help="draw a sample of the confirmed elements to re-read against the request")
+    p.add_argument("--sample", type=int, metavar="N", help="with --verify, how many elements (default 10)")
+    p.add_argument("--verify-result", dest="verify_result", metavar="PATH", help="record the results of the open verification")
     p.add_argument("--consolidate", metavar="PATH",
-                   help="IMP-414: record the text of the elements with the decision applied, one block per element")
+                   help="record the text of the elements with the decision applied, one block per element")
     p.add_argument("--confirm-replacement", dest="confirm_replacement", metavar="ID",
-                   help="IMP-414: confirm the replacement text of one element")
+                   help="confirm the replacement text of one element")
     p.add_argument("--keep-text", dest="keep_text", metavar="ID",
-                   help="IMP-414: keep the request text of one element although a closed decision touches it (needs --gap and --reason)")
-    p.add_argument("--gap", metavar="GAP", help="IMP-414: with --keep-text, the decision that touches the element")
+                   help="keep the request text of one element although a closed decision touches it (needs --gap and --reason)")
+    p.add_argument("--gap", metavar="GAP", help="with --keep-text, the decision that touches the element")
     p.add_argument("--delegated", action="store_true",
-                   help="IMP-412: confirm on behalf of the BA; recorded apart and listed to review")
-    p.add_argument("--note", help="IMP-412: with --delegated, what the BA delegated")
+                   help="confirm on behalf of the BA; recorded apart and listed to review")
+    p.add_argument("--note", help="with --delegated, what the BA delegated")
 
 
 def _cross(p: argparse.ArgumentParser) -> None:  # IMP-404: registered cross-reads of a change request
     p.add_argument("project_id")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-404: the change whose request is cross-read; IMP-420: omit it for the project's request")
-    p.add_argument("--kind", metavar="TYPE", help="IMP-404: diseno, contradicciones or linea_de_base (with --claims or --skip)")
-    p.add_argument("--claims", metavar="PATH", help="IMP-404: record the cited cross-read in this file")
-    p.add_argument("--skip", action="store_true", help="IMP-404: waive the cross-read of --kind (needs --reason)")
-    p.add_argument("--reason", help="IMP-404: with --skip or --decline-new, why")
-    p.add_argument("--accept-new", dest="accept_new", metavar="ID", help="IMP-404: accept a new-surface candidate (needs --type and --name)")
-    p.add_argument("--type", dest="surface_type", metavar="TYPE", help="IMP-404: with --accept-new, the surface type")
-    p.add_argument("--name", help="IMP-404: with --accept-new, the surface name")
-    p.add_argument("--decline-new", dest="decline_new", metavar="ID", help="IMP-404: decline a new-surface candidate (needs --reason)")
+    p.add_argument("--change", metavar="CHG-NNN", help="the change whose request is cross-read; omit it for the project's request")
+    p.add_argument("--kind", metavar="TYPE", help="diseno, contradicciones or linea_de_base (with --claims or --skip)")
+    p.add_argument("--claims", metavar="PATH", help="record the cited cross-read in this file")
+    p.add_argument("--skip", action="store_true", help="waive the cross-read of --kind (needs --reason)")
+    p.add_argument("--reason", help="with --skip or --decline-new, why")
+    p.add_argument("--accept-new", dest="accept_new", metavar="ID", help="accept a new-surface candidate (needs --type and --name)")
+    p.add_argument("--type", dest="surface_type", metavar="TYPE", help="with --accept-new, the surface type")
+    p.add_argument("--name", help="with --accept-new, the surface name")
+    p.add_argument("--decline-new", dest="decline_new", metavar="ID", help="decline a new-surface candidate (needs --reason)")
     p.add_argument("--delta", action="store_true",
-                   help="IMP-418: with --claims, replace only the claims a new source touched and keep the rest with their questions")
+                   help="with --claims, replace only the claims a new source touched and keep the rest with their questions")
 
 
 def _brief(p: argparse.ArgumentParser) -> None:  # IMP-252: the BA confirms profile, genesis and validation direction
@@ -369,18 +370,18 @@ def _brief(p: argparse.ArgumentParser) -> None:  # IMP-252: the BA confirms prof
     p.add_argument("--genesis", help="greenfield|brownfield-integration|brownfield-extension|brownfield-replacement (comma-separated when mixed)")
     p.add_argument("--validation-direction", choices=("to-build", "built"))
     p.add_argument("--brief-version", type=int, choices=(1, 2), help="switch the project's brief compiler: 2 (the default for new projects) compiles the brief v2; 1 keeps v1")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-386: compile this change's brief instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="compile this change's brief instead of the project's")
 
 
 def _specs(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-388: build this change's spec units instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="build this change's spec units instead of the project's")
 
 
 def _validate(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--override")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-396: validate this change's artifacts instead of the project's")
+    p.add_argument("--change", metavar="CHG-NNN", help="validate this change's artifacts instead of the project's")
 
 
 def _gaps(p: argparse.ArgumentParser) -> None:  # IMP-271 / F7: BA disposition on a gap an agentic channel raised
@@ -389,11 +390,11 @@ def _gaps(p: argparse.ArgumentParser) -> None:  # IMP-271 / F7: BA disposition o
     p.add_argument("--disposition", choices=("accepted", "rejected", "irrelevant"))
     p.add_argument("--reason", default="")
     p.add_argument("--impact", choices=("construccion", "operativo"),
-                   help="IMP-406: class of a deferred question of a change (with --change, --id and --reason)")
-    p.add_argument("--change", metavar="CHG-NNN", help="IMP-382: regenerate this change's gaps instead of the project's")
+                   help="class of a deferred question of a change (with --change, --id and --reason)")
+    p.add_argument("--change", metavar="CHG-NNN", help="regenerate this change's gaps instead of the project's")
     p.add_argument("--accept-prior", action="store_true",
-                   help="IMP-410: close a pre-decided question of a change with its earlier decision (with --change and --id)")
-    p.add_argument("--top", type=int, help="IMP-257: plan the next round of at most N questions; without it /gaps regenerates gaps.md")
+                   help="close a pre-decided question of a change with its earlier decision (with --change and --id)")
+    p.add_argument("--top", type=int, help="plan the next round of at most N questions; without it /gaps regenerates gaps.md")
 
 
 def _trace(p: argparse.ArgumentParser) -> None:

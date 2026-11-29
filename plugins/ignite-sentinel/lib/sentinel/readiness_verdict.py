@@ -19,6 +19,7 @@ from typing import Any
 from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from .core.state import read_state
+from .core.text import project_language
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .drift import derived_drift_warnings
 from .source_registry import registry_warnings
@@ -516,7 +517,11 @@ def next_step(
     """The one next-step decision, derived from the verdict and the stage."""
     counts = verdict["counts"]
     stage = str(state.get("readiness_stage", "DISCOVERY_RAW"))
-    dirty = str(state.get("health", "")).upper() == "DIRTY" or _stale_story_pending(project_id)  # IMP-439 (D-06)
+    # IMP-441 (D-41): `/next` names the health step whenever `/status` says DIRTY; a node not yet indexed mid-flow is
+    # transient (the flow indexes it) and does not count by itself.
+    collected = _collect_read_only(project_id)
+    blocking_findings = _blocking_health_findings(collected)
+    dirty = str(state.get("health", "")).upper() == "DIRTY" or _stale_story_pending(project_id) or bool(blocking_findings)
     settings: dict[str, Any] | None = None
     if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
         key = "ingest"
@@ -530,10 +535,10 @@ def next_step(
         key = "fix_brief"
     elif stage in POST_BRIEF_STAGES and not has_brief:
         key = "brief_missing"  # IMP-325: a deleted brief used to be ignored past /brief
-    elif (dirty or _refresh_pending(project_id)) and (fixes := _health_fixes(project_id)):
+    elif (dirty or _refresh_pending(project_id)) and (fixes := _health_fixes(project_id, collected)):
         # IMP-369: the same classification as the DIRTY gate of /backlog, so /next names the
         # concrete command ("Run /specs, then /backlog.") instead of "fix what is unhealthy".
-        return health_fix_step(project_id, fixes)
+        return health_fix_step(project_id, fixes, collected)
     elif stage == "READY_FOR_SPECS":
         key = "specs"
     elif stage == "SPECS_BELOW_THRESHOLD":
@@ -555,6 +560,8 @@ def next_step(
     else:
         key = "brief"
     title, text, command = NEXT_STEPS[key]
+    if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
+        title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
         text += SPECS_WITH_OPEN_GAPS
     changes = [gap_id for gap_id in verdict.get("blocking_open", []) if str(gap_id).startswith("GAP-CHG-")]
@@ -606,7 +613,7 @@ CHANGE_TEXT = {
                                "si no, descartala con /cross {pid} --change {cid} --decline-new ID --reason \"…\"."),
         "coherence_view": ("Prepará la coherencia entre lentes",
                            "Los cruces de {cid} están completos. Corré /self-review {pid} --crosses --change {cid}: arma la vista por lentes del pedido "
-                           "(01_discovery/{cid}/coherence/view.md) y corre los chequeos deterministas de IMP-260."),
+                           "(01_discovery/{cid}/coherence/view.md) y corre los chequeos deterministas de coherencia."),
         "coherence": ("Revisá la coherencia entre lentes",
                       "Leé 01_discovery/{cid}/coherence/view.md y buscá, regla por regla de semantic_crosses.json, conflictos y contrapartes faltantes "
                       "entre alcance, negocio, producto, diseño y técnica (por ejemplo, una pantalla sin endpoint). Registralos con "
@@ -724,7 +731,7 @@ CHANGE_TEXT = {
                                "otherwise decline it with /cross {pid} --change {cid} --decline-new ID --reason \"…\"."),
         "coherence_view": ("Prepare the lens coherence",
                            "The cross-reads of {cid} are complete. Run /self-review {pid} --crosses --change {cid}: it builds the lens view of the request "
-                           "(01_discovery/{cid}/coherence/view.md) and runs the deterministic checks of IMP-260."),
+                           "(01_discovery/{cid}/coherence/view.md) and runs the deterministic coherence checks."),
         "coherence": ("Review the coherence between lenses",
                       "Read 01_discovery/{cid}/coherence/view.md and look, rule by rule of semantic_crosses.json, for conflicts and missing counterparts "
                       "between scope, business, product, design and technical (for example, a screen without an endpoint). Record them with "
@@ -1384,13 +1391,44 @@ def release_scoped_command(command: str) -> str:
 
 
 HEALTH_FIX_TITLES = {
-    "reindex": "Index what the last commands recorded",
-    "gaps": "Close the blocking questions",
-    "feedback": "Settle the open implementation feedback",
-    "stale": "Review the Stale stories",
-    "chain": "Regenerate what the change made stale",
-    "review": "Review the semantic change",
-    "other": "Fix what makes the project unhealthy",
+    "en": {
+        "reindex": "Index what the last commands recorded",
+        "gaps": "Close the blocking questions",
+        "feedback": "Settle the open implementation feedback",
+        "stale": "Review the Stale stories",
+        "chain": "Regenerate what the change made stale",
+        "review": "Review the semantic change",
+        "other": "Fix what makes the project unhealthy",
+    },
+    "es": {
+        "reindex": "Indexar lo que registraron los últimos comandos",
+        "gaps": "Cerrar las preguntas bloqueantes",
+        "feedback": "Resolver el feedback de implementación abierto",
+        "stale": "Revisar las historias Stale",
+        "chain": "Regenerar lo que el cambio dejó desactualizado",
+        "review": "Revisar el cambio semántico",
+        "other": "Arreglar lo que deja el proyecto con problemas",
+    },
+}
+# IMP-441 (D-25): `/backlog` runs when every finding is one it clears itself (`remediated_by_backlog`); `/quality` and
+# `/refine-backlog` always wait. Without any finding to name, health is DIRTY by another command's criteria and all refuse.
+HEALTH_TEXT = {
+    "en": {
+        "only_backlog": "Health is DIRTY, but only with what /backlog clears itself: /backlog runs now; /quality and "
+                        "/refine-backlog wait until it finishes. ",
+        "refuse": "Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. ",
+        "plain": ("Fix what makes the project unhealthy",
+                  "Health is DIRTY, so /backlog and /quality refuse. Run /health to see why, fix it with the owning "
+                  "command (never by hand), then continue."),
+    },
+    "es": {
+        "only_backlog": "La salud está DIRTY, pero sólo por lo que /backlog limpia solo: /backlog corre ahora; /quality y "
+                        "/refine-backlog esperan a que termine. ",
+        "refuse": "La salud está DIRTY, así que /backlog, /quality y /refine-backlog se niegan hasta resolverlo. ",
+        "plain": ("Arreglar lo que deja el proyecto con problemas",
+                  "La salud está DIRTY, así que /backlog y /quality se niegan. Corré /health para ver por qué, arreglalo "
+                  "con el comando dueño (nunca a mano) y seguí."),
+    },
 }
 
 
@@ -1407,22 +1445,41 @@ def _refresh_pending(project_id: str) -> bool:
     return downstream_refresh_pending(project_id)
 
 
-def _health_fixes(project_id: str) -> list[dict[str, Any]]:
+def _collect_read_only(project_id: str) -> dict[str, Any]:
+    from .health import collect_health
+
+    return collect_health(project_id, read_only=True)  # writes nothing and never opens LanceDB (`/status` stays lazy)
+
+
+def _blocking_health_findings(collected: dict[str, Any]) -> list[str]:
+    """IMP-441 (D-41): the findings that keep health DIRTY for `/next`: all but a node not yet indexed (transient)."""
+    from .health import _NOT_INDEXED_RE
+
+    return [finding for finding in collected["findings"] if not _NOT_INDEXED_RE.match(finding)]
+
+
+def _health_fixes(project_id: str, collected: dict[str, Any] | None = None) -> list[dict[str, Any]]:
     from .health import health_fixes
 
-    return health_fixes(project_id)
+    return health_fixes(project_id, collected)
 
 
-def health_fix_step(project_id: str, fixes: list[dict[str, Any]]) -> dict[str, str]:
+def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dict[str, Any] | None = None) -> dict[str, str]:
     """IMP-369: the next step while health is DIRTY: each fix in order, the first command to run."""
     first = fixes[0]
     command = first["steps"][0]
     if " " not in command:  # the regeneration chain names bare commands (/brief, /specs, /backlog)
         command = f"{command} {project_id}"
     steps = " ".join(f"{number}. {fix['label']} {fix['fix']}" for number, fix in enumerate(fixes, start=1))
-    text = ("Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done. "
-            + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}"))
-    return {"key": "health", "title": HEALTH_FIX_TITLES.get(first["kind"], HEALTH_FIX_TITLES["other"]),
+    language = project_language(project_id)
+    if collected is None:
+        collected = _collect_read_only(project_id)
+    findings = collected["findings"]
+    only_backlog = bool(findings) and all(finding in collected["remediated_by_backlog"] for finding in findings)
+    frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
+    text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
+    titles = HEALTH_FIX_TITLES[language]
+    return {"key": "health", "title": titles.get(first["kind"], titles["other"]),
             "text": text, "command": command, "skill": skill_for_command(command)}
 
 

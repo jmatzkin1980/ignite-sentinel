@@ -91,7 +91,7 @@ def health_explanation(project_id: str) -> dict | None:
     findings = list(collected["findings"])
     if findings:
         return {"verdict": verdict, "findings": findings[:5],
-                **health_fix_step(project_id, health_fixes(project_id, collected))}
+                **health_fix_step(project_id, health_fixes(project_id, collected), collected)}
     return {"verdict": verdict, "findings": [], "title": "Health was never evaluated",
             "text": f"Nothing keeps health dirty: DIRTY is the state /init leaves until /health runs. Run /health {project_id}.",
             "command": f"/health {project_id}"}
@@ -409,8 +409,10 @@ def pending_suspicious_links(project_id: str) -> dict | None:
             return None
     else:
         pending = [rel for rel in STALE_ARTIFACT_OWNERS if (workspace_path(project_id) / rel).exists()]
+    owners = {STALE_ARTIFACT_OWNERS.get(workspace_relative(project_id, str(item))) for item in payload.get("downstream_artifacts", [])}
+    regenerated = [step for step in ("/brief", "/specs", "/backlog") if step in owners]  # IMP-441 (D-37): who cleared the mark
     return {"change_id": str(payload.get("change_id") or "latest change"), "links": links, "pending": pending,
-            "legacy": not payload.get("recorded_at")}
+            "legacy": not payload.get("recorded_at"), "regenerated": regenerated}
 
 
 def _answer_applied_from(project_id: str, change_id: str) -> bool:
@@ -483,7 +485,8 @@ def suspicious_trace_link_findings(project_id: str) -> list[str]:
     if not pending["pending"] and not pending.get("legacy"):
         return [
             f"Semantic change may invalidate downstream trace links for {change_id}; BA review required before "
-            f"implementation handoff.{suffix} The documents were regenerated, but nothing of the change reached them. "
+            f"implementation handoff.{suffix} {', '.join(pending['regenerated']) or '/specs, /backlog'} regenerated the "
+            f"documents without applying the change, so the mark stays. "
             f"Apply it as an answer (### GAP-...) and regenerate, or record the review with "
             f"/trace {project_id} --reviewed {change_id}."
         ]
@@ -612,17 +615,23 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             for entry in sorted(entries.values(), key=lambda e: e["rank"])]
 
 
+THEN_JOINER = {"en": ", then ", "es": ", luego "}
+
+
 def health_blockers(project_id: str) -> list[dict[str, str]]:
     """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
 
     The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
     """
+    from .core.text import project_language
+
     collected = collect_health(project_id)
+    joiner = THEN_JOINER[project_language(project_id)]  # IMP-441 (D-45): the union speaks the workspace language
     blockers: list[dict[str, str]] = []
     for fix in health_fixes(project_id, collected):
         steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
         for finding in fix["findings"]:
-            blockers.append({"finding": finding, "next_step": ", then ".join(dict.fromkeys(steps))})
+            blockers.append({"finding": finding, "next_step": joiner.join(dict.fromkeys(steps))})
     return blockers
 
 

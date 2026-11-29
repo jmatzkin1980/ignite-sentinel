@@ -326,7 +326,22 @@ def apply_proposal(project_id: str, source: Path, change_id: str | None = None) 
     previous = read_json(series / PARTITION_FILE, None)
     frozen = previous.get("contracts_frozen") if isinstance(previous, dict) else None
     preview = validate_partition(scope.brief_text, payload, open_gaps, frozen or {})
-    out["partition_preview"] = {"valid": preview["valid"], "codes": sorted({f["code"] for f in preview["findings"]})}
+    from .release_split import partition_phrase  # IMP-441 (D-33): each finding says where and why, in the workspace language
+
+    if change_id:
+        from .changes import change_language, get_change
+
+        language = change_language(project_id, get_change(project_id, change_id))
+    else:
+        from .core.text import project_language
+
+        language = project_language(project_id)
+    out["partition_preview"] = {
+        "valid": preview["valid"],
+        "codes": sorted({f["code"] for f in preview["findings"]}),
+        "findings": [{"code": f["code"], "where": f["where"], "reason": partition_phrase(f["code"], language) or f["reason"]}
+                     for f in preview["findings"]],
+    }
     if assessment != "split":
         out["warning"] = f"the assessment says {assessment}: the BA decides whether a series is worth it"
     return out

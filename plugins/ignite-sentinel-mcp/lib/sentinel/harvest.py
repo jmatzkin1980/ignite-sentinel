@@ -172,8 +172,14 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
         from .changes import change_language, get_change
 
         es = change_language(project_id, get_change(project_id, change_id)) == "es"
-    lines = [(f"el documento {name!r} ({path}) no está en el workspace" if es
-              else f"document {name!r} ({path}) is not in the workspace") for name, path in missing]
+    lines = []
+    for name, path in missing:
+        line = f"el documento {name!r} ({path}) no está en el workspace" if es else f"document {name!r} ({path}) is not in the workspace"
+        # D-35: what the cited folder does have (it may be loaded under another name)
+        loaded = sorted(f.name for f in (base / path).parent.glob("*") if f.is_file())
+        if loaded:
+            line += (f"; cargado como {', '.join(loaded)}" if es else f"; loaded as {', '.join(loaded)}")
+        lines.append(line)
     tail = f"Cargalo con {command} y corré /harvest de nuevo." if es else f"Load it with {command} and run /harvest again."
     raise HarvestError("Harvest rejected:\n- " + "\n- ".join(lines) + "\n" + tail, next_step=command)
 

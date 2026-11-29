@@ -168,6 +168,15 @@ def install_semantic_memory(
     home = Path(home) if home is not None else sentinel_home()
     manifest = manifest if manifest is not None else load_manifest()
     model = _model(manifest)
+    if offline_from is not None:  # D-19: the folder is checked first, before the package
+        folder = Path(offline_from)
+        if not folder.is_dir():
+            raise SetupError(f"--offline-from folder not found or not a folder: {offline_from}; nothing was activated",
+                             next_step="/setup --semantic-memory --offline-from DIR")
+        absent = [entry["name"] for entry in model["files"] if not (folder / entry["name"]).is_file()]
+        if absent:
+            raise SetupError(f"{absent[0]} missing in {offline_from}; nothing was activated",
+                             next_step="/setup --semantic-memory --offline-from DIR")
     if model["embedder"] == "model2vec" and importlib.util.find_spec("model2vec") is None:
         raise SetupError(_pip_hint(root), kind="prerequisite", next_step=_pip_command(root))
 

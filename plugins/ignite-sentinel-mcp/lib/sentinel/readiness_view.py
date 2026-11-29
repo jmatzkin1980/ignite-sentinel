@@ -41,6 +41,7 @@ LABELS = {
         "workspace": "Workspace",
         "wave": "Wave {n}",
         "dor": "Definition of Ready: {missing}",
+        "items_note": "workspace + stories + waves + releases: {n} board rows",
     },
     "es": {
         "label": "Readiness de construcción",
@@ -50,6 +51,7 @@ LABELS = {
         "workspace": "Workspace",
         "wave": "Ola {n}",
         "dor": "Definition of Ready: {missing}",
+        "items_note": "workspace + historias + olas + releases: {n} filas del tablero",
     },
 }
 
@@ -317,6 +319,7 @@ def generate_readiness_view(project_id: str, open_browser: bool = False, theme: 
         "artifact": "readiness",
         "verdict": model["verdict"]["verdict"],
         "items": model["summary"]["items"],
+        "items_note": LABELS[model["language"]]["items_note"].format(n=model["summary"]["items"]),  # IMP-441 (D-37): not in the model, so the HTML golden keeps its bytes
         "requests": model["summary"]["requests"],
         "recipients": model["summary"]["recipients"],
         "cutoff": model["provenance"]["cutoff"],
