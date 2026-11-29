@@ -1121,6 +1121,13 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
             )
         )
     append_text(path, "\n".join(lines) + "\n")
+    # review I-2: an answer that arrives once the project has its first backlog is stamped; only stamped rows can replace
+    from .compilers.specs import project_backlog_exists
+
+    if project_backlog_exists(workspace_path(project_id)):
+        new_ids = [f"REQ-EARS-{start_index + offset:03d}" for offset in range(1, len(candidates) + 1)]
+        stamped = [str(item) for item in read_state(project_id, {}).get("ears_after_backlog", [])]
+        update_state(project_id, ears_after_backlog=[*stamped, *new_ids])
     return node_ids
 
 
