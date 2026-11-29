@@ -1049,13 +1049,11 @@ class TestRetireAndStale(ScenarioCase):
         self.assertEqual(self.step("health_after_draft").json["verdict"], "CLEAN")
         self.assertEqual(self.step("backlog_after_draft").code, 0)
 
-    @expected_defect("D-06")
     def test_a_stale_story_stops_the_backlog_without_a_prior_health(self) -> None:
         """27b I7: `/story-status --set Stale` then `/backlog` is refused at once, no `/health` in between."""
         self.assertEqual(self.step("backlog_after_stale").code, 4)
         self.assertIn("Stale stories", self.step("backlog_after_stale").err)
 
-    @expected_defect("D-06")
     def test_status_health_matches_the_health_command(self) -> None:
         """27a I-5: right after the story is marked Stale, `/status` says the same as `/health` (DIRTY)."""
         self.assertEqual(self.step("status_after_stale").json["health"], self.step("health_after_stale").json["verdict"])
@@ -1065,15 +1063,14 @@ class TestRetireAndStale(ScenarioCase):
         self.assertEqual(self.step("status_after_retire").json["health"], "CLEAN")  # D-02: a retired source is not asked for
 
     def test_the_pages_document_the_limits_until_the_defects_are_fixed(self) -> None:
-        """D-02 fixed (the retired synced source is not asked for again); D-06 still documented (Stale needs `/health` first)."""
+        """D-02 fixed (the retired synced source is not asked for again); D-06 fixed too (a Stale story stops `/backlog` at once; the page says so)."""
         self.assertEqual(self.step("health_after_retire").json["verdict"], "CLEAN")
         self.assertEqual(self.step("backlog_after_retire").code, 0)
         self.assertNotIn("Known limit: a source that came in with `/sync`", page_text("new_source"))
         self.assertNotIn("**Known limit.** When the retired file came in through a change record", page_text("when_wrong"))
         self.assertIn("`/health` does not ask for the index of a retired source's files", page_text("new_source"))
-        self.assertEqual(self.step("backlog_after_stale").code, 0)
-        self.assertEqual(self.step("status_after_stale").json["health"], "CLEAN")
-        self.assertIn("**Run `/health` first.** Marking a story `Stale` does not stop `/backlog` by itself.", page_text("new_source"))
+        self.assertNotIn("**Run `/health` first.**", page_text("new_source"))  # D-06 fixed: /backlog refuses at once
+        self.assertIn("Marking a story `Stale` stops `/backlog` at once", page_text("new_source"))
 
 
 if __name__ == "__main__":

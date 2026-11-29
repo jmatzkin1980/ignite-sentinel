@@ -63,6 +63,22 @@ def reconcile_change_only_health(project_id: str) -> str | None:
     return str(run_health(project_id)["verdict"])
 
 
+def current_health(project_id: str, collected: dict | None = None) -> str:
+    """IMP-439 (D-06): the verdict `/health` would give now, computed in memory (writes nothing).
+
+    `/status` and the DIRTY gate read this instead of the `health` field of state.json, which only `/health` and a few
+    commands refresh. A project that was just created (phase `initialized`) keeps the DIRTY `/init` leaves.
+    """
+    state = read_json(state_path(project_id), {})
+    if collected is None:
+        collected = collect_health(project_id)
+    if collected["findings"]:
+        return "DIRTY"
+    if state.get("phase") == "initialized" and str(state.get("health", "")).upper() == "DIRTY":
+        return "DIRTY"
+    return "CLEAN"
+
+
 def health_explanation(project_id: str) -> dict | None:
     """IMP-406: why health is not CLEAN and the command that clears it (writes nothing); None when it is CLEAN."""
     from .readiness_verdict import health_fix_step

@@ -622,10 +622,9 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
             self.assertEqual(res.code, 4)
             self.assertIn("--change", res.err)
 
-    @expected_defect("D-06")
     def test_status_next_and_health_agree_on_a_stale_story(self) -> None:
         """D-06: with a Stale story /status, /next and /health tell the same story (today /status says CLEAN)."""
-        self.assertIn("`/status` can show `CLEAN` while `/health` already says `DIRTY`", section(FIRST, S11))
+        self.assertNotIn("`/status` can show `CLEAN` while `/health` already says `DIRTY`", section(FIRST, S11))
         ok("quality", P)
         ok("story-status", P, "--story", "US-001", "--set", "Stale")
         status = ok("status", P).json  # before /health has recorded the finding

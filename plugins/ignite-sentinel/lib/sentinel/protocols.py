@@ -214,7 +214,8 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
     # own gate (blocking gaps, specs current); a change-only workspace is DIRTY at project level. The exemption is explicit: only
     # these commands, and only when invoked with `--change`; without it the project's DIRTY gate applies.
     change_gated = command in {"backlog", "quality", "refine-backlog"} and bool(change)
-    if command in {"backlog", "quality", "refine-backlog"} and not change_gated and (health == "DIRTY" or downstream_refresh_pending(project_id)):
+    if command in {"backlog", "quality", "refine-backlog"} and not change_gated and (
+            health == "DIRTY" or downstream_refresh_pending(project_id) or _health_findings_pending(project_id)):
         # IMP-369: the gate also reads the staleness markers themselves. /resolve-gaps
         # sets health on its own criteria (CLEAN once no blocking gap is open), so after
         # it recompiled the brief /backlog used to run on specs older than the brief.
@@ -238,6 +239,16 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
             "hashes": snapshot_governed_artifact_hashes(project_id),
             "kept": keep_hand_edits(project_id, command),
         }
+
+
+def _health_findings_pending(project_id: str) -> bool:
+    """IMP-439 (D-06): a Stale story stops the command before `/health` ran (same finding `/health` lists, computed now).
+
+    Only this finding: others (a node not yet indexed mid-flow) are settled by the flow itself and must not stop it.
+    """
+    from .health import backlog_lifecycle_findings
+
+    return bool(backlog_lifecycle_findings(project_id))
 
 
 def downstream_refresh_pending(project_id: str) -> bool:

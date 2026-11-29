@@ -35,12 +35,14 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     """
     if change_id:
         return change_status(project_id, change_id)
+    from .health import current_health
+
     state = read_json(state_path(project_id), {})
     verdict = build_readiness_verdict(project_id)
     summary: dict[str, object] = {
         "project_id": project_id,
         "phase": state.get("phase", "unknown"),
-        "health": state.get("health", "UNKNOWN"),
+        "health": current_health(project_id),  # IMP-439 (D-06): what /health computes now, nothing written
         "project_language": state.get("project_language", "auto"),
         "privacy_mode": state.get("privacy_mode", "local-only"),
         "readiness_stage": state.get("readiness_stage", "DISCOVERY_RAW"),
