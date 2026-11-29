@@ -55,7 +55,6 @@ class TestSeriesPreview(unittest.TestCase):
             bad = ok("split", P, "--propose", "--source", "input/series_missing_item.json").json["partition_preview"]
             self.assertEqual((bad["valid"], bad["codes"]), (False, ["coverage_missing"]))
 
-    @expected_defect("D-33")
     def test_a_failing_preview_names_each_finding_with_where_and_a_phrase(self) -> None:
         with workdir():
             self.build_bad_proposal()
@@ -73,7 +72,6 @@ class TestChangeBriefExportStatus(unittest.TestCase):
         """Control, green today: `--final` after the seal says `final`."""
         self.assertEqual(C.chain()["export_final"].json["deliverable"], "final")
 
-    @expected_defect("D-24")
     def test_a_change_brief_exported_without_final_says_draft(self) -> None:
         draft = C.chain()["export_draft"].json
         self.assertEqual(draft["deliverable"], "draft", "the exported file says Status: draft; the result says it is final")

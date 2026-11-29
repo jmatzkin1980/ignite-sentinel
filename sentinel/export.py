@@ -60,6 +60,8 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
                    project_id=project_id, change_id=change_id or "")
     if final and change_id and artifact.lower() == "brief" and fmt == "md":
         _check_final_change(project_id, change_id)  # after the marks and the pending extraction, which say their own thing
+    if change_id and artifact.lower() == "brief" and fmt == "md" and not final and verdict["deliverable"] == "final":
+        verdict = {**verdict, "deliverable": "draft"}  # IMP-441 (D-24): the file says Status: draft without --final
     result = _export(project_id, artifact, fmt, source, verdict, change_id, final)
     if final and change_id and artifact.lower() == "brief" and fmt == "md":
         _record_final_export(project_id, change_id, result["path"])
