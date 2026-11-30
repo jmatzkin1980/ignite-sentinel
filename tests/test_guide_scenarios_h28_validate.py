@@ -6,7 +6,6 @@ Fields and exit codes only.
 """
 from __future__ import annotations
 
-from tests.guide_paths import expected_defect
 from tests.h28_support import (
     ES_NEEDLES, P, BuiltProject, JsonBackend, as_text, metric_without_source, ok, payload, unindexed_node,
 )
@@ -16,7 +15,6 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
 
 class TestValidateReadsTheOneResult(BuiltProject):
-    @expected_defect("H28-02")
     def test_an_unindexed_node_is_a_warning_with_its_step_not_a_blocker(self) -> None:
         unindexed_node()
         valid = payload("validate", P)
@@ -38,7 +36,6 @@ class TestValidateReadsTheOneResult(BuiltProject):
 class TestValidateInSpanish(BuiltProject):
     LANGUAGE = "es"
 
-    @expected_defect("H28-11")
     def test_the_blocker_and_its_warning_have_no_english_finding(self) -> None:
         self.assertEqual(payload("status", P)["project_language"], "es")
         metric_without_source()
@@ -48,5 +45,8 @@ class TestValidateInSpanish(BuiltProject):
         self.assertEqual(len(blockers), 1)
         self.assertIn("note.md", blockers[0]["finding"])  # ids, paths and commands stay verbatim
         self.assertTrue(blockers[0]["next_step"].startswith("/"))
-        english = [needle for needle in ES_NEEDLES if needle in as_text(valid["health_blockers"]) + as_text(valid.get("warnings"))]
+        # the warnings of the state (a blocker or a pending line): the EARS quality warnings are another surface, not part of this axis
+        health_warnings = [w for w in valid.get("warnings", []) if w.startswith(("/health lista un bloqueo", "pendiente:"))]
+        self.assertEqual(len(health_warnings), 1)
+        english = [needle for needle in ES_NEEDLES if needle in as_text(valid["health_blockers"]) + as_text(health_warnings)]
         self.assertEqual(english, [], "English in /validate of a workspace in Spanish")

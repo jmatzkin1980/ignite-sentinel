@@ -85,7 +85,6 @@ class TestStaleCacheFromAnOlderRelease(BuiltProject):
         self.assertEqual((got["status"], got["health"], got["validate"]), ("DIRTY", "DIRTY", True))
         self.assertEqual(got["next"], got["step"])
 
-    @expected_defect("H28-04")
     def test_stale_cache_dirty_without_a_finding_every_screen_says_clean(self) -> None:
         update_state(P, health="DIRTY")
         got = self.screens()

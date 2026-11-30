@@ -215,8 +215,8 @@ def next_key(*argv: str) -> str:
 
 
 def step_key(status: dict) -> str:
-    """The key of the next step `/status` names; a text (not a dict) means the step is the health fix of a DIRTY result: key `health`."""
-    step = status["next_step"]
+    """The key of the next step `/status` names (`next_action` is the dict; `next_step` is only its text)."""
+    step = status.get("next_action") or status["next_step"]
     return step["key"] if isinstance(step, dict) else "health"
 
 

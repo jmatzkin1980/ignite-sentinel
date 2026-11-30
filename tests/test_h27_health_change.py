@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
 from test_backlog_hooks import EARS, RAW  # noqa: E402
 
-from sentinel.health import collect_health, health_explanation, reconcile_change_only_health  # noqa: E402
+from sentinel.health import collect_health, reconcile_change_only_health  # noqa: E402
 from sentinel.workspace import read_state, update_state  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -47,22 +47,23 @@ class ChangeHealth(SnapshotWorkspaceCase):
         self.assertNotIn("health_detail", status)
 
     def test_status_explains_a_finding(self):
-        update_state(PID, health="DIRTY")
+        """IMP-448: a blocker of the change workspace is explained with the command that clears it (computed, not read from the cache)."""
         real = collect_health(PID)
-        fake = {**real, "findings": ["CHG-001 is not indexed in memory."]}
-        with patch("sentinel.health.collect_health", return_value=fake):
-            detail = health_explanation(PID)
-        self.assertEqual(detail["command"], f"/reindex {PID}")
-        self.assertIn("Run /reindex", detail["text"])
-        self.assertEqual(detail["title"], "Index what the last commands recorded")
+        fake = {**real, "findings": ["Open implementation feedback blocks DoD for US-001."]}
+        with patch("sentinel.workspace_state.collect_health", return_value=fake):
+            status = status_change()
+        detail = status["health_detail"]
+        self.assertEqual((status["health"], detail["verdict"]), ("DIRTY", "DIRTY"))
+        self.assertEqual(detail["command"], f"/implementation-feedback {PID} --source FILE")
+        self.assertEqual(detail["title"], "Settle the open implementation feedback")
+        self.assertEqual(detail["findings"], ["Open implementation feedback blocks DoD for US-001."])
 
-    def test_status_explains_the_initial_state(self):
+    def test_a_cache_nobody_backs_is_not_a_dirty_change(self):
+        """IMP-448 (H28-06): a stored DIRTY with no finding behind it is CLEAN and has no detail (no 'never evaluated')."""
         update_state(PID, health="DIRTY")
         status = status_change()
-        self.assertEqual(status["health"], "DIRTY")
-        detail = status["health_detail"]
-        self.assertEqual(detail["command"], f"/health {PID}")
-        self.assertIn("/init", detail["text"])
+        self.assertEqual(status["health"], "CLEAN")
+        self.assertNotIn("health_detail", status)
 
     def test_recompute_turns_dirty_into_a_verdict(self):
         update_state(PID, health="DIRTY")

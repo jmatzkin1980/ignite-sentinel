@@ -65,6 +65,6 @@ INC9C_LEDGER = {
     "D-46": "fixed", "D-47": "fixed",
     # IMP-448 (0.47.0, H28 axis 1): the disagreements of the single health result, `open` until the task that fixes one says `fixed`
     # (docs/evolution/h28-axis1-ledger.md). Task 12 closes the ledger: none stays `open`.
-    "H28-01": "open", "H28-02": "open", "H28-03": "fixed", "H28-04": "open", "H28-05": "open", "H28-06": "open",
-    "H28-07": "fixed", "H28-08": "open", "H28-09": "open", "H28-10": "fixed", "H28-11": "open", "H28-12": "open",
+    "H28-01": "open", "H28-02": "fixed", "H28-03": "fixed", "H28-04": "open", "H28-05": "open", "H28-06": "fixed",
+    "H28-07": "fixed", "H28-08": "fixed", "H28-09": "fixed", "H28-10": "fixed", "H28-11": "open", "H28-12": "open",
 }
