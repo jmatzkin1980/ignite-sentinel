@@ -11,7 +11,6 @@ import re
 import unittest
 
 from sentinel.health_catalog import BY_CODE, CATALOG, classify
-from tests.guide_paths import expected_defect
 
 SAMPLES = {  # code -> (kind, a real line of that code)
     "story_no_parent_trace": ("finding", "US-001 has no parent trace."),
@@ -91,13 +90,11 @@ class TestSamplesAreReal(unittest.TestCase):
 
 
 class TestRenderLine(unittest.TestCase):
-    @expected_defect("H28-11")
     def test_english_is_the_canonical_line_byte_for_byte(self) -> None:
         for code, (_, line) in SAMPLES.items():
             with self.subTest(code=code):
                 self.assertEqual(render_line(code, line, "en"), line)
 
-    @expected_defect("H28-11")
     def test_spanish_has_no_english_phrase_and_keeps_every_id_path_and_command(self) -> None:
         for code, (_, line) in SAMPLES.items():
             with self.subTest(code=code):
@@ -108,7 +105,6 @@ class TestRenderLine(unittest.TestCase):
                 if code not in SPANISH_ALREADY:
                     self.assertNotEqual(text, line, "no template: the line comes out in English")
 
-    @expected_defect("H28-11")
     def test_the_patterns_of_the_table_name_the_data_their_template_needs(self) -> None:
         """The templates fill in the named groups of the pattern (Task 2 adds them): a line with data needs at least one."""
         for code, (_, line) in SAMPLES.items():
