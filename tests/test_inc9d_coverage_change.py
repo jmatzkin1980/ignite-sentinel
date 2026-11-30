@@ -127,6 +127,36 @@ class _ChangeMore(_ChangeCoverage):
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
 
+    prose = "Purchasing will define how the incomplete registrations are handled after the next workshop."
+
+    def test_an_answer_with_no_row_at_all_opens_the_question_and_supersedes_nothing(self) -> None:
+        with workdir():
+            cid = self.start()
+            res = self.answer(cid, self.prose)
+            self.assertEqual(res["superseded_rows"], [], "zero rows is also less than was decided: it must ask")
+            self.assertEqual(len(res["coverage_questions"]), 1)
+            self.assertEqual(self.superseded_ids(cid), [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+
+    def test_with_no_row_a_supersedes_every_old_row_and_b_keeps_them(self) -> None:
+        with workdir():
+            cid = self.start()
+            self.answer(cid, self.prose)
+            self.answer_question(cid, "A")
+            self.assertEqual(self.superseded_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+            self.assertEqual(self.active_ids(cid), [])
+            self.answer_question_again(cid, "B")
+            self.assertEqual(self.superseded_ids(cid), [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+
+    def test_with_no_row_an_input_that_declares_removed_applies_without_asking(self) -> None:
+        with workdir():
+            cid = self.start()
+            res = self.reply(cid, self.prose, delta="REMOVED")
+            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
+
     def test_next_of_the_change_names_the_question_and_it_does_not_block(self) -> None:
         with workdir():
             cid = self.start()

@@ -242,7 +242,7 @@ Group = tuple[str, str, list[Statement]]  # (key `_row_gap` returns, Source cell
 
 def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], language: str = "es",
                       record_id: str | None = None, lenses: dict[str, str] | None = None,
-                      ask: bool = False) -> dict[str, list[str]]:
+                      ask: bool = False, retire: frozenset[str] = frozenset()) -> dict[str, list[str]]:
     """Reconcile the REQ-EARS rows of each group (a gap, or an extracted element) of a change.
 
     A row whose (key, statement) is still produced keeps its id and takes the declared Delta, Afecta and
@@ -251,7 +251,8 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
 
     IMP-441 (D-47): with `ask`, a group that produces FEWER statements than its key has rows (and none declares `REMOVED`)
     supersedes nothing: the rows it leaves out stay active and a `GAP-COV-*` question (replace or complement) is opened.
-    Only the re-answer of a gap sets `ask` (`reconcile_change_ears`).
+    Only the re-answer of a gap sets `ask` (`reconcile_change_ears`). A group with NO statement covers less than anything: it asks
+    too, unless its key is in `retire` (the input explicitly declares it `REMOVED`).
     """
     from .coverage_question import hold_for_key, open_change_question, refresh_pending, release_moot
 
@@ -272,7 +273,7 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
             produced.setdefault(_cell(entry[0]), entry)
         held: set[str] = set()
         ask_now = False
-        if ask and produced:
+        if ask and (produced or key_id not in retire):
             held = hold_for_key(project_id, change_id, key_id)
             # what the new answer is compared with: the rows of the latest answer, not the ones a question holds in force
             current = [c for c in (_padded(_row_cells(line)) for line in active if _row_gap(line) == key_id) if c[0] not in held]
@@ -397,6 +398,7 @@ def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], r
     border = get_change(project_id, change_id).get("border", []) or []
     groups: list[Group] = []
     lenses: dict[str, str] = {}
+    retire: set[str] = set()
     for gap in closed:
         if gap["id"] == "GAP-SCOPE":
             continue
@@ -405,6 +407,8 @@ def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], r
         delta = parse_delta(str(responses.get(gap["id"], {}).get("delta", "")))
         if statements and not delta:
             continue
+        if not statements and delta == "REMOVED":
+            retire.add(gap["id"])  # IMP-441: explicit input, it applies without asking
         affects = _affects_cell(
             (parse_affects(str(responses.get(gap["id"], {}).get("affects", ""))) or []) if delta in _AFFECTING_DELTAS else []
         )
@@ -414,7 +418,7 @@ def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], r
             [(statement, pattern, str(delta), affects, surfaces) for statement, pattern in statements],
         ))
         lenses[gap["id"]] = gap.get("lens", "product")
-    return _reconcile_groups(project_id, change_id, groups, language, record_id, lenses, ask)
+    return _reconcile_groups(project_id, change_id, groups, language, record_id, lenses, ask, frozenset(retire))
 
 
 def reconcile_extraction_ears(project_id: str, change_id: str, element_id: str, statements: list[dict], cite: str,

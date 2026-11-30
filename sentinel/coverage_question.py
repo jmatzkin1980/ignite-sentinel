@@ -85,7 +85,18 @@ def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[
     left_out = "; ".join(_cite(o) for o in uncovered) or ("ninguna" if language == "es" else "none")
     kept = ", ".join(o["id"] for o in uncovered) or ("ninguna" if language == "es" else "none")
     shown = ", ".join(covered) or ("ninguna" if language == "es" else "none")
-    if language == "es":
+    if not new:
+        if language == "es":
+            description = (f"{key} se respondió de nuevo sin ninguna regla EARS y la respuesta anterior tenía {len(old)} ({old_ids}). "
+                           f"No cubre: {left_out}. Mientras no respondas, nada de lo anterior se marca reemplazado.")
+            question = (f"¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza: todas las reglas anteriores ({old_ids}) "
+                        "se marcan reemplazadas; (B) complementa: las reglas anteriores siguen vigentes.")
+        else:
+            description = (f"{key} was answered again with no EARS rule at all and the earlier answer had {len(old)} ({old_ids}). "
+                           f"It does not cover: {left_out}. Until you answer, nothing earlier is marked replaced.")
+            question = (f"Does the new answer replace or complement the earlier one? Options: (A) it replaces: every earlier rule ({old_ids}) "
+                        "is marked replaced; (B) it complements: the earlier rules stay in force.")
+    elif language == "es":
         description = (f"{key} se respondió de nuevo con {len(new)} regla(s) ({new_ids}) y la respuesta anterior tenía {len(old)} ({old_ids}). "
                        f"La nueva repite o ajusta: {shown}. No cubre: {left_out}. Mientras no respondas, nada de lo anterior se marca reemplazado.")
         question = (f"¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre ({shown}) y lo que no cubre "
@@ -111,6 +122,8 @@ def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
     """The entry after answer `A` (replace what the new one covers) or `B` (complement, replace nothing)."""
     option = option.strip().upper()
     if option == "A":
+        if not entry["new"]:  # the new answer has no rule at all: replacing means retiring every old one
+            return {**entry, "status": "closed", "option": "A", "replaces": {o["id"]: "" for o in entry["old"]}, "kept": []}
         replaces, uncovered = match_by_text(entry["old"], entry["new"])
         return {**entry, "status": "closed", "option": "A", "replaces": replaces, "kept": [o["id"] for o in uncovered]}
     if option == "B":
