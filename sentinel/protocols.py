@@ -161,23 +161,6 @@ def settle_after_failure(command: str, project_id: str | None) -> None:
     update_state(project_id, artifact_hashes=settle_governed_hashes(project_id, command))
 
 
-def reconcile_health(project_id: str) -> None:
-    """IMP-332: a command may not clear a /health DIRTY verdict whose cause remains.
-
-    Commands set `health` on their own criteria. When one leaves it CLEAN while
-    the last /health report was DIRTY, recompute /health from the current
-    findings; its verdict wins.
-    """
-    state = read_json(state_path(project_id), {})
-    if str(state.get("health", "")).upper() != "CLEAN":
-        return
-    report = read_json(workspace_path(project_id) / "06_traceability" / "health_report.json", {})
-    if not isinstance(report, dict) or report.get("verdict") != "DIRTY":
-        return
-    from .health import run_health
-
-    run_health(project_id)
-
 # IMP-244: every command is read-only, mutating or exempt with its reason, exactly once.
 # IMP-303: the sets come from the single command registry (sentinel/commands.py).
 from .commands import MUTATING_COMMANDS, PROTOCOL_EXEMPT_COMMANDS, READ_ONLY_COMMANDS  # noqa: E402
@@ -199,7 +182,6 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
 
     # IMP-331: a missing or broken state.json stops every project command before it writes.
     state = load_durable_state(project_id, require=True) or {}
-    health = str(state.get("health", "UNKNOWN")).upper()
     phase = str(state.get("phase", "unknown"))
 
     if command in {"specs", "backlog", "validate", "quality"} and not change:
@@ -214,12 +196,14 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
     # own gate (blocking gaps, specs current); a change-only workspace is DIRTY at project level. The exemption is explicit: only
     # these commands, and only when invoked with `--change`; without it the project's DIRTY gate applies.
     change_gated = command in {"backlog", "quality", "refine-backlog"} and bool(change)
-    if command in {"backlog", "quality", "refine-backlog"} and not change_gated and (
-            health == "DIRTY" or downstream_refresh_pending(project_id) or _health_findings_pending(project_id)):
-        # IMP-369: the gate also reads the staleness markers themselves. /resolve-gaps
-        # sets health on its own criteria (CLEAN once no blocking gap is open), so after
-        # it recompiled the brief /backlog used to run on specs older than the brief.
-        refuse_dirty_health(command, project_id)
+    if command in {"backlog", "quality", "refine-backlog"} and not change_gated:
+        # IMP-448 (H28-01/04): the gate reads the workspace state computed now (blockers live), never the stored `health`
+        # of state.json (a cache). A transient line (a node not yet indexed) is not a blocker and never stops the command.
+        from .workspace_state import workspace_state
+
+        ws = workspace_state(project_id)
+        if ws.blockers or ws.refresh_pending:
+            refuse_dirty_health(command, ws)
 
     if command in {"backlog", "backlog-status", "quality", "refine-backlog", "implementation-feedback", "story-status"}:
         from .backlog.hooks import assert_backlog_privacy_clean
@@ -241,16 +225,6 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
         }
 
 
-def _health_findings_pending(project_id: str) -> bool:
-    """IMP-439 (D-06): a Stale story stops the command before `/health` ran (same finding `/health` lists, computed now).
-
-    Only this finding: others (a node not yet indexed mid-flow) are settled by the flow itself and must not stop it.
-    """
-    from .health import backlog_lifecycle_findings
-
-    return bool(backlog_lifecycle_findings(project_id))
-
-
 def downstream_refresh_pending(project_id: str) -> bool:
     """IMP-369: a knowledge change or a semantic-change review still waits for regeneration."""
     from .health import pending_stale_artifacts, pending_suspicious_links
@@ -258,50 +232,41 @@ def downstream_refresh_pending(project_id: str) -> bool:
     return bool(pending_stale_artifacts(project_id)) or pending_suspicious_links(project_id) is not None
 
 
-def refuse_dirty_health(command: str, project_id: str) -> None:
-    """IMP-360: the DIRTY gate of /backlog, /quality and /refine-backlog.
+def refuse_dirty_health(command: str, ws: Any) -> None:
+    """IMP-360/IMP-448: the DIRTY gate of /backlog, /quality and /refine-backlog, over the live workspace state `ws`.
 
-    The findings come from /health (computed, not written). /backlog may run
-    when every finding is one it clears itself (the knowledge change left only
-    the backlog artifacts stale); otherwise each command is refused with what to
-    do next. /quality and /refine-backlog consume the backlog, so they wait.
+    /backlog may run when every blocker is one it clears itself (the knowledge change left only the backlog artifacts
+    stale); otherwise each command is refused with what to do next, every fix in the order to do them (the
+    classification /next uses), ending with the command that was refused. /quality and /refine-backlog consume the
+    backlog, so they wait. The text speaks the workspace language.
     """
-    from .health import collect_health, health_fixes
+    from .health_text import GATE_TEXT
 
-    collected = collect_health(project_id)
-    findings = collected["findings"]
-    prefix = f"Cannot run /{command} while project health is DIRTY"
-    if not findings:
-        # DIRTY was set by another command's own criteria; /health recomputes it.
-        raise GateRefusal(
-            f"{prefix}. Run /health to recompute project health, then run /{command} again.",
-            "Run /health.",
-        )
-    others = [finding for finding in findings if finding not in collected["remediated_by_backlog"]]
-    if command == "backlog" and not others:
+    text = GATE_TEXT[ws.language]
+    prefix = text["head"].format(command=command)
+    if command == "backlog" and ws.only_backlog:
         return
-    # IMP-369: every finding with its fix, in the order to do them (the same
-    # classification /next uses), ending with the command that was refused.
-    fixes = health_fixes(project_id, collected)
+    fixes = list(ws.fixes)
     steps = list(dict.fromkeys(step for fix in fixes for step in fix["steps"]))
-    if command == "backlog" and "/specs" not in steps and not (workspace_path(project_id) / "03_specs" / "specs.md").exists():
+    if command == "backlog" and "/specs" not in steps and not (workspace_path(ws.project_id) / "03_specs" / "specs.md").exists():
         steps.append("/specs")  # IMP-435 (A-13.3): /backlog waits for specs that do not exist yet
     if command == "backlog" and "/backlog" not in steps:
         steps.append("/backlog")
     if command != "backlog":
         steps.append(f"/{command}")
-    chain = ", then ".join(steps)
+    run = text["run"].format(chain=text["then"].join(steps))
+    if not fixes:  # a blocker no fix classified: /health names it
+        raise GateRefusal(text["recompute"].format(head=prefix, command=command), text["run"].format(chain="/health"))
     if len(fixes) == 1 and fixes[0].get("pending") is not None and not fixes[0].get("review"):
         # Only the knowledge change keeps health DIRTY: the IMP-360 wording.
-        raise GateRefusal(f"{prefix}: {fixes[0]['label'][0].lower()}{fixes[0]['label'][1:-1]}. Run {chain}.",
-                          f"Run {chain}.")
+        raise GateRefusal(f"{prefix}: {fixes[0]['label'][0].lower()}{fixes[0]['label'][1:-1]}. {run}", run)
     if len(fixes) == 1:
-        tail = "" if command == "backlog" and fixes[0].get("pending") is not None else f" Then run /{command} again."
-        raise GateRefusal(f"{prefix}: {fixes[0]['label']} {fixes[0]['fix']}{tail}", f"Run {chain}.")
+        tail = "" if command == "backlog" and fixes[0].get("pending") is not None else text["then_again"].format(command=command)
+        raise GateRefusal(f"{prefix}: {fixes[0]['label']} {fixes[0]['fix']}{tail}", run)
     lines = [f"{number}. {fix['label']} {fix['fix']}" for number, fix in enumerate(fixes, start=1)]
     if command != "backlog" or fixes[-1].get("pending") is None:
-        lines.append(f"{len(fixes) + 1}. Run /{command} again.")
-    raise GateRefusal(f"{prefix}. Do these in order:\n" + "\n".join(lines), f"Run {chain}.")
+        lines.append(f"{len(fixes) + 1}. " + text["again"].format(command=command))
+    raise GateRefusal(text["in_order"].format(head=prefix) + "\n".join(lines), run)
 
 
 def postflight_command(command: str, project_id: str | None, result: Any) -> None:
@@ -347,15 +312,11 @@ def postflight_command(command: str, project_id: str | None, result: Any) -> Non
         # artifacts. IMP-332: refresh the checksum of the artifacts it wrote only,
         # so /health keeps flagging a hand edit the command did not touch.
         update_state(project_id, artifact_hashes=settle_governed_hashes(project_id, command))
-        # IMP-332: health follows the current findings, not the last writer.
-        reconcile_health(project_id)
-        # IMP-406: a workspace that only holds changes never reaches a project command that recomputes it.
-        from .changes import is_change_only
+        # IMP-448: the cache of `state["health"]` is written once, from the workspace state computed now (it replaces the
+        # per-command criteria and the IMP-332/406 reconcilers). Read-only commands never write it.
+        from .workspace_state import workspace_state, write_health_cache
 
-        if is_change_only(project_id):
-            from .health import reconcile_change_only_health
-
-            reconcile_change_only_health(project_id)
+        write_health_cache(project_id, workspace_state(project_id))
 
     state = read_json(state_path(project_id), {})
     entry = {

@@ -36,7 +36,7 @@ def next_step_line(err: str) -> str:
 
 def commands_in(step: str) -> list[str]:
     """The commands a next step names ("Run /a X, then /b Y."), each of which must parse with the real parser."""
-    pieces = [piece.strip() for piece in re.split(r",? then |,? y después |; ", step.strip())]
+    pieces = [piece.strip() for piece in re.split(r",? then |,? luego |,? y después |; ", step.strip())]
     found = []
     for piece in pieces:
         piece = re.sub(r"^(?:Run|Corré) ", "", piece).rstrip(".")
@@ -140,7 +140,7 @@ class Answered(SnapshotWorkspaceCase):
         self.assertNotIn("resolve-gaps", err)
         self.assertIn("/brief ALTA --profile", err)
         step = next_step_line(err)
-        self.assertIn("then /specs, then /backlog", step)
+        self.assertIn("luego /specs, luego /backlog", step)  # IMP-448: the refusal speaks the workspace language (es)
         assert_runnable(self, step)
 
     def test_brief_incomplete_settings_warn(self):
