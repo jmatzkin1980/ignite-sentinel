@@ -49,6 +49,10 @@ Use this skill when the backlog already exists and an agent has a proposed impro
 }
 ```
 
+## Ids in the result
+
+In a project, `refinement_id` and `last_change_id` are `EVT-nnn` (since 0.44.0, breaking for JSON readers); with `--change` they stay `CHG-nnn`.
+
 ## Change (`--change CHG-NNN`)
 
 When the BA is working on one change (a request that modifies a system that already exists), refine the stories of that change instead of the project's. In chat: "refine this change's stories" or "this story of CHG-001 is too big". Behind it, run `python -m sentinel /refine-backlog PROJECT_ID --source PATH --change CHG-NNN`, after `/backlog --change` and `/quality --change` have run.

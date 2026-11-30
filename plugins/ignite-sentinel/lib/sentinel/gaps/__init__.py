@@ -42,6 +42,7 @@ from .stage import (
     POST_BRIEF_STAGES,
     next_readiness_stage,
     readiness_stage_after_gap_change,
+    open_project_gap,
 )
 from .text import (
     lens_text,

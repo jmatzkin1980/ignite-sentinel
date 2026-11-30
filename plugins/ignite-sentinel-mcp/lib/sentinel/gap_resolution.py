@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from .change_requirements import RETIRED_EARS, next_ears_index
+from .coverage_question import PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, opened_since, recount, screen_rows, snapshot
 from .ears import classify_ears
 from .gaps import ASSUMED_CLOSURE, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
 from .knowledge.metabolism import metabolize_knowledge
@@ -214,7 +215,13 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
 
     # IMP-026: confirmed answers already written in EARS syntax are normalized
     # into requirements.md as testable statements. Prose answers stay as prose.
+    # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
+    coverage_choices = apply_answers(project_id, resolution_results["closed"])
+    coverage_before = snapshot(project_id)
     ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id)
+    coverage_opened = opened_since(project_id, coverage_before)
+    if coverage_opened:
+        recount(project_id, resolution_results)
     for node_id in ears_ids:
         add_edge(project_id, record_id, node_id, "normalizes")
 
@@ -286,6 +293,10 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     }
     if brief_v2:
         result["brief_v2"] = brief_v2
+    if coverage_opened:
+        result["coverage_questions"] = coverage_opened
+    if coverage_choices:
+        result["coverage"] = coverage_choices
     return result
 
 
@@ -853,9 +864,11 @@ def apply_gap_responses(
                 continue
             if option_note:
                 findings.append(f"{gap['id']}: {option_note}")
-            if gap["id"].startswith("GAP-CHQ-") and choice not in ("A", "B"):
+            if gap["id"].startswith(("GAP-CHQ-", COVERAGE_PREFIX)) and choice not in ("A", "B"):
                 # IMP-412: which decision governs is the whole answer; without a valid option the clash stays open
-                note = ("elegí cuál rige con «Opción: A» u «Opción: B»" if language == "es"
+                # IMP-441: the same for a coverage question (does the new answer replace or complement)
+                note = (coverage_note(language) if gap["id"].startswith(COVERAGE_PREFIX) else
+                        "elegí cuál rige con «Opción: A» u «Opción: B»" if language == "es"
                         else "say which one governs with \"Option: A\" or \"Option: B\"")
                 findings.append(f"{gap['id']}: {note}")
                 gap["status"] = "ANSWERED"
@@ -1148,8 +1161,17 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
 
     if project_backlog_exists(workspace_path(project_id)):
         new_ids = [f"REQ-EARS-{start_index + offset:03d}" for offset in range(1, len(candidates) + 1)]
+        # IMP-441 (D-43): an answer with FEWER rules than the previous one for the same question is asked, not paired:
+        # its rows are not stamped, so they replace nothing until `/resolve-gaps` carries the answer (A or B)
+        per_gap: dict[str, dict[str, object]] = {}
+        for index, (gap, statement, _pattern) in enumerate(candidates):
+            info = per_gap.setdefault(str(gap["id"]), {"lens": gap.get("lens", ""), "new": []})
+            info["new"].append({"id": new_ids[index], "statement": statement})  # type: ignore[union-attr]
+        from .generation import parse_ears_requirements
+
+        held = screen_rows(project_id, parse_ears_requirements(text), per_gap, change_id, project_language(project_id))
         stamped = [str(item) for item in read_state(project_id, {}).get("ears_after_backlog", [])]
-        update_state(project_id, ears_after_backlog=[*stamped, *new_ids])
+        update_state(project_id, ears_after_backlog=[*stamped, *[i for i in new_ids if i not in held]])
     return node_ids
 
 
