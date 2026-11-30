@@ -75,7 +75,7 @@ sentinel error: No se puede generar specs mientras la madurez de los requisitos 
 next step: Corré /brief ALTA_PROV --profile UI --genesis greenfield, y después /resolve-gaps ALTA_PROV --source ANSWERS, y después /specs ALTA_PROV. (skill: sentinel-project-brief)
 ```
 
-Known limit: the finding lines that `/health` prints (`Blocking gaps remain open ...`, `Knowledge changed after ...`) are still English inside a Spanish screen; the fix sentences, the steps and the `/next` text are in the workspace language. The same goes for the header of a refusal that lists several findings: `Cannot run /backlog while project health is DIRTY. Do these in order:` is English, with the steps below it in Spanish. The meaning is not lost (each step is a command), and the findings are not translated one by one. Command names and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English. Known limit: this includes an invalid project id (`invalid PROJECT_ID 'alta prov': use 1-64 letters, digits, '_' or '-', starting with a letter or digit (for example ALTA_PROV)`) and every `/setup` message: there is no workspace yet, so no language to follow. The next step or the example in the message is the fix.
+The finding lines that `/health`, `/status`, `/next` and `/validate` print follow the same language, and so does the header of a refusal that lists several findings (`No se puede correr /backlog mientras la salud del proyecto está DIRTY. Hacé esto en orden:`). In a Spanish workspace the `findings`, `warnings` and `health_blockers[].finding` of the JSON hold Spanish text too (the keys stay the same, and there is no English copy next to them). Command names, ids and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English. Known limit: this includes an invalid project id (`invalid PROJECT_ID 'alta prov': use 1-64 letters, digits, '_' or '-', starting with a letter or digit (for example ALTA_PROV)`) and every `/setup` message: there is no workspace yet, so no language to follow. The next step or the example in the message is the fix.
 
 ### Nothing is there yet (exit 4)
 
@@ -142,16 +142,17 @@ next step: Run /brief ALTA_PROV --profile UI --genesis greenfield, then /resolve
 
 **Tell the assistant:** "Update the backlog."
 
-**You'll see:** A refusal that says why and what to do, with the first step to run. The reasons that keep health `DIRTY` are in this table; `/health` lists them, and the refusal says which fix goes with each.
+**You'll see:** A refusal that says why and what to do, with the first step to run. The guard does not trust a stored value: at that moment it computes the state of the workspace and refuses if any finding that blocks is there right now (exit 4, with the next step). The 17 findings that block are in the tables below and in the next section; `/health` lists them, and the refusal says which fix goes with each. A node that is only waiting to be indexed never stops these commands.
 
 | Finding | Fix |
 |---|---|
 | `Blocking gaps remain open.` | Answer them (`/resolve-gaps`), or decide a late change (`/gaps --id GAP-CHG-... --disposition accepted` or `rejected`). |
 | `knowledge changed after ... were generated` | Regenerate what it names, in the order it gives: for example `/specs`, then `/backlog`. |
 | `Semantic change CHG-nnn may invalidate downstream trace links` | Rebuild the documents, or record your review (below). |
-| `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. The refusal appears once `/health` has recorded the finding: after a story turns `Stale`, run `/health` before `/backlog`, because `/backlog` alone runs and rebuilds the backlog first. |
+| `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. The refusal appears at once, without running `/health` first. |
 | `Open implementation feedback blocks DoD for US-001 (1).` | Record the decision on each finding with a new `/implementation-feedback` file (same id, status resolved); in a release, `/implementation-feedback ALTA_PROV --release rN --source FILE`. This blocks the backlog, the quality check and the refinement on purpose. Feedback recorded in a release blocks that release, not the project. |
-| `CHG-nnn is not indexed in memory.` | `/reindex ALTA_PROV`. Usually the local memory was lost (a moved or cloned workspace). One case `/reindex` does not clear: see [A wrong file was ingested](#a-wrong-file-was-ingested). |
+
+`CHG-nnn is not indexed in memory.` is not in this table on purpose: it does not block. It is a `pending` line (see [What a health line means](#what-a-health-line-means-blocks-warns-or-is-pending)): `/reindex ALTA_PROV` clears it, usually because the local memory was lost (a moved or cloned workspace). One case `/reindex` does not clear: see [A wrong file was ingested](#a-wrong-file-was-ingested).
 
 Never edit a file to silence a finding.
 
@@ -190,7 +191,7 @@ When `/specs` has run and only the backlog is left to regenerate, `/backlog` is 
 }
 ```
 
-`/next` names the health step whenever `/status` says `DIRTY`, whatever the finding (a node that is only waiting to be indexed, in the middle of a command, is the one exception).
+`/next` names the health step whenever `/status` says `DIRTY`, whatever the blocking finding. When nothing blocks, `/next` names the real next step of the flow and adds the key `pending` if something waits (below).
 
 **Several findings at once.** The refusal numbers each finding with its fix, in the order to do them (an open blocking gap first, stale stories before the regeneration). Real case: an open finding from the delivery team and a new round of answers:
 
@@ -201,7 +202,7 @@ sentinel error: Cannot run /backlog while project health is DIRTY. Do these in o
 next step: Run /implementation-feedback ALTA_PROV --source FILE, then /specs, then /backlog. (skill: sentinel-implementation-feedback)
 ```
 
-For `/quality` the list ends with a last item, `3. Run /quality again.` After the feedback was resolved with a new file, `/specs` and `/backlog` ran and `/health` was `CLEAN` again. With one finding, the refusal is a single line, for example: *Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-... --disposition accepted|rejected. Then run /backlog again.* When nothing explains the state any more, the refusal says: *Run /health to recompute project health, then run /backlog again.*
+For `/quality` the list ends with a last item, `3. Run /quality again.` After the feedback was resolved with a new file, `/specs` and `/backlog` ran and `/health` was `CLEAN` again. With one finding, the refusal is a single line, for example: *Blocking gaps remain open. Decide the late change: run /gaps ALTA_PROV --id GAP-CHG-... --disposition accepted|rejected. Then run /backlog again.* Right after a command that wrote, `state.json` holds the computed health as a cache; the guards never read it, so a stale `DIRTY` with no finding behind it does not stop anything.
 
 **The note changed the meaning of something.** A note loaded with `/sync` used words that signal a change of meaning ("now", "instead", "out of scope"). `/health`, `/next` and `/backlog` name the change and the two ways out:
 
@@ -241,6 +242,44 @@ next step: Run /brief, then /specs, then /backlog. (skill: sentinel-project-brie
 Use the id that `/health` names (`EVT-nnn` for a note loaded with `/sync`). Any other id is refused (exit 3): `sentinel error: CHG-001 is not the change waiting for review; /health names EVT-006.`, with the next step `Run /trace ALTA_PROV --reviewed EVT-006.`
 
 **How you know it worked.** `/health ALTA_PROV` no longer reports the knowledge change, and `/backlog` and `/quality` run.
+
+### What a health line means: blocks, warns or is pending
+
+Every line that `/health` can print has a class, and the five screens (`/status`, `/next`, `/validate`, `/health` and the guard of `/backlog`, `/quality` and `/refine-backlog`) read the same result, so they agree on it:
+
+| Class | What it does | Examples |
+|---|---|---|
+| **Blocks** | `health` is `DIRTY`; `/backlog`, `/quality` and `/refine-backlog` refuse (exit 4); the `/status` verdict lists it as a blocker; `/next` names its step. | `Blocking gaps remain open.`, `Knowledge changed after ...`, `Open implementation feedback blocks DoD ...`, `US-001 has no parent trace.`, `Metric without explicit source detected in note.md.`, `Backlog contains Stale stories ...` |
+| **Warns** | Listed in `warnings`; nothing refuses. | A hand edit of a generated file, a derived file that may have drifted, a story replaced while in progress, a Stale story of a change |
+| **Pending** | Listed in `pending` (the key is there only when something waits); health stays `CLEAN` and nothing refuses. The line says which step finishes it. | `NOTE-003 is not indexed in memory.` (run `/reindex ALTA_PROV`), `Nothing has been ingested yet.` (a project just created: run `/ingest`) |
+
+The 17 findings that block, grouped by what clears them: open gaps (`/resolve-gaps`, `/gaps`); stale documents and semantic changes (regenerate, or `/trace --reviewed`); stale stories (`/story-status`); open implementation feedback (`/implementation-feedback`); and the integrity findings: a metric with no source, a path outside the workspace or missing, a raw input without its seeds, log or lens review, a story with no parent trace, a criterion with no parent story, a requirement with no downstream trace, a story that is not in an epic, a backlog privacy finding, and a strict needs-context check. With `drift_gate.strict: true` in `sentinel.config.yaml`, a derived file that drifted or cannot be verified blocks too.
+
+Real result, in a project whose backlog was written, after a note with a metric and no source was dropped into `03_specs/`:
+
+```text
+/quality ALTA_PROV
+```
+
+```text
+sentinel error: Cannot run /quality while project health is DIRTY: Metric without explicit source detected in note.md. Fix it with the command that owns that artifact (never by hand); /health ALTA_PROV lists it. Then run /quality again.
+next step: Run /health ALTA_PROV, then /quality. (skill: sentinel-health)
+```
+
+`/status`, `/health`, `/validate` and `/next` say the same: `DIRTY`, the same finding and the same step. When the cause is gone, all say `CLEAN`.
+
+A node that is not in the memory index is only pending. Real result of `/health` for the project above after a node `NOTE-003` was added to the graph and not indexed:
+
+```json
+{
+  "verdict": "CLEAN",
+  "findings": [],
+  "warnings": [],
+  "pending": ["NOTE-003 is not indexed in memory."]
+}
+```
+
+`/next` keeps naming the real next step and adds the same `pending` list; `/validate` adds one warning, `pending: NOTE-003 is not indexed in memory. Next step: /reindex ALTA_PROV.` (in a Spanish workspace, `pendiente: ...`). After `/reindex ALTA_PROV` the key `pending` is gone.
 
 ### A story move or a story id is refused (exit 3)
 

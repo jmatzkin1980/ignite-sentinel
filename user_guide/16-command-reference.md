@@ -118,7 +118,7 @@ Before running, Sentinel checks the workspace:
 
 1. The workspace exists; otherwise exit 4 with `Run /init PROJECT_ID first`. Its `state.json` exists and parses; otherwise exit 3 naming the file and the fix (see [exit codes](#exit-codes)).
 2. `/specs` and `/backlog` need discovery: in phase `initialized` (nothing ingested) they exit 4.
-3. `/backlog`, `/quality` and `/refine-backlog` refuse while project health is `DIRTY` (exit 4), and also while a knowledge change or a semantic change still waits for its downstream artifacts to be regenerated, even if `state.json` reads `CLEAN` (for example right after `/resolve-gaps` recompiled the brief: the specs are older than the brief). A new workspace starts `DIRTY`; `/maturity` sets health to `CLEAN` when readiness is `READY_FOR_SPECS`, and `/health` sets it from its own verdict. The gate re-runs the `/health` checks without writing. The message lists each finding with the command that fixes it, in the order to run them (one finding: on one line; several: numbered, ending "Run /backlog again."), and the `next step:` line chains the same commands. `/next` gives the same list. One exception: when the only finding is that knowledge changed after the backlog was generated (the brief and specs are already regenerated, so only `04_backlog/BACKLOG.md` and `08_context_packs/implementation_readiness.json` are stale), `/backlog` runs, because regenerating them is the fix. `/quality` and `/refine-backlog` still refuse until `/backlog` has run. `/quality --change` and `/refine-backlog --change` are outside this gate: they answer to the change's own backlog and refuse when it is missing or behind its units. If the brief or specs are stale too, the message lists the commands to run in order, for example `Run /brief, then /specs, then /backlog.`
+3. `/backlog`, `/quality` and `/refine-backlog` compute the state of the workspace at that moment and refuse (exit 4) when any finding that blocks is present, even if `state.json` reads `CLEAN` (for example right after `/resolve-gaps` recompiled the brief: the specs are older than the brief). The stored `health` is a cache that nobody reads. A line that only waits for a step (a node not yet indexed, a project just created) is `pending` and never refuses. A new workspace is `CLEAN` with a `pending` `/ingest`. The gate writes nothing. The message lists each finding with the command that fixes it, in the order to run them (one finding: on one line; several: numbered, ending "Run /backlog again."), and the `next step:` line chains the same commands. `/next` gives the same list. One exception: when the only finding is that knowledge changed after the backlog was generated (the brief and specs are already regenerated, so only `04_backlog/BACKLOG.md` and `08_context_packs/implementation_readiness.json` are stale), `/backlog` runs, because regenerating them is the fix. `/quality` and `/refine-backlog` still refuse until `/backlog` has run. `/quality --change` and `/refine-backlog --change` are outside this gate: they answer to the change's own backlog and refuse when it is missing or behind its units. If the brief or specs are stale too, the message lists the commands to run in order, for example `Run /brief, then /specs, then /backlog.`
 4. `/backlog`, `/backlog-status`, `/quality`, `/refine-backlog`, `/implementation-feedback` and `/story-status` run the backlog privacy scan. It warns by default; with `privacy_scan.mode: block` in `sentinel.config.yaml` a finding stops the command (exit 4).
 5. `/quality` needs user stories in the traceability graph (exit 4).
 
@@ -133,7 +133,7 @@ After a successful command:
   - refresh `06_traceability/traceability_matrix.md` and `traceability_graph.md`;
   - re-run an existing split assessment and recompile a confirmed release series if the brief changed (except `/split` itself);
   - snapshot the checksums of the governed artifacts (`01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, `03_specs/*.md`, `04_backlog/*.md`) that the command wrote, so `/health` can flag a hand edit. A file the command did not write keeps its old checksum, so a hand edit stays flagged; a hand edit the command changed is kept under `.sentinel/hand_edits/` (see [`health`](#health));
-  - if the command set health to `CLEAN` while the last `/health` report was `DIRTY`, re-run the `/health` checks and keep their verdict.
+  - store the computed health in `state.json` (a cache of the result the screens read; never read to decide).
 - `/validate` with `--override` also refreshes the traceability views.
 
 A command that fails runs no postflight and is not logged. `/validate` is the exception: an `INVALID` verdict (exit 5) is logged before the command exits. A mutating command that is refused after preflight (a `/specs` refused for maturity `BLOCKED` may already have opened `GAP-BRIEF-PROFILE` in `gaps.md`) still records the checksums of what it wrote, so the next command does not report its own write as a hand edit.
@@ -164,7 +164,7 @@ Which command refuses under which condition. "Before `/ingest`" means `01_discov
 | `/specs`, `/backlog` | Requirement maturity is `BLOCKED` (an open blocking gap, including `GAP-BRIEF-PROFILE`) | `Cannot generate specs/backlog while requirement maturity is BLOCKED` | 4 | `/resolve-gaps`, `/brief --profile --genesis`, then `/maturity` |
 | `/specs`, `/backlog` | `drift_gate.strict` is on and the foundation changed since the last generation | `foundation is stale (drift_gate.strict)` | 4 | Regenerate upstream, or turn strict off |
 | `/specs` | `specs_gate.strict` is on and PRD coverage is below the threshold | `PRD section readiness is below specs_gate threshold` | 4 | Answer the gaps feeding the poor sections |
-| `/backlog`, `/quality`, `/refine-backlog` | Project health is `DIRTY` (for `/backlog`, unless the only finding is a stale backlog after a knowledge change) | `Cannot run /... while project health is DIRTY: <first finding>` | 4 | The step the message names; `/health` lists every finding |
+| `/backlog`, `/quality`, `/refine-backlog` | The workspace has a blocking finding right now (for `/backlog`, unless the only finding is a stale backlog after a knowledge change) | `Cannot run /... while project health is DIRTY: <first finding>` | 4 | The step the message names; `/health` lists every finding |
 | `/backlog` | `backlog_gate.strict` is on and a story fails its Definition of Ready | `Pre-handoff DoR gate blocks backlog handoff` | 4 | Complete the DoR items named |
 | `/backlog`, `/backlog-status`, `/quality`, `/refine-backlog`, `/implementation-feedback`, `/story-status` | `privacy_scan.mode: block` and a backlog file holds a credential, private endpoint or private identifier | `Backlog privacy scan blocked handoff: path:line` | 4 | Remove the datum at its source and regenerate |
 | `/quality` | No user stories | `Cannot generate quality artifacts without ... user stories` | 4 | `/backlog` |
@@ -370,7 +370,7 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 
 **Reads.** Nothing.
 
-**Writes.** `workspaces/PROJECT_ID/` with `state.json` (phase `initialized`, health `DIRTY`), `sentinel.config.yaml`, `00_raw/`, the empty graph and `memory.lancedb/` metadata. Running `/init` again on an existing workspace keeps its `state.json` and config, so `--brief-version` does nothing there; switch with `/brief PROJECT_ID --brief-version N`.
+**Writes.** `workspaces/PROJECT_ID/` with `state.json` (phase `initialized`, health `CLEAN`; `/status` shows a `pending` line asking for `/ingest`), `sentinel.config.yaml`, `00_raw/`, the empty graph and `memory.lancedb/` metadata. Running `/init` again on an existing workspace keeps its `state.json` and config, so `--brief-version` does nothing there; switch with `/brief PROJECT_ID --brief-version N`.
 
 **Refuses when.**
 
@@ -2156,11 +2156,11 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Ask it like this.** Tell the assistant: "Is the project healthy? What changed since the backlog was made?"
 
-**What it does.** Runs deterministic health checks and sets the project's health to `CLEAN` or `DIRTY`. Findings include orphan stories and criteria, open blocking gaps, metrics without a source, artifacts not indexed in memory, broken graph paths and missing discovery artifacts. Warnings include hand edits of governed artifacts, derived artifacts that drifted from their sources, domain context updated after the backlog, privacy findings, and the needs-context signal.
+**What it does.** Runs deterministic health checks and sets the project's health to `CLEAN` or `DIRTY`. `DIRTY` means a finding that blocks (orphan stories and criteria, open blocking gaps, metrics without a source, broken graph paths, missing discovery artifacts, and the rest of the 17 listed in [What a health line means](13-when-something-went-wrong.md#what-a-health-line-means-blocks-warns-or-is-pending)). What only waits for a step (an artifact not indexed in memory, a project with nothing loaded yet) is listed under `pending`, does not make it `DIRTY`, and the key is present only then. Warnings include hand edits of governed artifacts, derived artifacts that drifted from their sources, domain context updated after the backlog, privacy findings, and the needs-context signal.
 
 A metric in a raw source (`00_raw/`) stops counting once every `GAP-METRIC-SOURCE` gap is `CLOSED`, because the raw file itself never changes.
 
-A `DIRTY` verdict from `/health` holds until its cause is fixed. When a later command (`/maturity`, `/specs`, `/sync` and others) would set `CLEAN`, Sentinel re-runs these checks first and keeps `DIRTY` if a finding remains.
+A `DIRTY` verdict holds until its cause is fixed. Every command that writes stores the freshly computed verdict, so the value in `state.json` is never older than the last command; `/status`, `/next`, `/validate` and the guards compute it again on their own and read the same result.
 
 A hand-edit warning survives the next commands. Before a mutating command runs, Sentinel copies each hand-edited governed file to `.sentinel/hand_edits/<timestamp>-<command>/`. If the command leaves the file alone, the copy is dropped and the warning stays. If the command changes the file, it prints a `sentinel warning:` line naming the copy, and `/health` keeps warning until you delete the copy.
 
@@ -2180,6 +2180,7 @@ python -m sentinel /health ALTA_PROV
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
+| `--release` | `rN` | none | The health of one release of a confirmed series, computed on its copy. It agrees with `/status --release rN` and `/validate --release rN`; project-only checks (the memory index) do not apply. A release is ready to deliver when it is `CLEAN`. MCP: `sentinel_health(project_id, release)`. |
 
 **Reads.** The graph, the workspace Markdown, memory, the checksum snapshot.
 
@@ -2187,13 +2188,13 @@ python -m sentinel /health ALTA_PROV
 
 **Refuses when.** Only the common gates. A `DIRTY` verdict exits 0.
 
-**You get.** `verdict` (`CLEAN` or `DIRTY`), `findings`, `warnings`, the memory backend and `needs_context_gate`.
+**You get.** `verdict` (`CLEAN` or `DIRTY`), `findings`, `warnings`, `pending` (only when something waits), the memory backend and `needs_context_gate`. In a Spanish workspace the texts of `findings`, `warnings` and `pending` are in Spanish; the keys do not change.
 
 **Next step.** Fix each finding through its owning command; `/next` and the `/backlog` refusal give the list in order:
 
 | Finding | Fix |
 |---|---|
-| `CHG-007 is not indexed in memory.` | `/reindex ALTA_PROV` |
+| `CHG-007 is not indexed in memory.` (a `pending` line, it does not block) | `/reindex ALTA_PROV` |
 | `Blocking gaps remain open.` | `/gaps --id GAP-CHG-... --disposition accepted\|rejected` for a late change, else `/resolve-gaps` |
 | `Open implementation feedback blocks DoD for US-003 (2).` | `/implementation-feedback` with the same ids and `status: resolved` |
 | `Backlog contains Stale stories after source changes: US-001.` | `/story-status ALTA_PROV --story US-001 --set Draft` after reviewing the story |
@@ -2222,7 +2223,7 @@ A hand-edit warning means: revert the edit, or carry the change through the owni
 }
 ```
 
-With a story set to `Stale` the blocker is `Backlog contains Stale stories after source changes: US-001.` and its next step `/story-status ALTA_PROV --story US-001 --set Draft`. `health_blockers` is `[]` when `/health` is `CLEAN`. `/validate --change` does not carry the field.
+With a story set to `Stale` the blocker is `Backlog contains Stale stories after source changes: US-001.` and its next step `/story-status ALTA_PROV --story US-001 --set Draft`. `health_blockers` is `[]` when `/health` is `CLEAN`. `/validate --change` does not carry the field. A node not yet indexed is not a blocker: it is one extra warning, `pending: NOTE-003 is not indexed in memory. Next step: /reindex ALTA_PROV.` (Spanish workspace: `pendiente: ...`). `health_blockers[].finding`, the warnings and the next steps are in the language of the workspace.
 
 **Type.** Read-only. Takes `--release` or `--change`.
 
@@ -2346,7 +2347,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 
 **`--change` in detail.**
 
-- `done`, `waived`, `stale`, `missing` or `no_aplica`, with the counts per tag) escalation `warnings` and what Sentinel needs to call the change ready: `verdict` (the same `READY`, `READY_WITH_WARNINGS` or `NOT_READY` as the project, with `blockers`, `warnings`, the `deferred` open questions by class and the gates of gaps, extraction, cross-reads, deferred items and verification), `reading_plan` (`text`, for example `lote 1 de 1`), `verification` (the last run, with `differs`), `health` and, when it is not `CLEAN`, `health_detail` (why), and `final_export` (the last final export of the change, with `final_export_current` telling whether the brief has changed since).
+- `done`, `waived`, `stale`, `missing` or `no_aplica`, with the counts per tag) escalation `warnings` and what Sentinel needs to call the change ready: `verdict` (the same `READY`, `READY_WITH_WARNINGS` or `NOT_READY` as the project, with `blockers`, `warnings`, the `deferred` open questions by class and the gates of gaps, extraction, cross-reads, deferred items and verification), `reading_plan` (`text`, for example `lote 1 de 1`), `verification` (the last run, with `differs`), `health` (computed at that moment, never read from `state.json`; the line "Health was never evaluated" does not exist any more) and, when it is `DIRTY`, `health_detail` (why; the lines of the change itself, for example a `Stale` story of the change, come in `warnings`), and `final_export` (the last final export of the change, with `final_export_current` telling whether the brief has changed since).
 - It does not combine with `--release` (exit 3).
 
 **Reads.** `state.json` and the workspace artifacts.
@@ -2358,6 +2359,8 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 **You get.**
 
 - `verdict`: `READY` (nothing blocks and every check ran), `READY_WITH_WARNINGS` (nothing blocks, but there are warnings or checks that could not run) or `NOT_READY` (a blocking gap is open, discovery has not run, a strict gate blocks, or the brief v2 says "Ready to build: no"), with `blockers`, `warnings`, `partial_coverage` and `gate_matrix`. In a workspace that only has changes, the blockers list each pending change with its step (for example `CHG-001: scope. Cerrar el borde del cambio.`; never "Discovery has not run"), and a change that is done adds no warning: `done` already means every element of the request is extracted (its coverage, "N of N", is in the change's step) and every preserved surface has its UNCHANGED row.
+- `health` (`CLEAN` or `DIRTY`, computed at that moment) and, only when something waits for a step, `pending` (a list of lines such as `NOTE-003 is not indexed in memory.` or `Nothing has been ingested yet. Run /ingest ALTA_PROV --source PATH.`; it never makes health `DIRTY`). `next_step` is always the text; the object is `next_action`.
+- The `verdict` counts what health blocks: `blockers` and `gate_matrix` get one blocker per fix of a blocking finding and a row `{"gate": "health", "blocks": true}` only then; a strict drift is one blocker in the `drift` row. A verdict `READY` never sits next to health `DIRTY`.
 - `ready_to_build`: the brief v2's own "Ready to build" line and whether it says yes (`null` for a v1 brief). The verdict never says ready while the brief says no.
 - `gap_counts`, `maturity_score`, the `sources` summary.
 - `next_step` and `next_action` (`key`, `title`, `text`, `command`).
@@ -2417,7 +2420,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 | `resolve_blocking` | A blocking gap is open (the text says so when an assumption is registered for it, and how to confirm it yourself). When a `GAP-CHG` is among them, the step is *Confirm a late change* and names it | `/resolve-gaps`, or `/gaps --id GAP-CHG-x --disposition accepted\|rejected` (`rejected` also needs `--reason`) |
 | `fix_brief` | `/brief` stopped the phase close | `/brief` |
 | `brief_missing` | Past `/brief` but the brief file is gone | `/brief` |
-| `health` | Health is `DIRTY`, or a change still waits for its downstream artifacts to be regenerated (`/backlog`, `/quality` and `/refine-backlog` would refuse). The text opens with *Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done.* or, when every finding is one that `/backlog` clears itself, with *Health is DIRTY, but only with what /backlog clears itself: /backlog runs now; /quality and /refine-backlog wait until it finishes.* It lists each finding with its fix, in order, the same list as the `/backlog` refusal, in the language of the workspace; the title names the first one (for example *Regenerate what the change made stale*, *Review the Stale stories*, *Review the semantic change*) | The first fix, for example `/specs`, `/story-status ... --set Draft`, `/trace ... --reviewed CHG-NNN` or `/reindex`. `/health` only when nothing explains `DIRTY` any more |
+| `health` | A finding blocks (health is `DIRTY`), or a change still waits for its downstream artifacts to be regenerated (`/backlog`, `/quality` and `/refine-backlog` would refuse). The text opens with *Health is DIRTY, so /backlog, /quality and /refine-backlog refuse until this is done.* or, when every finding is one that `/backlog` clears itself, with *Health is DIRTY, but only with what /backlog clears itself: /backlog runs now; /quality and /refine-backlog wait until it finishes.* It lists each finding with its fix, in order, the same list as the `/backlog` refusal, in the language of the workspace; the title names the first one (for example *Regenerate what the change made stale*, *Review the Stale stories*, *Review the semantic change*) | The first fix, for example `/specs`, `/story-status ... --set Draft`, `/trace ... --reviewed CHG-NNN` or `/reindex`. `/health` only when nothing explains `DIRTY` any more |
 | `specs` / `fix_specs` | The brief is compiled and nothing blocks (it no longer repeats `/resolve-gaps`) / specs below the threshold | `/specs` |
 | `backlog` / `quality` / `handoff` | No stories yet / stories not checked / quality done | `/backlog` / `/quality` / `/validate`, then `/export` and `/story-status` |
 | `resolve_gaps` | Only non-blocking gaps left | `/resolve-gaps`, or move on with `/brief` then `/specs` |

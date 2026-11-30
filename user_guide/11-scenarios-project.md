@@ -133,7 +133,7 @@ Real result of `/status` (abridged):
 }
 ```
 
-A new project always starts not ready with health dirty. That is the starting point, not an error. A copy of the email is kept with anything that looks like a password or key masked, and text that reads like an order to the agent is flagged and ignored. In a Claude Code clone, `/init` is also Claude Code's own command; if the wrong one starts, send `/sentinel /init ALTA_PROV`.
+A new project starts not ready, with health `CLEAN` and a `pending` step (`/ingest`); once the request is loaded, health is `DIRTY` while blocking questions are open. That is the starting point, not an error. A copy of the email is kept with anything that looks like a password or key masked, and text that reads like an order to the agent is flagged and ignored. In a Claude Code clone, `/init` is also Claude Code's own command; if the wrong one starts, send `/sentinel /init ALTA_PROV`.
 
 **3. Confirm the brief settings.** The *profile* says what kind of thing you are building; the *genesis* says whether it starts from nothing or from an existing system.
 
@@ -1225,14 +1225,15 @@ In this project the colleague had answered the client's questions, built the bac
   "phase": "quality_completed",
   "health": "DIRTY",
   "readiness_stage": "READY_FOR_BACKLOG",
-  "verdict": { "verdict": "READY_WITH_WARNINGS", "blockers": [],
+  "verdict": { "verdict": "NOT_READY",
+               "blockers": ["Open implementation feedback blocks DoD for US-001 (1). Record the decision on each finding with /implementation-feedback ALTA_PROV --source FILE (same id, status resolved)."],
                "warnings": ["Not implementable from discovery evidence: RU-001.",
                             "Development certainty: NOT_READY_OPEN_UNCERTAINTY."] },
   "gap_counts": { "open": 19, "blocking_open": 0, "closed": 11, "total": 30 }
 }
 ```
 
-How to read it: `health` says whether the files still match what they were built from (here dirty), `verdict` says whether the project is ready to hand off, and `phase` is the last step done. The stage keeps the name `READY_FOR_BACKLOG` after the backlog exists. Real result of `/next`:
+How to read it: `health` says whether anything blocks (here yes: the open feedback), `verdict` says whether the project is ready to hand off and now counts that blocker too (before, it could say ready next to a dirty health), and `phase` is the last step done. The stage keeps the name `READY_FOR_BACKLOG` after the backlog exists. Real result of `/next`:
 
 ```json
 {

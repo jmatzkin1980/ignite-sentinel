@@ -46,7 +46,7 @@ A change keeps the same layout one level down: `02_requirements/CHG-001/series/`
 | The brief (the project brief, or the sealed final brief of the change) | `series/proposal.json` (the proposed cut), then `series/partition.json` (the confirmed cut, with who closed which release), `series/index.md`, `series/release-guide.md`, and one `rN/project-brief.md` per release |
 | Your decision to move a unit | `series/scope_changes.md` and `.json` (dated record of every move) |
 | The closing check of a release | The release marked closed in `partition.json`, with the evidence file kept |
-| `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next` | Their usual files, in the sub-folder `<layer>/rN/` |
+| `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next`, `/health` | Their usual files, in the sub-folder `<layer>/rN/` |
 | `--release rN` on `/implementation-feedback` | `07_changes/05_implementation_feedback/rN/` (copy and `feedback_report.md`) and `01_discovery/rN/implementation_feedback_gaps.md` |
 
 The feedback of the development team goes to the release it was found in: `/implementation-feedback ALTA_PROV --release r1 --source FILE`. Its findings, its Definition-of-Done block and its questions belong to `r1` (the release's own Definition of Done and `/split --close r1` see them); the project's `/health` does not change. An unknown release is refused with the next step `Run /next ALTA_PROV --release r1.`
@@ -255,6 +255,25 @@ Real result of the first one (the change of the example): it derives only the un
 ```
 
 `--change` and `--release` do go together on `/specs` and `/backlog`. Without a confirmed series they refuse with exit 4: `this needs a confirmed release series; run /split --confirm first` (for a project: `--release needs a confirmed release series; run /split --confirm first`). `/next`, `/status`, `/validate` and `/quality` also take both.
+
+### Deliver when the health of the release is CLEAN
+
+The health of a release is its own: `/health ALTA_PROV --release r1`, `/status ALTA_PROV --release r1` and `/validate ALTA_PROV --release r1` compute it on the copy of r1 and agree with each other. It leaves out what only belongs to the project (a node not yet indexed never shows up in a release), and a finding recorded in r1 (open implementation feedback, for example) makes r1 `DIRTY` and not the project. The rule to deliver: **a release is ready to deliver when `/health ALTA_PROV --release rN` is `CLEAN`** (and `/status --release rN` says the verdict is ready). A line that is only `pending` never blocks it.
+
+```text
+/health ALTA_PROV --release r1
+```
+
+Real result, after r1 went through `/specs`, `/backlog` and `/quality` (abridged): `"verdict": "CLEAN"`, `"findings": []`. After `/implementation-feedback ALTA_PROV --release r1 --source feedback.json` recorded a finding against `US-001`:
+
+```json
+{
+  "verdict": "DIRTY",
+  "findings": ["Open implementation feedback blocks DoD for US-001 (1)."]
+}
+```
+
+`/status --release r1` lists the same finding among the blockers of the release verdict, and `/health ALTA_PROV` (the project) stays `CLEAN`. Resolve it with a new feedback file (same id, status resolved) and r1 is `CLEAN` again. The copy of a release no longer keeps a `health` value of its own, and the project's is never copied into it. In the MCP server the same check is `sentinel_health(project_id, release)`.
 
 ## 5. Follow the whole series
 
