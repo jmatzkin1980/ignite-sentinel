@@ -695,6 +695,32 @@ The extraction steps `/next` names, in order: `extract_inventory` (`/extract`), 
 
 The same works on a new project, without `--change`, when the request carries written ids ([A mature request with numbered rules](04-from-request-to-brief.md#a-mature-request-with-numbered-rules)). A request without written ids, a project that already has specs, and a project on the brief v1 see none of it. To delegate a question or classify an open item without an answer, see [page 08](08-consolidate-and-deliver-a-change.md#moving-on-without-an-answer-delegating-and-reviewing); a second version of the request while the change is open is on [page 10](10-new-source-midway.md).
 
+### Variant: I answer the change again with fewer rules
+
+**Tell the assistant:** "Process the new answer in input/acc.md for CHG-001." The answer to `GAP-ACCEPTANCE` has one rule and the first answer had two.
+
+**What it means:** The earlier rules are not replaced in silence. Sentinel adds the new row, keeps the earlier ones active and opens `GAP-COV-...`, which does not block. An answer with no rule at all (prose only) opens the same question. Only an input that declares `Delta: REMOVED` retires without asking.
+
+```text
+/resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001
+  "coverage_questions": ["GAP-COV-A78EC2B6"],
+  "superseded_rows": [],
+  "ears_rows": ["REQ-EARS-003"]
+```
+
+`/next --change CHG-001` then answers `"key": "coverage_question"` ("Answer the coverage question") with the command `/resolve-gaps ALTA_PROV --source PATH --change CHG-001`. Write `Option: A` (the new answer replaces what it covers, the others stay) or `Option: B` (complements) under the gap. The full output and the flip rules are on [page 07](07-open-a-change.md#4-answer-the-rest).
+
+**Close of the change.** An open `GAP-COV-...` does not stop `/export --final`: it is an operational warning of the verdict, and `/validate --change` stays `VALID`. Real `/next` while it is open, and the export that goes through with it open (`deferred_marks` counts it):
+
+```text
+$ /next ALTA_PROV --change CHG-001
+{ "key": "coverage_question", "title": "Answer the coverage question", "command": "/resolve-gaps ALTA_PROV --source PATH --change CHG-001", "skill": "sentinel-gap-response" }
+$ /export ALTA_PROV --artifact brief --change CHG-001 --final
+{ "deliverable": "final", "pending_marks": 0, "deferred_marks": 9 }
+```
+
+If the question must stop the build, class it `construccion` with `/gaps ... --id GAP-COV-nnn --impact construccion --reason TEXT`.
+
 ### What you have now
 
 A change, `CHG-001`, with a confirmed border of seven surfaces, the questions the existing documents answered closed with their quotes, a request extracted element by element (23 of 23), a final brief, 7 units grouped by what they touch, five stories (one an enabler), five test cases, and the verdict `VALID` with `done` as the next step. The project itself is untouched. The stories of a change are derived and traced, but nothing marks them as built: their status moves with `/story-status`.

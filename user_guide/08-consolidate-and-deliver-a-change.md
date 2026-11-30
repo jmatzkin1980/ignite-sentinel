@@ -229,6 +229,12 @@ Each command prints the new verdict (abridged):
 }
 ```
 
+**A coverage question does not hold the final brief back.** If a `GAP-COV-...` question is still open (see [answering again with fewer rules](07-open-a-change.md#4-answer-the-rest)), `/export --final` does not stop for it: it counts as an operational deferred item, a warning of the verdict, and `/next --change` still names it (key `coverage_question`). Answer it with `Option: A` or `Option: B` before you consolidate, so the superseded table is the one you meant. If it must stop the build, class it yourself: `/gaps ALTA_PROV --change CHG-001 --id GAP-COV-4EF72716 --impact construccion --reason TEXT`. Real refusal with the coverage question open: only the eight lens questions are listed, and once they are classed the export goes through with the coverage question still open:
+
+```text
+sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (8 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, GAP-QUALITY-WEAK-WORD-SMELL, GAP-BACKEND-SURFACE, GAP-DESIGN-FLOW, GAP-DESIGN-STATES, GAP-SRD-E040490D, GAP-SED-9C72B2D6). ...
+```
+
 In the example there are nine such questions. The first eight leave the verdict `NOT_READY` ("N deferred item(s) hold back the build"); the ninth makes it `READY_WITH_WARNINGS`. Questions that block the build stay `construccion` and you answer them with `/resolve-gaps`.
 
 ### Export the final brief

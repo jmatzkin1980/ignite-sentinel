@@ -232,6 +232,26 @@ A question closes by the baseline only inside a change, only when you confirmed 
 
 Nothing is blocking now, but `/next --change` does not go on to the extraction yet: it asks for the cross-reads.
 
+**An answer given again with fewer rules is no longer replaced in silence.** If you answer a rule question of the change a second time and the new answer has fewer rules than the earlier one (or only prose, with no rule at all), Sentinel adds the new rows, keeps the earlier ones active and opens a question `GAP-COV-...`. It does not block. Answer it with `Option: A` (the new answer replaces what it covers; the rest stays in force) or `Option: B` (it complements: nothing is replaced). Only an input that declares `Delta: REMOVED` retires rules without asking. Real output, after answering `GAP-ACCEPTANCE` again with one rule where the first answer had two:
+
+```text
+/resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001
+  "coverage_questions": ["GAP-COV-A78EC2B6"],
+  "superseded_rows": [],
+  "ears_rows": ["REQ-EARS-003"]
+```
+
+The question in `01_discovery/CHG-001/gaps.md` (medium, origin `coverage`):
+
+- description: GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-003) and the earlier answer had 2 (REQ-EARS-001, REQ-EARS-002). The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-003. It does not cover: REQ-EARS-002. Until you answer, nothing earlier is marked replaced.
+- question: Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (REQ-EARS-001 -> REQ-EARS-003) and what it does not cover stays in force (REQ-EARS-002); (B) it complements: the new rules are added and nothing is replaced.
+
+`/next ALTA_PROV --change CHG-001` asks for it once the blocking lens questions are closed (key `coverage_question`; it never hides `scope`, `baseline` or `lenses`):
+
+> Answer the coverage question: A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-A78EC2B6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps --change CHG-001. Until then nothing earlier is marked replaced.
+
+After `Option: A` the active rows are `REQ-EARS-002` and `REQ-EARS-003`, and `REQ-EARS-001` moves to "Superseded requirements". After `Option: B` all three stay active. You can flip the answer later (A then B, or B then A): the second letter undoes what the first did.
+
 ## 5. Cross-read the request
 
 The change is crossed with three things: the system as it is built, the new design (if there is a prototype) and the request itself. `/next --change` asks for all of them before it inventories the request.
