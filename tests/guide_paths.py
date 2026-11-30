@@ -67,4 +67,6 @@ INC9C_LEDGER = {
     # (docs/evolution/h28-axis1-ledger.md). Task 12 closes the ledger: none stays `open`.
     "H28-01": "fixed", "H28-02": "fixed", "H28-03": "fixed", "H28-04": "fixed", "H28-05": "fixed", "H28-06": "fixed",
     "H28-07": "fixed", "H28-08": "fixed", "H28-09": "fixed", "H28-10": "fixed", "H28-11": "fixed", "H28-12": "fixed",
+    # IMP-449 (0.48.0, H28 2a + 3b): `open` until the task that fixes one says `fixed` (docs/evolution/h28-2a3b-ledger.md)
+    "H28-13": "open", "H28-14": "open",
 }
