@@ -10,6 +10,7 @@ Use this skill as the final gate for any Sentinel workflow.
 ## Workflow
 
 1. Run `python -m sentinel /health PROJECT_ID`.
+   For one release of a confirmed series run `... /health PROJECT_ID --release rN`: it is the same result `/status --release rN` and `/validate --release rN` show (the release's own mirror, without the project's index checks); a release is delivered when it is `CLEAN`. A line only `pending` (a transient state, e.g. a node not yet indexed mid-flow) never blocks.
 2. Review `workspaces/PROJECT_ID/06_traceability/health_report.md`.
 3. If verdict is `DIRTY`, fix each finding **by running the governed command that owns the artifact** and rerun health. Health findings are never fixed by editing artifacts.
 4. Use `python -m sentinel /trace PROJECT_ID` when findings mention traceability.

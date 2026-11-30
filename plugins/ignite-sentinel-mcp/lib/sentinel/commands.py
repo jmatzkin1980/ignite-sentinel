@@ -457,7 +457,7 @@ REGISTRY: tuple[Command, ...] = (
     Command("specs", MUTATING, _specs, release=True, skill="sentinel-specs"),
     Command("backlog-status", MUTATING, _project_override, skill="sentinel-backlog"),
     Command("quality", MUTATING, _quality, release=True, skill="sentinel-quality", skill_variants=(("--change", "sentinel-quality §Change"),)),
-    Command("health", READ_ONLY, _project, skill="sentinel-health"),
+    Command("health", READ_ONLY, _project, release=True, skill="sentinel-health"),  # IMP-448 (H28-07): `/health --release rN`
     # IMP-306: /trace rewrites the traceability matrix and graph.
     Command("trace", MUTATING, _trace, release=True, skill="sentinel-health"),
     Command("validate", READ_ONLY, _validate, release=True, skill="sentinel-health"),

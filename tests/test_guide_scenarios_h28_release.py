@@ -10,7 +10,6 @@ from __future__ import annotations
 import json
 import shutil
 
-from tests.guide_paths import expected_defect
 from tests.h28_support import FX, P, BuiltProject, JsonBackend, as_text, next_key, ok, payload, stage, workdir
 from tests.test_inc9c_series_decisions import confirmed_series
 
@@ -49,7 +48,6 @@ class BuiltSeries(BuiltProject):
 
 
 class TestReleaseScreensAgree(BuiltSeries):
-    @expected_defect("H28-07")
     def test_a_derived_release_is_clean_on_the_three_screens(self) -> None:
         screens = self.screens()
         self.assertEqual(screens["health"], ("CLEAN", "CLEAN"))
@@ -61,7 +59,6 @@ class TestReleaseScreensAgree(BuiltSeries):
         text = as_text([payload("status", P, *R1), payload("validate", P, *R1)])
         self.assertNotIn("is not indexed in memory", text)
 
-    @expected_defect("H28-07")
     def test_a_feedback_open_in_r1_dirties_r1_and_not_the_project(self) -> None:
         ok("implementation-feedback", P, *R1, "--source", "input/feedback_alta_en.json")
         screens = self.screens()
@@ -70,7 +67,6 @@ class TestReleaseScreensAgree(BuiltSeries):
         self.assertIn("US-001", as_text(screens["blockers"][0]))
         self.assertEqual((payload("status", P)["health"], payload("health", P)["verdict"]), ("CLEAN", "CLEAN"))
 
-    @expected_defect("H28-07")
     def test_the_health_copy_kept_in_the_mirror_is_not_read(self) -> None:
         """A mirror that says DIRTY with nothing behind it: `/status --release` computes CLEAN, `/next --release` reads the copy."""
         state = json.loads(self.mirror_state().read_text(encoding="utf-8"))

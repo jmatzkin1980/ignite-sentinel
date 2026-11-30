@@ -92,9 +92,9 @@ SECTION_TITLES_EN = {
 
 SUMMARY_LABELS = {
     "es": {"state": "Estado actual", "maturity": "Madurez", "certainty": "Certeza desarrollo", "open_gaps": "Gaps abiertos",
-           "blocking_gaps": "Gaps bloqueantes", "closed_gaps": "Gaps cerrados", "language": "Idioma"},
+           "blocking_gaps": "Gaps bloqueantes", "closed_gaps": "Gaps cerrados", "language": "Idioma", "pending": "Pendiente"},
     "en": {"state": "Current state", "maturity": "Maturity", "certainty": "Development certainty", "open_gaps": "Open gaps",
-           "blocking_gaps": "Blocking gaps", "closed_gaps": "Closed gaps", "language": "Language"},
+           "blocking_gaps": "Blocking gaps", "closed_gaps": "Closed gaps", "language": "Language", "pending": "Pending"},
 }
 
 # Strings Python writes into the page frame (dashboard-page.html, menu, legend).
@@ -617,7 +617,7 @@ def _summary(status: dict[str, Any], stage: dict[str, Any], language: str = "es"
     counts = status.get("gap_counts") if isinstance(status.get("gap_counts"), dict) else {}
     metrics = status.get("maturity_metrics") if isinstance(status.get("maturity_metrics"), dict) else {}
     label = SUMMARY_LABELS[language]
-    return {
+    summary = {
         label["state"]: stage["text"],
         label["maturity"]: _score(metrics),
         label["certainty"]: _development_readiness_label(status),
@@ -626,6 +626,10 @@ def _summary(status: dict[str, Any], stage: dict[str, Any], language: str = "es"
         label["closed_gaps"]: f"{counts.get('closed', 0)}/{counts.get('total', 0)}",
         label["language"]: status.get("project_language", "auto"),
     }
+    pending = status.get("pending")  # IMP-448 (H28-12): what /status says is pending (a transient line, never attention); only when there is some
+    if isinstance(pending, list) and pending:
+        summary[label["pending"]] = "; ".join(str(line) for line in pending)
+    return summary
 
 
 def _score(metrics: dict[str, Any]) -> str:
