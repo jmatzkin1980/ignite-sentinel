@@ -34,7 +34,6 @@ def groups(state) -> dict[str, dict[str, str]]:
 
 
 class TestClassOfEachLine(BuiltProject):
-    @expected_defect("H28-02")
     def test_every_line_goes_to_the_group_of_its_class_and_only_blockers_make_it_dirty(self) -> None:
         metric_without_source()
         unindexed_node()
@@ -43,10 +42,10 @@ class TestClassOfEachLine(BuiltProject):
         got = groups(state)
         self.assertEqual(got["blockers"], {"metric_without_source": "blocks"})
         self.assertEqual(got["pending"], {"node_not_indexed": "transient"})
-        self.assertEqual(got["warnings"], {"hand_edit_outside_cli": "warns"})
+        # a hand edit of specs.md also makes the backlog derived from it drift: two warnings, both `warns`
+        self.assertEqual(got["warnings"], {"hand_edit_outside_cli": "warns", "derived_drifted": "warns"})
         self.assertEqual(state.health, "DIRTY")
 
-    @expected_defect("H28-02")
     def test_a_transient_line_alone_is_clean_and_the_json_carries_pending_only_then(self) -> None:
         clean = workspace_state(P)
         self.assertEqual((clean.health, clean.blockers, clean.pending), ("CLEAN", (), ()))
@@ -57,7 +56,6 @@ class TestClassOfEachLine(BuiltProject):
         self.assertIn("NOTE-003", as_text(state.as_json()["pending"]))
         self.assertEqual(state.as_json()["findings"], [])
 
-    @expected_defect("H28-09")
     def test_strict_drift_is_a_blocker_and_not_also_a_warning(self) -> None:
         strict_drift()
         got = groups(workspace_state(P))
@@ -65,7 +63,6 @@ class TestClassOfEachLine(BuiltProject):
         self.assertNotIn("derived_drifted", got["warnings"])
         self.assertEqual(workspace_state(P).health, "DIRTY")
 
-    @expected_defect("H28-02")
     def test_a_line_nobody_classified_blocks(self) -> None:
         """Fail safe: a finding without an entry in the table counts as `blocks` with the code `unclassified`."""
         import sentinel.workspace_state  # noqa: F401  (the module is Task 2's: absent today)
@@ -77,7 +74,6 @@ class TestClassOfEachLine(BuiltProject):
         self.assertEqual(groups(state)["blockers"], {"unclassified": "blocks"})
         self.assertEqual(state.health, "DIRTY")
 
-    @expected_defect("H28-07")
     def test_the_release_scope_does_not_see_the_project_index(self) -> None:
         unindexed_node()
         self.assertEqual(groups(workspace_state(P))["pending"], {"node_not_indexed": "transient"})
@@ -87,14 +83,12 @@ class TestClassOfEachLine(BuiltProject):
 
 
 class TestHealthJson(BuiltProject):
-    @expected_defect("H28-03")
     def test_health_with_an_unindexed_node_is_clean_with_pending(self) -> None:
         unindexed_node()
         health = payload("health", P)
         self.assertEqual((health["verdict"], health["findings"]), ("CLEAN", []))
         self.assertIn("NOTE-003", as_text(health.get("pending")))
 
-    @expected_defect("H28-02")
     def test_findings_are_the_blockers_and_pending_is_the_rest(self) -> None:
         metric_without_source()
         unindexed_node()
@@ -145,7 +139,6 @@ class TestChangeScope(unittest.TestCase):
     def tearDownClass(cls) -> None:
         cls._ctx.__exit__(None, None, None)
 
-    @expected_defect("H28-06")
     def test_the_change_scope_is_the_project_result_plus_the_change_lines(self) -> None:
         from sentinel.workspace import read_json, state_path
 

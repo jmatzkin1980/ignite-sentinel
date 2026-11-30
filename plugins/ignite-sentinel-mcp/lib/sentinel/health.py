@@ -21,31 +21,40 @@ METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
 def run_health(project_id: str) -> dict[str, object]:
+    """`/health`: the one workspace-state result (IMP-448), the report, and the cache of `state["health"]` written from it."""
+    from .core.text import project_language
+    from .workspace_state import workspace_state, write_health_cache
+
     base = workspace_path(project_id)
-    collected = collect_health(project_id)
-    findings, warnings = collected["findings"], collected["warnings"]
+    ws = workspace_state(project_id, read_only=False)
+    collected = ws.collected
     broker, needs_context = collected["broker"], collected["needs_context_gate"]
-    verdict = "CLEAN" if not findings else "DIRTY"
+    verdict = ws.health
+    shown = ws.as_json()
+    findings, warnings = shown["findings"], shown["warnings"]
+    pending = shown.get("pending", [])
     assumption_projection = assumptions_projection(project_id)
     report_path = base / "06_traceability" / "health_report.md"
-    write_text(report_path, render_health(project_id, verdict, findings, warnings))
+    write_text(report_path, render_health(project_id, verdict, findings, warnings, pending, project_language(project_id)))
     write_json(
         base / "06_traceability" / "health_report.json",
         {
             "verdict": verdict,
             "findings": findings,
             "warnings": warnings,
+            **({"pending": pending} if pending else {}),
             "memory_backend": broker.backend,
             "memory_backend_degradation_reason": broker.lancedb_degraded_reason or None,
             "needs_context_gate": needs_context,
             "assumptions_projection": assumption_projection["summary"],
         },
     )
-    update_state(project_id, health=verdict)
+    write_health_cache(project_id, ws)
     return {
         "verdict": verdict,
         "findings": findings,
         "warnings": warnings,
+        **({"pending": pending} if pending else {}),
         "remediated_by_backlog": collected["remediated_by_backlog"],
         "memory": str(memory_path(project_id)),
         "memory_backend": broker.backend,
@@ -226,21 +235,26 @@ def graph_path_findings(project_id: str, graph: dict) -> list[str]:
     return findings
 
 
-def render_health(project_id: str, verdict: str, findings: list[str], warnings: list[str] | None = None) -> str:
-    rows = "\n".join(f"- {finding}" for finding in findings) or "- No findings."
-    warning_rows = "\n".join(f"- {warning}" for warning in (warnings or [])) or "- No warnings."
-    return f"""# Health Report - {project_id}
+def render_health(project_id: str, verdict: str, findings: list[str], warnings: list[str] | None = None,
+                  pending: list[str] | None = None, language: str = "en") -> str:
+    from .health_text import REPORT_TEXT
 
-- Verdict: `{verdict}`
+    text = REPORT_TEXT[language]
+    rows = "\n".join(f"- {finding}" for finding in findings) or f"- {text['no_findings']}"
+    warning_rows = "\n".join(f"- {warning}" for warning in (warnings or [])) or f"- {text['no_warnings']}"
+    pending_block = "\n## " + text["pending"] + "\n\n" + "\n".join(f"- {line}" for line in pending) + "\n" if pending else ""
+    return f"""# {text['title'].format(pid=project_id)}
 
-## Findings
+- {text['verdict']}: `{verdict}`
+
+## {text['findings']}
 
 {rows}
 
-## Warnings
+## {text['warnings']}
 
 {warning_rows}
-"""
+{pending_block}"""
 
 
 def out_of_cli_edit_warnings(project_id: str, base) -> list[str]:
@@ -708,8 +722,11 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
     review = pending_suspicious_links(project_id) if suspicious else None
     if review:
         pending += review["pending"]
+    from .health_text import line_text
+
+    language = project_language(project_id)
     for entry in entries.values():
-        entry["label"] = " ".join(entry["findings"])
+        entry["label"] = " ".join(line_text(finding, language) for finding in entry["findings"])
     if knowledge or suspicious:
         pending = list(dict.fromkeys(pending))
         steps = regeneration_steps(pending, project_id)
@@ -747,13 +764,15 @@ def health_blockers(project_id: str) -> list[dict[str, str]]:
     """
     from .core.text import project_language
 
+    from .health_text import line_text  # IMP-448: the line in the workspace language (wave 2 replaces this function)
+
     collected = collect_health(project_id)
     joiner = THEN_JOINER[project_language(project_id)]  # IMP-441 (D-45): the union speaks the workspace language
     blockers: list[dict[str, str]] = []
     for fix in health_fixes(project_id, collected):
         steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
         for finding in fix["findings"]:
-            blockers.append({"finding": finding, "next_step": joiner.join(dict.fromkeys(steps))})
+            blockers.append({"finding": line_text(finding, project_language(project_id)), "next_step": joiner.join(dict.fromkeys(steps))})
     return blockers
 
 

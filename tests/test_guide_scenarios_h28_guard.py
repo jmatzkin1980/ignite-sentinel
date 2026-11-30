@@ -69,7 +69,6 @@ class TestGuardsRefuseLive(BuiltProject):
 
 
 class TestTransientNeverStops(BuiltProject):
-    @expected_defect("H28-03")
     def test_health_with_an_unindexed_node_leaves_the_guards_open(self) -> None:
         """`/health` stores DIRTY for a node the flow indexes by itself; `/quality` then refuses (exit 4 today)."""
         unindexed_node()
