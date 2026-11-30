@@ -11,7 +11,7 @@ import shutil
 import unittest
 
 from sentinel.workspace import read_json, state_path
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.h28_support import (
     P, BuiltProject, JsonBackend, as_text, live_blockers, ok, payload, step_key, unindexed_node, update_state, workdir, workspace_path,
 )
@@ -22,7 +22,6 @@ PID, CID = "HLTC", "CHG-001"
 
 
 class TestUnindexedNodeIsPending(BuiltProject):
-    @expected_defect("H28-02")
     def test_status_and_next_name_it_as_pending_and_stay_clean(self) -> None:
         """A node the flow indexes by itself: `/status` says DIRTY (M-2) while `/next` ignores it."""
         unindexed_node()
@@ -40,7 +39,6 @@ class TestUnindexedNodeIsPending(BuiltProject):
 
 
 class TestStoredDirtyWithoutFinding(BuiltProject):
-    @expected_defect("H28-04")
     def test_status_and_next_agree_when_the_cache_says_dirty_and_nothing_backs_it(self) -> None:
         """`/status` computes CLEAN; `/next` reads the cache and says 'Run /health' (the step of a DIRTY nobody can name)."""
         update_state(P, health="DIRTY")
@@ -52,7 +50,6 @@ class TestStoredDirtyWithoutFinding(BuiltProject):
 
 
 class TestFreshProject(unittest.TestCase):
-    @expected_defect("H28-05")
     def test_status_health_and_validate_agree_on_a_project_just_created(self) -> None:
         """`/status` says DIRTY with no finding behind it while `/health` computes CLEAN and `/validate` VALID."""
         with workdir():
@@ -89,7 +86,6 @@ class TestStatusOfAChange(unittest.TestCase):
     def status(self) -> dict:
         return json.loads(ok("status", PID, "--change", CID).out)
 
-    @expected_defect("H28-06")
     def test_a_finding_the_cache_does_not_know_makes_the_change_status_dirty(self) -> None:
         """The cache says CLEAN, `/health` computes DIRTY; `/status --change` reads the cache."""
         (workspace_path(PID) / "03_specs").mkdir(exist_ok=True)
@@ -100,7 +96,6 @@ class TestStatusOfAChange(unittest.TestCase):
         self.assertEqual(status["health"], "DIRTY")
         self.assertIn("note.md", as_text(status.get("health_detail")), "the detail does not name the finding")
 
-    @expected_defect("H28-06")
     def test_a_cache_with_nothing_behind_it_is_not_a_dirty_change(self) -> None:
         """`/status --change` says 'Health was never evaluated' and DIRTY for a cache no finding backs."""
         update_state(PID, health="DIRTY")
@@ -108,7 +103,6 @@ class TestStatusOfAChange(unittest.TestCase):
         self.assertEqual(status["health"], "CLEAN")
         self.assertNotIn("health_detail", status)
 
-    @expected_defect("H28-06")
     def test_the_stale_story_of_the_change_is_a_line_of_the_change_not_of_the_project(self) -> None:
         (workspace_path(PID) / "04_backlog").mkdir(exist_ok=True)
         (workspace_path(PID) / "04_backlog" / "US-CHG.md").write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
@@ -116,7 +110,7 @@ class TestStatusOfAChange(unittest.TestCase):
         update_state(PID, story_lifecycle={**lifecycle, "US-CHG": {"status": "Stale"}})
         status = self.status()
         self.assertEqual(status["health"], "CLEAN")  # D-46: a change's Stale story never dirties the project
-        self.assertIn("US-CHG", as_text(status.get("change_lines")), "the change's own line is not in change_lines")
+        self.assertIn("US-CHG", as_text(status.get("warnings")), "the change's own line is not in the warnings of the change")
         self.assertEqual(json.loads(ok("status", PID).out)["health"], "CLEAN")
 
 
