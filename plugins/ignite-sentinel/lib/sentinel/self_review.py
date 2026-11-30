@@ -109,7 +109,6 @@ def apply_self_review(project_id: str, source: Path) -> dict[str, object]:
     update_state(
         project_id,
         phase="self_reviewed",
-        health="DIRTY" if merged_new else read_json(base / "state.json", {}).get("health", "CLEAN"),
         gap_counts=counts,
         readiness_stage=readiness_stage_after_gap_change(project_id, counts),
         last_self_review_id=review_id,

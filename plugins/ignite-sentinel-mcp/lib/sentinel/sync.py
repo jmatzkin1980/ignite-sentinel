@@ -185,14 +185,6 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     update_state(
         project_id,
         phase="change_synced",
-        health=(
-            "DIRTY"
-            if gap_merge["merged"]
-            or stale_result.get("stale_stories")
-            or metabolism.get("downstream_stale_artifacts")
-            or suspicious_links
-            else "CLEAN"
-        ),
         last_change_id=change_id,
         # IMP-435 (A-01): what this note changed nothing of, kept for /next until the next /sync
         prose_notice={"event_id": change_id, "notice": prose["notice"]} if prose["notice"] else {},
@@ -324,17 +316,11 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
 
     if not results:
         reindex_workspace(project_id)
-        update_state(project_id, phase="change_scan_completed", health="CLEAN")
+        update_state(project_id, phase="change_scan_completed")
     else:
         update_state(
             project_id,
             phase="change_batch_synced",
-            health="DIRTY" if any(
-                result.get("merged_gaps")
-                or result.get("staleness", {}).get("stale_stories")
-                or result.get("knowledge_metabolism", {}).get("downstream_stale_artifacts")
-                for result in results
-            ) else "CLEAN",
             metrics={"changes_processed": len(results)},
         )
 

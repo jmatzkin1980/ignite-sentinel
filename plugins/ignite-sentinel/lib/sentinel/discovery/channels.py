@@ -503,8 +503,6 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
             "readiness_stage": readiness_stage_after_gap_change(project_id, counts),
             "last_annotation_id": annotation_id,
         }
-        if counts.get("blocking_open", 0):
-            updates["health"] = "DIRTY"
         update_state(project_id, **updates)
 
     result: dict[str, object] = {
@@ -752,8 +750,6 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
             "readiness_stage": readiness_stage_after_gap_change(project_id, counts),
             "last_challenge_id": challenge_id,
         }
-        if counts.get("blocking_open", 0):
-            updates["health"] = "DIRTY"
         update_state(project_id, **updates)
 
     result: dict[str, object] = {
@@ -1159,8 +1155,6 @@ def apply_scrutiny(
             str(spec["state_key"]): report_id,
             "knowledge_ledger_summary": ledger["payload"]["summary"],
         }
-        if counts.get("blocking_open", 0):
-            updates["health"] = "DIRTY"
         update_state(project_id, **updates)
 
     result: dict[str, object] = {

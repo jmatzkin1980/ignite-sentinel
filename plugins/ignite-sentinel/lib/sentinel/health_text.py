@@ -50,6 +50,8 @@ LINE_TEXT: dict[str, dict[str, str]] = {
                           "Llevá el cambio por el comando dueño de Sentinel o por /sync y después borrá esa copia para limpiar este aviso.",
         "derived_unverifiable": "No se puede verificar el artefacto derivado `{id}`: no se registró una huella de sus fuentes al generarlo. "
                                 "Regeneralo con /{id} por el CLI para registrarla.",
+        "derived_unverifiable_strict": "No se puede verificar el artefacto derivado `{id}`: no se registró una huella de sus fuentes al generarlo. "
+                                       "Regeneralo con /{id} por el CLI para registrarla.",
         "derived_drifted": "El artefacto derivado `{id}` puede haberse DESALINEADO: sus fuentes cambiaron desde la generación: {sources}. "
                            "Reconciliá regenerando /{id} por el CLI una vez revisado el cambio, o confirmá que no es material. "
                            "No se reescribió nada.",

@@ -318,7 +318,6 @@ def apply_change_analysis(
     if opened:
         counts = _write_gaps(project_id, gaps)
         _save_change_candidates(base, known)
-        update_state(project_id, health="DIRTY")
         folder = base / ANALYSES_DIR
         folder.mkdir(parents=True, exist_ok=True)
         stored = folder / f"{change_id}-{analysis_path.stem}.json"

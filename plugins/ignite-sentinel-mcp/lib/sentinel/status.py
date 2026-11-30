@@ -7,6 +7,7 @@ from .maturity import maturity_metrics
 from .readiness_verdict import build_readiness_verdict
 from .gaps import parse_gap_table
 from .workspace import read_json, state_path, workspace_path
+from .workspace_state import workspace_state
 
 
 def project_next(project_id: str, change_id: str | None = None) -> dict[str, object]:
@@ -35,14 +36,13 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     """
     if change_id:
         return change_status(project_id, change_id)
-    from .health import current_health
-
     state = read_json(state_path(project_id), {})
-    verdict = build_readiness_verdict(project_id)
+    ws = workspace_state(project_id)  # IMP-448: computed once; the verdict, the next step, `health` and `pending` read it
+    verdict = build_readiness_verdict(project_id, health_state=ws)
     summary: dict[str, object] = {
         "project_id": project_id,
         "phase": state.get("phase", "unknown"),
-        "health": current_health(project_id),  # IMP-439 (D-06): what /health computes now, nothing written
+        "health": ws.health,  # IMP-448: what /health computes now (DIRTY if and only if a line blocks), nothing written
         "project_language": state.get("project_language", "auto"),
         "privacy_mode": state.get("privacy_mode", "local-only"),
         "readiness_stage": state.get("readiness_stage", "DISCOVERY_RAW"),
@@ -55,6 +55,8 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     }
     if "changes" in verdict:  # IMP-396: only a workspace with changes grows the key
         summary["changes"] = verdict["changes"]
+    if ws.pending:  # IMP-448: a transient line (a node not yet indexed, a project just created) with its step; never DIRTY
+        summary["pending"] = [line.text for line in ws.pending]
     from .core.text import project_language
     from .health import STORY_WARNING_TEXT, replaced_in_progress_stories
 
@@ -103,10 +105,11 @@ def change_status(project_id: str, change_id: str) -> dict[str, object]:
 
     crosses = cross_status(project_id, change_id)
     candidates = new_surface_candidates(project_id, change_id)
-    from .health import health_explanation
+    from .readiness_verdict import health_fix_step
 
-    health = str(read_json(state_path(project_id), {}).get("health", ""))
-    detail = health_explanation(project_id)
+    ws = workspace_state(project_id, scope="change", change_id=change_id)  # IMP-448: health is computed, never read from the cache
+    detail = ({"verdict": ws.health, "findings": [line.text for line in ws.blockers[:5]],
+               **health_fix_step(project_id, list(ws.fixes), only_backlog=ws.only_backlog)} if ws.health == "DIRTY" and ws.fixes else None)
     from .prior_decisions import pre_decided_gaps
 
     pre_decided = pre_decided_gaps(project_id, change_id)
@@ -137,7 +140,7 @@ def change_status(project_id: str, change_id: str) -> dict[str, object]:
     return {
         "project_id": project_id,
         "change_id": change_id,
-        "health": health,
+        "health": ws.health,
         **({"health_detail": detail} if detail else {}),
         "round": change.get("round"),
         "border_confirmed": bool(change.get("border_confirmed_at")),
@@ -166,6 +169,7 @@ def change_status(project_id: str, change_id: str) -> dict[str, object]:
         "new_surface_candidates": candidates,
         "warnings": [
             *escalation_warnings(project_id, change_id),
+            *[{"trigger": line.code, "message": line.text} for line in ws.change_lines],
             *_source_warnings(project_id, change_id, sources),
             *_extraction_warnings(project_id, change_id, change, extraction, preserved),
             *_cross_warnings(project_id, change_id, change, crosses, candidates),

@@ -18,16 +18,18 @@ from typing import Any
 
 from .assumptions import assumptions_projection
 from .commands import skill_for_command
+from . import health_catalog as catalog
 from .core.state import read_state
 from .core.text import project_language
 from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
-from .drift import derived_drift_warnings
 from .source_registry import registry_warnings
 from .sources import source_registry_summary
 from .gaps import BLOCKING_GAP_STATUSES, blocking_severities, count_gaps, is_blocking, parse_gap_table
 from .workspace import load_config, workspace_path
+from .workspace_state import WorkspaceState, workspace_state
 
+DRIFT_CODES = ("derived_unverifiable", "derived_unverifiable_strict", "derived_drifted", "derived_drifted_strict")
 VERDICTS = ("READY", "READY_WITH_WARNINGS", "NOT_READY")
 BRIEF_BLOCK_STAGES = {"BRIEF_BELOW_THRESHOLD", "SELF_CORRECTION_FAILED", "UNITS_NOT_IMPLEMENTABLE"}
 
@@ -157,7 +159,8 @@ def build_change_verdict(project_id: str, change_id: str) -> dict[str, Any]:
     }
 
 
-def build_readiness_verdict(project_id: str, release: str | None = None) -> dict[str, Any]:
+def build_readiness_verdict(project_id: str, release: str | None = None, *, health_state: WorkspaceState | None = None) -> dict[str, Any]:
+    ws = health_state or workspace_state(project_id)  # IMP-448: the one result of the state; health and drift are read from it
     base = workspace_path(project_id)
     state = read_state(project_id, {})
     config = load_config(project_id)
@@ -230,11 +233,17 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
     elif crystallization and not crystallization.get("ready_for_development", False):
         warnings.append(f"Development certainty: {crystallization.get('state')}.")
 
-    drift = derived_drift_warnings(project_id)
-    drift_cfg = config.get("drift_gate", {}) if isinstance(config.get("drift_gate"), dict) else {}
-    drift_blocks = bool(drift) and bool(drift_cfg.get("strict", False))
-    gate_matrix.append({"gate": "drift", "state": "STALE" if drift else "CLEAN", "blocks": drift_blocks})
-    (blockers if drift_blocks else warnings).extend(drift)
+    # IMP-448 (H28-08/09): the drift lines and the health blockers come from the one result; strict drift is one blocker
+    # (its own gate row), every other blocker of health is one blocker per fix, and a transient line never blocks.
+    drift_lines = [line for line in (*ws.blockers, *ws.warnings) if line.code in DRIFT_CODES]
+    drift_blocks = any(line.cls == catalog.BLOCKS for line in drift_lines)
+    gate_matrix.append({"gate": "drift", "state": "STALE" if drift_lines else "CLEAN", "blocks": drift_blocks})
+    (blockers if drift_blocks else warnings).extend(line.text for line in drift_lines)
+    own = {line.key for line in ws.blockers if catalog.BY_CODE[line.code].verdict == "own"}
+    health_blockers = [f"{fix['label']} {fix['fix']}" for fix in ws.fixes if not set(fix["findings"]) <= own]
+    if health_blockers:
+        blockers.extend(health_blockers)
+        gate_matrix.append({"gate": "health", "state": "DIRTY", "blocks": True})
 
     # IMP-250a: an open F-NN row is a cross that never finished; an unconfirmed new
     # version waits for a person to say which one governs. Both warn, neither blocks.
@@ -296,7 +305,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None) -> dict
         {str(row.get("closes_gap", "")).upper() for row in projection.get("assumptions", [])} & set(blocking_open)
     )
     result["next_step"] = next_step(project_id, state, result, has_stories=bool(stories), has_brief=brief_exists,
-                                    assumed_blocking=assumed_blocking)
+                                    assumed_blocking=assumed_blocking, health_state=ws)
     # IMP-396: only a workspace with changes grows the key (path A stays as it was), and never inside a
     # release scope: changes are project-level, a release verdict covers the release only.
     if overview is not None and release is None:
@@ -527,15 +536,23 @@ def next_step(
     has_stories: bool,
     has_brief: bool,
     assumed_blocking: list[str] | None = None,
-) -> dict[str, str]:
-    """The one next-step decision, derived from the verdict and the stage."""
+    health_state: WorkspaceState | None = None,
+) -> dict[str, Any]:
+    """The one next-step decision, derived from the verdict and the stage; `pending` (the transient lines) only when there are some."""
+    ws = health_state or workspace_state(project_id)
+    step: dict[str, Any] = _decide_step(project_id, state, verdict, ws, has_stories=has_stories, has_brief=has_brief,
+                                        assumed_blocking=assumed_blocking)
+    if ws.pending:
+        step["pending"] = [line.text for line in ws.pending]
+    return step
+
+
+def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any], ws: WorkspaceState, *, has_stories: bool,
+                 has_brief: bool, assumed_blocking: list[str] | None) -> dict[str, Any]:
     counts = verdict["counts"]
     stage = str(state.get("readiness_stage", "DISCOVERY_RAW"))
-    # IMP-441 (D-41): `/next` names the health step whenever `/status` says DIRTY; a node not yet indexed mid-flow is
-    # transient (the flow indexes it) and does not count by itself.
-    collected = _collect_read_only(project_id)
-    blocking_findings = _blocking_health_findings(collected)
-    dirty = str(state.get("health", "")).upper() == "DIRTY" or _stale_story_pending(project_id) or bool(blocking_findings)
+    # IMP-448: `/next` and `/status` read the same result: DIRTY if and only if a line blocks (a transient line never does).
+    dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
     if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
         key = "ingest"
@@ -549,10 +566,10 @@ def next_step(
         key = "fix_brief"
     elif stage in POST_BRIEF_STAGES and not has_brief:
         key = "brief_missing"  # IMP-325: a deleted brief used to be ignored past /brief
-    elif (dirty or _refresh_pending(project_id)) and (fixes := _health_fixes(project_id, collected)):
+    elif (dirty or ws.refresh_pending) and ws.fixes:
         # IMP-369: the same classification as the DIRTY gate of /backlog, so /next names the
         # concrete command ("Run /specs, then /backlog.") instead of "fix what is unhealthy".
-        return health_fix_step(project_id, fixes, collected)
+        return health_fix_step(project_id, list(ws.fixes), only_backlog=ws.only_backlog)
     elif (coverage_ids := open_coverage_questions(project_id)):
         key = "coverage_question"  # IMP-441 (D-43): named, never blocking
     elif stage == "READY_FOR_SPECS":
@@ -1460,39 +1477,8 @@ HEALTH_TEXT = {
 }
 
 
-def _stale_story_pending(project_id: str) -> bool:
-    """IMP-439 (D-06): a Stale story is a `/health` finding even before `/health` recorded it in state.json."""
-    from .health import backlog_lifecycle_findings
-
-    return bool(backlog_lifecycle_findings(project_id))
-
-
-def _refresh_pending(project_id: str) -> bool:
-    from .protocols import downstream_refresh_pending
-
-    return downstream_refresh_pending(project_id)
-
-
-def _collect_read_only(project_id: str) -> dict[str, Any]:
-    from .health import collect_health
-
-    return collect_health(project_id, read_only=True)  # writes nothing and never opens LanceDB (`/status` stays lazy)
-
-
-def _blocking_health_findings(collected: dict[str, Any]) -> list[str]:
-    """IMP-441 (D-41): the findings that keep health DIRTY for `/next`: all but a node not yet indexed (transient)."""
-    from .health import _NOT_INDEXED_RE
-
-    return [finding for finding in collected["findings"] if not _NOT_INDEXED_RE.match(finding)]
-
-
-def _health_fixes(project_id: str, collected: dict[str, Any] | None = None) -> list[dict[str, Any]]:
-    from .health import health_fixes
-
-    return health_fixes(project_id, collected)
-
-
-def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dict[str, Any] | None = None) -> dict[str, str]:
+def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dict[str, Any] | None = None, *,
+                    only_backlog: bool | None = None) -> dict[str, str]:
     """IMP-369: the next step while health is DIRTY: each fix in order, the first command to run."""
     first = fixes[0]
     command = first["steps"][0]
@@ -1500,10 +1486,13 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
         command = f"{command} {project_id}"
     steps = " ".join(f"{number}. {fix['label']} {fix['fix']}" for number, fix in enumerate(fixes, start=1))
     language = project_language(project_id)
-    if collected is None:
-        collected = _collect_read_only(project_id)
-    findings = collected["findings"]
-    only_backlog = bool(findings) and all(finding in collected["remediated_by_backlog"] for finding in findings)
+    if only_backlog is None:  # a caller with no result of the state (`/health` explains with the raw collect)
+        if collected is None:
+            from .health import collect_health
+
+            collected = collect_health(project_id, read_only=True)
+        findings = collected["findings"]
+        only_backlog = bool(findings) and all(finding in collected["remediated_by_backlog"] for finding in findings)
     frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
     text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
     titles = HEALTH_FIX_TITLES[language]

@@ -117,6 +117,10 @@ CATALOG: tuple[Entry, ...] = (
     _e("derived_drifted_strict", "strict_warning", _DRIFTED, BLOCKS, PR, "derived_drift_warnings",
        "may have DRIFTED: its source(s) changed since", "drift.py", verdict="own",
        note="Only with `drift_gate.strict` (`classify(..., strict=True)`): it is a blocker of the result; the verdict has its own door for it."),
+    # IMP-448 ruling: strict means all foundation drift blocks, as before 0.47.0; a derived artifact with no fingerprint is drift too
+    _e("derived_unverifiable_strict", "strict_warning", r"^Derived artifact `(?P<id>[^`]+)` cannot be verified: .+$", BLOCKS, PR, "derived_drift_warnings",
+       "cannot be verified: no source fingerprint was recorded", "drift.py", verdict="own",
+       note="Only with `drift_gate.strict` (`classify(..., strict=True)`): an unverifiable derived artifact blocks as it did before 0.47.0."),
     _e("foundation_drift_strict", "strict_warning", r"^Foundation for (?P<command>/\w+) may be STALE: `(?P<id>[^`]+)` (?P<rest>.+)$", BLOCKS, PR,
        "foundation_drift_warnings", "may be STALE: `{derived}` was generated before its", "drift.py",
        note="Not produced by `collect_health`: the soft gate of `/specs` and `/backlog` returns it as `foundation_warnings`; "
@@ -133,7 +137,7 @@ CATALOG: tuple[Entry, ...] = (
     _e("needs_context_soft", "warning", _NEEDS_CONTEXT, WARNS, (PROJECT,), "needs_context['message']",
        "Project holds ", "protocols.py"),
     # --- a synthetic line with no producer text: a flow that has not started -----------------------------------------
-    Entry("initialized_dirty", "state", "", TRANSIENT, (PROJECT,), "state.phase", "\"health\": \"DIRTY\"", "workspace.py", "", "",
+    Entry("initialized_dirty", "state", "", TRANSIENT, (PROJECT,), "state.phase", "Nothing has been ingested yet.", "health_text.py", "", "",
           "Phase `initialized`: nothing was ingested yet. `workspace_state` adds it to `pending` with the step `/ingest PID`; "
           "it is the same fact as the `nothing_generated_yet` warning of `/validate`."),
 )

@@ -449,7 +449,6 @@ def evaluate(project_id: str) -> dict[str, object]:
     update_state(
         project_id,
         phase="maturity_evaluated",
-        health="CLEAN" if readiness.startswith("READY") else "DIRTY",
         maturity_metrics=metrics,
     )
     return {
@@ -577,7 +576,6 @@ def generate_project_brief(project_id: str) -> dict[str, object]:
         project_id,
         phase="brief_completed",
         readiness_stage=readiness_stage if has_blocking_gaps else "READY_FOR_SPECS",
-        health="DIRTY" if has_blocking_gaps else "CLEAN",
         gap_counts=gap_counts,
     )
     result["blocked"] = False

@@ -6,6 +6,46 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.47.0] — 2026-11-30
+
+### Breaking for JSON consumers / scripts
+
+- `/backlog`, `/quality` and `/refine-backlog` now refuse live (exit 4, with the next step) when any blocking finding exists at that moment; a script that relied on a stale `CLEAN` in `state.json` now gets the refusal, and one that relied on a stale `DIRTY` no longer does.
+- `/status --change` computes `health` (it no longer reads the stored value; "Health was never evaluated" is gone) and gives `health_detail` only when it is `DIRTY`.
+- `/status`, `/next`, `/validate` and `/health` carry the new key `pending`, present only when a transient line waits (it is absent otherwise).
+- In a workspace in Spanish, the text of `findings`, `warnings` and `health_blockers[].finding` is Spanish (the keys are the same; there is no English alias).
+- The mirror of a release no longer carries a `health` copy.
+
+### Changed
+
+- `/status`, `/next`, `/validate`, `/health`, the guard of `/backlog`, `/quality` and `/refine-backlog`, the readiness verdict, the dashboard and the MCP server read one single result of the workspace state, computed at the moment of the call. The stored `health` in `state.json` is a cache that nobody reads.
+- `/health` is no longer `DIRTY` for a node that is not yet indexed or for a project just created: it lists them under `pending`, with their step (`/reindex`, `/ingest`), and nothing refuses because of them.
+- The `/status` verdict counts the blockers of health (one blocker per fix, and a `health` row in `gate_matrix` only then); a strict drift (`drift_gate.strict`, which still blocks an unverifiable derived file too) is `DIRTY` on every screen.
+- Finding lines, refusals and the health report come out in the language of the workspace.
+
+### Added
+
+- `/health PROJECT_ID --release rN`: the health of a release, computed on its copy; it agrees with `/status --release rN` and `/validate --release rN` (MCP: `sentinel_health(project_id, release)`). A release is delivered when it is `CLEAN`.
+- Key `pending` in `/status`, `/next`, `/validate` and `/health` (see above); the dashboard shows it as a "Pending" row of the summary when there is one.
+
+### Fixed
+
+- The guards stopped `/backlog`, `/quality` and `/refine-backlog` only on a stored `DIRTY`; 13 blocking findings (a metric with no source, a missing path, a story with no parent trace, among others) passed `/quality`. They are refused now (H28-01).
+- A node not yet indexed was `DIRTY` in `/status`, a blocker in `/validate` and ignored by `/next`; every screen now says `CLEAN` with a `pending` step (H28-02).
+- `/health` stored `DIRTY` for a transient line, and a command that wrote could leave a `DIRTY` that no finding backed (H28-03, H28-04).
+- A project just created was `DIRTY` in `/status` and `CLEAN` in `/health`; both say `CLEAN` with a pending `/ingest` (H28-05).
+- `/status --change` read the stored health; it computes it (H28-06).
+- The screens of a release never agreed with `/health`, which had no `--release`; they agree now (H28-07).
+- The readiness verdict could say ready next to a dirty health; it carries the blockers of health (H28-08).
+- A strict drift was a warning in `/status` and `/health` and a blocker in the verdict; it is a blocker everywhere (H28-09).
+- `/health` and the other screens indexed or skipped nodes differently (read-only or not); they now read the same way (H28-10).
+- English finding lines inside Spanish screens are translated (H28-11).
+- The dashboard and the MCP server disagreed with `/status` on what is pending and what needs attention (H28-12).
+
+### Upgrading from 0.45.0 / 0.46.0
+
+- `state["health"]` is a cache that nobody reads any more: nothing to migrate. A workspace with a stale `DIRTY` and no finding behind it becomes `CLEAN`; one with a stale `CLEAN` and a real finding becomes `DIRTY` with its step (a `/quality` that ran before is now refused).
+
 ## [0.46.0] — 2026-11-30
 
 ### Added
