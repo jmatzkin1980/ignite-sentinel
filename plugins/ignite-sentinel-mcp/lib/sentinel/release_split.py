@@ -39,7 +39,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
+from .gaps import parse_gap_rows
 from .split_proposal import (
     PROPOSAL_FILE, SplitProposalError, _Checker, _norm, release_order,
     validate_proposal,
@@ -444,26 +444,11 @@ def validate_partition(brief_text: str, payload: dict[str, Any], open_gaps: set[
 def open_split_gap(project_id: str, row: dict[str, str], language: str) -> None:
     """Open a gap of the series in gaps.md once; reopen it if it was closed. A workspace without gaps.md is left alone.
 
-    The project's gaps only: the gap of a change's series goes through `merge_change_gaps` (IMP-427 task 3)."""
-    from .core.io import write_text
-    from .series_scope import series_scope
-    from .workspace import update_state
+    The project's gaps only: the gap of a change's series goes through `merge_change_gaps` (IMP-427 task 3).
+    IMP-441: the body is the shared `gaps.open_project_gap`, which the coverage question uses too."""
+    from .gaps import open_project_gap
 
-    path = series_scope(project_id).gaps_path
-    if not path.exists():
-        return
-    rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"]
-    current = next((r for r in rows if r.get("id", "").strip("`") == row["id"]), None)
-    if current is not None and str(current.get("status", "")).upper() != "CLOSED":
-        return
-    if current is not None:
-        current.update(status="OPEN", resolution_note="")
-    else:
-        rows.append(row)
-    req_id = rows[0].get("parent", "REQ-001").strip("`") if rows else "REQ-001"
-    write_text(path, render_gaps(project_id, rows, req_id, language))
-    counts = count_gaps(rows)
-    update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
+    open_project_gap(project_id, row, language)
 
 
 def _open_client_gap(project_id: str, ba: str, tech: str, language: str, change_id: str | None = None) -> None:

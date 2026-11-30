@@ -6,6 +6,46 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Added
+
+- `/implementation-feedback PROJECT_ID --source FILE --release rN` records feedback against one release of a confirmed series; it stays in the release and does not touch the project's `/health` (D-29).
+- When a new rule answer covers fewer rules than the earlier one, Sentinel asks `GAP-COV-...` ("does the new answer replace or complement the earlier one?") instead of pairing by position. It applies to the project and to a change re-answered with fewer rows. `Option: A` replaces the rules the new answer covers and keeps the rest; `B` adds and replaces nothing. The question does not block: the old rules stay in force, `/health` stays CLEAN and `/next` names it with the key `coverage_question` (D-43, D-47).
+- `/split --propose` shows each preview finding with its code, where and a plain sentence in the language of the workspace (D-33).
+- `/sync --digest` reports `closed_gap_matches` for the answers that match a gap already closed (D-36).
+- `/setup --status` works on its own (D-18).
+
+### Fixed
+
+- `/setup --offline-from` with a missing folder says which folder or file is missing, before asking for `model2vec` (D-19). `/setup --root` help says it only changes the install command (D-26).
+- Refusals name the next step: `/story-status` lists the legal states (D-20), `/view --artifact prototype-trace` names the command that generates it (D-21), `/split --assess` without a brief names `/brief` (D-22).
+- `/assume` refuses a `closes_gap` that is already closed and says how to reopen it; `/harvest --change` lists the documents that are loaded when the `doc:` is not (D-34, D-35).
+- A `### GAP-FEEDBACK-nnn` heading in `/resolve-gaps` points to `/implementation-feedback`, and an unknown gap id is reported in the language of the workspace (D-23).
+- `/ingest --replace` no longer lists gap resolution reports or the answers of a change among the saved answers (D-31).
+- `/export` of a change brief without `--final` says `draft` (D-24).
+- `/next` says the truth about `/backlog` under a semantic change, names the health step whenever `/status` says DIRTY, and no longer quotes internal `IMP-nnn` ids; the 70 `--help` lines lost them too (D-25, D-26, D-41).
+- `/validate` of a closed brief no longer says it is mostly scaffolding; the empty workspace is VALID with the warning `nothing_generated_yet` and its next step; the validate and health texts follow the language of the workspace (D-27, D-32, D-45).
+- The invalid PROJECT_ID message uses a neutral example (D-28).
+- `feedback_report.md` keeps the findings of every feedback file, grouped by file (D-30).
+- `/view --artifact readiness` explains its `items` count; the suspicious-link review names the oldest pending event and says what clears it (D-37).
+- A story no longer reads "when when", and the benefit of a change story is the objective that change confirmed, not the project's (D-38, D-39).
+- A project `/resolve-gaps` and `/refine-backlog` print `EVT-nnn` instead of a made-up `CHG-nnn` (D-40).
+- A story in progress whose unit was replaced shows in `/health` as a warning and in `/status` as `warnings` (D-42).
+- A Stale story of a change no longer stops the project `/backlog` with the wrong step; it names `/next PROJECT_ID --change CHG-NNN` (D-46).
+- The border guide of an English change teaches `Border:` and the English zone and type words, and the MCP `resolve_gaps` description mentions both (D-44).
+
+### Changed
+
+- `/validate` on an empty workspace stays VALID and adds a warning; `/export` of a change brief without `--final` says `draft`.
+- `feedback_report.md` accumulates by file instead of listing the last file only.
+- A rule answer with fewer rules asks instead of pairing by position (see Added).
+- `/next` names the health step when `/status` says DIRTY.
+- The PROJECT_ID example is now `ALTA_PROV`.
+- **Breaking for JSON consumers (MCP, agents):** project `/resolve-gaps` key `change_id` became `event_id`; project `/refine-backlog` `refinement_id` and `last_change_id` are now `EVT-nnn`; `/split --propose` `partition_preview` gains `findings`; `/status` gains a `warnings` key (only when there is something to warn about); `/validate` can return the warning `nothing_generated_yet`. `--change` ids stay `CHG-nnn`; a 0.43.0 workspace with `CHG-nnn` nodes stays VALID.
+
+### Documented
+
+- Known limits documented in the guide: the `/health` finding lines are in English on Spanish screens (only the fixes are translated); the DIRTY header is English with Spanish steps; the coverage question compares with the latest earlier answer only, not with every rule still in force after a B; `/setup` and invalid-id messages are English only (they have no workspace language); the authority classifier works by folder.
+
 ## [0.43.0] — 2026-11-29
 
 ### Fixed

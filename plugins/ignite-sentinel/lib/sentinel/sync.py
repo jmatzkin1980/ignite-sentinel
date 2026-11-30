@@ -567,7 +567,13 @@ def apply_structured_gap_responses(
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))
     seed_ids = materialize_resolution_seeds(project_id, result["closed"], change_id)  # type: ignore[arg-type]
     decision_ids = materialize_resolution_decisions(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    from .coverage_question import apply_answers, opened_since, recount, snapshot  # IMP-441 (D-43)
+
+    apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
+    before_questions = snapshot(project_id)
     ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    if opened_since(project_id, before_questions):
+        recount(project_id, result)
     for node_id in seed_ids + decision_ids:
         add_edge(project_id, change_id, node_id, "confirms")
     for node_id in ears_ids:

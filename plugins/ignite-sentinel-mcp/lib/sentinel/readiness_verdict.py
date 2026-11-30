@@ -20,6 +20,7 @@ from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from .core.state import read_state
 from .core.text import project_language
+from .coverage_question import open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .drift import derived_drift_warnings
 from .source_registry import registry_warnings
@@ -394,6 +395,12 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
     "resolve_gaps": ("Resolve pending gaps",
                      "No blocking gap is open. Close the remaining ones if you can, or move on: run /brief, then /specs.",
                      "/resolve-gaps {pid} --source PATH"),
+    # IMP-441 (D-43): a new answer that covers fewer rules than the one before; it never blocks and nothing earlier is replaced
+    "coverage_question": ("Answer the coverage question",
+                          "A new answer covers fewer rules than the one before. Say whether it replaces or complements it "
+                          "({ids}): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap "
+                          "in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
+                          "/resolve-gaps {pid} --source PATH"),
     "brief": ("Generate the Project Brief", "Run /brief PROJECT_ID.", "/brief {pid}"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
@@ -424,6 +431,13 @@ CHANGE_CONFIRMATION_STEP = (
     "changes are both quoted), then accept it to apply the change or reject it as a false alarm.",
     "/gaps {pid} --id {gap} --disposition accepted|rejected",
 )
+COVERAGE_TEXT = {
+    "en": (NEXT_STEPS["coverage_question"][0], NEXT_STEPS["coverage_question"][1]),
+    "es": ("Responder la pregunta de cobertura",
+           "Una respuesta nueva cubre menos reglas que la anterior. Decí si la reemplaza o la complementa ({ids}): escribí "
+           "`Opción: A` (reemplaza lo que cubre) u `Opción: B` (complementa) bajo ese gap en un archivo de respuestas y "
+           "corré /resolve-gaps. Hasta entonces nada de lo anterior se marca reemplazado."),
+}
 POST_BRIEF_STAGES = {"READY_FOR_SPECS", "SPECS_BELOW_THRESHOLD", "READY_FOR_BACKLOG"}
 
 
@@ -539,6 +553,8 @@ def next_step(
         # IMP-369: the same classification as the DIRTY gate of /backlog, so /next names the
         # concrete command ("Run /specs, then /backlog.") instead of "fix what is unhealthy".
         return health_fix_step(project_id, fixes, collected)
+    elif (coverage_ids := open_coverage_questions(project_id)):
+        key = "coverage_question"  # IMP-441 (D-43): named, never blocking
     elif stage == "READY_FOR_SPECS":
         key = "specs"
     elif stage == "SPECS_BELOW_THRESHOLD":
@@ -560,6 +576,9 @@ def next_step(
     else:
         key = "brief"
     title, text, command = NEXT_STEPS[key]
+    if key == "coverage_question":
+        title, text = COVERAGE_TEXT[project_language(project_id)]
+        text = text.format(ids=", ".join(coverage_ids))
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
