@@ -227,6 +227,10 @@
   "seconds": 66.6,
   "tests": 16
  },
+ "test_guide_scenarios_h28_guard": {
+  "seconds": 65.0,
+  "tests": 11
+ },
  "test_h27_change_spec_doc": {
   "seconds": 64.1,
   "tests": 9
@@ -559,6 +563,10 @@
   "seconds": 24.8,
   "tests": 16
  },
+ "test_h28_core_state": {
+  "seconds": 24.7,
+  "tests": 11
+ },
  "test_adr_grade_decisions": {
   "seconds": 24.5,
   "tests": 11
@@ -566,6 +574,10 @@
  "test_telemetry": {
   "seconds": 24.1,
   "tests": 7
+ },
+ "test_h28_cache": {
+  "seconds": 24.1,
+  "tests": 6
  },
  "test_h27_change_diagrams": {
   "seconds": 24.0,
@@ -771,6 +783,10 @@
   "seconds": 16.8,
   "tests": 3
  },
+ "test_guide_scenarios_h28_validate": {
+  "seconds": 16.7,
+  "tests": 3
+ },
  "test_h27_extension_speculative": {
   "seconds": 16.6,
   "tests": 11
@@ -798,6 +814,10 @@
  "test_brief_model": {
   "seconds": 15.9,
   "tests": 15
+ },
+ "test_guide_scenarios_h28_status": {
+  "seconds": 15.9,
+  "tests": 7
  },
  "test_annotate": {
   "seconds": 15.8,
@@ -850,6 +870,10 @@
  "test_h27_inc7a_walk": {
   "seconds": 14.4,
   "tests": 1
+ },
+ "test_guide_scenarios_h28_release": {
+  "seconds": 14.2,
+  "tests": 4
  },
  "test_brief_schema": {
   "seconds": 14.1,
@@ -919,6 +943,10 @@
   "seconds": 11.7,
   "tests": 12
  },
+ "test_guide_scenarios_h28_verdict": {
+  "seconds": 11.7,
+  "tests": 6
+ },
  "test_h27_cross_retire": {
   "seconds": 11.5,
   "tests": 4
@@ -982,6 +1010,10 @@
  "test_release": {
   "seconds": 10.3,
   "tests": 27
+ },
+ "test_h28_dashboard": {
+  "seconds": 10.2,
+  "tests": 4
  },
  "test_source_formats": {
   "seconds": 10.1,
@@ -1498,6 +1530,14 @@
  "test_technique_registry": {
   "seconds": 0.1,
   "tests": 13
+ },
+ "test_h28_health_release_surface": {
+  "seconds": 0.1,
+  "tests": 5
+ },
+ "test_h28_health_text": {
+  "seconds": 0.1,
+  "tests": 5
  },
  "test_agent_gap_schemas": {
   "seconds": 0.0,
