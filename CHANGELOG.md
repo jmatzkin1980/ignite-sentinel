@@ -6,6 +6,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Added
+
+- Internal: `sentinel/health_catalog.py` lists every finding and warning `/health` can produce with its class (blocks, warns, transient), its scope (project, change, release) and how `/status`, `/next`, `/validate`, `/health` and the `/backlog` / `/quality` gate read it today. A test fails when a producer or a real finding is missing from the table. No command changes; the guide can now name which findings block (H28 inc 1a, IMP-443).
+
 ## [0.44.0] — 2026-11-30
 
 ### Added
