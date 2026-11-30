@@ -171,7 +171,7 @@ class BorradorDone(SnapshotWorkspaceCase):
 class Keys(unittest.TestCase):
     def test_step_keys(self):
         self.assertEqual(set(CHANGE_COMMANDS), {
-            "scope", "baseline", "lenses", "crosses", "cross_new_surfaces", "coherence", "coherence_view", "extract_inventory", "extract_unreadable", "extract_proposals", "extract_confirm",
+            "scope", "baseline", "lenses", "coverage_question", "crosses", "cross_new_surfaces", "coherence", "coherence_view", "extract_inventory", "extract_unreadable", "extract_proposals", "extract_confirm",
             "extract_confirm_flagged", "extract_partial", "extract_orphans", "preserved", "preserved_answer", "preserved_source",
             "brief", "requirements", "consolidate", "consolidate_confirm", "export_final", "export_not_ready", "extract_verify", "extract_verify_result", "specs", "backlog", "series_closed_units", "series_closed_units_none", "quality", "validate", "done"})
         for language in ("es", "en"):

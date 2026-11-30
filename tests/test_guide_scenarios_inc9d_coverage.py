@@ -19,7 +19,6 @@ from pathlib import Path
 
 from sentinel.change_requirements import load_change_ears
 from sentinel.core.paths import workspace_path
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX9D, FX_ES, P, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, stage, workdir
 
@@ -227,7 +226,6 @@ class _ChangeCoverage:
         Path(name).write_text(coverage_answer(self.language, gap_id, option), encoding="utf-8")
         ok("resolve-gaps", P, "--source", name, "--change", cid)
 
-    @expected_defect("D-47")
     def test_an_answer_with_fewer_rows_opens_the_change_question_and_supersedes_nothing(self) -> None:
         with workdir():
             cid = self.start()
@@ -236,7 +234,6 @@ class _ChangeCoverage:
             self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"], "no GAP-COV question in the change")
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(self.active_ids(cid)))
 
-    @expected_defect("D-47")
     def test_answer_a_supersedes_the_covered_row_and_keeps_the_other(self) -> None:
         with workdir():
             cid = self.start()
@@ -247,7 +244,6 @@ class _ChangeCoverage:
             self.assertNotIn("REQ-EARS-001", active, "the row the new answer adjusts is still active")
             self.assertIn("REQ-EARS-002", active, "the row the new answer leaves out was superseded")
 
-    @expected_defect("D-47")
     def test_answer_b_adds_the_new_row_and_supersedes_nothing(self) -> None:
         with workdir():
             cid = self.start()

@@ -107,6 +107,8 @@ def closed_decisions(project_id: str, change_id: str) -> list[dict]:
         gap_id = str(row.get("id", "")).strip()
         if gap_id in ("", "NONE") or str(row.get("status", "")).strip("`").strip().upper() != "CLOSED":
             continue
+        if gap_id.startswith("GAP-COV-"):
+            continue  # IMP-441: the question "replace or complement" decides nothing about the product: it only settles which rows govern
         note = str(row.get("resolution_note", "")).strip()
         if note in retired or _value(row.get("closure_reason")).lower() in (ASSUMED_CLOSURE, SUPERSEDED_CLOSURE, CONFLICT_RETIRED_CLOSURE):
             continue  # IMP-412/414: withdrawn by a re-recording, closed by an assumption (not a decision) or replaced by a GAP-CHQ answer
