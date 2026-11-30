@@ -94,7 +94,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
         parts = path.relative_to(base).parts
         if parts[0] == ".sentinel" or (parts[0] == "00_raw" and raw_metrics_governed):
             continue
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8", errors="replace")  # a stray non-UTF-8 file must not stop every command (IMP-448: each one computes this)
         if METRIC_RE.search(text) and not re.search(r"(source|fuente|baseline|measured|medido)", text, re.I):
             findings.append(f"Metric without explicit source detected in {path.name}.")
 

@@ -40,6 +40,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - A strict drift was a warning in `/status` and `/health` and a blocker in the verdict; it is a blocker everywhere (H28-09).
 - `/health` and the other screens indexed or skipped nodes differently (read-only or not); they now read the same way (H28-10).
 - English finding lines inside Spanish screens are translated (H28-11).
+- A stray file that is not UTF-8 text inside a workspace stopped `/health` (and, now that every command refreshes the health, would have stopped them all); the scan reads it leniently.
 - The dashboard and the MCP server disagreed with `/status` on what is pending and what needs attention (H28-12).
 
 ### Upgrading from 0.45.0 / 0.46.0
