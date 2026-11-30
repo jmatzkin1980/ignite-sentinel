@@ -175,6 +175,22 @@ class _ChangeMore(_ChangeCoverage):
             self.answer_question(cid, "B")
             self.assertNotEqual(ok("next", P, "--change", cid).json["key"], "coverage_question")
 
+    def test_an_open_question_is_a_warning_of_the_verdict_never_a_build_blocker(self) -> None:
+        from sentinel.changes import deferred_gaps, set_gap_impact
+        from sentinel.readiness_verdict import build_change_verdict
+
+        with workdir():
+            cid = self.start()
+            self.answer(cid, self.one)
+            gap_id = coverage_gaps(P, cid)[0][0]
+            mine = [d for d in deferred_gaps(P, cid) if d["id"] == gap_id]
+            self.assertEqual([d["impact"] for d in mine], ["operativo"], "an open coverage question must not hold back the build")
+            found = build_change_verdict(P, cid)
+            self.assertFalse(any(gap_id in b for b in found["blockers"]), found["blockers"])
+            self.assertTrue(any(gap_id in w for w in found["warnings"]), found["warnings"])
+            set_gap_impact(P, cid, gap_id, "construccion", "the BA decides it does stop the build")  # the BA can still class it
+            self.assertTrue(any(gap_id in b for b in build_change_verdict(P, cid)["blockers"]))
+
     def test_the_question_is_not_a_decision_of_the_change(self) -> None:
         from sentinel.decision_memory import closed_decisions
 
