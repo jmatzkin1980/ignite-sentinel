@@ -20,7 +20,7 @@ from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from .core.state import read_state
 from .core.text import project_language
-from .coverage_question import open_question_ids as open_coverage_questions
+from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .drift import derived_drift_warnings
 from .source_registry import registry_warnings
@@ -618,6 +618,8 @@ CHANGE_TEXT = {
         "lenses": ("Cerrar las preguntas bloqueantes del cambio",
                    "{cid} tiene {n} gap(s) bloqueante(s) abierto(s): respondelos en un archivo de respuestas "
                    "(no en gaps.md, que lo genera Sentinel) y corré /resolve-gaps --change {cid}."),
+        # IMP-441 (D-47): la respuesta del cambio cubre menos filas que la anterior; no bloquea y nada anterior se reemplaza
+        "coverage_question": (COVERAGE_TEXT["es"][0], COVERAGE_TEXT["es"][1].replace("/resolve-gaps", "/resolve-gaps --change {cid}")),
         "brief": ("Compilar el brief del cambio", "Corré /brief --change {cid}: todavía no hay {path}."),
         "brief_stale": ("Recompilar el brief del cambio",
                         "Recompilá el brief del cambio ({cid}): cambió el estado de los gaps. Corré /brief --change {cid}."),
@@ -732,6 +734,7 @@ CHANGE_TEXT = {
                      "{cid} has no source of what is built registered. Load the survey, the SAD or the manual with "
                      "/sources {pid} --load FILE --role linea_de_base --change {cid}. If the change has no baseline, "
                      "say so with /sources {pid} --change {cid} --no-baseline --reason \"…\""),
+        "coverage_question": (COVERAGE_TEXT["en"][0], COVERAGE_TEXT["en"][1].replace("/resolve-gaps", "/resolve-gaps --change {cid}")),
         "lenses": ("Close the change's blocking questions",
                    "{cid} has {n} blocking gap(s) open: answer them in a responses file "
                    "(not in gaps.md, which Sentinel generates) and run /resolve-gaps --change {cid}."),
@@ -864,6 +867,7 @@ CHANGE_COMMANDS = {
     "preserved_source": "/sources {pid} --load PATH --role pedido --change {cid}",
     "brief": "/brief {pid} --change {cid}",
     "requirements": "/resolve-gaps {pid} --source PATH --change {cid}",
+    "coverage_question": "/resolve-gaps {pid} --source PATH --change {cid}",
     "consolidate": "/extract {pid} --change {cid} --consolidate PATH",
     "consolidate_confirm": "/extract {pid} --change {cid} --confirm-replacement {first_replacement}",
     "export_final": "/export {pid} --artifact brief --change {cid} --final",
@@ -883,7 +887,10 @@ CHANGE_COMMANDS = {
 
 def _change_step_key(project_id: str, change_id: str, change: dict[str, Any]) -> str:
     """IMP-396: the first step of the change's sequence that is still pending (`specs` also covers the PRD of the change, written by `/specs --change`)."""
-    return _change_prep_key(project_id, change_id, change) or _change_build_key(project_id, change_id, change)
+    prep = _change_prep_key(project_id, change_id, change)
+    if prep not in ("scope", "baseline", "lenses") and open_change_coverage_questions(project_id, change_id):
+        return "coverage_question"  # IMP-441 (D-47): named, never blocking; before the steps it would otherwise hide behind
+    return prep or _change_build_key(project_id, change_id, change)
 
 
 def _change_prep_key(project_id: str, change_id: str, change: dict[str, Any]) -> str:
@@ -1247,6 +1254,8 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         ctx["items"] = ", ".join(p["id"] for p in partial)
     if text_key == "preserved_answer":
         ctx["ids"] = ", ".join(ears_gaps)
+    if key == "coverage_question":
+        ctx["ids"] = ", ".join(open_change_coverage_questions(project_id, change_id))
     ctx["missing"] = ctx["cross_command"] = ""
     ctx["first_candidate"] = "ID"
     ctx["checks"] = ""

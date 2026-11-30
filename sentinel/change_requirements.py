@@ -241,13 +241,20 @@ Group = tuple[str, str, list[Statement]]  # (key `_row_gap` returns, Source cell
 
 
 def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], language: str = "es",
-                      record_id: str | None = None, lenses: dict[str, str] | None = None) -> dict[str, list[str]]:
+                      record_id: str | None = None, lenses: dict[str, str] | None = None,
+                      ask: bool = False) -> dict[str, list[str]]:
     """Reconcile the REQ-EARS rows of each group (a gap, or an extracted element) of a change.
 
     A row whose (key, statement) is still produced keeps its id and takes the declared Delta, Afecta and
     Superficie in place; a statement no longer produced moves to the Superseded table (its id is never
     reused); a new one takes the next id. An empty group supersedes every row of its key.
+
+    IMP-441 (D-47): with `ask`, a group that produces FEWER statements than its key has rows (and none declares `REMOVED`)
+    supersedes nothing: the rows it leaves out stay active and a `GAP-COV-*` question (replace or complement) is opened.
+    Only the re-answer of a gap sets `ask` (`reconcile_change_ears`).
     """
+    from .coverage_question import hold_for_key, open_change_question, refresh_pending, release_moot
+
     base = workspace_path(project_id)
     path = change_requirements_path(base, change_id)
     result: dict[str, list[str]] = {"added": [], "delta_updated": [], "superseded": []}
@@ -256,18 +263,38 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
     head, active, old = _split_file(original) if exists else ([], [], [])
     next_index = next_ears_index(base)
     new_rows: list[tuple[str, str, str, str, str, str, str, str]] = []
+    asked: list[tuple[str, list[dict[str, str]], list[str]]] = []  # (key, its rows before, the statements produced)
+    matched_ids: dict[tuple[str, str], str] = {}
+    pending: list[tuple[str, list[str]]] = []
     for key_id, source_cell, statements in groups:
         produced: dict[str, Statement] = {}
         for entry in statements:
             produced.setdefault(_cell(entry[0]), entry)
+        held: set[str] = set()
+        ask_now = False
+        if ask and produced:
+            held = hold_for_key(project_id, change_id, key_id)
+            # what the new answer is compared with: the rows of the latest answer, not the ones a question holds in force
+            current = [c for c in (_padded(_row_cells(line)) for line in active if _row_gap(line) == key_id) if c[0] not in held]
+            if held and len(produced) >= len(held):
+                release_moot(project_id, change_id, key_id, language)  # the new answer covers what the old one did
+                held = set()
+            ask_now = len(produced) < len(current) and not any(e[2] == "REMOVED" for e in produced.values())
+            if ask_now:
+                asked.append((key_id, [{"id": c[0], "statement": c[3].replace(_ESCAPED_PIPE, "|")} for c in current], list(produced)))
+            elif held:
+                pending.append((key_id, list(produced)))
         matched: set[str] = set()
         for position, line in enumerate(active):
             if _row_gap(line) != key_id:
                 continue
             cells = _padded(_row_cells(line))
+            if cells[0] in held:
+                continue  # a question about it is open: it stays in force until the BA answers
             key = _cell(cells[3].replace(_ESCAPED_PIPE, "|"))
             if key in produced and key not in matched:
                 matched.add(key)
+                matched_ids[(key_id, key)] = cells[0]
                 _, _, delta, affects, surfaces = produced[key]
                 want_tail, has_tail = source_cell.endswith(A_CONFIRMAR_TAIL), cells[4].endswith(A_CONFIRMAR_TAIL)
                 if cells[2] != delta or cells[5] != affects or cells[6] != surfaces or want_tail != has_tail:
@@ -278,12 +305,15 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
                         cells[4] = cells[4] + A_CONFIRMAR_TAIL if want_tail else cells[4][: -len(A_CONFIRMAR_TAIL)]
                     active[position] = "| " + " | ".join(cells) + " |"
                     result["delta_updated"].append(cells[0])
+            elif ask_now:
+                continue  # fewer rows than before: nothing is superseded until the question is answered
             else:
                 active[position] = ""
                 old.append(line)
                 result["superseded"].append(cells[0])
         for key, (statement, pattern, delta, affects, surfaces) in produced.items():
             if key not in matched:
+                matched_ids[(key_id, key)] = f"REQ-EARS-{next_index:03d}"
                 new_rows.append((f"REQ-EARS-{next_index:03d}", key_id, source_cell, statement, pattern, delta, affects, surfaces))
                 next_index += 1
     active = [line for line in active if line]
@@ -296,8 +326,24 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
         if record_id:
             add_edge(project_id, record_id, node_id, "normalizes")
         result["added"].append(req_id)
-    if not (new_rows or result["delta_updated"] or result["superseded"]):
+    def finish() -> dict[str, list[str]]:  # IMP-441: the questions of the groups that covered less, now that every new row has its id
+        def items(key_id: str, keys: list[str]) -> list[dict[str, str]]:
+            return [{"id": matched_ids[(key_id, k)], "statement": k} for k in keys if (key_id, k) in matched_ids]
+
+        for key_id, before, keys in asked:
+            result.setdefault("questions", []).append(open_change_question(
+                project_id, change_id, key_id, before, items(key_id, keys), language, (lenses or {}).get(key_id, "product")))
+        for key_id, keys in pending:
+            refresh_pending(project_id, change_id, key_id, items(key_id, keys))
         return result
+
+    if not (new_rows or result["delta_updated"] or result["superseded"]):
+        return finish()
+    _write_rows(path, change_id, language, head, active, old)
+    return finish()
+
+
+def _write_rows(path: Path, change_id: str, language: str, head: list[str], active: list[str], old: list[str]) -> None:
     title = head[0] if head and head[0].startswith("# ") else (
         f"# Requisitos del cambio {change_id}" if language == "es" else f"# Change requirements {change_id}"
     )
@@ -312,11 +358,33 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
         lines += [SUPERSEDED_HEADINGS[1 if spanish else 0], "", *TABLE_HEADER, *old, ""]
     path.parent.mkdir(parents=True, exist_ok=True)
     write_text(path, chr(10).join(lines))
-    return result
+
+
+def move_rows(project_id: str, change_id: str, supersede: list[str], restore: list[str], language: str = "es") -> dict[str, list[str]]:
+    """IMP-441 (D-47): the answer to a coverage question: move the named rows to the superseded table, or back to the active one.
+
+    Ids are never reused and nothing is rewritten but the move; a row not where it must be to move is left alone."""
+    path = change_requirements_path(workspace_path(project_id), change_id)
+    moved: dict[str, list[str]] = {"superseded": [], "restored": []}
+    if not path.is_file():
+        return moved
+    head, active, old = _split_file(path.read_text(encoding="utf-8"))
+    for ids, source, target, key in ((supersede, active, old, "superseded"), (restore, old, active, "restored")):
+        for req_id in ids:
+            line = next((x for x in source if _row_cells(x)[0] == req_id), None)
+            if line is not None:
+                source.remove(line)
+                target.append(line)
+                moved[key].append(req_id)
+    if moved["superseded"] or moved["restored"]:
+        active.sort(key=lambda x: _row_cells(x)[0])
+        old.sort(key=lambda x: _row_cells(x)[0])
+        _write_rows(path, change_id, language, head, active, old)
+    return moved
 
 
 def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], responses: dict,
-                          language: str = "es", record_id: str | None = None) -> dict[str, list[str]]:
+                          language: str = "es", record_id: str | None = None, ask: bool = False) -> dict[str, list[str]]:
     """Reconcile the REQ-EARS rows of each (re)closed answer of a change.
 
     A row whose (gap, statement) is still produced keeps its id and takes the declared Delta in place;
@@ -346,7 +414,7 @@ def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], r
             [(statement, pattern, str(delta), affects, surfaces) for statement, pattern in statements],
         ))
         lenses[gap["id"]] = gap.get("lens", "product")
-    return _reconcile_groups(project_id, change_id, groups, language, record_id, lenses)
+    return _reconcile_groups(project_id, change_id, groups, language, record_id, lenses, ask)
 
 
 def reconcile_extraction_ears(project_id: str, change_id: str, element_id: str, statements: list[dict], cite: str,

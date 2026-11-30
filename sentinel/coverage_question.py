@@ -241,3 +241,118 @@ def open_question_ids(project_id: str) -> list[str]:
         return []
     return [str(r["id"]).strip("`") for r in parse_gap_rows(path.read_text(encoding="utf-8"))
             if str(r.get("id", "")).strip("`").startswith(PREFIX) and str(r.get("status", "")).strip("`").upper() != "CLOSED"]
+
+
+# --- change sink ---------------------------------------------------------------------------------------------------
+# IMP-441 (D-47): the same question for a change whose gap answer is given again with fewer rows. The row, the entry and the
+# choice are the pure core above; the sink is the change's own gaps.md (`add_change_gaps`) and its own store of questions.
+
+KIND_CHANGE_RULES = "change_rules"
+
+
+def change_store_path(project_id: str, change_id: str):
+    from .workspace import workspace_path
+
+    return workspace_path(project_id) / "01_discovery" / change_id / "coverage_questions.json"
+
+
+def change_questions(project_id: str, change_id: str) -> dict[str, dict[str, Any]]:
+    from .core.io import read_json
+
+    stored = read_json(change_store_path(project_id, change_id), {})
+    found = stored.get("questions") if isinstance(stored, dict) else None
+    return {str(k): v for k, v in found.items() if isinstance(v, dict)} if isinstance(found, dict) else {}
+
+
+def _save_change(project_id: str, change_id: str, found: dict[str, dict[str, Any]]) -> None:
+    from .core.io import write_json
+
+    path = change_store_path(project_id, change_id)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    write_json(path, {"schema_version": 1, "questions": found})
+
+
+def hold_for_key(project_id: str, change_id: str, key: str) -> set[str]:
+    """The rows an unanswered question of this gap keeps in force (a new answer must not supersede them meanwhile)."""
+    return {str(o["id"]) for e in change_questions(project_id, change_id).values()
+            if e.get("kind") == KIND_CHANGE_RULES and e.get("key") == key and e.get("status") == "open" for o in e.get("old", [])}
+
+
+def open_change_question(project_id: str, change_id: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]],
+                         language: str, lens: str = "product") -> str:
+    """Open (or find) the question of a change answered again with fewer rows; returns its id."""
+    from .crosses.record import add_change_gaps
+
+    row = coverage_gap(KIND_CHANGE_RULES, key, old, new, language, lens)
+    add_change_gaps(project_id, change_id, [row])
+    found = change_questions(project_id, change_id)
+    if row["id"] not in found:
+        found[row["id"]] = new_entry(KIND_CHANGE_RULES, key, old, new)
+        _save_change(project_id, change_id, found)
+    return row["id"]
+
+
+def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[str, str]]) -> None:
+    """The answer was given again while the question was open: it now applies to the rows of the latest answer."""
+    found = change_questions(project_id, change_id)
+    changed = False
+    for entry in found.values():
+        if entry.get("kind") == KIND_CHANGE_RULES and entry.get("key") == key and entry.get("status") == "open" and entry.get("new") != new:
+            entry["new"] = new
+            changed = True
+    if changed:
+        _save_change(project_id, change_id, found)
+
+
+def release_moot(project_id: str, change_id: str, key: str, language: str) -> None:
+    """A new answer covers every row the question held: nothing is left to ask, the question closes."""
+    from .crosses.record import retire_change_gaps
+
+    found = change_questions(project_id, change_id)
+    moot = [i for i, e in found.items() if e.get("kind") == KIND_CHANGE_RULES and e.get("key") == key and e.get("status") == "open"]
+    for gap_id in moot:
+        found[gap_id]["status"] = "moot"
+    if moot:
+        _save_change(project_id, change_id, found)
+        retire_change_gaps(project_id, change_id, moot, "ya no hace falta: la respuesta nueva cubre las reglas anteriores" if language == "es"
+                           else "no longer needed: the new answer covers the earlier rules")
+
+
+def apply_change_answers(project_id: str, change_id: str, closed: list[dict[str, Any]], language: str) -> list[dict[str, Any]]:
+    """Apply the answers `A` / `B` given to the change's `GAP-COV-*` questions; returns what each did.
+
+    A moves the rows the new answer repeats or adjusts to the superseded table (the others stay in force); B moves nothing;
+    a flipped answer takes the other path, which undoes the first. Idempotent for an answer already applied."""
+    from .change_requirements import move_rows
+
+    found = change_questions(project_id, change_id)
+    applied: list[dict[str, Any]] = []
+    for gap in closed:
+        gap_id = str(gap.get("id", "")).strip("`")
+        entry = found.get(gap_id)
+        option = str(gap.get("option", "")).strip().upper()
+        if entry is None or entry.get("kind") != KIND_CHANGE_RULES or option not in ("A", "B") or entry.get("option") == option:
+            continue
+        before = {o: n for o, n in (entry.get("replaces") or {}).items()}
+        decided = choose(entry, option)
+        replaces = {o: n for o, n in decided["replaces"].items() if o != n}  # a row the new answer repeats exactly is not replaced
+        decided["replaces"] = replaces
+        moved = move_rows(project_id, change_id, [o for o in replaces if o not in before], [o for o in before if o not in replaces], language)
+        found[gap_id] = decided
+        applied.append({"id": gap_id, "option": option, "replaced": moved["superseded"], "restored": moved["restored"], "kept": decided["kept"]})
+    if applied:
+        _save_change(project_id, change_id, found)
+    return applied
+
+
+def open_change_question_ids(project_id: str, change_id: str) -> list[str]:
+    """The `GAP-COV-*` rows still OPEN or ANSWERED in the change's gaps.md (what the change's `/next` names)."""
+    from .changes import change_gaps_path
+    from .gaps import parse_gap_rows
+    from .workspace import workspace_path
+
+    path = change_gaps_path(workspace_path(project_id), change_id)
+    if not path.exists():
+        return []
+    return [str(r["id"]).strip("`") for r in parse_gap_rows(path.read_text(encoding="utf-8-sig"))
+            if str(r.get("id", "")).strip("`").startswith(PREFIX) and str(r.get("status", "")).strip("`").upper() != "CLOSED"]
