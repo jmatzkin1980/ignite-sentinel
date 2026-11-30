@@ -277,7 +277,7 @@ Real results (abridged):
 
 ```text
 /health    "verdict": "CLEAN", "findings": []
-/validate  "verdict": "VALID", "findings": [], "warnings": [ "project-brief.md has no evidence-backed signals (0 pending markers): it is mostly scaffolding. ...", "prd.md is partially evidence-backed (score 0.483): 15 pending markers remain.", "..." ]
+/validate  "verdict": "VALID", "findings": [], "warnings": [ "project-brief.md carries no evidence markers (`Evidence:`); its claims cite the source with `[[...]]`.", "prd.md is partially evidence-backed (score 0.483): 15 pending markers remain.", "..." ]
 /status    "verdict": "READY_WITH_WARNINGS", "blockers": [], "ready_to_build": { "ready": true, "line": "Ready to build: yes. No pending mark blocks." }
 /next      "key": "handoff", "title": "Validate and hand off",
            "text": "The backlog and its quality check are done. Run /validate, export what you hand off with /export, and track each story with /story-status."
@@ -298,7 +298,7 @@ The validation prints advisory warnings about thin content; they do not change t
 |---|---|
 | The generated documents | `workspaces/ALTA_PROV/08_context_packs/views/readiness.html` and `views/prd.html`, read-only pages that load nothing from the internet |
 
-Real result of the first (abridged): `"artifact": "readiness"`, `"verdict": "READY_WITH_WARNINGS"`, `"items": 3`. Add `--open` to open the page in the browser. More views, exports and the dashboard are on [page 06](06-deliver-and-follow.md).
+Real result of the first (abridged): `"artifact": "readiness"`, `"verdict": "READY_WITH_WARNINGS"`, `"items": 3`, `"items_note": "workspace + stories + waves + releases: 3 board rows"`. Add `--open` to open the page in the browser. More views, exports and the dashboard are on [page 06](06-deliver-and-follow.md).
 
 ### What you have now
 
@@ -994,6 +994,54 @@ The answer rebuilds the brief by itself, so `/brief` is not needed here. Real re
 
 > **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**: the second answer to `GAP-ACCEPTANCE` replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. The mark is decided when the answer arrives: only an answer that comes **after the project's first backlog** replaces the one before it. Answers to the same question given before the first `/backlog` accumulate (each adds a rule and its story), and the stories of a change do not count as that first backlog. A workspace created before this rule keeps its earlier answers as they are. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
 
+**An answer with fewer rules is asked about, not paired.** Say the new answer to `GAP-ACCEPTANCE` carries one rule where the earlier one carried two (the first rule adjusted, the second not mentioned). Sentinel does not pair rules by position and does not assume the new answer replaces everything: it asks. This is the real result of `/resolve-gaps ALTA_PROV --source input/one-rule.md`, besides the usual keys:
+
+```json
+"coverage_questions": ["GAP-COV-F81A15E6"]
+```
+
+`gaps.md` gains one row (severity medium, origin `coverage`, **not blocking**):
+
+```text
+question: Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers
+(REQ-EARS-001 -> REQ-EARS-003) and what it does not cover stays in force (REQ-EARS-002); (B) it complements: the new
+rules are added and nothing is replaced.
+```
+
+Until it is answered the earlier rules stay in force: `/specs` and `/backlog` replace nothing (`replaced_stories` is absent), `/health` stays `CLEAN`, and `/next` names the question (real answer):
+
+```json
+{
+  "key": "coverage_question",
+  "title": "Answer the coverage question",
+  "text": "A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-F81A15E6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
+  "command": "/resolve-gaps ALTA_PROV --source PATH",
+  "skill": "sentinel-gap-response"
+}
+```
+
+Answer it with the letter, under the question's id, in an answers file (`- Option: A`; `Opción: A` in a Spanish file). Real results of the two answers:
+
+```text
+Option: A   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "A", "replaced": {"REQ-EARS-001": "REQ-EARS-003"}, "kept": ["REQ-EARS-002"]}]
+            after /specs and /backlog: "replaced_stories": {"US-001": "US-003"}; the story of the rule that was left out stays
+Option: B   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "B", "replaced": {}, "kept": ["REQ-EARS-001", "REQ-EARS-002"]}]
+            after /specs and /backlog: no replaced_stories; the new rule is added and nothing is replaced
+```
+
+Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. Known limit: the comparison is against the latest earlier answer of the same question only, and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. Only a project answer to a question that was already answered opens this question; the other places where something new covers less than before are not asked about yet.
+
+<!-- 9b -->
+Change side: the same question for a change that is answered again with fewer rows is added here when that part is merged.
+
+**A replaced story that is already in progress is warned about.** When the story that a later answer replaced is `In Progress`, `In Review` or `Done`, Sentinel leaves it alone and `/backlog` answers `"replacement_review"` instead of `replaced_stories`. The warning no longer lives only in that JSON: `/health` lists it as a warning, and `/status` shows it under `warnings` with the trigger `story_replaced_in_progress` (real output):
+
+```text
+US-001 was replaced by US-003 while it is in progress: finish it, or move it to Stale or Draft (/story-status ALTA_PROV --story US-001 --set Stale|Draft).
+```
+
+It does not make health `DIRTY`, and it clears when the story reaches `Done`, `Stale` or `Draft`.
+
 **5. Close the review.** `/quality` refused here (exit 4): the semantic change was still waiting for a review.
 
 ```text
@@ -1123,7 +1171,16 @@ Real result: `"accepted": ["BREF-001"]`, `"story_count": "1"` and `"verdict": "P
 /implementation-feedback ALTA_PROV --source input/feedback_alta_second_en.json
 ```
 
-Real result: `"accepted": ["IFB-002"]`. Its type is `new-dependency`, so it opens no question, but it blocks all the same: `/health` is `DIRTY` again with *Open implementation feedback blocks DoD for US-001 (1).* until this one is settled. The id is the one you choose in the file: use the next number. The report lists the findings of the file you sent last; the earlier files stay next to it in `07_changes/05_implementation_feedback/` and the findings stay in the project state.
+Real result: `"accepted": ["IFB-002"]`. Its type is `new-dependency`, so it opens no question, but it blocks all the same: `/health` is `DIRTY` again with *Open implementation feedback blocks DoD for US-001 (1).* until this one is settled. The id is the one you choose in the file: use the next number. The report lists every finding, grouped by the file it came from; with one file it is a single table. A real report after the two files of this scenario:
+
+```text
+### From `feedback_alta_en.json`
+| `IFB-001` | gap | `US-001` | `N/A` | open | no | ... |
+### From `feedback_alta_second_en.json`
+| `IFB-002` | new-dependency | `US-001` | `N/A` | open | no | ... |
+```
+
+The earlier files stay next to it in `07_changes/05_implementation_feedback/` and the findings stay in the project state.
 
 ### What you have now
 
@@ -1234,7 +1291,7 @@ Real result once the open finding was resolved: `"verdict": "CLEAN"`.
 |---|---|
 | The documents of the project | `dashboard.html` in the folder you work in; `workspaces/ALTA_PROV/08_context_packs/views/readiness.html`, `diagrams.html`, `prd.html` and `backlog.html`. Each is a read-only page: never edit it |
 
-Real results (abridged): the readiness page says `"verdict": "READY_WITH_WARNINGS"` with `"items": 3`; the diagrams page has `"cards": 3, "drawn": 2, "pending": 1` (two drawn, one pending); the PRD page has `"sections": 42` and `"citations": 28`; the backlog page `"sections": 11`; the dashboard `"count": 1`. Add `--open` to `/dashboard` or `/view` to open the page in the browser.
+Real results (abridged): the readiness page says `"verdict": "READY_WITH_WARNINGS"` with `"items": 3` (and `items_note`, which says what it counts); the diagrams page has `"cards": 3, "drawn": 2, "pending": 1` (two drawn, one pending); the PRD page has `"sections": 42` and `"citations": 28`; the backlog page `"sections": 11`; the dashboard `"count": 1`. Add `--open` to `/dashboard` or `/view` to open the page in the browser.
 
 Two views refuse here because there is nothing to show yet (exit 4, *Artifact not generated yet for /view*): `release-guide` (it exists only for a project split into releases, see the next situation) and `prototype-manual` (it needs a prototype, see [scenario 6](#scenario-6-a-prototype-arrives)). Both name `/next` as the way forward.
 
@@ -1314,14 +1371,15 @@ Real result (abridged): `"artifact": "release-guide"`, `"sections": 7`, written 
 
 Real result: `"previous_status": "Draft"`, `"status": "Ready"`, then `"In Progress"`. Every command that works on a story takes `--release r1`.
 
-**5. The team finds a hole.** In a project that is not split, this is `/implementation-feedback` (scenario 10). In a split project it does not apply: `/implementation-feedback` has no `--release`, and it refuses (exit 4):
+**5. The team finds a hole.** In a project that is not split, this is `/implementation-feedback` (scenario 10). In a split project the finding belongs to the release the team is building:
 
 ```text
-sentinel error: Cannot process implementation feedback before /backlog creates 04_backlog/EPIC-001.md.
-next step: Run /backlog first. (skill: sentinel-backlog)
+/implementation-feedback ALTA_PROV --release r1 --source input/feedback_alta_en.json
 ```
 
-Bring the finding in as a new source instead: `/sync ALTA_PROV --source input/build-note.md --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
+Real result: `"accepted": ["IFB-001"]`, the copy and the report under `07_changes/05_implementation_feedback/r1/`, and the questions a `gap` finding opens in `01_discovery/r1/implementation_feedback_gaps.md`. The feedback stays in the release: the findings, the Definition-of-Done block and the questions belong to `r1`, so the project's `/health` is the same before and after (`CLEAN` here), while the release's own Definition of Done and `/split --close r1` do see them. An unknown release is refused with exit 3 (`r9 is not a release of the confirmed series`) and the next step `Run /next ALTA_PROV --release r1.`
+
+A note that is not a finding of the team can still come in as a new source: `/sync ALTA_PROV --source input/build-note.md --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
 
 **6. Close the release.**
 

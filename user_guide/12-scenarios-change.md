@@ -443,7 +443,7 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 | `export_final` (nine times) | "Class each open item as operational, with the reason." | `/gaps ... --id GAP-... --impact operativo --reason "..."` once per deferred item; the verdict goes from `NOT_READY` to `READY_WITH_WARNINGS` at the ninth |
 | `export_final` | "Give me the final brief." | `/export ... --artifact brief --change CHG-001 --final`: `deliverable: final`, `pending_marks: 0`, `deferred_marks: 9` |
 | `specs` | "Generate the specs." | `/specs ... --change CHG-001`: 7 units, 4 functionalities, 2 preserved requirements |
-| `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen) |
+| `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen). The story of a change takes its benefit from the objective the change itself confirmed ("so that ..."); if the change confirmed none, the story has no benefit clause and the project's objective is not borrowed. A trigger is written once: "when X", never "when when X". |
 | `quality` | "Check the stories." | `/quality ... --change CHG-001`: 5 test cases, verdict `PARTIAL` |
 | `done` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS` |
 
@@ -640,6 +640,8 @@ What happens to an affected story depends on how far it got. These three cases w
 - `Draft`, `Ready` and `Blocked` stories become `Stale`: nothing was built. They stay `Stale` (project health turns `DIRTY`) until you move them with `/story-status`, for example back to `Draft`.
 - `In Progress` and `In Review` stories stay as they are, the new story is a change request, and the output carries a warning to coordinate with whoever is implementing it.
 - `Done` stories stay `Done`, and the new story is a change request. The traceability graph has a `modifies` edge from it to the original.
+
+A change's own `Stale` stories (those of the change, as opposed to stories of the project) no longer block the project's `/backlog`: `/health` lists a warning (`CHG-001 has Stale stories: ... regenerate the change (/next ALTA_PROV --change CHG-001)`) and the project goes on. The project's own `Stale` stories still block.
 
 A `REMOVED` requirement whose stories are all not implemented makes no story: the stories are marked `Stale` and nothing else. The project's `/backlog` keeps these stories when it runs again, and keeps `modificada_por`.
 

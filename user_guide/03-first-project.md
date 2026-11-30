@@ -566,7 +566,7 @@ A *semantic change* is a note that may change the meaning of something already a
 - **It changes nothing that matters.** Record the review: `/trace ALTA_PROV --reviewed EVT-001` (add `--reason "..."` to say why). Real result: `"reviewed_links": 4`, `"health": "CLEAN"`. Use the id `/next` prints: ids are assigned by Sentinel in the order the notes arrive.
 - **It does change something.** Write it as an answer (`### GAP-...`) and run `/resolve-gaps`; the documents are regenerated from it.
 
-`/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed EVT-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
+When two `/sync` notes each flagged links, `/health` and `/view --artifact readiness` always name the oldest pending one; `/trace --reviewed EVT-nnn` takes that one, then `/health` names the next. `/maturity`, `/specs` and the first `/backlog` run while the review is pending, but `/quality` refuses (exit 4) until you record it. After `/trace ALTA_PROV --reviewed EVT-001`, `/next` names `/specs` and the walk goes on as in steps 8 to 11. More in [New source midway](10-new-source-midway.md).
 
 More on the choices in [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) and [New source midway](10-new-source-midway.md).
 

@@ -294,10 +294,10 @@ By default Sentinel finds text by its words. **Semantic memory** adds search by 
 **What it does:** it runs the check below. Nothing is downloaded and the network is not used.
 
 ```text
-/setup --semantic-memory --status
+/setup --status
 ```
 
-A real answer on a machine where it is not installed (the path is on your own disk):
+(`/setup --semantic-memory --status` is the same command.) A real answer on a machine where it is not installed (the path is on your own disk):
 
 ```json
 {
@@ -322,13 +322,16 @@ A real answer on a machine where it is not installed (the path is on your own di
 - `/setup` never installs Python packages for you. If the `model2vec` package is missing it stops before downloading and prints the `pip` command, which you run through your organization's own index.
 - After it installs, run `/reindex PROJECT_ID`: a new embedder changes the embedding version, so the index is rebuilt with it.
 
-What a refusal looks like. `/setup` without `--semantic-memory` exits with code 2 and a usage line:
+What a refusal looks like. `/setup` with neither `--semantic-memory` nor `--status` exits with code 3 and names both ways forward:
 
 ```text
-usage: sentinel setup [-h] --semantic-memory [--offline-from DIR | --status]
-                      [--root ROOT]
-sentinel setup: error: the following arguments are required: --semantic-memory
+sentinel error: /setup needs --semantic-memory (install) or --status (re-verify the installed model).
+next step: /setup --semantic-memory --status (skill: sentinel-health)
 ```
+
+`--root` decides only which repository's workspaces are reindexed (the install command); the model itself always lives in `SENTINEL_HOME`, so `--root` never moves it. This is by design: one model serves every workspace on the machine, so there is nothing to move.
+
+With `--offline-from FOLDER` the folder is checked first (a missing folder or a missing model file exits 3 and names it), before the `model2vec` package. Known limit: the `/setup` messages are English only, because `/setup` has no project and so no workspace language.
 
 With the extra package missing it exits with code 4 (a requirement is missing) and names the command to run (the path to Python is left out here):
 
