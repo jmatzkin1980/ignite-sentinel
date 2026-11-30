@@ -221,6 +221,52 @@ def explicit_replacements(project_id: str) -> dict[str, str]:
     return replaced
 
 
+def _record_groups(rows: list[dict[str, Any]]) -> dict[str, list[list[dict[str, str]]]]:
+    """{gap id: [rows of each record, in order]} of the EARS rows that answer a question."""
+    from .compilers.specs import _EARS_SOURCE_RE
+
+    groups: dict[str, dict[str, list[dict[str, str]]]] = {}
+    for row in rows:
+        found = _EARS_SOURCE_RE.match(str(row.get("source", "")).strip())
+        if found:
+            groups.setdefault(found.group(1), {}).setdefault(found.group(2), []).append(
+                {"id": str(row["id"]), "statement": str(row.get("statement", ""))})
+    return {gap: list(records.values()) for gap, records in groups.items()}
+
+
+def reconcile_legacy_pairs(project_id: str, rows: list[dict[str, Any]], language: str) -> None:
+    """IMP-441 (final review I-1): a 0.43.0 workspace that stamped a fewer-rules answer and paired it by position.
+
+    One time, at `/specs`: for each stamped group with fewer new rules than the earlier record and no coverage question for
+    it, open the `GAP-COV-*` question (same id scheme, `legacy: true` in its entry) and unstamp the new rows, so nothing is
+    paired until the BA answers. `/backlog` then undoes the story replacements 0.43.0 recorded (`legacy_old_rows`).
+    Idempotent: once the question exists (or the rows are unstamped) the group is skipped."""
+    from .gaps import open_project_gap
+    from .workspace import read_state, update_state
+
+    stamped = [str(x) for x in read_state(project_id, {}).get("ears_after_backlog", [])]
+    found = questions(project_id)
+    reopened: set[str] = set()
+    for gap_id, groups in _record_groups(rows).items():
+        for old, new in zip(groups, groups[1:]):
+            new_ids = [item["id"] for item in new]
+            if len(new) >= len(old) or not all(i in stamped for i in new_ids):
+                continue
+            if any(e.get("key") == gap_id and [n.get("id") for n in e.get("new", [])] == new_ids for e in found.values()):
+                continue
+            row = coverage_gap(KIND_RULES, gap_id, old, new, language, "")
+            found.setdefault(row["id"], {**new_entry(KIND_RULES, gap_id, old, new), "legacy": True})
+            open_project_gap(project_id, row, language)
+            reopened.update(new_ids)
+    if reopened:
+        update_state(project_id, **{STATE_KEY: found, "ears_after_backlog": [x for x in stamped if x not in reopened]})
+
+
+def legacy_old_rows(project_id: str) -> set[str]:
+    """The old EARS rows of the questions opened by `reconcile_legacy_pairs`: their story replacements may be undone."""
+    return {str(o["id"]) for e in questions(project_id).values() if e.get("legacy") for o in e.get("old", [])}
+
+
 def recount(project_id: str, result: dict[str, Any]) -> None:
     """The question is a new row in gaps.md after the counts of this run were taken: count again, as `open_split_gap` does."""
     from .gaps import count_gaps, parse_gap_rows

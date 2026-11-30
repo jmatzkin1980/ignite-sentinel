@@ -312,8 +312,12 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
     # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
     # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
+    from ..core.text import project_language
+    from ..coverage_question import explicit_replacements, reconcile_legacy_pairs
+
+    ears_rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
+    reconcile_legacy_pairs(project_id, ears_rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
     stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
-    from ..coverage_question import explicit_replacements
 
     replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped,
                                   explicit_replacements(project_id))
