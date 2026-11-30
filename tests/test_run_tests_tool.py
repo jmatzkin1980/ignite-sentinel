@@ -13,8 +13,13 @@ ROOT = Path(__file__).resolve().parents[1]
 def _tool():
     # Imported by its real name: worker processes (spawn) re-import the module that
     # defines the functions they run, so it must be importable from sys.path.
-    if str(ROOT / "tools") not in sys.path:
-        sys.path.insert(0, str(ROOT / "tools"))
+    # IMP-444: the runner loads tests by bare name (tests/ on sys.path). Run as
+    # `python -m unittest tests.test_run_tests_tool` from the root, tests/ is not on the
+    # path, so the serial loader here failed to import them while the workers (which add
+    # tests/) did not: 2 != 6. Put tests/ on the path the way the runner does.
+    for entry in (ROOT / "tools", ROOT / "tests", ROOT):
+        if str(entry) not in sys.path:
+            sys.path.insert(0, str(entry))
     return importlib.import_module("run_tests")
 
 
@@ -39,7 +44,27 @@ class SlowestReportTests(unittest.TestCase):
 
     def test_slow_modules_list_names_existing_modules(self) -> None:
         tool = _tool()
-        self.assertTrue(tool.selected_modules("fast"))  # raises if the slow list names a missing module
+        self.assertTrue(tool.selected_modules("fast"))
+
+    def test_a_slow_name_whose_module_is_gone_is_skipped_not_fatal(self) -> None:
+        import contextlib
+        import tempfile
+
+        tool = _tool()
+        with tempfile.TemporaryDirectory() as temp:
+            listing = Path(temp) / "slow.txt"
+            listing.write_text("test_prioritization_reference  # 99 s\ntest_removed_long_ago  # 50 s\n", encoding="utf-8")
+            original = tool.SLOW_LIST
+            err = io.StringIO()
+            try:
+                tool.SLOW_LIST = listing
+                with contextlib.redirect_stderr(err):
+                    fast = tool.selected_modules("fast")
+            finally:
+                tool.SLOW_LIST = original
+        self.assertTrue(fast)
+        self.assertNotIn("test_prioritization_reference", fast)  # a real slow module still leaves the tier
+        self.assertIn("test_removed_long_ago", err.getvalue())  # and the stale name is reported once
 
 
 class ParallelRunTests(unittest.TestCase):
@@ -85,9 +110,60 @@ class ParallelRunTests(unittest.TestCase):
         modules = ["test_prioritization_reference", "test_intake_triage_skill"]
         serial = unittest.TextTestRunner(stream=io.StringIO()).run(unittest.defaultTestLoader.loadTestsFromNames(modules))
         merged = tool.run_parallel(modules, 2)
+        self.assertFalse(serial.errors, "the serial side must load the same modules the workers do")
         self.assertTrue(merged.was_successful(), merged.problems)
         self.assertEqual(merged.run, serial.testsRun)
         self.assertEqual(set(merged.module_tests), set(modules))
+
+
+class MeasuredSlowListTests(unittest.TestCase):
+    """IMP-444: slow_modules.txt comes from measured timings, and a stale list fails here."""
+
+    def test_the_slow_list_is_what_the_timings_say_slowest_first(self) -> None:
+        tool = _tool()
+        timings = {"test_a": {"seconds": 3.0, "tests": 4}, "test_b": {"seconds": 40.2, "tests": 9},
+                   "test_c": {"seconds": tool.SLOW_SECONDS, "tests": 1}, "test_d": {"seconds": 40.2, "tests": 2}}
+        text = tool.render_slow_list(timings)
+        names = [line.split("#", 1)[0].strip() for line in text.splitlines() if line and not line.startswith("#")]
+        self.assertEqual(names, ["test_b", "test_d", "test_c"])  # ties by name; test_a is under the threshold
+        self.assertEqual(tool.render_slow_list(timings), text)  # deterministic: refreshing twice changes nothing
+
+    def test_the_committed_list_and_timings_describe_the_current_suite(self) -> None:
+        tool = _tool()
+        modules = sorted(path.stem for path in (ROOT / "tests").glob("test_*.py"))
+        self.assertEqual(tool.staleness_problems(tool.load_timings(), modules), [],
+                         "run: python tools/run_tests.py --tier full --jobs auto --refresh-slow")
+
+    def test_staleness_tolerates_a_few_new_modules_but_not_a_pile(self) -> None:
+        tool = _tool()
+        timings = {f"test_m{i}": {"seconds": 1.0, "tests": 1} for i in range(30)}
+        modules = list(timings)
+        original = tool.SLOW_LIST
+        try:
+            tool.SLOW_LIST = ROOT / "tests" / "no_such_list.txt"  # only the membership is under test here
+            self.assertEqual(tool.staleness_problems(timings, modules + ["test_new1", "test_new2"]), [])
+            many = modules + [f"test_new{i}" for i in range(11)]
+            self.assertTrue(any("no timing" in item for item in tool.staleness_problems(timings, many)))
+            self.assertTrue(any("no longer exist" in item for item in tool.staleness_problems(timings, modules[:15])))
+        finally:
+            tool.SLOW_LIST = original
+
+    def test_refresh_is_suggested_only_when_times_disagree_with_the_list(self) -> None:
+        tool = _tool()
+        listed = {"test_slow", "test_shrunk"}
+        agree = {"test_slow": 200.0, "test_shrunk": 20.0, "test_fast": 3.0}
+        self.assertEqual(tool.refresh_suggestions(agree, listed), [])  # 20 s is within half the threshold: no churn
+        drift = {"test_slow": 200.0, "test_shrunk": 4.0, "test_new_slow": 300.0, "test_fast": 3.0}
+        lines = tool.refresh_suggestions(drift, listed)
+        self.assertIn("--refresh-slow", lines[0])
+        self.assertIn("test_new_slow", lines[1])  # biggest unlisted first
+        self.assertIn("test_shrunk", lines[2])
+        self.assertEqual(len(lines), 3)
+
+    def test_the_isolated_modules_exist(self) -> None:
+        tool = _tool()
+        for name in tool.ISOLATED_MODULES:
+            self.assertTrue((ROOT / "tests" / f"{name}.py").is_file(), name)
 
 
 if __name__ == "__main__":
