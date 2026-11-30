@@ -5,8 +5,8 @@
     python tools/run_tests.py --tier full --slowest 10   # ...then the 10 slowest modules
     python tools/run_tests.py --tier full --jobs auto --slowest 10   # verify.ps1 / verify.sh
 
-The slow set is an explicit list (``tests/slow_modules.txt``), chosen from measured
-durations (``tools/time_tests.py``), so the fast tier is reproducible and reviewable.
+The slow set is an explicit list (``tests/slow_modules.txt``), generated from measured
+durations (see below), so the fast tier is reproducible and reviewable.
 
     python tools/run_tests.py --tier full --jobs auto --refresh-slow   # re-measure, rewrite the slow list (IMP-444)
 
@@ -14,6 +14,15 @@ durations (``tools/time_tests.py``), so the fast tier is reproducible and review
 seconds of a full parallel run); do not edit it by hand. ``--refresh-slow`` runs the whole
 suite and, when it passes, rewrites both files. ``tests/test_run_tests_tool.py`` fails when
 the list no longer matches the timings or the timings no longer cover the suite.
+
+Measure on a quiet machine with ``--jobs auto`` (the committed timings come from 16 workers
+on 16 CPUs; seconds inflate with load, so a refresh on a smaller or busy machine moves
+modules across the threshold). A parallel full run prints a non-failing "refresh suggested"
+line when its times disagree with the list. A module that was removed or renamed is skipped
+by the fast tier with a one-line note; to drop it from the list, delete its key from
+``tests/module_timings.json`` and run ``--slow-from tests/module_timings.json``. The
+Windows + LanceDB step of ci-full names ``test_evals_retrieval`` and ``test_core_flow``
+by hand: keep it in step if the LanceDB-itself modules change tier.
 
 ``--jobs N`` runs whole modules in N worker processes. Modules are the unit because
 a module's fixtures (setUpModule, setUpClass) and its working-directory changes are
@@ -70,8 +79,8 @@ def selected_modules(tier: str) -> list[str]:
         return modules
     slow = slow_modules()
     unknown = sorted(slow - set(modules))
-    if unknown:
-        raise SystemExit(f"tests/slow_modules.txt names modules that do not exist: {', '.join(unknown)}")
+    if unknown:  # a removed/renamed module must not stop the run (staleness_problems tolerates a few)
+        print(f"note: tests/slow_modules.txt names modules that no longer exist, skipped: {', '.join(unknown)}", file=sys.stderr)
     return [name for name in modules if name not in slow]
 
 
@@ -157,6 +166,23 @@ def staleness_problems(timings: dict, modules: list[str], tolerance: int = 10) -
     if SLOW_LIST.is_file() and SLOW_LIST.read_text(encoding="utf-8") != render_slow_list(timings):
         problems.append("tests/slow_modules.txt does not match tests/module_timings.json")
     return problems
+
+
+def refresh_suggestions(module_seconds: dict, listed: set, threshold: float = SLOW_SECONDS) -> list[str]:
+    """Advice, never a failure: modules whose measured time disagrees with the slow list.
+
+    A module at or above the threshold that is not listed, or a listed one that took less
+    than half of it. Pure function of the numbers, so it is tested without timing anything.
+    """
+    unlisted = sorted((name for name, sec in module_seconds.items() if sec >= threshold and name not in listed),
+                      key=lambda name: -module_seconds[name])
+    shrunk = sorted(name for name in listed if name in module_seconds and module_seconds[name] < threshold / 2)
+    lines = [f"  {name}: {module_seconds[name]:.0f} s, not in the slow list" for name in unlisted]
+    lines += [f"  {name}: {module_seconds[name]:.0f} s, listed as slow" for name in shrunk]
+    if not lines:
+        return []
+    return [f"slow list out of date ({len(lines)} modules); refresh on a quiet machine with "
+            "`python tools/run_tests.py --tier full --jobs auto --refresh-slow`"] + lines
 
 
 # --- parallel run (IMP-309) -------------------------------------------------------
@@ -293,6 +319,9 @@ def main(argv: list[str] | None = None) -> int:
     print(merged.report(time.perf_counter() - start), flush=True)
     if args.slowest:
         print("\n" + slowest_report(merged, args.slowest), flush=True)
+    if args.tier == "full" and not args.refresh_slow:
+        for line in refresh_suggestions(merged.module_seconds, slow_modules()):
+            print(line, flush=True)
     if args.timings_out:
         Path(args.timings_out).write_text(json.dumps(timings_payload(merged), indent=1) + "\n", encoding="utf-8")
     if args.refresh_slow:

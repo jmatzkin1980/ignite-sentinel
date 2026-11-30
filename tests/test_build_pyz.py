@@ -16,6 +16,7 @@ from sentinel.build import build_pyz
 ROOT = Path(__file__).resolve().parents[1]
 # /doctor from the zipapp scans the whole repo: about 65 s alone. IMP-444: the parallel runner now
 # runs this module last and alone (tools/run_tests.py ISOLATED_MODULES), so the limit only catches a hang.
+# 180 s is 3x the time measured alone on a 16-core box; confirm on a slower CI runner (windows-latest) and raise it if that one is red.
 DOCTOR_TIMEOUT = 180
 
 PORTABLE_ROOT_FILES = (

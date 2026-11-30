@@ -15,7 +15,7 @@ The rules below exist because, in this repository, the framework and its trial p
 - **CI runs in two tiers (IMP-246).**
   - `ci-fast` runs on every push, in under 5 minutes. It covers the unit suite without `tests/slow_modules.txt`, `/doctor` and the faithfulness eval.
   - `ci-full` runs on every pull request. It covers the whole suite, `/doctor`, the discovery and faithfulness evals, the wheel in a clean venv, and a small matrix: Windows/Linux × 3.10/3.13 × with/without LanceDB × `mcp` 1/2.
-  - The slow list is explicit, picked from `python tools/time_tests.py`. Re-measure it when the suite grows.
+  - The slow list (`tests/slow_modules.txt`) is generated from `tests/module_timings.json`; refresh both on a quiet machine with `python tools/run_tests.py --tier full --jobs auto --refresh-slow` (a full parallel run prints a "refresh suggested" line when it drifts).
   - Actions are pinned by commit SHA and workflows run with read-only permissions.
   - A workflow is a surface contract: it is only proven by a run observed on GitHub.
 - **Supply chain (IMP-289).**

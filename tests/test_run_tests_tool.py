@@ -17,7 +17,7 @@ def _tool():
     # `python -m unittest tests.test_run_tests_tool` from the root, tests/ is not on the
     # path, so the serial loader here failed to import them while the workers (which add
     # tests/) did not: 2 != 6. Put tests/ on the path the way the runner does.
-    for entry in (ROOT / "tools", ROOT / "tests"):
+    for entry in (ROOT / "tools", ROOT / "tests", ROOT):
         if str(entry) not in sys.path:
             sys.path.insert(0, str(entry))
     return importlib.import_module("run_tests")
@@ -44,7 +44,27 @@ class SlowestReportTests(unittest.TestCase):
 
     def test_slow_modules_list_names_existing_modules(self) -> None:
         tool = _tool()
-        self.assertTrue(tool.selected_modules("fast"))  # raises if the slow list names a missing module
+        self.assertTrue(tool.selected_modules("fast"))
+
+    def test_a_slow_name_whose_module_is_gone_is_skipped_not_fatal(self) -> None:
+        import contextlib
+        import tempfile
+
+        tool = _tool()
+        with tempfile.TemporaryDirectory() as temp:
+            listing = Path(temp) / "slow.txt"
+            listing.write_text("test_prioritization_reference  # 99 s\ntest_removed_long_ago  # 50 s\n", encoding="utf-8")
+            original = tool.SLOW_LIST
+            err = io.StringIO()
+            try:
+                tool.SLOW_LIST = listing
+                with contextlib.redirect_stderr(err):
+                    fast = tool.selected_modules("fast")
+            finally:
+                tool.SLOW_LIST = original
+        self.assertTrue(fast)
+        self.assertNotIn("test_prioritization_reference", fast)  # a real slow module still leaves the tier
+        self.assertIn("test_removed_long_ago", err.getvalue())  # and the stale name is reported once
 
 
 class ParallelRunTests(unittest.TestCase):
@@ -127,6 +147,18 @@ class MeasuredSlowListTests(unittest.TestCase):
             self.assertTrue(any("no longer exist" in item for item in tool.staleness_problems(timings, modules[:15])))
         finally:
             tool.SLOW_LIST = original
+
+    def test_refresh_is_suggested_only_when_times_disagree_with_the_list(self) -> None:
+        tool = _tool()
+        listed = {"test_slow", "test_shrunk"}
+        agree = {"test_slow": 200.0, "test_shrunk": 20.0, "test_fast": 3.0}
+        self.assertEqual(tool.refresh_suggestions(agree, listed), [])  # 20 s is within half the threshold: no churn
+        drift = {"test_slow": 200.0, "test_shrunk": 4.0, "test_new_slow": 300.0, "test_fast": 3.0}
+        lines = tool.refresh_suggestions(drift, listed)
+        self.assertIn("--refresh-slow", lines[0])
+        self.assertIn("test_new_slow", lines[1])  # biggest unlisted first
+        self.assertIn("test_shrunk", lines[2])
+        self.assertEqual(len(lines), 3)
 
     def test_the_isolated_modules_exist(self) -> None:
         tool = _tool()
