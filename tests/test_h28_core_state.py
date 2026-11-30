@@ -12,7 +12,7 @@ import unittest
 from unittest.mock import patch
 
 from sentinel.health import collect_health
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.h28_support import (
     P, BuiltProject, JsonBackend, as_text, expected_health, hand_edit, lose_memory, metric_without_source, ok, payload,
     strict_drift, unindexed_node, update_state, workdir, workspace_path,
@@ -108,7 +108,6 @@ class TestReadOnlyAndLostMemory(BuiltProject):
             for key in ("findings", "warnings", "remediated_by_backlog"):
                 self.assertEqual(quick[key], broker[key], key)
 
-    @expected_defect("H28-02")
     def test_a_workspace_that_lost_its_memory_is_clean_with_pending_on_every_screen(self) -> None:
         """A clone with no index: every node is pending, none is a problem of the project (it refreshes with `/reindex`)."""
         lose_memory()

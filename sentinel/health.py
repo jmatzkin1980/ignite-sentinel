@@ -72,40 +72,6 @@ def reconcile_change_only_health(project_id: str) -> str | None:
     return str(run_health(project_id)["verdict"])
 
 
-def current_health(project_id: str, collected: dict | None = None) -> str:
-    """IMP-439 (D-06): the verdict `/health` would give now, computed in memory (writes nothing).
-
-    `/status` and the DIRTY gate read this instead of the `health` field of state.json, which only `/health` and a few
-    commands refresh. A project that was just created (phase `initialized`) keeps the DIRTY `/init` leaves.
-    """
-    state = read_json(state_path(project_id), {})
-    if collected is None:
-        collected = collect_health(project_id, read_only=True)
-    if collected["findings"]:
-        return "DIRTY"
-    if state.get("phase") == "initialized" and str(state.get("health", "")).upper() == "DIRTY":
-        return "DIRTY"
-    return "CLEAN"
-
-
-def health_explanation(project_id: str) -> dict | None:
-    """IMP-406: why health is not CLEAN and the command that clears it (writes nothing); None when it is CLEAN."""
-    from .readiness_verdict import health_fix_step
-
-    state = read_json(state_path(project_id), {})
-    verdict = str(state.get("health", "")).upper()
-    if verdict == "CLEAN":
-        return None
-    collected = collect_health(project_id)
-    findings = list(collected["findings"])
-    if findings:
-        return {"verdict": verdict, "findings": findings[:5],
-                **health_fix_step(project_id, health_fixes(project_id, collected), collected)}
-    return {"verdict": verdict, "findings": [], "title": "Health was never evaluated",
-            "text": f"Nothing keeps health dirty: DIRTY is the state /init leaves until /health runs. Run /health {project_id}.",
-            "command": f"/health {project_id}"}
-
-
 def collect_health(project_id: str, read_only: bool = False) -> dict:
     """The /health findings and warnings, computed without writing anything.
 
@@ -755,25 +721,6 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
 
 
 THEN_JOINER = {"en": ", then ", "es": ", luego "}
-
-
-def health_blockers(project_id: str) -> list[dict[str, str]]:
-    """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
-
-    The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
-    """
-    from .core.text import project_language
-
-    from .health_text import line_text  # IMP-448: the line in the workspace language (wave 2 replaces this function)
-
-    collected = collect_health(project_id)
-    joiner = THEN_JOINER[project_language(project_id)]  # IMP-441 (D-45): the union speaks the workspace language
-    blockers: list[dict[str, str]] = []
-    for fix in health_fixes(project_id, collected):
-        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
-        for finding in fix["findings"]:
-            blockers.append({"finding": line_text(finding, project_language(project_id)), "next_step": joiner.join(dict.fromkeys(steps))})
-    return blockers
 
 
 def open_blocking_gaps(project_id: str) -> list[str]:
