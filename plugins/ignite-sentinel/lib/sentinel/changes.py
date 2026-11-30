@@ -644,7 +644,8 @@ GAP_IMPACTS = ("construccion", "operativo")
 
 
 def deferred_gaps(project_id: str, change_id: str) -> list[dict]:
-    """IMP-406: the change's open questions that do not block, each with the class the BA gave it (build by default)."""
+    """IMP-406: the change's open questions that do not block, each with the class the BA gave it (build by default; a coverage question operational)."""
+    from .coverage_question import PREFIX  # IMP-441 (D-47): an open coverage question is named, never blocking (operational unless classed)
     from .gaps import BLOCKING_GAP_STATUSES, blocking_severities
 
     change = get_change(project_id, change_id)
@@ -662,7 +663,8 @@ def deferred_gaps(project_id: str, change_id: str) -> list[dict]:
             continue
         mark = classed.get(row["id"]) or {}
         found.append({"id": row["id"], "lens": row.get("lens", ""), "severity": severity,
-                      "impact": mark.get("impact", "construccion"), "reason": mark.get("reason", ""),
+                      "impact": mark.get("impact", "operativo" if str(row["id"]).strip("`").startswith(PREFIX) else "construccion"),
+                      "reason": mark.get("reason", ""),
                       "classed": bool(mark)})
     return found
 

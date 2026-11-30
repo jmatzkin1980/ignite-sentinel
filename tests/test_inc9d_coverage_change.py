@@ -127,6 +127,36 @@ class _ChangeMore(_ChangeCoverage):
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
 
+    prose = "Purchasing will define how the incomplete registrations are handled after the next workshop."
+
+    def test_an_answer_with_no_row_at_all_opens_the_question_and_supersedes_nothing(self) -> None:
+        with workdir():
+            cid = self.start()
+            res = self.answer(cid, self.prose)
+            self.assertEqual(res["superseded_rows"], [], "zero rows is also less than was decided: it must ask")
+            self.assertEqual(len(res["coverage_questions"]), 1)
+            self.assertEqual(self.superseded_ids(cid), [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+
+    def test_with_no_row_a_supersedes_every_old_row_and_b_keeps_them(self) -> None:
+        with workdir():
+            cid = self.start()
+            self.answer(cid, self.prose)
+            self.answer_question(cid, "A")
+            self.assertEqual(self.superseded_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+            self.assertEqual(self.active_ids(cid), [])
+            self.answer_question_again(cid, "B")
+            self.assertEqual(self.superseded_ids(cid), [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+
+    def test_with_no_row_an_input_that_declares_removed_applies_without_asking(self) -> None:
+        with workdir():
+            cid = self.start()
+            res = self.reply(cid, self.prose, delta="REMOVED")
+            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
+
     def test_next_of_the_change_names_the_question_and_it_does_not_block(self) -> None:
         with workdir():
             cid = self.start()
@@ -144,6 +174,22 @@ class _ChangeMore(_ChangeCoverage):
             self.assertNotEqual(ok("validate", P, "--change", cid).json.get("verdict"), "BLOCKED")
             self.answer_question(cid, "B")
             self.assertNotEqual(ok("next", P, "--change", cid).json["key"], "coverage_question")
+
+    def test_an_open_question_is_a_warning_of_the_verdict_never_a_build_blocker(self) -> None:
+        from sentinel.changes import deferred_gaps, set_gap_impact
+        from sentinel.readiness_verdict import build_change_verdict
+
+        with workdir():
+            cid = self.start()
+            self.answer(cid, self.one)
+            gap_id = coverage_gaps(P, cid)[0][0]
+            mine = [d for d in deferred_gaps(P, cid) if d["id"] == gap_id]
+            self.assertEqual([d["impact"] for d in mine], ["operativo"], "an open coverage question must not hold back the build")
+            found = build_change_verdict(P, cid)
+            self.assertFalse(any(gap_id in b for b in found["blockers"]), found["blockers"])
+            self.assertTrue(any(gap_id in w for w in found["warnings"]), found["warnings"])
+            set_gap_impact(P, cid, gap_id, "construccion", "the BA decides it does stop the build")  # the BA can still class it
+            self.assertTrue(any(gap_id in b for b in build_change_verdict(P, cid)["blockers"]))
 
     def test_the_question_is_not_a_decision_of_the_change(self) -> None:
         from sentinel.decision_memory import closed_decisions

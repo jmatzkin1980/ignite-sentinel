@@ -519,7 +519,11 @@ def _finish_change_resolution(
     delegated = record_gap_delegations(  # IMP-412: a closed answer that says who confirmed it, on behalf of the BA
         project_id, change_id, resolution_results["closed"], responses or {}, saved)
     decisions = [gap for gap in resolution_results["closed"] if gap["id"] not in assumed_ids]
-    reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id)
+    from .coverage_question import apply_change_answers
+
+    # IMP-441 (D-47): an answer A/B to a coverage question of the change is applied first; then an answer that covers fewer rows asks
+    coverage_choices = apply_change_answers(project_id, change_id, decisions, language)
+    reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id, ask=True)
     change = get_change(project_id, change_id)
     prior_overridden = _mark_prior_overridden(base, change_id, decisions)
     from .prior_decisions import reconcile_priors
@@ -571,6 +575,8 @@ def _finish_change_resolution(
         "pre_decided": [gap["id"] for gap in resolution_results["gaps"] if str(gap.get("status", "")).strip("`").upper() == PRE_DECIDED],
         "prior_overridden": prior_overridden,
         "decision_conflicts": conflicts["opened"],
+        **({"coverage_questions": reconciled["questions"]} if reconciled.get("questions") else {}),
+        **({"coverage": coverage_choices} if coverage_choices else {}),
         **({"superseded": replaced} if replaced else {}),
         **({"restored": restored} if restored else {}),
         **({"conflicts_retired": conflicts["retired"]} if conflicts["retired"] else {}),
