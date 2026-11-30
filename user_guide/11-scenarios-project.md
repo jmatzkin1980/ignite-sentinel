@@ -1031,6 +1031,10 @@ Option: B   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "B", "replaced": {
 
 Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. Known limit: the comparison is against the latest earlier answer of the same question only, and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. Only a project answer to a question that was already answered opens this question; the other places where something new covers less than before are not asked about yet.
 
+Known limit: rules that a coverage answer keeps in force (the ones answer A leaves uncovered, or every earlier rule under B) are not compared again by later re-answers. A later answer that revises one of them is added next to it, nothing asks, and nothing marks the old rule replaced. To retire one, use the explicit paths (`/ingest --replace`, `--retire`).
+
+**Upgrading from 0.43.0.** If you re-answered a rule question with fewer rules on 0.43.0, Sentinel paired the new rule with an old one by position and marked that story Stale. On 0.44.0 the next `/specs` asks instead: it opens `GAP-COV-...` for that question, and the next `/backlog` puts those stories back to the status they had before (Draft if unknown). Nothing stays replaced until you answer (A replaces what the new answer covers, B adds). It happens once; running `/specs` again does nothing more.
+
 <!-- 9b -->
 Change side: the same question for a change that is answered again with fewer rows is added here when that part is merged.
 
