@@ -41,13 +41,17 @@ MIRRORED = ("03_specs", "04_backlog", "05_quality", "06_traceability", "08_conte
 # 07_changes is input (the source log the brief's `sources` citations resolve to); it is not mirrored back
 NOT_COPIED = {*MIRRORED, "memory.lancedb", WORK_DIR, "state.json"}
 TEXT_SUFFIXES = {".md", ".html", ".json", ".txt", ".mdx", ".csv"}
-# what the release's own pipeline writes into state: kept in the mirror, never taken from the project
+# what the release's own pipeline writes into state: kept in the mirror, never taken from the project.
+# IMP-448 (H28-07): `health` is not here: it is a cache of the release's own `/health`, not pipeline state (the
+# project's is never copied and the mirror's own is dropped at each refresh: nothing reads it, see MIRROR_DROPPED);
+# `readiness_stage` stays (it is the release's own stage).
 RELEASE_STATE_KEYS = {
-    "phase", "health", "readiness_stage", "metrics", "prd_section_readiness", "specs_gate", "specs_gate_warnings",
+    "phase", "readiness_stage", "metrics", "prd_section_readiness", "specs_gate", "specs_gate_warnings",
     "story_lifecycle", "story_replacements", "story_gates", "acceptance_criteria_freezes", "stale_spec_units", "derived_source_fingerprints",
     "artifact_hashes", "command_log", "last_command", "last_command_at",
     "implementation_feedback",  # IMP-441 (D-29): the feedback of a release is the release's, not the project's
 }
+MIRROR_DROPPED = {"health"}  # a cache of `/health`: neither copied from the project nor kept from the previous mirror
 # IMP-441 (D-29): the feedback outputs of the mirror go to `<folder>/<rN>/`; the project's own are not copied into the mirror
 FEEDBACK_DIR = ("07_changes", "05_implementation_feedback")
 FEEDBACK_GAPS = ("01_discovery", "implementation_feedback_gaps.md")
@@ -78,7 +82,7 @@ def release_verdict(project_id: str, rid: str) -> dict[str, Any] | None:
     _ACTIVE.update(release=rid, main=str(root / "workspaces" / project_id))
     try:
         with _in_dir(mirror_root):
-            return build_readiness_verdict(project_id)
+            return build_readiness_verdict(project_id, release=rid)  # IMP-448: the release scope of the one computation
     finally:
         _ACTIVE.pop("release", None)
         _ACTIVE.pop("main", None)
@@ -215,8 +219,8 @@ def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
         if (mirror / "01_discovery" / stale).exists():
             remove(mirror / "01_discovery" / stale)  # the mirror's own copy; the project keeps its assessment
     main_state = read_json(main / "state.json", {}) or {}
-    state = {k: v for k, v in main_state.items() if k not in RELEASE_STATE_KEYS}
-    state.update({k: v for k, v in previous_state.items() if k in RELEASE_STATE_KEYS or k not in main_state})
+    state = {k: v for k, v in main_state.items() if k not in RELEASE_STATE_KEYS | MIRROR_DROPPED}
+    state.update({k: v for k, v in previous_state.items() if k in RELEASE_STATE_KEYS or (k not in main_state and k not in MIRROR_DROPPED)})
     state["release_scope"] = rid
     write_json(mirror / "state.json", state)
     graph = mirror / "06_traceability" / "traceability_graph.json"
