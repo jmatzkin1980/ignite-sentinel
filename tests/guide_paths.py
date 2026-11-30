@@ -50,11 +50,17 @@ def expected_defect(defect_id: str):
     return wrap
 
 
-# IMP-439 (inc 9c): status of every defect id, kept in step with docs/evolution/inc9c-ledger.md (git-ignored).
+# IMP-439 (inc 9c) and IMP-441 (inc 9d): status of every defect id, kept in step with docs/evolution/inc9c-ledger.md (git-ignored).
 # `tests/test_inc9c_ledger.py` fails when an `expected_defect` mark names an id that is `fixed` here.
 INC9C_LEDGER = {
     "D-01": "fixed", "D-02": "fixed", "D-03": "fixed", "D-04": "fixed", "D-05": "fixed",
     "D-06": "fixed", "D-07": "fixed", "D-08": "fixed", "D-09": "fixed", "D-10": "fixed",
     "D-11": "fixed", "D-12": "fixed", "D-13": "documented", "D-14": "deferred", "D-15": "fixed",
     "D-15b": "deferred", "D-16": "fixed", "D-17": "fixed",
+    # IMP-441 (0.44.0): the inc 9d defects, `open` until the task that fixes one says `fixed` (docs/evolution/inc9d-ledger.md)
+    "D-18": "fixed", "D-19": "fixed", "D-20": "fixed", "D-21": "fixed", "D-22": "fixed", "D-23": "fixed", "D-24": "fixed",
+    "D-25": "fixed", "D-26": "fixed", "D-27": "fixed", "D-28": "fixed", "D-29": "fixed", "D-30": "fixed", "D-31": "fixed",
+    "D-32": "fixed", "D-33": "fixed", "D-34": "fixed", "D-35": "fixed", "D-36": "fixed", "D-37": "fixed", "D-38": "fixed",
+    "D-39": "fixed", "D-40": "fixed", "D-41": "fixed", "D-42": "fixed", "D-43": "fixed", "D-44": "fixed", "D-45": "fixed",
+    "D-46": "fixed", "D-47": "fixed",
 }

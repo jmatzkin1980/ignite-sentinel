@@ -436,21 +436,27 @@ def suspicious_links_state(project_id: str, change_id: str, links: list[dict[str
     /health finding. A neutral /sync no longer wipes a review still pending:
     only a review or a regeneration does.
     """
-    from .health import pending_suspicious_links
+    from .health import SEMANTIC_QUEUE_KEY, pending_suspicious_links
     from .knowledge.metabolism import downstream_stale_artifacts
+    from .workspace import read_json
 
-    if not links and pending_suspicious_links(project_id) is not None:
+    waiting = pending_suspicious_links(project_id) is not None
+    if not links and waiting:
         return {}
-    return {
-        "suspicious_trace_links": {
-            "change_id": change_id,
-            "count": len(links),
-            "links": links,
-            "recorded_at": utc_now(),
-            "recorded_at_ns": utc_now_ns(),
-            "downstream_artifacts": downstream_stale_artifacts(workspace_path(project_id)) if links else [],
-        }
+    marker = {
+        "change_id": change_id,
+        "count": len(links),
+        "links": links,
+        "recorded_at": utc_now(),
+        "recorded_at_ns": utc_now_ns(),
+        "downstream_artifacts": downstream_stale_artifacts(workspace_path(project_id)) if links else [],
     }
+    if links and waiting:
+        # D-37: an older review is still pending; this one queues behind it, so the id /health names stays the oldest
+        state = read_json(workspace_path(project_id) / "state.json", {})
+        return {SEMANTIC_QUEUE_KEY: [*(state.get(SEMANTIC_QUEUE_KEY) or []), marker]}
+    queued = read_json(workspace_path(project_id) / "state.json", {}).get(SEMANTIC_QUEUE_KEY)
+    return {"suspicious_trace_links": marker, **({SEMANTIC_QUEUE_KEY: []} if queued else {})}
 
 
 def focus_query_for_change(note: str, change_text: str, limit: int = 600) -> str:
@@ -561,7 +567,13 @@ def apply_structured_gap_responses(
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))
     seed_ids = materialize_resolution_seeds(project_id, result["closed"], change_id)  # type: ignore[arg-type]
     decision_ids = materialize_resolution_decisions(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    from .coverage_question import apply_answers, opened_since, recount, snapshot  # IMP-441 (D-43)
+
+    apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
+    before_questions = snapshot(project_id)
     ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    if opened_since(project_id, before_questions):
+        recount(project_id, result)
     for node_id in seed_ids + decision_ids:
         add_edge(project_id, change_id, node_id, "confirms")
     for node_id in ears_ids:

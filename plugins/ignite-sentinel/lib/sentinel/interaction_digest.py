@@ -331,6 +331,7 @@ def render_interaction_digest(
     proposed_response_ref: str | None,
     source_row: dict[str, Any] | None = None,
     hints: list[dict[str, Any]] | None = None,
+    closed_matches: list[dict[str, Any]] | None = None,
 ) -> str:
     """Human-readable digest. Explicit empty markers when a section has no signal
     (acceptance: artifacts with no signal produce an explicit empty digest, never
@@ -394,6 +395,12 @@ def render_interaction_digest(
             rows.append(f"- \"{hint['quote']}\" (`{source_ref}` L{hint['line']}) -> related: {', '.join(related)}")
         return "\n".join(rows)
 
+    closed_line = "".join(
+        f"\n- `{m['gap_id']}`: {m['reason']} (`{source_ref}` L{m['line']}); not a candidate answer."
+        for m in (closed_matches or []))
+    if closed_line:
+        closed_line = "\n\nLines that matched a gap already closed:" + closed_line
+
     row_line = (
         f"Source row: `{source_row['id']}` (authority `{source_row.get('authority') or 'unclassified'}`)."
         if source_row
@@ -423,7 +430,7 @@ def render_interaction_digest(
 
 {gap_answer_rows()}
 
-{response_line}
+{response_line}{closed_line}
 
 ## (b) Decision Candidates -> /self-review (decision channel)
 
@@ -501,6 +508,9 @@ def build_interaction_digest(
     lines = iter_citable_lines(source_text)
     open_gaps = load_open_gaps(base)
     gap_candidates = gap_answer_candidates(open_gaps, lines)
+    closed_matches = [{"gap_id": c["gap_id"], "reason": "already closed", "quote": c["quote"], "line": c["line"]}
+                      for c in gap_answer_candidates(
+                          [{"id": g["id"], "description": g["text"]} for g in load_closed_gaps(base)], lines)]  # D-36: the closed set, same function
     decisions = decision_candidates(lines)
     asm_signals = asm_contradiction_signals(metabolism)
     new_gaps = new_gaps or []
@@ -523,11 +533,13 @@ def build_interaction_digest(
             proposed_response_path.as_posix() if proposed_response_path else None,
             source_row,
             hints,
+            closed_matches,
         ))
     return {
         "digest_path": digest_path.as_posix(),
         "proposed_response_path": proposed_response_path.as_posix() if proposed_response_path else None,
         "gap_answer_candidates": [c["gap_id"] for c in gap_candidates],
+        "closed_gap_matches": closed_matches,
         "decision_candidates": len(decisions),
         "new_gaps": list(new_gaps),
         "invalidated_assumptions": asm_signals["invalidated"],

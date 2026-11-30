@@ -186,7 +186,7 @@ def count_prd_evidence_citations(body: str) -> int:
     citation_patterns = (
         r"`REQ-[A-Z0-9-]+`",
         r"`REQ-\d+`",
-        r"`CHG-\d+`",
+        r"`(?:CHG|EVT)-\d+`",  # D-40: a project event is cited like a change
         r"`DEC-\d+`",
         r"`GAP-[A-Z0-9-]+`",
         r"`SPEC-[A-Z0-9-]+`",
@@ -228,7 +228,7 @@ def maturation_telemetry(project_id: str) -> dict[str, object]:
     closed_by_response_source = {"client": 0, "domain": 0, "inference": 0}
     if log_path.exists():
         for line in log_path.read_text(encoding="utf-8").splitlines():
-            if not line.startswith("| ") or "CHG-" not in line:
+            if not line.startswith("| ") or ("CHG-" not in line and "EVT-" not in line):  # D-40: 0.44.0 logs an event
                 continue
             iterations += 1
             cells = parse_table_rows(line)[0]

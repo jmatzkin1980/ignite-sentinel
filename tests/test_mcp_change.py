@@ -44,3 +44,10 @@ class McpForwardsChange(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class McpDescriptionTeachesBothBorders(unittest.TestCase):
+    def test_mcp_description_mentions_both(self) -> None:
+        text = sentinel_mcp.TOOL_DESCRIPTIONS["resolve_gaps"]
+        for word in ("Borde", "Border", "adyacente", "adjacent", "preservado", "preserved", "screen", "integration"):
+            self.assertIn(word, text)

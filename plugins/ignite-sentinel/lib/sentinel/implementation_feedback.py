@@ -59,6 +59,8 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
     feedback_dir.mkdir(parents=True, exist_ok=True)
     archived = unique_path(feedback_dir / source.name)
     archive_payload(base, source, archived)
+    for item in accepted:
+        item["source_file"] = archived.name  # IMP-441 (D-30): the report groups the accumulated findings by this file
     report_path = write_feedback_report(project_id, accepted, rejected, archived, story_index)
     write_feedback_gaps(project_id, accepted)
 
@@ -394,6 +396,23 @@ def open_feedback_for_story(project_id: str, story_id: str) -> list[dict[str, st
     return sorted(result, key=lambda item: item["id"])
 
 
+REPORT_TEXT = {
+    "es": {"from": "Desde", "unknown": "origen desconocido (anterior a 0.44.0)"},
+    "en": {"from": "From", "unknown": "unknown origin (before 0.44.0)"},
+}
+
+
+def report_findings(project_id: str, accepted: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """IMP-441 (D-30): every finding the workspace holds (the state accumulates them) with this run's on top."""
+    state = read_json(state_path(project_id), {})
+    payload = state.get("implementation_feedback", {}) if isinstance(state, dict) else {}
+    stored = payload.get("findings", {}) if isinstance(payload, dict) else {}
+    merged = {key: item for key, item in (stored if isinstance(stored, dict) else {}).items() if isinstance(item, dict)}
+    for item in accepted:
+        merged[item["id"]] = item
+    return list(merged.values())
+
+
 def write_feedback_report(
     project_id: str,
     accepted: list[dict[str, Any]],
@@ -401,27 +420,47 @@ def write_feedback_report(
     source: Path,
     story_index: dict[str, dict[str, Any]] | None = None,
 ) -> Path:
+    from .core.text import project_language
+
     path = workspace_path(project_id) / "07_changes" / "05_implementation_feedback" / "feedback_report.md"
-    # IMP-433: the Change column appears only when an accepted finding is on a story of a change (the project's report is untouched)
-    changes = {item["id"]: str((story_index or {}).get(item["story_id"], {}).get("change", "")) for item in accepted}
+    findings = report_findings(project_id, accepted)
+    # IMP-433: the Change column appears only when a listed finding is on a story of a change (the project's report is untouched)
+    changes = {item["id"]: str((story_index or {}).get(item["story_id"], {}).get("change", "")) for item in findings}
     with_change = any(changes.values())
-    accepted_rows = "\n".join(
-        ("| `{id}` | {type} | `{story}` | {change} | `{ac}` | {status} | {stale} | {summary} |" if with_change
-         else "| `{id}` | {type} | `{story}` | `{ac}` | {status} | {stale} | {summary} |").format(
-            id=item["id"],
-            type=item["type"],
-            story=item["story_id"],
-            change=changes[item["id"]] or "N/A",
-            ac=item.get("acceptance_criteria") or "N/A",
-            status=item["status"],
-            stale="yes" if item.get("mark_stale") else "no",
-            summary=table_cell(item["summary"], 160),
-        )
-        for item in accepted
-    ) or "| N/A | N/A | N/A | N/A | N/A | N/A | N/A |"
     header = ("| Finding | Type | Story | Change | AC | Status | Marks Stale | Summary |\n| --- | --- | --- | --- | --- | --- | --- | --- |"
               if with_change else
               "| Finding | Type | Story | AC | Status | Marks Stale | Summary |\n| --- | --- | --- | --- | --- | --- | --- |")
+
+    def rows(items: list[dict[str, Any]]) -> str:
+        return "\n".join(
+            ("| `{id}` | {type} | `{story}` | {change} | `{ac}` | {status} | {stale} | {summary} |" if with_change
+             else "| `{id}` | {type} | `{story}` | `{ac}` | {status} | {stale} | {summary} |").format(
+                id=item["id"],
+                type=item["type"],
+                story=item["story_id"],
+                change=changes[item["id"]] or "N/A",
+                ac=item.get("acceptance_criteria") or "N/A",
+                status=item["status"],
+                stale="yes" if item.get("mark_stale") else "no",
+                summary=table_cell(item["summary"], 160),
+            )
+            for item in items
+        ) or "| N/A | N/A | N/A | N/A | N/A | N/A | N/A |"
+
+    # IMP-441 (D-30): grouped by the file each finding came from; a state older than 0.44.0 has no file for its findings
+    groups: dict[str, list[dict[str, Any]]] = {}
+    for item in findings:
+        groups.setdefault(str(item.get("source_file") or ""), []).append(item)
+    if len(groups) <= 1:
+        accepted_block = header + "\n" + rows(findings)  # one file (or none): the report as it always was
+    else:
+        text = REPORT_TEXT[project_language(project_id)]
+        order = sorted(groups, key=lambda key: (key != "", list(groups).index(key)))  # unknown origin first, then by first appearance
+        blocks = []
+        for name in order:
+            title = f"`{name}`" if name else text["unknown"]
+            blocks.append(f"### {text['from']} {title}\n\n{header}\n{rows(groups[name])}")
+        accepted_block = "\n\n".join(blocks)
     rejected_rows = "\n".join(f"| `{item['id']}` | {item['reason']} |" for item in rejected) or "| N/A | N/A |"
     write_text(path, f"""# Implementation Feedback Report - {project_id}
 
@@ -431,8 +470,7 @@ This report records downstream implementation findings as governed feedback. Fin
 
 ## Accepted Findings
 
-{header}
-{accepted_rows}
+{accepted_block}
 
 ## Rejected Findings
 

@@ -456,7 +456,7 @@ If you received many unrelated requests at once and are not sure how many projec
 
    ```json
    {
-     "change_id": "CHG-001",
+     "event_id": "EVT-001",
      "path": ".../07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
      "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
      "answered": [],
@@ -469,7 +469,7 @@ If you received many unrelated requests at once and are not sure how many projec
    }
    ```
 
-   The record id (`CHG-001`) is the log entry of this answer round, not a change request. If the answers came in another shape, the `sentinel-gap-response` skill helps put them in this one. The five questions about the brief itself (`GAP-BRIEF-S1` to `S5`) take one line with one piece per brief place, each starting with the place number (`1.2: ...`, `3.4: ...`): see [what the answers look like](06-deliver-and-follow.md#what-the-answers-look-like).
+   The record id (`EVT-nnn`, key `event_id`) is the log entry of this answer round: an event, not a change request. In 0.42.0 and 0.43.0 it was printed as `change_id` / `CHG-nnn`; JSON readers must read `event_id`. If the answers came in another shape, the `sentinel-gap-response` skill helps put them in this one. The five questions about the brief itself (`GAP-BRIEF-S1` to `S5`) take one line with one piece per brief place, each starting with the place number (`1.2: ...`, `3.4: ...`): see [what the answers look like](06-deliver-and-follow.md#what-the-answers-look-like).
 
 2. Repeat the round until the assistant stops saying it is waiting for the client.
 
@@ -487,7 +487,7 @@ If you received many unrelated requests at once and are not sure how many projec
 
    ```json
    {
-     "change_id": "CHG-002",
+     "event_id": "EVT-002",
      "closed": ["GAP-BUSINESS-RULES"],
      "answered": ["GAP-TECH-DATA-SOURCE"],
      "partially_closed": ["GAP-TECH-NFR"],

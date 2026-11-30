@@ -5,4 +5,4 @@ Vista derivada READ-ONLY de los gaps ya cerrados: cada pregunta es un gap elicit
 ### P1. Señal de aceptación
 
 - **R:** Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas.
-- **Fuente:** `GAP-ACCEPTANCE` / `CHG-001`
+- **Fuente:** `GAP-ACCEPTANCE` / `EVT-001`

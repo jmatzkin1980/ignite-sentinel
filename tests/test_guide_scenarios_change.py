@@ -808,7 +808,7 @@ EXPECT["series_change"] = {
     "assessment": ("no_split", "releases", SERIES_ASK, "answers `no_split`"),
     "keep_single_refusal": ("CHG-001 has no escalation warnings to decide on", "releases", SERIES_ASK,
                             "CHG-001 has no escalation warnings to decide on"),
-    "preview_valid": ({"valid": True, "codes": []}, "releases", SERIES_PROPOSE, '"partition_preview": {"valid": true, "codes": []}'),
+    "preview_valid": ({"valid": True, "codes": [], "findings": []}, "releases", SERIES_PROPOSE, '"partition_preview": {"valid": true, "codes": [], "findings": []}'),
     "waves": ({"0": ["r1"], "1": ["r2"], "2": ["r3"]}, "releases", SERIES_CONFIRM, '"waves": {"0": ["r1"], "1": ["r2"], "2": ["r3"]}'),
     "client_gap": ("GAP-SPLIT-CLIENT", "releases", SERIES_CONFIRM, '"client_confirmation_gap": "GAP-SPLIT-CLIENT"'),
     "r1_units": (["SPEC-U-001", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"], "releases", "## 4. Work one release at a time",

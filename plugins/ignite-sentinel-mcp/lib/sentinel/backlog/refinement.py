@@ -107,7 +107,7 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
     refinement_id = add_node(
         project_id,
-        "CHG",
+        "CHG" if change_id else "EVT",  # D-40: a project /refine-backlog is an event, not a change
         "backlog_refinement",
         report_path,
         f"Backlog refinement from {source.name}",

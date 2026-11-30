@@ -140,13 +140,13 @@ Si nadie puede decidir ahora y el BA acepta avanzar con un supuesto: `- Estado d
 Answers are not written in this file: they go in a separate file (for example `input/respuestas/CHG-nnn-answers.md`) and are processed with `/resolve-gaps P --source FILE --change CHG-nnn`.
 
 When answering GAP-SCOPE of a change, add the border below the answer: one `zone | type | name` line per surface.
-Zones: nuevo, adyacente, preservado. Types: pantalla, proceso, endpoint, dato, rol, integracion, regla.
+Zones: new, adjacent, preserved. Types: screen, process, endpoint, data, role, integration, rule.
 An optional fourth field, `alias`, gives a short name to repeat in Surface (up to 40 characters, no `;` or `|`, no accents, unique in the border): `zone | type | name | alias`. Surface accepts the name or the alias and always stores the name.
 
-    - Borde:
-      - nuevo | pantalla | "Save draft" button in the supplier registration
-      - adyacente | endpoint | Current submission of the supplier registration
-      - preservado | proceso | Full submission of the registration
+    - Border:
+      - new | screen | "Save draft" button in the supplier registration
+      - adjacent | endpoint | Current submission of the supplier registration
+      - preserved | process | Full submission of the registration
 
 To close a gap with what the baseline already says, confirm the answer and add the reason with its citation (a path under 00_raw/ and a literal quote of at least 20 characters):
 

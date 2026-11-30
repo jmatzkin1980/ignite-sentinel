@@ -5,4 +5,4 @@ READ-ONLY derived view of the already-closed gaps: each question is an elicited 
 ### Q1. Acceptance Signal
 
 - **A:** When queue metrics are available, the system shall display open risk queues.
-- **Source:** `GAP-ACCEPTANCE` / `CHG-001`
+- **Source:** `GAP-ACCEPTANCE` / `EVT-001`

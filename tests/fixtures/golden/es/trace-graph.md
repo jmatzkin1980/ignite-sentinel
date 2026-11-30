@@ -23,26 +23,26 @@ flowchart TD
     DISC_003["DISC-003<br/>knowledge_ledger"]
     style DISC_003 fill:#dcfce7,stroke:#15803d
     DISC_004["DISC-004<br/>source_synthesis"]
-    CHG_001["CHG-001<br/>change"]
-    style CHG_001 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_001["EVT-001<br/>change"]
+    style EVT_001 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_002["DEC-002<br/>gap_resolution_report"]
     SEED_002["SEED-002<br/>identity_seed"]
     DEC_003["DEC-003<br/>decision"]
     REQ_002["REQ-002<br/>ears_requirement"]
-    CHG_002["CHG-002<br/>change"]
-    style CHG_002 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_002["EVT-002<br/>change"]
+    style EVT_002 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_004["DEC-004<br/>gap_resolution_report"]
-    CHG_003["CHG-003<br/>change"]
-    style CHG_003 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_003["EVT-003<br/>change"]
+    style EVT_003 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_005["DEC-005<br/>gap_resolution_report"]
-    CHG_004["CHG-004<br/>change"]
-    style CHG_004 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_004["EVT-004<br/>change"]
+    style EVT_004 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_006["DEC-006<br/>gap_resolution_report"]
-    CHG_005["CHG-005<br/>change"]
-    style CHG_005 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_005["EVT-005<br/>change"]
+    style EVT_005 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_007["DEC-007<br/>gap_resolution_report"]
-    CHG_006["CHG-006<br/>change"]
-    style CHG_006 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    EVT_006["EVT-006<br/>change"]
+    style EVT_006 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_008["DEC-008<br/>gap_resolution_report"]
     REQ_003["REQ-003<br/>project_brief"]
     PRD_001["PRD-001<br/>prd"]
@@ -131,37 +131,37 @@ flowchart TD
     DISC_003 -->|grounds| REQ_001
     RAW_001 -->|summarized_by| DISC_004
     DISC_004 -->|grounds| REQ_001
-    CHG_001 -->|produces| DEC_002
-    CHG_001 -->|resolves| GAP_001
-    CHG_001 -->|confirms| SEED_002
-    CHG_001 -->|confirms| DEC_003
-    CHG_001 -->|normalizes| REQ_002
+    EVT_001 -->|produces| DEC_002
+    EVT_001 -->|resolves| GAP_001
+    EVT_001 -->|confirms| SEED_002
+    EVT_001 -->|confirms| DEC_003
+    EVT_001 -->|normalizes| REQ_002
     DISC_002 -->|consolidated_by| DISC_003
-    CHG_002 -->|produces| DEC_004
-    CHG_002 -->|resolves| GAP_001
-    CHG_002 -->|confirms| SEED_002
-    CHG_002 -->|confirms| DEC_003
-    CHG_002 -->|normalizes| REQ_002
-    CHG_003 -->|produces| DEC_005
-    CHG_003 -->|resolves| GAP_001
-    CHG_003 -->|confirms| SEED_002
-    CHG_003 -->|confirms| DEC_003
-    CHG_003 -->|normalizes| REQ_002
-    CHG_004 -->|produces| DEC_006
-    CHG_004 -->|resolves| GAP_001
-    CHG_004 -->|confirms| SEED_002
-    CHG_004 -->|confirms| DEC_003
-    CHG_004 -->|normalizes| REQ_002
-    CHG_005 -->|produces| DEC_007
-    CHG_005 -->|resolves| GAP_001
-    CHG_005 -->|confirms| SEED_002
-    CHG_005 -->|confirms| DEC_003
-    CHG_005 -->|normalizes| REQ_002
-    CHG_006 -->|produces| DEC_008
-    CHG_006 -->|resolves| GAP_001
-    CHG_006 -->|confirms| SEED_002
-    CHG_006 -->|confirms| DEC_003
-    CHG_006 -->|normalizes| REQ_002
+    EVT_002 -->|produces| DEC_004
+    EVT_002 -->|resolves| GAP_001
+    EVT_002 -->|confirms| SEED_002
+    EVT_002 -->|confirms| DEC_003
+    EVT_002 -->|normalizes| REQ_002
+    EVT_003 -->|produces| DEC_005
+    EVT_003 -->|resolves| GAP_001
+    EVT_003 -->|confirms| SEED_002
+    EVT_003 -->|confirms| DEC_003
+    EVT_003 -->|normalizes| REQ_002
+    EVT_004 -->|produces| DEC_006
+    EVT_004 -->|resolves| GAP_001
+    EVT_004 -->|confirms| SEED_002
+    EVT_004 -->|confirms| DEC_003
+    EVT_004 -->|normalizes| REQ_002
+    EVT_005 -->|produces| DEC_007
+    EVT_005 -->|resolves| GAP_001
+    EVT_005 -->|confirms| SEED_002
+    EVT_005 -->|confirms| DEC_003
+    EVT_005 -->|normalizes| REQ_002
+    EVT_006 -->|produces| DEC_008
+    EVT_006 -->|resolves| GAP_001
+    EVT_006 -->|confirms| SEED_002
+    EVT_006 -->|confirms| DEC_003
+    EVT_006 -->|normalizes| REQ_002
     REQ_001 -->|crystallizes| REQ_003
     SEED_001 -->|grounds| REQ_003
     DISC_002 -->|informs| REQ_003

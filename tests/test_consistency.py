@@ -227,7 +227,7 @@ def validate_hides_health(point: dict) -> list[str]:
     listed = {item["finding"]: item for item in validate.get("health_blockers", [])}
     for finding in health.get("findings", []):
         item = listed.get(finding)
-        warned = [w for w in validate.get("warnings", []) if finding in w and "Next step: " in w]
+        warned = [w for w in validate.get("warnings", []) if finding in w and ("Next step: " in w or "Próximo paso: " in w)]  # IMP-441 (D-45)
         if not item or not item.get("next_step") or not warned:
             found.append(f"/health lists {finding!r} but /validate does not name it with a next step")
     return found
@@ -293,9 +293,13 @@ class TestFieldConsistency(unittest.TestCase):
         shutil.copytree(built["dirs"]["quality"], work)
         shutil.copy(FX / "minutes_committee_en.md", work / "input" / "minutes_committee_en.md")
         shutil.copy(FX / "feedback_alta_en.json", work / "input" / "feedback_alta_en.json")
+        for name in ("answers_alta_round2_en.md", "refinement_alta_en.json"):  # D-40: the project's two other event commands
+            shutil.copy(FX / name, work / "input" / name)
         ghosts: dict[str, set[str]] = {}
         with isolated_flow(work):
             commands = {
+                "refine-backlog": ["refine-backlog", PID, "--source", "input/refinement_alta_en.json"],
+                "resolve-gaps": ["resolve-gaps", PID, "--source", "input/answers_alta_round2_en.md"],
                 "story-status": ["story-status", PID, "--story", "US-001", "--set", "Ready"],
                 "implementation-feedback": ["implementation-feedback", PID, "--source", "input/feedback_alta_en.json"],
                 "sync": ["sync", PID, "--source", "input/minutes_committee_en.md"],

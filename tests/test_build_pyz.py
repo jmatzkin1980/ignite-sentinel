@@ -16,7 +16,7 @@ from sentinel.build import build_pyz
 ROOT = Path(__file__).resolve().parents[1]
 # /doctor takes about 13 s on its own; a cold zipapp start inside the parallel suite
 # (IMP-309, one process per CPU) went past 60 s, so the limit only catches a hang.
-DOCTOR_TIMEOUT = 180
+DOCTOR_TIMEOUT = 480  # IMP-441: /doctor from the zipapp scans the whole repo; under a full parallel verify it passed 180 s twice
 
 PORTABLE_ROOT_FILES = (
     ".gitignore",

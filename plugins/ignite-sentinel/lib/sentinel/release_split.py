@@ -39,7 +39,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
+from .gaps import parse_gap_rows
 from .split_proposal import (
     PROPOSAL_FILE, SplitProposalError, _Checker, _norm, release_order,
     validate_proposal,
@@ -63,6 +63,66 @@ PARTITION_CODES = (
     "contract_changed_without_delta", "relaxed_without_source", "relaxed_without_restore", "relaxed_forbidden",
     "enabler_without_demo", "release_without_outcome_metric", "tentacle_partition_defect", "integrator_premise",
 )
+# IMP-441 (D-33): one sentence per partition code, in the workspace language, for the preview of `/split --propose`
+PARTITION_PHRASES = {
+    "es": {
+        "contract_shape": "un contrato necesita id K<N>, nombre, tipo, creador y definicion",
+        "single_owner": "un contrato lo crea exactamente una release de la serie",
+        "duplicate_owner": "otra release ya crea ese contrato: un solo creador",
+        "extension_without_cross_note": "un artefacto extendido por dos o mas releases lleva nota cruzada y orden de merge",
+        "operation_without_consumer": "cada operacion de un contrato nombra la release que la consume",
+        "edge_without_why": "cada dependencia lleva su motivo por destino",
+        "edge_without_contract": "una dependencia dura nombra el contrato que consume",
+        "unknown_contract": "la dependencia consume un contrato que la propuesta no declara",
+        "contract_owner_mismatch": "el contrato consumido lo crea otra release que el destino de la dependencia",
+        "asymmetric_edge": "las dependencias van en pares simetricos con la misma fuerza",
+        "missing_contract": "hay un ciclo de dependencias: falta un contrato que lo corte",
+        "hard_edge_wave": "una dependencia dura apunta a una ola anterior",
+        "hard_edge_on_conditional": "una release comprometida no puede depender de una condicional",
+        "coverage_missing": "cada pieza del brief va a exactamente una release (o a un esbozo fuera del horizonte): esta no esta en ninguna",
+        "coverage_duplicate": "la pieza esta en mas de una release: un solo dueno",
+        "contract_changed_without_delta": "un contrato congelado cambio sin un delta auditado",
+        "relaxed_without_source": "una regla relajada cita textual la regla del brief que relaja",
+        "relaxed_without_restore": "una regla relajada nombra la release que la relaja y la posterior que la restaura",
+        "relaxed_forbidden": "una regla legal, regulatoria o Must nunca se relaja",
+        "enabler_without_demo": "un habilitador dice como se demuestra terminado",
+        "release_without_outcome_metric": "cada release nombra el chequeo de cierre que corre alguien externo",
+        "tentacle_partition_defect": "el gap que decide una condicional se repite en otras releases: la condicional no esta aislada",
+        "integrator_premise": "la integradora depende de todas las releases no condicionales y consume algo de cada una",
+    },
+    "en": {
+        "contract_shape": "a contract needs an id K<N>, name, kind, creator and definition",
+        "single_owner": "a contract is created by exactly one release of the series",
+        "duplicate_owner": "another release already creates that contract: one creator only",
+        "extension_without_cross_note": "an artifact extended by two or more releases carries a cross note and a merge order",
+        "operation_without_consumer": "each operation of a contract names the release that consumes it",
+        "edge_without_why": "each dependency carries its reason per target",
+        "edge_without_contract": "a hard dependency names the contract it consumes",
+        "unknown_contract": "the dependency consumes a contract the proposal does not declare",
+        "contract_owner_mismatch": "the consumed contract is created by a release other than the dependency target",
+        "asymmetric_edge": "dependencies come in symmetric pairs with the same strength",
+        "missing_contract": "there is a dependency cycle: a contract is missing to cut it",
+        "hard_edge_wave": "a hard dependency points to an earlier wave",
+        "hard_edge_on_conditional": "a committed release cannot depend on a conditional one",
+        "coverage_missing": "each piece of the brief goes to exactly one release (or to a sketch outside the horizon): this one is in none",
+        "coverage_duplicate": "the piece is in more than one release: exactly one owner",
+        "contract_changed_without_delta": "a frozen contract changed without an audited delta",
+        "relaxed_without_source": "a relaxed rule cites verbatim the brief rule it relaxes",
+        "relaxed_without_restore": "a relaxed rule names the release that relaxes it and a later one that restores it",
+        "relaxed_forbidden": "a legal, regulatory or Must rule is never relaxed",
+        "enabler_without_demo": "an enabler says how it is shown done",
+        "release_without_outcome_metric": "each release names the closing check an external person runs",
+        "tentacle_partition_defect": "the gap that decides a conditional repeats in other releases: the conditional is not isolated",
+        "integrator_premise": "the integrator depends on every non-conditional release and consumes something from each",
+    },
+}
+
+
+def partition_phrase(code: str, language: str) -> str:
+    """The one-sentence reason of a partition code in `language` ('' for a code outside the table)."""
+    return PARTITION_PHRASES["es" if language == "es" else "en"].get(code, "")
+
+
 # the six validated anti-patterns of the model, by the finding codes that reveal them
 ANTI_PATTERN_CODES = {
     "layer_cut": ("layer_cut",),
@@ -384,26 +444,11 @@ def validate_partition(brief_text: str, payload: dict[str, Any], open_gaps: set[
 def open_split_gap(project_id: str, row: dict[str, str], language: str) -> None:
     """Open a gap of the series in gaps.md once; reopen it if it was closed. A workspace without gaps.md is left alone.
 
-    The project's gaps only: the gap of a change's series goes through `merge_change_gaps` (IMP-427 task 3)."""
-    from .core.io import write_text
-    from .series_scope import series_scope
-    from .workspace import update_state
+    The project's gaps only: the gap of a change's series goes through `merge_change_gaps` (IMP-427 task 3).
+    IMP-441: the body is the shared `gaps.open_project_gap`, which the coverage question uses too."""
+    from .gaps import open_project_gap
 
-    path = series_scope(project_id).gaps_path
-    if not path.exists():
-        return
-    rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"]
-    current = next((r for r in rows if r.get("id", "").strip("`") == row["id"]), None)
-    if current is not None and str(current.get("status", "")).upper() != "CLOSED":
-        return
-    if current is not None:
-        current.update(status="OPEN", resolution_note="")
-    else:
-        rows.append(row)
-    req_id = rows[0].get("parent", "REQ-001").strip("`") if rows else "REQ-001"
-    write_text(path, render_gaps(project_id, rows, req_id, language))
-    counts = count_gaps(rows)
-    update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
+    open_project_gap(project_id, row, language)
 
 
 def _open_client_gap(project_id: str, ba: str, tech: str, language: str, change_id: str | None = None) -> None:

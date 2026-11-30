@@ -47,6 +47,9 @@ A change keeps the same layout one level down: `02_requirements/CHG-001/series/`
 | Your decision to move a unit | `series/scope_changes.md` and `.json` (dated record of every move) |
 | The closing check of a release | The release marked closed in `partition.json`, with the evidence file kept |
 | `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next` | Their usual files, in the sub-folder `<layer>/rN/` |
+| `--release rN` on `/implementation-feedback` | `07_changes/05_implementation_feedback/rN/` (copy and `feedback_report.md`) and `01_discovery/rN/implementation_feedback_gaps.md` |
+
+The feedback of the development team goes to the release it was found in: `/implementation-feedback ALTA_PROV --release r1 --source FILE`. Its findings, its Definition-of-Done block and its questions belong to `r1` (the release's own Definition of Done and `/split --close r1` see them); the project's `/health` does not change. An unknown release is refused with the next step `Run /next ALTA_PROV --release r1.`
 
 Without `--release` a command works on the whole project, and nothing changes for a project that was never split. The state of the project (`state.json`) is not touched by a release run.
 
@@ -61,7 +64,7 @@ Without `--release` a command works on the whole project, and nothing changes fo
 /brief ALTA_PROV --profile UI --genesis greenfield
 ```
 
-Without that brief, `/split --assess` is refused (exit 4: `/split --assess needs a compiled brief v2: ... does not exist; run /brief ALTA_PROV --profile ... --genesis ... first`). After a plain `/brief` it is refused again (exit 3: `a v1 brief cannot be split ... recompile it with /brief PROJECT_ID --brief-version 2`). For a change, the brief it needs is the sealed final brief of the change ([page 08](08-consolidate-and-deliver-a-change.md#export-the-final-brief)).
+Without that brief, `/split --assess` is refused (exit 4: `/split --assess needs a compiled brief v2: ... does not exist. Run /brief ALTA_PROV --profile UI --genesis greenfield first.`, with the next step `/brief ALTA_PROV --profile UI --genesis greenfield`). After a plain `/brief` it is refused again (exit 3: `a v1 brief cannot be split ... recompile it with /brief PROJECT_ID --brief-version 2`). For a change, the brief it needs is the sealed final brief of the change ([page 08](08-consolidate-and-deliver-a-change.md#export-the-final-brief)).
 
 **Tell the assistant:** "Should ALTA_PROV be split into releases?"
 
@@ -147,9 +150,22 @@ The assistant (skill `sentinel-release-split`) writes a proposal file and gives 
   ],
   "criteria": ["C1", "C2"],
   "...": "...",
-  "partition_preview": {"valid": true, "codes": []}
+  "partition_preview": {"valid": true, "codes": [], "findings": []}
 }
 ```
+
+When a proposal fails the preview, `codes` stays and `findings` names each one with `code`, `where` and `reason` (one sentence in the language of the workspace). Real output for a proposal that leaves piece `C-03` out of every release:
+
+```json
+"partition_preview": {
+  "valid": false,
+  "codes": ["coverage_missing"],
+  "findings": [{"code": "coverage_missing", "where": "build_items: C-03",
+                "reason": "each piece of the brief goes to exactly one release (or to a sketch outside the horizon): this one is in none"}]
+}
+```
+
+A code outside that table (a problem of the proposal as a whole) keeps the checker's own reason.
 
 (Abridged.) A stored proposal is still only a proposal. When the assessment says `no_split` or `cannot_decide` the answer carries a warning (`"warning": "the assessment says no_split: the BA decides whether a series is worth it"`, or the same with `cannot_decide`) and the proposal is stored all the same. The project example above printed the `cannot_decide` one.
 

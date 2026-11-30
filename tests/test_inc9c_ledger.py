@@ -13,7 +13,7 @@ from pathlib import Path
 from tests.guide_paths import INC9C_LEDGER
 
 TESTS = Path(__file__).resolve().parent
-SUITES = ("test_guide_scenarios_project.py", "test_guide_scenarios_change.py", "test_consistency.py")
+SUITES = tuple(sorted(path.name for path in TESTS.glob("test_guide_scenarios_*.py"))) + ("test_consistency.py",)
 MARK = re.compile(r"^\s*@expected_defect\(\s*[\"'](D-\d+[a-z]?)[\"']\s*\)", re.MULTILINE)
 
 
@@ -27,7 +27,7 @@ def marks() -> dict[str, list[str]]:
 
 class TestLedgerMarks(unittest.TestCase):
     def test_table_states_are_known(self) -> None:
-        self.assertEqual(set(INC9C_LEDGER.values()) - {"fixed", "documented", "dropped", "deferred"}, set())
+        self.assertEqual(set(INC9C_LEDGER.values()) - {"fixed", "documented", "dropped", "deferred", "open"}, set())
 
     def test_no_mark_names_a_fixed_defect(self) -> None:
         stale = {d: files for d, files in marks().items() if INC9C_LEDGER.get(d) == "fixed"}

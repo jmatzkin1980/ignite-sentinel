@@ -98,19 +98,19 @@ This is the longest part of the page, and the order matters. The real order is: 
   "format": "md",
   "source": ".../02_requirements/CHG-001/project-brief.md",
   "path": ".../08_context_packs/exports/CHG-001-project-brief.md",
-  "deliverable": "final",
+  "deliverable": "draft",
   "pending_marks": 0,
   "deferred_marks": 9
 }
 ```
 
-**Do not trust the file name or the `deliverable` field here: open the file and read its header.** Before a final brief exists, the working draft is written to the same file name the final will use, `CHG-001-project-brief.md`, and the line under the title says:
+**The file name is not the status: read the header, and the `deliverable` field agrees with it.** Before a final brief exists, the working draft is written to the same file name the final will use, `CHG-001-project-brief.md`, and the file carries the draft banner right under the title (`> **DRAFT** — this is a working document, not a deliverable.`; in a Spanish change `> **BORRADOR** — es un documento de trabajo, no un entregable.`), followed by the status line:
 
 ```text
 > **Status:** draft · **Date:** ... · **Verdict:** NOT_READY
 ```
 
-Only `--final` writes `Status: final` (below). `deliverable` says `draft` when marks are pending; with none pending it says `final` even though the file is still a draft. Once a final is sealed and current, a later `/export` without `--final` goes to `CHG-001-project-brief-draft.md` instead and never touches the final (shown after the final export, below). In both cases the draft is for you, not for sending.
+Only `--final` writes `Status: final` (below). `deliverable` says `draft` for every export without `--final`, whether marks are pending or not; with `--final` after the seal it says `final` and the banner is gone. Once a final is sealed and current, a later `/export` without `--final` goes to `CHG-001-project-brief-draft.md` instead and never touches the final (shown after the final export, below). In both cases the draft is for you, not for sending.
 
 ### Apply the decisions to the brief text
 
@@ -227,6 +227,12 @@ Each command prints the new verdict (abridged):
   "reason": "Purchasing resolves it in the staging review; it does not stop the build",
   "verdict": { "verdict": "READY_WITH_WARNINGS", "blockers": [] }
 }
+```
+
+**A coverage question does not hold the final brief back.** If a `GAP-COV-...` question is still open (see [answering again with fewer rules](07-open-a-change.md#4-answer-the-rest)), `/export --final` does not stop for it: it counts as an operational deferred item, a warning of the verdict, and `/next --change` still names it (key `coverage_question`). Answer it with `Option: A` or `Option: B` before you consolidate, so the superseded table is the one you meant. If it must stop the build, class it yourself: `/gaps ALTA_PROV --change CHG-001 --id GAP-COV-4EF72716 --impact construccion --reason TEXT`. Real refusal with the coverage question open: only the eight lens questions are listed, and once they are classed the export goes through with the coverage question still open:
+
+```text
+sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (8 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, GAP-QUALITY-WEAK-WORD-SMELL, GAP-BACKEND-SURFACE, GAP-DESIGN-FLOW, GAP-DESIGN-STATES, GAP-SRD-E040490D, GAP-SED-9C72B2D6). ...
 ```
 
 In the example there are nine such questions. The first eight leave the verdict `NOT_READY` ("N deferred item(s) hold back the build"); the ninth makes it `READY_WITH_WARNINGS`. Questions that block the build stay `construccion` and you answer them with `/resolve-gaps`.

@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from .change_requirements import RETIRED_EARS, next_ears_index
+from .coverage_question import PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, opened_since, recount, screen_rows, snapshot
 from .ears import classify_ears
 from .gaps import ASSUMED_CLOSURE, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
 from .knowledge.metabolism import metabolize_knowledge
@@ -58,11 +59,33 @@ def is_ears_eligible_gap(gap_id: str) -> bool:
 
 
 def saved_response_files(base: Path) -> list[str]:
-    """IMP-320: the answer files /resolve-gaps kept, so a replaced requirement can re-apply them."""
+    """IMP-320: the answer files /resolve-gaps kept, so a replaced requirement can re-apply them.
+
+    D-31: only the project's answers. Sentinel's own reports (`*_gap_resolution_report.md`) and the responses a
+    change keeps (`state.changes[*].responses`) share the folder but are not answers to re-apply to the project."""
     folder = base / "07_changes" / "00_client_responses"
     if not folder.is_dir():
         return []
-    return sorted(path.as_posix() for path in folder.iterdir() if path.is_file())
+    changes = read_json(base / "state.json", {}).get("changes", {})
+    of_changes = {str(item) for entry in changes.values() if isinstance(entry, dict) for item in entry.get("responses", [])}
+    return sorted(path.as_posix() for path in folder.iterdir()
+                  if path.is_file() and not path.name.endswith("_gap_resolution_report.md")
+                  and path.relative_to(base).as_posix() not in of_changes)
+
+
+UNKNOWN_GAP_ID = {
+    "es": "{gap_id}: no está en gaps.md, así que su respuesta no se aplicó; revisa el id.",
+    "en": "{gap_id}: not in gaps.md, so its answer was not applied; check the id.",
+}
+FEEDBACK_GAP_ID = {  # D-23: a GAP-FEEDBACK-nnn is opened by /implementation-feedback and answered there
+    "es": "{gap_id}: es una pregunta de feedback de implementación: se responde con /implementation-feedback {project_id} --source FILE.",
+    "en": "{gap_id}: this is an implementation-feedback question: answer it with /implementation-feedback {project_id} --source FILE.",
+}
+
+
+def unknown_gap_id_finding(project_id: str, gap_id: str, language: str) -> str:
+    table = FEEDBACK_GAP_ID if gap_id.startswith("GAP-FEEDBACK-") else UNKNOWN_GAP_ID
+    return table["es" if language == "es" else "en"].format(gap_id=gap_id, project_id=project_id)
 
 
 def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
@@ -131,7 +154,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     unknown_gap_ids = sorted(gap_id for gap_id in responses if gap_id not in known_ids)
     req_id = change_id or (existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001")
 
-    record_id = add_node(project_id, "CHG", "change", target, source.stem, status="pending", domain="product")
+    # D-40: the record of a project /resolve-gaps is an event (EVT-nnn), never a change number; `--change` keeps CHG-nnn
+    record_id = add_node(project_id, "CHG" if change_id else "EVT", "change", target, source.stem, status="pending", domain="product")
     # IMP-250b / IMP-251: an example, an own artifact (echo) or a source that declares
     # itself not validated never closes a rule; its confirmed answers stay ANSWERED.
     # IMP-382: the border's surface names ("Guardar borrador") are not a claim that the source is a draft.
@@ -155,9 +179,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     if trigger:
         resolution_results["findings"].insert(0, str(trigger.pop("finding")))
     # IMP-322: an answer under an id that is not in gaps.md used to vanish without a word.
-    resolution_results["findings"].extend(
-        f"{gap_id}: not in gaps.md, so its answer was not applied; check the id." for gap_id in unknown_gap_ids
-    )
+    unknown_language = change_lang or project_language(project_id)
+    resolution_results["findings"].extend(unknown_gap_id_finding(project_id, gap_id, unknown_language) for gap_id in unknown_gap_ids)
     resolution_results["findings"].extend(repeated_section_findings(responses))
     annotate_resolution_source_types(resolution_results, source)
     language = project_language(project_id)
@@ -192,7 +215,13 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
 
     # IMP-026: confirmed answers already written in EARS syntax are normalized
     # into requirements.md as testable statements. Prose answers stay as prose.
+    # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
+    coverage_choices = apply_answers(project_id, resolution_results["closed"])
+    coverage_before = snapshot(project_id)
     ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id)
+    coverage_opened = opened_since(project_id, coverage_before)
+    if coverage_opened:
+        recount(project_id, resolution_results)
     for node_id in ears_ids:
         add_edge(project_id, record_id, node_id, "normalizes")
 
@@ -246,7 +275,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     if brief_v2 and brief_path.exists() and brief_path.read_bytes() != brief_before:
         mark_downstream_of_rewritten_brief(project_id, record_id)
     result = {
-        "change_id": record_id,
+        "event_id": record_id,  # D-40: the id of this /resolve-gaps event (EVT-nnn); no change was opened
         "gap_resolution_report_id": report_id,
         "path": str(report_path.as_posix()),
         "closed": [item["id"] for item in resolution_results["closed"]],
@@ -264,6 +293,10 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     }
     if brief_v2:
         result["brief_v2"] = brief_v2
+    if coverage_opened:
+        result["coverage_questions"] = coverage_opened
+    if coverage_choices:
+        result["coverage"] = coverage_choices
     return result
 
 
@@ -486,7 +519,11 @@ def _finish_change_resolution(
     delegated = record_gap_delegations(  # IMP-412: a closed answer that says who confirmed it, on behalf of the BA
         project_id, change_id, resolution_results["closed"], responses or {}, saved)
     decisions = [gap for gap in resolution_results["closed"] if gap["id"] not in assumed_ids]
-    reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id)
+    from .coverage_question import apply_change_answers
+
+    # IMP-441 (D-47): an answer A/B to a coverage question of the change is applied first; then an answer that covers fewer rows asks
+    coverage_choices = apply_change_answers(project_id, change_id, decisions, language)
+    reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id, ask=True)
     change = get_change(project_id, change_id)
     prior_overridden = _mark_prior_overridden(base, change_id, decisions)
     from .prior_decisions import reconcile_priors
@@ -538,6 +575,8 @@ def _finish_change_resolution(
         "pre_decided": [gap["id"] for gap in resolution_results["gaps"] if str(gap.get("status", "")).strip("`").upper() == PRE_DECIDED],
         "prior_overridden": prior_overridden,
         "decision_conflicts": conflicts["opened"],
+        **({"coverage_questions": reconciled["questions"]} if reconciled.get("questions") else {}),
+        **({"coverage": coverage_choices} if coverage_choices else {}),
         **({"superseded": replaced} if replaced else {}),
         **({"restored": restored} if restored else {}),
         **({"conflicts_retired": conflicts["retired"]} if conflicts["retired"] else {}),
@@ -831,9 +870,11 @@ def apply_gap_responses(
                 continue
             if option_note:
                 findings.append(f"{gap['id']}: {option_note}")
-            if gap["id"].startswith("GAP-CHQ-") and choice not in ("A", "B"):
+            if gap["id"].startswith(("GAP-CHQ-", COVERAGE_PREFIX)) and choice not in ("A", "B"):
                 # IMP-412: which decision governs is the whole answer; without a valid option the clash stays open
-                note = ("elegí cuál rige con «Opción: A» u «Opción: B»" if language == "es"
+                # IMP-441: the same for a coverage question (does the new answer replace or complement)
+                note = (coverage_note(language) if gap["id"].startswith(COVERAGE_PREFIX) else
+                        "elegí cuál rige con «Opción: A» u «Opción: B»" if language == "es"
                         else "say which one governs with \"Option: A\" or \"Option: B\"")
                 findings.append(f"{gap['id']}: {note}")
                 gap["status"] = "ANSWERED"
@@ -1126,8 +1167,17 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
 
     if project_backlog_exists(workspace_path(project_id)):
         new_ids = [f"REQ-EARS-{start_index + offset:03d}" for offset in range(1, len(candidates) + 1)]
+        # IMP-441 (D-43): an answer with FEWER rules than the previous one for the same question is asked, not paired:
+        # its rows are not stamped, so they replace nothing until `/resolve-gaps` carries the answer (A or B)
+        per_gap: dict[str, dict[str, object]] = {}
+        for index, (gap, statement, _pattern) in enumerate(candidates):
+            info = per_gap.setdefault(str(gap["id"]), {"lens": gap.get("lens", ""), "new": []})
+            info["new"].append({"id": new_ids[index], "statement": statement})  # type: ignore[union-attr]
+        from .generation import parse_ears_requirements
+
+        held = screen_rows(project_id, parse_ears_requirements(text), per_gap, change_id, project_language(project_id))
         stamped = [str(item) for item in read_state(project_id, {}).get("ears_after_backlog", [])]
-        update_state(project_id, ears_after_backlog=[*stamped, *new_ids])
+        update_state(project_id, ears_after_backlog=[*stamped, *[i for i in new_ids if i not in held]])
     return node_ids
 
 
@@ -1220,17 +1270,17 @@ def render_resolution_rows(gaps: object) -> str:
     )  # type: ignore[index]
 
 
-def append_gap_resolution_log(project_id: str, change_id: str, report_id: str, result: dict[str, object]) -> Path:
+def append_gap_resolution_log(project_id: str, event_id: str, report_id: str, result: dict[str, object]) -> Path:
     path = workspace_path(project_id) / "01_discovery" / "gap_resolution_log.md"
     if not path.exists():
         write_text(path, f"""# Gap Resolution Log - {project_id}
 
-| Timestamp | Change ID | Report ID | Closed | Partial | Open | Client Closed | Domain Closed | Inference Closed |
+| Timestamp | Event ID | Report ID | Closed | Partial | Open | Client Closed | Domain Closed | Inference Closed |
 | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 """)
     source_counts = closed_resolution_source_counts(result)
     append_text(
         path,
-        f"| {utc_now()} | `{change_id}` | `{report_id}` | {len(result['closed'])} | {len(result['partially_closed'])} | {len(result['open'])} | {source_counts['client']} | {source_counts['domain']} | {source_counts['inference']} |\n",
+        f"| {utc_now()} | `{event_id}` | `{report_id}` | {len(result['closed'])} | {len(result['partially_closed'])} | {len(result['open'])} | {source_counts['client']} | {source_counts['domain']} | {source_counts['inference']} |\n",
     )
     return path

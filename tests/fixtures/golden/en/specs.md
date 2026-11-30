@@ -88,12 +88,12 @@ These rows are parsed from `02_requirements/requirements.md` and remain source-o
 
 | ID | EARS Pattern | Testable Statement | Source |
 | --- | --- | --- | --- |
-| `REQ-EARS-001` | event | When queue metrics are available, the system shall display open risk queues. | GAP-ACCEPTANCE` / `CHG-001 |
-| `REQ-EARS-002` | event | When a case breaches SLA, the system shall flag the queue as high risk. | GAP-ACCEPTANCE` / `CHG-002 |
-| `REQ-EARS-003` | event | When a queue has no open cases, the system shall hide risk indicators. | GAP-ACCEPTANCE` / `CHG-003 |
-| `REQ-EARS-004` | state | While risk data is stale, the system shall show a stale data warning. | GAP-ACCEPTANCE` / `CHG-004 |
-| `REQ-EARS-005` | unwanted | If the metrics service is unavailable, then the system shall show risk status unknown. | GAP-ACCEPTANCE` / `CHG-005 |
-| `REQ-EARS-006` | optional | Where audit logging is enabled, the system shall record dashboard access. | GAP-ACCEPTANCE` / `CHG-006 |
+| `REQ-EARS-001` | event | When queue metrics are available, the system shall display open risk queues. | GAP-ACCEPTANCE` / `EVT-001 |
+| `REQ-EARS-002` | event | When a case breaches SLA, the system shall flag the queue as high risk. | GAP-ACCEPTANCE` / `EVT-002 |
+| `REQ-EARS-003` | event | When a queue has no open cases, the system shall hide risk indicators. | GAP-ACCEPTANCE` / `EVT-003 |
+| `REQ-EARS-004` | state | While risk data is stale, the system shall show a stale data warning. | GAP-ACCEPTANCE` / `EVT-004 |
+| `REQ-EARS-005` | unwanted | If the metrics service is unavailable, then the system shall show risk status unknown. | GAP-ACCEPTANCE` / `EVT-005 |
+| `REQ-EARS-006` | optional | Where audit logging is enabled, the system shall record dashboard access. | GAP-ACCEPTANCE` / `EVT-006 |
 
 ## Progressive Disclosure Context Map
 

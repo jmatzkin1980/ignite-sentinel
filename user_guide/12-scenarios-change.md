@@ -67,7 +67,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
      "assessment": "cannot_decide",
      "releases": [{"id": "r1", "wave": 0}, {"id": "r2", "wave": 1}, {"id": "r3", "wave": 2}],
      "criteria": ["C1", "C2"],
-     "partition_preview": {"valid": true, "codes": []},
+     "partition_preview": {"valid": true, "codes": [], "findings": []},
      "warning": "the assessment says cannot_decide: the BA decides whether a series is worth it"
    }
    ```
@@ -443,7 +443,7 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 | `export_final` (nine times) | "Class each open item as operational, with the reason." | `/gaps ... --id GAP-... --impact operativo --reason "..."` once per deferred item; the verdict goes from `NOT_READY` to `READY_WITH_WARNINGS` at the ninth |
 | `export_final` | "Give me the final brief." | `/export ... --artifact brief --change CHG-001 --final`: `deliverable: final`, `pending_marks: 0`, `deferred_marks: 9` |
 | `specs` | "Generate the specs." | `/specs ... --change CHG-001`: 7 units, 4 functionalities, 2 preserved requirements |
-| `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen) |
+| `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen). The story of a change takes its benefit from the objective the change itself confirmed ("so that ..."); if the change confirmed none, the story has no benefit clause and the project's objective is not borrowed. A trigger is written once: "when X", never "when when X". |
 | `quality` | "Check the stories." | `/quality ... --change CHG-001`: 5 test cases, verdict `PARTIAL` |
 | `done` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS` |
 
@@ -641,6 +641,8 @@ What happens to an affected story depends on how far it got. These three cases w
 - `In Progress` and `In Review` stories stay as they are, the new story is a change request, and the output carries a warning to coordinate with whoever is implementing it.
 - `Done` stories stay `Done`, and the new story is a change request. The traceability graph has a `modifies` edge from it to the original.
 
+A change's own `Stale` stories (those of the change, as opposed to stories of the project) no longer block the project's `/backlog`: `/health` lists a warning (`CHG-001 has Stale stories: ... regenerate the change (/next ALTA_PROV --change CHG-001)`) and the project goes on. The project's own `Stale` stories still block.
+
 A `REMOVED` requirement whose stories are all not implemented makes no story: the stories are marked `Stale` and nothing else. The project's `/backlog` keeps these stories when it runs again, and keeps `modificada_por`.
 
 ### Variant: the request already says everything
@@ -692,6 +694,32 @@ The draft banner reads "DRAFT — 1 pending marks remain: this is a working docu
 The extraction steps `/next` names, in order: `extract_inventory` (`/extract`), `extract_proposals` (fill the worksheet, `--proposals FILE`), `extract_confirm` (`--confirm SECTION` or `--confirm all`; a flagged element with `--confirm-item ID`), `extract_orphans` when an element left the request but its rows still stand (`--reject-item ID --reason "..."`), and `preserved` until each preserved surface has its `UNCHANGED` row. If Sentinel cannot read a registered request file, the step is `extract_unreadable`: load a readable copy with `/sources ... --load FILE --role pedido --change CHG-001` and mark the unreadable one as superseded.
 
 The same works on a new project, without `--change`, when the request carries written ids ([A mature request with numbered rules](04-from-request-to-brief.md#a-mature-request-with-numbered-rules)). A request without written ids, a project that already has specs, and a project on the brief v1 see none of it. To delegate a question or classify an open item without an answer, see [page 08](08-consolidate-and-deliver-a-change.md#moving-on-without-an-answer-delegating-and-reviewing); a second version of the request while the change is open is on [page 10](10-new-source-midway.md).
+
+### Variant: I answer the change again with fewer rules
+
+**Tell the assistant:** "Process the new answer in input/acc.md for CHG-001." The answer to `GAP-ACCEPTANCE` has one rule and the first answer had two.
+
+**What it means:** The earlier rules are not replaced in silence. Sentinel adds the new row, keeps the earlier ones active and opens `GAP-COV-...`, which does not block. An answer with no rule at all (prose only) opens the same question. Only an input that declares `Delta: REMOVED` retires without asking.
+
+```text
+/resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001
+  "coverage_questions": ["GAP-COV-A78EC2B6"],
+  "superseded_rows": [],
+  "ears_rows": ["REQ-EARS-003"]
+```
+
+`/next --change CHG-001` then answers `"key": "coverage_question"` ("Answer the coverage question") with the command `/resolve-gaps ALTA_PROV --source PATH --change CHG-001`. Write `Option: A` (the new answer replaces what it covers, the others stay) or `Option: B` (complements) under the gap. The full output and the flip rules are on [page 07](07-open-a-change.md#4-answer-the-rest).
+
+**Close of the change.** An open `GAP-COV-...` does not stop `/export --final`: it is an operational warning of the verdict, and `/validate --change` stays `VALID`. Real `/next` while it is open, and the export that goes through with it open (`deferred_marks` counts it):
+
+```text
+$ /next ALTA_PROV --change CHG-001
+{ "key": "coverage_question", "title": "Answer the coverage question", "command": "/resolve-gaps ALTA_PROV --source PATH --change CHG-001", "skill": "sentinel-gap-response" }
+$ /export ALTA_PROV --artifact brief --change CHG-001 --final
+{ "deliverable": "final", "pending_marks": 0, "deferred_marks": 9 }
+```
+
+If the question must stop the build, class it `construccion` with `/gaps ... --id GAP-COV-nnn --impact construccion --reason TEXT`.
 
 ### What you have now
 
@@ -749,7 +777,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
      "assessment": "no_split",
      "releases": [{"id": "r1", "wave": 0}, {"id": "r2", "wave": 1}, {"id": "r3", "wave": 2}],
      "criteria": ["C1", "C2"],
-     "partition_preview": {"valid": true, "codes": []},
+     "partition_preview": {"valid": true, "codes": [], "findings": []},
      "warning": "the assessment says no_split: the BA decides whether a series is worth it"
    }
    ```

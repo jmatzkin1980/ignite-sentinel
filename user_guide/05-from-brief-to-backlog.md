@@ -293,7 +293,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 
    ```json
    {
-     "refinement_id": "CHG-002",
+     "refinement_id": "EVT-002",
      "accepted": [ "BREF-001" ],
      "unchanged": [],
      "rejected": [],
