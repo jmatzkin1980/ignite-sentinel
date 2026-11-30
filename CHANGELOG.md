@@ -6,6 +6,8 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.44.0] — 2026-11-30
+
 ### Added
 
 - `/implementation-feedback PROJECT_ID --source FILE --release rN` records feedback against one release of a confirmed series; it stays in the release and does not touch the project's `/health` (D-29).
