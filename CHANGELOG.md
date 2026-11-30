@@ -27,6 +27,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - The invalid PROJECT_ID message uses a neutral example (D-28).
 - `feedback_report.md` keeps the findings of every feedback file, grouped by file (D-30).
 - `/view --artifact readiness` explains its `items` count; the suspicious-link review names the oldest pending event and says what clears it (D-37).
+- A 0.43.0 workspace that already paired a fewer-rules re-answer by position is reconciled once at `/specs`: it opens the `GAP-COV-...` question for that group, and `/backlog` undoes the positional story replacements (each story goes back to the status it had before Stale, else Draft). Nothing stays replaced until you answer.
 - A story no longer reads "when when", and the benefit of a change story is the objective that change confirmed, not the project's (D-38, D-39).
 - A project `/resolve-gaps` and `/refine-backlog` print `EVT-nnn` instead of a made-up `CHG-nnn` (D-40).
 - A story in progress whose unit was replaced shows in `/health` as a warning and in `/status` as `warnings` (D-42).
@@ -40,11 +41,11 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - A rule answer with fewer rules asks instead of pairing by position (see Added).
 - `/next` names the health step when `/status` says DIRTY.
 - The PROJECT_ID example is now `ALTA_PROV`.
-- **Breaking for JSON consumers (MCP, agents):** project `/resolve-gaps` key `change_id` became `event_id`; project `/refine-backlog` `refinement_id` and `last_change_id` are now `EVT-nnn`; `/split --propose` `partition_preview` gains `findings`; `/status` gains a `warnings` key (only when there is something to warn about); `/validate` can return the warning `nothing_generated_yet`. `--change` ids stay `CHG-nnn`; a 0.43.0 workspace with `CHG-nnn` nodes stays VALID.
+- **Breaking for JSON consumers (MCP, agents):** project `/resolve-gaps` key `change_id` became `event_id` (`/resolve-gaps --change` also returns `event_id`, holding `CHG-nnn`, instead of `change_id`); project `/refine-backlog` `refinement_id` and `last_change_id` are now `EVT-nnn`; `/split --propose` `partition_preview` gains `findings`; `/status` gains a `warnings` key (only when there is something to warn about); `/validate` can return the warning `nothing_generated_yet`. `--change` ids stay `CHG-nnn`; a 0.43.0 workspace with `CHG-nnn` nodes stays VALID.
 
 ### Documented
 
-- Known limits documented in the guide: the `/health` finding lines are in English on Spanish screens (only the fixes are translated); the DIRTY header is English with Spanish steps; the coverage question compares with the latest earlier answer only, not with every rule still in force after a B; `/setup` and invalid-id messages are English only (they have no workspace language); the authority classifier works by folder.
+- Known limits documented in the guide: the `/health` finding lines are in English on Spanish screens (only the fixes are translated); the DIRTY header is English with Spanish steps; the coverage question compares with the latest earlier answer only, not with every rule still in force after a B; `/setup` and invalid-id messages are English only (they have no workspace language); the authority classifier works by folder; rules kept by a coverage answer (the ones an answer A leaves uncovered, or every old rule under B) are not compared again by later re-answers.
 
 ## [0.43.0] — 2026-11-29
 

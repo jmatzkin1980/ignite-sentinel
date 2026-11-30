@@ -160,6 +160,39 @@ def mark_stories_stale(project_id: str, story_ids: list[str], reason: str, chang
 _NOT_IMPLEMENTED = ("Draft", "Ready", "Blocked")
 
 
+def _legacy_withdrawable(project_id: str, recorded: dict[str, Any], pairs: dict[str, str], stories: list[dict[str, Any]]) -> dict[str, str]:
+    """Final review I-1: {story: status to restore} for the 0.43.0 replacements (no `previous`) a reconciliation withdrew.
+
+    Only stories whose unit holds an old row of a question the reconciliation opened (`legacy: true`). The status is the
+    one before Stale in `status_log.md` (Draft, Ready or Blocked), else Draft."""
+    from ..compilers.specs import read_spec_units
+    from ..coverage_question import legacy_old_rows
+
+    held = legacy_old_rows(project_id)
+    if not held:
+        return {}
+    ears_of_unit = {str(unit["id"]): {str(e) for e in unit.get("ears", [])} for unit in read_spec_units(project_id)}
+    unit_of_story = {str(story["id"]): str(story.get("source_unit", "")) for story in stories}
+    out: dict[str, str] = {}
+    for old, rec in recorded.items():
+        if old in pairs or not isinstance(rec, dict) or rec.get("previous") or rec.get("action") != "stale":
+            continue
+        if ears_of_unit.get(unit_of_story.get(old, ""), set()) & held:
+            out[old] = _status_before_stale(project_id, old)
+    return out
+
+
+def _status_before_stale(project_id: str, story_id: str) -> str:
+    path = workspace_path(project_id) / "04_backlog" / "status_log.md"
+    before = "Draft"
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            cells = [c.strip().strip("`") for c in line.strip().strip("|").split("|")]
+            if len(cells) >= 4 and cells[1] == story_id and cells[3] == "Stale" and cells[2] in _NOT_IMPLEMENTED:
+                before = cells[2]
+    return before
+
+
 def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dict[str, Any]:
     """IMP-439 (D-15): the story of a unit that a later answer replaced is Stale with `replaced_by`, once.
 
@@ -185,7 +218,9 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
     reason = "a later answer to the same question replaced this story's rule"
     # IMP-441 (D-43): a replacement a coverage answer withdrew (A flipped to B) is undone: the story goes back to the status
     # it had, unless the BA already moved it (only entries that recorded `previous` are touched)
-    withdrawn = {old: rec for old, rec in recorded.items() if old not in pairs and isinstance(rec, dict) and rec.get("previous")}
+    legacy = _legacy_withdrawable(project_id, recorded, pairs, stories)
+    withdrawn = {old: ({**rec, "previous": legacy[old]} if old in legacy else rec) for old, rec in recorded.items()
+                 if old not in pairs and isinstance(rec, dict) and (rec.get("previous") or old in legacy)}
     if withdrawn:
         lifecycle = story_lifecycle_state(project_id)
         for old, rec in withdrawn.items():
