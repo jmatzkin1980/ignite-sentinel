@@ -6,6 +6,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Added
+
+- Internal (developer-facing, IMP-444): the parallel test run is reliable. `tests/slow_modules.txt` is now generated from `tests/module_timings.json` (`python tools/run_tests.py --tier full --jobs auto --refresh-slow`) and a test fails when it goes stale; `test_build_pyz` runs last and alone (`DOCTOR_TIMEOUT` back to 180 s); the `test_run_tests_tool` parallel count no longer depends on how it is invoked.
+
 ## [0.45.0] — 2026-11-30
 
 ### Added
