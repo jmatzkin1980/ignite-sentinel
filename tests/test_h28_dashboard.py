@@ -8,7 +8,6 @@ from pathlib import Path
 
 from sentinel.dashboard import _needs_attention, _workspace_model
 from sentinel.status import project_status
-from tests.guide_paths import expected_defect
 from tests.h28_support import P, BuiltProject, JsonBackend, metric_without_source, unindexed_node, update_state
 
 _BACKEND = JsonBackend()
@@ -29,7 +28,6 @@ class TestBoardFollowsStatus(BuiltProject):
     def test_a_clean_project_has_no_pending_in_the_model(self) -> None:
         self.assertNotIn("pending", self.model())
 
-    @expected_defect("H28-12")
     def test_a_transient_line_is_pending_and_does_not_need_attention(self) -> None:
         baseline = _needs_attention(self.model())  # the same project with nothing pending (its own story warnings count)
         unindexed_node()

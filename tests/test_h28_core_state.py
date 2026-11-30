@@ -63,6 +63,18 @@ class TestClassOfEachLine(BuiltProject):
         self.assertNotIn("derived_drifted", got["warnings"])
         self.assertEqual(workspace_state(P).health, "DIRTY")
 
+    def test_strict_drift_blocks_an_unverifiable_artifact_too(self) -> None:
+        """Ruling: before 0.47.0 `drift_gate.strict` blocked `derived_unverifiable`; it still does, and without strict it is a warning."""
+        line = "Derived artifact `specs` cannot be verified: no source fingerprint was recorded. Regenerate /specs through the CLI to record it."
+        real = collect_health(P, read_only=True)
+        fake = {**real, "warnings": [*real["warnings"], line]}
+        with patch("sentinel.workspace_state.collect_health", return_value=fake):
+            self.assertEqual(groups(workspace_state(P))["warnings"].get("derived_unverifiable"), "warns")
+            strict_drift()
+            state = workspace_state(P)
+        self.assertEqual(groups(state)["blockers"].get("derived_unverifiable_strict"), "blocks")
+        self.assertEqual(state.health, "DIRTY")
+
     def test_a_line_nobody_classified_blocks(self) -> None:
         """Fail safe: a finding without an entry in the table counts as `blocks` with the code `unclassified`."""
         import sentinel.workspace_state  # noqa: F401  (the module is Task 2's: absent today)

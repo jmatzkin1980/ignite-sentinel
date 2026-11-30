@@ -186,8 +186,15 @@ class TestCatalogShape(unittest.TestCase):
         self.assertIs(classify("Governed artifact edited outside the CLI: a.md. Its bytes differ.", "warning", strict=True),
                       BY_CODE["hand_edit_outside_cli"])  # strict only changes the lines that have a strict twin
 
+    def test_strict_keeps_an_unverifiable_derived_artifact_blocking(self) -> None:
+        """Ruling (IMP-448): `drift_gate.strict` blocks all foundation drift as before 0.47.0, the unverifiable case included."""
+        line = "Derived artifact `specs` cannot be verified: no source fingerprint was recorded. Regenerate /specs through the CLI to record it."
+        self.assertIs(classify(line, "warning"), BY_CODE["derived_unverifiable"])
+        self.assertIs(classify(line, "warning", strict=True), BY_CODE["derived_unverifiable_strict"])
+        self.assertEqual(BY_CODE["derived_unverifiable_strict"].cls, "blocks")
+
     def test_the_verdict_column_marks_the_two_blockers_the_verdict_already_says(self) -> None:
-        self.assertEqual({e.code for e in CATALOG if e.verdict == "own"}, {"blocking_gaps_open", "derived_drifted_strict"})
+        self.assertEqual({e.code for e in CATALOG if e.verdict == "own"}, {"blocking_gaps_open", "derived_drifted_strict", "derived_unverifiable_strict"})
 
     def test_the_named_groups_hold_the_data(self) -> None:
         samples = {

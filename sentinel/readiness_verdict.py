@@ -29,7 +29,7 @@ from .gaps import BLOCKING_GAP_STATUSES, blocking_severities, count_gaps, is_blo
 from .workspace import load_config, workspace_path
 from .workspace_state import WorkspaceState, workspace_state
 
-DRIFT_CODES = ("derived_unverifiable", "derived_drifted", "derived_drifted_strict")
+DRIFT_CODES = ("derived_unverifiable", "derived_unverifiable_strict", "derived_drifted", "derived_drifted_strict")
 VERDICTS = ("READY", "READY_WITH_WARNINGS", "NOT_READY")
 BRIEF_BLOCK_STAGES = {"BRIEF_BELOW_THRESHOLD", "SELF_CORRECTION_FAILED", "UNITS_NOT_IMPLEMENTABLE"}
 

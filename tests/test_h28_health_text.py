@@ -45,6 +45,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
                                   ".sentinel/hand_edits/specs.md. Carry the change through the owning Sentinel command or /sync, then "
                                   "delete that copy to clear this warning."),
     "derived_unverifiable": ("warning", "Derived artifact `specs` cannot be verified: no source fingerprint was recorded."),
+    "derived_unverifiable_strict": ("strict_warning", "Derived artifact `specs` cannot be verified: no source fingerprint was recorded."),
     "derived_drifted": ("warning", "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: "
                                    "02_requirements/project-brief.md. Reconcile by regenerating /specs through the CLI."),
     "derived_drifted_strict": ("strict_warning", "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: "

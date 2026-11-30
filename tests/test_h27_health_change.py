@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
 from test_backlog_hooks import EARS, RAW  # noqa: E402
 
-from sentinel.health import collect_health, reconcile_change_only_health  # noqa: E402
+from sentinel.health import collect_health  # noqa: E402
 from sentinel.workspace import read_state, update_state  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
@@ -64,12 +64,6 @@ class ChangeHealth(SnapshotWorkspaceCase):
         status = status_change()
         self.assertEqual(status["health"], "CLEAN")
         self.assertNotIn("health_detail", status)
-
-    def test_recompute_turns_dirty_into_a_verdict(self):
-        update_state(PID, health="DIRTY")
-        self.assertEqual(reconcile_change_only_health(PID), "CLEAN")
-        self.assertEqual(read_state(PID)["health"], "CLEAN")
-        self.assertIsNone(reconcile_change_only_health(PID))
 
 
 class ProjectWorkspace(SnapshotWorkspaceCase):

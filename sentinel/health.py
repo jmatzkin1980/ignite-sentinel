@@ -64,14 +64,6 @@ def run_health(project_id: str) -> dict[str, object]:
     }
 
 
-def reconcile_change_only_health(project_id: str) -> str | None:
-    """IMP-406: a workspace of changes has no project command that recomputes /health: do it when it is not CLEAN."""
-    state = read_json(state_path(project_id), {})
-    if str(state.get("health", "")).upper() == "CLEAN":
-        return None
-    return str(run_health(project_id)["verdict"])
-
-
 def collect_health(project_id: str, read_only: bool = False) -> dict:
     """The /health findings and warnings, computed without writing anything.
 

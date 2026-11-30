@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 import unittest
 
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.h28_support import (
     FX, P, BuiltProject, JsonBackend, expected_health, live_blockers, metric_without_source, ok, payload, stage, step_key,
     stored_health, update_state, workdir,
@@ -21,7 +21,9 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 SENTINEL = ROOT / "sentinel"
 # a read of the stored value: `state.get("health"...)`, `workspace.get(...)`, `read_json(...).get("health"...)`
 READ = re.compile(r"""(?:\bstate|\bworkspace|read_json\([^\n]*?\))\.get\(\s*["']health["']""")
-ALLOWED = (("workspace_state.py", None), ("protocols.py", '"health": state.get("health", "UNKNOWN")'))  # the log entry records the value just written
+# the log entry records the value just written; the board reads the /status model (`workspace` there is project_status, computed)
+ALLOWED = (("workspace_state.py", None), ("protocols.py", '"health": state.get("health", "UNKNOWN")'),
+           ("dashboard.py", 'workspace.get("health", "UNKNOWN")'))
 
 
 class TestStoredEqualsComputed(unittest.TestCase):
@@ -53,7 +55,6 @@ class TestReadOnlyCommandsWriteNothing(BuiltProject):
 
 
 class TestNoReaderOfTheCache(unittest.TestCase):
-    @expected_defect("H28-04")
     def test_nothing_under_sentinel_reads_the_stored_health(self) -> None:
         offenders = []
         for path in sorted(SENTINEL.rglob("*.py")):
