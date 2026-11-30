@@ -2,7 +2,7 @@
 
 Today "how is the project" is computed in several places with similar but not equal rules (`current_health` for `/status`,
 `_blocking_health_findings` for `/next`, `health_blockers` for `/validate`, `_health_findings_pending` for the DIRTY gate of
-`/backlog` and `/quality`, the release mirror, the dashboard). This module only NAMES what each of them does with each
+`/backlog`, `/quality` and `/refine-backlog`, the release mirror, the dashboard). This module only NAMES what each of them does with each
 finding; it changes no behavior and nothing in the runtime imports it. Increment 1b makes the readers share one result
 and reads the `cls` column from here.
 
@@ -16,7 +16,15 @@ Reading the table:
 - `scopes`: where it is computed or owned: `project`, `change` (a change's own unit, never the project gate) or
   `release` (also computed inside a release mirror).
 - `reads`: what each surface does with it TODAY: `blocks` (counts it as DIRTY / refuses), `ignores`, `names` (lists
-  it without changing a verdict) or `stored` (only counts after something wrote DIRTY in state.json).
+  it without changing a verdict) or `stored` (only counts after something wrote DIRTY in state.json). `stored` means:
+  after `/health` ran (or a command wrote DIRTY on its own criteria) and nothing since reset it. Writers of DIRTY:
+  intake, gap_resolution, maturity, sync, sync_analysis, self_review, generation (strict specs gate), the discovery
+  channels and implementation_feedback; writers of CLEAN: the same commands plus `health_after_generation` after `/specs`
+  and `/backlog`; `protocols.reconcile_health` restores DIRTY only when the last `health_report.json` said DIRTY.
+- `verdict` is the readiness verdict of `/status` (`build_readiness_verdict`): it never reads a health finding, so it is
+  `ignores` everywhere except the strict drift gate. It is a surface of its own, not part of `disagreements()` per line.
+- Kinds: `finding` and `warning` come out of `collect_health`; `strict_warning` is a drift line that BLOCKS only under
+  `drift_gate.strict` (`generation.enforce_foundation_drift_gate`, the verdict's blockers); `state` has no line.
 """
 from __future__ import annotations
 
@@ -27,19 +35,20 @@ BLOCKS, WARNS, TRANSIENT = "blocks", "warns", "transient"
 PROJECT, CHANGE, RELEASE = "project", "change", "release"
 CLASSES = (BLOCKS, WARNS, TRANSIENT)
 SCOPES = (PROJECT, CHANGE, RELEASE)
-# `/status`, `/next`, `/validate`, `/health`, the DIRTY gate of `/backlog` + `/quality` (protocols.py). The dashboard reads
-# `state["health"]` only (`stored` for every finding), the release mirror keeps its own `health` (RELEASE_STATE_KEYS)
-# and MCP calls the same CLI commands, so none of the three adds a column.
-SURFACES = ("status", "next", "validate", "health", "guard")
+# `/status`, `/next`, `/validate`, `/health`, the DIRTY gate of `/backlog` + `/quality` + `/refine-backlog` (protocols.py).
+# The dashboard builds its model from `project_status()` (`current_health`), so it follows `/status`; MCP calls the same CLI
+# commands; the release mirror keeps its own `health` (RELEASE_STATE_KEYS): none of the three adds a column.
+LINE_SURFACES = ("status", "next", "validate", "health", "guard")
+SURFACES = (*LINE_SURFACES, "verdict")
 
-_FINDING_READS = {"status": "blocks", "next": "blocks", "validate": "names", "health": "blocks", "guard": "stored"}
-_WARNING_READS = {"status": "ignores", "next": "ignores", "validate": "ignores", "health": "names", "guard": "ignores"}
+_FINDING_READS = {"status": "blocks", "next": "blocks", "validate": "names", "health": "blocks", "guard": "stored", "verdict": "ignores"}
+_WARNING_READS = {"status": "ignores", "next": "ignores", "validate": "ignores", "health": "names", "guard": "ignores", "verdict": "ignores"}
 
 
 @dataclass(frozen=True)
 class Entry:
     code: str
-    kind: str  # finding | warning | state (no line: a verdict kept in state.json)
+    kind: str  # finding | warning | strict_warning | state (no line: a verdict kept in state.json)
     pattern: str  # regex matched against the whole line ("" for `state`)
     cls: str
     scopes: tuple[str, ...]
@@ -49,15 +58,16 @@ class Entry:
     fix: str = ""  # `health_fixes` kind for a finding ("" for a warning or state)
     reads: dict[str, str] = field(default_factory=dict)
     note: str = ""
+    variants: int = 1  # distinct message texts under the same marker (the producer builds several variants)
 
     def matches(self, line: str) -> bool:
         return bool(self.pattern) and re.match(self.pattern, line, re.S) is not None
 
 
 def _e(code: str, kind: str, pattern: str, cls: str, scopes: tuple[str, ...], site: str, marker: str, producer: str = "health.py",
-       *, fix: str = "", note: str = "", **reads: str) -> Entry:
+       *, fix: str = "", note: str = "", variants: int = 1, **reads: str) -> Entry:
     base = _FINDING_READS if kind == "finding" else _WARNING_READS
-    return Entry(code, kind, pattern, cls, scopes, site, marker, producer, fix, {**base, **reads}, note)
+    return Entry(code, kind, pattern, cls, scopes, site, marker, producer, fix, {**base, **reads}, note, variants)
 
 
 PR = (PROJECT, RELEASE)
@@ -67,12 +77,14 @@ CATALOG: tuple[Entry, ...] = (
     _e("story_no_parent_trace", "finding", r"^\S+ has no parent trace\.$", BLOCKS, PR, "has no parent trace.", "has no parent trace.", fix="other"),
     _e("criteria_no_parent_story", "finding", r"^\S+ has no parent user story\.$", BLOCKS, PR, "has no parent user story.", "has no parent user story.", fix="other"),
     _e("blocking_gaps_open", "finding", r"^Blocking gaps remain open\.$", BLOCKS, PR, "Blocking gaps remain open.", "Blocking gaps remain open.", fix="gaps",
-       note="`/next` names it earlier with its own key (`resolve_blocking`), before any health step."),
+       note="`/next` names it earlier with its own key (`resolve_blocking`), before any health step. `/backlog` refuses it live through "
+            "the maturity gate (`blocked_refusal`); `/quality` and `/refine-backlog` only through a stored DIRTY."),
     _e("metric_without_source", "finding", r"^Metric without explicit source detected in .+\.$", BLOCKS, PR, "Metric without explicit source detected in .",
        "Metric without explicit source detected in", fix="other"),
     _e("node_not_indexed", "finding", r"^\S+ is not indexed in memory\.$", TRANSIENT, (PROJECT,), "is not indexed in memory.", "is not indexed in memory.", fix="reindex",
-       next="ignores",
-       note="Skipped inside a release mirror (it has no index). The flow indexes it; `/next` already treats it as transient (D-41), `/status` counts it (M-2)."),
+       next="stored",
+       note="Skipped inside a release mirror (it has no index). The flow indexes it; `/next` treats it as transient (D-41) until `/health` "
+            "stores DIRTY for it: then `/next` and the gate block on it (`/reindex`); `/status` counts it at once (M-2)."),
     _e("path_outside_workspace", "finding", r"^\S+ points outside the workspace: .+", BLOCKS, PR, "graph_path_findings", "points outside the workspace:", fix="other"),
     _e("path_missing", "finding", r"^\S+ points to a path that does not exist: .+", BLOCKS, PR, "graph_path_findings", "points to a path that does not exist:", fix="other"),
     _e("raw_without_seeds", "finding", r"^Raw input exists without identity seeds\.$", BLOCKS, PR, "Raw input exists without identity seeds.",
@@ -91,8 +103,9 @@ CATALOG: tuple[Entry, ...] = (
        "Knowledge changed after downstream artifacts were generated;", fix="chain", guard="blocks",
        note="The gate reads the staleness marker itself (`downstream_refresh_pending`). `/backlog` clears it by itself when only its own artifacts are left."),
     _e("semantic_change_review", "finding", r"^Semantic change may invalidate downstream trace links for .+", BLOCKS, PR, "suspicious",
-       "Semantic change may invalidate downstream trace links for", fix="chain", guard="blocks",
-       note="Same live read as `knowledge_changed`; the reviewed marker (`/trace --reviewed`) or an applied answer plus regeneration clears it."),
+       "Semantic change may invalidate downstream trace links for", fix="chain|review", guard="blocks", variants=3,
+       note="Same live read as `knowledge_changed`; the reviewed marker (`/trace --reviewed`) or an applied answer plus regeneration clears it. "
+            "`health_fixes` says `review` when no knowledge staleness comes with it, `chain` otherwise; three texts (regenerated, legacy, pending)."),
     _e("backlog_privacy_blocked", "finding", r"^Backlog privacy scan finding in .+:\d+ \(.+\)\.$", BLOCKS, PR, "privacy", "Backlog privacy scan finding in", fix="other", guard="blocks",
        note="Only when the scan mode is `block`; `/backlog`, `/quality`, `/refine-backlog`, `/story-status` refuse through `assert_backlog_privacy_clean`."),
     _e("implementation_feedback_open", "finding", r"^Open implementation feedback blocks DoD for .+\.$", BLOCKS, PR, "implementation_feedback_findings",
@@ -110,6 +123,15 @@ CATALOG: tuple[Entry, ...] = (
        "cannot be verified: no source fingerprint was recorded", "drift.py"),
     _e("derived_drifted", "warning", r"^Derived artifact `.+` may have DRIFTED: .+", WARNS, PR, "derived_drift_warnings",
        "may have DRIFTED: its source(s) changed since", "drift.py"),
+    # strict: `drift_gate.strict` turns the same drift lines into blockers of the verdict and refuses /specs and /backlog
+    _e("derived_drifted_strict", "strict_warning", r"^Derived artifact `.+` may have DRIFTED: .+", BLOCKS, PR, "derived_drift_warnings",
+       "may have DRIFTED: its source(s) changed since", "drift.py", verdict="blocks", guard="blocks",
+       note="Only with `drift_gate.strict`: `build_readiness_verdict` moves it to `blockers` and `/specs`, `/backlog` refuse "
+            "(`generation.enforce_foundation_drift_gate`). `/status` health and `/health` still list it as a warning."),
+    _e("foundation_drift_strict", "strict_warning", r"^Foundation for /\w+ may be STALE: .+", BLOCKS, PR, "foundation_drift_warnings",
+       "may be STALE: `{derived}` was generated before its", "drift.py", guard="blocks",
+       note="Not produced by `collect_health`: the soft gate of `/specs` and `/backlog` returns it as `foundation_warnings`; "
+            "with `drift_gate.strict` it refuses the command."),
     _e("story_replaced_in_progress", "warning", r"^\S+ (was replaced by \S+ while it is in progress|fue reemplazada por \S+ y está en curso): .+", WARNS, PR,
        "story_lifecycle_warnings", "was replaced by {new} while it is in progress", status="names",
        note="`/status` also shows it under `warnings` (trigger `story_replaced_in_progress`). es/en."),
@@ -122,11 +144,11 @@ CATALOG: tuple[Entry, ...] = (
        "Project holds ", "protocols.py"),
     # --- verdicts kept in state.json with no finding line ----------------------------------------------------------
     Entry("initialized_dirty", "state", "", TRANSIENT, (PROJECT,), "state.health", "\"health\": \"DIRTY\"", "workspace.py", "",
-          {"status": "blocks", "next": "ignores", "validate": "ignores", "health": "ignores", "guard": "stored"},
+          {"status": "blocks", "next": "ignores", "validate": "ignores", "health": "ignores", "guard": "stored", "verdict": "ignores"},
           "DIRTY that `/init` leaves; `current_health` keeps it while phase is `initialized`. `/next` says `/ingest`; `/health` computes CLEAN."),
     Entry("stored_dirty_without_finding", "state", "", TRANSIENT, (PROJECT,), "state.health", "health=\"DIRTY\"", "gap_resolution.py", "",
-          {"status": "ignores", "next": "stored", "validate": "ignores", "health": "ignores", "guard": "stored"},
-          "A command sets `health` on its own criteria (intake, gap resolution, maturity, sync, channels, feedback) and no finding backs it. "
+          {"status": "ignores", "next": "stored", "validate": "ignores", "health": "ignores", "guard": "stored", "verdict": "ignores"},
+          "A command sets `health` on its own criteria (intake, gap resolution, maturity, sync, sync_analysis, self_review, generation, channels, feedback) and no finding backs it. "
           "`/status` computes CLEAN; `/next` names the health step at READY_FOR_BACKLOG; the gate refuses with 'Run /health'."),
 )
 
@@ -148,9 +170,9 @@ def disagreements() -> list[tuple[str, dict[str, str]]]:
     """
     found = []
     for entry in CATALOG:
-        if entry.kind == "warning":
+        if entry.kind in {"warning", "strict_warning"}:
             continue
-        seen = {"blocks" if entry.reads[surface] == "names" else entry.reads[surface] for surface in SURFACES}
+        seen = {"blocks" if entry.reads[surface] == "names" else entry.reads[surface] for surface in LINE_SURFACES}
         if len(seen) > 1:
             found.append((entry.code, entry.reads))
     return found
