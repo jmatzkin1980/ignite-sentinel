@@ -259,7 +259,6 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     update_state(
         project_id,
         phase="gaps_resolved",
-        health="DIRTY" if resolution_results["counts"].get("blocking_open", 0) else "CLEAN",
         last_gap_resolution_id=report_id,
         last_change_id=record_id,
         gap_counts=resolution_results["counts"],

@@ -116,7 +116,6 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
         domain="delivery",
         trace_ids=[run_id, *[item["story_id"] for item in accepted]],
     )
-    recompute_health_without_open_feedback(project_id)
 
     return {
         "event_id": run_id,
@@ -317,27 +316,7 @@ def persist_feedback_state(
     payload["last_report"] = report.as_posix()
     payload["open_by_story"] = open_feedback_by_story(existing)
     updates: dict[str, Any] = {"implementation_feedback": payload}
-    if payload["open_by_story"]:
-        updates["health"] = "DIRTY"
     update_state(project_id, **updates)
-
-
-def recompute_health_without_open_feedback(project_id: str) -> None:
-    """IMP-367: once no feedback is open, health follows the current findings.
-
-    Open feedback sets health DIRTY; resolving the last finding must not leave it DIRTY
-    until /health runs, nor force CLEAN over another cause. Runs after the run's report
-    is indexed, so the new CHG node is not itself a finding.
-    """
-    state = read_json(state_path(project_id), {})
-    payload = state.get("implementation_feedback", {}) if isinstance(state, dict) else {}
-    if isinstance(payload, dict) and payload.get("open_by_story"):
-        return
-    if str(state.get("health", "")).upper() != "DIRTY":
-        return
-    from .health import run_health
-
-    run_health(project_id)
 
 
 def refresh_feedback_story_gates(project_id: str, findings: list[dict[str, Any]]) -> None:
