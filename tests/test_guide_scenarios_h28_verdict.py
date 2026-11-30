@@ -12,7 +12,6 @@ import unittest
 
 from sentinel.health import collect_health, health_fixes
 from sentinel.readiness_verdict import build_readiness_verdict, next_step
-from tests.guide_paths import expected_defect
 from tests.h28_support import (
     FX, P, JsonBackend, as_text, ok, open_feedback, payload, stage, stale_story, strict_drift, workdir, metric_without_source,
 )
@@ -56,7 +55,6 @@ class TestVerdictAndHealth(unittest.TestCase):
         self.assertEqual(status["verdict"]["blockers"], [])
         self.assertNotIn("health", [row["gate"] for row in status["verdict"]["gate_matrix"]])
 
-    @expected_defect("H28-08")
     def test_the_verdict_never_says_ready_next_to_a_dirty_health(self) -> None:
         stale_story()
         open_feedback()
@@ -66,7 +64,6 @@ class TestVerdictAndHealth(unittest.TestCase):
         self.assertNotIn(status["verdict"]["verdict"], READY, "READY next to health: DIRTY")
         self.assertEqual(status["verdict"]["verdict"], "NOT_READY")
 
-    @expected_defect("H28-08")
     def test_each_fix_of_health_is_a_blocker_of_the_verdict_and_a_gate_row(self) -> None:
         stale_story()
         open_feedback()
@@ -81,7 +78,6 @@ class TestVerdictAndHealth(unittest.TestCase):
         rows = [row for row in verdict["gate_matrix"] if row["gate"] == "health"]
         self.assertEqual([row["blocks"] for row in rows], [True], "the gate matrix has no blocking `health` row")
 
-    @expected_defect("H28-09")
     def test_strict_drift_is_dirty_everywhere_and_one_blocker_in_the_verdict(self) -> None:
         """Today the verdict calls it a blocker while `/status` and `/health` list a warning and say CLEAN."""
         strict_drift()
@@ -99,7 +95,6 @@ class TestVerdictAndHealth(unittest.TestCase):
         self.assertEqual(verdict["verdict"], "NOT_READY")
         self.assertEqual(len([b for b in verdict["blockers"] if "DRIFTED" in b]), 1)
 
-    @expected_defect("H28-08")
     def test_the_readers_take_the_one_result_as_a_parameter(self) -> None:
         """`/status` computes the result once and passes it: the verdict and the next step accept it (Task 4)."""
         for function in (build_readiness_verdict, next_step):
