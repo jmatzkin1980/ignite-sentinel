@@ -12,7 +12,6 @@ from __future__ import annotations
 import re
 import unittest
 
-from tests.guide_paths import expected_defect
 from tests.h28_support import (
     BLOCKING_NOT_GUARDED, ES_NEEDLES, FX, FX_ES, P, BuiltProject, JsonBackend, as_text, cli, live_blockers, next_step, ok, stage,
     stale_story, unindexed_node, update_state, workdir,
@@ -38,7 +37,6 @@ class TestEveryInjectionIsItsFinding(BuiltProject):
 
 
 class TestGuardsRefuseLive(BuiltProject):
-    @expected_defect("H28-01")
     def test_quality_and_refine_backlog_refuse_each_blocking_finding(self) -> None:
         """The 13 findings `/status` calls DIRTY: the stored health says CLEAN and `/quality` still runs (exit 0 today)."""
         for code, inject in BLOCKING_NOT_GUARDED.items():
@@ -50,7 +48,6 @@ class TestGuardsRefuseLive(BuiltProject):
                     self.assertEqual(res.code, 4, f"/{command} ran with {code} open: {res.err[-300:]}")
                     self.assertTrue(next_step(res.err).startswith("Run /"), res.err)
 
-    @expected_defect("H28-01")
     def test_backlog_refuses_each_blocking_finding(self) -> None:
         for code, inject in BLOCKING_NOT_GUARDED.items():
             with self.subTest(code=code):
@@ -82,7 +79,6 @@ class TestTransientNeverStops(BuiltProject):
 
 
 class TestCacheIsNotRead(BuiltProject):
-    @expected_defect("H28-04")
     def test_a_stored_dirty_without_finding_does_not_stop_a_guard(self) -> None:
         """No finding backs the DIRTY in state.json: `/status` and `/health` say CLEAN, the gate says 'Run /health' (exit 4 today)."""
         update_state(P, health="DIRTY")
@@ -94,7 +90,6 @@ class TestCacheIsNotRead(BuiltProject):
             res = cli(command, P)
             self.assertEqual(res.code, 0, f"/{command} read a cache with no finding behind it: {res.err[-300:]}")
 
-    @expected_defect("H28-01")
     def test_a_stored_clean_with_a_finding_does_not_open_a_guard(self) -> None:
         BLOCKING_NOT_GUARDED["metric_without_source"]()
         update_state(P, health="CLEAN")
@@ -104,7 +99,6 @@ class TestCacheIsNotRead(BuiltProject):
 class TestRefusalIsWholeInSpanish(BuiltProject):
     LANGUAGE = "es"
 
-    @expected_defect("H28-11")
     def test_the_refusal_of_a_workspace_in_spanish_has_no_english_finding(self) -> None:
         """A Stale story is already refused live; its line and the head of the refusal come out in English today."""
         self.assertEqual(ok("status", P).json["project_language"], "es")

@@ -25,7 +25,6 @@ ALLOWED = (("workspace_state.py", None), ("protocols.py", '"health": state.get("
 
 
 class TestStoredEqualsComputed(unittest.TestCase):
-    @expected_defect("H28-05")
     def test_after_every_command_that_writes_the_cache_is_the_result(self) -> None:
         """`/init` stores DIRTY for a project with no finding at all; the result says CLEAN with a pending `/ingest`."""
         with workdir():

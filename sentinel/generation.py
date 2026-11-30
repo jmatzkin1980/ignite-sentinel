@@ -245,13 +245,6 @@ def blocked_refusal(project_id: str, command: str, maturity: dict[str, object]) 
     )
 
 
-def health_after_generation(project_id: str) -> str:
-    """IMP-435 (A-01): a regeneration is CLEAN unless a semantic change still waits for the BA's review (or an applied answer)."""
-    from .health import pending_suspicious_links
-
-    return "DIRTY" if pending_suspicious_links(project_id) is not None else "CLEAN"
-
-
 def generate_specs(project_id: str) -> dict[str, object]:
     # IMP-345: one broker (embedder + LanceDB) for the whole command, not one per artifact.
     with shared_brokers():
@@ -307,7 +300,6 @@ def _generate_specs(project_id: str) -> dict[str, object]:
             project_id,
             phase="specs_below_threshold",
             readiness_stage="SPECS_BELOW_THRESHOLD",
-            health="DIRTY",
             prd_section_readiness=prd_readiness,
             specs_gate={"threshold": specs_threshold, "strict": specs_strict, "below_threshold": below_specs_threshold},
             specs_gate_warnings=specs_warnings,
@@ -376,7 +368,6 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     update_state(
         project_id,
         phase="specs_completed",
-        health=health_after_generation(project_id),
         readiness_stage="READY_FOR_BACKLOG",
         prd_section_readiness=prd_readiness,
         specs_gate=gate_result,
@@ -571,7 +562,6 @@ def _generate_backlog(
     update_state(
         project_id,
         phase="backlog_completed",
-        health=health_after_generation(project_id),
         metrics={"requirements": 1, "gaps_open": 0, "decisions_pending": 1, "user_stories": len(story_ids), "epics": len(epic_ids)},
     )
     # IMP-148: snapshot the fingerprint of the specs the backlog was derived from.
