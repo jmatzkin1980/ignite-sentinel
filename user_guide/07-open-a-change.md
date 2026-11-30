@@ -90,7 +90,15 @@ In a workspace that only has changes, a command written without `--change` is re
 
 **You'll see:** The scope question closed, the border confirmed with its surfaces, and a new round of review questions opened for the change, scoped to the border.
 
-**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. In an English file write them in English: the block is `Border:`, the zones are `new`, `adjacent` and `preserved`, and the types are `screen`, `process`, `endpoint`, `data`, `role`, `integration` and `rule`. The Spanish words and the label `Borde:` keep working in any file, so a border you already wrote does not change.
+**What it means:** The answer to the scope question lists every surface the change touches, one per line: the zone, the type of surface and its name. Zones say how much of the system the change reaches: `nuevo` is built, `adyacente` is touched, `preservado` must keep working as it does. The types are `pantalla`, `proceso`, `endpoint`, `dato`, `rol`, `integracion` and `regla`. In an English file write them in English: the block is `Border:`, the zones are `new`, `adjacent` and `preserved`, and the types are `screen`, `process`, `endpoint`, `data`, `role`, `integration` and `rule`. The Spanish words and the label `Borde:` keep working in any file, so a border you already wrote does not change. The question itself teaches the same words: in an English change, the `gaps.md` that `/ingest --change` writes shows the example in English (a real excerpt), and a Spanish change keeps `Borde:` with `nuevo`, `adyacente` and `preservado`:
+
+```text
+Zones: new, adjacent, preserved. Types: screen, process, endpoint, data, role, integration, rule.
+    - Border:
+      - new | screen | "Save draft" button in the supplier registration
+      - adjacent | endpoint | Current submission of the supplier registration
+      - preserved | process | Full submission of the registration
+```
 
 ```markdown
 ### GAP-SCOPE
@@ -735,6 +743,17 @@ $ python -m sentinel /harvest ALTA_PROV --source input/harvest-bad.md
 sentinel error: Harvest rejected:
 - line 2: [fact] needs `repo:file` or `doc:file`
 - B0 lists no repository or document (`- repo: name — path` or `- doc: name — path`)
+[exit 3]
+```
+
+When a `doc:` points at a file the change has not loaded, the refusal says which files it does have, and the step to load the missing one (real output; the change has `change_baseline_sad_en.md` loaded as its baseline):
+
+```text
+$ python -m sentinel /harvest ALTA_PROV --source input/harvest-other-manual.md --change CHG-001
+sentinel error: Harvest rejected:
+- document 'other-manual' (00_raw/06_baseline/architecture-old.md) is not in the workspace; loaded as change_baseline_sad_en.md
+Load it with /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 and run /harvest again.
+next step: /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 (skill: sentinel-sync)
 [exit 3]
 ```
 

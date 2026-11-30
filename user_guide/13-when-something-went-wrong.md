@@ -75,7 +75,7 @@ sentinel error: No se puede generar specs mientras la madurez de los requisitos 
 next step: Corré /brief ALTA_PROV --profile UI --genesis greenfield, y después /resolve-gaps ALTA_PROV --source ANSWERS, y después /specs ALTA_PROV. (skill: sentinel-project-brief)
 ```
 
-Command names and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English.
+Known limit: the finding lines that `/health` prints (`Blocking gaps remain open ...`, `Knowledge changed after ...`) are still English inside a Spanish screen; the fix sentences, the steps and the `/next` text are in the workspace language. The same goes for the header of a refusal that lists several findings: `Cannot run /backlog while project health is DIRTY. Do these in order:` is English, with the steps below it in Spanish. The meaning is not lost (each step is a command), and the findings are not translated one by one. Command names and file names stay as they are. This holds for every refusal, in both directions: an unknown story id, an illegal story move, a folder passed as `--source` or an unknown change id are Spanish in a Spanish workspace and English in an English one. A refusal that comes before the request is loaded has no language to follow yet and is written in English. Known limit: this includes an invalid project id (`invalid PROJECT_ID 'alta prov': use 1-64 letters, digits, '_' or '-', starting with a letter or digit (for example ALTA_PROV)`) and every `/setup` message: there is no workspace yet, so no language to follow. The next step or the example in the message is the fix.
 
 ### Nothing is there yet (exit 4)
 
@@ -150,7 +150,7 @@ next step: Run /brief ALTA_PROV --profile UI --genesis greenfield, then /resolve
 | `knowledge changed after ... were generated` | Regenerate what it names, in the order it gives: for example `/specs`, then `/backlog`. |
 | `Semantic change CHG-nnn may invalidate downstream trace links` | Rebuild the documents, or record your review (below). |
 | `Backlog contains Stale stories after source changes: US-001.` | Review each story and move it back with `/story-status ALTA_PROV --story US-001 --set Draft` (or `Ready`). Regenerating the backlog does not clear it. The refusal appears once `/health` has recorded the finding: after a story turns `Stale`, run `/health` before `/backlog`, because `/backlog` alone runs and rebuilds the backlog first. |
-| `Open implementation feedback blocks DoD for US-001 (1).` | Record the decision on each finding with a new `/implementation-feedback` file (same id, status resolved). This blocks the backlog, the quality check and the refinement on purpose. |
+| `Open implementation feedback blocks DoD for US-001 (1).` | Record the decision on each finding with a new `/implementation-feedback` file (same id, status resolved); in a release, `/implementation-feedback ALTA_PROV --release rN --source FILE`. This blocks the backlog, the quality check and the refinement on purpose. Feedback recorded in a release blocks that release, not the project. |
 | `CHG-nnn is not indexed in memory.` | `/reindex ALTA_PROV`. Usually the local memory was lost (a moved or cloned workspace). One case `/reindex` does not clear: see [A wrong file was ingested](#a-wrong-file-was-ingested). |
 
 Never edit a file to silence a finding.
@@ -177,6 +177,20 @@ Run what it says. When the specs are regenerated, `/backlog` runs: regenerating 
   "skill": "sentinel-specs"
 }
 ```
+
+When `/specs` has run and only the backlog is left to regenerate, `/backlog` is allowed to run (it clears that finding itself), and `/next` says so instead of saying that everything refuses (real output):
+
+```json
+{
+  "key": "health",
+  "title": "Regenerate what the change made stale",
+  "text": "Health is DIRTY, but only with what /backlog clears itself: /backlog runs now; /quality and /refine-backlog wait until it finishes. Knowledge changed after BACKLOG.md was generated. Run /backlog.",
+  "command": "/backlog ALTA_PROV",
+  "skill": "sentinel-backlog"
+}
+```
+
+`/next` names the health step whenever `/status` says `DIRTY`, whatever the finding (a node that is only waiting to be indexed, in the middle of a command, is the one exception).
 
 **Several findings at once.** The refusal numbers each finding with its fix, in the order to do them (an open blocking gap first, stale stories before the regeneration). Real case: an open finding from the delivery team and a new round of answers:
 
@@ -251,8 +265,11 @@ Use the id that `/health` names (`EVT-nnn` for a note loaded with `/sync`). Any 
 ```
 
 ```text
-sentinel error: Illegal story transition: Draft -> Done.
+sentinel error: Illegal story transition: Draft -> Done. From Draft you can move to: Ready, Blocked, Stale.
+next step: /story-status ALTA_PROV --story US-001 --set Ready or /story-status ALTA_PROV --story US-001 --set Blocked or /story-status ALTA_PROV --story US-001 --set Stale (skill: sentinel-backlog)
 ```
+
+The refusal lists the states the story can move to from where it is, as ready-to-run commands. A Definition-of-Ready or Definition-of-Done refusal (exit 4) ends with `next step: /quality ALTA_PROV`, the command that shows which items are missing.
 
 ```text
 /story-status ALTA_PROV --story US-009 --set Ready
@@ -403,7 +420,7 @@ sentinel error: model2vec is not installed; run & "C:\...\python.exe" -m pip ins
 next step: & "C:\...\python.exe" -m pip install model2vec sentence-transformers
 ```
 
-It exits 3 for bad input: a folder passed to `--offline-from` that lacks the model files, a failed download, or a file whose checksum does not match. That one was not run here (it needs the package installed first, and a real run would download), so no output is shown. `/setup --semantic-memory --status` re-verifies the installed model with no network. More in [Traceability and memory](17-traceability-and-memory.md).
+It exits 3 for bad input: a folder passed to `--offline-from` that does not exist or lacks the model files (checked before the package, and named: `config.json missing in DIR; nothing was activated`), a failed download, or a file whose checksum does not match (the last two were not run here: a real run would download). `/setup` with neither `--semantic-memory` nor `--status` also exits 3 and names both. Known limit: `/setup` messages are English only. `/setup --status` (the short form of `/setup --semantic-memory --status`) re-verifies the installed model with no network. More in [Traceability and memory](17-traceability-and-memory.md).
 
 ## A wrong file was ingested
 
@@ -429,7 +446,7 @@ Gaps are rebuilt from the new file, so answered gaps open again. The result list
 }
 ```
 
-The list holds the answer files and Sentinel's own reports about them. Re-apply the answers that still hold with `/resolve-gaps`, not the reports.
+`saved_answers` lists only the answer files you sent to `/resolve-gaps` for the project (here `answers_alta_en.md` and `answers_alta_round2_en.md`), never Sentinel's own `*_gap_resolution_report.md` nor the responses a change keeps (`--change`). Re-apply the answers that still hold with `/resolve-gaps`.
 
 **If it came in later (`/sync`, or any other source)**, retire its source row so it stops governing. First list the sources to get the number:
 

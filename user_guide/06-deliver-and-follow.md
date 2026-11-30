@@ -462,11 +462,11 @@ Real results for this project (abridged; the pages were built in this order):
 
 ```json
 { "artifact": "backlog", "source_path": "workspaces/ALTA_PROV/04_backlog/BACKLOG.md", "sections": 11, "trace_nodes": 3, "theme": "neutral", "...": "..." }
-{ "artifact": "readiness", "verdict": "READY_WITH_WARNINGS", "items": 3, "requests": 20, "recipients": 7, "...": "..." }
+{ "artifact": "readiness", "verdict": "READY_WITH_WARNINGS", "items": 3, "items_note": "workspace + stories + waves + releases: 3 board rows", "requests": 20, "recipients": 7, "...": "..." }
 { "artifact": "diagrams", "cards": 3, "drawn": 2, "pending": 1, "no_notation": 0, "rendered": true, "...": "..." }
 ```
 
-The readiness page here has three item cards and 20 requests to send, grouped for seven recipients. The diagrams page draws two diagrams, the flow and the lifecycle, because the answers wrote them in the notation described under [Diagrams](#diagrams); the third card is pending. Without that notation the same page says "without diagrammable notation" and explains how to write it.
+The readiness page here has three item cards (`items_note` spells out what `items` counts: the board rows of workspace, stories, waves and releases) and 20 requests to send, grouped for seven recipients. The diagrams page draws two diagrams, the flow and the lifecycle, because the answers wrote them in the notation described under [Diagrams](#diagrams); the third card is pending. Without that notation the same page says "without diagrammable notation" and explains how to write it.
 
 ### Dashboard
 
@@ -573,7 +573,7 @@ python -m sentinel /view ALTA_PROV --artifact prd --open
 | `--release rN` | Build the view for one release of a confirmed series (`rN`, or `rN.M` for a sub-release). |
 | `--change CHG-NNN` | Build the view of one change (needed by `borde` and `decisiones`). |
 
-`/view` is read-only: it never changes a governed artifact. If the source artifact does not exist yet, it refuses with exit 4 (`Artifact not generated yet for /view: ...`) and the next step "Run /next PROJECT_ID to see which command comes first"; run the command that creates it first. The `diagrams` view needs the brief instead: without one it refuses with exit 4 and the next step "Run /brief PROJECT_ID first." (see [Diagrams](#diagrams)). An unknown name, such as `quality`, is refused with exit 2 and the list of the 13 valid names.
+`/view` is read-only: it never changes a governed artifact. If the source artifact does not exist yet, it refuses with exit 4 (`Artifact not generated yet for /view: ...`) and the next step names the command that makes that artifact: `/prototype PROJECT_ID --inventory` for `prototype`, `/prototype PROJECT_ID --trace --source TRACE.json` for `prototype-trace`, `/prototype PROJECT_ID --manual --source MANUAL.json` for `prototype-manual`, and `/next PROJECT_ID` for the rest (the release guide, for one, is made by the step `/next` names); run that command first. In a Spanish workspace the message starts `El artefacto todavía no se generó para /view:`. The `diagrams` view needs the brief instead: without one it refuses with exit 4 and the next step "Run /brief PROJECT_ID first." (see [Diagrams](#diagrams)). An unknown name, such as `quality`, is refused with exit 2 and the list of the 13 valid names.
 
 **Output path.** The file is `workspaces/<PROJECT_ID>/08_context_packs/views/<artifact>.html`. With `--release rN` it is `workspaces/<PROJECT_ID>/08_context_packs/rN/views/<artifact>.html`. The workspace `.gitignore` keeps both paths out of git (a workspace created before release views were ignored gets the rule on its next `/init`, `/ingest` or release command). Views are safe to delete: rebuild them any time. The Markdown stays the source of truth; do not edit the HTML.
 
@@ -704,7 +704,7 @@ Before the manual exists, the view refuses (real message, exit 4):
 
 ```text
 sentinel error: Artifact not generated yet for /view: workspaces/ALTA_PROV/02_requirements/prototype/manual.md
-next step: Run /next ALTA_PROV to see which command comes first. (skill: sentinel-command-router)
+next step: /prototype ALTA_PROV --manual --source MANUAL.json (skill: sentinel-prototype-manual)
 ```
 
 `/next` does not lead to the manual: you ask for it. The manual file names the prototype by its source id (here `F-04`; read it in the inventory, because the same prototype can be another number in your project), and a manual written for an id that is not an inventoried prototype is refused. Real result of `--manual`:

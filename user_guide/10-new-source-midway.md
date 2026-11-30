@@ -116,7 +116,7 @@ To pick up every new or changed file in the input folders, ask the assistant to 
 
 ### When the kind of the source is not clear
 
-Sentinel takes the kind of a source from its path: a path that says meeting or minutes is meeting minutes, mail or slack is a mail or chat note, client, response or interaction is a client document. For a file whose path says none of this the kind stays `unclassified`, and the result tells you what to do:
+Sentinel takes the kind of a source from its path: a path that says meeting or minutes is meeting minutes, mail or slack is a mail or chat note, client, response or interaction is a client document. For a file whose path says none of this the kind stays `unclassified`, and the result tells you what to do. Known limit: the authority comes from the **folder**, not from the type of file (a design file in `design_context/` counts as a prototype, the same file loaded from elsewhere does not), because labelling every HTML file as a prototype would be false. A file loaded with `--source` outside the known folders is `external` and then `unclassified`; `/sync` is the command that gives it the authority its path implies. Set it yourself with the step below:
 
 ```text
 F-04 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-04 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...).
@@ -384,13 +384,15 @@ next step: Run /story-status ALTA_PROV --story US-001 --set Draft, then /backlog
 /story-status ALTA_PROV --story US-001 --set Draft
 ```
 
+Known limit: a story that is `Ready` does not turn `Stale` because a `/sync` of plain prose touched its unit. Sentinel marks a story only when a value it carries was overruled; a note in prose is stored and, if it says something changed, flagged for review. If you judge the story affected, move it yourself with `/story-status ... --set Stale`.
+
 After it, `/health` is clean. (In that run the story was set to stale by hand, `--set Stale`, to show the refusal; in a real project Sentinel marks it when a change touches its spec units.)
 
 **How you know it worked.** The assistant tells you the project is clean and the quality check runs; "what next?" returns to the normal backlog steps.
 
 **If something goes wrong.**
 
-- The refusal lists several problems: each comes with its fix, in the order to do them, and ends with "Run /backlog again." Do them in that order. The steps map to commands: `/reindex` for a record not indexed in memory, the `GAP-CHG` decision or `/resolve-gaps` for a blocking question, `/implementation-feedback` for open feedback from the development team, `/story-status ... --set Draft` for each stale story, then the chain (`/brief`, `/specs`, `/backlog`) for a change of knowledge or of meaning.
+- The refusal lists several problems: each comes with its fix, in the order to do them, and ends with "Run /backlog again." Do them in that order. The steps map to commands: `/reindex` for a record not indexed in memory, the `GAP-CHG` decision or `/resolve-gaps` for a blocking question, `/implementation-feedback` for open feedback from the development team (for a release, with `--release rN`), `/story-status ... --set Draft` for each stale story, then the chain (`/brief`, `/specs`, `/backlog`) for a change of knowledge or of meaning.
 - The assistant refuses because of an open blocking question or open feedback: deal with that first.
 - `/trace --reviewed` names another change than the one you gave: use the one it names. "No semantic change is waiting for review" means there is nothing to record.
 

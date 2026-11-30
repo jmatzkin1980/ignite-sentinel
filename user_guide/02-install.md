@@ -142,14 +142,29 @@ The assistant runs `/setup --semantic-memory`: one download of one pinned model,
 Without the extra packages, `/setup` refuses and names the `pip` command to run. A real refusal (the path to Python is left out):
 
 ```text
-$ python -m sentinel /setup --semantic-memory --offline-from nonexistent
+$ python -m sentinel /setup --semantic-memory
 sentinel error: model2vec is not installed; run python -m pip install model2vec sentence-transformers, then retry. Install with the same Python that runs Sentinel.
 next step: python -m pip install model2vec sentence-transformers
 ```
 
-That refusal ends with exit code 4 (a missing requirement). Exit code 3 means bad input: a folder without the model files, a failed download or a checksum mismatch. `/setup` typed without `--semantic-memory` is refused with exit code 2 and a usage line.
+That refusal ends with exit code 4 (a missing requirement). Exit code 3 means bad input. With `--offline-from DIR` the folder is checked first, before the package: a folder that does not exist, or that lacks a model file, is named at once (a real answer):
 
-To check an installed model, ask "Is semantic memory installed?" (`/setup --semantic-memory --status`). Nothing is downloaded. On a machine where it is not installed the answer is (abridged: the path is shortened):
+```text
+$ python -m sentinel /setup --semantic-memory --offline-from nonexistent
+sentinel error: --offline-from folder not found or not a folder: nonexistent; nothing was activated
+next step: /setup --semantic-memory --offline-from DIR (skill: sentinel-health)
+```
+
+A failed download or a checksum mismatch also ends with exit code 3. `/setup` typed with neither `--semantic-memory` nor `--status` is refused with exit code 3 and the two ways forward:
+
+```text
+sentinel error: /setup needs --semantic-memory (install) or --status (re-verify the installed model).
+next step: /setup --semantic-memory --status (skill: sentinel-health)
+```
+
+Known limit: the `/setup` messages are in English only, whatever language your workspaces use, because `/setup` has no project and so no workspace language. Nothing to do: the `next step:` line is the command to run.
+
+To check an installed model, ask "Is semantic memory installed?" (`/setup --status`, the short form of `/setup --semantic-memory --status`). Nothing is downloaded. On a machine where it is not installed the answer is (abridged: the path is shortened):
 
 ```json
 {
