@@ -222,3 +222,37 @@ def step_key(status: dict) -> str:
 
 def as_text(value: object) -> str:
     return json.dumps(value, ensure_ascii=False)
+
+
+# --- IMP-449 (H28-14): states reached by real commands, never injected -------------------------------------------------
+def assume_blocking_gap() -> None:
+    """A real `/assume` that names the blocking `GAP-USERS` (`closes_gap`): the assumption is registered, the gap stays open."""
+    stage(["assumptions_alta_en.json"], FX)
+    ok("assume", P, "--source", "input/assumptions_alta_en.json")
+
+
+def report_open_feedback() -> None:
+    """A real `/implementation-feedback` with one open finding on US-001 (the command `open_feedback` stands in for)."""
+    stage(["feedback_alta_en.json"], FX)
+    ok("implementation-feedback", P, "--source", "input/feedback_alta_en.json")
+
+
+def delete_brief() -> None:
+    """The hand action the guide describes on page 13 ("A file was deleted"): the compiled brief is gone."""
+    (workspace_path(P) / "02_requirements" / "project-brief.md").unlink()
+
+
+class Checkpoints:
+    """Copies of `./workspaces` taken along one walk, so each test starts from the step it needs without re-running the walk."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.saved: dict[str, Path] = {}
+
+    def save(self, name: str) -> None:
+        self.saved[name] = self.root / "checkpoints" / name
+        shutil.copytree(self.root / "workspaces", self.saved[name])
+
+    def restore(self, name: str) -> None:
+        shutil.rmtree(self.root / "workspaces")
+        shutil.copytree(self.saved[name], self.root / "workspaces")
