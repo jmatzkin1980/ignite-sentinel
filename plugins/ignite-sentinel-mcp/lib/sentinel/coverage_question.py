@@ -131,6 +131,30 @@ def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
     return entry
 
 
+def in_force_rows(rows: list[dict[str, Any]], gap_id: str, exclude_record: str, *, stamped: set[str], explicit: dict[str, str],
+                  asked: set[str], held: set[str]) -> list[list[dict[str, str]]]:
+    """IMP-449 (H28-13): the EARS rows of `gap_id` still in force, grouped by record in order of arrival, without `exclude_record`.
+
+    In force = not replaced (`replaced_ears_rows` with `stamped`, `explicit` and `asked`, plus a rule answer A retired with no
+    new rule) and not `held` (the new rows of a question still open). A record left with no row is dropped."""
+    from .compilers.specs import _EARS_SOURCE_RE, replaced_ears_rows
+
+    gone = set(replaced_ears_rows(rows, stamped, explicit, asked)) | set(explicit) | held
+    groups: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        found = _EARS_SOURCE_RE.match(str(row.get("source", "")).strip())
+        if found and found.group(1) == gap_id and found.group(2) != exclude_record and str(row["id"]) not in gone:
+            groups.setdefault(found.group(2), []).append({"id": str(row["id"]), "statement": str(row.get("statement", ""))})
+    return [group for group in groups.values() if group]
+
+
+def needs_question(in_force: list[list[dict[str, str]]], new: list[dict[str, str]]) -> bool:
+    """P1 (2026-11-30): ask when the rules in force come from more than one record or the new answer covers fewer rules.
+
+    With one record in force this is the 0.44.0 rule (fewer rules ask, same or more pair by position)."""
+    return len(in_force) > 1 or len(new) < sum(len(group) for group in in_force)
+
+
 def coverage_note(language: str) -> str:
     """The finding for a `GAP-COV-` confirmed without a valid letter (the rule of `GAP-CHQ-`: it stays ANSWERED)."""
     if language == "es":
@@ -168,27 +192,82 @@ def previous_record_rows(rows: list[dict[str, str]], gap_id: str, record_id: str
     return list(groups.values())[-1] if groups else []
 
 
+def asked_rows(project_id: str) -> set[str]:
+    """IMP-449: the ids of the `new` rows of every rules question, in any state: they are never paired by position."""
+    return {str(item["id"]) for entry in questions(project_id).values() if entry.get("kind") == KIND_RULES
+            for item in entry.get("new", []) if isinstance(item, dict) and "id" in item}
+
+
+def _open_rules(found: dict[str, dict[str, Any]], gap_id: str | None = None) -> list[str]:
+    return [i for i, e in found.items() if e.get("kind") == KIND_RULES and e.get("status") == "open" and (gap_id is None or e.get("key") == gap_id)]
+
+
+def rules_in_force(project_id: str, gap_id: str, rows: list[dict[str, Any]], exclude_record: str) -> list[list[dict[str, str]]]:
+    """IMP-449 (H28-13): `in_force_rows` with the project's state (stamped rows, answers A, asked rows, open questions)."""
+    from .workspace import read_state
+
+    found = questions(project_id)
+    held = {str(item["id"]) for i in _open_rules(found) for item in found[i].get("new", [])}
+    return in_force_rows(rows, gap_id, exclude_record, stamped={str(x) for x in read_state(project_id, {}).get("ears_after_backlog", [])},
+                         explicit=explicit_replacements(project_id), asked=asked_rows(project_id), held=held)
+
+
 def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dict[str, dict[str, Any]], record_id: str,
                 language: str) -> set[str]:
-    """Open a question for each gap whose new rows are fewer than the previous record's; return the new ids to hold back.
+    """Open a question for each gap the new rows do not simply follow; return the new ids to hold back.
 
-    The rows held back are not stamped (`ears_after_backlog`): they replace nothing until the answer says so. Same or more
-    rules keep the 0.43.0 behavior (nothing asked here)."""
+    IMP-449 (H28-13): the new rows are compared with EVERY rule in force of the question (`rules_in_force`: the latest answer
+    plus the rules a coverage answer kept), not only with the previous record. P1: the question opens when those rules come
+    from more than one record or the new answer covers fewer. P3: a gap answered again while its question is open refreshes
+    that question (`_refresh_open`) instead of opening a second one. The rows held back are not stamped
+    (`ears_after_backlog`): they replace nothing until the answer says so. One record in force and the same or more rules
+    keep the 0.43.0 behavior (nothing asked here)."""
     from .gaps import open_project_gap
 
     held: set[str] = set()
     found = questions(project_id)
     for gap_id, info in per_gap.items():
         new = info["new"]
-        old = previous_record_rows(rows_before, gap_id, record_id)
-        if not old or len(new) >= len(old):
+        if _open_rules(found, gap_id):
+            _refresh_open(project_id, found, gap_id, new, language, str(info.get("lens", "")))
+            held.update(item["id"] for item in new)
             continue
+        in_force = rules_in_force(project_id, gap_id, rows_before, record_id)
+        if not needs_question(in_force, new):
+            continue
+        old = [item for group in in_force for item in group]
         row = coverage_gap(KIND_RULES, gap_id, old, new, language, str(info.get("lens", "")))
         held.update(item["id"] for item in new)
         found.setdefault(row["id"], new_entry(KIND_RULES, gap_id, old, new))
         open_project_gap(project_id, row, language)
     _save(project_id, found)
     return held
+
+
+def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str, new: list[dict[str, str]], language: str,
+                  lens: str) -> None:
+    """P3: the open question of `gap_id` now asks about the newest answer; the pending answer it held joins what it compares.
+
+    The pending rows were never decided, so they are not dropped in silence: they are listed with the rules in force and the
+    BA's A or B decides them too. Same id, its row in gaps.md rewritten (the change side's `refresh_pending` pattern)."""
+    from .core.io import write_text
+    from .gaps import parse_gap_rows, render_gaps
+    from .series_scope import series_scope
+
+    path = series_scope(project_id).gaps_path
+    rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"] if path.exists() else []
+    for gap in _open_rules(found, gap_id):
+        entry = found[gap]
+        seen = {str(item["id"]) for item in entry["old"]}
+        old = [*entry["old"], *[item for item in entry["new"] if str(item["id"]) not in seen]]
+        found[gap] = {**entry, "old": old, "new": new}
+        fresh = coverage_gap(KIND_RULES, gap_id, old, new, language, lens)
+        for row in rows:
+            if str(row.get("id", "")).strip("`") == gap:
+                row.update(description=fresh["description"], question=fresh["question"], evidence_mention=fresh["evidence_mention"])
+    if rows:
+        req_id = rows[0].get("parent", "REQ-001").strip("`")
+        write_text(path, render_gaps(project_id, rows, req_id, language))
 
 
 def _save(project_id: str, found: dict[str, dict[str, Any]]) -> None:
