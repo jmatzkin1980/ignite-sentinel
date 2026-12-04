@@ -5,99 +5,117 @@ The independent review found /next repeating /quality forever (the stage never m
 deleted brief past /brief, and saying "Waiting for client answers" when the BA had assumed
 the answer, with no word on how to move on. It also found /status saying READY_WITH_WARNINGS
 while the brief v2 said "Ready to build: no".
+
+IMP-449 (H28-14): every /next case is a walk. The Compras / supplier-registration project gets to each state through the
+commands a BA runs (or the hand action the guide describes, deleting the brief), and the test reads `/next` as the BA does.
+No typed state is built by hand and no health is injected: a DIRTY project is DIRTY because `/health` says so.
+
+"After /quality the next step is the handoff" is not repeated here: `tests/test_inc9c_walk.py` (`TestProjectWalk`, en and es)
+walks the same request through specs, backlog and quality and asserts `handoff`, and so does the guide journey
+(`tests/test_guide_scenarios_project.py`, `test_audit_and_handoff`).
 """
 from __future__ import annotations
 
-import os
 import shutil
 import tempfile
 import unittest
 from pathlib import Path
 
-from sentinel.cli import main
-from dataclasses import replace
+from sentinel.readiness_verdict import brief_ready_to_build
+from tests.h28_support import (
+    FX_ES, P, Checkpoints, JsonBackend, assume_blocking_gap, delete_brief, ok, payload, report_open_feedback, stage, workdir,
+)
 
-from sentinel.readiness_verdict import brief_ready_to_build, next_step
-from sentinel.workspace_state import StateLine, WorkspaceState
-
-RAW = """# Operations Risk Dashboard
-
-Objective: let operations leads review risk queues before the daily meeting.
-"""
+_BACKEND = JsonBackend()
+REQUEST, ANSWERS = "request_alta_en.md", "answers_alta_en.md"
 
 
-def quiet(argv):
-    import io
-    from contextlib import redirect_stderr, redirect_stdout
-
-    with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-        return main(argv)
+def setUpModule() -> None:
+    _BACKEND.up()
 
 
-def clean_state() -> WorkspaceState:
-    return WorkspaceState(project_id="NXT", scope="project", language="en", release=None, change_id=None, health="CLEAN", blockers=(),
-                          pending=(), warnings=(), change_lines=(), fixes=(), pending_fixes=(), only_backlog=False,
-                          refresh_pending=False, collected={})
+def tearDownModule() -> None:
+    _BACKEND.down()
 
 
-def dirty_state() -> WorkspaceState:
-    line = StateLine("Open implementation feedback blocks DoD for US-001.", "Open implementation feedback blocks DoD for US-001.",
-                     "implementation_feedback_open", "finding", "blocks", "project")
-    fix = {"kind": "feedback", "findings": [line.key], "label": line.text, "fix": "Run /implementation-feedback NXT --source FILE.",
-           "steps": ["/implementation-feedback NXT --source FILE"]}
-    return replace(clean_state(), health="DIRTY", blockers=(line,), fixes=(fix,))
+class NextStepWalk(unittest.TestCase):
+    """English walk: init -> ingest -> brief (checkpoint `brief`) -> resolve-gaps (`answered`) -> specs -> backlog (`backlog`)."""
 
+    _ctx = None
 
-class NextStepTests(unittest.TestCase):
-    def setUp(self):
-        self.old_cwd = Path.cwd()
-        self.temp = Path(tempfile.mkdtemp())
-        os.chdir(self.temp)
-        (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
-        self.assertEqual(quiet(["init", "NXT", "--brief-version", "1"]), 0)
-        self.assertEqual(quiet(["ingest", "NXT", "--source", str(self.temp / "raw.md")]), 0)
-        self.verdict = {"counts": {"total": 3, "open": 0}, "blocking_open": []}
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls._ctx = workdir()
+        cls.points = Checkpoints(cls._ctx.__enter__())
+        stage([REQUEST, ANSWERS])
+        ok("init", P)
+        ok("ingest", P, "--source", f"input/{REQUEST}")
+        ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+        cls.points.save("brief")
+        ok("resolve-gaps", P, "--source", f"input/{ANSWERS}")
+        cls.points.save("answered")
+        ok("specs", P)
+        ok("backlog", P)
+        cls.points.save("backlog")
 
-    def tearDown(self):
-        os.chdir(self.old_cwd)
-        shutil.rmtree(self.temp, ignore_errors=True)
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls._ctx.__exit__(None, None, None)
 
-    def key(self, state, **kwargs):
-        options = {"has_stories": True, "has_brief": True}
-        options.update(kwargs)
-        # IMP-448: `/next` reads the typed result of the state. These cases inject a stage and a health that the bare
-        # /ingest workspace does not have (its blocking gaps are open), so the result follows the injected health.
-        health_state = dirty_state() if str(state.get("health", "CLEAN")).upper() == "DIRTY" else clean_state()
-        return next_step("NXT", state, self.verdict, health_state=health_state, **options)
-
-    def test_after_quality_the_next_step_is_handoff(self):
-        state = {"readiness_stage": "READY_FOR_BACKLOG", "phase": "quality_completed", "health": "CLEAN"}
-        self.assertEqual(self.key(state)["key"], "handoff")
+    def next_after(self, walk: str, key: str) -> dict:
+        """`/next` after the named steps; on a wrong key the message names the steps and what `/next` answered."""
+        step = payload("next", P)
+        self.assertEqual(step["key"], key, f"/next {P} after {walk}: got {step['key']!r} ({step['text']})")
+        return step
 
     def test_before_quality_it_is_still_quality(self):
-        state = {"readiness_stage": "READY_FOR_BACKLOG", "phase": "backlog_completed", "health": "CLEAN"}
-        self.assertEqual(self.key(state)["key"], "quality")
+        self.points.restore("backlog")
+        self.next_after("backlog", "quality")
 
     def test_dirty_project_is_sent_to_health(self):
-        state = {"readiness_stage": "READY_FOR_BACKLOG", "phase": "specs_completed", "health": "DIRTY"}
-        self.assertEqual(self.key(state, has_stories=False)["key"], "health")
+        self.points.restore("backlog")
+        report_open_feedback()
+        walk = "backlog -> implementation-feedback (IFB-001 open)"
+        self.assertEqual(payload("health", P)["verdict"], "DIRTY", f"/health {P} after {walk}")
+        step = self.next_after(walk, "health")
+        self.assertIn("/implementation-feedback", step["text"])
 
     def test_deleted_brief_past_brief_is_named(self):
-        state = {"readiness_stage": "READY_FOR_SPECS", "phase": "brief_completed", "health": "CLEAN"}
-        self.assertEqual(self.key(state, has_brief=False)["key"], "brief_missing")
+        self.points.restore("backlog")
+        delete_brief()
+        self.next_after("backlog -> brief deleted by hand", "brief_missing")
 
     def test_assumed_blocking_gap_explains_the_exit(self):
-        self.verdict["blocking_open"] = ["GAP-SCOPE"]
-        state = {"readiness_stage": "CLIENT_RESPONSE_NEEDED", "phase": "discovery_completed"}
-        step = self.key(state, assumed_blocking=["GAP-SCOPE"])
-        self.assertEqual(step["key"], "resolve_blocking")
+        self.points.restore("brief")
+        assume_blocking_gap()
+        step = self.next_after("brief -> assume (ASM-USERS-SCOPE closes_gap GAP-USERS)", "resolve_blocking")
+        self.assertIn("An assumption is registered for GAP-USERS", step["text"])
         self.assertIn("never unblocks", step["text"])
         self.assertIn("/resolve-gaps", step["text"])
 
     def test_non_blocking_gaps_name_specs(self):
-        self.verdict["counts"] = {"total": 3, "open": 2}
-        state = {"readiness_stage": "READY_FOR_PROJECT_BRIEF", "phase": "gaps_resolved"}
-        self.assertIn("/specs", self.key(state)["text"])
+        self.points.restore("answered")
+        counts = payload("status", P)["gap_counts"]
+        self.assertEqual(counts["blocking_open"], 0, counts)
+        self.assertGreater(counts["open"], 0, counts)
+        step = self.next_after("brief -> resolve-gaps (blocking gaps closed, others open)", "specs")
+        self.assertIn("/specs", step["text"])
+        self.assertIn("does not wait for the other gaps", step["text"])
+
+
+class SpanishNextStepWalk(unittest.TestCase):
+    def test_deleted_brief_past_brief_is_named_in_spanish(self):
+        """The same key in a Spanish workspace: pedido -> respuestas -> /specs, then the brief is deleted by hand."""
+        with workdir():
+            stage(["pedido_alta.md", "respuestas_alta.md"], FX_ES)
+            ok("init", P)
+            ok("ingest", P, "--source", "input/pedido_alta.md")
+            ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+            ok("resolve-gaps", P, "--source", "input/respuestas_alta.md")
+            ok("specs", P)
+            delete_brief()
+            step = payload("next", P)
+            self.assertEqual(step["key"], "brief_missing", f"/next {P} (es) after specs -> brief deleted by hand: got {step}")
 
 
 class ReadyToBuildTests(unittest.TestCase):
