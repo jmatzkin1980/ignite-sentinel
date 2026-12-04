@@ -6,6 +6,35 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.48.0] — 2026-12-04
+
+### Breaking for JSON consumers / scripts
+
+- `/resolve-gaps` in a project may now list `coverage_questions` (and `gaps.md` gains a `GAP-COV-*` row) where 0.47.0 listed none: when the rules in force of the question come from more than one answer (a coverage answer kept one), every re-answer of that question asks, even with the same number of rules. Until it is answered, `/backlog` gives no `replaced_stories` for it; a script that expected the positional replacement now sees the question first.
+
+### Changed
+
+- A re-answer of a rule question is compared with every rule of the question still in force (the latest answer plus the rules a coverage answer kept), not only with the latest earlier answer. When the rules in force come from more than one answer, or the new answer covers fewer rules, Sentinel asks "replace or complement?" (`GAP-COV-*`, `Option: A|B`); nothing is paired by position, and a rule asked about is replaced only by the answer A that names it. The question stays medium and non-blocking: `/health` stays `CLEAN` and `/next` names it (`coverage_question`).
+- Answering the same question again while its coverage question is still open refreshes that question (it asks about the newest answer and lists the pending answer's rules with the others) instead of opening a second one.
+
+### Added
+
+- Tests: the cases of `/next` in `tests/test_next_step_journey.py` are walks by real commands (no fabricated workspace state), and `tests/test_walk_first_rule.py` rejects a new test module that injects state (a patched private `sentinel` function, a hand-built `WorkspaceState`, or a write to `state.json`) unless it is justified; the existing modules are listed in `tests/injected_state_allowlist.txt` and the list can only go down. No change for users.
+- `tests/test_h28_2a3b_walk.py`: the guide's walk of a kept rule revised by a later answer, in English and Spanish, with a release-series control.
+
+### Fixed
+
+- A rule that a coverage answer kept in force and a later revision of it lived side by side in silence, with `/health` `CLEAN` (I-2 of 0.44.0); the revision now asks (H28-13).
+- `/next` was tested with a fabricated workspace state instead of a walk (H28-14).
+
+### Upgrading from 0.44.0 – 0.47.0
+
+- No migration. Rules that already live side by side are not reopened; they are compared from the next re-answer of that question.
+
+### Not changed (backlog)
+
+- `/ingest --replace` and `--retire` still apply without asking; meeting minutes, change on change, event identity and the retirement of injected-state tests stay in the backlog.
+
 ## [0.47.0] — 2026-11-30
 
 ### Breaking for JSON consumers / scripts

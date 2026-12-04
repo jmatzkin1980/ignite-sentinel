@@ -699,7 +699,7 @@ The same works on a new project, without `--change`, when the request carries wr
 
 **Tell the assistant:** "Process the new answer in input/acc.md for CHG-001." The answer to `GAP-ACCEPTANCE` has one rule and the first answer had two.
 
-**What it means:** The earlier rules are not replaced in silence. Sentinel adds the new row, keeps the earlier ones active and opens `GAP-COV-...`, which does not block. An answer with no rule at all (prose only) opens the same question. Only an input that declares `Delta: REMOVED` retires without asking.
+**What it means:** The earlier rules are not replaced in silence. Sentinel adds the new row, keeps the earlier ones active and opens `GAP-COV-...`, which does not block. An answer with no rule at all (prose only) opens the same question. Only an input that declares `Delta: REMOVED` retires without asking. The change compares with every active row of the question, including the rules an earlier coverage answer kept; a project answer does the same since 0.48.0 ([Scenario 9](11-scenarios-project.md#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)).
 
 ```text
 /resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001

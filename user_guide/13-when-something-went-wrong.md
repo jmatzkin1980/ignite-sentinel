@@ -554,6 +554,24 @@ Ask the question again and apply the right answer in the next round. In a Spanis
 
 **How you know it worked.** The gap is `OPEN` in `gaps.md`; `/next ALTA_PROV` names it again if it blocks (key `resolve_blocking`, "Waiting for client answers").
 
+### A revised rule did not replace the old one
+
+**Tell the assistant:** "I answered the acceptance question again with the corrected rule. Why is the old rule still there?"
+
+When you answer a rule question again and the earlier rules come from more than one answer (a coverage answer kept one in force), Sentinel does not pair the new rule with an old one: it opens a coverage question and replaces nothing until you choose. After `/specs ALTA_PROV` and `/backlog ALTA_PROV`, `/next ALTA_PROV` shows it (real output, from [the project scenario](11-scenarios-project.md)):
+
+```json
+{
+  "key": "coverage_question",
+  "title": "Answer the coverage question",
+  "text": "A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-173A28F3): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
+  "command": "/resolve-gaps ALTA_PROV --source PATH",
+  "skill": "sentinel-gap-response"
+}
+```
+
+**How you know it worked.** Answer `- Option: A` under `### GAP-COV-173A28F3` and run `/resolve-gaps`, `/specs` and `/backlog`: the result lists `"replaced": {"REQ-EARS-002": "REQ-EARS-004"}` and `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`. `/health` stays `CLEAN` the whole time.
+
 ## Someone edited a generated file by hand
 
 <a id="you-edited-a-file-by-hand"></a>
