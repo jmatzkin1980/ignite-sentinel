@@ -19,7 +19,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.test_guide_scenarios_inc9d_coverage import _ChangeCoverage, _ProjectCoverage, coverage_answer
 
 FX2A = ROOT / "tests" / "fixtures" / "h28_2a"
@@ -63,10 +63,9 @@ class _KeptRule(_ProjectCoverage):
 
     def story_of(self, unit: str) -> str:
         readiness = json.loads((workspace_path(P) / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
-        return next(str(s["id"]) for s in readiness.get("stories", []) if s.get("source_unit") == unit)
+        return next(str(s["story_id"]) for s in readiness.get("stories", []) if s.get("source_unit") == unit)
 
     # --- the scenarios -----------------------------------------------------------------------------------------------
-    @expected_defect("H28-13")
     def test_a_later_answer_that_revises_a_kept_rule_opens_a_question(self) -> None:
         self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED"])
         before = self.replaced_units()
@@ -77,7 +76,6 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H28-13")
     def test_the_same_count_still_asks_when_a_rule_is_kept(self) -> None:
         """P1: rules in force from two records; the two-rule answer covers as many rules and is still asked, not paired."""
         before = self.replaced_units()
@@ -85,7 +83,6 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(sorted(status for _, status in coverage_gaps()), ["CLOSED", "OPEN"])
         self.assertEqual(self.replaced_units(), before)
 
-    @expected_defect("H28-13")
     def test_the_question_names_every_rule_in_force_the_answer_leaves_out(self) -> None:
         self.reanswer("input/third.md")
         gap_id = self.second_question()
@@ -94,7 +91,6 @@ class _KeptRule(_ProjectCoverage):
             self.assertIn(rule, text, f"{rule} is not named in the question")
         self.assertTrue("(A)" in text and "(B)" in text, "the question does not offer both ways out")
 
-    @expected_defect("H28-13")
     def test_answer_a_replaces_what_the_third_answer_covers_and_keeps_the_rest(self) -> None:
         self.reanswer("input/third.md")
         self.answer_second("A")
@@ -103,7 +99,6 @@ class _KeptRule(_ProjectCoverage):
         self.assertNotIn("replaced_by:", self.unit_text(3), "the rule in force the third answer leaves out was paired by position")
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002"])
 
-    @expected_defect("H28-13")
     def test_answer_b_adds_and_replaces_nothing(self) -> None:
         before = self.replaced_units()
         self.reanswer("input/third.md")
@@ -112,7 +107,6 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(self.replaced_units(), before)
         self.assertEqual(self.unit_count(), 4)
 
-    @expected_defect("H28-13")
     def test_a_flipped_answer_undoes_the_first(self) -> None:
         self.reanswer("input/third.md")
         self.answer_second("A")
@@ -125,7 +119,6 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002"])
         self.assertEqual(self.statuses()[story], "Stale")
 
-    @expected_defect("H28-13")
     def test_a_story_moved_by_hand_is_respected_when_the_answer_flips(self) -> None:
         self.reanswer("input/third.md")
         self.answer_second("A")
@@ -134,7 +127,6 @@ class _KeptRule(_ProjectCoverage):
         self.answer_second("B", "input/flip-b.md")
         self.assertEqual(self.statuses()[story], "Ready", "the flip overwrote what the BA did by hand")
 
-    @expected_defect("H28-13")
     def test_a_re_answer_while_the_question_is_open_refreshes_it(self) -> None:
         """P3: one question per key; the newest answer is the one the question asks about."""
         self.reanswer("input/third.md")
@@ -164,7 +156,6 @@ class TestKeptRuleEs(_KeptRule, SnapshotWorkspaceCase):
     third = FX2A / "third_answer_es.md"
     third_two_rules = FX2A / "third_answer_two_rules_es.md"
 
-    @expected_defect("H28-13")
     def test_the_question_is_in_spanish(self) -> None:
         self.reanswer("input/third.md")
         row = next(r for r in gap_rows() if r["id"] == self.second_question())
