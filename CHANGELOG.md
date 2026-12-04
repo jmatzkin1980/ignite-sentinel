@@ -14,7 +14,9 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - `/status --change` computes `health` (it no longer reads the stored value; "Health was never evaluated" is gone) and gives `health_detail` only when it is `DIRTY`.
 - `/status`, `/next`, `/validate` and `/health` carry the new key `pending`, present only when a transient line waits (it is absent otherwise).
 - In a workspace in Spanish, the text of `findings`, `warnings` and `health_blockers[].finding` is Spanish (the keys are the same; there is no English alias).
-- The mirror of a release no longer carries a `health` copy.
+- The mirror of a release never copies the project's `health` nor keeps one across refreshes; a release command may write the release's own computed cache there, and nothing reads it.
+- `/health` `findings` no longer include the not-indexed lines or the `DIRTY` of a project just created: they moved to `pending`, and `verdict` is `CLEAN` when only they remain.
+- With `drift_gate.strict`, a drift line is a blocker of health, so `/quality` and `/refine-backlog` refuse on it too (before, only the foundation gate of `/specs` and `/backlog` did); the next step is the command that regenerates the drifted file.
 
 ### Changed
 
@@ -42,6 +44,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - English finding lines inside Spanish screens are translated (H28-11).
 - A stray file that is not UTF-8 text inside a workspace stopped `/health` (and, now that every command refreshes the health, would have stopped them all); the scan reads it leniently.
 - The dashboard and the MCP server disagreed with `/status` on what is pending and what needs attention (H28-12).
+- A finding the catalog does not classify crashed `/status`, `/next`, the dashboard and the release verdict; it is a health blocker on every screen.
+- With `drift_gate.strict`, a drift blocker sent the user to `/health`, which never clears it; its step now regenerates the drifted file (`/specs`, `/backlog`), `/backlog` runs to clear its own drift, and `/specs` and `/backlog` no longer refuse to regenerate their own drifted output (the foundation gate refuses only on an upstream that drifted).
+- A `gaps.md`, story file, `identity_seeds.md` or `decisions.md` saved in another encoding (cp1252) made the health refresh fail a command that had already written; those reads are lenient now.
+- `/health --release rN` opened the memory broker (LanceDB) inside the release mirror; it reads the JSON snapshot there and reports `memory_backend: null` with the reason (the memory checks belong to the project's `/health`).
 
 ### Upgrading from 0.45.0 / 0.46.0
 

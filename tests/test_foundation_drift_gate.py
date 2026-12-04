@@ -58,8 +58,14 @@ class FoundationDriftGateTests(unittest.TestCase):
     def test_strict_gate_blocks(self):
         self._drift_specs()
         with self.assertRaises(RuntimeError) as ctx:
-            enforce_foundation_drift_gate("FDG", "specs", {"drift_gate": {"strict": True}})
+            enforce_foundation_drift_gate("FDG", "backlog", {"drift_gate": {"strict": True}})
         self.assertIn("drift_gate.strict", str(ctx.exception))
+
+    def test_strict_gate_lets_a_command_regenerate_its_own_drift(self):
+        """IMP-448 (review I-2): /specs regenerating drifted specs is the reconciliation, not building on a stale foundation."""
+        self._drift_specs()
+        warnings = enforce_foundation_drift_gate("FDG", "specs", {"drift_gate": {"strict": True}})
+        self.assertEqual(len(warnings), 1)
 
     def test_unknown_phase_never_warns(self):
         self._drift_specs()

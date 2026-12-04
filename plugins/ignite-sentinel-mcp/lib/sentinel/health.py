@@ -17,6 +17,7 @@ from .core.io import write_text
 from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
+RELEASE_MEMORY_NOTE = "not opened in a release: the memory index is the project's (run /health without --release)"
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
@@ -25,10 +26,16 @@ def run_health(project_id: str) -> dict[str, object]:
     from .core.text import project_language
     from .workspace_state import workspace_state, write_health_cache
 
+    from .release_scope import active_release
+
     base = workspace_path(project_id)
-    ws = workspace_state(project_id, read_only=False)
+    # IMP-448 (review M-2): a release mirror has no memory of its own and its memory checks are the project's: never open
+    # the broker (LanceDB) there, read the JSON snapshot instead
+    ws = workspace_state(project_id, read_only=active_release() is not None)
     collected = ws.collected
     broker, needs_context = collected["broker"], collected["needs_context_gate"]
+    backend = broker.backend if broker is not None else None
+    degraded = (broker.lancedb_degraded_reason or None) if broker is not None else RELEASE_MEMORY_NOTE
     verdict = ws.health
     shown = ws.as_json()
     findings, warnings = shown["findings"], shown["warnings"]
@@ -43,8 +50,8 @@ def run_health(project_id: str) -> dict[str, object]:
             "findings": findings,
             "warnings": warnings,
             **({"pending": pending} if pending else {}),
-            "memory_backend": broker.backend,
-            "memory_backend_degradation_reason": broker.lancedb_degraded_reason or None,
+            "memory_backend": backend,
+            "memory_backend_degradation_reason": degraded,
             "needs_context_gate": needs_context,
             "assumptions_projection": assumption_projection["summary"],
         },
@@ -57,8 +64,8 @@ def run_health(project_id: str) -> dict[str, object]:
         **({"pending": pending} if pending else {}),
         "remediated_by_backlog": collected["remediated_by_backlog"],
         "memory": str(memory_path(project_id)),
-        "memory_backend": broker.backend,
-        "memory_backend_degradation_reason": broker.lancedb_degraded_reason or None,
+        "memory_backend": backend,
+        "memory_backend_degradation_reason": degraded,
         "needs_context_gate": needs_context,
         "assumptions_projection": assumption_projection["summary"],
     }
@@ -83,7 +90,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
             findings.append(f"{node['id']} has no parent user story.")
 
     gaps_path = base / "01_discovery" / "gaps.md"
-    gaps_text = gaps_path.read_text(encoding="utf-8") if gaps_path.exists() else ""
+    gaps_text = gaps_path.read_text(encoding="utf-8", errors="replace") if gaps_path.exists() else ""  # IMP-448 (M-1): a BA edit in cp1252
     if gaps_text and has_blocking_open_gap(gaps_text, blocking_severities(load_config(project_id))):
         findings.append("Blocking gaps remain open.")
 
@@ -276,7 +283,7 @@ def _story_change(project_id: str, story_id: str) -> str:
     path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
     if not path.is_file():
         return ""
-    return str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip()
+    return str(parse_frontmatter(path.read_text(encoding="utf-8", errors="replace")).get("change", "")).strip()
 
 
 def _stale_stories(project_id: str) -> dict[str, str]:
@@ -468,7 +475,7 @@ def _answer_applied_from(project_id: str, change_id: str) -> bool:
     if not change_id:
         return False
     base = workspace_path(project_id) / "01_discovery"
-    text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
+    text = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
     return any(len(row) >= 5 and row[1].strip("` ").startswith("GAP-") and row[2].upper() == "CONFIRMED"
                and row[4].strip("` ") == change_id for row in parse_table_rows(text, skip_separator_rows=True))
 
@@ -586,6 +593,8 @@ def implementation_feedback_findings(project_id: str) -> list[str]:
 
 _NOT_INDEXED_RE = re.compile(r"^(\S+) is not indexed in memory\.$")
 _STALE_STORIES_PREFIX = "Backlog contains Stale stories after source changes: "
+# the two drift lines of `drift.derived_drift_warnings` (blockers only under drift_gate.strict)
+_DRIFT_RE = re.compile(r"^Derived artifact `(?P<id>[^`]+)` (may have DRIFTED|cannot be verified): ")
 
 
 FIX_TEXT = {
@@ -596,6 +605,7 @@ FIX_TEXT = {
         "feedback": "Record the decision on each finding with /implementation-feedback {pid} --source FILE (same id, status resolved).",
         "stale": "Review each story against the change, then move it back: run {steps}.",
         "other": "Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
+        "drift": "Run /{artifact} {pid}: drift_gate.strict blocks until it is regenerated from its changed source.",
         "knowledge": "Knowledge changed after {stale} {verb} generated.",
         "was": "was", "were": "were",
         "semantic": "Semantic change {change} may invalidate downstream trace links",
@@ -614,6 +624,7 @@ FIX_TEXT = {
         "feedback": "Registrá la decisión sobre cada hallazgo con /implementation-feedback {pid} --source FILE (mismo id, estado resolved).",
         "stale": "Revisá cada historia contra el cambio y devolvela a Draft: corré {steps}.",
         "other": "Arreglalo con el comando dueño de ese artefacto (nunca a mano); /health {pid} lo lista.",
+        "drift": "Corré /{artifact} {pid}: drift_gate.strict bloquea hasta que se regenere desde su fuente cambiada.",
         "knowledge": "El conocimiento cambió después de generar {stale}.",
         "was": "", "were": "",
         "semantic": "El cambio semántico {change} puede invalidar vínculos de trazabilidad aguas abajo",
@@ -671,6 +682,10 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             stories = [s.strip() for s in finding[len(_STALE_STORIES_PREFIX):].rstrip(".").split(",") if s.strip()]
             steps = [f"/story-status {pid} --story {story} --set Draft" for story in stories]
             add("stale", 3, finding, text["stale"].format(steps=joiner.join(steps)), steps)
+        elif (drift := _DRIFT_RE.match(finding)):
+            # IMP-448 (review I-2): under drift_gate.strict a drift line blocks; regenerating the artifact clears it, /health never does
+            artifact = drift.group("id")
+            add(f"drift-{artifact}", 4, finding, text["drift"].format(artifact=artifact, pid=pid), [f"/{artifact}"])
         else:
             add(f"other-{len(entries)}", 4, finding, text["other"].format(pid=pid), [f"/health {pid}"])
     knowledge = [f for f in findings if f in set(collected.get("knowledge_staleness", []))]
@@ -721,7 +736,7 @@ def open_blocking_gaps(project_id: str) -> list[str]:
     if not path.exists():
         return []
     blocking = blocking_severities(load_config(project_id))
-    return [str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8"), include_legacy=True)
+    return [str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
             if is_blocking(gap, blocking)]
 
 
@@ -759,7 +774,7 @@ def _open_change_gaps(project_id: str) -> list[str]:
     if not path.exists():
         return []
     return sorted(
-        str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8"), include_legacy=True)
+        str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
         if str(gap.get("id", "")).strip("`").startswith("GAP-CHG-") and str(gap.get("status", "")).strip("`").upper() != "CLOSED"
     )
 

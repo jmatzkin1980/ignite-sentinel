@@ -239,7 +239,8 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     drift_blocks = any(line.cls == catalog.BLOCKS for line in drift_lines)
     gate_matrix.append({"gate": "drift", "state": "STALE" if drift_lines else "CLEAN", "blocks": drift_blocks})
     (blockers if drift_blocks else warnings).extend(line.text for line in drift_lines)
-    own = {line.key for line in ws.blockers if catalog.BY_CODE[line.code].verdict == "own"}
+    # IMP-448 (review I-1): an unclassified line has no catalog entry; it is a plain health blocker and never crashes the verdict
+    own = {line.key for line in ws.blockers if (entry := catalog.BY_CODE.get(line.code)) is not None and entry.verdict == "own"}
     health_blockers = [f"{fix['label']} {fix['fix']}" for fix in ws.fixes if not set(fix["findings"]) <= own]
     if health_blockers:
         blockers.extend(health_blockers)
@@ -1443,6 +1444,7 @@ HEALTH_FIX_TITLES = {
         "stale": "Review the Stale stories",
         "chain": "Regenerate what the change made stale",
         "review": "Review the semantic change",
+        "drift": "Regenerate what drifted from its source",
         "other": "Fix what makes the project unhealthy",
     },
     "es": {
@@ -1452,6 +1454,7 @@ HEALTH_FIX_TITLES = {
         "stale": "Revisar las historias Stale",
         "chain": "Regenerar lo que el cambio dejó desactualizado",
         "review": "Revisar el cambio semántico",
+        "drift": "Regenerar lo que se desvió de su fuente",
         "other": "Arreglar lo que deja el proyecto con problemas",
     },
 }

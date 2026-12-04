@@ -216,10 +216,13 @@ def enforce_foundation_drift_gate(project_id: str, phase: str, config: dict) -> 
     """
     warnings = foundation_drift_warnings(project_id, phase)
     gate = config.get("drift_gate", {}) if isinstance(config.get("drift_gate", {}), dict) else {}
-    if warnings and bool(gate.get("strict", False)):
+    # IMP-448 (review I-2): the artifact the command itself regenerates is not its foundation: regenerating it is what
+    # clears its drift, so strict refuses only on an upstream that drifted (/backlog on stale specs), never on its own output
+    upstream = [line for line in warnings if not line.startswith(f"Foundation for /{phase} may be STALE: `{phase}` ")]
+    if upstream and bool(gate.get("strict", False)):
         raise GateRefusal(
             f"Cannot run /{phase} while its foundation is stale (drift_gate.strict): "
-            + " ".join(warnings)
+            + " ".join(upstream)
         )
     return warnings
 
