@@ -77,7 +77,7 @@ def _cite(item: dict[str, str]) -> str:
 
 
 def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]], language: str, lens: str = "product") -> dict[str, str]:
-    """The question as a gap row (the shape of `conflict_gap`): what the earlier answer said and what the new one leaves out."""
+    """The question as a gap row (the shape of `conflict_gap`): the rules in force and what the new answer leaves out."""
     replaces, uncovered = match_by_text(old, new)
     covered = [f"{o['id']} -> {replaces[o['id']]}" for o in old if o["id"] in replaces]
     old_ids = ", ".join(o["id"] for o in old)
@@ -87,22 +87,22 @@ def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[
     shown = ", ".join(covered) or ("ninguna" if language == "es" else "none")
     if not new:
         if language == "es":
-            description = (f"{key} se respondió de nuevo sin ninguna regla EARS y la respuesta anterior tenía {len(old)} ({old_ids}). "
+            description = (f"{key} se respondió de nuevo sin ninguna regla EARS y las reglas vigentes son {len(old)} ({old_ids}). "
                            f"No cubre: {left_out}. Mientras no respondas, nada de lo anterior se marca reemplazado.")
             question = (f"¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza: todas las reglas anteriores ({old_ids}) "
                         "se marcan reemplazadas; (B) complementa: las reglas anteriores siguen vigentes.")
         else:
-            description = (f"{key} was answered again with no EARS rule at all and the earlier answer had {len(old)} ({old_ids}). "
+            description = (f"{key} was answered again with no EARS rule at all and the rules in force are {len(old)} ({old_ids}). "
                            f"It does not cover: {left_out}. Until you answer, nothing earlier is marked replaced.")
             question = (f"Does the new answer replace or complement the earlier one? Options: (A) it replaces: every earlier rule ({old_ids}) "
                         "is marked replaced; (B) it complements: the earlier rules stay in force.")
     elif language == "es":
-        description = (f"{key} se respondió de nuevo con {len(new)} regla(s) ({new_ids}) y la respuesta anterior tenía {len(old)} ({old_ids}). "
+        description = (f"{key} se respondió de nuevo con {len(new)} regla(s) ({new_ids}) y las reglas vigentes son {len(old)} ({old_ids}). "
                        f"La nueva repite o ajusta: {shown}. No cubre: {left_out}. Mientras no respondas, nada de lo anterior se marca reemplazado.")
         question = (f"¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre ({shown}) y lo que no cubre "
                     f"sigue vigente ({kept}); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.")
     else:
-        description = (f"{key} was answered again with {len(new)} rule(s) ({new_ids}) and the earlier answer had {len(old)} ({old_ids}). "
+        description = (f"{key} was answered again with {len(new)} rule(s) ({new_ids}) and the rules in force are {len(old)} ({old_ids}). "
                        f"The new one repeats or adjusts: {shown}. It does not cover: {left_out}. Until you answer, nothing earlier is marked replaced.")
         question = (f"Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers ({shown}) and what it "
                     f"does not cover stays in force ({kept}); (B) it complements: the new rules are added and nothing is replaced.")
@@ -121,14 +121,29 @@ def new_entry(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str
 def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
     """The entry after answer `A` (replace what the new one covers) or `B` (complement, replace nothing)."""
     option = option.strip().upper()
+    if option not in ("A", "B"):
+        return entry
+    retires = draft_retirements(entry)
     if option == "A":
         if not entry["new"]:  # the new answer has no rule at all: replacing means retiring every old one
-            return {**entry, "status": "closed", "option": "A", "replaces": {o["id"]: "" for o in entry["old"]}, "kept": []}
+            return {**entry, "status": "closed", "option": "A", "replaces": {o["id"]: "" for o in entry["old"]}, "kept": [],
+                    **retires}
         replaces, uncovered = match_by_text(entry["old"], entry["new"])
-        return {**entry, "status": "closed", "option": "A", "replaces": replaces, "kept": [o["id"] for o in uncovered]}
-    if option == "B":
-        return {**entry, "status": "closed", "option": "B", "replaces": {}, "kept": [o["id"] for o in entry["old"]]}
-    return entry
+        return {**entry, "status": "closed", "option": "A", "replaces": replaces, "kept": [o["id"] for o in uncovered], **retires}
+    return {**entry, "status": "closed", "option": "B", "replaces": {}, "kept": [o["id"] for o in entry["old"]], **retires}
+
+
+def draft_retirements(entry: dict[str, Any]) -> dict[str, dict[str, str]]:
+    """IMP-449 (early review I-2): the drafts a P3 refresh set aside, retired by A or B alike: `{"retires": {draft: new}}`.
+
+    A draft is the undecided answer the newest one stands in for; it never takes part in the A match. Each draft points at
+    the newest rule it repeats or adjusts (by statement text), or at nothing (`""`) when the newest answer dropped it.
+    Empty (no key at all) when the question was never refreshed, so a 0.44.0 entry keeps its shape."""
+    drafts = [d for d in entry.get("drafts", []) if isinstance(d, dict) and "id" in d]
+    if not drafts:
+        return {}
+    matched, _ = match_by_text(drafts, entry["new"])
+    return {"retires": {str(d["id"]): matched.get(d["id"], "") for d in drafts}}
 
 
 def in_force_rows(rows: list[dict[str, Any]], gap_id: str, exclude_record: str, *, stamped: set[str], explicit: dict[str, str],
@@ -193,13 +208,16 @@ def previous_record_rows(rows: list[dict[str, str]], gap_id: str, record_id: str
 
 
 def asked_rows(project_id: str) -> set[str]:
-    """IMP-449: the ids of the `new` rows of every rules question, in any state: they are never paired by position."""
+    """IMP-449: the ids of the `new` rows (and the refresh `drafts`) of every rules question, in any state: never paired by position."""
     return {str(item["id"]) for entry in questions(project_id).values() if entry.get("kind") == KIND_RULES
-            for item in entry.get("new", []) if isinstance(item, dict) and "id" in item}
+            for item in [*entry.get("new", []), *entry.get("drafts", [])] if isinstance(item, dict) and "id" in item}
 
 
-def _open_rules(found: dict[str, dict[str, Any]], gap_id: str | None = None) -> list[str]:
-    return [i for i, e in found.items() if e.get("kind") == KIND_RULES and e.get("status") == "open" and (gap_id is None or e.get("key") == gap_id)]
+def _open_rules(found: dict[str, dict[str, Any]], gap_id: str | None = None, *, refreshable: bool = False) -> list[str]:
+    """The open rules questions (of `gap_id`). `refreshable` leaves out a legacy question (early review M-4): its `old` rows
+    are the ones `/backlog` may restore (`legacy_old_rows`), so a re-answer never adds a draft to it."""
+    return [i for i, e in found.items() if e.get("kind") == KIND_RULES and e.get("status") == "open"
+            and (gap_id is None or e.get("key") == gap_id) and not (refreshable and e.get("legacy"))]
 
 
 def rules_in_force(project_id: str, gap_id: str, rows: list[dict[str, Any]], exclude_record: str) -> list[list[dict[str, str]]]:
@@ -207,7 +225,7 @@ def rules_in_force(project_id: str, gap_id: str, rows: list[dict[str, Any]], exc
     from .workspace import read_state
 
     found = questions(project_id)
-    held = {str(item["id"]) for i in _open_rules(found) for item in found[i].get("new", [])}
+    held = {str(item["id"]) for i in _open_rules(found) for item in [*found[i].get("new", []), *found[i].get("drafts", [])]}
     return in_force_rows(rows, gap_id, exclude_record, stamped={str(x) for x in read_state(project_id, {}).get("ears_after_backlog", [])},
                          explicit=explicit_replacements(project_id), asked=asked_rows(project_id), held=held)
 
@@ -228,7 +246,7 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
     found = questions(project_id)
     for gap_id, info in per_gap.items():
         new = info["new"]
-        if _open_rules(found, gap_id):
+        if _open_rules(found, gap_id, refreshable=True):
             _refresh_open(project_id, found, gap_id, new, language, str(info.get("lens", "")))
             held.update(item["id"] for item in new)
             continue
@@ -246,22 +264,26 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
 
 def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str, new: list[dict[str, str]], language: str,
                   lens: str) -> None:
-    """P3: the open question of `gap_id` now asks about the newest answer; the pending answer it held joins what it compares.
+    """P3: the open question of `gap_id` now asks about the newest answer; the pending answer it held becomes a draft.
 
-    The pending rows were never decided, so they are not dropped in silence: they are listed with the rules in force and the
-    BA's A or B decides them too. Same id, its row in gaps.md rewritten (the change side's `refresh_pending` pattern)."""
+    Early review I-2 (option a): the draft was never decided and the newest answer stands in for it, so it is taken out of
+    the match (A pairs the newest rules with the rules in force they revise, never with a near copy of themselves). It is
+    not dropped in silence either: its ids stay in the entry (`drafts`), are never paired by position (`asked_rows`) and are
+    retired by the BA's A or B (`draft_retirements`). Same id, its row in gaps.md rewritten (the change side's
+    `refresh_pending` pattern)."""
     from .core.io import write_text
     from .gaps import parse_gap_rows, render_gaps
     from .series_scope import series_scope
 
     path = series_scope(project_id).gaps_path
     rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"] if path.exists() else []
-    for gap in _open_rules(found, gap_id):
+    for gap in _open_rules(found, gap_id, refreshable=True):
         entry = found[gap]
-        seen = {str(item["id"]) for item in entry["old"]}
-        old = [*entry["old"], *[item for item in entry["new"] if str(item["id"]) not in seen]]
-        found[gap] = {**entry, "old": old, "new": new}
-        fresh = coverage_gap(KIND_RULES, gap_id, old, new, language, lens)
+        fresh_ids = {str(item["id"]) for item in new}
+        seen = {str(item["id"]) for item in entry.get("drafts", [])} | fresh_ids
+        drafts = [*entry.get("drafts", []), *[item for item in entry["new"] if str(item["id"]) not in seen]]
+        found[gap] = {**entry, "new": new, "drafts": [d for d in drafts if str(d["id"]) not in fresh_ids]}
+        fresh = coverage_gap(KIND_RULES, gap_id, entry["old"], new, language, lens)
         for row in rows:
             if str(row.get("id", "")).strip("`") == gap:
                 row.update(description=fresh["description"], question=fresh["question"], evidence_mention=fresh["evidence_mention"])
@@ -293,23 +315,32 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
         if entry is None or entry.get("kind") != KIND_RULES or option not in ("A", "B") or entry.get("option") == option:
             continue
         new_ids = [item["id"] for item in entry["new"]]
+        draft_ids = [str(item["id"]) for item in entry.get("drafts", [])]
         decided = choose(entry, option)
         found[str(gap["id"]).strip("`")] = decided
-        stamped = [x for x in stamped if x not in new_ids]
+        stamped = [x for x in stamped if x not in new_ids and x not in draft_ids]
         if option == "A":
             stamped += new_ids
-        applied.append({"id": str(gap["id"]).strip("`"), "option": option, "replaced": decided["replaces"], "kept": decided["kept"]})
+        effect = {"id": str(gap["id"]).strip("`"), "option": option, "replaced": decided["replaces"], "kept": decided["kept"]}
+        if decided.get("retires"):
+            effect["retired"] = decided["retires"]
+        applied.append(effect)
     if applied:
         update_state(project_id, **{STATE_KEY: found, "ears_after_backlog": stamped})
     return applied
 
 
 def explicit_replacements(project_id: str) -> dict[str, str]:
-    """{old row: new row} of every question answered `A`: the only replacement that is not a same-or-more pairing."""
+    """{old row: new row} of every question answered `A`, plus the drafts any answered question retired (A or B): the only
+    replacements that are not a same-or-more pairing."""
     replaced: dict[str, str] = {}
     for entry in questions(project_id).values():
-        if entry.get("kind") == KIND_RULES and entry.get("option") == "A":
+        if entry.get("kind") != KIND_RULES:
+            continue
+        if entry.get("option") == "A":
             replaced.update({str(o): str(n) for o, n in (entry.get("replaces") or {}).items()})
+        if entry.get("option") in ("A", "B"):
+            replaced.update({str(o): str(n) for o, n in (entry.get("retires") or {}).items()})
     return replaced
 
 

@@ -15,7 +15,9 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 ### Changed
 
 - A re-answer of a rule question is compared with every rule of the question still in force (the latest answer plus the rules a coverage answer kept), not only with the latest earlier answer. When the rules in force come from more than one answer, or the new answer covers fewer rules, Sentinel asks "replace or complement?" (`GAP-COV-*`, `Option: A|B`); nothing is paired by position, and a rule asked about is replaced only by the answer A that names it. The question stays medium and non-blocking: `/health` stays `CLEAN` and `/next` names it (`coverage_question`).
-- Answering the same question again while its coverage question is still open refreshes that question (it asks about the newest answer and lists the pending answer's rules with the others) instead of opening a second one.
+- Answering the same question again while its coverage question is still open refreshes that question instead of opening a second one: it asks about the newest answer, and the answer it was holding (never decided) is set aside as a draft. The draft never takes part in the A match and is never paired by position; A or B retires it, and the result of `/resolve-gaps` lists it under `retired` (`{draft row: newest row that repeats it, or ""}`). A question opened by the one-time 0.43.0 reconciliation is not refreshed.
+- Answers given before the first backlog are separate answers in force once the backlog exists: the next re-answer of that question asks, whatever its number of rules (0.47.0 compared it with the latest of those answers only).
+- The `GAP-COV-*` description names the rules it compares as "the rules in force are N (ids)" / "las reglas vigentes son N (ids)" (it said "the earlier answer had N"), in a project and in a change.
 
 ### Added
 
@@ -24,6 +26,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ### Fixed
 
+- A rule that answer A retired (an answer with no rule) could still be paired by position with a later answer of the same question; it no longer is.
 - A rule that a coverage answer kept in force and a later revision of it lived side by side in silence, with `/health` `CLEAN` (I-2 of 0.44.0); the revision now asks (H28-13).
 - `/next` was tested with a fabricated workspace state instead of a walk (H28-14).
 

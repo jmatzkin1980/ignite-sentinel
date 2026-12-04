@@ -111,6 +111,8 @@ def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = No
                 continue  # the record answered a coverage question: never paired by position
             if len(newer) < len(older):
                 continue  # covers less: asked (`GAP-COV-*`), never paired by position
+            if explicit and all(row_id in explicit for row_id in older):
+                continue  # early review M-2: every older rule was already replaced or retired by an answer
             for index, old_id in enumerate(older):
                 replaced[old_id] = newer[index]
     known = {str(row.get("id", "")) for row in rows}

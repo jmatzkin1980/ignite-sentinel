@@ -243,7 +243,7 @@ Nothing is blocking now, but `/next --change` does not go on to the extraction y
 
 The question in `01_discovery/CHG-001/gaps.md` (medium, origin `coverage`):
 
-- description: GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-003) and the earlier answer had 2 (REQ-EARS-001, REQ-EARS-002). The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-003. It does not cover: REQ-EARS-002. Until you answer, nothing earlier is marked replaced.
+- description: GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-003) and the rules in force are 2 (REQ-EARS-001, REQ-EARS-002). The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-003. It does not cover: REQ-EARS-002. Until you answer, nothing earlier is marked replaced.
 - question: Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (REQ-EARS-001 -> REQ-EARS-003) and what it does not cover stays in force (REQ-EARS-002); (B) it complements: the new rules are added and nothing is replaced.
 
 `/next ALTA_PROV --change CHG-001` asks for it once the blocking lens questions are closed (key `coverage_question`; it never hides `scope`, `baseline` or `lenses`):

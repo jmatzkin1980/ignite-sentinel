@@ -243,7 +243,11 @@ def delete_brief() -> None:
 
 
 class Checkpoints:
-    """Copies of `./workspaces` taken along one walk, so each test starts from the step it needs without re-running the walk."""
+    """Copies of `./workspaces` taken along one walk, so each test starts from the step it needs without re-running the walk.
+
+    Only `./workspaces` is copied and restored: files staged in `./input` (for example `feedback_alta_en.json`) survive a
+    restore and are seen by the next test. Harmless today, because every test stages the files it reads by name; a test
+    that lists `./input` or depends on a file being absent must stage into its own folder."""
 
     def __init__(self, root: Path) -> None:
         self.root = root
