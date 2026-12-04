@@ -38,7 +38,6 @@ import tokenize
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import expected_defect
 
 TESTS = Path(__file__).resolve().parent
 ALLOWLIST = TESTS / "injected_state_allowlist.txt"
@@ -407,7 +406,6 @@ def writes_state(ws):
         self.assertEqual(list(found), ["test_new_feature.py"])
         self.assertNotIn("test_new_feature.py", self.allowed)
 
-    @expected_defect("H28-14")
     def test_next_step_journey_is_clean(self) -> None:
         """Closes H28-14 once W-B's walks land: /next is tested by walks, not a fabricated WorkspaceState."""
         self.assertNotIn("test_next_step_journey.py", self.allowed)

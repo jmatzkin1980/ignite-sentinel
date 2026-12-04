@@ -81,7 +81,6 @@ test_inc9d_upgrade_coverage.py | 0 | 0 | 1 | baseline 0.47.0: written before the
 test_inc9d_validate_health.py | 0 | 0 | 7 | baseline 0.47.0: written before the walk-first rule; 3c retires it
 test_mcp_elicitation.py | 0 | 0 | 1 | baseline 0.47.0: written before the walk-first rule; 3c retires it
 test_mcp_parity.py | 0 | 0 | 2 | baseline 0.47.0: written before the walk-first rule; 3c retires it
-test_next_step_journey.py | 0 | 2 | 0 | baseline 0.47.0: written before the walk-first rule; 3c retires it
 test_portable_paths.py | 0 | 0 | 3 | baseline 0.47.0: written before the walk-first rule; 3c retires it
 test_project_id_validation.py | 0 | 0 | 2 | rejects a state.json whose project id is invalid or mismatched
 test_readiness_view.py | 0 | 0 | 1 | baseline 0.47.0: written before the walk-first rule; 3c retires it
