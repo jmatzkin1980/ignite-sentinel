@@ -20,6 +20,7 @@ from .workspace import load_config, read_json, state_path, update_state
 
 UNCLASSIFIED, INITIALIZED = "unclassified", "initialized_dirty"
 _KIND_OF = {"finding": "finding", "warning": "warning"}
+_STRICT_DRIFT = frozenset({"derived_drifted_strict", "derived_unverifiable_strict"})
 
 
 @dataclass(frozen=True)
@@ -118,7 +119,12 @@ def workspace_state(project_id: str, *, scope: str | None = None, change_id: str
         pending_fixes.append({"kind": "ingest", "findings": [key], "label": text, "fix": PENDING_TEXT[language]["initialized_fix"].format(pid=pid),
                               "steps": [f"/ingest {pid} --source PATH"]})
     block_keys = [line.key for line in blockers]
-    remediated = set(collected.get("remediated_by_backlog", []))
+    # IMP-448 (review I-2): under drift_gate.strict the drift of `backlog` blocks too, and /backlog clears it by regenerating
+    # (the same rule as `knowledge_changed`)
+    remediated = set(collected.get("remediated_by_backlog", [])) | {
+        line.key for line in blockers
+        if line.code in _STRICT_DRIFT and catalog.BY_CODE[line.code].groups(line.key).get("id") == "backlog"
+    }
     chain = set(collected.get("knowledge_staleness", [])) | set(collected.get("suspicious_trace_links", []))
     change_lines = tuple(
         line for line in warnings

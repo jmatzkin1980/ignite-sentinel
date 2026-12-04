@@ -273,7 +273,7 @@ Real result, after r1 went through `/specs`, `/backlog` and `/quality` (abridged
 }
 ```
 
-`/status --release r1` lists the same finding among the blockers of the release verdict, and `/health ALTA_PROV` (the project) stays `CLEAN`. Resolve it with a new feedback file (same id, status resolved) and r1 is `CLEAN` again. The copy of a release no longer keeps a `health` value of its own, and the project's is never copied into it. In the MCP server the same check is `sentinel_health(project_id, release)`.
+`/status --release r1` lists the same finding among the blockers of the release verdict, and `/health ALTA_PROV` (the project) stays `CLEAN`. Resolve it with a new feedback file (same id, status resolved) and r1 is `CLEAN` again. The project's `health` is never copied into the copy of a release; the copy may hold a cached value computed for the release itself, which nothing reads. In the MCP server the same check is `sentinel_health(project_id, release)`.
 
 ## 5. Follow the whole series
 
