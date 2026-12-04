@@ -392,7 +392,7 @@ After it, `/health` is clean. (In that run the story was set to stale by hand, `
 
 **If something goes wrong.**
 
-- The refusal lists several problems: each comes with its fix, in the order to do them, and ends with "Run /backlog again." Do them in that order. The steps map to commands: `/reindex` for a record not indexed in memory, the `GAP-CHG` decision or `/resolve-gaps` for a blocking question, `/implementation-feedback` for open feedback from the development team (for a release, with `--release rN`), `/story-status ... --set Draft` for each stale story, then the chain (`/brief`, `/specs`, `/backlog`) for a change of knowledge or of meaning.
+- The refusal lists several problems: each comes with its fix, in the order to do them, and ends with "Run /backlog again." Do them in that order. The steps map to commands (a record not indexed in memory is not among them: it is only `pending`, and `/reindex` clears it whenever you like): the `GAP-CHG` decision or `/resolve-gaps` for a blocking question, `/implementation-feedback` for open feedback from the development team (for a release, with `--release rN`), `/story-status ... --set Draft` for each stale story, then the chain (`/brief`, `/specs`, `/backlog`) for a change of knowledge or of meaning.
 - The assistant refuses because of an open blocking question or open feedback: deal with that first.
 - `/trace --reviewed` names another change than the one you gave: use the one it names. "No semantic change is waiting for review" means there is nothing to record.
 

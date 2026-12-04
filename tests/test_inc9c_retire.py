@@ -61,7 +61,8 @@ class RetiredSyncedSourceHealthTests(unittest.TestCase):
         return _json(["sources", PID, "--id", self.source, "--retire", "--reason", "wrong file, loaded by mistake"])
 
     def _not_indexed(self) -> list[str]:
-        return [f for f in _json(["health", PID])["findings"] if "is not indexed in memory" in f]
+        health = _json(["health", PID])  # IMP-448: a node not yet indexed is pending (transient), never a finding
+        return [f for f in [*health["findings"], *health.get("pending", [])] if "is not indexed in memory" in f]
 
     def test_retired_synced_source_leaves_health_clean(self) -> None:
         self.assertEqual(self._not_indexed(), [])  # indexed after /sync

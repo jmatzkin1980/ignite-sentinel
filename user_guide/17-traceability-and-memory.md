@@ -242,7 +242,7 @@ The steps:
 
 On a copied ALTA_PROV workspace (no absolute paths left in it) `/health` answers `"verdict": "CLEAN"` and the `/doctor` check `workspace state schema and portable paths` is `PASS` with the detail "every workspace is on the current schema with portable paths". A path that lies outside the workspace is kept as it is and reported, not guessed. Release mirrors under `.series_work/` are rebuilt by the release commands; they do not need moving.
 
-If health says something "is not indexed in memory", the cause is the same: the index is not versioned. Run `/reindex PROJECT_ID`.
+If `/health` lists under `pending` that a node "is not indexed in memory", the cause is the same: the index is not versioned. Run `/reindex PROJECT_ID`. It is pending, not a blocker: health stays `CLEAN` and `/backlog` still runs.
 
 ## Traceability: where did this come from
 

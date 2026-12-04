@@ -59,6 +59,7 @@ test_change_brief  # 70 s
 test_h26_extract_next  # 67 s
 test_dirty_exits  # 67 s
 test_sync_prose  # 67 s
+test_guide_scenarios_h28_guard  # 65 s
 test_h27_change_spec_doc  # 64 s
 test_change_specs  # 64 s
 test_h27_export_v2  # 63 s

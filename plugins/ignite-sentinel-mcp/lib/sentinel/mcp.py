@@ -61,7 +61,7 @@ TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("trace", "Generate the traceability matrix and graph. release=rN traces that release into 06_traceability/rN/. "
               "reviewed=CHG-NNN (with an optional reason) records the BA review of the semantic change /health flags, "
               "which clears that finding.", ["project_id"]),
-    ("health", "Audit project health, including domain-context staleness.", ["project_id"]),
+    ("health", "Audit project health, including domain-context staleness. release=rN audits that release on its own mirror (the same result as /status and /validate with release=rN).", ["project_id"]),
     ("validate", "Validate structure plus non-blocking semantic quality scores; with a confirmed series it also reports the series' sync and per-release integrity. release=rN validates that release's brief and derivations. With change=CHG-nnn (IMP-396) validates only that change: four structural checks (unit_citations, preserved_pass_to_pass, rows_have_surfaces, stories_inside_border), its verdict and escalation warnings; read-only.", ["project_id"]),
     ("view", "Generate a local read-only HTML artifact view for gaps, brief, PRD, specs, backlog, readiness (what is missing per item and from whom, with one row per release when there is a series) release-guide (the series guide), prototype, prototype-trace, prototype-manual, or diagrams (the to-be diagrams of the v2 brief, rendered offline with the vendored mermaid), or (only with change) borde and decisiones, the review views of a change (IMP-412). release=rN views that release (08_context_packs/rN/views/). With change=CHG-nnn (IMP-386) only brief, gaps, borde, decisiones, diagrams (the to-be diagrams of the change with its as-is; a component status only from the deliverable's section 5.1 notation, else sin dato registrado), prototype, prototype-manual and prototype-trace (H27 inc 7a: what /prototype change wrote) are viewed, from that change, into views/CHG-nnn-<artifact>.html; a change-only workspace refuses a view without it.", ["project_id", "artifact"]),
     ("annotate", "Merge a validated agentic semantic analysis (origin: agent) of the raw input into gaps; each gap needs a verbatim evidence quote. With change=CHG-nnn (IMP-418) it annotates that change: the quotable text is its request, answers, brief, baseline and design readings; the gaps open in 01_discovery/CHG-nnn/gaps.md, the log is 01_discovery/CHG-nnn/agent_annotation_log.md and nothing of the project moves; a change-only workspace refuses it without.", ["project_id", "source"]),
@@ -610,8 +610,8 @@ def build_server():
         return run_cli(arguments)
 
     @tool(name="sentinel_health", description=TOOL_DESCRIPTIONS["health"])
-    def sentinel_health(project_id: str) -> dict:
-        return run_cli(["health", project_id])
+    def sentinel_health(project_id: str, release: str = "") -> dict:
+        return run_cli(["health", project_id, *release_arguments(release)])
 
     @tool(name="sentinel_validate", description=TOOL_DESCRIPTIONS["validate"])
     def sentinel_validate(project_id: str, release: str = "", override: str = "", change: str = "") -> dict:

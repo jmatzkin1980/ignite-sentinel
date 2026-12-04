@@ -82,13 +82,13 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
     for relative in WORKSPACE_DIRS:
         (base / relative).mkdir(parents=True, exist_ok=True)
     # IMP-331: a used workspace whose state.json is gone is refused, never re-created.
-    if load_durable_state(project_id, root) is None:
+    created = load_durable_state(project_id, root) is None
+    if created:
         write_state(  # IMP-300: durable state.json with schema_version, derived counts apart
             project_id,
             {
                 "project_id": project_id,
                 "phase": "initialized",
-                "health": "DIRTY",
                 "created_at": utc_now(),
                 "updated_at": utc_now(),
                 "artifacts": {},
@@ -120,6 +120,11 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
         write_json(memory_path(project_id, root), {"chunks": [], "artifacts": [], "trace_edges": []})
     if not source_manifest_path(project_id, root).exists():
         write_json(source_manifest_path(project_id, root), {"sources": {}})
+    if created and root is None:
+        # IMP-448: a new workspace starts with the cache of the computed result (`initialized` is a pending line, not DIRTY).
+        from .workspace_state import workspace_state, write_health_cache
+
+        write_health_cache(project_id, workspace_state(project_id))
     return base
 
 

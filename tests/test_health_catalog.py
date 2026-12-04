@@ -1,15 +1,14 @@
-"""IMP-443 (H28 inc 1a): the catalog of health findings is complete, and says what each surface does today.
+"""IMP-443 / IMP-448 (H28): the catalog of health findings is complete, and it is the table the runtime reads.
 
-`sentinel/health_catalog.py` names every finding `/health` can produce with its class, scope and how `/status`, `/next`,
-`/validate`, `/health` and the DIRTY gate of `/backlog`, `/quality` and `/refine-backlog` read it. These tests keep that
-table honest: a producer call, a mutation of `findings`/`warnings` or a new message text inside one of the helpers that
-build them fails the static checks, a real finding nobody classified fails the driven one, and the `reads` column is
-compared with what the CLI really does on the made-up Compras workspace.
+`sentinel/health_catalog.py` names every finding `/health` can produce with its class (`blocks`, `warns`, `transient`), its
+scopes and the named groups of its data. `sentinel.workspace_state` classifies with it. These tests keep that table honest: a
+producer call, a mutation of `findings`/`warnings` or a new message text inside one of the helpers that build them fails the
+static checks, and a real finding nobody classified fails the driven one. What each surface does with a class is tested by the
+`test_h28_*` modules (one result, every screen).
 """
 from __future__ import annotations
 
 import ast
-import json
 import re
 import shutil
 import unittest
@@ -18,11 +17,10 @@ from pathlib import Path
 from sentinel import health as health_module
 from sentinel.core.graph import load_graph, save_graph
 from sentinel.core.paths import workspace_path
-from sentinel.dashboard import _workspace_model
 from sentinel.health import STORY_WARNING_TEXT, collect_health, health_fixes
-from sentinel.health_catalog import BY_CODE, CATALOG, CLASSES, SCOPES, SURFACES, classify, disagreements
+from sentinel.health_catalog import BY_CODE, CATALOG, CLASSES, SCOPES, classify
 from sentinel.workspace import read_json, state_path, update_state
-from tests.inc9d_support import JsonBackend, P, build_to_backlog, cli, ok, workdir
+from tests.inc9d_support import JsonBackend, P, build_to_backlog, ok, workdir
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -131,11 +129,11 @@ class TestCatalogShape(unittest.TestCase):
         for entry in CATALOG:
             self.assertIn(entry.cls, CLASSES, entry.code)
             self.assertTrue(entry.scopes and set(entry.scopes) <= set(SCOPES), entry.code)
-            self.assertEqual(set(entry.reads), set(SURFACES), entry.code)
+            self.assertIn(entry.verdict, {"", "own"}, entry.code)
             if entry.kind == "finding":
                 self.assertTrue(entry.fix and set(entry.fix.split("|")) <= FIX_KINDS, entry.code)
             if entry.kind != "state":
-                re.compile(entry.pattern)
+                self.assertTrue(re.compile(entry.pattern).groupindex or entry.pattern.endswith(r"\.$"), entry.code)
 
     def test_every_text_is_in_its_producer(self) -> None:
         for entry in CATALOG:
@@ -179,13 +177,44 @@ class TestCatalogShape(unittest.TestCase):
         self.assertTrue(all(e.cls == "warns" for e in CATALOG if e.kind == "warning"))
         self.assertTrue(all(e.cls == "blocks" for e in CATALOG if e.kind == "strict_warning"))
 
-    def test_disagreements_are_listed(self) -> None:
-        names = {code for code, _ in disagreements()}
-        self.assertIn("node_not_indexed", names)
-        self.assertIn("metric_without_source", names)
-        self.assertNotIn("project_stale_stories", names)
-        self.assertEqual(BY_CODE["derived_drifted_strict"].reads["verdict"], "blocks")
-        self.assertTrue(all(e.reads["verdict"] == "ignores" for e in CATALOG if e.kind == "finding"))
+    def test_strict_turns_the_drift_warning_into_its_blocking_twin(self) -> None:
+        line = "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: a."
+        self.assertIs(classify(line, "warning"), BY_CODE["derived_drifted"])
+        self.assertIs(classify(line, "warning", strict=False), BY_CODE["derived_drifted"])
+        self.assertIs(classify(line, "warning", strict=True), BY_CODE["derived_drifted_strict"])
+        self.assertEqual(BY_CODE["derived_drifted_strict"].cls, "blocks")
+        self.assertIs(classify("Governed artifact edited outside the CLI: a.md. Its bytes differ.", "warning", strict=True),
+                      BY_CODE["hand_edit_outside_cli"])  # strict only changes the lines that have a strict twin
+
+    def test_strict_keeps_an_unverifiable_derived_artifact_blocking(self) -> None:
+        """Ruling (IMP-448): `drift_gate.strict` blocks all foundation drift as before 0.47.0, the unverifiable case included."""
+        line = "Derived artifact `specs` cannot be verified: no source fingerprint was recorded. Regenerate /specs through the CLI to record it."
+        self.assertIs(classify(line, "warning"), BY_CODE["derived_unverifiable"])
+        self.assertIs(classify(line, "warning", strict=True), BY_CODE["derived_unverifiable_strict"])
+        self.assertEqual(BY_CODE["derived_unverifiable_strict"].cls, "blocks")
+
+    def test_the_verdict_column_marks_the_two_blockers_the_verdict_already_says(self) -> None:
+        self.assertEqual({e.code for e in CATALOG if e.verdict == "own"}, {"blocking_gaps_open", "derived_drifted_strict", "derived_unverifiable_strict"})
+
+    def test_the_named_groups_hold_the_data(self) -> None:
+        samples = {
+            "story_no_parent_trace": ("US-001 has no parent trace.", "finding", {"id": "US-001"}),
+            "metric_without_source": ("Metric without explicit source detected in note.md.", "finding", {"file": "note.md"}),
+            "path_missing": ("NOTE-002 points to a path that does not exist: 03_specs/gone.md.", "finding",
+                             {"id": "NOTE-002", "path": "03_specs/gone.md"}),
+            "path_outside_workspace": ("NOTE-001 points outside the workspace: C:/x/y.md. Move the file into the workspace and regenerate it.",
+                                       "finding", {"id": "NOTE-001", "path": "C:/x/y.md"}),
+            "project_stale_stories": ("Backlog contains Stale stories after source changes: US-001, US-002.", "finding",
+                                      {"stories": "US-001, US-002"}),
+            "semantic_change_review": ("Semantic change may invalidate downstream trace links for EVT-003; BA review required.", "finding",
+                                       {"change": "EVT-003", "rest": "BA review required."}),
+            "change_stale_stories": ("CHG-001 tiene historias Stale: US-009. No frenan al proyecto.", "warning",
+                                     {"change": "CHG-001", "stories": "US-009"}),
+        }
+        for code, (line, kind, wanted) in samples.items():
+            got = BY_CODE[code].groups(line)
+            self.assertIs(classify(line, kind), BY_CODE[code], code)
+            self.assertEqual({name: got[name] for name in wanted}, wanted, code)
 
 
 class TestCatalogDriven(unittest.TestCase):
@@ -208,14 +237,6 @@ class TestCatalogDriven(unittest.TestCase):
         shutil.rmtree(self.tmp / "workspaces")
         shutil.copytree(self.snap, self.tmp / "workspaces")
 
-    def _surfaces(self) -> dict[str, object]:
-        """`/status`, `/next`, `/validate`, the gate (through `/quality`) and last `/health`, which is the only one that writes."""
-        status, nxt, valid = (json.loads(cli(c, P).out) for c in ("status", "next", "validate"))
-        gate = cli("quality", P)
-        return {"status": status["health"], "next": nxt["key"], "gate": gate.code,
-                "validate": sum("/health lists a blocker" in w for w in valid.get("warnings", [])),
-                "health": json.loads(cli("health", P).out)["verdict"]}
-
     def _metric(self) -> None:
         (workspace_path(P) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
 
@@ -224,10 +245,6 @@ class TestCatalogDriven(unittest.TestCase):
         graph["nodes"].append({"id": "NOTE-001", "type": "note", "title": "n", "path": "03_specs/not_indexed.md"})
         save_graph(P, graph)
         (workspace_path(P) / "03_specs" / "not_indexed.md").write_text("Plain text.\n", encoding="utf-8")
-
-    def _stale(self) -> None:
-        lifecycle = read_json(state_path(P), {}).get("story_lifecycle", {})
-        update_state(P, story_lifecycle={**lifecycle, "US-001": {"status": "Stale"}})
 
     def test_every_finding_and_warning_produced_is_classified(self) -> None:
         self._metric()
@@ -257,49 +274,6 @@ class TestCatalogDriven(unittest.TestCase):
             for line in fix["findings"]:
                 allowed = classify(line).fix.split("|")
                 self.assertIn(fix["kind"] if allowed != ["other"] else fix["kind"].split("-")[0], allowed, line)
-
-    def test_the_reads_column_is_what_the_cli_does(self) -> None:
-        """The table says the gate only reads a metric finding once state.json says DIRTY: `/quality` still runs."""
-        self.assertEqual(BY_CODE["metric_without_source"].reads["guard"], "stored")
-        self._metric()
-        update_state(P, health="CLEAN")
-        got = self._surfaces()
-        self.assertEqual((got["status"], got["next"], got["validate"], got["gate"], got["health"]), ("DIRTY", "health", 1, 0, "DIRTY"))
-
-    def test_stale_story_is_read_live_by_every_surface(self) -> None:
-        self.assertEqual(BY_CODE["project_stale_stories"].reads["guard"], "blocks")
-        self._stale()
-        update_state(P, health="CLEAN")
-        got = self._surfaces()
-        self.assertEqual((got["status"], got["next"], got["validate"], got["gate"], got["health"]), ("DIRTY", "health", 1, 4, "DIRTY"))
-
-    def test_dirty_stored_without_finding_splits_the_surfaces(self) -> None:
-        entry = BY_CODE["stored_dirty_without_finding"]
-        self.assertEqual((entry.reads["status"], entry.reads["next"], entry.reads["guard"]), ("ignores", "stored", "stored"))
-        update_state(P, health="DIRTY")
-        got = self._surfaces()
-        self.assertEqual((got["status"], got["next"], got["gate"], got["health"]), ("CLEAN", "health", 4, "CLEAN"))
-
-    def test_next_treats_the_unindexed_node_as_transient_until_health_stores_it(self) -> None:
-        entry = BY_CODE["node_not_indexed"]
-        self.assertEqual((entry.cls, entry.reads["status"], entry.reads["next"], entry.reads["guard"]), ("transient", "blocks", "stored", "stored"))
-        self._unindexed()
-        update_state(P, health="CLEAN")
-        self.assertEqual(json.loads(cli("status", P).out)["health"], "DIRTY")
-        self.assertEqual(json.loads(cli("next", P).out)["key"], "handoff")
-        self.assertEqual(json.loads(cli("health", P).out)["verdict"], "DIRTY")  # `/health` stores DIRTY for the transient finding
-        self.assertEqual(json.loads(cli("next", P).out)["key"], "health")
-        self.assertEqual(cli("quality", P).code, 4)
-
-    def test_the_dashboard_follows_status_and_the_verdict_never_sees_a_finding(self) -> None:
-        self.assertEqual(BY_CODE["metric_without_source"].reads["verdict"], "ignores")
-        before = json.loads(cli("status", P).out)["verdict"]["blockers"]
-        self._metric()
-        update_state(P, health="CLEAN")
-        status = json.loads(cli("status", P).out)
-        self.assertEqual(status["health"], "DIRTY")
-        self.assertEqual(status["verdict"]["blockers"], before)  # health DIRTY and no blocker of the verdict about it
-        self.assertEqual(_workspace_model(P, Path.cwd())["health"], "DIRTY")  # not the stored CLEAN
 
 
 if __name__ == "__main__":

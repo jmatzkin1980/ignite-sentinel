@@ -68,7 +68,7 @@ Real result:
 }
 ```
 
-**What it means:** the project exists and nothing is known yet. `/status ALTA_PROV` now shows `"health": "DIRTY"`, `"readiness_stage": "DISCOVERY_RAW"` and the next step *Load the initial requirement*. `DIRTY` is expected at this point.
+**What it means:** the project exists and nothing is known yet. `/status ALTA_PROV` now shows `"health": "CLEAN"`, `"readiness_stage": "DISCOVERY_RAW"`, the next step *Load the initial requirement* and a `pending` line: `Nothing has been ingested yet. Run /ingest ALTA_PROV --source PATH.` A project just created has nothing in the way, so it is `CLEAN`; what is still to do shows as `pending`, which never blocks a command (see [Health and pending](13-when-something-went-wrong.md#what-a-health-line-means-blocks-warns-or-is-pending)). Until the first `/ingest` the workspace has no language yet, so that one line is in English.
 
 ### 2. Load the request
 

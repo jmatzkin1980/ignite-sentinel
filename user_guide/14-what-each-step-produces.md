@@ -211,7 +211,7 @@ You may add these optional keys. All gates only warn by default; `strict: true` 
 |---|---|
 | `brief_gate.threshold`, `brief_gate.strict` | Minimum brief section readiness (default 0.5). Strict stops the brief phase from closing at `/brief` below it (stage `BRIEF_BELOW_THRESHOLD`; `/next` gives *Fix what stopped the brief*). |
 | `implementability_gate.strict` | Blocks the move to `READY_FOR_SPECS` at `/brief` while a requirement unit has an open gap only the client can answer. |
-| `drift_gate.strict` | Blocks `/specs` and `/backlog` when the artifacts they derive from changed since generation. |
+| `drift_gate.strict` | Blocks `/backlog` when the specs it builds on changed since generation, and turns a drift line into a blocker of health: `/quality` and `/refine-backlog` wait, and `/next` names the command that regenerates the drifted file. A command never refuses to regenerate its own drifted output. |
 | `needs_context_gate.strict`, `needs_context_gate.min_chunks` | Turns the `/health` hint "use focused retrieval" into a finding. The hint appears when the index holds at least `min_chunks` chunks (default 12) and no focus pack exists. |
 | `specs_gate.threshold`, `specs_gate.strict` | Minimum PRD section readiness (default 0.75); strict blocks `/specs` below it. |
 | `story_format` | `user` or `job`: the default wording of `/backlog` stories when `--story-format` is not given. |

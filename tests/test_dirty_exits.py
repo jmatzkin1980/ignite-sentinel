@@ -202,15 +202,17 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         self.assertIn("1. Blocking gaps remain open.", err)
         self.assertIn("Run /quality again.", err)
 
-    def test_next_names_reindex_when_a_node_is_not_indexed(self) -> None:
-        with mock.patch("sentinel.health.collect_health") as collect:
-            collect.return_value = {"findings": ["CHG-042 is not indexed in memory."], "knowledge_staleness": [],
+    def test_next_lists_an_unindexed_node_as_pending_and_does_not_send_to_health(self) -> None:
+        """IMP-448 (H28-02): a node not yet indexed is transient: `/next` lists it as pending and never names the health step for it."""
+        with mock.patch("sentinel.workspace_state.collect_health") as collect:
+            collect.return_value = {"findings": ["CHG-042 is not indexed in memory."], "warnings": [], "knowledge_staleness": [],
                                     "suspicious_trace_links": [], "remediated_by_backlog": []}
             state = self.state()
             state["health"] = "DIRTY"
             self.write_state(state)
             step = ok(["next", PROJECT])
-        self.assertEqual(step["command"], f"/reindex {PROJECT}")
+        self.assertNotEqual(step["key"], "health")
+        self.assertIn("CHG-042", " ".join(step["pending"]))
 
     # --- 2. a command indexes the records it adds ----------------------------------------
 

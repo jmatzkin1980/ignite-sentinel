@@ -17,84 +17,58 @@ from .core.io import write_text
 from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
+RELEASE_MEMORY_NOTE = "not opened in a release: the memory index is the project's (run /health without --release)"
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
 def run_health(project_id: str) -> dict[str, object]:
+    """`/health`: the one workspace-state result (IMP-448), the report, and the cache of `state["health"]` written from it."""
+    from .core.text import project_language
+    from .workspace_state import workspace_state, write_health_cache
+
+    from .release_scope import active_release
+
     base = workspace_path(project_id)
-    collected = collect_health(project_id)
-    findings, warnings = collected["findings"], collected["warnings"]
+    # IMP-448 (review M-2): a release mirror has no memory of its own and its memory checks are the project's: never open
+    # the broker (LanceDB) there, read the JSON snapshot instead
+    ws = workspace_state(project_id, read_only=active_release() is not None)
+    collected = ws.collected
     broker, needs_context = collected["broker"], collected["needs_context_gate"]
-    verdict = "CLEAN" if not findings else "DIRTY"
+    backend = broker.backend if broker is not None else None
+    degraded = (broker.lancedb_degraded_reason or None) if broker is not None else RELEASE_MEMORY_NOTE
+    verdict = ws.health
+    shown = ws.as_json()
+    findings, warnings = shown["findings"], shown["warnings"]
+    pending = shown.get("pending", [])
     assumption_projection = assumptions_projection(project_id)
     report_path = base / "06_traceability" / "health_report.md"
-    write_text(report_path, render_health(project_id, verdict, findings, warnings))
+    write_text(report_path, render_health(project_id, verdict, findings, warnings, pending, project_language(project_id)))
     write_json(
         base / "06_traceability" / "health_report.json",
         {
             "verdict": verdict,
             "findings": findings,
             "warnings": warnings,
-            "memory_backend": broker.backend,
-            "memory_backend_degradation_reason": broker.lancedb_degraded_reason or None,
+            **({"pending": pending} if pending else {}),
+            "memory_backend": backend,
+            "memory_backend_degradation_reason": degraded,
             "needs_context_gate": needs_context,
             "assumptions_projection": assumption_projection["summary"],
         },
     )
-    update_state(project_id, health=verdict)
+    write_health_cache(project_id, ws)
     return {
         "verdict": verdict,
         "findings": findings,
         "warnings": warnings,
+        **({"pending": pending} if pending else {}),
         "remediated_by_backlog": collected["remediated_by_backlog"],
         "memory": str(memory_path(project_id)),
-        "memory_backend": broker.backend,
-        "memory_backend_degradation_reason": broker.lancedb_degraded_reason or None,
+        "memory_backend": backend,
+        "memory_backend_degradation_reason": degraded,
         "needs_context_gate": needs_context,
         "assumptions_projection": assumption_projection["summary"],
     }
-
-
-def reconcile_change_only_health(project_id: str) -> str | None:
-    """IMP-406: a workspace of changes has no project command that recomputes /health: do it when it is not CLEAN."""
-    state = read_json(state_path(project_id), {})
-    if str(state.get("health", "")).upper() == "CLEAN":
-        return None
-    return str(run_health(project_id)["verdict"])
-
-
-def current_health(project_id: str, collected: dict | None = None) -> str:
-    """IMP-439 (D-06): the verdict `/health` would give now, computed in memory (writes nothing).
-
-    `/status` and the DIRTY gate read this instead of the `health` field of state.json, which only `/health` and a few
-    commands refresh. A project that was just created (phase `initialized`) keeps the DIRTY `/init` leaves.
-    """
-    state = read_json(state_path(project_id), {})
-    if collected is None:
-        collected = collect_health(project_id, read_only=True)
-    if collected["findings"]:
-        return "DIRTY"
-    if state.get("phase") == "initialized" and str(state.get("health", "")).upper() == "DIRTY":
-        return "DIRTY"
-    return "CLEAN"
-
-
-def health_explanation(project_id: str) -> dict | None:
-    """IMP-406: why health is not CLEAN and the command that clears it (writes nothing); None when it is CLEAN."""
-    from .readiness_verdict import health_fix_step
-
-    state = read_json(state_path(project_id), {})
-    verdict = str(state.get("health", "")).upper()
-    if verdict == "CLEAN":
-        return None
-    collected = collect_health(project_id)
-    findings = list(collected["findings"])
-    if findings:
-        return {"verdict": verdict, "findings": findings[:5],
-                **health_fix_step(project_id, health_fixes(project_id, collected), collected)}
-    return {"verdict": verdict, "findings": [], "title": "Health was never evaluated",
-            "text": f"Nothing keeps health dirty: DIRTY is the state /init leaves until /health runs. Run /health {project_id}.",
-            "command": f"/health {project_id}"}
 
 
 def collect_health(project_id: str, read_only: bool = False) -> dict:
@@ -116,7 +90,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
             findings.append(f"{node['id']} has no parent user story.")
 
     gaps_path = base / "01_discovery" / "gaps.md"
-    gaps_text = gaps_path.read_text(encoding="utf-8") if gaps_path.exists() else ""
+    gaps_text = gaps_path.read_text(encoding="utf-8", errors="replace") if gaps_path.exists() else ""  # IMP-448 (M-1): a BA edit in cp1252
     if gaps_text and has_blocking_open_gap(gaps_text, blocking_severities(load_config(project_id))):
         findings.append("Blocking gaps remain open.")
 
@@ -127,7 +101,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
         parts = path.relative_to(base).parts
         if parts[0] == ".sentinel" or (parts[0] == "00_raw" and raw_metrics_governed):
             continue
-        text = path.read_text(encoding="utf-8")
+        text = path.read_text(encoding="utf-8", errors="replace")  # a stray non-UTF-8 file must not stop every command (IMP-448: each one computes this)
         if METRIC_RE.search(text) and not re.search(r"(source|fuente|baseline|measured|medido)", text, re.I):
             findings.append(f"Metric without explicit source detected in {path.name}.")
 
@@ -226,21 +200,26 @@ def graph_path_findings(project_id: str, graph: dict) -> list[str]:
     return findings
 
 
-def render_health(project_id: str, verdict: str, findings: list[str], warnings: list[str] | None = None) -> str:
-    rows = "\n".join(f"- {finding}" for finding in findings) or "- No findings."
-    warning_rows = "\n".join(f"- {warning}" for warning in (warnings or [])) or "- No warnings."
-    return f"""# Health Report - {project_id}
+def render_health(project_id: str, verdict: str, findings: list[str], warnings: list[str] | None = None,
+                  pending: list[str] | None = None, language: str = "en") -> str:
+    from .health_text import REPORT_TEXT
 
-- Verdict: `{verdict}`
+    text = REPORT_TEXT[language]
+    rows = "\n".join(f"- {finding}" for finding in findings) or f"- {text['no_findings']}"
+    warning_rows = "\n".join(f"- {warning}" for warning in (warnings or [])) or f"- {text['no_warnings']}"
+    pending_block = "\n## " + text["pending"] + "\n\n" + "\n".join(f"- {line}" for line in pending) + "\n" if pending else ""
+    return f"""# {text['title'].format(pid=project_id)}
 
-## Findings
+- {text['verdict']}: `{verdict}`
+
+## {text['findings']}
 
 {rows}
 
-## Warnings
+## {text['warnings']}
 
 {warning_rows}
-"""
+{pending_block}"""
 
 
 def out_of_cli_edit_warnings(project_id: str, base) -> list[str]:
@@ -304,7 +283,7 @@ def _story_change(project_id: str, story_id: str) -> str:
     path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
     if not path.is_file():
         return ""
-    return str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip()
+    return str(parse_frontmatter(path.read_text(encoding="utf-8", errors="replace")).get("change", "")).strip()
 
 
 def _stale_stories(project_id: str) -> dict[str, str]:
@@ -496,7 +475,7 @@ def _answer_applied_from(project_id: str, change_id: str) -> bool:
     if not change_id:
         return False
     base = workspace_path(project_id) / "01_discovery"
-    text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
+    text = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
     return any(len(row) >= 5 and row[1].strip("` ").startswith("GAP-") and row[2].upper() == "CONFIRMED"
                and row[4].strip("` ") == change_id for row in parse_table_rows(text, skip_separator_rows=True))
 
@@ -614,6 +593,8 @@ def implementation_feedback_findings(project_id: str) -> list[str]:
 
 _NOT_INDEXED_RE = re.compile(r"^(\S+) is not indexed in memory\.$")
 _STALE_STORIES_PREFIX = "Backlog contains Stale stories after source changes: "
+# the two drift lines of `drift.derived_drift_warnings` (blockers only under drift_gate.strict)
+_DRIFT_RE = re.compile(r"^Derived artifact `(?P<id>[^`]+)` (may have DRIFTED|cannot be verified): ")
 
 
 FIX_TEXT = {
@@ -624,6 +605,7 @@ FIX_TEXT = {
         "feedback": "Record the decision on each finding with /implementation-feedback {pid} --source FILE (same id, status resolved).",
         "stale": "Review each story against the change, then move it back: run {steps}.",
         "other": "Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
+        "drift": "Run /{artifact} {pid}: drift_gate.strict blocks until it is regenerated from its changed source.",
         "knowledge": "Knowledge changed after {stale} {verb} generated.",
         "was": "was", "were": "were",
         "semantic": "Semantic change {change} may invalidate downstream trace links",
@@ -642,6 +624,7 @@ FIX_TEXT = {
         "feedback": "Registrá la decisión sobre cada hallazgo con /implementation-feedback {pid} --source FILE (mismo id, estado resolved).",
         "stale": "Revisá cada historia contra el cambio y devolvela a Draft: corré {steps}.",
         "other": "Arreglalo con el comando dueño de ese artefacto (nunca a mano); /health {pid} lo lista.",
+        "drift": "Corré /{artifact} {pid}: drift_gate.strict bloquea hasta que se regenere desde su fuente cambiada.",
         "knowledge": "El conocimiento cambió después de generar {stale}.",
         "was": "", "were": "",
         "semantic": "El cambio semántico {change} puede invalidar vínculos de trazabilidad aguas abajo",
@@ -699,6 +682,10 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             stories = [s.strip() for s in finding[len(_STALE_STORIES_PREFIX):].rstrip(".").split(",") if s.strip()]
             steps = [f"/story-status {pid} --story {story} --set Draft" for story in stories]
             add("stale", 3, finding, text["stale"].format(steps=joiner.join(steps)), steps)
+        elif (drift := _DRIFT_RE.match(finding)):
+            # IMP-448 (review I-2): under drift_gate.strict a drift line blocks; regenerating the artifact clears it, /health never does
+            artifact = drift.group("id")
+            add(f"drift-{artifact}", 4, finding, text["drift"].format(artifact=artifact, pid=pid), [f"/{artifact}"])
         else:
             add(f"other-{len(entries)}", 4, finding, text["other"].format(pid=pid), [f"/health {pid}"])
     knowledge = [f for f in findings if f in set(collected.get("knowledge_staleness", []))]
@@ -708,8 +695,11 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
     review = pending_suspicious_links(project_id) if suspicious else None
     if review:
         pending += review["pending"]
+    from .health_text import line_text
+
+    language = project_language(project_id)
     for entry in entries.values():
-        entry["label"] = " ".join(entry["findings"])
+        entry["label"] = " ".join(line_text(finding, language) for finding in entry["findings"])
     if knowledge or suspicious:
         pending = list(dict.fromkeys(pending))
         steps = regeneration_steps(pending, project_id)
@@ -740,30 +730,13 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
 THEN_JOINER = {"en": ", then ", "es": ", luego "}
 
 
-def health_blockers(project_id: str) -> list[dict[str, str]]:
-    """IMP-439 (D-17): what `/health` lists as a blocker, each with the command that clears it.
-
-    The same findings and the same next steps `/next` and the DIRTY gate use (`health_fixes`); nothing is written.
-    """
-    from .core.text import project_language
-
-    collected = collect_health(project_id)
-    joiner = THEN_JOINER[project_language(project_id)]  # IMP-441 (D-45): the union speaks the workspace language
-    blockers: list[dict[str, str]] = []
-    for fix in health_fixes(project_id, collected):
-        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
-        for finding in fix["findings"]:
-            blockers.append({"finding": finding, "next_step": joiner.join(dict.fromkeys(steps))})
-    return blockers
-
-
 def open_blocking_gaps(project_id: str) -> list[str]:
     """The ids of the blocking gaps still open in gaps.md, in the order the file lists them."""
     path = workspace_path(project_id) / "01_discovery" / "gaps.md"
     if not path.exists():
         return []
     blocking = blocking_severities(load_config(project_id))
-    return [str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8"), include_legacy=True)
+    return [str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
             if is_blocking(gap, blocking)]
 
 
@@ -801,7 +774,7 @@ def _open_change_gaps(project_id: str) -> list[str]:
     if not path.exists():
         return []
     return sorted(
-        str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8"), include_legacy=True)
+        str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
         if str(gap.get("id", "")).strip("`").startswith("GAP-CHG-") and str(gap.get("status", "")).strip("`").upper() != "CLOSED"
     )
 

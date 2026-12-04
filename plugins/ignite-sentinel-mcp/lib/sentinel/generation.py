@@ -216,10 +216,13 @@ def enforce_foundation_drift_gate(project_id: str, phase: str, config: dict) -> 
     """
     warnings = foundation_drift_warnings(project_id, phase)
     gate = config.get("drift_gate", {}) if isinstance(config.get("drift_gate", {}), dict) else {}
-    if warnings and bool(gate.get("strict", False)):
+    # IMP-448 (review I-2): the artifact the command itself regenerates is not its foundation: regenerating it is what
+    # clears its drift, so strict refuses only on an upstream that drifted (/backlog on stale specs), never on its own output
+    upstream = [line for line in warnings if not line.startswith(f"Foundation for /{phase} may be STALE: `{phase}` ")]
+    if upstream and bool(gate.get("strict", False)):
         raise GateRefusal(
             f"Cannot run /{phase} while its foundation is stale (drift_gate.strict): "
-            + " ".join(warnings)
+            + " ".join(upstream)
         )
     return warnings
 
@@ -243,13 +246,6 @@ def blocked_refusal(project_id: str, command: str, maturity: dict[str, object]) 
         + (f" by {', '.join(gaps)}." if gaps else ".") + " " + _fix,
         next_step="Run " + ", then ".join([*steps, again]) + ".",
     )
-
-
-def health_after_generation(project_id: str) -> str:
-    """IMP-435 (A-01): a regeneration is CLEAN unless a semantic change still waits for the BA's review (or an applied answer)."""
-    from .health import pending_suspicious_links
-
-    return "DIRTY" if pending_suspicious_links(project_id) is not None else "CLEAN"
 
 
 def generate_specs(project_id: str) -> dict[str, object]:
@@ -307,7 +303,6 @@ def _generate_specs(project_id: str) -> dict[str, object]:
             project_id,
             phase="specs_below_threshold",
             readiness_stage="SPECS_BELOW_THRESHOLD",
-            health="DIRTY",
             prd_section_readiness=prd_readiness,
             specs_gate={"threshold": specs_threshold, "strict": specs_strict, "below_threshold": below_specs_threshold},
             specs_gate_warnings=specs_warnings,
@@ -376,7 +371,6 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     update_state(
         project_id,
         phase="specs_completed",
-        health=health_after_generation(project_id),
         readiness_stage="READY_FOR_BACKLOG",
         prd_section_readiness=prd_readiness,
         specs_gate=gate_result,
@@ -571,7 +565,6 @@ def _generate_backlog(
     update_state(
         project_id,
         phase="backlog_completed",
-        health=health_after_generation(project_id),
         metrics={"requirements": 1, "gaps_open": 0, "decisions_pending": 1, "user_stories": len(story_ids), "epics": len(epic_ids)},
     )
     # IMP-148: snapshot the fingerprint of the specs the backlog was derived from.

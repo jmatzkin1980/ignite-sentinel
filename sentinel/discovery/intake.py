@@ -263,7 +263,6 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     update_state(
         project_id,
         phase="discovery_completed",
-        health="DIRTY" if governed_gaps else "CLEAN",
         project_language=language,
         privacy_mode="local-only",
         readiness_stage="CLIENT_RESPONSE_NEEDED" if governed_gaps else "READY_FOR_PROJECT_BRIEF",

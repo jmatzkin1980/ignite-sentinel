@@ -81,12 +81,19 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
 
     verdict = "VALID" if not findings else "INVALID"
     # IMP-439 (D-17): VALID says the artifacts are well formed; a blocker of `/health` is named beside it, not hidden by it
-    from .health import health_blockers
+    # IMP-448: the blockers and the pending lines are read from the one result of the state (`workspace_state`), in the workspace language
+    from .health import THEN_JOINER
+    from .workspace_state import INITIALIZED, workspace_state
 
-    blockers = health_blockers(project_id)
+    ws = workspace_state(project_id)
+    text_of = {line.key: line.text for line in (*ws.blockers, *ws.pending)}
+    blockers = _with_steps(ws.fixes, text_of, THEN_JOINER[language], project_id)
     health_warnings = [VALIDATE_TEXT[language]["blocker"].format(finding=item["finding"], next_step=item["next_step"]) for item in blockers]
     # IMP-441 (D-32): a workspace that only has `/init` is VALID (nothing to be wrong), and says so beside the verdict
-    nothing_warnings = [VALIDATE_TEXT[language]["nothing"].format(pid=project_id)] if _nothing_generated_yet(project_id, graph) else []
+    nothing_warnings = [VALIDATE_TEXT[language]["nothing"].format(pid=project_id)] if any(line.code == INITIALIZED for line in ws.pending) else []
+    # a transient line (a node not yet indexed) is a warning with its step, never a blocker
+    pending_warnings = [VALIDATE_TEXT[language]["pending"].format(finding=item["finding"], next_step=item["next_step"])
+                        for item in _with_steps([fix for fix in ws.pending_fixes if fix["kind"] != "ingest"], text_of, THEN_JOINER[language], project_id)]
     result = {
         "verdict": verdict,
         "health_blockers": blockers,
@@ -95,7 +102,7 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         "requirement_quality": requirement_quality,
         "cross_artifact_consistency": cross_consistency,
         "iso29148_coverage": iso29148_coverage,
-        "warnings": [*nothing_warnings, *health_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
+        "warnings": [*nothing_warnings, *health_warnings, *pending_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
     }
     if override_source:
         result["override"] = register_gate_override(
@@ -111,6 +118,7 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
 VALIDATE_TEXT = {
     "en": {
         "blocker": "/health lists a blocker: {finding} Next step: {next_step}.",
+        "pending": "pending: {finding} Next step: {next_step}.",
         "nothing": "nothing_generated_yet: the workspace was just created and holds nothing to validate yet. "
                    "Next step: /ingest {pid} --source PATH.",
         "scaffolding": "{name} has no evidence-backed signals ({pending} pending markers): it is mostly scaffolding. "
@@ -120,6 +128,7 @@ VALIDATE_TEXT = {
     },
     "es": {
         "blocker": "/health lista un bloqueo: {finding} Próximo paso: {next_step}.",
+        "pending": "pendiente: {finding} Próximo paso: {next_step}.",
         "nothing": "nothing_generated_yet: el workspace recién se creó y todavía no hay nada que validar. "
                    "Próximo paso: /ingest {pid} --source PATH.",
         "scaffolding": "{name} no tiene señales con evidencia ({pending} marcas pendientes): es sobre todo andamio. "
@@ -130,17 +139,14 @@ VALIDATE_TEXT = {
 }
 
 
-def _nothing_generated_yet(project_id: str, graph: dict) -> bool:
-    """IMP-441 (D-32): freshly `/init`ed: phase `initialized`, no `raw_input` in the graph, no change in the workspace.
-
-    A workspace of changes only is refused by the project `/validate` before it gets here (exit 4, `--change`)."""
-    from .changes import list_changes
-
-    if read_json(state_path(project_id), {}).get("phase") != "initialized":
-        return False
-    if any(node.get("type") == "raw_input" for node in graph.get("nodes", [])):
-        return False
-    return not list_changes(project_id)
+def _with_steps(fixes: tuple | list, text_of: dict[str, str], joiner: str, project_id: str) -> list[dict[str, str]]:
+    """`{"finding", "next_step"}` per line of each fix: the line in the workspace language and the commands that clear it."""
+    items: list[dict[str, str]] = []
+    for fix in fixes:
+        steps = [step if " " in step else f"{step} {project_id}" for step in fix["steps"]]
+        for key in fix["findings"]:
+            items.append({"finding": text_of.get(key, key), "next_step": joiner.join(dict.fromkeys(steps))})
+    return items
 
 
 def resolve_path(base: Path, path_value: str) -> Path:

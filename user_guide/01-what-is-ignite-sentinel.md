@@ -78,7 +78,7 @@ What you see for `/ingest` (abridged: the real result is longer, and every `...`
 }
 ```
 
-The project starts with health `DIRTY`, which is normal: questions are still open. Your counts depend on your request. Sentinel writes each workspace in the language of its sources: this request is in English, so the questions and the brief come out in English.
+After `/ingest` the health is `DIRTY`, which is normal: blocking questions are still open (right after `/init`, before anything is loaded, it is `CLEAN` with a `pending` step). Your counts depend on your request. Sentinel writes each workspace in the language of its sources: this request is in English, so the questions and the brief come out in English.
 
 `/next` is the command to run whenever you do not know what to do. Right after `/ingest` it asks for the one-time brief settings:
 
@@ -287,7 +287,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Genesis** | Where the project starts: `greenfield` (new), `brownfield-integration` (uses an existing system), `brownfield-extension` (extends one) or `brownfield-replacement` (replaces one). |
 | **Governed artifact** | A file only a Sentinel command may change; see [Governed artifacts](14-what-each-step-produces.md#governed-artifacts). |
 | **Harvest** | A tagged summary of an existing codebase, loaded with `/harvest` as evidence of what is already built. |
-| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` lists every finding; the `health` line of `/status` shows the same verdict. |
+| **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` lists every finding; the `health` line of `/status` shows the same verdict: both compute it at that moment, from the same result. A line that only waits for a step (a node not yet indexed, a project with nothing loaded) is `pending`, not `DIRTY`. |
 | **Interview script** | The client-facing list of every open question with an answer form under each, written by `/export --artifact gaps --format interview`. |
 | **INVEST / SPIDR** | Story checks used by `/quality`: INVEST asks whether a story is Independent, Negotiable, Valuable, Estimable, Small and Testable, and SPIDR names ways to split a story that is too big (Spike, Paths, Interfaces, Data, Rules). |
 | **LanceDB** | An optional local database that improves search in the workspace (the `memory` extra); without it Sentinel uses a built-in local index. |

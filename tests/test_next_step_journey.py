@@ -15,7 +15,10 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from dataclasses import replace
+
 from sentinel.readiness_verdict import brief_ready_to_build, next_step
+from sentinel.workspace_state import StateLine, WorkspaceState
 
 RAW = """# Operations Risk Dashboard
 
@@ -29,6 +32,20 @@ def quiet(argv):
 
     with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
         return main(argv)
+
+
+def clean_state() -> WorkspaceState:
+    return WorkspaceState(project_id="NXT", scope="project", language="en", release=None, change_id=None, health="CLEAN", blockers=(),
+                          pending=(), warnings=(), change_lines=(), fixes=(), pending_fixes=(), only_backlog=False,
+                          refresh_pending=False, collected={})
+
+
+def dirty_state() -> WorkspaceState:
+    line = StateLine("Open implementation feedback blocks DoD for US-001.", "Open implementation feedback blocks DoD for US-001.",
+                     "implementation_feedback_open", "finding", "blocks", "project")
+    fix = {"kind": "feedback", "findings": [line.key], "label": line.text, "fix": "Run /implementation-feedback NXT --source FILE.",
+           "steps": ["/implementation-feedback NXT --source FILE"]}
+    return replace(clean_state(), health="DIRTY", blockers=(line,), fixes=(fix,))
 
 
 class NextStepTests(unittest.TestCase):
@@ -48,16 +65,10 @@ class NextStepTests(unittest.TestCase):
     def key(self, state, **kwargs):
         options = {"has_stories": True, "has_brief": True}
         options.update(kwargs)
-        # IMP-441 (D-41): /next reads the workspace's own health findings. These cases inject a stage and a
-        # health that the bare /ingest workspace below does not have (its blocking gaps are open), so the
-        # workspace findings follow the injected health instead of contradicting it.
-        from unittest import mock
-
-        findings = [] if str(state.get("health", "CLEAN")).upper() != "DIRTY" else None
-        if findings is None:
-            return next_step("NXT", state, self.verdict, **options)
-        with mock.patch("sentinel.readiness_verdict._blocking_health_findings", return_value=findings):
-            return next_step("NXT", state, self.verdict, **options)
+        # IMP-448: `/next` reads the typed result of the state. These cases inject a stage and a health that the bare
+        # /ingest workspace does not have (its blocking gaps are open), so the result follows the injected health.
+        health_state = dirty_state() if str(state.get("health", "CLEAN")).upper() == "DIRTY" else clean_state()
+        return next_step("NXT", state, self.verdict, health_state=health_state, **options)
 
     def test_after_quality_the_next_step_is_handoff(self):
         state = {"readiness_stage": "READY_FOR_BACKLOG", "phase": "quality_completed", "health": "CLEAN"}
