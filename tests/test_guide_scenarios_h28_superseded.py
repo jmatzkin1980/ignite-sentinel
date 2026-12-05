@@ -57,11 +57,18 @@ class _Superseded:
         rows = ok("sources", P).json["registry"]
         return next(str(row["id"]) for row in rows if any(path.endswith(name) for path in row["paths"]))
 
-    def supersede(self, second: str = "answers_v2") -> dict:
-        """Sync `second`, then say it is the new version of answers v1; returns the `/sources` result."""
-        ok("sync", P, "--source", f"input/{second}.md")
+    def supersede(self, second: str = "answers_v2", *, synced: bool = False) -> dict:
+        """Sync `second` (unless `synced`), then say it is the new version of answers v1; returns the `/sources` result."""
+        if not synced:
+            ok("sync", P, "--source", f"input/{second}.md")
         old, new = self.source_of("answers_v1.md"), self.source_of(f"{second}.md")
         return ok("sources", P, "--id", old, "--superseded-by", new, "--reason", "version 2 of the workshop answers").json
+
+    def in_force(self, rule: str) -> bool:
+        """Whether `rule` is still in force: not retired or replaced by an answer (read through the runtime, nothing written)."""
+        from sentinel.coverage_question import explicit_replacements
+
+        return rule not in explicit_replacements(P)
 
     def regenerate(self) -> None:
         ok("specs", P)
@@ -88,11 +95,12 @@ class _Superseded:
         self.regenerate()
 
     # --- the scenarios -----------------------------------------------------------------------------------------------
-    @expected_defect("H28-18")
+
     def test_superseding_opens_the_question_for_the_gap_the_new_version_leaves_out(self) -> None:
+        ok("sync", P, "--source", "input/answers_v2.md")
         self.regenerate()
         before = self.replaced_units()
-        result = self.supersede()
+        result = self.supersede(synced=True)
         row = self.question_row()
         self.assertEqual(result.get("coverage_questions"), [row["id"]], "the /sources result does not name the question")
         self.assertEqual(str(row["status"]).strip("`").upper(), "OPEN")
@@ -104,33 +112,34 @@ class _Superseded:
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H28-18")
+
     def test_the_gap_the_new_version_answers_again_is_not_asked_twice(self) -> None:
         self.supersede()
         text = json.dumps(self.question_row(), ensure_ascii=False)
         for rule in ("REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-004", "REQ-EARS-005"):
             self.assertNotIn(rule, text, f"{rule} belongs to GAP-ACCEPTANCE, which the new version answered again")
 
-    @expected_defect("H28-18")
+
     def test_explicit_retirement_in_the_new_version_applies_without_asking(self) -> None:
         result = self.supersede("answers_v2_retires")
         self.assertEqual(coverage_gaps(), [], "an explicit retirement was asked about")
         self.assertEqual(result.get("rules_retired"), ["REQ-EARS-001"])
+        self.assertFalse(self.in_force("REQ-EARS-001"), "the explicitly retired rule is still in force")
         self.regenerate()
-        self.assertIn("replaced_by:", self.unit_of("REQ-EARS-001"), "the explicitly retired rule is still in force")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H28-18")
+
     def test_answer_a_retires_b_keeps(self) -> None:
         self.regenerate()
         self.supersede()
         self.answer("B")
         self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED"])
-        self.assertNotIn("replaced_by:", self.unit_of("REQ-EARS-001"), "answer B retired the rule")
+        self.assertTrue(self.in_force("REQ-EARS-001"), "answer B retired the rule")
+        self.assertNotIn("replaced_by:", self.unit_of("REQ-EARS-001"), "answer B marked the rule replaced")
         Path("input/flip.md").write_text(coverage_answer(self.language, coverage_gaps()[0][0], "A"), encoding="utf-8")
         ok("resolve-gaps", P, "--source", "input/flip.md")
         self.regenerate()
-        self.assertIn("replaced_by:", self.unit_of("REQ-EARS-001"), "answer A kept the rule the new version left out")
+        self.assertFalse(self.in_force("REQ-EARS-001"), "answer A kept the rule the new version left out")
 
     def test_superseding_a_source_without_rules_opens_nothing(self) -> None:
         """Control (Review Focus 5): a row loaded by `/sources --load` has no /sync event, so it holds no rule."""
@@ -166,7 +175,7 @@ class TestSupersededEs(_Superseded, SnapshotWorkspaceCase):
     language = "es"
     request = ("pedido_alta.md", FX_ES)
 
-    @expected_defect("H28-18")
+
     def test_the_question_is_in_spanish(self) -> None:
         self.supersede()
         self.assertIn("versión nueva de la fuente", self.question_row()["description"])
