@@ -1,7 +1,15 @@
 {
+ "test_h28_2a3b_walk": {
+  "seconds": 783.0,
+  "tests": 0
+ },
  "test_h27_change_release": {
   "seconds": 514.4,
   "tests": 32
+ },
+ "test_guide_scenarios_h28_covigent": {
+  "seconds": 505.0,
+  "tests": 0
  },
  "test_inc9d_walk": {
   "seconds": 456.8,
