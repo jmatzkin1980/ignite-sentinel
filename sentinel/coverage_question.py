@@ -29,10 +29,16 @@ from typing import Any
 
 PREFIX = "GAP-COV-"
 KIND_RULES = "rules"
+KIND_DOCUMENT = "document_rules"  # IMP-450 (2b): a replacing document or a new version of a source left out rules in force
+RULE_KINDS = frozenset({KIND_RULES, KIND_DOCUMENT})
+SURVIVING_PREFIXES = (PREFIX, "GAP-SPLIT-")  # rows `open_project_gap` opens: no detection produces them again
 STATE_KEY = "coverage_questions"
 MATCH_THRESHOLD = 0.5  # share of words two statements must have in common to be the same rule, repeated or adjusted
+RETIRE_QUOTE_MIN = 20  # a quoted text names a rule only when it is at least this long and fits exactly one rule
 
 _WORD = re.compile(r"[\w]+", re.UNICODE)
+_REMOVED_MARK = re.compile(r"\bdelta\s*:\s*`?removed`?", re.IGNORECASE)
+_QUOTED = re.compile(r"«([^»]+)»|\"([^\"]+)\"|“([^”]+)”")
 
 # --- pure core -----------------------------------------------------------------------------------------------------
 
@@ -177,6 +183,109 @@ def coverage_note(language: str) -> str:
     return "say \"Option: A\" (it replaces what it covers) or \"Option: B\" (it complements)"
 
 
+def omission_gap(key: str, old: list[dict[str, str]], cause: str, cause_ref: str, language: str, lens: str = "product") -> dict[str, str]:
+    """IMP-450 (2b): the question when a document left out every rule in force of `key` (the shape of `coverage_gap`).
+
+    `cause` is `replaced_document` (`/ingest --replace`: `cause_ref` is the new file) or `superseded_source`
+    (`/sources --superseded-by`: `cause_ref` is the new source id). The id is `coverage_gap_id(KIND_DOCUMENT, key, old, [])`:
+    it depends on the key and the rules, never on the cause or the language. `choose(entry, "A")` with `new == []` retires
+    every rule; B keeps them all."""
+    old_ids = ", ".join(o["id"] for o in old)
+    cited = "; ".join(_cite(o) for o in old)
+    if language == "es":
+        what = (f"{cause_ref} es la versión nueva de la fuente y ya no responde {key}" if cause == "superseded_source"
+                else f"{cause_ref} reemplaza el documento y ya no menciona lo que decidió {key}")
+        description = (f"{what}: las reglas vigentes son {len(old)} ({old_ids}). Deja afuera: {cited}. "
+                       "Mientras no respondas, nada de lo anterior se marca reemplazado.")
+        question = (f"¿El documento nuevo reemplaza o complementa lo decidido? Opciones: (A) reemplaza: las reglas que ya no menciona "
+                    f"se retiran ({old_ids}); (B) complementa: siguen vigentes.")
+    else:
+        what = (f"{cause_ref} is the new version of the source and no longer answers {key}" if cause == "superseded_source"
+                else f"{cause_ref} replaces the document and no longer mentions what {key} decided")
+        description = (f"{what}: the rules in force are {len(old)} ({old_ids}). It leaves out: {cited}. "
+                       "Until you answer, nothing earlier is marked replaced.")
+        question = (f"Does the new document replace or complement what was decided? Options: (A) it replaces: the rules it no longer "
+                    f"mentions are retired ({old_ids}); (B) it complements: they stay in force.")
+    return {
+        "id": coverage_gap_id(KIND_DOCUMENT, key, old, []), "lens": lens or "product", "severity": "medium", "status": "OPEN",
+        "description": description, "question": question, "evidence_mention": f"{old_ids} // ",
+        "origin": "coverage", "resolution_note": "",
+    }
+
+
+def _flat_lower(text: str) -> str:
+    return " ".join(str(text).split()).lower().rstrip(".")
+
+
+def explicit_retirements(text: str, rules: list[dict[str, str]]) -> set[str]:
+    """IMP-450 (P2, 2026-12-04): the ids of `rules` that `text` retires explicitly; pure.
+
+    A rule is retired only on a line that carries the marker `Delta: REMOVED` (the closed vocabulary the changes use) AND,
+    on that same line, the rule's id (whole id, `REQ-EARS-001` never matches `REQ-EARS-0011`) or a quoted text («...»,
+    "...") of at least `RETIRE_QUOTE_MIN` characters that fits exactly one rule's statement. A phrase like "no longer
+    applies" without the marker retires nothing, and an id or quote that names no rule of `rules` is ignored: never inferred."""
+    by_id = {str(r["id"]): r for r in rules}
+    retired: set[str] = set()
+    for line in str(text).splitlines():
+        if not _REMOVED_MARK.search(line):
+            continue
+        for rule_id in by_id:
+            if re.search(rf"(?<![\w-]){re.escape(rule_id)}(?![\w-])", line):
+                retired.add(rule_id)
+        for found in _QUOTED.finditer(line):
+            quote = _flat_lower(next(g for g in found.groups() if g is not None))
+            if len(quote) < RETIRE_QUOTE_MIN:
+                continue
+            fits = [rule_id for rule_id, rule in by_id.items() if quote in _flat_lower(rule.get("statement", ""))]
+            if len(fits) == 1:
+                retired.add(fits[0])
+    return retired
+
+
+def _question_rule_ids(row: dict[str, str]) -> set[str]:
+    """The rule ids a `GAP-COV-` row names in its evidence (`old ids // new ids`, as `coverage_gap` and `omission_gap` write it)."""
+    evidence = str(row.get("evidence_mention", ""))
+    if "//" not in evidence:
+        return set()
+    return {part.strip().strip("`") for side in evidence.split("//") for part in side.split(",") if part.strip().strip("`")}
+
+
+def carry_question_rows(previous: list[dict[str, str]], current: list[dict[str, str]], retired: set[str], language: str) -> list[dict[str, str]]:
+    """IMP-450 (I-3 of 0.44.0): the rows of a regenerated gaps.md that keep the questions no detection produces again.
+
+    `current` (the new detection, without its `NONE` row when something is carried) plus every row of `previous` whose id
+    starts with `SURVIVING_PREFIXES`, with its status and answer. A `GAP-COV-` row whose rules (the old and new ids of its
+    evidence) are all in `retired` is carried CLOSED with a "retired" note. Pure: the input rows are not changed."""
+    carried: list[dict[str, str]] = []
+    for row in previous:
+        gap_id = str(row.get("id", "")).strip("`")
+        if not gap_id.startswith(SURVIVING_PREFIXES):
+            continue
+        row = dict(row)
+        ids = _question_rule_ids(row) if gap_id.startswith(PREFIX) else set()
+        if ids and ids <= set(retired) and str(row.get("status", "")).strip("`").upper() != "CLOSED":
+            row.update(status="CLOSED", resolution_note=("retirada: el documento nuevo retira explícitamente sus reglas" if language == "es"
+                                                         else "retired: the new document explicitly retires its rules"))
+        carried.append(row)
+    if not carried:
+        return [dict(row) for row in current]
+    taken = {str(row["id"]).strip("`") for row in carried}
+    kept = [dict(row) for row in current if str(row.get("id", "")).strip("`") not in taken | {"NONE"}]
+    return [*kept, *carried]
+
+
+def rules_by_record(rows: list[dict[str, Any]], records: set[str]) -> dict[str, list[dict[str, str]]]:
+    """IMP-450 (2b): {gap id: [EARS rows whose Source record is in `records`]}, in order (the grouping of `_record_groups`)."""
+    from .compilers.specs import _EARS_SOURCE_RE
+
+    found: dict[str, list[dict[str, str]]] = {}
+    for row in rows:
+        match = _EARS_SOURCE_RE.match(str(row.get("source", "")).strip())
+        if match and match.group(2) in records:
+            found.setdefault(match.group(1), []).append({"id": str(row["id"]), "statement": str(row.get("statement", ""))})
+    return found
+
+
 # --- project sink --------------------------------------------------------------------------------------------------
 
 
@@ -209,7 +318,7 @@ def previous_record_rows(rows: list[dict[str, str]], gap_id: str, record_id: str
 
 def asked_rows(project_id: str) -> set[str]:
     """IMP-449: the ids of the `new` rows (and the refresh `drafts`) of every rules question, in any state: never paired by position."""
-    return {str(item["id"]) for entry in questions(project_id).values() if entry.get("kind") == KIND_RULES
+    return {str(item["id"]) for entry in questions(project_id).values() if entry.get("kind") in RULE_KINDS
             for item in [*entry.get("new", []), *entry.get("drafts", [])] if isinstance(item, dict) and "id" in item}
 
 
@@ -299,6 +408,52 @@ def _save(project_id: str, found: dict[str, dict[str, Any]]) -> None:
         update_state(project_id, **{STATE_KEY: found})
 
 
+def open_omission(project_id: str, key: str, old: list[dict[str, str]], cause: str, cause_ref: str, language: str, lens: str = "") -> str:
+    """IMP-450 (2b): open the project's question "a document left out the rules in force of `key`"; returns its id.
+
+    Stores `new_entry(KIND_DOCUMENT, key, old, [])` (plus `cause` and `cause_ref`) in `coverage_questions` and opens the row
+    with `open_project_gap`. Idempotent by id: a question already stored (open or answered) is neither reset nor reopened."""
+    from .gaps import open_project_gap
+
+    row = omission_gap(key, old, cause, cause_ref, language, lens)
+    found = questions(project_id)
+    if row["id"] in found:
+        return row["id"]
+    found[row["id"]] = {**new_entry(KIND_DOCUMENT, key, old, []), "cause": cause, "cause_ref": cause_ref}
+    _save(project_id, found)
+    open_project_gap(project_id, row, language)
+    return row["id"]
+
+
+def retire_explicitly(project_id: str, key: str, rules: list[dict[str, str]], cause: str, cause_ref: str) -> str:
+    """IMP-450 (P2): the rules of `key` a document retires explicitly (`explicit_retirements`), applied without asking.
+
+    Recorded as a `KIND_DOCUMENT` entry already closed with A (`choose`: `replaces {rule: ""}`), so `explicit_replacements`,
+    `rules_in_force` and `/specs` see them retired with no parallel path. No gaps.md row: nothing is asked. Same id as the
+    question `open_omission` would open for the same rules; idempotent."""
+    gap_id = coverage_gap_id(KIND_DOCUMENT, key, rules, [])
+    found = questions(project_id)
+    if found.get(gap_id, {}).get("option") == "A":
+        return gap_id
+    found[gap_id] = {**choose(new_entry(KIND_DOCUMENT, key, rules, []), "A"), "cause": cause, "cause_ref": cause_ref, "explicit": True}
+    _save(project_id, found)
+    return gap_id
+
+
+def close_retired(project_id: str, retired: set[str]) -> list[str]:
+    """IMP-450: the open questions (`RULE_KINDS`) whose rules (old and new) are all in `retired` close as `retired` in state.
+
+    The state side of `carry_question_rows`, which closes their gaps.md rows; returns the ids closed."""
+    found = questions(project_id)
+    closed = [gap_id for gap_id, entry in found.items() if entry.get("kind") in RULE_KINDS and entry.get("status") == "open"
+              and (ids := {str(i["id"]) for i in [*entry.get("old", []), *entry.get("new", [])] if isinstance(i, dict) and "id" in i})
+              and ids <= set(retired)]
+    for gap_id in closed:
+        found[gap_id] = {**found[gap_id], "status": "retired"}
+    _save(project_id, found)
+    return closed
+
+
 def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Apply the answers `A` / `B` given to `GAP-COV-*` questions; returns what each did (empty when none was given).
 
@@ -312,7 +467,7 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
     for gap in closed:
         entry = found.get(str(gap.get("id", "")).strip("`"))
         option = str(gap.get("option", "")).strip().upper()
-        if entry is None or entry.get("kind") != KIND_RULES or option not in ("A", "B") or entry.get("option") == option:
+        if entry is None or entry.get("kind") not in RULE_KINDS or option not in ("A", "B") or entry.get("option") == option:
             continue
         new_ids = [item["id"] for item in entry["new"]]
         draft_ids = [str(item["id"]) for item in entry.get("drafts", [])]
@@ -335,7 +490,7 @@ def explicit_replacements(project_id: str) -> dict[str, str]:
     replacements that are not a same-or-more pairing."""
     replaced: dict[str, str] = {}
     for entry in questions(project_id).values():
-        if entry.get("kind") != KIND_RULES:
+        if entry.get("kind") not in RULE_KINDS:
             continue
         if entry.get("option") == "A":
             replaced.update({str(o): str(n) for o, n in (entry.get("replaces") or {}).items()})
@@ -511,6 +666,9 @@ def apply_change_answers(project_id: str, change_id: str, closed: list[dict[str,
         applied.append({"id": gap_id, "option": option, "replaced": moved["superseded"], "restored": moved["restored"], "kept": decided["kept"]})
     if applied:
         _save_change(project_id, change_id, found)
+    from .prior_decisions import apply_prior_answers
+
+    applied.extend(apply_prior_answers(project_id, change_id, closed, language))  # IMP-450: 2c's answers to "fewer rules than before"
     return applied
 
 

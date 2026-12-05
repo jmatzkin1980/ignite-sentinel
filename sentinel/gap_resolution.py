@@ -524,7 +524,9 @@ def _finish_change_resolution(
     coverage_choices = apply_change_answers(project_id, change_id, decisions, language)
     reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id, ask=True)
     change = get_change(project_id, change_id)
-    prior_overridden = _mark_prior_overridden(base, change_id, decisions)
+    from .prior_decisions import mark_overridden
+
+    prior_overridden = mark_overridden(project_id, change_id, decisions, language)["overridden"]
     from .prior_decisions import reconcile_priors
 
     prior_moves = reconcile_priors(project_id, change_id)  # a prior reopened or re-answered moves its dependents
@@ -592,20 +594,6 @@ def _pending_prior_answers(base: Path, change_id: str) -> dict[str, str]:
 
     return {gap_id: " ".join(str(entry.get("answer", "")).split()) for gap_id, entry in load_priors(base, change_id).items()
             if not entry.get("accepted_at") and not entry.get("overridden")}
-
-
-def _mark_prior_overridden(base: Path, change_id: str, closed: list[dict[str, str]]) -> list[str]:
-    """IMP-410: a question an earlier decision answered that the BA closed with a different answer; the side file says so."""
-    from .prior_decisions import load_priors, save_priors
-
-    priors = load_priors(base, change_id)
-    flat = lambda text: " ".join(str(text or "").split())  # noqa: E731
-    overridden = [gap["id"] for gap in closed
-                  if gap["id"] in priors and not priors[gap["id"]].get("accepted_at")
-                  and flat(gap.get("answer")) != flat(priors[gap["id"]].get("answer"))]
-    if overridden:
-        save_priors(base, change_id, {**priors, **{i: {**priors[i], "overridden": True} for i in overridden}})
-    return overridden
 
 
 def mark_downstream_of_rewritten_brief(project_id: str, change_id: str) -> None:

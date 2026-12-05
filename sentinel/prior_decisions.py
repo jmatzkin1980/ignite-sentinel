@@ -30,6 +30,31 @@ def save_priors(base: Path, change_id: str, entries: dict[str, dict]) -> None:
     write_json(prior_path(base, change_id), entries)
 
 
+def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]], language: str) -> dict[str, list]:
+    """IMP-410: a question an earlier decision answered that the BA closed with a different answer; the side file says so.
+
+    IMP-450 (Task 2): moved here from `gap_resolution._mark_prior_overridden`, same bytes. Returns `{"overridden": [...],
+    "questions": [], "coverage": []}`: the two empty lists are where "change over change" (2c, H28-20) reports the
+    questions it opens and the answers it applies."""
+    from .workspace import workspace_path
+
+    base = workspace_path(project_id)
+    priors = load_priors(base, change_id)
+    flat = lambda text: " ".join(str(text or "").split())  # noqa: E731
+    overridden = [gap["id"] for gap in closed
+                  if gap["id"] in priors and not priors[gap["id"]].get("accepted_at")
+                  and flat(gap.get("answer")) != flat(priors[gap["id"]].get("answer"))]
+    if overridden:
+        save_priors(base, change_id, {**priors, **{i: {**priors[i], "overridden": True} for i in overridden}})
+    return {"overridden": overridden, "questions": [], "coverage": []}
+
+
+def apply_prior_answers(project_id: str, change_id: str, closed: list[dict], language: str) -> list[dict]:
+    """IMP-450 (Task 2): extension point of `coverage_question.apply_change_answers` for the answers A / B to a question
+    "an earlier decision had more rules" (2c, H28-20). Applies nothing yet: returns `[]`."""
+    return []
+
+
 def _flat(text: Any) -> str:
     return " ".join(str(text or "").split())
 
