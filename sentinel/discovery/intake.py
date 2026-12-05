@@ -56,6 +56,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     # file is /sync's job; replacing the primary requirement must be asked for.
     existing_raw = read_state(project_id).get("artifacts", {}).get("raw_input")
     replaced: dict | None = None
+    before_replace = None
     if existing_raw:
         if not replace:
             raise GateRefusal(
@@ -68,7 +69,10 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
                 ),
             )
         from ..gap_resolution import saved_response_files
+        from ..replace_reconcile import snapshot_before_replace
 
+        # IMP-450 (H28 2b): what was decided, taken before anything is overwritten (reconciled at the end)
+        before_replace = snapshot_before_replace(base)
         saved = saved_response_files(base)
         replaced = {
             "previous_raw_input": existing_raw,
@@ -289,6 +293,13 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
             "requirement_units": len(requirement_units),
         },
     )
+    if before_replace is not None and replaced is not None:
+        # IMP-450 (H28-15, 16, 17): keep the decided rules and the open questions; ask about what the new file leaves out
+        from ..replace_reconcile import reconcile_replace
+
+        replaced.update(reconcile_replace(project_id, before_replace, text, requirement_units, language, cause_ref=source.name))
+        broker.index_artifact(req_id, "requirement", req_path, req_path.read_text(encoding="utf-8"), trace_ids=[raw_id, req_id])
+        broker.index_artifact(gap_id, "gap_report", gap_path, gap_path.read_text(encoding="utf-8"), trace_ids=[req_id, gap_id])
     # The row opened above rendered the source log before the language was known (English); render it again in the
     # project's language so the brief cites the log under the heading the reader sees (IMP-439, D-07).
     manifest = load_source_manifest(project_id)
