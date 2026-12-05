@@ -603,15 +603,18 @@ def hold_for_key(project_id: str, change_id: str, key: str) -> set[str]:
 
 
 def open_change_question(project_id: str, change_id: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]],
-                         language: str, lens: str = "product") -> str:
-    """Open (or find) the question of a change answered again with fewer rows; returns its id."""
+                         language: str, lens: str = "product", kind: str = KIND_CHANGE_RULES) -> str:
+    """Open (or find) the question of a change answered again with fewer rows; returns its id.
+
+    IMP-450 (2c, H28-20): `kind` is `prior_decisions.KIND_PRIOR` when the rules in force are an earlier decision's
+    ("Already decided in ..."); the same row, id scheme and store, applied by `prior_decisions.apply_prior_answers`."""
     from .crosses.record import add_change_gaps
 
-    row = coverage_gap(KIND_CHANGE_RULES, key, old, new, language, lens)
+    row = coverage_gap(kind, key, old, new, language, lens)
     add_change_gaps(project_id, change_id, [row])
     found = change_questions(project_id, change_id)
     if row["id"] not in found:
-        found[row["id"]] = new_entry(KIND_CHANGE_RULES, key, old, new)
+        found[row["id"]] = new_entry(kind, key, old, new)
         _save_change(project_id, change_id, found)
     return row["id"]
 
