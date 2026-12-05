@@ -10,8 +10,9 @@ that reproduced one finding of the review (it failed before the fix):
 - C-2: a prose minute about a gap whose rules question is open turned the client's pending rule into a draft that A or B
   retired without the question naming it. The open question now keeps asking about what it named.
 - I-1: a prose re-answer and `/sources --superseded-by` opened two questions about the same rule. Both orders ask one.
-- I-2 (P4: "ya decidida por un cambio anterior o por el proyecto"): a change's question decided with EARS rules by the
-  project or by an earlier change shows "Already decided in ..." and an answer with fewer rules asks.
+- I-2 (P4: "ya decidida por un cambio anterior o por el proyecto"): a change's rule question that the project or an
+  earlier change decided with EARS rules, answered with fewer rules that revise them, asks (a rule about something else
+  does not).
 - M-1: `--replace` asks before the first backlog too (the safe direction); the guide and MCP text say so.
 - M-2: an omission question closes as no longer needed when the element comes back or the gap is answered again with
   rules that cover it.
@@ -301,7 +302,7 @@ class _EarlierScopes:
            "return it to the analyst with the reason.")
     one = ("When an analyst submits a supplier registration above the approval threshold, the system shall send it to the "
            "approvals queue of the Head of Purchasing and notify the analyst.")
-    where = {"project": "(project)", "change": "({cid})"}
+    other = "When a buyer saves an incomplete registration, the system shall keep the data entered."
 
     def open_change(self, name: str) -> str:
         cid = ok("ingest", P, "--source", name, "--change").json["change_id"]
@@ -317,14 +318,21 @@ class _EarlierScopes:
             "- Delta: ADDED", f"- {surface}: {self.surface}", f"- {t['status']}: {t['confirmed']}", ""]), encoding="utf-8")
         return ok("resolve-gaps", P, "--source", name, "--change", cid).json
 
-    def assert_asks(self, cid: str, label: str) -> None:
-        forget_read_snapshots()
-        note = next(r for r in gap_rows(P, cid) if r["id"] == "GAP-ACCEPTANCE")["resolution_note"]
-        self.assertIn(f"GAP-ACCEPTANCE {label}", note, "the change does not show the earlier decision")
+    def assert_asks(self, cid: str, scope: str) -> None:
         res = self.answer(cid, self.one, "input/one.md")
         self.assertEqual(res["prior_overridden"], [], "the earlier decision was overridden in silence")
         self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
         self.assertEqual(res.get("coverage_questions"), [coverage_gaps(P, cid)[0][0]])
+        forget_read_snapshots()
+        from sentinel.prior_decisions import load_priors
+
+        self.assertEqual(load_priors(workspace_path(P), cid)["GAP-ACCEPTANCE"]["scope"], scope, "the earlier decision is not recorded")
+
+    def assert_quiet(self, cid: str) -> None:
+        """Control: an answer about something else (no rule of it repeats or adjusts an earlier one) asks nothing."""
+        res = self.answer(cid, self.other, "input/other.md")
+        self.assertEqual(coverage_gaps(P, cid), [], "a rule about something else was taken for the earlier decision")
+        self.assertEqual(res["prior_overridden"], [])
 
     def stage(self) -> None:
         Path("input").mkdir()
@@ -340,7 +348,17 @@ class _EarlierScopes:
             ok("ingest", P, "--source", "input/request.md")
             ok("resolve-gaps", P, "--source", "input/answers.md")
             cid = self.open_change("pedido.md")
-            self.assert_asks(cid, self.where["project"])
+            self.assert_asks(cid, "project")
+
+    def test_a_project_rule_about_something_else_asks_nothing(self) -> None:
+        with workdir():
+            self.stage()
+            shutil.copy(self.request[1] / self.request[0], "input/request.md")
+            shutil.copy(self.project_answers, "input/answers.md")
+            ok("init", P)
+            ok("ingest", P, "--source", "input/request.md")
+            ok("resolve-gaps", P, "--source", "input/answers.md")
+            self.assert_quiet(self.open_change("pedido.md"))
 
     def test_an_earlier_change_then_a_later_change_with_fewer_rules_asks(self) -> None:
         with workdir():
@@ -350,7 +368,7 @@ class _EarlierScopes:
             self.answer(first, self.two, "input/two.md")
             Path("pedido2.md").write_text(Path("pedido.md").read_text(encoding="utf-8") + "\n<!-- second change -->\n", encoding="utf-8")
             later = self.open_change("pedido2.md")
-            self.assert_asks(later, self.where["change"].format(cid=first))
+            self.assert_asks(later, first)
 
     def test_answer_b_carries_the_earlier_rule_into_the_change(self) -> None:
         with workdir():
@@ -389,7 +407,7 @@ class TestEarlierScopesEs(_EarlierScopes, unittest.TestCase):
            "al analista con el motivo.")
     one = ("Cuando un analista envía un alta de proveedor por encima del umbral de aprobación, el sistema deberá enviarla a la "
            "bandeja de aprobaciones de la Jefa de Compras y avisar al analista.")
-    where = {"project": "(proyecto)", "change": "({cid})"}
+    other = "Cuando el comprador guarda el alta incompleta, el sistema deberá conservar los datos cargados."
 
 
 if __name__ == "__main__":

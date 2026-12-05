@@ -75,7 +75,9 @@ def earlier_rules(project_id: str, change_id: str, gap_id: str) -> tuple[str, li
 
     P4 (Jose, 2026-12-04) covers a question "ya decidida por un cambio anterior o por el proyecto": the earlier changes,
     newest first, then the project. Only the questions an EARS rule can answer (`is_ears_eligible_gap`) and only a decision
-    with rules in force: a prose answer elsewhere decides nothing here. `(scope, rules)` or None."""
+    with rules in force: a prose answer elsewhere decides nothing here. `(scope, rules)` or None. Used when the change's
+    answer arrives (`_earlier_scope_priors`), never to prefill a question at birth: the same question id in another scope
+    may be about something else."""
     from .changes import list_changes
     from .gap_resolution import is_ears_eligible_gap
 
@@ -129,6 +131,42 @@ def _prior_questions(project_id: str, change_id: str, key: str) -> list[tuple[st
     return [(i, e) for i, e in change_questions(project_id, change_id).items() if e.get("kind") == KIND_PRIOR and e.get("key") == key]
 
 
+def _earlier_scope_priors(project_id: str, change_id: str, closed: list[dict[str, str]]) -> dict[str, dict]:
+    """IMP-450 (final review I-2, P4): the earlier decisions of OTHER scopes the change's new answers revise, as prior entries.
+
+    P4 covers a question "ya decidida por un cambio anterior o por el proyecto". A rule question of the change
+    (`is_ears_eligible_gap`) with no prior entry, answered with EARS rows, is compared with the rules in force of the same
+    question in the earlier changes (newest first) and then in the project (`earlier_rules`). The link is made only on the
+    answer's own text: at least one of its rows repeats or adjusts an earlier rule (`match_by_text`, the one matcher), so a
+    project rule about something else is never taken for this one. Only the entries whose answer covers FEWER rules
+    (`needs_question`) are returned: the caller opens the change's question for them and records them (`scope`, so the
+    note reads "already decided in GAP-X (project)" / "(CHG-nnn)"); the same or more rules change nothing (as before)."""
+    from .change_requirements import load_change_ears
+    from .coverage_question import match_by_text, needs_question
+    from .workspace import workspace_path
+
+    priors = load_priors(workspace_path(project_id), change_id)
+    found: dict[str, dict] = {}
+    rows: list[dict] | None = None
+    for gap in closed:
+        key = str(gap.get("id", "")).strip("`")
+        if key in priors or key in found:
+            continue
+        earlier = earlier_rules(project_id, change_id, key)
+        if earlier is None:
+            continue
+        rows = load_change_ears(project_id, change_id) if rows is None else rows
+        new = [{"id": r["id"], "statement": r["statement"]} for r in _rows_of(rows, key)]
+        scope, old = earlier
+        old = [{"id": o["id"], "statement": o["statement"]} for o in old]
+        if new and match_by_text(old, new)[0] and needs_question([old], new):
+            found[key] = {"prior": key, "match": "linked", "basis": "rules", "scope": scope,
+                          "answer": " ".join(o["statement"] for o in old)}
+    if found:
+        save_priors(workspace_path(project_id), change_id, {**priors, **found})
+    return found
+
+
 def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]], language: str) -> dict[str, list]:
     """IMP-410: a question an earlier decision answered that the BA closed with a different answer; the side file says so.
 
@@ -143,7 +181,7 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
     from .workspace import workspace_path
 
     base = workspace_path(project_id)
-    priors = load_priors(base, change_id)
+    priors = {**load_priors(base, change_id), **_earlier_scope_priors(project_id, change_id, closed)}
     flat = lambda text: " ".join(str(text or "").split())  # noqa: E731
     differing = [gap for gap in closed
                  if gap["id"] in priors and not priors[gap["id"]].get("accepted_at") and not priors[gap["id"]].get("complemented")
@@ -379,7 +417,6 @@ class PriorDecision:
     option: str = ""
     score: float = 0.0
     option_unmapped: bool = False
-    scope: str = ""  # final review I-2: "" (this change), an earlier change id or PROJECT_SCOPE
 
 
 def candidate_from_claim(gap: dict, claim: dict) -> dict:
@@ -572,10 +609,6 @@ def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index
             if wanted <= {e for e in decision["elements"] if _linkable(e)}:
                 return PriorDecision(decision["id"], "linked", "element", decision["answer"], carried(decision),
                                      option_unmapped=unmapped(decision))
-    earlier = earlier_rules(project_id, change_id, gap_id)
-    if earlier is not None:  # (d) final review I-2: the same question, decided with rules by an earlier change or the project
-        scope, rules = earlier
-        return PriorDecision(gap_id, "linked", "rules", " ".join(r["statement"] for r in rules), scope=scope)
     sources = set(candidate.get("sources") or []) or {str(c["source_id"]) for c in candidate.get("citations", []) if c.get("source_id")}
     query = " ".join(_flat(c.get("quote")) for c in candidate.get("citations", []) if c.get("quote")) or _flat(candidate.get("text"))
     if change_id is None or not decisions or not sources or not query:
@@ -644,7 +677,7 @@ def apply_prior_decisions(project_id: str, change_id: str, gaps: list[dict], can
         if found is not None:
             entry = {"prior": found.gap_id, "match": found.match, "basis": found.basis, "answer": found.answer,
                      "option": found.option, **({"score": found.score} if found.match == "suggested" else {}),
-                     **({"option_unmapped": True} if found.option_unmapped else {}), **({"scope": found.scope} if found.scope else {})}
+                     **({"option_unmapped": True} if found.option_unmapped else {})}
         elif ref:
             quoted = f"{ref['ref']}: «{ref['text']}»" if es else f"{ref['ref']}: “{ref['text']}”"
             entry = {"prior": ref["ref"], "match": "design_request", "basis": "pd", "option": "B",
