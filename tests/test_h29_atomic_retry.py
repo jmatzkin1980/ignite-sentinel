@@ -14,7 +14,6 @@ from unittest import mock
 
 from sentinel.core import io as core_io
 from sentinel.errors import EXIT_BUSY, WorkspaceBusy, exit_code_for
-from tests.guide_paths import expected_defect
 from tests.inc9d_support import JsonBackend, P, cli, workdir
 
 _BACKEND = JsonBackend()
@@ -32,7 +31,6 @@ class TestAtomicWriteRetry(unittest.TestCase):
             item.unlink()
         self.dir.rmdir()
 
-    @expected_defect("H29-06")
     def test_two_denied_replaces_then_success_lands_the_write(self) -> None:
         calls = []
 
@@ -48,7 +46,6 @@ class TestAtomicWriteRetry(unittest.TestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(sleep.call_count, 2)
 
-    @expected_defect("H29-06")
     def test_always_denied_is_workspace_busy_and_leaves_no_temp_file(self) -> None:
         with mock.patch.object(os, "replace", side_effect=PermissionError(5, "Access is denied")), mock.patch.object(time, "sleep"):
             with self.assertRaises(WorkspaceBusy) as caught:
@@ -64,7 +61,6 @@ class TestAtomicWriteRetry(unittest.TestCase):
                 core_io.write_text(self.target, "hello\n", root=self.dir)
         self.assertEqual(replace.call_count, 1)
 
-    @expected_defect("H29-06")
     def test_the_cli_prints_no_traceback(self) -> None:
         with workdir():
             with mock.patch.object(os, "replace", side_effect=PermissionError(5, "Access is denied")), mock.patch.object(time, "sleep"):
