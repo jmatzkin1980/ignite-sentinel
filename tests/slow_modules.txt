@@ -11,15 +11,19 @@ test_guide_scenarios_inc9d_coverage  # 411 s
 test_change_next  # 371 s
 test_h27_consolidation_control  # 355 s
 test_inc9a_change_series  # 300 s
+test_guide_scenarios_h28_prose_reanswer  # 290 s
 test_consistency  # 284 s
 test_guide_scenarios_change  # 272 s
 test_h27_change_final_fixes  # 255 s
 test_h27_change_grouped_backlog  # 253 s
 test_h27_change_quality  # 250 s
 test_inc9c_walk  # 245 s
+test_guide_scenarios_h28_superseded  # 234 s
 test_inc9c_review_fixes  # 222 s
+test_h28_2b2c_walk  # 210 s
 test_inc9c_series_decisions  # 202 s
 test_inc9c_medium  # 195 s
+test_guide_scenarios_h28_replace  # 194 s
 test_inc9d_coverage_change  # 192 s
 test_inc9d_coverage_question  # 174 s
 test_change_backlog  # 151 s
@@ -57,6 +61,7 @@ test_inc9d_series_preview  # 73 s
 test_change_baseline_closure  # 73 s
 test_h27_consolidated_export  # 73 s
 test_h27_change_enablers_plan  # 70 s
+test_guide_scenarios_h28_prior  # 70 s
 test_change_brief  # 70 s
 test_h26_extract_next  # 67 s
 test_dirty_exits  # 67 s
@@ -92,6 +97,7 @@ test_h26_baseline_role  # 47 s
 test_source_routing  # 46 s
 test_change_validation  # 44 s
 test_h27_cross_delta  # 44 s
+test_h28_walk  # 44 s
 test_change_view_export  # 44 s
 test_h27_change_challenge  # 43 s
 test_h27_inc5a_final_wave  # 43 s
@@ -105,6 +111,7 @@ test_view_shell  # 40 s
 test_h27_inc8b_walk  # 40 s
 test_change_flow  # 40 s
 test_h26_honest_signals  # 40 s
+test_h28_fix_round  # 40 s
 test_h26_extract_walk  # 39 s
 test_evals_retrieval  # 39 s
 test_backlog_hooks  # 39 s

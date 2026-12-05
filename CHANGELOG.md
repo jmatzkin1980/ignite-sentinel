@@ -6,6 +6,46 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.49.0] — 2026-12-05
+
+### Breaking for JSON consumers / scripts
+
+- `/ingest --replace` keeps what was decided. `requirements.md` keeps the decided EARS rules (`REQ-EARS-*`, ids never reused) and `gaps.md` keeps the open `GAP-COV-*` / `GAP-SPLIT-*` questions with their status; answered gaps whose rules are kept stay `CLOSED` with their answer. `replaced` gains five keys: `rules_carried`, `rules_retired`, `questions_opened`, `questions_carried`, `questions_retired`. A script that expected every rule and question to be gone after a replace now finds them.
+- `/ingest --replace`, `/sources --superseded-by` and a prose re-answer (`/sync` minutes or `/resolve-gaps`) may now open a `GAP-COV-*` question where 0.48.0 opened none. `/sources` lists it under `coverage_questions` and explicit retirements under `rules_retired` (both only when non-empty).
+- `/resolve-gaps --change`: an answer to a question born `PRE_DECIDED` that carries fewer rules than the earlier decision no longer appears in `prior_overridden`: it opens the change's `GAP-COV-*` question first.
+- `/backlog` may list `retired_stories` (`{story: GAP-COV-...}`); a spec unit and a story file may carry `retired_by: GAP-COV-...`.
+
+### Changed
+
+- Replacing the primary requirement (`/ingest --replace`) no longer drops a decision in silence. When the new file no longer mentions an element whose rules are in force, Sentinel asks "does the new document replace or complement what was decided?" (`GAP-COV-*`, Option A retires those rules, B keeps them). Rules the client decided that rest on nothing the old document said stay in force and the result lists them; an element that was only reworded asks nothing.
+- A new version of a source (`/sources --superseded-by`) that no longer answers a gap whose rules the old version decided asks the same question. A gap the new version answers again was already compared by its own `/sync`, so it is never asked twice. A source loaded with `/sources --load` (no `/sync`) holds no rules: superseding it asks nothing.
+- A document retires a rule without asking only when it says so: a line with `Delta: REMOVED` next to the rule's id or a quote of its statement (20+ characters). Without the marker, Sentinel asks.
+- After the first backlog, an answer that closes a rule question again with no EARS rule at all (prose meeting minutes loaded with `/sync`, or a `/resolve-gaps` answer) asks "replace or complement?" instead of being stored in silence. Minutes that do not answer the question open nothing; an omission question already open for the same rules is not duplicated.
+- Change on change: when a question of a change is born `Already decided in GAP-...` and your answer has fewer rules than that earlier decision, the change asks "replace or complement?" instead of marking the earlier decision overridden. A overrides it as before; B keeps every earlier rule in force.
+- A rule an answer A retired with nothing in its place is marked downstream: `/specs` writes `retired_by: GAP-COV-...` on its unit and `/backlog` moves its story to `Stale` with the same `retired_by` (a story in progress is flagged for review instead), lists it under `retired_stories`, and `/health` stays `CLEAN`. Flipping the answer to B puts the story back.
+
+### Added
+
+- `tests/test_h28_2b2c_walk.py`: one project through a prose minute, `/ingest --replace` and `/sources --superseded-by`, where `/next`, `/status`, `/health` and the dashboard agree (`coverage_question`, `CLEAN`); a retired rule marked downstream; a confirmed release series is not asked anything. English and Spanish.
+
+### Fixed
+
+- `/ingest --replace` erased the open `GAP-COV-*` (and `GAP-SPLIT-CLIENT`) question from `gaps.md` while the state still held it open, so it could no longer be answered (I-3 of 0.44.0, H28-15).
+- `/ingest --replace` erased the decided EARS rules; the next answer reused `REQ-EARS-001` (H28-16).
+- A replacing document that no longer mentions an element with rules in force asked nothing (H28-17).
+- `/sources --superseded-by`: a new version that no longer answers a decided gap asked nothing (H28-18).
+- A re-answer with no rule (minutes or `/resolve-gaps`) of a question with rules in force asked nothing (H28-19).
+- A change answer that overrode an earlier decision with fewer rules was marked `overridden` in silence (H28-20).
+- A rule retired by answer A with nothing in its place (`replaces {rule: ""}`) left its unit and story active after `/specs` and `/backlog`.
+
+### Upgrading from 0.48.0
+
+- No migration and nothing retroactive: nothing reopens on its own. The new questions open only at the next `--replace`, `--superseded-by` or re-answer. A rule an earlier answer A already retired with nothing in its place is marked `retired_by` at the next `/specs` and `/backlog`.
+
+### Not changed (backlog)
+
+- Before the first backlog nothing is compared (answers accumulate, as since 0.43.0). `/sources --retire` stays explicit and applies without asking. Event identity (2d) and the retirement of injected-state tests (3c) stay in the backlog. "Already decided in" still looks only inside the same change.
+
 ## [0.48.0] — 2026-12-04
 
 ### Breaking for JSON consumers / scripts

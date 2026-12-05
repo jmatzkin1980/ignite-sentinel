@@ -1029,7 +1029,7 @@ Option: B   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "B", "replaced": {
             after /specs and /backlog: no replaced_stories; the new rule is added and nothing is replaced
 ```
 
-Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. The comparison is against every rule of the question still in force (the latest answer plus the rules a coverage answer kept), and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. A project answer to a question that was already answered opens this question, and so does a change answer given again (see [the change side](12-scenarios-change.md#variant-i-answer-the-change-again-with-fewer-rules)); `/ingest --replace` and `--retire` are explicit and apply without asking.
+Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. The comparison is against every rule of the question still in force (the latest answer plus the rules a coverage answer kept), and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. A project answer to a question that was already answered opens this question, and so does a change answer given again (see [the change side](12-scenarios-change.md#variant-i-answer-the-change-again-with-fewer-rules)). `/sources --retire` is explicit and applies without asking. `/ingest --replace`, a new version of a source (`/sources --superseded-by`) and an answer in prose ask the same question when they leave out rules in force (see below and [A wrong file was ingested](13-when-something-went-wrong.md#a-wrong-file-was-ingested)); a document retires a rule without asking only when it says so, with a line `Delta: REMOVED` next to the rule's id or a quote of it.
 
 **Rules kept in force are compared too.** After answer A above, `REQ-EARS-002` is still in force next to `REQ-EARS-003`. Say a later answer to `GAP-ACCEPTANCE` revises it ("When the Head of Purchasing rejects a registration, the system shall return it to the analyst with the reason and the date of the rejection."). Sentinel compares it with every rule in force of the question, not only with the last answer, and asks again. Real result of `/resolve-gaps ALTA_PROV --source input/third.md`:
 
@@ -1047,7 +1047,31 @@ The question opens whenever the rules in force come from more than one answer (s
 
 Answers given **before the first backlog** count too. They accumulate (each adds its rules), so after the first `/backlog` they are separate answers in force: the next re-answer of that question asks "replace or complement?", whatever its number of rules. Until 0.47.0 it was compared with the latest of those answers only.
 
-What does not change: `/ingest --replace` and `--retire` still apply without asking, and the open question never blocks: it is medium, and `/health` stays `CLEAN`.
+What does not change: `/sources --retire` still applies without asking, and the open question never blocks: it is medium, and `/health` stays `CLEAN`.
+
+**Minutes or an answer that re-answer in prose.** After the first backlog, an answer that closes `GAP-ACCEPTANCE`, `GAP-BUSINESS-RULES` or `GAP-PRD-FR-AC` again **with no EARS rule at all** covers none of the rules in force of that question. Sentinel does not read it as "the old rules are gone": it opens the same question. It makes no difference whether the prose comes in meeting minutes loaded with `/sync` (a `### GAP-ACCEPTANCE` block) or in a `/resolve-gaps` answer file. The real row after `/sync ALTA_PROV --source input/minutes.md` (committee minutes that say the registrations above the threshold are reviewed "as discussed in the workshop"):
+
+```text
+GAP-COV-6A18A3D3   OPEN   medium   origin: coverage
+GAP-ACCEPTANCE was answered again with no EARS rule at all and the rules in force are 2 (REQ-EARS-001, REQ-EARS-002).
+It does not cover: REQ-EARS-001 «When an analyst submits a supplier registration above the approval threshold, ...»;
+REQ-EARS-002 «When the Head of Purchasing rejects a registration, ...». Until you answer, nothing earlier is marked replaced.
+question: Does the new answer replace or complement the earlier one? Options: (A) it replaces: every earlier rule
+(REQ-EARS-001, REQ-EARS-002) is marked replaced; (B) it complements: the earlier rules stay in force.
+```
+
+The `/sync` result lists only `"sync_closed_gaps": ["GAP-ACCEPTANCE"]`; `/next` names the question once `/specs` and `/backlog` ran again (right after the minutes it asks for them, because the minutes made the brief stale). Minutes that do not answer the question open nothing, and neither does any answer before the first backlog. If an omission question about the same rules is already open (a replacing document left them out), the prose does not open a second one: answer that one.
+
+**A rule retired with nothing in its place.** Option A of that question retires both rules, and nothing replaces them. Real results:
+
+```text
+/resolve-gaps  "coverage": [{"id": "GAP-COV-6A18A3D3", "option": "A", "replaced": {"REQ-EARS-001": "", "REQ-EARS-002": ""}, "kept": []}]
+/backlog       "retired_stories": {"US-001": "GAP-COV-6A18A3D3", "US-002": "GAP-COV-6A18A3D3"}
+```
+
+`SPEC-U-001` and `SPEC-U-002` say `retired_by: GAP-COV-6A18A3D3` ("do not build from this unit"), `US-001` and `US-002` are `Stale` with the same `retired_by`, and `/health` stays `CLEAN`: a retired story names what retired it, so there is nothing to review. A story already in progress is not touched; it is flagged for review as a replaced one is. The same happens when you answer A to a question opened by `/ingest --replace` or `/sources --superseded-by`, and when a document retires a rule with `Delta: REMOVED`. Flipping the answer to B puts the stories back to the status they had (`Draft` here) at the next `/backlog`.
+
+**Upgrading to 0.49.0.** Nothing reopens on its own. The new questions open only at the next `--replace`, `--superseded-by` or re-answer; a rule an answer A already retired with nothing in its place is marked `retired_by` at the next `/specs` and `/backlog`.
 
 **Upgrading to 0.48.0.** Nothing is reopened on its own: rules that already live side by side from 0.44.0 to 0.47.0 stay as they are, and are compared from the next time you answer that question again.
 

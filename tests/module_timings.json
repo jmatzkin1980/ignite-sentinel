@@ -35,6 +35,10 @@
   "seconds": 300.4,
   "tests": 6
  },
+ "test_guide_scenarios_h28_prose_reanswer": {
+  "seconds": 290.1,
+  "tests": 14
+ },
  "test_consistency": {
   "seconds": 284.2,
   "tests": 19
@@ -59,9 +63,17 @@
   "seconds": 244.9,
   "tests": 5
  },
+ "test_guide_scenarios_h28_superseded": {
+  "seconds": 233.9,
+  "tests": 13
+ },
  "test_inc9c_review_fixes": {
   "seconds": 221.5,
   "tests": 7
+ },
+ "test_h28_2b2c_walk": {
+  "seconds": 209.6,
+  "tests": 9
  },
  "test_inc9c_series_decisions": {
   "seconds": 202.5,
@@ -70,6 +82,10 @@
  "test_inc9c_medium": {
   "seconds": 195.0,
   "tests": 10
+ },
+ "test_guide_scenarios_h28_replace": {
+  "seconds": 194.2,
+  "tests": 21
  },
  "test_inc9d_coverage_change": {
   "seconds": 192.2,
@@ -219,6 +235,10 @@
   "seconds": 70.4,
   "tests": 5
  },
+ "test_guide_scenarios_h28_prior": {
+  "seconds": 70.2,
+  "tests": 15
+ },
  "test_change_brief": {
   "seconds": 69.5,
   "tests": 20
@@ -359,6 +379,10 @@
   "seconds": 43.8,
   "tests": 6
  },
+ "test_h28_walk": {
+  "seconds": 43.7,
+  "tests": 8
+ },
  "test_change_view_export": {
   "seconds": 43.6,
   "tests": 14
@@ -410,6 +434,10 @@
  "test_h26_honest_signals": {
   "seconds": 40.2,
   "tests": 15
+ },
+ "test_h28_fix_round": {
+  "seconds": 39.6,
+  "tests": 6
  },
  "test_h26_extract_walk": {
   "seconds": 39.4,
@@ -1035,6 +1063,10 @@
   "seconds": 9.6,
   "tests": 10
  },
+ "test_health_catalog": {
+  "seconds": 9.5,
+  "tests": 11
+ },
  "test_challenge": {
   "seconds": 9.4,
   "tests": 5
@@ -1259,6 +1291,10 @@
   "seconds": 3.8,
   "tests": 3
  },
+ "test_walk_first_rule": {
+  "seconds": 3.8,
+  "tests": 11
+ },
  "test_change_gaps": {
   "seconds": 3.7,
   "tests": 6
@@ -1387,6 +1423,14 @@
   "seconds": 1.0,
   "tests": 6
  },
+ "test_h28_covigent": {
+  "seconds": 1.0,
+  "tests": 9
+ },
+ "test_h28_replace_reconcile": {
+  "seconds": 1.0,
+  "tests": 3
+ },
  "test_clone_hook_launcher": {
   "seconds": 0.9,
   "tests": 3
@@ -1398,6 +1442,10 @@
  "test_launchers": {
   "seconds": 0.9,
   "tests": 4
+ },
+ "test_h28_omission_core": {
+  "seconds": 0.9,
+  "tests": 8
  },
  "test_backlog_rollup": {
   "seconds": 0.8,

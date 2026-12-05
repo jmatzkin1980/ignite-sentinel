@@ -721,6 +721,22 @@ $ /export ALTA_PROV --artifact brief --change CHG-001 --final
 
 If the question must stop the build, class it `construccion` with `/gaps ... --id GAP-COV-nnn --impact construccion --reason TEXT`.
 
+### Variant: an earlier decision had more rules
+
+**What it means:** A question of the change can be born `Already decided in GAP-...` ([page 07](07-open-a-change.md)): for example, a contradiction read again with its quotes in the other order. If you answer it with a different answer that carries **fewer EARS rules** than that earlier decision, Sentinel does not mark the earlier decision overridden in silence: it opens the change's `GAP-COV-...` question. Real result, after the first contradiction was answered with two rules (`REQ-EARS-001`, `REQ-EARS-002`) and the second one, `GAP-CON-474BBC31`, is answered with one:
+
+```text
+/resolve-gaps ALTA_PROV --source input/answer.md --change CHG-001
+  "ears_rows": ["REQ-EARS-003"], "prior_overridden": [], "coverage_questions": ["GAP-COV-F29D6D36"]
+
+GAP-COV-F29D6D36   OPEN   medium
+GAP-CON-474BBC31 was answered again with 1 rule(s) (REQ-EARS-003) and the rules in force are 2 (REQ-EARS-001,
+REQ-EARS-002). The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-003. It does not cover: REQ-EARS-002 «When no
+other head is available, the system shall send the registration to the Purchasing management.». ...
+```
+
+`Option: A` overrides the earlier decision: the earlier rules your answer repeats or adjusts move to the superseded table and the others stay in force (`"replaced": ["REQ-EARS-001"], "kept": ["REQ-EARS-002"]`). `Option: B` complements it: every earlier rule stays in force (`"replaced": [], "kept": ["REQ-EARS-001", "REQ-EARS-002"]`). Flipping the answer undoes the other. An answer with the same number of rules or more overrides the earlier decision as before, without asking. The question never blocks and `/export --final` goes through with it open. "Already decided" looks inside the same change only.
+
 ### What you have now
 
 A change, `CHG-001`, with a confirmed border of seven surfaces, the questions the existing documents answered closed with their quotes, a request extracted element by element (23 of 23), a final brief, 7 units grouped by what they touch, five stories (one an enabler), five test cases, and the verdict `VALID` with `done` as the next step. The project itself is untouched. The stories of a change are derived and traced, but nothing marks them as built: their status moves with `/story-status`.

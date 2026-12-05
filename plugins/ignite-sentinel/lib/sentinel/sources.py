@@ -604,6 +604,15 @@ def update_source(
     synced = _touched_set_after_confirm(project_id, source_id, changes, was_candidate)
     if synced:
         extra["sync"] = synced
+    if changes.get("superseded_by"):
+        from .superseded_rules import settle_superseded
+
+        # IMP-450 (H28-18): the gaps the new version no longer answers ask "replace or complement?" (or retire, when explicit)
+        settled = settle_superseded(project_id, source_id, str(changes["superseded_by"]), _language(project_id))
+        if settled["questions_opened"]:
+            extra["coverage_questions"] = settled["questions_opened"]
+        if settled["rules_retired"]:
+            extra["rules_retired"] = settled["rules_retired"]
     if role:
         from .source_versions import check_versions_for
 
