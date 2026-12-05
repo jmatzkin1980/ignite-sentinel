@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Supplier onboarding prototype v1</title></head>
+<body>
+<section id="s1">
+  <h1>Supplier registration</h1>
+  <label>Tax id (CUIT) <input name="taxId"></label>
+  <button>Validate tax id</button>
+  <label>Legal name <input name="legalName"></label>
+  <label>Bank account (CBU) <input name="cbu"></label>
+  <label>Estimated annual amount (USD) <input name="amount"></label>
+  <button>Submit registration</button>
+  <p class="error">The tax id is already registered: see the existing supplier.</p>
+  <p class="error">The tax id check digit is not valid.</p>
+  <p class="error">The bank account does not belong to the supplier tax id.</p>
+  <p class="info">Registration sent for approval to the Head of Purchasing.</p>
+</section>
+<section id="s2">
+  <h1>Approvals queue</h1>
+  <table><tr><th>Supplier</th><th>Amount</th><th>Waiting days</th><th>Action</th></tr></table>
+  <button>Approve</button>
+  <button>Reject</button>
+  <label>Rejection reason <textarea name="reason"></textarea></label>
+  <p class="error">A rejection reason is required.</p>
+</section>
+<section id="s3">
+  <h1>Supplier status</h1>
+  <p>Status: Pending approval / Pending bank validation / Active / Rejected</p>
+  <p>Rejection reason is shown here when the registration was rejected.</p>
+  <button>Resubmit registration</button>
+  <p class="error">This registration was already resubmitted once and cannot be resubmitted again.</p>
+</section>
+</body>
+</html>
