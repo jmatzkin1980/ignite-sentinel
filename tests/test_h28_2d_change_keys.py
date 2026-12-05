@@ -45,7 +45,7 @@ class TestChangeOnlyWorkspace(unittest.TestCase):
         self.assertEqual(second, "CHG-002", "the answer record of CHG-001 spent a change number")
         self.assertEqual(sorted(k for k in nodes if k.startswith("CHG-")), ["CHG-001", "CHG-002"])
         self.assertEqual(nodes[answer["event_id"]], "change", "the record keeps its node type; only its prefix changes")
-        # an answer of a change does not move the project's last event: both keys stay null, side by side
+        # an answer of a change is not a project /resolve-gaps or /sync event: both keys stay null, side by side
         self.assertIn("last_event_id", status)
         self.assertIsNone(status["last_event_id"])
         self.assertEqual(status["last_event_id"], status["last_change_id"])

@@ -12,7 +12,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 - `/resolve-gaps --change` and `sentinel_resolve_gaps` with a change: `resolution_id`. Read `event_id`, same value (`EVT-nnn`); `change_id` is still the change.
 - `/refine-backlog` (project and `--change`) and `sentinel_refine_backlog`: `refinement_id`. Read `event_id`, same value.
-- `/status --full` and `sentinel_status` with `full=true`: `last_change_id`. Read `last_event_id`, same value (`null` in a workspace that only holds changes).
+- `/status --full` and `sentinel_status` with `full=true`: `last_change_id`. Read `last_event_id`, same value: the last project `/resolve-gaps` or `/sync` event (`null` until the first one; changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it).
 
 In 0.50.0 each deprecated key comes out next to the new one with the same value; 0.51.0 drops it. The keys renamed in 0.43.0 and 0.44.0 do not get their old names back.
 
@@ -30,6 +30,11 @@ In 0.50.0 each deprecated key comes out next to the new one with the same value;
 - The number of the next change no longer skips: events of the project or of a change spent change numbers, so the first change of a project with stories could be `CHG-003` and a change after a refined change `CHG-007`. Now the first change is `CHG-001` and the next one `CHG-002`.
 - Workspaces written before 0.50.0 keep their old `CHG-nnn` event ids, stay `VALID` and never reuse a number: the next change is the highest `CHG-nnn` plus one. `/trace --reviewed CHG-nnn` still reviews a link marked with an old id.
 - Correction of the 0.44.0 entry: `/resolve-gaps --change` returned `change_id` (the change) and `resolution_id` (`CHG-nnn`), not `event_id`. From 0.50.0 it returns `event_id` (`EVT-nnn`) as that entry said, with `resolution_id` for one version.
+
+### Known limits
+
+- Events written to a shared log share one graph node: every `/story-status` returns the same `event_id` (the node of `04_backlog/status_log.md`), and Stale marks and acceptance-criteria deltas share theirs; in a workspace from before 0.50.0 the next one adds an `EVT-nnn` node beside the old `CHG-nnn` one at the same path.
+- Some guide examples outside the migration note (pages 04, 10, 11 and 16) still show events numbered `CHG-nnn`, as earlier versions printed them; a run of 0.50.0 prints `EVT-nnn` there.
 
 ## [0.49.0] — 2026-12-05
 

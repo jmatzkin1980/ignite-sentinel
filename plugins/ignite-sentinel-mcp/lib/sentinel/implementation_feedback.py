@@ -14,6 +14,7 @@ from .payload_hygiene import archive_payload, sanitize_payload
 from .workspace import read_json, state_path, update_state, utc_now, workspace_path
 from .core.io import write_text
 from .core.text import unique_path
+from .ids import EVENT_PREFIX
 
 
 class ImplementationFeedbackError(InputError):
@@ -66,7 +67,7 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
 
     run_id = add_node(
         project_id,
-        "EVT",
+        EVENT_PREFIX,
         "implementation_feedback",
         report_path,
         f"Implementation feedback from {source.name}",

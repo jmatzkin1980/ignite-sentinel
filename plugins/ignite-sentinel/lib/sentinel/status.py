@@ -75,7 +75,7 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         "maturity_metrics": metrics,
         "development_readiness": development,
         "assumptions_projection": assumptions_projection(project_id)["summary"],
-        "last_event_id": state.get("last_change_id"),  # IMP-451: the last project event (EVT-nnn); the state key keeps its name
+        "last_event_id": state.get("last_change_id"),  # IMP-451: the last project /resolve-gaps or /sync event (EVT-nnn); the state key keeps its name
         "last_change_id": state.get("last_change_id"),  # deprecated in 0.50.0, same value as last_event_id; removed in 0.51.0
         "last_gap_resolution_id": state.get("last_gap_resolution_id"),
         "prd_composition_count": state.get("prd_composition_count", 0),

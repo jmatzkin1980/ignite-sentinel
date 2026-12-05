@@ -200,7 +200,7 @@ def update_story_status(
     append_status_log(project_id, story_id, current_status, next_status, next_owner)
     change_id = add_node(
         project_id,
-        "EVT",
+        EVENT_PREFIX,
         "story_status_change",
         base / "04_backlog" / "status_log.md",
         f"{story_id} {current_status} -> {next_status}",

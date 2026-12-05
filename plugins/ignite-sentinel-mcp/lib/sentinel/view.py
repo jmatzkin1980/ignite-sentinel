@@ -83,7 +83,7 @@ ARTIFACTS = {
 }
 
 MARKER_RE = re.compile(r"\[(?:PENDING INPUT|PENDING DOMAIN CONTEXT|PENDING [^\]]+)\]|GAP-[A-Z0-9-]+|ASM-[A-Z0-9-]+|\bASSUMED\b")
-CITATION_RE = re.compile(r"\[(?:Fuente|Source):[^\]]+\]|`(?:REQ|FR|JTBD|SPEC-U|US|AC|TC|KLU|DEC|CHG|RAW|GAP|ASM)-[^`]+`")
+CITATION_RE = re.compile(r"\[(?:Fuente|Source):[^\]]+\]|`(?:REQ|FR|JTBD|SPEC-U|US|AC|TC|KLU|DEC|CHG|EVT|RAW|GAP|ASM)-[^`]+`")
 # IMP-254: a v2 artifact also cites with structured `[[doc § section # ID]]`.
 V2_CITATION_RE = re.compile(r"\[\[[^\]\n]+\]\]|" + CITATION_RE.pattern)
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -557,7 +557,7 @@ def citation_trace_id(citation: str) -> str:
     backtick = re.search(r"`([A-Z]+(?:-[A-Z]+)*-\d+)`", citation)
     if backtick:
         return backtick.group(1)
-    source = re.search(r"\b((?:REQ|FR|JTBD|SPEC-U|US|AC|TC|KLU|DEC|CHG|RAW|GAP|ASM)-[A-Z0-9-]+)\b", citation)
+    source = re.search(r"\b((?:REQ|FR|JTBD|SPEC-U|US|AC|TC|KLU|DEC|CHG|EVT|RAW|GAP|ASM)-[A-Z0-9-]+)\b", citation)
     return source.group(1) if source else ""
 
 

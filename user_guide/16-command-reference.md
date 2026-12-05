@@ -2341,7 +2341,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--full` | flag | off | Add the detailed dump: maturity metrics, development readiness, assumptions, knowledge ledger, story gates, backlog rollup, and `last_event_id`, the id of the project's last event (`last_change_id` carries the same value in 0.50.0 only and is removed in 0.51.0; both are `null` in a workspace that only holds changes, because an answer of a change does not move the project's last event). |
+| `--full` | flag | off | Add the detailed dump: maturity metrics, development readiness, assumptions, knowledge ledger, story gates, backlog rollup, and `last_event_id`, the id of the last project `/resolve-gaps` or `/sync` event (`last_change_id` carries the same value in 0.50.0 only and is removed in 0.51.0; both are `null` until the first project `/resolve-gaps` or `/sync` event). Changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | The verdict for one release. A release that depends on an unclosed release is `NOT_READY`, with the dependency named. |
 | `--change` | `CHG-NNN` | none | Show only that change: its round, whether the border is confirmed (`border_confirmed`), gap counts, `next_action`, the sources by role, the `crosses` block (for each of the three cross-reads. Details below. |
 
@@ -2501,7 +2501,7 @@ From 0.50.0 only `/ingest --change` numbers `CHG-nnn`. Everything else Sentinel 
 
 - Read the new keys now. A script that reads only the old one keeps working in 0.50.0 and breaks in 0.51.0.
 - Do not tell a change from an event by the prefix of `resolution_id` or `refinement_id`: before 0.50.0 they held `CHG-nnn` ids that were events. The change is `change_id`, or the list of `/status`.
-- `last_event_id` is `null` in a workspace that only holds changes.
+- `last_event_id` is the last project `/resolve-gaps` or `/sync` event, not every event: changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it. It is `null` until the first project `/resolve-gaps` or `/sync` event.
 - The keys renamed in 0.43.0 and 0.44.0 (`event_id` of `/sync`, the project `/resolve-gaps`, `/story-status`, `/implementation-feedback` and `/trace --reviewed`) stay as they are: no old name comes back for them.
 - A workspace written before 0.50.0 keeps the `CHG-nnn` ids its events took then. It stays `VALID`, nothing is renumbered, a pending link marked with an old id is still reviewed with `/trace --reviewed CHG-nnn`, and the next change takes the number after the highest `CHG-nnn` already used: no number is reused.
 
