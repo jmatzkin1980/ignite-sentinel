@@ -17,6 +17,8 @@ _FUZZY_SHINGLE = 8
 _FUZZY_MAX_SHINGLES = 24
 _FUZZY_MAX_CANDIDATES = 200
 _FUZZY_SCAN_LIMIT = 20000
+_FUZZY_MAX_QUOTE = 400  # a longer normalized quote never reaches the fuzzy hint
+_FUZZY_WORK_BUDGET = 60000  # total characters of windows compared per call
 
 _PUNCTUATION = {
     **{ord(c): "'" for c in "‘’‚‛"},
@@ -41,6 +43,8 @@ class Grounding:
 
 
 def _fold_char(char: str) -> str:
+    if char.isascii():  # fast path: only case and whitespace change
+        return " " if char.isspace() else char.lower()
     out: list[str] = []
     for piece in unicodedata.normalize("NFKC", char):
         piece = piece.translate(_PUNCTUATION)
@@ -84,7 +88,7 @@ def _line_of(text: str, offset: int) -> int:
 def _closest(norm: str, nq: str, threshold: float) -> tuple[int, int, float] | None:
     """The best (start, end, ratio) window of `norm` against `nq`, bounded in cost; None below threshold."""
     size = len(nq)
-    if size == 0 or not norm:
+    if size == 0 or not norm or size > _FUZZY_MAX_QUOTE:
         return None
     starts: set[int] = set()
     step = max(_FUZZY_SHINGLE, size // _FUZZY_MAX_SHINGLES)
@@ -101,7 +105,11 @@ def _closest(norm: str, nq: str, threshold: float) -> tuple[int, int, float] | N
     if not starts and len(norm) <= _FUZZY_SCAN_LIMIT:
         starts = set(range(0, max(1, len(norm) - size + 1), max(1, size // 4)))
     best: tuple[int, int, float] | None = None
+    spent = 0
     for start in sorted(starts)[:_FUZZY_MAX_CANDIDATES]:
+        if spent >= _FUZZY_WORK_BUDGET:
+            break
+        spent += size
         window = norm[start : start + size + max(2, size // 10)]
         matcher = SequenceMatcher(None, nq, window, autojunk=False)
         if matcher.real_quick_ratio() < threshold or matcher.quick_ratio() < threshold:
@@ -115,7 +123,7 @@ def _closest(norm: str, nq: str, threshold: float) -> tuple[int, int, float] | N
 
 
 def resolve_quote(
-    haystack: str, quote: str, *, min_chars: int = 0, fuzzy_hint_threshold: float = 0.85
+    haystack: str, quote: str, *, min_chars: int = 0, fuzzy_hint_threshold: float = 0.85, fuzzy: bool = True
 ) -> Grounding:
     """Where `quote` sits in `haystack`: exact, normalized, fuzzy (rejected, with a hint) or none."""
     wanted = quote.strip() if isinstance(quote, str) else ""
@@ -135,7 +143,7 @@ def resolve_quote(
             at = norm.find(nq)
             start, end = index[at], index[at + len(nq) - 1] + 1
             return Grounding("normalized", True, start, end, _line_of(haystack, start), count)
-    found = _closest(norm, nq, fuzzy_hint_threshold) if nq else None
+    found = _closest(norm, nq, fuzzy_hint_threshold) if nq and fuzzy else None
     if found is None:
         return Grounding("none", False)
     a, b, ratio = found

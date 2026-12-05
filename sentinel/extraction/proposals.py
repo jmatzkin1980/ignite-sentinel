@@ -187,8 +187,8 @@ _MESSAGES = {
         "{id}: the quote is shorter than 20 characters",
     ),
     "quote_not_found": (
-        "{id}: la cita no aparece literal en el elemento (`{path}`:{line}); se compara sin diferencias de espacios, respetando mayúsculas",
-        "{id}: the quote does not appear verbatim in the element (`{path}`:{line}); it is compared ignoring whitespace differences, case-sensitive",
+        "{id}: la cita no aparece literal en el elemento (`{path}`:{line}); se acepta literal o normalizada (mayúsculas, tildes, comillas y espacios); una cita parecida se rechaza",
+        "{id}: the quote does not appear verbatim in the element (`{path}`:{line}); it is accepted verbatim or normalized (case, accents, quotes, whitespace); a near match is rejected",
     ),
     "no_statement": (
         "{id}: un requisito necesita al menos un Enunciado",
@@ -315,7 +315,9 @@ def validate_proposal(
         fail("short_quote")
     else:
         grounding = resolve_quote(flat, quote)
-        if not grounding.ok:
+        if grounding.ok:
+            quote = flat[grounding.start : grounding.end]  # the verbatim slice, never the agent's variant
+        else:
             fail("quote_not_found", path=element.get("path", ""), line=element.get("line", ""))
             if grounding.hint:
                 errors[-1] += f" {grounding.hint}"

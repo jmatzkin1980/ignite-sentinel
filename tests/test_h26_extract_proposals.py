@@ -203,6 +203,19 @@ class Recording(ProposalsCase):
         near = errors_for("realizar la inscripcion a cursos antes del cierre")
         self.assertTrue(any("verbatim" in e and "closest passage" in e for e in near), near)
 
+    def test_normalized_quote_with_source_lines_is_stored_verbatim(self):
+        from hashlib import sha256
+
+        text = "El alumno debe realizar la inscripción al curso “Álgebra” antes del cierre."
+        element = {"id": "RN-06", "path": "p.md", "line": 1, "end_line": 1,
+                   "sha": sha256(text.encode("utf-8")).hexdigest()[:16]}
+        raw = parse_proposals(block(
+            "RN-06", "- Tratamiento: descarte", "- Motivo: x", "- Líneas: 1-1",
+            '- Cita: "REALIZAR la inscripcion al curso \"algebra\" antes del cierre"'))[0]["RN-06"]
+        item, errors = validate_proposal(element, text, raw, [], "en", {"pid": PID, "cid": CID}, source_lines=[text])
+        self.assertEqual(errors, [])
+        self.assertEqual(item["quote"], "realizar la inscripción al curso “Álgebra” antes del cierre")
+
     def test_correction_replaces(self):
         record_proposals(PID, CID, EXAMPLE)
         self.submit(block("RN-02", "- Tratamiento: descarte", "- Motivo: se decide aparte", RN02_QUOTE))
