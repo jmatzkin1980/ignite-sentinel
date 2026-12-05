@@ -37,6 +37,37 @@ def _answered_gap_count(base: Path) -> int:
     return sum(1 for status in statuses if status != "OPEN")
 
 
+def _point_at_reopened(project_id: str, replaced: dict, before_rows: list[dict[str, str]], gap_path: Path) -> None:
+    """IMP-450 (final review C-1, M-3): after the reconcile, the gaps the replace really opened again, and only their answers.
+
+    P3 keeps an answered gap whose rules are kept CLOSED, so `answered_gaps_reopened` counts the gaps answered before the
+    replace that are OPEN now (listed in `gaps_reopened`), and `next_step` names only the saved answer files that answer one
+    of them (all of them when none names a gap). Nothing reopened: nothing has to be re-applied."""
+    from ..coverage_question import SURVIVING_PREFIXES
+    from ..gaps import parse_gap_rows
+
+    def key(row: dict[str, str]) -> str:
+        return str(row.get("id", "")).strip("`")
+
+    def status(row: dict[str, str]) -> str:
+        return str(row.get("status", "")).strip("`").upper()
+
+    answered = {key(r) for r in before_rows if status(r) != "OPEN" and not key(r).startswith(SURVIVING_PREFIXES)}
+    now = parse_gap_rows(gap_path.read_text(encoding="utf-8")) if gap_path.is_file() else []
+    reopened = sorted(key(r) for r in now if key(r) in answered and status(r) == "OPEN")
+    saved = [str(item) for item in replaced.get("saved_answers", [])]
+    naming = [f for f in saved if Path(f).is_file() and any(g in Path(f).read_text(encoding="utf-8", errors="replace") for g in reopened)]
+    replaced["answered_gaps_reopened"] = len(reopened)
+    replaced["gaps_reopened"] = reopened
+    if not reopened:
+        replaced["next_step"] = ("Nothing to re-apply: every answered gap kept its answer. Answer the questions the replace opened, "
+                                 f"if any (/next {project_id}).")
+    elif saved:
+        replaced["next_step"] = (f"Re-apply the answers of the reopened gaps ({', '.join(reopened)}) with /resolve-gaps {project_id} "
+                                 "--source FILE, one file at a time (an answer identical to the rules in force changes nothing): "
+                                 + ", ".join(naming or saved))
+
+
 def ingest(project_id: str, source: Path, replace: bool = False, change: bool = False) -> dict[str, str]:
     if change:
         # IMP-382: a change opens beside the project; replacing the primary requirement is another act.
@@ -56,6 +87,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     # file is /sync's job; replacing the primary requirement must be asked for.
     existing_raw = read_state(project_id).get("artifacts", {}).get("raw_input")
     replaced: dict | None = None
+    before_replace = None
     if existing_raw:
         if not replace:
             raise GateRefusal(
@@ -68,7 +100,10 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
                 ),
             )
         from ..gap_resolution import saved_response_files
+        from ..replace_reconcile import snapshot_before_replace
 
+        # IMP-450 (H28 2b): what was decided, taken before anything is overwritten (reconciled at the end)
+        before_replace = snapshot_before_replace(base)
         saved = saved_response_files(base)
         replaced = {
             "previous_raw_input": existing_raw,
@@ -289,6 +324,14 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
             "requirement_units": len(requirement_units),
         },
     )
+    if before_replace is not None and replaced is not None:
+        # IMP-450 (H28-15, 16, 17): keep the decided rules and the open questions; ask about what the new file leaves out
+        from ..replace_reconcile import reconcile_replace
+
+        replaced.update(reconcile_replace(project_id, before_replace, text, requirement_units, language, cause_ref=source.name))
+        _point_at_reopened(project_id, replaced, before_replace.gap_rows, gap_path)
+        broker.index_artifact(req_id, "requirement", req_path, req_path.read_text(encoding="utf-8"), trace_ids=[raw_id, req_id])
+        broker.index_artifact(gap_id, "gap_report", gap_path, gap_path.read_text(encoding="utf-8"), trace_ids=[req_id, gap_id])
     # The row opened above rendered the source log before the language was known (English); render it again in the
     # project's language so the brief cites the log under the heading the reader sees (IMP-439, D-07).
     manifest = load_source_manifest(project_id)

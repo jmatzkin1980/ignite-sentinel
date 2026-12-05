@@ -777,6 +777,8 @@ def render_story(project_id: str, epic_id: str, story: dict[str, Any], story_for
     else:
         product_requirement = f"`REQ-001`, `PRD-001`, `SPEC-001`, `{story['fr']}`, `{story['jtbd']}`"
     replaced_front = f"replaced_by: {story['replaced_by']}\n" if story.get("replaced_by") else ""
+    if story.get("retired_by"):  # IMP-450: retired by an answer, with nothing in its place
+        replaced_front += f"retired_by: {story['retired_by']}\n"
     return f"""---
 id: {story['id']}
 project: {project_id}

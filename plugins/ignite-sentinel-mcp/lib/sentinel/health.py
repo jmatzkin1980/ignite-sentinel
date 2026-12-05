@@ -294,7 +294,8 @@ def _stale_stories(project_id: str) -> dict[str, str]:
         return {}
     # IMP-439 (D-15): a story a later answer replaced is Stale for good and says what replaced it: nothing to review
     return {story_id: _story_change(project_id, story_id) for story_id, item in sorted(lifecycle.items())
-            if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by")}
+            if isinstance(item, dict) and item.get("status") == "Stale" and not item.get("replaced_by")
+            and not item.get("retired_by")}  # IMP-450: retired by an answer, nothing to review either
 
 
 def backlog_lifecycle_findings(project_id: str) -> list[str]:

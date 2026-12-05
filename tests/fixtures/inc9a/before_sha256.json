@@ -5,7 +5,7 @@
     "02_requirements/requirements.md": "a776752cbcef753d39f4cb7bb05dfcff4fd37f5514ebf0d91cce313d6a8a03b1",
     "03_specs/prd.md": "d1609338eeefcadcc0aea6968353076e4cdbad7b6fcb88b862f5ae405553bcf2",
     "03_specs/specs.md": "36f877ea49434b6f0519574ae89c47a5f0a7a0fef41fcff723308a3c731020d9",
-    "03_specs/units/SPEC-U-001.md": "12f62cfad3b3ab42405cb3cc4b93d1be898eaa0f3aae06227c23144152f6e143",
+    "03_specs/units/SPEC-U-001.md": "f7ca0010821299bc1dd39b41fca82c289b534818644451ddeb69c1678e328236",
     "04_backlog/BACKLOG.md": "5db592aa435cab590b5d7e97a9737682dadd67a292ce090acd21eb5924d6e888",
     "04_backlog/EPIC-001.md": "f87110b09fffe4b69a240788128496ae209d82205205b67d8b03f15539d485bf",
     "04_backlog/SLICE-PLAN.md": "79f953dd5fd0af1b65dab8ee7d83bbcd508d33f6bc2b08d5660f1c96880a8842",
@@ -15,8 +15,8 @@
     "08_context_packs/assumptions_projection.json": "67aca859e3f2cba3193919ce1bb50c3dd93424f771b58485da286578be624316",
     "08_context_packs/backlog_generation.json": "103670ed18a3c3cd5b485da7d4c0ce4978eae2bff3b36aae0318f37ea6b880a4",
     "08_context_packs/discovery_focus.json": "4644a3c06473c3a84051b7947667681b97002175712f7543f0adb0862ae0bac5",
-    "08_context_packs/implementation_readiness.json": "fadfa7cb39d5e1091dcc6a86710efc02998b24447952bdde1fc92e7d21ab9b42",
-    "08_context_packs/slice_plan.json": "10969cd8cdf16fcffd4e23eb4f7e317749e08e2e8009c97981c783962bec2311",
+    "08_context_packs/implementation_readiness.json": "2e28988425e41ddd9a5b4121bfae6b94afae0393682f1b41a06bc6de62887a44",
+    "08_context_packs/slice_plan.json": "2536b73c5f913dcfa8dc684b7ef2be3331b54a0b543cddd478cb0e932e081b83",
     "08_context_packs/specs_generation.json": "8aededb4d3ce9f34238278bf002441be3c73a3b84a8bbf02c304827503184cfa"
   },
   "borrador": {
