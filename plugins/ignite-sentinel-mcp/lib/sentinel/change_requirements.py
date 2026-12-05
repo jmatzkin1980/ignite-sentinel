@@ -384,6 +384,20 @@ def move_rows(project_id: str, change_id: str, supersede: list[str], restore: li
     return moved
 
 
+def carry_prior_rows(project_id: str, change_id: str, key: str, prior: str, items: list[dict], language: str = "es") -> list[str]:
+    """IMP-450 (2c, H28-20): answer B to "an earlier decision had more rules": its rules enter the change as rows of `key`.
+
+    `items` are `{"statement", "pattern", "delta", "affects", "surfaces"}` (cells); the new rows take the next ids and the
+    Source `` `KEY` / `prior:PRIOR` ``. The group is the key's active rows plus the carried statements, so `_reconcile_groups`
+    supersedes nothing of the key. Returns the ids added, in the order of `items`."""
+    path = change_requirements_path(workspace_path(project_id), change_id)
+    _, active, _ = _split_file(path.read_text(encoding="utf-8")) if path.is_file() else ([], [], [])
+    current = [_padded(_row_cells(line)) for line in active if _row_gap(line) == key]
+    statements: list[Statement] = [(c[3].replace(_ESCAPED_PIPE, "|"), c[1], c[2], c[5], c[6]) for c in current]
+    statements += [(str(i["statement"]), str(i["pattern"]), str(i["delta"]), str(i["affects"]), str(i["surfaces"])) for i in items]
+    return _reconcile_groups(project_id, change_id, [(key, f"`{key}` / `prior:{prior}`", statements)], language)["added"]
+
+
 def reconcile_change_ears(project_id: str, change_id: str, closed: list[dict], responses: dict,
                           language: str = "es", record_id: str | None = None, ask: bool = False) -> dict[str, list[str]]:
     """Reconcile the REQ-EARS rows of each (re)closed answer of a change.

@@ -525,7 +525,12 @@ def _finish_change_resolution(
     coverage_choices = apply_change_answers(project_id, change_id, decisions, language)
     reconciled = reconcile_change_ears(project_id, change_id, decisions, responses or {}, language, record_id, ask=True)
     change = get_change(project_id, change_id)
-    prior_overridden = _mark_prior_overridden(base, change_id, decisions)
+    from .prior_decisions import mark_overridden
+
+    prior_marks = mark_overridden(project_id, change_id, decisions, language)
+    prior_overridden = prior_marks["overridden"]
+    # IMP-450 (H28-20): the question a fewer-rules answer to an earlier decision opened is listed with the others
+    asked_questions = [*reconciled.get("questions", []), *[q for q in prior_marks.get("questions", []) if q not in reconciled.get("questions", [])]]
     from .prior_decisions import reconcile_priors
 
     prior_moves = reconcile_priors(project_id, change_id)  # a prior reopened or re-answered moves its dependents
@@ -576,7 +581,7 @@ def _finish_change_resolution(
         "pre_decided": [gap["id"] for gap in resolution_results["gaps"] if str(gap.get("status", "")).strip("`").upper() == PRE_DECIDED],
         "prior_overridden": prior_overridden,
         "decision_conflicts": conflicts["opened"],
-        **({"coverage_questions": reconciled["questions"]} if reconciled.get("questions") else {}),
+        **({"coverage_questions": asked_questions} if asked_questions else {}),
         **({"coverage": coverage_choices} if coverage_choices else {}),
         **({"superseded": replaced} if replaced else {}),
         **({"restored": restored} if restored else {}),
@@ -594,20 +599,6 @@ def _pending_prior_answers(base: Path, change_id: str) -> dict[str, str]:
 
     return {gap_id: " ".join(str(entry.get("answer", "")).split()) for gap_id, entry in load_priors(base, change_id).items()
             if not entry.get("accepted_at") and not entry.get("overridden")}
-
-
-def _mark_prior_overridden(base: Path, change_id: str, closed: list[dict[str, str]]) -> list[str]:
-    """IMP-410: a question an earlier decision answered that the BA closed with a different answer; the side file says so."""
-    from .prior_decisions import load_priors, save_priors
-
-    priors = load_priors(base, change_id)
-    flat = lambda text: " ".join(str(text or "").split())  # noqa: E731
-    overridden = [gap["id"] for gap in closed
-                  if gap["id"] in priors and not priors[gap["id"]].get("accepted_at")
-                  and flat(gap.get("answer")) != flat(priors[gap["id"]].get("answer"))]
-    if overridden:
-        save_priors(base, change_id, {**priors, **{i: {**priors[i], "overridden": True} for i in overridden}})
-    return overridden
 
 
 def mark_downstream_of_rewritten_brief(project_id: str, change_id: str) -> None:
@@ -1129,15 +1120,23 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     structure (never invents). Returns the traceability node ids created.
     """
     candidates: list[tuple[dict[str, str], str, str]] = []
+    prose: list[dict[str, str]] = []  # IMP-450 (2c, H28-19): EARS-eligible gaps answered again with no rule at all
     for gap in closed:
         answer = (gap.get("answer") or "").strip()
-        candidates.extend((gap, statement, pattern) for statement, pattern in ears_statements(answer))
-    if not candidates:
+        found = ears_statements(answer)
+        candidates.extend((gap, statement, pattern) for statement, pattern in found)
+        if not found and is_ears_eligible_gap(str(gap.get("id", "")).strip("`")):
+            prose.append(gap)
+    if not candidates and not prose:
         return []
     path = workspace_path(project_id) / "02_requirements" / "requirements.md"
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
+    candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)
+    if not candidates:
+        _screen_prose_reanswers(project_id, text, prose, change_id)
+        return []
     start_index = _count_existing_ears(text)
     if any(path.parent.glob("CHG-*/requirements.md")) or "`EXT:" in text or (path.parent / RETIRED_EARS).is_file():
         # IMP-388 / IMP-420: a change or the project extraction already took ids; never reuse one.
@@ -1176,10 +1175,80 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
             info["new"].append({"id": new_ids[index], "statement": statement})  # type: ignore[union-attr]
         from .generation import parse_ears_requirements
 
-        held = screen_rows(project_id, parse_ears_requirements(text), per_gap, change_id, project_language(project_id))
+        rows = parse_ears_requirements(text)
+        per_gap.update(_prose_per_gap(project_id, rows, prose, change_id))
+        held = screen_rows(project_id, rows, per_gap, change_id, project_language(project_id))
         stamped = [str(item) for item in read_state(project_id, {}).get("ears_after_backlog", [])]
         update_state(project_id, ears_after_backlog=[*stamped, *[i for i in new_ids if i not in held]])
     return node_ids
+
+
+def _flat_statement(text: str) -> str:
+    return " ".join(str(text).split()).lower().rstrip(".;")
+
+
+def _drop_identical_reanswers(project_id: str, text: str, candidates: list[tuple[dict[str, str], str, str]],
+                              record_id: str) -> list[tuple[dict[str, str], str, str]]:
+    """IMP-450 (final review C-1): a gap answered again with exactly the rules already in force changes nothing.
+
+    `/ingest --replace` keeps the decided rules, so re-applying a saved answer used to write them again under new ids (and the
+    first `/backlog` after it replaced every story by an identical one). When the statements of a gap's candidates are the
+    same set (normalized text) as its rules in force (`rules_in_force`), none of them is written; any difference (a rule more,
+    a rule less, a word changed) keeps the answer as it is, and the usual screening applies."""
+    from .coverage_question import rules_in_force
+    from .generation import parse_ears_requirements
+
+    by_gap: dict[str, list[str]] = {}
+    for gap, statement, _pattern in candidates:
+        by_gap.setdefault(str(gap["id"]).strip("`"), []).append(_flat_statement(statement))
+    rows = parse_ears_requirements(text) if "REQ-EARS-" in text else []
+    if not rows:
+        return candidates
+    same: set[str] = set()
+    for gap_id, statements in by_gap.items():
+        in_force = [_flat_statement(item["statement"]) for group in rules_in_force(project_id, gap_id, rows, record_id) for item in group]
+        if in_force and sorted(statements) == sorted(in_force):
+            same.add(gap_id)
+    return [c for c in candidates if str(c[0]["id"]).strip("`") not in same] if same else candidates
+
+
+def _prose_per_gap(project_id: str, rows: list[dict[str, str]], prose: list[dict[str, str]], record_id: str) -> dict[str, dict[str, object]]:
+    """IMP-450 (2c, H28-19): `screen_rows`'s `per_gap` entries (`new: []`) for EARS-eligible gaps answered again in prose.
+
+    A prose re-answer covers none of the rules in force: `needs_question` asks when there are any (none: nothing opens). Review
+    Focus 3: a gap whose open omission question (`KIND_DOCUMENT`) already names every rule in force is left out, since that
+    question already asks retire-or-keep for exactly those rules (it is not refreshed and no second question opens). Final
+    review C-2: a gap whose rules question (`KIND_RULES`) is still open is left out too: that question holds the client's
+    pending rule, and a prose answer has no rule to stand in for it (refreshing would turn the pending rule into a draft that A
+    or B retires without the question ever naming it). The open question keeps asking about what it named."""
+    from .coverage_question import KIND_DOCUMENT, KIND_RULES, open_question_naming, questions, rules_in_force
+
+    found = questions(project_id)
+    per_gap: dict[str, dict[str, object]] = {}
+    for gap in prose:
+        gap_id = str(gap["id"]).strip("`")
+        if any(e.get("kind") == KIND_RULES and e.get("status") == "open" and e.get("key") == gap_id for e in found.values()):
+            continue
+        in_force = {str(item["id"]) for group in rules_in_force(project_id, gap_id, rows, record_id) for item in group}
+        asked = bool(open_question_naming(project_id, gap_id, in_force, frozenset({KIND_DOCUMENT})))
+        if in_force and not asked:
+            per_gap.setdefault(gap_id, {"lens": gap.get("lens", ""), "new": []})
+    return per_gap
+
+
+def _screen_prose_reanswers(project_id: str, text: str, prose: list[dict[str, str]], record_id: str) -> None:
+    """IMP-450 (2c, H28-19): the answer brought no EARS rule at all; after the first backlog its prose re-answers are screened.
+
+    Nothing is written to requirements.md and nothing is stamped; `screen_rows` opens the question (or nothing)."""
+    from .compilers.specs import project_backlog_exists
+    from .generation import parse_ears_requirements
+
+    if not project_backlog_exists(workspace_path(project_id)):
+        return
+    rows = parse_ears_requirements(text)
+    per_gap = _prose_per_gap(project_id, rows, prose, record_id)
+    if per_gap:
+        screen_rows(project_id, rows, per_gap, record_id, project_language(project_id))
 
 
 def update_gap_report_node_status(project_id: str, counts: dict[str, int]) -> None:

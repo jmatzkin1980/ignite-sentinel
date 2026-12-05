@@ -205,30 +205,39 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
     """
     from ..compilers.specs import read_spec_units
 
-    replaced_unit = {str(unit["id"]): str(unit["replaced_by"]) for unit in read_spec_units(project_id) if unit.get("replaced_by")}
+    spec_units = read_spec_units(project_id)
+    replaced_unit = {str(unit["id"]): str(unit["replaced_by"]) for unit in spec_units if unit.get("replaced_by")}
+    retired_unit = {str(unit["id"]): str(unit["retired_by"]) for unit in spec_units if unit.get("retired_by") and not unit.get("replaced_by")}
     story_of_unit = {str(story.get("source_unit", "")): str(story["id"]) for story in stories if story.get("source_unit")}
     pairs = {story_of_unit[old]: story_of_unit[new] for old, new in replaced_unit.items() if old in story_of_unit and new in story_of_unit}
     by_id = {str(story["id"]): story for story in stories}
     for old, new in pairs.items():
         by_id[old]["replaced_by"] = new
+    # IMP-450: a story whose rule an answer A retired with no successor: Stale with the question that retired it
+    retired = {story_of_unit[unit]: gap for unit, gap in retired_unit.items() if unit in story_of_unit and story_of_unit[unit] not in pairs}
+    for old, gap in retired.items():
+        by_id[old]["retired_by"] = gap
     state = read_json(workspace_path(project_id) / "state.json", {})
     recorded = state.get("story_replacements", {})
     recorded = dict(recorded) if isinstance(recorded, dict) else {}
     fresh = {old: new for old, new in pairs.items() if (recorded.get(old) or {}).get("replaced_by") != new}
-    result: dict[str, Any] = {"pairs": pairs, "marked": {}, "review": {}}
+    fresh_retired = {old: gap for old, gap in retired.items() if (recorded.get(old) or {}).get("retired_by") != gap}
+    result: dict[str, Any] = {"pairs": pairs, "marked": {}, "review": {}, "retired": {}}
     reason = "a later answer to the same question replaced this story's rule"
+    retired_reason = "an answer retired this story's rule with nothing in its place"
     # IMP-441 (D-43): a replacement a coverage answer withdrew (A flipped to B) is undone: the story goes back to the status
     # it had, unless the BA already moved it (only entries that recorded `previous` are touched)
     legacy = _legacy_withdrawable(project_id, recorded, pairs, stories)
     withdrawn = {old: ({**rec, "previous": legacy[old]} if old in legacy else rec) for old, rec in recorded.items()
-                 if old not in pairs and isinstance(rec, dict) and (rec.get("previous") or old in legacy)}
+                 if old not in pairs and old not in retired and isinstance(rec, dict) and (rec.get("previous") or old in legacy)}
     if withdrawn:
         lifecycle = story_lifecycle_state(project_id)
         for old, rec in withdrawn.items():
             item = lifecycle.get(old)
-            if isinstance(item, dict) and rec.get("action") == "stale" and item.get("status") == "Stale" and item.get("stale_reason") == reason:
+            if (isinstance(item, dict) and rec.get("action") == "stale" and item.get("status") == "Stale"
+                    and item.get("stale_reason") in (reason, retired_reason)):
                 lifecycle[old] = {k: v for k, v in {**item, "status": rec["previous"], "updated_at": utc_now()}.items()
-                                  if k not in ("stale_reason", "replaced_by")}
+                                  if k not in ("stale_reason", "replaced_by", "retired_by")}
                 append_status_log(project_id, old, "Stale", str(rec["previous"]), str(item.get("owner", "")).strip())
                 if old in by_id:
                     by_id[old]["status"] = rec["previous"]
@@ -236,30 +245,32 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
                 lifecycle[old] = {k: v for k, v in item.items() if k != "replacement_review"}
             recorded.pop(old, None)
         update_state(project_id, story_lifecycle=lifecycle, story_replacements=recorded)
-    if not fresh:
+    if not fresh and not fresh_retired:
         return result
     lifecycle = story_lifecycle_state(project_id)
     timestamp = utc_now()
-    for old, new in fresh.items():
+    marks = [(old, new, "replaced_by", reason, "marked") for old, new in fresh.items()]
+    marks += [(old, gap, "retired_by", retired_reason, "retired") for old, gap in fresh_retired.items()]
+    for old, new, key, why, bucket in marks:
         previous = lifecycle.get(old, {})
         previous = previous if isinstance(previous, dict) else {}
         status = str(previous.get("status", "Draft"))
         owner = str(previous.get("owner", "")).strip()
         if status in _NOT_IMPLEMENTED:
-            lifecycle[old] = {"status": "Stale", "owner": owner, "updated_at": timestamp, "stale_reason": reason, "replaced_by": new}
+            lifecycle[old] = {"status": "Stale", "owner": owner, "updated_at": timestamp, "stale_reason": why, key: new}
             append_status_log(project_id, old, status, "Stale", owner)
             by_id[old]["status"] = "Stale"
-            result["marked"][old] = new
+            result[bucket][old] = new
             action = "stale"
         elif status == "Stale":
-            lifecycle[old] = {**previous, "replaced_by": new}
-            result["marked"][old] = new
+            lifecycle[old] = {**previous, key: new}
+            result[bucket][old] = new
             action = "stale"
         else:
             lifecycle[old] = {**previous, "replacement_review": new}
             result["review"][old] = new
             action = "review"
-        recorded[old] = {"replaced_by": new, "action": action, "recorded_at": timestamp,
+        recorded[old] = {key: new, "action": action, "recorded_at": timestamp,
                          **({"previous": status} if action == "stale" and status in _NOT_IMPLEMENTED else {})}
     update_state(project_id, story_lifecycle=lifecycle, story_replacements=recorded, last_story_staleness_update=timestamp)
     return result

@@ -30,13 +30,265 @@ def save_priors(base: Path, change_id: str, entries: dict[str, dict]) -> None:
     write_json(prior_path(base, change_id), entries)
 
 
+KIND_PRIOR = "prior_rules"  # IMP-450 (2c, H28-20): the rules in force of a change's coverage question are an earlier decision's
+_GAP_KEY = re.compile(r"\s*`?(GAP-[A-Z0-9-]+)`?")
+
+
+def _rows_of(rows: list[dict], gap_id: str) -> list[dict[str, str]]:
+    """The EARS rows (as coverage items, with the cells a carry needs) whose Source starts with `gap_id`."""
+    found = []
+    for row in rows:
+        key = _GAP_KEY.match(str(row.get("source", "")))
+        if key and key.group(1) == gap_id:
+            found.append({"id": str(row["id"]), "statement": str(row.get("statement", "")), "pattern": str(row.get("pattern", "")),
+                          "delta": str(row.get("delta", "")), "affects": ", ".join(row.get("affects") or []) or "-",
+                          "surfaces": "; ".join(row.get("surfaces") or []) or "-"})
+    return found
+
+
+PROJECT_SCOPE = "project"  # final review I-2: `scope` of a prior entry that the project decided
+
+
+def scope_rules(project_id: str, scope: str, gap_id: str) -> list[dict[str, str]]:
+    """IMP-450 (final review I-2): the EARS rules in force of `gap_id` in `scope` (`PROJECT_SCOPE` or an earlier change).
+
+    The project: the rows `coverage_question.rules_in_force` keeps (nothing replaced, retired or held by an open question).
+    A change: its active rows (the superseded table is not read). Each item is `{"id", "statement", "pattern"}`."""
+    from .change_requirements import load_change_ears
+
+    if scope != PROJECT_SCOPE:
+        return [{"id": r["id"], "statement": r["statement"], "pattern": r["pattern"]} for r in _rows_of(load_change_ears(project_id, scope), gap_id)]
+    from .coverage_question import rules_in_force
+    from .generation import parse_ears_requirements
+    from .workspace import workspace_path
+
+    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    rows = parse_ears_requirements(path.read_text(encoding="utf-8")) if path.is_file() else []
+    if not any(str(r.get("source", "")).strip("` ").startswith(gap_id) for r in rows):
+        return []
+    pattern = {str(r["id"]): str(r.get("pattern", "")) for r in rows}
+    return [{**item, "pattern": pattern.get(item["id"], "")} for group in rules_in_force(project_id, gap_id, rows, "") for item in group]
+
+
+def earlier_rules(project_id: str, change_id: str, gap_id: str) -> tuple[str, list[dict[str, str]]] | None:
+    """IMP-450 (final review I-2, P4): the latest earlier decision of the same question that put EARS rules in force.
+
+    P4 (Jose, 2026-12-04) covers a question "ya decidida por un cambio anterior o por el proyecto": the earlier changes,
+    newest first, then the project. Only the questions an EARS rule can answer (`is_ears_eligible_gap`) and only a decision
+    with rules in force: a prose answer elsewhere decides nothing here. `(scope, rules)` or None. Used when the change's
+    answer arrives (`_earlier_scope_priors`), never to prefill a question at birth: the same question id in another scope
+    may be about something else."""
+    from .changes import list_changes
+    from .gap_resolution import is_ears_eligible_gap
+
+    if not change_id or not is_ears_eligible_gap(gap_id):
+        return None
+    for scope in [*sorted((c for c in list_changes(project_id) if c < change_id), reverse=True), PROJECT_SCOPE]:
+        rules = scope_rules(project_id, scope, gap_id)
+        if rules:
+            return scope, rules
+    return None
+
+
+def where(entry: dict, language: str) -> str:
+    """`GAP-X`, or `GAP-X (CHG-001)` / `GAP-X (project)` when the earlier decision is another scope's (final review I-2)."""
+    prior, scope = str(entry.get("prior", "")), str(entry.get("scope", ""))
+    if not scope:
+        return prior
+    return f"{prior} ({'proyecto' if language == 'es' else 'project'})" if scope == PROJECT_SCOPE else f"{prior} ({scope})"
+
+
+def prior_rules(project_id: str, change_id: str, entry: dict) -> list[dict[str, str]]:
+    """IMP-450 (2c): the rules an earlier decision put in force: the active EARS rows of its gap, in this change first, then in
+    the project, then in another change; with none, the EARS statements of its answer (ids `PRIOR#n`)."""
+    from .change_requirements import load_change_ears
+    from .changes import list_changes
+    from .gap_resolution import ears_statements
+
+    prior = str(entry.get("prior", ""))
+    if entry.get("scope"):  # final review I-2: an earlier change's or the project's decision: its rules in force there
+        return [{**item, "pattern": item.get("pattern", ""), "delta": "UNCHANGED", "affects": "-", "surfaces": "-"}
+                for item in scope_rules(project_id, str(entry["scope"]), prior)]
+    for scope in (change_id, None, *sorted(c for c in list_changes(project_id) if c != change_id)):
+        found = _rows_of(load_change_ears(project_id, scope), prior)
+        if found:
+            return [{**item, "delta": "UNCHANGED", "affects": "-", "surfaces": "-"} if scope is None else item for item in found]
+    return [{"id": f"{prior}#{n}", "statement": text, "pattern": pattern, "delta": "UNCHANGED", "affects": "-", "surfaces": "-"}
+            for n, (text, pattern) in enumerate(ears_statements(str(entry.get("answer", ""))), 1)]
+
+
+def carry_candidates(uncovered: list[dict[str, str]], active: list[dict[str, str]]) -> list[dict[str, str]]:
+    """IMP-450 (2c), pure: the earlier rules answer B brings into the change: the uncovered ones that are not already an active
+    row of it (same id, or the same statement)."""
+    ids = {str(r["id"]) for r in active}
+    texts = {_flat(r.get("statement")).lower() for r in active}
+    return [o for o in uncovered if str(o["id"]) not in ids and _flat(o.get("statement")).lower() not in texts]
+
+
+def _prior_questions(project_id: str, change_id: str, key: str) -> list[tuple[str, dict]]:
+    from .coverage_question import change_questions
+
+    return [(i, e) for i, e in change_questions(project_id, change_id).items() if e.get("kind") == KIND_PRIOR and e.get("key") == key]
+
+
+def _earlier_scope_priors(project_id: str, change_id: str, closed: list[dict[str, str]]) -> dict[str, dict]:
+    """IMP-450 (final review I-2, P4): the earlier decisions of OTHER scopes the change's new answers revise, as prior entries.
+
+    P4 covers a question "ya decidida por un cambio anterior o por el proyecto". A rule question of the change
+    (`is_ears_eligible_gap`) with no prior entry, answered with EARS rows, is compared with the rules in force of the same
+    question in the earlier changes (newest first) and then in the project (`earlier_rules`). The link is made only on the
+    answer's own text: at least one of its rows repeats or adjusts an earlier rule (`match_by_text`, the one matcher), so a
+    project rule about something else is never taken for this one. Only the entries whose answer covers FEWER rules
+    (`needs_question`) are returned: the caller opens the change's question for them and records them (`scope`, so the
+    note reads "already decided in GAP-X (project)" / "(CHG-nnn)"); the same or more rules change nothing (as before)."""
+    from .change_requirements import load_change_ears
+    from .coverage_question import match_by_text, needs_question
+    from .workspace import workspace_path
+
+    priors = load_priors(workspace_path(project_id), change_id)
+    found: dict[str, dict] = {}
+    rows: list[dict] | None = None
+    for gap in closed:
+        key = str(gap.get("id", "")).strip("`")
+        if key in priors or key in found:
+            continue
+        earlier = earlier_rules(project_id, change_id, key)
+        if earlier is None:
+            continue
+        rows = load_change_ears(project_id, change_id) if rows is None else rows
+        new = [{"id": r["id"], "statement": r["statement"]} for r in _rows_of(rows, key)]
+        scope, old = earlier
+        old = [{"id": o["id"], "statement": o["statement"]} for o in old]
+        if new and match_by_text(old, new)[0] and needs_question([old], new):
+            found[key] = {"prior": key, "match": "linked", "basis": "rules", "scope": scope,
+                          "answer": " ".join(o["statement"] for o in old)}
+    if found:
+        save_priors(workspace_path(project_id), change_id, {**priors, **found})
+    return found
+
+
+def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]], language: str) -> dict[str, list]:
+    """IMP-410: a question an earlier decision answered that the BA closed with a different answer; the side file says so.
+
+    IMP-450 (Task 2): moved here from `gap_resolution._mark_prior_overridden`. Returns `{"overridden": [...], "questions":
+    [...], "coverage": []}`. IMP-450 (2c, H28-20, P4): when the new answer covers FEWER rules than the earlier decision
+    (`prior_rules`, `needs_question`), the change's coverage question opens (`KIND_PRIOR`) and the entry is not marked
+    overridden until it is answered (`apply_prior_answers`). Answered again while it is open: with fewer rules still, the
+    question now applies to the newest rows (the `refresh_pending` pattern); covering every earlier rule, it is moot (the
+    `release_moot` note) and the entry is overridden. An entry answered B (`complemented`) is never overridden here."""
+    from .change_requirements import load_change_ears
+    from .coverage_question import _save_change, change_questions, needs_question, open_change_question
+    from .workspace import workspace_path
+
+    base = workspace_path(project_id)
+    priors = {**load_priors(base, change_id), **_earlier_scope_priors(project_id, change_id, closed)}
+    flat = lambda text: " ".join(str(text or "").split())  # noqa: E731
+    differing = [gap for gap in closed
+                 if gap["id"] in priors and not priors[gap["id"]].get("accepted_at") and not priors[gap["id"]].get("complemented")
+                 and flat(gap.get("answer")) != flat(priors[gap["id"]].get("answer"))]
+    overridden: list[str] = []
+    opened: list[str] = []
+    rows = load_change_ears(project_id, change_id) if differing else []
+    for gap in differing:
+        key = gap["id"]
+        new = [{"id": r["id"], "statement": r["statement"]} for r in _rows_of(rows, key)]
+        asked = _prior_questions(project_id, change_id, key)
+        pending = [(i, e) for i, e in asked if e.get("status") == "open"]
+        if asked and not pending:
+            overridden.append(key)  # answered A (or made moot) before: the entry is already overridden
+            continue
+        old = pending[0][1]["old"] if pending else prior_rules(project_id, change_id, priors[key])
+        if needs_question([[{"id": o["id"], "statement": o["statement"]} for o in old]], new):
+            if pending:
+                found = change_questions(project_id, change_id)
+                for gap_id, entry in pending:
+                    found[gap_id] = {**entry, "new": new}
+                _save_change(project_id, change_id, found)
+            else:
+                opened.append(open_change_question(project_id, change_id, key, old, new, language,
+                                                   str(gap.get("lens", "")).strip("`") or "product", kind=KIND_PRIOR))
+            continue
+        if pending:
+            _release_prior(project_id, change_id, [i for i, _ in pending], language)
+        overridden.append(key)
+    if overridden:
+        save_priors(base, change_id, {**priors, **{i: {**priors[i], "overridden": True} for i in overridden}})
+    return {"overridden": overridden, "questions": opened, "coverage": []}
+
+
+def _release_prior(project_id: str, change_id: str, moot: list[str], language: str) -> None:
+    """A new answer covers every earlier rule the question held: it closes with the note of `release_moot`."""
+    from .coverage_question import _save_change, change_questions
+    from .crosses.record import retire_change_gaps
+
+    found = change_questions(project_id, change_id)
+    for gap_id in moot:
+        found[gap_id] = {**found[gap_id], "status": "moot"}
+    _save_change(project_id, change_id, found)
+    retire_change_gaps(project_id, change_id, moot, "ya no hace falta: la respuesta nueva cubre las reglas anteriores" if language == "es"
+                       else "no longer needed: the new answer covers the earlier rules")
+
+
+def apply_prior_answers(project_id: str, change_id: str, closed: list[dict], language: str) -> list[dict]:
+    """IMP-450 (2c, H28-20): the answers A / B to a question "an earlier decision had more rules" (`KIND_PRIOR`).
+
+    A: the entry is `overridden` (as before 0.49.0) with `replaces`; the earlier rules the new answer covers that are active
+    rows of this change move to the superseded table. B: the entry is `complemented` (never prefilled again) and the earlier
+    rules the new answer leaves out stay in the change: the ones that are not already its rows enter as rows of the question
+    (`carry_prior_rows`, Source `prior:`). A flipped answer undoes the other (rows moved back; carried rows superseded or
+    restored, never re-numbered). Idempotent for an answer already applied."""
+    from .change_requirements import carry_prior_rows, load_change_ears, move_rows
+    from .coverage_question import _save_change, change_questions, choose, match_by_text
+    from .workspace import workspace_path
+
+    found = change_questions(project_id, change_id)
+    base = workspace_path(project_id)
+    priors = load_priors(base, change_id)
+    applied: list[dict] = []
+    for gap in closed:
+        gap_id = str(gap.get("id", "")).strip("`")
+        entry = found.get(gap_id)
+        option = str(gap.get("option", "")).strip().upper()
+        if entry is None or entry.get("kind") != KIND_PRIOR or option not in ("A", "B") or entry.get("option") == option:
+            continue
+        key = str(entry["key"])
+        before = dict(entry.get("replaces") or {})
+        carried: dict[str, str] = dict(entry.get("carried") or {})
+        decided = choose(entry, option)
+        decided["replaces"] = {o: n for o, n in decided["replaces"].items() if o != n}
+        active = {r["id"] for r in load_change_ears(project_id, change_id)}
+        if option == "A":
+            moved = move_rows(project_id, change_id, [i for i in [*decided["replaces"], *carried.values()] if i in active], [], language)
+        else:
+            moved = move_rows(project_id, change_id, [], [*before, *carried.values()], language)
+        added: list[str] = []
+        if option == "B":
+            _, uncovered = match_by_text(entry["old"], entry["new"])
+            todo = [o for o in carry_candidates(uncovered, load_change_ears(project_id, change_id)) if str(o["id"]) not in carried]
+            if todo:
+                prior_entry = priors.get(key, {})
+                label = str(prior_entry.get("prior", "")) + (f"@{prior_entry['scope']}" if prior_entry.get("scope") else "")
+                added = carry_prior_rows(project_id, change_id, key, label, todo, language)
+                carried.update(zip((str(o["id"]) for o in todo), added))
+        found[gap_id] = {**decided, **({"carried": carried} if carried else {})}
+        if key in priors:
+            flag, other = ("overridden", "complemented") if option == "A" else ("complemented", "overridden")
+            priors[key] = {**{k: v for k, v in priors[key].items() if k != other}, flag: True}
+        effect = {"id": gap_id, "option": option, "replaced": moved["superseded"], "restored": moved["restored"], "kept": decided["kept"]}
+        applied.append({**effect, **({"carried": added} if added else {})})
+    if applied:
+        _save_change(project_id, change_id, found)
+        save_priors(base, change_id, priors)
+    return applied
+
+
 def _flat(text: Any) -> str:
     return " ".join(str(text or "").split())
 
 
 def prior_note(entry: dict, language: str) -> str:
     """The `resolution_note` of a PRE_DECIDED row."""
-    prior, answer = entry.get("prior", ""), _flat(entry.get("answer"))[:120]
+    prior, answer = where(entry, language), _flat(entry.get("answer"))[:120]
     if entry.get("changed") and entry.get("match") == "linked":
         return (f"ya decidido en {prior} (la decisión previa cambió): {answer}" if language == "es"
                 else f"already decided in {prior} (the earlier decision changed): {answer}")
@@ -49,7 +301,7 @@ def prior_note(entry: dict, language: str) -> str:
 
 
 def prefill_lines(entry: dict, gap_id: str, project_id: str, change_id: str, language: str) -> list[str]:
-    prior, answer = entry.get("prior", ""), _flat(entry.get("answer"))
+    prior, answer = where(entry, language), _flat(entry.get("answer"))
     es = language == "es"
     match = entry.get("match")
     if match == "suggested":
@@ -89,6 +341,9 @@ def live_prior_answer(project_id: str, change_id: str, entry: dict, live: dict[s
     from .changes import change_language, resolve_scope
 
     prior = str(entry.get("prior", ""))
+    if entry.get("scope"):  # final review I-2: the earlier change's or the project's rules in force now
+        rules = scope_rules(project_id, str(entry["scope"]), prior)
+        return " ".join(r["statement"] for r in rules) if rules else None
     if live is None:
         from .decision_memory import closed_decisions
 

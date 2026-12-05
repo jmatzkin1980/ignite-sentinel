@@ -229,6 +229,22 @@ The result lists `GAP-CTR-2DBC01` under `"closed"`, and the value that governs a
 
 If the old document is now obsolete as a whole, say so: `/sources ALTA_PROV --id F-08 --superseded-by F-09`, or retire it ([next section](#a-source-was-wrong-or-is-outdated)).
 
+**When the new version leaves out a decided gap.** After the first backlog, if the old version was loaded with `/sync` and its answers gave rules (`REQ-EARS-*`) to a gap that the new version no longer answers, `--superseded-by` does not drop those rules and does not keep them in silence: it asks. Real result, after workshop answers v1 (`F-02`) and v2 (`F-03`, which no longer answers `GAP-BUSINESS-RULES`) were synced:
+
+```text
+/sources ALTA_PROV --id F-02 --superseded-by F-03 --reason "version 2 of the workshop answers"
+  "coverage_questions": ["GAP-COV-7A7DF63D"]
+
+GAP-COV-7A7DF63D   OPEN   medium
+F-03 is the new version of the source and no longer answers GAP-BUSINESS-RULES: the rules in force are 1 (REQ-EARS-001).
+It leaves out: REQ-EARS-001 «When an analyst enters a tax id that is already registered, the system shall reject the
+registration and show the existing supplier.». Until you answer, nothing earlier is marked replaced.
+question: Does the new document replace or complement what was decided? Options: (A) it replaces: the rules it no longer
+mentions are retired (REQ-EARS-001); (B) it complements: they stay in force.
+```
+
+`/next` names it (`coverage_question`) once `/specs` and `/backlog` ran after the new version's `/sync`, and it does not block (`/health` stays `CLEAN`). A gap the new version answers again was already compared by its own `/sync`, so it is never asked twice. If the new version retires a rule on purpose, a line with `Delta: REMOVED` and the rule's id or a quote of it (at least 20 characters, for example `- Delta: REMOVED "reject the registration and show the existing supplier"`) retires it without asking, and the result lists it under `rules_retired`. A source loaded with `/sources --load` (no `/sync`) holds no rules, so superseding it asks nothing. The sources of a change keep running the change's own check, as before.
+
 Because the project had a backlog, the answer made it stale. `/backlog` refuses and says what to do:
 
 ```text
