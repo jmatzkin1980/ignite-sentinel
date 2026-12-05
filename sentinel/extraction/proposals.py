@@ -16,6 +16,7 @@ from typing import Any
 
 from ..change_requirements import load_change_ears, parse_affects, parse_delta, parse_surfaces
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
+from ..core.grounding import resolve_quote
 from ..core.io import copy_file, read_json, write_json, write_text
 from ..core.paths import workspace_path
 from ..core.text import unique_path
@@ -312,8 +313,12 @@ def validate_proposal(
         fail("no_quote")
     elif len(quote) < MIN_BASELINE_QUOTE:
         fail("short_quote")
-    elif quote not in flat:
-        fail("quote_not_found", path=element.get("path", ""), line=element.get("line", ""))
+    else:
+        grounding = resolve_quote(flat, quote)
+        if not grounding.ok:
+            fail("quote_not_found", path=element.get("path", ""), line=element.get("line", ""))
+            if grounding.hint:
+                errors[-1] += f" {grounding.hint}"
 
     declared: list[list[int]] = []
     reading = "completa"

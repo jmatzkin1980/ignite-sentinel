@@ -109,6 +109,12 @@ class Parse(unittest.TestCase):
         self.assertEqual(locate_quote(text, ".md", "tres  cuatro")["line"], 2)
         self.assertEqual(locate_quote(text, ".md", "seis")["line"], 4)
 
+    def test_locate_normalized_accepts_accents_and_smart_quotes_only_verbatim_otherwise(self):
+        text = "uno\nLa “inscripción” al curso\ncierra hoy\n"
+        found = locate_quote(text, ".md", 'la "inscripcion" AL curso')
+        self.assertEqual(found["line"], 2)
+        self.assertIsNone(locate_quote(text, ".md", "la inscripcion a cursos cierra"))
+
 
 class Validate(SnapshotWorkspaceCase):
     @classmethod

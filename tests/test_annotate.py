@@ -65,6 +65,14 @@ class AnnotateValidationTests(unittest.TestCase):
         with self.assertRaises(AnnotationError):
             validate_agent_gaps({"gaps": [_gap(evidence="a quote that is not in the input")]}, RAW)
 
+    def test_normalized_evidence_accepted_and_near_miss_hinted(self):
+        raw = "El alumno debe realizar la inscripción al curso antes del cierre.\n"
+        gaps = validate_agent_gaps({"gaps": [_gap(evidence="REALIZAR LA INSCRIPCION al curso")]}, raw)
+        self.assertEqual(gaps[0]["id"], "GAP-DATA-RETENTION")
+        with self.assertRaises(AnnotationError) as ctx:
+            validate_agent_gaps({"gaps": [_gap(evidence="realizar la inscripcion a cursos antes del cierre")]}, raw)
+        self.assertIn("closest passage", str(ctx.exception))
+
     def test_unknown_lens_rejected(self):
         with self.assertRaises(AnnotationError):
             validate_agent_gaps({"gaps": [_gap(lens="marketing")]}, RAW)
