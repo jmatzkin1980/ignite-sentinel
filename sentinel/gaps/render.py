@@ -169,7 +169,7 @@ If nobody can decide now and the BA accepts to go on with an assumption: `- Deci
 
 def _prefilled(gap: dict, priors: dict[str, dict]) -> bool:
     entry = priors.get(gap.get("id", ""))
-    return (bool(entry) and not entry.get("accepted_at") and not entry.get("overridden")
+    return (bool(entry) and not entry.get("accepted_at") and not entry.get("overridden") and not entry.get("complemented")
             and str(gap.get("status", "OPEN")).strip("`").upper() in ("PRE_DECIDED", "OPEN"))
 
 

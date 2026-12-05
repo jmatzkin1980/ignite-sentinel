@@ -20,7 +20,7 @@ from sentinel.core.io import forget_read_snapshots
 from sentinel.core.paths import workspace_path
 from sentinel.prior_decisions import load_priors
 from sentinel.status import change_sources
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.inc9d_support import P, JsonBackend, coverage_gaps, ok, workdir
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, coverage_answer
 
@@ -95,7 +95,6 @@ class _PriorWalk:
         forget_read_snapshots()
         return load_priors(workspace_path(P), cid)[gap_id]
 
-    @expected_defect("H28-20")
     def test_fewer_rules_than_the_earlier_decision_open_the_change_question(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -106,14 +105,14 @@ class _PriorWalk:
             active = self.rows(cid)
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(active), "an earlier rule left the change")
             ok("sources", P, "--change", cid, "--no-baseline", "--reason", "nothing built to read")
+            self.answer_blocking(cid)
             step = ok("next", P, "--change", cid).json
-            if step["key"] != "coverage_question":  # a blocking question of the lens round may still come first
-                self.assertIn(step["key"], ("lenses", "coherence"), step)
             gap_id = coverage_gaps(P, cid)[0][0]
+            self.assertEqual(step["key"], "coverage_question", step)
+            self.assertIn(gap_id, step["text"])
             row = next(r for r in self.change_gap_rows(cid) if r["id"] == gap_id)
             self.assertIn("REQ-EARS-002", row["description"], "the question does not cite the rule the answer leaves out")
 
-    @expected_defect("H28-20")
     def test_answer_a_overrides_as_today(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -128,7 +127,6 @@ class _PriorWalk:
             effect = next(e for e in res["coverage"] if e["option"] == "A")
             self.assertEqual(effect["replaced"], ["REQ-EARS-001"])
 
-    @expected_defect("H28-20")
     def test_answer_b_carries_the_uncovered_earlier_rule_into_the_change(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -142,7 +140,6 @@ class _PriorWalk:
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002", "REQ-EARS-003"} <= set(active), active)
             self.assertNotIn("--accept-prior", self.section(cid, second), "the answered question is still prefilled")
 
-    @expected_defect("H28-20")
     def test_flipping_a_to_b_restores_the_earlier_rule(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -153,7 +150,6 @@ class _PriorWalk:
             entry = self.prior(cid, second)
             self.assertTrue(entry.get("complemented") and not entry.get("overridden"))
 
-    @expected_defect("H28-20")
     def test_a_later_answer_that_covers_every_earlier_rule_makes_the_question_moot(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -182,6 +178,17 @@ class _PriorWalk:
             for gap_id, _status in found:
                 self.assertEqual([d["impact"] for d in deferred_gaps(P, cid) if d["id"] == gap_id], ["operativo"])
                 self.assertFalse(any(gap_id in b for b in build_change_verdict(P, cid)["blockers"]))
+
+    def answer_blocking(self, cid: str) -> None:
+        """The lens round is not what this walk is about: its blocking questions are answered in prose."""
+        t = LABELS[self.language]
+        blocking = [r["id"] for r in self.change_gap_rows(cid) if str(r["status"]).strip("`") == "OPEN"
+                    and str(r["severity"]).strip("`") in ("critical", "high")]
+        blocks = [chr(10).join([f"### {gap_id}", f"- {t['answer']}: The request already says it.", f"- {t['owner']}: Head of Purchasing",
+                                f"- {t['evidence']}: Purchasing workshop notes, 2026-12-04", f"- {t['status']}: {t['confirmed']}", ""])
+                  for gap_id in blocking]
+        Path("input/blocking.md").write_text(chr(10).join(blocks), encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/blocking.md", "--change", cid)
 
     def change_gap_rows(self, cid: str) -> list[dict]:
         from tests.inc9d_support import gap_rows
@@ -216,6 +223,20 @@ class TestPriorFewerRulesEs(_PriorWalk, unittest.TestCase):
     two_reworded = ("Cuando la jefa de Compras intenta aprobar un alta que cargó ella misma, el sistema debe rechazar la aprobación "
                     "y registrar el intento. Cuando no hay otra jefatura disponible, el sistema debe enviar el alta a la gerencia "
                     "de Compras para su aprobación.")
+
+
+class TestCarryCandidates(unittest.TestCase):
+    """The pure choice of answer B: the uncovered earlier rules that are not already rows of the change."""
+
+    def test_a_rule_already_in_the_change_is_not_carried_again(self) -> None:
+        from sentinel.prior_decisions import carry_candidates
+
+        uncovered = [{"id": "REQ-EARS-002", "statement": "When x, the system shall y."},
+                     {"id": "GAP-CON-1#2", "statement": "When a, the system shall b."},
+                     {"id": "GAP-CON-1#3", "statement": "When c,  the system shall d."}]
+        active = [{"id": "REQ-EARS-002", "statement": "When x, the system shall y."},
+                  {"id": "REQ-EARS-009", "statement": "when c, the system shall d."}]
+        self.assertEqual([o["id"] for o in carry_candidates(uncovered, active)], ["GAP-CON-1#2"])
 
 
 if __name__ == "__main__":
