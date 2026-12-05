@@ -6,6 +6,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Documentation
+
+- The `/dashboard` HTML embeds the same status data as `/status --full`, so `last_change_id` is gone there too since 0.51.0; read `last_event_id`. A script that indexes a removed key fails with `KeyError`; one that reads it with a default gets `None`/`null`.
+
 ## [0.51.0] — 2026-12-05
 
 ### Breaking for JSON consumers / scripts
