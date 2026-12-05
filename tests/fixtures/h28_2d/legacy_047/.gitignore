@@ -1,0 +1,12 @@
+# Per-workspace ignore rules (IMP-212). You own this in your own project repo.
+# Your matured artifacts (discovery, gaps, brief, PRD, specs, backlog,
+# traceability) ARE the versionable source of truth and stay tracked. The paths
+# below stay OUT because they are reconstructible or regenerable, not evidence:
+memory.lancedb/
+08_context_packs/views/*.html
+08_context_packs/synthetic/
+# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.
+.sentinel/
+# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views.
+.series_work/
+08_context_packs/r*/views/*.html

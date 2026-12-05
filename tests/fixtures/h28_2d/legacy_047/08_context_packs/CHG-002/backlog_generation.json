@@ -1,0 +1,2760 @@
+{
+  "project_id": "ALTA_PROV",
+  "workflow": "backlog_generation",
+  "retrieval_plan": {
+    "workflow": "backlog_generation",
+    "version": 1
+  },
+  "slicing_model": "vertical_value_slices_with_spidr_lawrence_invest",
+  "domain_context_snapshot": {
+    "aggregate_hash": "a033708bb7c04a137222e52d6802b4e59ddbe77b3b6df274c91df5b42167597c",
+    "domains": {
+      "Product": {
+        "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+        "file_count": 14,
+        "files": [
+          {
+            "path": "07_changes/00_client_responses/answers_alta_en.md",
+            "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+          },
+          {
+            "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+            "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+            "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+            "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+            "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+            "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+            "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+          },
+          {
+            "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+            "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+          },
+          {
+            "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+            "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+          },
+          {
+            "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+            "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+          },
+          {
+            "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+            "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+          },
+          {
+            "path": "07_changes/metabolism_log.md",
+            "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+          },
+          {
+            "path": "07_changes/source_log.md",
+            "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+          }
+        ]
+      },
+      "Technology": {
+        "aggregate_hash": "empty",
+        "file_count": 0,
+        "files": []
+      },
+      "Design": {
+        "aggregate_hash": "empty",
+        "file_count": 0,
+        "files": []
+      },
+      "Quality": {
+        "aggregate_hash": "empty",
+        "file_count": 0,
+        "files": []
+      },
+      "Delivery": {
+        "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+        "file_count": 14,
+        "files": [
+          {
+            "path": "07_changes/00_client_responses/answers_alta_en.md",
+            "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+          },
+          {
+            "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+            "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+            "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+            "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+            "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+            "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+          },
+          {
+            "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+            "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+          },
+          {
+            "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+            "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+          },
+          {
+            "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+            "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+          },
+          {
+            "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+            "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+          },
+          {
+            "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+            "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+          },
+          {
+            "path": "07_changes/metabolism_log.md",
+            "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+          },
+          {
+            "path": "07_changes/source_log.md",
+            "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+          }
+        ]
+      }
+    }
+  },
+  "ears_requirements": [
+    {
+      "id": "REQ-EARS-001",
+      "pattern": "event",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing.",
+      "source": "GAP-ACCEPTANCE` / `EVT-001"
+    },
+    {
+      "id": "REQ-EARS-002",
+      "pattern": "event",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer.",
+      "source": "GAP-ACCEPTANCE` / `EVT-004"
+    }
+  ],
+  "sections": {
+    "epic_value": {
+      "query": "business outcome scope mvp kpi users product goal",
+      "domain": "any",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "business",
+        "product"
+      ],
+      "source_sections": [
+        "Executive Summary",
+        "Scope",
+        "Business Success"
+      ],
+      "results": [
+        {
+          "artifact_id": "GAP-001",
+          "artifact_type": "gap_report",
+          "domain": "product",
+          "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+          "chunk_id": "GAP-001::chunk-066",
+          "summary": "This table is kept for Sentinel traceability and automated processing.\n\n| Gap ID | Lens | Severity | Status | Parent | Description | Question For Client/Domain | Source Consulted |",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "GAP-001"
+          ],
+          "source_hash": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+            "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+            "line_start": 1164,
+            "line_end": 1198
+          }
+        },
+        {
+          "artifact_id": "DISC-003",
+          "artifact_type": "knowledge_ledger",
+          "domain": "product",
+          "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+          "chunk_id": "DISC-003::chunk-004",
+          "summary": "| Unit ID | Lens | Status | Statement | Evidence | Links |\n| --- | --- | --- | --- | --- | --- |\n| KLU-001 | product | CONFIRMED | In scope: registration form, approvals queue and ",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "RAW-001",
+            "GAP-001",
+            "DISC-003"
+          ],
+          "source_hash": "297195f2396f3c04320e99b0dadc3500892e5c2308a0467454e740184a222353",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/knowledge_state.md",
+            "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+            "line_start": 16,
+            "line_end": 81
+          }
+        },
+        {
+          "artifact_id": "SEED-001",
+          "artifact_type": "identity_seed_bank",
+          "domain": "product",
+          "section_path": "Identity Seeds - ALTA_PROV",
+          "chunk_id": "SEED-001::chunk-002",
+          "summary": "uths or pending truths extracted from evidence. Source files remain authoritative; memory is retrieval only.\n\n| Seed ID | Lens | Origin Type | Origin Ref | Atomic Statement | Statu",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "SEED-001"
+          ],
+          "source_hash": "332765e79f68fc23a578b71f603b193718257ee2d7f41a6895d021f7e1bced0d",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/identity_seeds.md",
+            "section_path": "Identity Seeds - ALTA_PROV",
+            "line_start": 3,
+            "line_end": 32
+          }
+        },
+        {
+          "artifact_id": "PRD-001",
+          "artifact_type": "prd",
+          "domain": "product",
+          "section_path": "ALTA_PROV - Strategic Foundation > 2. Project Scope > In Scope",
+          "chunk_id": "PRD-001::chunk-007",
+          "summary": "### In Scope\n\n- `[PENDING INPUT]` - resolve `GAP-PRODUCT-ASIS-TOBE` before treating this section as evidence-backed.\n- In scope: \"In scope: registration form, approvals queue and t",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "REQ-001",
+            "REQ-002",
+            "PRD-001",
+            "SPEC-001"
+          ],
+          "source_hash": "41d20dfc8f775bbc804b10e63285ca8ba09eeceee785caca2651ac3483162dcf",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+            "section_path": "ALTA_PROV - Strategic Foundation > 2. Project Scope > In Scope",
+            "line_start": 25,
+            "line_end": 29
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "functional_slicing": {
+      "query": "functional requirements acceptance criteria given when then business rules jtbd",
+      "domain": "product",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "product",
+        "quality"
+      ],
+      "source_sections": [
+        "Functional Requirements",
+        "Spec Units",
+        "Normalized Requirement"
+      ],
+      "results": [
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Closed Gaps",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP::chunk-002",
+          "summary": "## Closed Gaps\n\n- `GAP-BUSINESS-RULES`: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of",
+          "why_retrieved": "lexical match; domain=product; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP"
+          ],
+          "source_hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Closed Gaps",
+            "line_start": 6,
+            "line_end": 9
+          }
+        },
+        {
+          "artifact_id": "DEC-012",
+          "artifact_type": "gap_resolution_report",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Closed Gaps",
+          "chunk_id": "DEC-012::chunk-002",
+          "summary": "## Closed Gaps\n\n- `GAP-BUSINESS-RULES`: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of",
+          "why_retrieved": "lexical match; domain=product; recency boost (iteration 1)",
+          "trace_ids": [
+            "CHG-005",
+            "DEC-012"
+          ],
+          "source_hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Closed Gaps",
+            "line_start": 6,
+            "line_end": 9
+          }
+        },
+        {
+          "artifact_id": "SPEC-U-003",
+          "artifact_type": "spec_unit",
+          "domain": "product",
+          "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+          "chunk_id": "SPEC-U-003::chunk-004",
+          "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+          "why_retrieved": "lexical match; domain=product; recency boost (iteration 1)",
+          "trace_ids": [
+            "SPEC-U-003"
+          ],
+          "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+            "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+            "line_start": 27,
+            "line_end": 31
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "GAP-BUSINESS-RULES",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-MD::chunk-001",
+          "summary": "### GAP-BUSINESS-RULES\n- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purcha",
+          "why_retrieved": "lexical match; domain=product; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-MD"
+          ],
+          "source_hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en.md",
+            "section_path": "GAP-BUSINESS-RULES",
+            "line_start": 1,
+            "line_end": 8
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "technical_dependencies": {
+      "query": "architecture integrations dependencies data ownership contracts failure behavior nfr",
+      "domain": "technical",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "technical"
+      ],
+      "source_sections": [
+        "Dependency Map",
+        "Non-Functional Requirements"
+      ],
+      "results": [],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "ux_states": {
+      "query": "journey screens states validations copy accessibility empty loading error success permission",
+      "domain": "design",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "design",
+        "quality"
+      ],
+      "source_sections": [
+        "Users And Personas",
+        "Risks And Assumptions"
+      ],
+      "results": [],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "quality_risks": {
+      "query": "acceptance testability edge cases regression security privacy auditability evidence",
+      "domain": "quality",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "quality",
+        "compliance"
+      ],
+      "source_sections": [
+        "Acceptance",
+        "Risks",
+        "Functional Requirements"
+      ],
+      "results": [
+        {
+          "artifact_id": "SEED-002",
+          "artifact_type": "identity_seed",
+          "domain": "quality",
+          "section_path": "Identity Seeds - ALTA_PROV",
+          "chunk_id": "SEED-002::chunk-002",
+          "summary": "uths or pending truths extracted from evidence. Source files remain authoritative; memory is retrieval only.\n\n| Seed ID | Lens | Origin Type | Origin Ref | Atomic Statement | Statu",
+          "why_retrieved": "lexical match; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "SEED-002"
+          ],
+          "source_hash": "332765e79f68fc23a578b71f603b193718257ee2d7f41a6895d021f7e1bced0d",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/identity_seeds.md",
+            "section_path": "Identity Seeds - ALTA_PROV",
+            "line_start": 3,
+            "line_end": 32
+          }
+        },
+        {
+          "artifact_id": "AC-002",
+          "artifact_type": "acceptance_criteria",
+          "domain": "quality",
+          "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Agent Execution Contract",
+          "chunk_id": "AC-002::chunk-007",
+          "summary": "| Field | Value |\n| --- | --- |\n| Readiness | Ready With Domain Evidence |\n| Agent profile | Product-to-implementation planning agent |\n| Decision priority | Business value > corre",
+          "why_retrieved": "lexical match; workflow hint; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "AC-002"
+          ],
+          "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+            "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Agent Execution Contract",
+            "line_start": 46,
+            "line_end": 58
+          }
+        },
+        {
+          "artifact_id": "AC-002",
+          "artifact_type": "acceptance_criteria",
+          "domain": "quality",
+          "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+          "chunk_id": "AC-002::chunk-014",
+          "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-002-01 | fail-to-pass | Given `SPEC-U-002` is confirmed and its sources are available, When an analyst submits a sup",
+          "why_retrieved": "lexical match; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "AC-002"
+          ],
+          "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+            "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+            "line_start": 100,
+            "line_end": 106
+          }
+        },
+        {
+          "artifact_id": "AC-001",
+          "artifact_type": "acceptance_criteria",
+          "domain": "quality",
+          "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Agent Execution Contract",
+          "chunk_id": "AC-001::chunk-007",
+          "summary": "| Field | Value |\n| --- | --- |\n| Readiness | Ready With Domain Evidence |\n| Agent profile | Product-to-implementation planning agent |\n| Decision priority | Business value > corre",
+          "why_retrieved": "lexical match; workflow hint; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "AC-001"
+          ],
+          "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+            "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Agent Execution Contract",
+            "line_start": 47,
+            "line_end": 59
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "open_uncertainty": {
+      "query": "pending input gaps assumptions decisions dependencies roadmap blockers",
+      "domain": "any",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "product",
+        "delivery"
+      ],
+      "source_sections": [
+        "Risks And Assumptions",
+        "Mandatory Constraints"
+      ],
+      "results": [
+        {
+          "artifact_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Regeneration Diff - specs.md > Sections Added",
+          "chunk_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD::chunk-003",
+          "summary": "## Sections Added\n\n- None.",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD"
+          ],
+          "source_hash": "67586fad70cab0e33fe0173999d48a9cae1dd0bdec8af62780f1d203a63871ce",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/04_regeneration/regen-003-specs-md.md",
+            "section_path": "Regeneration Diff - specs.md > Sections Added",
+            "line_start": 25,
+            "line_end": 27
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Regeneration Diff - specs.md",
+          "chunk_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD::chunk-001",
+          "summary": "# Regeneration Diff - specs.md\n\n- Project: `ALTA_PROV`\n- Triggering change: `EVT-004`\n- Lines added: 7\n- Lines removed: 14\n\nDelta markers use the closed vocabulary `ADDED` | `MODIF",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD"
+          ],
+          "source_hash": "67586fad70cab0e33fe0173999d48a9cae1dd0bdec8af62780f1d203a63871ce",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/04_regeneration/regen-003-specs-md.md",
+            "section_path": "Regeneration Diff - specs.md",
+            "line_start": 1,
+            "line_end": 8
+          }
+        },
+        {
+          "artifact_id": "SLICE-PLAN-JSON",
+          "artifact_type": "slice_plan",
+          "domain": "delivery",
+          "section_path": "",
+          "chunk_id": "SLICE-PLAN-JSON::chunk-001",
+          "summary": "{\n  \"project_id\": \"ALTA_PROV\",\n  \"workflow\": \"slice_plan\",\n  \"generated_from\": {\n    \"backlog\": \"04_backlog/\",\n    \"implementation_readiness\": \"08_context_packs/implementation_read",
+          "why_retrieved": "lexical match; workflow hint; recency boost (iteration 1)",
+          "trace_ids": [
+            "US-001",
+            "US-002"
+          ],
+          "source_hash": "7bcbfc3eaf7ccf9fc0db2c40780ff85a362964ad07ee3372891b8293cbeff0fa",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/08_context_packs/slice_plan.json",
+            "section_path": "",
+            "line_start": 1,
+            "line_end": 531
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Regeneration Diff - specs.md > Sections Removed",
+          "chunk_id": "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD::chunk-004",
+          "summary": "## Sections Removed\n\n- #### Acceptance criteria\n- #### Executable verification\n- ## 2. Business Lens\n- ### 2.1 Actors and Goals by Role\n\nReview this artifact against the triggering",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD"
+          ],
+          "source_hash": "67586fad70cab0e33fe0173999d48a9cae1dd0bdec8af62780f1d203a63871ce",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/04_regeneration/regen-003-specs-md.md",
+            "section_path": "Regeneration Diff - specs.md > Sections Removed",
+            "line_start": 29,
+            "line_end": 36
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "enabler_boundary": {
+      "query": "SAD architecture as-is to-be frontend backend prototype enabler foundation cross-cutting precondition",
+      "domain": "any",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "technical",
+        "design",
+        "delivery"
+      ],
+      "source_sections": [
+        "Dependency Map",
+        "Backlog-Relevant Contract"
+      ],
+      "results": [
+        {
+          "artifact_id": "GAP-001",
+          "artifact_type": "gap_report",
+          "domain": "product",
+          "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+          "chunk_id": "GAP-001::chunk-066",
+          "summary": "This table is kept for Sentinel traceability and automated processing.\n\n| Gap ID | Lens | Severity | Status | Parent | Description | Question For Client/Domain | Source Consulted |",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "GAP-001"
+          ],
+          "source_hash": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+            "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+            "line_start": 1164,
+            "line_end": 1198
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP::chunk-006",
+          "summary": "- `GAP-BUSINESS-RULE-WEAK-WORD-SMELL`: Business rules are named with weak wording instead of explicit thresholds, exceptions, or decision logic.\n- `GAP-BACKLOG-SLICING-READINESS`: ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-CHANGE-MODIFY-RULES-AFFECTS-EN-GAP-RESOLUTION-REP"
+          ],
+          "source_hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+            "line_start": 21,
+            "line_end": 35
+          }
+        },
+        {
+          "artifact_id": "DEC-012",
+          "artifact_type": "gap_resolution_report",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+          "chunk_id": "DEC-012::chunk-006",
+          "summary": "- `GAP-BUSINESS-RULE-WEAK-WORD-SMELL`: Business rules are named with weak wording instead of explicit thresholds, exceptions, or decision logic.\n- `GAP-BACKLOG-SLICING-READINESS`: ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CHG-005",
+            "DEC-012"
+          ],
+          "source_hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+            "line_start": 21,
+            "line_end": 35
+          }
+        }
+      ],
+      "disclosure_deduped": 1,
+      "disclosure_truncated": 0
+    },
+    "execution_commands": {
+      "query": "build test lint typecheck migration docker boot environment commands",
+      "domain": "technical",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "technical",
+        "quality"
+      ],
+      "source_sections": [
+        "Execution Pointer",
+        "Progressive Disclosure Context Map"
+      ],
+      "results": [],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "critical_surfaces": {
+      "query": "files routes modules components database schema api contract tests critical surfaces blast radius",
+      "domain": "any",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "technical",
+        "quality"
+      ],
+      "source_sections": [
+        "Backlog-Relevant Contract",
+        "Dependency Map"
+      ],
+      "results": [
+        {
+          "artifact_id": "GAP-001",
+          "artifact_type": "gap_report",
+          "domain": "product",
+          "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+          "chunk_id": "GAP-001::chunk-066",
+          "summary": "This table is kept for Sentinel traceability and automated processing.\n\n| Gap ID | Lens | Severity | Status | Parent | Description | Question For Client/Domain | Source Consulted |",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "GAP-001"
+          ],
+          "source_hash": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+            "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+            "line_start": 1164,
+            "line_end": 1198
+          }
+        }
+      ],
+      "disclosure_deduped": 3,
+      "disclosure_truncated": 0
+    },
+    "engineering_practices": {
+      "query": "handbook coding standards architecture decision adr error handling logging conventions",
+      "domain": "technical",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "technical",
+        "delivery"
+      ],
+      "source_sections": [
+        "Mandatory Constraints",
+        "Execution Pointer"
+      ],
+      "results": [],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "design_match": {
+      "query": "figma prototype component tokens design system visual states interaction accessibility",
+      "domain": "design",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "design"
+      ],
+      "source_sections": [
+        "Users And Personas",
+        "Suggested Or Assigned Team"
+      ],
+      "results": [],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0
+    },
+    "regression_contract": {
+      "query": "test suite regression fail-to-pass pass-to-pass test data automation quality gate evidence",
+      "domain": "quality",
+      "filters": {},
+      "limit": 4,
+      "budget_chars": 1800,
+      "summary_chars": 260,
+      "lenses": [
+        "quality"
+      ],
+      "source_sections": [
+        "Acceptance",
+        "Traceability",
+        "Quality"
+      ],
+      "results": [
+        {
+          "artifact_id": "AC-002",
+          "artifact_type": "acceptance_criteria",
+          "domain": "quality",
+          "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Context References",
+          "chunk_id": "AC-002::chunk-004",
+          "summary": "## Context References\n\n| Context Type | Source |\n| --- | --- |\n| Product requirement | `REQ-001`, `PRD-001`, `SPEC-001`, `SPEC-U-002`, `REQ-EARS-002` |\n| Normalized EARS requiremen",
+          "why_retrieved": "lexical match; workflow hint; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "AC-002"
+          ],
+          "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+            "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Context References",
+            "line_start": 25,
+            "line_end": 32
+          }
+        },
+        {
+          "artifact_id": "REQ-004",
+          "artifact_type": "ears_requirement",
+          "domain": "quality",
+          "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+          "chunk_id": "REQ-004::chunk-002",
+          "summary": "## Normalized Requirements (EARS)\n\n| ID | Pattern | Delta | Statement | Source | Afecta | Superficie |\n| --- | --- | --- | --- | --- | --- | --- |\n| REQ-EARS-003 | event | UNCHANGE",
+          "why_retrieved": "lexical match; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "REQ-004"
+          ],
+          "source_hash": "f33d43ce72a41a4d4dee83d16c53c1183d2c860536781ed66664ec72a5170af5",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/CHG-002/requirements.md",
+            "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+            "line_start": 3,
+            "line_end": 9
+          }
+        },
+        {
+          "artifact_id": "AC-002",
+          "artifact_type": "acceptance_criteria",
+          "domain": "quality",
+          "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Retrieval Plan For Execution Agents",
+          "chunk_id": "AC-002::chunk-010",
+          "summary": "## Retrieval Plan For Execution Agents\n\n| Agent | Domain | Query | Expected Evidence | Required Before |\n| --- | --- | --- | --- | --- |\n| Planner | any | `US-002 SPEC-U-002 - an a",
+          "why_retrieved": "lexical match; domain=quality; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "AC-002"
+          ],
+          "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+            "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Retrieval Plan For Execution Agents",
+            "line_start": 73,
+            "line_end": 78
+          }
+        }
+      ],
+      "disclosure_deduped": 1,
+      "disclosure_truncated": 0
+    }
+  },
+  "disclosure_budget": {
+    "global_budget_chars": 12000,
+    "used_chars": 3986,
+    "kept_chunks": 23,
+    "deduped_chunks": 5,
+    "truncated_chunks": 0
+  },
+  "domain_context_coverage": [
+    {
+      "domain": "Product",
+      "evidence": "`GAP-001` (gap_report, Discovery Gaps - ALTA_PROV > Framework Trace Table)",
+      "status": "Confirmed",
+      "impact": "Defines value, scope, slicing, FR/JTBD links and acceptance intent."
+    },
+    {
+      "domain": "Technology",
+      "evidence": "`GAP-001` (gap_report, Discovery Gaps - ALTA_PROV > Framework Trace Table)",
+      "status": "Confirmed",
+      "impact": "Defines architecture, commands, affected surfaces, constraints and implementation risks."
+    },
+    {
+      "domain": "Design",
+      "evidence": "[PENDING DOMAIN CONTEXT]",
+      "status": "Pending",
+      "impact": "Defines journeys, screens, states, components, tokens and interaction rules."
+    },
+    {
+      "domain": "Quality",
+      "evidence": "`SEED-002` (identity_seed, Identity Seeds - ALTA_PROV)",
+      "status": "Confirmed",
+      "impact": "Defines testability, regression, evidence, test data and quality gates."
+    },
+    {
+      "domain": "Delivery",
+      "evidence": "`CTX-07-CHANGES-04-REGENERATION-REGEN-003-SPECS-MD-MD` (change_context, Regeneration Diff - specs.md > Sections Added)",
+      "status": "Confirmed",
+      "impact": "Defines blockers, sequencing, dependencies, roadmap and planning uncertainty."
+    }
+  ],
+  "per_story": {
+    "US-003": {
+      "story_id": "US-003",
+      "source_unit": "SPEC-U-004",
+      "workflow": "backlog_generation_story",
+      "retrieval_plan": {
+        "workflow": "backlog_generation",
+        "version": 1
+      },
+      "slicing_model": "vertical_value_slices_with_spidr_lawrence_invest",
+      "domain_context_snapshot": {
+        "aggregate_hash": "a033708bb7c04a137222e52d6802b4e59ddbe77b3b6df274c91df5b42167597c",
+        "domains": {
+          "Product": {
+            "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+            "file_count": 14,
+            "files": [
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en.md",
+                "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+              },
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+                "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+                "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+                "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+                "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+                "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+                "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+                "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+                "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+                "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+                "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+                "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+              },
+              {
+                "path": "07_changes/metabolism_log.md",
+                "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+              },
+              {
+                "path": "07_changes/source_log.md",
+                "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+              }
+            ]
+          },
+          "Technology": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Design": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Quality": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Delivery": {
+            "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+            "file_count": 14,
+            "files": [
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en.md",
+                "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+              },
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+                "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+                "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+                "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+                "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+                "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+                "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+                "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+                "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+                "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+                "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+                "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+              },
+              {
+                "path": "07_changes/metabolism_log.md",
+                "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+              },
+              {
+                "path": "07_changes/source_log.md",
+                "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+              }
+            ]
+          }
+        }
+      },
+      "sections": {
+        "epic_value": {
+          "query": "business outcome scope mvp kpi users product goal\n\nLens vocabulary: objetivo objective outcome resultado goal purpose proposito prop sito aim usuario user persona actor regla rule validacion validaci condicion condici exclusion exclusi pain dolor frecuencia frequency proficiency habilidad perfil source fuente baseline medido measured metrica trica metricas tricas metric metrics kpi kpis indicador indicadores indicator indicators scorecard card cards tarjeta tarjetas definicion definici definition formula rmula calculo lculo calculation calcula computed unidad unit linea base nea umbral threshold metodo medicion todo medici out scope fuera alcance excluded from excluido not\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "business",
+            "product"
+          ],
+          "source_sections": [
+            "Executive Summary",
+            "Scope",
+            "Business Success"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005",
+              "summary": "# SPEC-U-004 - REQ-EARS-005",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005",
+                "line_start": 18,
+                "line_end": 18
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            }
+          ]
+        },
+        "functional_slicing": {
+          "query": "functional requirements acceptance criteria given when then business rules jtbd\n\nLens vocabulary: alcance scope out as-is to-be situacion actual situaci proceso ideal estado futuro slice slicing vertical historia story epica epic workflow path variante variant mvp fr- requerimiento funcional functional requirement acceptance criteria criterios aceptacion aceptaci given when then would you could what like seria bueno ser haria har podria podr gustaria gustar les lifecycle ciclo vida state machine quina estados maquina possible statuses posibles status the request solicitud transition transici transicion moves pasa entry exit entrada salida expires vence obsolete obsoleto\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "product",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "product",
+            "quality"
+          ],
+          "source_sections": [
+            "Functional Requirements",
+            "Spec Units",
+            "Normalized Requirement"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "EPIC-001",
+              "artifact_type": "epic",
+              "domain": "product",
+              "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese normalized statements come from `02_requirements/requirements.md`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "EPIC-001"
+              ],
+              "source_hash": "aca47b3dc1f2dc682a2bfb6e0ded1c3cb595bb93c934cbf06bc58cb12789fafa",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/EPIC-001.md",
+                "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+                "line_start": 33,
+                "line_end": 40
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            }
+          ]
+        },
+        "technical_dependencies": {
+          "query": "architecture integrations dependencies data ownership contracts failure behavior nfr\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical"
+          ],
+          "source_sections": [
+            "Dependency Map",
+            "Non-Functional Requirements"
+          ],
+          "results": []
+        },
+        "ux_states": {
+          "query": "journey screens states validations copy accessibility empty loading error success permission\n\nLens vocabulary: screen pantalla dashboard portal page web app journey flow flujo navigation navegacion navegaci wireframe mock prototype prototipo recorrido loading empty error state estado vac vacio spinner skeleton states estados recovery figma maqueta desktop only solo mobile sin versi vil version movil not responsive consequence consecuencia impact impacto therefore por tanto users usuarios viles moviles criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "design",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "design",
+            "quality"
+          ],
+          "source_sections": [
+            "Users And Personas",
+            "Risks And Assumptions"
+          ],
+          "results": []
+        },
+        "quality_risks": {
+          "query": "acceptance testability edge cases regression security privacy auditability evidence\n\nLens vocabulary: criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe seguridad security privacidad privacy compliance normativa restriccion restricci gobernanza glosario glossary means significa define como defined refers definition definici definicion terminology terminolog mandatory obligatorio audit auditoria auditor governance pending input personal datos personales pii national dni email address correo electr nico phone number mero tel fono customer del cliente classification clasificaci clasificacion purpose finalidad prop sito\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "quality",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "quality",
+            "compliance"
+          ],
+          "source_sections": [
+            "Acceptance",
+            "Risks",
+            "Functional Requirements"
+          ],
+          "results": [
+            {
+              "artifact_id": "REQ-004",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\n| ID | Pattern | Delta | Statement | Source | Afecta | Superficie |\n| --- | --- | --- | --- | --- | --- | --- |\n| REQ-EARS-003 | event | UNCHANGE",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-004"
+              ],
+              "source_hash": "f33d43ce72a41a4d4dee83d16c53c1183d2c860536781ed66664ec72a5170af5",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/CHG-002/requirements.md",
+                "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+                "line_start": 3,
+                "line_end": 9
+              }
+            },
+            {
+              "artifact_id": "REQ-003",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\nTestable statements normalized from confirmed functional answers (IMP-026). Specs and backlog cite these by `REQ-EARS-*`; prose answers stay as s",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-003"
+              ],
+              "source_hash": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/requirements.md",
+                "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+                "line_start": 11,
+                "line_end": 18
+              }
+            },
+            {
+              "artifact_id": "SEED-002",
+              "artifact_type": "identity_seed",
+              "domain": "quality",
+              "section_path": "Identity Seeds - ALTA_PROV",
+              "summary": "uths or pending truths extracted from evidence. Source files remain authoritative; memory is retrieval only.\n\n| Seed ID | Lens | Origin Type | Origin Ref | Atomic Statement | Statu",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "SEED-002"
+              ],
+              "source_hash": "332765e79f68fc23a578b71f603b193718257ee2d7f41a6895d021f7e1bced0d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/01_discovery/identity_seeds.md",
+                "section_path": "Identity Seeds - ALTA_PROV",
+                "line_start": 3,
+                "line_end": 32
+              }
+            },
+            {
+              "artifact_id": "CHG-001",
+              "artifact_type": "acceptance_criteria_delta",
+              "domain": "quality",
+              "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+              "summary": "the criterion of the story that replaces it. A story in progress or Done is flagged for review, not changed.\n\n| Story | AC | Delta | Change | Frozen Criterion | Current Criterion |",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "CHG-001"
+              ],
+              "source_hash": "16eba0731de894bd3c80e4ff25c3530f4430a63f5069a5fe8e5a866e63ae530e",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/acceptance_criteria_deltas.md",
+                "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+                "line_start": 9,
+                "line_end": 17
+              }
+            }
+          ]
+        },
+        "open_uncertainty": {
+          "query": "pending input gaps assumptions decisions dependencies roadmap blockers\n\nLens vocabulary: alcance scope out as-is to-be situacion actual situaci proceso ideal estado futuro slice slicing vertical historia story epica epic workflow path variante variant mvp fr- requerimiento funcional functional requirement acceptance criteria criterios aceptacion aceptaci given when then would you could what like seria bueno ser haria har podria podr gustaria gustar les lifecycle ciclo vida state machine quina estados maquina possible statuses posibles status the request solicitud transition transici transicion moves pasa entry exit entrada salida expires vence obsolete obsoleto\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "product",
+            "delivery"
+          ],
+          "source_sections": [
+            "Risks And Assumptions",
+            "Mandatory Constraints"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "US-002",
+              "artifact_type": "user_story",
+              "domain": "functional",
+              "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+              "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-002-01 | fail-to-pass | Given `SPEC-U-002` is confirmed and its sources are available, When an analyst submits a sup",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "EPIC-001",
+                "US-002",
+                "AC-002",
+                "REQ-001",
+                "PRD-001",
+                "SPEC-001",
+                "SPEC-U-002",
+                "REQ-EARS-002"
+              ],
+              "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+                "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+                "line_start": 100,
+                "line_end": 106
+              }
+            },
+            {
+              "artifact_id": "US-001",
+              "artifact_type": "user_story",
+              "domain": "functional",
+              "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+              "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-001-01 | fail-to-pass | Given `SPEC-U-001` is confirmed and its sources are available, When an analyst submits a sup",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "US-001"
+              ],
+              "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+                "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+                "line_start": 101,
+                "line_end": 107
+              }
+            }
+          ]
+        },
+        "enabler_boundary": {
+          "query": "SAD architecture as-is to-be frontend backend prototype enabler foundation cross-cutting precondition\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "design",
+            "delivery"
+          ],
+          "source_sections": [
+            "Dependency Map",
+            "Backlog-Relevant Contract"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "GAP-001",
+              "artifact_type": "gap_report",
+              "domain": "product",
+              "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+              "summary": "This table is kept for Sentinel traceability and automated processing.\n\n| Gap ID | Lens | Severity | Status | Parent | Description | Question For Client/Domain | Source Consulted |",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "GAP-001"
+              ],
+              "source_hash": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+                "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+                "line_start": 1164,
+                "line_end": 1198
+              }
+            },
+            {
+              "artifact_id": "DISC-003",
+              "artifact_type": "knowledge_ledger",
+              "domain": "product",
+              "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+              "summary": "| Unit ID | Lens | Status | Statement | Evidence | Links |\n| --- | --- | --- | --- | --- | --- |\n| KLU-001 | product | CONFIRMED | In scope: registration form, approvals queue and ",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "RAW-001",
+                "GAP-001",
+                "DISC-003"
+              ],
+              "source_hash": "297195f2396f3c04320e99b0dadc3500892e5c2308a0467454e740184a222353",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/01_discovery/knowledge_state.md",
+                "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+                "line_start": 16,
+                "line_end": 81
+              }
+            }
+          ]
+        },
+        "execution_commands": {
+          "query": "build test lint typecheck migration docker boot environment commands\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "quality"
+          ],
+          "source_sections": [
+            "Execution Pointer",
+            "Progressive Disclosure Context Map"
+          ],
+          "results": []
+        },
+        "critical_surfaces": {
+          "query": "files routes modules components database schema api contract tests critical surfaces blast radius\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "quality"
+          ],
+          "source_sections": [
+            "Backlog-Relevant Contract",
+            "Dependency Map"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-004",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-004"
+              ],
+              "source_hash": "2b86190bc12deaecc9a6a74cd0a090abdba95c8ab9d25a2aa6640426e45490c0",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+                "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "REQ-004",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\n| ID | Pattern | Delta | Statement | Source | Afecta | Superficie |\n| --- | --- | --- | --- | --- | --- | --- |\n| REQ-EARS-003 | event | UNCHANGE",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-004"
+              ],
+              "source_hash": "f33d43ce72a41a4d4dee83d16c53c1183d2c860536781ed66664ec72a5170af5",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/CHG-002/requirements.md",
+                "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+                "line_start": 3,
+                "line_end": 9
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            }
+          ]
+        },
+        "engineering_practices": {
+          "query": "handbook coding standards architecture decision adr error handling logging conventions\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "delivery"
+          ],
+          "source_sections": [
+            "Mandatory Constraints",
+            "Execution Pointer"
+          ],
+          "results": []
+        },
+        "design_match": {
+          "query": "figma prototype component tokens design system visual states interaction accessibility\n\nLens vocabulary: screen pantalla dashboard portal page web app journey flow flujo navigation navegacion navegaci wireframe mock prototype prototipo recorrido loading empty error state estado vac vacio spinner skeleton states estados recovery figma maqueta desktop only solo mobile sin versi vil version movil not responsive consequence consecuencia impact impacto therefore por tanto users usuarios viles moviles\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "design",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "design"
+          ],
+          "source_sections": [
+            "Users And Personas",
+            "Suggested Or Assigned Team"
+          ],
+          "results": []
+        },
+        "regression_contract": {
+          "query": "test suite regression fail-to-pass pass-to-pass test data automation quality gate evidence\n\nLens vocabulary: criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe\n\nStory: US-003\nSpec Unit: SPEC-U-004\nTitle: SPEC-U-004 - REQ-EARS-005\nStatement: When the Head of Purchasing names a delegate, the system shall let the delegate approve registrations in her place.\nEARS: REQ-EARS-005\nSlicing Pattern: \nTrace:",
+          "domain": "quality",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "quality"
+          ],
+          "source_sections": [
+            "Acceptance",
+            "Traceability",
+            "Quality"
+          ],
+          "results": [
+            {
+              "artifact_id": "TC-001",
+              "artifact_type": "test_case",
+              "domain": "quality",
+              "section_path": "Test Case Set - US-001 > Coverage Matrix",
+              "summary": "| Test Step | Acceptance Criterion |\n| --- | --- |\n| TC step AC-001-01 [fail-to-pass] | AC-001-01 [fail-to-pass]: Given `SPEC-U-001` is confirmed and its sources are available, Whe",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "US-001",
+                "TC-001"
+              ],
+              "source_hash": "dfac3fa173a181044cdd6bd18f22a979a3ed82883b75cafa768739961e904c67",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/05_quality/TC-001.md",
+                "section_path": "Test Case Set - US-001 > Coverage Matrix",
+                "line_start": 9,
+                "line_end": 15
+              }
+            },
+            {
+              "artifact_id": "REQ-004",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\n| ID | Pattern | Delta | Statement | Source | Afecta | Superficie |\n| --- | --- | --- | --- | --- | --- | --- |\n| REQ-EARS-003 | event | UNCHANGE",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-004"
+              ],
+              "source_hash": "f33d43ce72a41a4d4dee83d16c53c1183d2c860536781ed66664ec72a5170af5",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/CHG-002/requirements.md",
+                "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+                "line_start": 3,
+                "line_end": 9
+              }
+            },
+            {
+              "artifact_id": "AC-001",
+              "artifact_type": "acceptance_criteria",
+              "domain": "quality",
+              "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+              "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-001-01 | fail-to-pass | Given `SPEC-U-001` is confirmed and its sources are available, When an analyst submits a sup",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "AC-001"
+              ],
+              "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+                "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+                "line_start": 101,
+                "line_end": 107
+              }
+            },
+            {
+              "artifact_id": "CHG-001",
+              "artifact_type": "acceptance_criteria_delta",
+              "domain": "quality",
+              "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+              "summary": "the criterion of the story that replaces it. A story in progress or Done is flagged for review, not changed.\n\n| Story | AC | Delta | Change | Frozen Criterion | Current Criterion |",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "CHG-001"
+              ],
+              "source_hash": "16eba0731de894bd3c80e4ff25c3530f4430a63f5069a5fe8e5a866e63ae530e",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/acceptance_criteria_deltas.md",
+                "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+                "line_start": 9,
+                "line_end": 17
+              }
+            }
+          ]
+        }
+      },
+      "domain_context_coverage": [
+        {
+          "domain": "Product",
+          "evidence": "`SPEC-U-004` (spec_unit, SPEC-U-004 - REQ-EARS-005 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines value, scope, slicing, FR/JTBD links and acceptance intent."
+        },
+        {
+          "domain": "Technology",
+          "evidence": "`SPEC-U-004` (spec_unit, SPEC-U-004 - REQ-EARS-005 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines architecture, commands, affected surfaces, constraints and implementation risks."
+        },
+        {
+          "domain": "Design",
+          "evidence": "[PENDING DOMAIN CONTEXT]",
+          "status": "Pending",
+          "impact": "Defines journeys, screens, states, components, tokens and interaction rules."
+        },
+        {
+          "domain": "Quality",
+          "evidence": "`REQ-004` (ears_requirement, Change requirements CHG-002 > Normalized Requirements (EARS))",
+          "status": "Confirmed",
+          "impact": "Defines testability, regression, evidence, test data and quality gates."
+        },
+        {
+          "domain": "Delivery",
+          "evidence": "`SPEC-U-004` (spec_unit, SPEC-U-004 - REQ-EARS-005 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines blockers, sequencing, dependencies, roadmap and planning uncertainty."
+        }
+      ]
+    },
+    "US-004": {
+      "story_id": "US-004",
+      "source_unit": "SPEC-U-003",
+      "workflow": "backlog_generation_story",
+      "retrieval_plan": {
+        "workflow": "backlog_generation",
+        "version": 1
+      },
+      "slicing_model": "vertical_value_slices_with_spidr_lawrence_invest",
+      "domain_context_snapshot": {
+        "aggregate_hash": "a033708bb7c04a137222e52d6802b4e59ddbe77b3b6df274c91df5b42167597c",
+        "domains": {
+          "Product": {
+            "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+            "file_count": 14,
+            "files": [
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en.md",
+                "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+              },
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+                "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+                "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+                "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+                "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+                "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+                "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+                "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+                "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+                "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+                "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+                "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+              },
+              {
+                "path": "07_changes/metabolism_log.md",
+                "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+              },
+              {
+                "path": "07_changes/source_log.md",
+                "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+              }
+            ]
+          },
+          "Technology": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Design": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Quality": {
+            "aggregate_hash": "empty",
+            "file_count": 0,
+            "files": []
+          },
+          "Delivery": {
+            "aggregate_hash": "a5d660ca07b3197b2e7ecf79873ee2105ac209e9375209701d31f8b868693829",
+            "file_count": 14,
+            "files": [
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en.md",
+                "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+              },
+              {
+                "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+                "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+                "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+                "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+                "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+                "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+                "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337"
+              },
+              {
+                "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+                "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+                "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+              },
+              {
+                "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+                "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+                "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+              },
+              {
+                "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+                "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+              },
+              {
+                "path": "07_changes/metabolism_log.md",
+                "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+              },
+              {
+                "path": "07_changes/source_log.md",
+                "hash": "08845f0d1ea5d160b2b74d7d35e59fcf54a7d5948fb4050110ca3079c138e1cf"
+              }
+            ]
+          }
+        }
+      },
+      "sections": {
+        "epic_value": {
+          "query": "business outcome scope mvp kpi users product goal\n\nLens vocabulary: objetivo objective outcome resultado goal purpose proposito prop sito aim usuario user persona actor regla rule validacion validaci condicion condici exclusion exclusi pain dolor frecuencia frequency proficiency habilidad perfil source fuente baseline medido measured metrica trica metricas tricas metric metrics kpi kpis indicador indicadores indicator indicators scorecard card cards tarjeta tarjetas definicion definici definition formula rmula calculo lculo calculation calcula computed unidad unit linea base nea umbral threshold metodo medicion todo medici out scope fuera alcance excluded from excluido not\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "business",
+            "product"
+          ],
+          "source_sections": [
+            "Executive Summary",
+            "Scope",
+            "Business Success"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so test",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+                "line_start": 110,
+                "line_end": 117
+              }
+            },
+            {
+              "artifact_id": "SPEC-U-001",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-001 - REQ-EARS-001 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-001` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001",
+                "SPEC-U-001",
+                "REQ-EARS-001"
+              ],
+              "source_hash": "d33125031ffe02f30d9364f8f925943cb9dd09c40826f8ab90c61f326dadb111",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/units/SPEC-U-001.md",
+                "section_path": "SPEC-U-001 - REQ-EARS-001 > Normalized Requirement",
+                "line_start": 28,
+                "line_end": 32
+              }
+            }
+          ]
+        },
+        "functional_slicing": {
+          "query": "functional requirements acceptance criteria given when then business rules jtbd\n\nLens vocabulary: alcance scope out as-is to-be situacion actual situaci proceso ideal estado futuro slice slicing vertical historia story epica epic workflow path variante variant mvp fr- requerimiento funcional functional requirement acceptance criteria criterios aceptacion aceptaci given when then would you could what like seria bueno ser haria har podria podr gustaria gustar les lifecycle ciclo vida state machine quina estados maquina possible statuses posibles status the request solicitud transition transici transicion moves pasa entry exit entrada salida expires vence obsolete obsoleto\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "product",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "product",
+            "quality"
+          ],
+          "source_sections": [
+            "Functional Requirements",
+            "Spec Units",
+            "Normalized Requirement"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "EPIC-001",
+              "artifact_type": "epic",
+              "domain": "product",
+              "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese normalized statements come from `02_requirements/requirements.md`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "EPIC-001"
+              ],
+              "source_hash": "aca47b3dc1f2dc682a2bfb6e0ded1c3cb595bb93c934cbf06bc58cb12789fafa",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/EPIC-001.md",
+                "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+                "line_start": 33,
+                "line_end": 40
+              }
+            },
+            {
+              "artifact_id": "PRD-001",
+              "artifact_type": "prd",
+              "domain": "product",
+              "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+              "summary": "### Confirmed EARS Requirements\n\n| ID | EARS Pattern | Testable Statement | Source |\n| --- | --- | --- | --- |\n| `REQ-EARS-001` | event | When an analyst submits a supplier registr",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "41d20dfc8f775bbc804b10e63285ca8ba09eeceee785caca2651ac3483162dcf",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+                "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+                "line_start": 57,
+                "line_end": 62
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match; domain=product",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            }
+          ]
+        },
+        "technical_dependencies": {
+          "query": "architecture integrations dependencies data ownership contracts failure behavior nfr\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical"
+          ],
+          "source_sections": [
+            "Dependency Map",
+            "Non-Functional Requirements"
+          ],
+          "results": []
+        },
+        "ux_states": {
+          "query": "journey screens states validations copy accessibility empty loading error success permission\n\nLens vocabulary: screen pantalla dashboard portal page web app journey flow flujo navigation navegacion navegaci wireframe mock prototype prototipo recorrido loading empty error state estado vac vacio spinner skeleton states estados recovery figma maqueta desktop only solo mobile sin versi vil version movil not responsive consequence consecuencia impact impacto therefore por tanto users usuarios viles moviles criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "design",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "design",
+            "quality"
+          ],
+          "source_sections": [
+            "Users And Personas",
+            "Risks And Assumptions"
+          ],
+          "results": []
+        },
+        "quality_risks": {
+          "query": "acceptance testability edge cases regression security privacy auditability evidence\n\nLens vocabulary: criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe seguridad security privacidad privacy compliance normativa restriccion restricci gobernanza glosario glossary means significa define como defined refers definition definici definicion terminology terminolog mandatory obligatorio audit auditoria auditor governance pending input personal datos personales pii national dni email address correo electr nico phone number mero tel fono customer del cliente classification clasificaci clasificacion purpose finalidad prop sito\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "quality",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "quality",
+            "compliance"
+          ],
+          "source_sections": [
+            "Acceptance",
+            "Risks",
+            "Functional Requirements"
+          ],
+          "results": [
+            {
+              "artifact_id": "REQ-003",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\nTestable statements normalized from confirmed functional answers (IMP-026). Specs and backlog cite these by `REQ-EARS-*`; prose answers stay as s",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-003"
+              ],
+              "source_hash": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/requirements.md",
+                "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+                "line_start": 11,
+                "line_end": 18
+              }
+            },
+            {
+              "artifact_id": "REQ-004",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\n| ID | Pattern | Delta | Statement | Source | Afecta | Superficie |\n| --- | --- | --- | --- | --- | --- | --- |\n| REQ-EARS-003 | event | UNCHANGE",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-004"
+              ],
+              "source_hash": "f33d43ce72a41a4d4dee83d16c53c1183d2c860536781ed66664ec72a5170af5",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/CHG-002/requirements.md",
+                "section_path": "Change requirements CHG-002 > Normalized Requirements (EARS)",
+                "line_start": 3,
+                "line_end": 9
+              }
+            },
+            {
+              "artifact_id": "AC-001",
+              "artifact_type": "acceptance_criteria",
+              "domain": "quality",
+              "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+              "summary": "## User Story\n\nAs the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "AC-001"
+              ],
+              "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+                "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+                "line_start": 22,
+                "line_end": 24
+              }
+            },
+            {
+              "artifact_id": "AC-002",
+              "artifact_type": "acceptance_criteria",
+              "domain": "quality",
+              "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+              "summary": "## User Story\n\nAs the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Compliance reviewer when an analyst submits a supplier registratio",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "AC-002"
+              ],
+              "source_hash": "e7529ec361f8d5c2e846418b2df55c7f135515b342a3606b8a8a1cccd114d9d7",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+                "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+                "line_start": 21,
+                "line_end": 23
+              }
+            }
+          ]
+        },
+        "open_uncertainty": {
+          "query": "pending input gaps assumptions decisions dependencies roadmap blockers\n\nLens vocabulary: alcance scope out as-is to-be situacion actual situaci proceso ideal estado futuro slice slicing vertical historia story epica epic workflow path variante variant mvp fr- requerimiento funcional functional requirement acceptance criteria criterios aceptacion aceptaci given when then would you could what like seria bueno ser haria har podria podr gustaria gustar les lifecycle ciclo vida state machine quina estados maquina possible statuses posibles status the request solicitud transition transici transicion moves pasa entry exit entrada salida expires vence obsolete obsoleto\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "product",
+            "delivery"
+          ],
+          "source_sections": [
+            "Risks And Assumptions",
+            "Mandatory Constraints"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            },
+            {
+              "artifact_id": "US-001",
+              "artifact_type": "user_story",
+              "domain": "functional",
+              "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+              "summary": "## User Story\n\nAs the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing when an analyst submits a supplier registration",
+              "why_retrieved": "lexical match; domain coverage",
+              "trace_ids": [
+                "US-001"
+              ],
+              "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+                "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > User Story",
+                "line_start": 22,
+                "line_end": 24
+              }
+            },
+            {
+              "artifact_id": "EPIC-001",
+              "artifact_type": "epic",
+              "domain": "product",
+              "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese normalized statements come from `02_requirements/requirements.md`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "EPIC-001"
+              ],
+              "source_hash": "aca47b3dc1f2dc682a2bfb6e0ded1c3cb595bb93c934cbf06bc58cb12789fafa",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/EPIC-001.md",
+                "section_path": "EPIC-001 - Deliver Validated Requirement Value > Confirmed EARS Requirements",
+                "line_start": 33,
+                "line_end": 40
+              }
+            }
+          ]
+        },
+        "enabler_boundary": {
+          "query": "SAD architecture as-is to-be frontend backend prototype enabler foundation cross-cutting precondition\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "any",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "design",
+            "delivery"
+          ],
+          "source_sections": [
+            "Dependency Map",
+            "Backlog-Relevant Contract"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so test",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+                "line_start": 110,
+                "line_end": 117
+              }
+            },
+            {
+              "artifact_id": "PRD-001",
+              "artifact_type": "prd",
+              "domain": "product",
+              "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+              "summary": "### Confirmed EARS Requirements\n\n| ID | EARS Pattern | Testable Statement | Source |\n| --- | --- | --- | --- |\n| `REQ-EARS-001` | event | When an analyst submits a supplier registr",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "41d20dfc8f775bbc804b10e63285ca8ba09eeceee785caca2651ac3483162dcf",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+                "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+                "line_start": 57,
+                "line_end": 62
+              }
+            }
+          ]
+        },
+        "execution_commands": {
+          "query": "build test lint typecheck migration docker boot environment commands\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "quality"
+          ],
+          "source_sections": [
+            "Execution Pointer",
+            "Progressive Disclosure Context Map"
+          ],
+          "results": []
+        },
+        "critical_surfaces": {
+          "query": "files routes modules components database schema api contract tests critical surfaces blast radius\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "quality"
+          ],
+          "source_sections": [
+            "Backlog-Relevant Contract",
+            "Dependency Map"
+          ],
+          "results": [
+            {
+              "artifact_id": "SPEC-U-003",
+              "artifact_type": "spec_unit",
+              "domain": "product",
+              "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+              "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "SPEC-U-003"
+              ],
+              "source_hash": "d6d20559e28ee963afc38c35c9d629a784d265342ce8fb7fb982196e6b4ee29a",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+                "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+                "line_start": 27,
+                "line_end": 31
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Spec Units",
+              "summary": "## Spec Units\n\n| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n| `SPEC-U-001` | When an analyst submits a supplier registration above the approval thres",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Spec Units",
+                "line_start": 103,
+                "line_end": 108
+              }
+            },
+            {
+              "artifact_id": "SPEC-001",
+              "artifact_type": "spec",
+              "domain": "product",
+              "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+              "summary": "## Confirmed EARS Requirements\n\nThese rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so test",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+                "section_path": "Project Brief — ALTA_PROV > Confirmed EARS Requirements",
+                "line_start": 110,
+                "line_end": 117
+              }
+            },
+            {
+              "artifact_id": "PRD-001",
+              "artifact_type": "prd",
+              "domain": "product",
+              "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+              "summary": "### Confirmed EARS Requirements\n\n| ID | EARS Pattern | Testable Statement | Source |\n| --- | --- | --- | --- |\n| `REQ-EARS-001` | event | When an analyst submits a supplier registr",
+              "why_retrieved": "lexical match",
+              "trace_ids": [
+                "REQ-001",
+                "REQ-002",
+                "PRD-001",
+                "SPEC-001"
+              ],
+              "source_hash": "41d20dfc8f775bbc804b10e63285ca8ba09eeceee785caca2651ac3483162dcf",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+                "section_path": "ALTA_PROV - Core Requirements > 4. Functional Requirements > Confirmed EARS Requirements",
+                "line_start": 57,
+                "line_end": 62
+              }
+            }
+          ]
+        },
+        "engineering_practices": {
+          "query": "handbook coding standards architecture decision adr error handling logging conventions\n\nLens vocabulary: data dato source fuente api integration integracion database crm endpoint performance seguridad security observability observabilidad sla timeout audit compliance enabler habilitador sad architecture arquitectura as-is to-be frontend backend prototype prototipo auth permiso permission base datos query pantalla screen dashboard portal web app validation validacion validaci copy role rol binding component componente service servicio integraci sync sincroniza contract contrato persist failure falla retry reintento idempot error handling manejo errores system sistema platform plataforma repo repository truth diagrama diagram autenticacion autenticaci login\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "technical",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "technical",
+            "delivery"
+          ],
+          "source_sections": [
+            "Mandatory Constraints",
+            "Execution Pointer"
+          ],
+          "results": []
+        },
+        "design_match": {
+          "query": "figma prototype component tokens design system visual states interaction accessibility\n\nLens vocabulary: screen pantalla dashboard portal page web app journey flow flujo navigation navegacion navegaci wireframe mock prototype prototipo recorrido loading empty error state estado vac vacio spinner skeleton states estados recovery figma maqueta desktop only solo mobile sin versi vil version movil not responsive consequence consecuencia impact impacto therefore por tanto users usuarios viles moviles\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "design",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "design"
+          ],
+          "source_sections": [
+            "Users And Personas",
+            "Suggested Or Assigned Team"
+          ],
+          "results": []
+        },
+        "regression_contract": {
+          "query": "test suite regression fail-to-pass pass-to-pass test data automation quality gate evidence\n\nLens vocabulary: criterio acceptance success done test quality calidad happy path edge borde regression regresion evidencia data nfr non functional funcional kpi measurement medicion medici timeframe\n\nStory: US-004\nSpec Unit: SPEC-U-003\nTitle: SPEC-U-003 - REQ-EARS-004\nStatement: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing or of her delegate.\nEARS: REQ-EARS-004\nSlicing Pattern: \nTrace:",
+          "domain": "quality",
+          "filters": {},
+          "limit": 4,
+          "budget_chars": 1800,
+          "summary_chars": 260,
+          "lenses": [
+            "quality"
+          ],
+          "source_sections": [
+            "Acceptance",
+            "Traceability",
+            "Quality"
+          ],
+          "results": [
+            {
+              "artifact_id": "TC-001",
+              "artifact_type": "test_case",
+              "domain": "quality",
+              "section_path": "Test Case Set - US-001 > Coverage Matrix",
+              "summary": "| Test Step | Acceptance Criterion |\n| --- | --- |\n| TC step AC-001-01 [fail-to-pass] | AC-001-01 [fail-to-pass]: Given `SPEC-U-001` is confirmed and its sources are available, Whe",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "US-001",
+                "TC-001"
+              ],
+              "source_hash": "dfac3fa173a181044cdd6bd18f22a979a3ed82883b75cafa768739961e904c67",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/05_quality/TC-001.md",
+                "section_path": "Test Case Set - US-001 > Coverage Matrix",
+                "line_start": 9,
+                "line_end": 15
+              }
+            },
+            {
+              "artifact_id": "AC-001",
+              "artifact_type": "acceptance_criteria",
+              "domain": "quality",
+              "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+              "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-001-01 | fail-to-pass | Given `SPEC-U-001` is confirmed and its sources are available, When an analyst submits a sup",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "AC-001"
+              ],
+              "source_hash": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/US-001.md",
+                "section_path": "US-001 - SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+                "line_start": 101,
+                "line_end": 107
+              }
+            },
+            {
+              "artifact_id": "REQ-003",
+              "artifact_type": "ears_requirement",
+              "domain": "quality",
+              "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+              "summary": "## Normalized Requirements (EARS)\n\nTestable statements normalized from confirmed functional answers (IMP-026). Specs and backlog cite these by `REQ-EARS-*`; prose answers stay as s",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "REQ-003"
+              ],
+              "source_hash": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/02_requirements/requirements.md",
+                "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+                "line_start": 11,
+                "line_end": 18
+              }
+            },
+            {
+              "artifact_id": "CHG-001",
+              "artifact_type": "acceptance_criteria_delta",
+              "domain": "quality",
+              "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+              "summary": "the criterion of the story that replaces it. A story in progress or Done is flagged for review, not changed.\n\n| Story | AC | Delta | Change | Frozen Criterion | Current Criterion |",
+              "why_retrieved": "lexical match; domain=quality; domain coverage",
+              "trace_ids": [
+                "CHG-001"
+              ],
+              "source_hash": "16eba0731de894bd3c80e4ff25c3530f4430a63f5069a5fe8e5a866e63ae530e",
+              "read_plan": {
+                "source_path": "workspaces/ALTA_PROV/04_backlog/acceptance_criteria_deltas.md",
+                "section_path": "Acceptance Criteria Delta Report - ALTA_PROV",
+                "line_start": 9,
+                "line_end": 17
+              }
+            }
+          ]
+        }
+      },
+      "domain_context_coverage": [
+        {
+          "domain": "Product",
+          "evidence": "`SPEC-U-003` (spec_unit, SPEC-U-003 - REQ-EARS-004 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines value, scope, slicing, FR/JTBD links and acceptance intent."
+        },
+        {
+          "domain": "Technology",
+          "evidence": "`SPEC-U-003` (spec_unit, SPEC-U-003 - REQ-EARS-004 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines architecture, commands, affected surfaces, constraints and implementation risks."
+        },
+        {
+          "domain": "Design",
+          "evidence": "[PENDING DOMAIN CONTEXT]",
+          "status": "Pending",
+          "impact": "Defines journeys, screens, states, components, tokens and interaction rules."
+        },
+        {
+          "domain": "Quality",
+          "evidence": "`REQ-003` (ears_requirement, Requirement Register - ALTA_PROV > Normalized Requirements (EARS))",
+          "status": "Confirmed",
+          "impact": "Defines testability, regression, evidence, test data and quality gates."
+        },
+        {
+          "domain": "Delivery",
+          "evidence": "`SPEC-U-003` (spec_unit, SPEC-U-003 - REQ-EARS-004 > Normalized Requirement)",
+          "status": "Confirmed",
+          "impact": "Defines blockers, sequencing, dependencies, roadmap and planning uncertainty."
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "rows": [],
+  "counts": {
+    "incluido": 0,
+    "modificado": 0,
+    "excluido": 0,
+    "pendiente": 0
+  },
+  "pending": [],
+  "unconfirmed": [],
+  "state": "missing"
+}

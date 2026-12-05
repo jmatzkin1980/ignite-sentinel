@@ -1,0 +1,38 @@
+{
+  "change_id": "CHG-002",
+  "units": [
+    "SPEC-U-003",
+    "SPEC-U-004"
+  ],
+  "ears": [
+    "REQ-EARS-004",
+    "REQ-EARS-005"
+  ],
+  "deltas": {
+    "REQ-EARS-004": "MODIFIED",
+    "REQ-EARS-005": "ADDED"
+  },
+  "preserved": [
+    "REQ-EARS-003"
+  ],
+  "by_delta": {
+    "MODIFIED": 1,
+    "ADDED": 1
+  },
+  "functionalities": {
+    "FUN-01": {
+      "key": "regla:approval delegation",
+      "units": [
+        "SPEC-U-004"
+      ]
+    },
+    "FUN-02": {
+      "key": "pantalla:approvals queue",
+      "units": [
+        "SPEC-U-003"
+      ]
+    }
+  },
+  "functionalities_sha": "5e4dbca733a7577b",
+  "prd_skipped": "/export ALTA_PROV --artifact brief --change CHG-002 --final"
+}
