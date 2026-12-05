@@ -21,7 +21,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.core.paths import workspace_path
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, P, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, workdir
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
@@ -76,17 +76,17 @@ class _Replace(_ProjectCoverage):
         return found[0][0]
 
     # --- H28-15: the open questions survive -----------------------------------------------------------------------------
-    @expected_defect("H28-15")
     def test_replace_keeps_the_open_coverage_question_answerable(self) -> None:
         carried = self.open_question()
         self.replace()
         self.assertIn((carried, "OPEN"), coverage_gaps(), "the open coverage question left gaps.md")
+        self.reapply_answers()  # the replace reopens the answered gaps without rules (GAP-USERS blocks): `/next` names them first
+        self.regenerate()  # and the derived artifacts are behind the answers (health DIRTY before the replace already)
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.answer(carried, "A", "input/carried.md")
         self.assertEqual(gap_status(carried), "CLOSED", "the carried question cannot be answered any more")
 
     # --- H28-16: the decided rules stay, their ids are never reused -----------------------------------------------------
-    @expected_defect("H28-16")
     def test_replace_keeps_the_decided_rules_and_never_reuses_their_ids(self) -> None:
         self.replace()
         text = self.requirements()
@@ -97,14 +97,12 @@ class _Replace(_ProjectCoverage):
         self.assertIn("| REQ-EARS-004 |", text, "the next answer did not continue the numbering")
         self.assertEqual(text.count("| REQ-EARS-001 |"), 1, "REQ-EARS-001 was reused")
 
-    @expected_defect("H28-16")
     def test_an_answered_gap_whose_rules_are_kept_stays_closed(self) -> None:
         """P3: the gap the rules answer keeps its answer; nothing has to be answered again for it."""
         self.replace()
         self.assertEqual(gap_status("GAP-ACCEPTANCE"), "CLOSED")
 
     # --- H28-17: what the new document no longer mentions is asked about ------------------------------------------------
-    @expected_defect("H28-17")
     def test_a_removed_element_with_rules_opens_the_question(self) -> None:
         before = {gap for gap, _ in coverage_gaps()}
         units = self.replaced_units()
@@ -123,7 +121,6 @@ class _Replace(_ProjectCoverage):
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H28-17")
     def test_answer_a_retires_the_rules_the_document_no_longer_mentions(self) -> None:
         before = {gap for gap, _ in coverage_gaps()}
         question = self.replace()["questions_opened"][0]
@@ -134,7 +131,6 @@ class _Replace(_ProjectCoverage):
         self.assertEqual(again["questions_opened"], [], "the answered question was asked again")
         self.assertEqual(self.opened_by(before), [question])
 
-    @expected_defect("H28-17")
     def test_answer_b_keeps_them_in_force(self) -> None:
         question = self.replace()["questions_opened"][0]
         self.answer(question, "B")
@@ -143,7 +139,6 @@ class _Replace(_ProjectCoverage):
         self.assertIn("REQ-EARS-001", again["rules_carried"], "answer B retired the rule")
         self.assertEqual(again["questions_opened"], [])
 
-    @expected_defect("H28-17")
     def test_explicit_retirement_applies_without_asking(self) -> None:
         """P2: `Delta: REMOVED REQ-EARS-001` in the new document retires the rule; nothing is asked."""
         before = {gap for gap, _ in coverage_gaps()}
@@ -197,7 +192,6 @@ class TestReplaceEs(_Replace, SnapshotWorkspaceCase):
     third = FX2A / "third_answer_es.md"
     test_a_reworded_element_opens_nothing = None  # the rewording control runs in English only
 
-    @expected_defect("H28-17")
     def test_the_question_is_in_spanish(self) -> None:
         question = self.replace()["questions_opened"][0]
         row = next(r for r in gap_rows() if r["id"] == question)
@@ -207,7 +201,6 @@ class TestReplaceEs(_Replace, SnapshotWorkspaceCase):
 class TestSeriesReplace(unittest.TestCase):
     """H28-15 in a confirmed series: the client's question (`GAP-SPLIT-CLIENT`) survives the replace."""
 
-    @expected_defect("H28-15")
     def test_series_client_question_survives_replace(self) -> None:
         from tests.test_inc9c_series_decisions import confirmed_series
 
