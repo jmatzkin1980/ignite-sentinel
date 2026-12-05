@@ -2,7 +2,9 @@
 # Modules that took 30 s or more in the last measured full parallel run (tests/module_timings.json),
 # slowest first. They leave the fast tier and are scheduled first in a parallel run. Do not edit by hand.
 
+test_h28_2a3b_walk  # 783 s
 test_h27_change_release  # 514 s
+test_guide_scenarios_h28_covigent  # 505 s
 test_inc9d_walk  # 457 s
 test_core_flow  # 430 s
 test_guide_scenarios_inc9d_coverage  # 411 s
