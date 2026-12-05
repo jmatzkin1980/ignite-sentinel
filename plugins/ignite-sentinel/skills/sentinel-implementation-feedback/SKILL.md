@@ -81,7 +81,7 @@ The example of a finding on a story of a change: it is parsed by the real valida
 
 - An `EVT` trace anchor (`event_id`) plus `07_changes/05_implementation_feedback/feedback_report.md`, which accumulates every feedback file of the scope, grouped by file; rejected findings are listed with the rejection reason. If no finding is accepted the command exits 3 and changes nothing but that report; its message lists why each finding was refused.
 - `type: gap` findings open `GAP-FEEDBACK-*` entries in the discovery gap lifecycle for the BA to route.
-- `mark_stale` findings mark the affected stories `Stale`, scoped by `source_units`.
+- `mark_stale` findings mark the affected stories `Stale`, scoped by `source_units`; each story marked `Stale` is recorded as an event, `EVT-nnn`, also on a story of a change (since 0.50.0; `CHG-nnn` is only a change (opened with `/ingest --change`)).
 - Open findings can block a story's DoD through the `implementation_feedback_resolved` gate until they are resolved.
 
 ## Rules

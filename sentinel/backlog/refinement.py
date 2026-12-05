@@ -10,6 +10,7 @@ from ..core.markdown import parse_frontmatter, table_cell
 from ..core.graph import add_edge, add_node, nodes_by_type
 from ..core.io import read_json, write_json, write_text
 from ..core.text import unique_path
+from ..ids import EVENT_PREFIX
 from ..memory import ContextBroker
 from ..payload_hygiene import archive_payload, sanitize_payload, shield_quote
 from ..workspace import state_path, update_state, workspace_path
@@ -107,7 +108,7 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
     refinement_id = add_node(
         project_id,
-        "EVT",  # D-40 / IMP-451: a /refine-backlog is an event, with or without `--change`; only /ingest --change numbers CHG
+        EVENT_PREFIX,  # D-40 / IMP-451: a /refine-backlog is an event, with or without `--change`; only /ingest --change numbers CHG
         "backlog_refinement",
         report_path,
         f"Backlog refinement from {source.name}",

@@ -21,4 +21,4 @@ Run from the repository root:
 python -m sentinel /story-status PROJECT_ID --story US-NNN --set STATE --owner "NAME" [--evidence PATH]
 ```
 
-Summarize the previous status, new status, owner, DoR/DoD warnings, evidence path when present, story path, and change ID.
+Summarize the previous status, new status, owner, DoR/DoD warnings, evidence path when present, story path, and event ID (`event_id`, `EVT-nnn`; an acceptance-criteria delta is an `EVT-nnn` event too since 0.50.0, and `CHG-nnn` is only a change).

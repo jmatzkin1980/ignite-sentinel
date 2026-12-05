@@ -51,7 +51,7 @@ Use this skill when the backlog already exists and an agent has a proposed impro
 
 ## Ids in the result
 
-In a project, `refinement_id` and `last_change_id` are `EVT-nnn` (since 0.44.0, breaking for JSON readers); with `--change` they stay `CHG-nnn`.
+A refinement is an event: `EVT-nnn` in a project (since 0.44.0) and also with `--change` (since 0.50.0). The result prints `event_id` and `refinement_id` with the same value; with `--change` it adds `change_id` (the change, `CHG-nnn`). `CHG-nnn` is only a change (opened with `/ingest --change`); never tell a change from an event by the prefix of `refinement_id`. `resolution_id`, `refinement_id` and `last_change_id` are deprecated in 0.50.0 (read `event_id` / `last_event_id`, same value) and leave in 0.51.0. Workspaces from before 0.50.0 keep the `CHG` ids earlier versions gave to events and stay VALID; the next change never reuses a number.
 
 ## Change (`--change CHG-NNN`)
 

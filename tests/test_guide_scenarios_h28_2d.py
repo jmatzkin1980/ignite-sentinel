@@ -31,7 +31,7 @@ from pathlib import Path
 
 from sentinel.changes import list_changes
 from sentinel.core.graph import load_graph
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, ok, stage
 
 _BACKEND = JsonBackend()
@@ -131,16 +131,13 @@ class TestChangeEventsAreEvents(_Walk):
         self.assertTrue({"story_staleness", "backlog_refinement"} <= set(self.r["nodes"].values()))
         self.assertEqual((self.r["validate"].code, self.r["validate"].json["verdict"]), (0, "VALID"), self.r["validate"].json["findings"])
 
-    @expected_defect("H28-21")
     def test_the_second_change_is_chg_002(self) -> None:
         self.assertEqual(self.r["second"], "CHG-002", "events of the first change spent change numbers")
 
-    @expected_defect("H28-21")
     def test_only_changes_are_numbered_chg(self) -> None:
         self.assertEqual(self.r["listed"], ["CHG-001", "CHG-002"])
         self.assertEqual({k: v for k, v in self.r["nodes"].items() if k.startswith("CHG-")}, {"CHG-001": "change", "CHG-002": "change"})
 
-    @expected_defect("H28-21")
     def test_answers_and_refinement_of_a_change_are_events(self) -> None:
         for answer in self.r["answers"]:
             self.assertRegex(str(answer.get("event_id")), r"^EVT-\d{3}$", answer)
@@ -252,7 +249,6 @@ class TestSpanishChangeStalesAsAnEvent(_Walk):
         stale = [node_id for node_id, node_type in self.r["nodes_before_second"].items() if node_type == "story_staleness"]
         self.assertTrue(stale and all(node_id.startswith("EVT-") for node_id in stale), stale)
 
-    @expected_defect("H28-24")
     def test_no_chg_besides_the_change(self) -> None:
         self.assertEqual([k for k in self.r["nodes_before_second"] if k.startswith("CHG-")], ["CHG-001"])
         self.assertEqual(self.r["second"], "CHG-002")
@@ -324,7 +320,6 @@ class TestOnlyChangesNumberChg(unittest.TestCase):
         """Control: `/ingest --change` is still the one place that numbers a change."""
         self.assertIn(OWNER, {name for name, *_ in add_node_calls_that_can_number_chg()})
 
-    @expected_defect("H28-25")
     def test_no_other_add_node_can_number_chg(self) -> None:
         others = [call for call in add_node_calls_that_can_number_chg() if call[0] != OWNER]
         self.assertEqual(others, [], "only sentinel/changes.py numbers CHG; every event is EVT")
