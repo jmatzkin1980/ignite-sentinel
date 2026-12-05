@@ -69,4 +69,6 @@ INC9C_LEDGER = {
     "H28-07": "fixed", "H28-08": "fixed", "H28-09": "fixed", "H28-10": "fixed", "H28-11": "fixed", "H28-12": "fixed",
     # IMP-449 (0.48.0, H28 2a + 3b): `open` until the task that fixes one says `fixed` (docs/evolution/h28-2a3b-ledger.md)
     "H28-13": "fixed", "H28-14": "fixed",
+    # IMP-450 (0.49.0, H28 2b + 2c): `open` until the task that fixes one says `fixed` (docs/evolution/h28-2b2c-ledger.md)
+    "H28-15": "open", "H28-16": "open", "H28-17": "open", "H28-18": "open", "H28-19": "open", "H28-20": "open",
 }
