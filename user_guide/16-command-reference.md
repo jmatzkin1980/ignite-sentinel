@@ -2499,7 +2499,7 @@ From 0.50.0 only `/ingest --change` numbers `CHG-nnn`. Everything else Sentinel 
 | `/refine-backlog`, with or without `--change`, and `sentinel_refine_backlog` | `event_id` | `refinement_id` |
 | `/status --full`, `sentinel_status` with `full=true` | `last_event_id` | `last_change_id` |
 
-- Read the new keys. From 0.51.0 the old keys are gone: a script that reads only the old one gets nothing.
+- Read the new keys. From 0.51.0 the old keys are gone: the key is missing. A script that indexes it directly (`data["last_change_id"]`) fails with `KeyError`; one that reads it with a default (`data.get("last_change_id")`, `jq .last_change_id`) gets `None`/`null`. Either way, read `event_id` / `last_event_id`.
 - Do not tell a change from an event by the prefix of an id: before 0.50.0 `resolution_id` and `refinement_id` held `CHG-nnn` ids that were events. The change is `change_id`, or the list of `/status`.
 - `last_event_id` is the last project `/resolve-gaps` or `/sync` event, not every event: changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it. It is `null` until the first project `/resolve-gaps` or `/sync` event.
 - The keys renamed in 0.43.0 and 0.44.0 (`event_id` of `/sync`, the project `/resolve-gaps`, `/story-status`, `/implementation-feedback` and `/trace --reviewed`) stay as they are: no old name comes back for them.
