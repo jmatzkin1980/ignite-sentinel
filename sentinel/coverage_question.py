@@ -499,6 +499,18 @@ def explicit_replacements(project_id: str) -> dict[str, str]:
     return replaced
 
 
+def retired_rules(project_id: str) -> dict[str, str]:
+    """IMP-450: {rule: question id} of every rule an answer A retired with no successor (`replaces {rule: ""}`).
+
+    The new answer had no rule at all (a prose re-answer, a document or version that no longer mentions it) or the document
+    retired it explicitly. `/specs` marks the rule's unit `retired_by` and `/backlog` moves its story to Stale."""
+    retired: dict[str, str] = {}
+    for gap_id, entry in questions(project_id).items():
+        if entry.get("kind") in RULE_KINDS and entry.get("option") == "A":
+            retired.update({str(o): gap_id for o, n in (entry.get("replaces") or {}).items() if not str(n)})
+    return retired
+
+
 def _record_groups(rows: list[dict[str, Any]]) -> dict[str, list[list[dict[str, str]]]]:
     """{gap id: [rows of each record, in order]} of the EARS rows that answer a question."""
     from .compilers.specs import _EARS_SOURCE_RE

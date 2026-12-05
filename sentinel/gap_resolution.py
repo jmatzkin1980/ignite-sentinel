@@ -526,7 +526,10 @@ def _finish_change_resolution(
     change = get_change(project_id, change_id)
     from .prior_decisions import mark_overridden
 
-    prior_overridden = mark_overridden(project_id, change_id, decisions, language)["overridden"]
+    prior_marks = mark_overridden(project_id, change_id, decisions, language)
+    prior_overridden = prior_marks["overridden"]
+    # IMP-450 (H28-20): the question a fewer-rules answer to an earlier decision opened is listed with the others
+    asked_questions = [*reconciled.get("questions", []), *[q for q in prior_marks.get("questions", []) if q not in reconciled.get("questions", [])]]
     from .prior_decisions import reconcile_priors
 
     prior_moves = reconcile_priors(project_id, change_id)  # a prior reopened or re-answered moves its dependents
@@ -576,7 +579,7 @@ def _finish_change_resolution(
         "pre_decided": [gap["id"] for gap in resolution_results["gaps"] if str(gap.get("status", "")).strip("`").upper() == PRE_DECIDED],
         "prior_overridden": prior_overridden,
         "decision_conflicts": conflicts["opened"],
-        **({"coverage_questions": reconciled["questions"]} if reconciled.get("questions") else {}),
+        **({"coverage_questions": asked_questions} if asked_questions else {}),
         **({"coverage": coverage_choices} if coverage_choices else {}),
         **({"superseded": replaced} if replaced else {}),
         **({"restored": restored} if restored else {}),

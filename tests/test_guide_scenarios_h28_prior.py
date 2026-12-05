@@ -101,6 +101,7 @@ class _PriorWalk:
             res = self.answer(cid, second, self.one, "B")
             self.assertEqual(res["prior_overridden"], [], "the earlier decision was overridden in silence")
             self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"], "no GAP-COV question in the change")
+            self.assertEqual(res.get("coverage_questions"), [coverage_gaps(P, cid)[0][0]], "the result does not list the question")
             self.assertFalse(self.prior(cid, second).get("overridden"))
             active = self.rows(cid)
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(active), "an earlier rule left the change")
