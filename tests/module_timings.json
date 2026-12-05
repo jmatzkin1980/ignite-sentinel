@@ -291,6 +291,10 @@
   "seconds": 61.1,
   "tests": 15
  },
+ "test_guide_scenarios_h28_2d": {
+  "seconds": 60.0,
+  "tests": 18
+ },
  "test_h27_consolidated_walk": {
   "seconds": 59.8,
   "tests": 2
@@ -611,13 +615,13 @@
   "seconds": 24.5,
   "tests": 11
  },
- "test_telemetry": {
-  "seconds": 24.1,
-  "tests": 7
- },
  "test_h28_cache": {
   "seconds": 24.1,
   "tests": 6
+ },
+ "test_telemetry": {
+  "seconds": 24.1,
+  "tests": 7
  },
  "test_h27_change_diagrams": {
   "seconds": 24.0,
@@ -979,13 +983,13 @@
   "seconds": 12.0,
   "tests": 15
  },
- "test_h27_gap_option": {
-  "seconds": 11.7,
-  "tests": 12
- },
  "test_guide_scenarios_h28_verdict": {
   "seconds": 11.7,
   "tests": 6
+ },
+ "test_h27_gap_option": {
+  "seconds": 11.7,
+  "tests": 12
  },
  "test_h27_cross_retire": {
   "seconds": 11.5,
@@ -1443,13 +1447,13 @@
   "seconds": 0.9,
   "tests": 10
  },
- "test_launchers": {
-  "seconds": 0.9,
-  "tests": 4
- },
  "test_h28_omission_core": {
   "seconds": 0.9,
   "tests": 8
+ },
+ "test_launchers": {
+  "seconds": 0.9,
+  "tests": 4
  },
  "test_backlog_rollup": {
   "seconds": 0.8,
@@ -1567,6 +1571,14 @@
   "seconds": 0.1,
   "tests": 12
  },
+ "test_h28_health_release_surface": {
+  "seconds": 0.1,
+  "tests": 5
+ },
+ "test_h28_health_text": {
+  "seconds": 0.1,
+  "tests": 5
+ },
  "test_kilo_surface_guards": {
   "seconds": 0.1,
   "tests": 22
@@ -1590,14 +1602,6 @@
  "test_technique_registry": {
   "seconds": 0.1,
   "tests": 13
- },
- "test_h28_health_release_surface": {
-  "seconds": 0.1,
-  "tests": 5
- },
- "test_h28_health_text": {
-  "seconds": 0.1,
-  "tests": 5
  },
  "test_agent_gap_schemas": {
   "seconds": 0.0,

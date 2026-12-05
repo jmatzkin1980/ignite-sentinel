@@ -6,6 +6,31 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.50.0] — 2026-12-05
+
+### Deprecated (removed in 0.51.0)
+
+- `/resolve-gaps --change` and `sentinel_resolve_gaps` with a change: `resolution_id`. Read `event_id`, same value (`EVT-nnn`); `change_id` is still the change.
+- `/refine-backlog` (project and `--change`) and `sentinel_refine_backlog`: `refinement_id`. Read `event_id`, same value.
+- `/status --full` and `sentinel_status` with `full=true`: `last_change_id`. Read `last_event_id`, same value (`null` in a workspace that only holds changes).
+
+In 0.50.0 each deprecated key comes out next to the new one with the same value; 0.51.0 drops it. The keys renamed in 0.43.0 and 0.44.0 do not get their old names back.
+
+### Breaking for JSON consumers / scripts
+
+- Every event is numbered `EVT-nnn`, also inside a change: a round of answers of a change (`/resolve-gaps --change`), a refinement of a change (`/refine-backlog --change`), a story marked `Stale` and a delta of acceptance criteria. Up to 0.49.0 these took `CHG-nnn` numbers, so `resolution_id` and `refinement_id` of a change change value (`CHG-006` becomes, for example, `EVT-006`). Only `/ingest --change` numbers `CHG-nnn`. Do not parse the prefix of `resolution_id` or `refinement_id` to tell a change from an event.
+
+### Added
+
+- `event_id` in the output of `/resolve-gaps --change` and `/refine-backlog` (project and change), and `last_event_id` in `/status --full` and `sentinel_status`. The MCP descriptions of `resolve_gaps`, `refine_backlog` and `status` say which keys are deprecated.
+- Command reference: "Migration note for MCP and agent consumers (0.50.0)", with the key table.
+
+### Fixed
+
+- The number of the next change no longer skips: events of the project or of a change spent change numbers, so the first change of a project with stories could be `CHG-003` and a change after a refined change `CHG-007`. Now the first change is `CHG-001` and the next one `CHG-002`.
+- Workspaces written before 0.50.0 keep their old `CHG-nnn` event ids, stay `VALID` and never reuse a number: the next change is the highest `CHG-nnn` plus one. `/trace --reviewed CHG-nnn` still reviews a link marked with an old id.
+- Correction of the 0.44.0 entry: `/resolve-gaps --change` returned `change_id` (the change) and `resolution_id` (`CHG-nnn`), not `event_id`. From 0.50.0 it returns `event_id` (`EVT-nnn`) as that entry said, with `resolution_id` for one version.
+
 ## [0.49.0] — 2026-12-05
 
 ### Breaking for JSON consumers / scripts
@@ -177,7 +202,7 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 - A rule answer with fewer rules asks instead of pairing by position (see Added).
 - `/next` names the health step when `/status` says DIRTY.
 - The PROJECT_ID example is now `ALTA_PROV`.
-- **Breaking for JSON consumers (MCP, agents):** project `/resolve-gaps` key `change_id` became `event_id` (`/resolve-gaps --change` also returns `event_id`, holding `CHG-nnn`, instead of `change_id`); project `/refine-backlog` `refinement_id` and `last_change_id` are now `EVT-nnn`; `/split --propose` `partition_preview` gains `findings`; `/status` gains a `warnings` key (only when there is something to warn about); `/validate` can return the warning `nothing_generated_yet`. `--change` ids stay `CHG-nnn`; a 0.43.0 workspace with `CHG-nnn` nodes stays VALID.
+- **Breaking for JSON consumers (MCP, agents):** project `/resolve-gaps` key `change_id` became `event_id` (`/resolve-gaps --change` kept `change_id` for the change and returned the `CHG-nnn` record as `resolution_id`; corrected in 0.50.0); project `/refine-backlog` `refinement_id` and `last_change_id` are now `EVT-nnn`; `/split --propose` `partition_preview` gains `findings`; `/status` gains a `warnings` key (only when there is something to warn about); `/validate` can return the warning `nothing_generated_yet`. `--change` ids stay `CHG-nnn`; a 0.43.0 workspace with `CHG-nnn` nodes stays VALID.
 
 ### Documented
 
