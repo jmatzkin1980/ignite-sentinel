@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.core.graph import load_graph
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
 
 _BACKEND = JsonBackend()
@@ -111,7 +111,6 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         self.assertRegex(res.json["event_id"], r"^EVT-\d{3}$")
         self.assertEqual([n for n in event_and_change_nodes() if n.startswith("CHG-") and n not in EXPECTED["nodes"]], [])
 
-    @expected_defect("H28-26")
     def test_an_answer_to_the_old_change_after_the_upgrade_is_an_event(self) -> None:
         """The next `/resolve-gaps --change` of the 0.47.0 change records an EVT event; `change_id` is still the change."""
         shutil.copy(INC9B / "change_modify_answers_en.md", "input/again.md")
@@ -121,7 +120,6 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         self.assertEqual(res.json.get("resolution_id"), res.json.get("event_id"))
         self.assertEqual([n for n, t in event_and_change_nodes().items() if n.startswith("CHG-") and n not in EXPECTED["nodes"]], [])
 
-    @expected_defect("H28-26")
     def test_status_names_the_last_event_with_both_keys(self) -> None:
         """`last_event_id` beside `last_change_id`, same value, for one version (the value may be an old id)."""
         status = ok("status", P, "--full").json
