@@ -16,7 +16,7 @@ import shutil
 from pathlib import Path
 
 from sentinel.core.paths import workspace_path
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
@@ -47,6 +47,7 @@ class _ProseReanswer:
     unit_text = _ProjectCoverage.unit_text
     unit_count = _ProjectCoverage.unit_count
     replaced_units = _ProjectCoverage.replaced_units
+    statuses = _ProjectCoverage.statuses
     ws = _ProjectCoverage.ws
 
     @classmethod
@@ -78,7 +79,6 @@ class _ProseReanswer:
         return [{"id": str(r["id"]), "statement": str(r["statement"])} for r in parse_ears_requirements(text) if r["id"] in RULES]
 
     # --- the scenarios -----------------------------------------------------------------------------------------------
-    @expected_defect("H28-19")
     def test_minutes_that_reanswer_without_rules_open_the_question(self) -> None:
         before = self.replaced_units()
         self.sync("minutes_prose")
@@ -90,7 +90,6 @@ class _ProseReanswer:
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H28-19")
     def test_resolve_gaps_prose_reanswer_opens_the_same_question(self) -> None:
         before = self.replaced_units()
         self.reanswer("input/prose_reanswer.md")
@@ -104,7 +103,6 @@ class _ProseReanswer:
         self.sync("minutes_other_gap")
         self.assertEqual(coverage_gaps(), [], "minutes that do not answer the rules' question opened one")
 
-    @expected_defect("H28-19")
     def test_answer_b_keeps_the_rules_a_retires_them(self) -> None:
         before = self.replaced_units()
         self.sync("minutes_prose")
@@ -113,13 +111,12 @@ class _ProseReanswer:
         self.assertEqual(coverage_gaps(), [(gap_id, "CLOSED")])
         self.assertEqual(self.replaced_units(), before, "answer B retired a rule")
         self.answer(gap_id, "A", "input/answer-a.md")
-        retired = ok("specs", P).json
         self.assertEqual(coverage_gaps(), [(gap_id, "CLOSED")])
-        units = {n: self.unit_text(n) for n in (1, 2)} if self.unit_count() >= 2 else {}
-        gone = [n for n, text in units.items() if "replaced_by:" in text or "retired" in text.lower()] or retired
-        self.assertTrue(gone, "answer A left the rules in force")
+        entry = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))["coverage_questions"][gap_id]
+        self.assertEqual((entry["option"], entry["replaces"]), ("A", {rule: "" for rule in RULES}), "answer A did not retire every rule")
+        self.reanswer("input/prose_reanswer.md")
+        self.assertEqual(self.open_questions(), [], "rules answer A retired were asked about again")
 
-    @expected_defect("H28-19")
     def test_a_second_prose_reanswer_after_b_asks_again(self) -> None:
         self.sync("minutes_prose")
         gap_id = self.open_questions()[0]
