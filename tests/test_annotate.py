@@ -69,6 +69,7 @@ class AnnotateValidationTests(unittest.TestCase):
         raw = "El alumno debe realizar la inscripción al curso antes del cierre.\n"
         gaps = validate_agent_gaps({"gaps": [_gap(evidence="REALIZAR LA INSCRIPCION al curso")]}, raw)
         self.assertEqual(gaps[0]["id"], "GAP-DATA-RETENTION")
+        self.assertEqual(gaps[0]["evidence_mention"], "realizar la inscripción al curso")
         with self.assertRaises(AnnotationError) as ctx:
             validate_agent_gaps({"gaps": [_gap(evidence="realizar la inscripcion a cursos antes del cierre")]}, raw)
         self.assertIn("closest passage", str(ctx.exception))

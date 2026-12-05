@@ -51,6 +51,19 @@ class GroundingTests(unittest.TestCase):
         self.assertEqual(hay[g.start:g.end], "Texto   final  aquí")
         self.assertEqual(g.line, 3)
 
+    def test_fuzzy_is_bounded_and_can_be_disabled(self):
+        import time
+
+        hay = ("el alumno debe realizar la inscripcion al curso antes del cierre. " * 5000)
+        long_quote = "el alumno debe realizar una inscripcion distinta al curso " * 60
+        start = time.perf_counter()
+        g = resolve_quote(hay, long_quote)
+        medium = resolve_quote(hay, "el alumno debe realizar una inscripcion distinta al curso " * 6)
+        self.assertLess(time.perf_counter() - start, 2.0)
+        self.assertFalse(g.ok)
+        self.assertFalse(medium.ok)
+        self.assertEqual(resolve_quote(TEXT, "realizar la inscripcion a cursos antes del cierre", fuzzy=False).match, "none")
+
     def test_normalizer(self):
         self.assertEqual(normalize_for_grounding("  Inscripción “X”  "), 'inscripcion "x"')
 

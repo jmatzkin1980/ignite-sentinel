@@ -169,6 +169,9 @@ def validate_agent_gaps(data: dict, raw_text: str, lenses_dir=None, origin: str 
                 "An agent must cite real text, never invent it."
                 + (f" {grounding.hint}" if grounding.hint else "")
             )
+        if grounding.match == "normalized":  # persist what the source literally says, not the agent's variant
+            evidence = raw_text[grounding.start : grounding.end]
+            item["evidence"] = evidence
         description = str(item.get("description", "")).strip() or question
         gap = {
             "id": gap_id,
