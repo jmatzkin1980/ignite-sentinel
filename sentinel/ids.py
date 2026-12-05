@@ -118,6 +118,29 @@ def next_id(prefix: str, existing: list[str], retired: list[str] | set[str] | No
     return f"{prefix}-{highest + 1:03d}"
 
 
+# IMP-451 (H28 2d): one source of truth for the event prefix. Only `/ingest --change` numbers a change (CHG);
+# every event (answers, refinement, story status, Stale mark, criteria delta, feedback) is EVT, also inside a change.
+EVENT_PREFIX = "EVT"
+CHANGE_PREFIX = "CHG"
+EVENT_NODE_TYPES = frozenset({
+    "backlog_refinement", "story_status_change", "story_staleness", "acceptance_criteria_delta", "implementation_feedback",
+})
+
+
+def accepts_prefix(node_id: str, node_type: str) -> bool:
+    """The prefix of `node_id` is valid for `node_type`. An event takes EVT and, when an earlier version wrote it, CHG.
+    A `change` node takes CHG (a real change, or an event before D-08) and EVT (a /sync or answer record, D-08 / D-40).
+    A type without a mapped prefix takes any id."""
+    if node_type in EVENT_NODE_TYPES or node_type == "change":
+        allowed: tuple[str, ...] = (EVENT_PREFIX, CHANGE_PREFIX)
+    else:
+        expected = prefix_for_node_type(node_type)
+        if not expected:
+            return True
+        allowed = (expected,)
+    return any(node_id.startswith(f"{prefix}-") for prefix in allowed)
+
+
 def workspace_id_from_path(path: Path) -> str:
     return path.name
 
@@ -144,8 +167,10 @@ def prefix_for_node_type(node_type: str) -> str:
         "ears_requirement": "REQ",
         "prd": "PRD",
         "prd_composition": "PRD",
-        "backlog_refinement": "CHG",
-        "story_status_change": "EVT",
+        "backlog_refinement": EVENT_PREFIX,
+        "story_status_change": EVENT_PREFIX,
+        "story_staleness": EVENT_PREFIX,
+        "acceptance_criteria_delta": EVENT_PREFIX,
         "story_acceptance_evidence": "EV",
         "spec": "SPEC",
         "spec_unit": "SPEC",
@@ -154,7 +179,7 @@ def prefix_for_node_type(node_type: str) -> str:
         "acceptance_criteria": "AC",
         "test_case": "TC",
         "backlog_readiness_audit": "QA",
-        "change": "CHG",
+        "change": CHANGE_PREFIX,
         "context_request": "CTX",
     }
     return mapping.get(node_type, "")

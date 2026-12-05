@@ -201,11 +201,9 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         self.assertTrue({"story_staleness", "acceptance_criteria_delta"} <= set(self.r["nodes"].values()))
         self.assertEqual((self.r["validate"].code, self.r["validate"].json["verdict"]), (0, "VALID"), self.r["validate"].json["findings"])
 
-    @expected_defect("H28-22")
     def test_the_first_change_is_chg_001(self) -> None:
         self.assertEqual(self.r["change"], "CHG-001", "the delta and the Stale mark spent change numbers (page 12: CHG-003)")
 
-    @expected_defect("H28-22")
     def test_the_delta_and_the_stale_mark_are_events(self) -> None:
         self.assertEqual(types_numbered("CHG"), {"change"})
         self.assertTrue({"story_staleness", "acceptance_criteria_delta"} <= types_numbered("EVT"))
@@ -255,7 +253,6 @@ class TestSpanishChangeStalesAsAnEvent(_Walk):
         self.assertIn("story_staleness", self.r["nodes_before_second"].values())
         self.assertEqual((self.r["validate"].code, self.r["validate"].json["verdict"]), (0, "VALID"), self.r["validate"].json["findings"])
 
-    @expected_defect("H28-24")
     def test_the_stale_mark_of_a_change_is_an_event(self) -> None:
         stale = [node_id for node_id, node_type in self.r["nodes_before_second"].items() if node_type == "story_staleness"]
         self.assertTrue(stale and all(node_id.startswith("EVT-") for node_id in stale), stale)
