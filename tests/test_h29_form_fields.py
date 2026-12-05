@@ -10,7 +10,6 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.source_conflicts import extract_statements
-from tests.guide_paths import expected_defect
 from tests.inc9d_support import FX, JsonBackend, P, gap_rows, ok, stage, workdir
 
 _BACKEND = JsonBackend()
@@ -45,7 +44,6 @@ FORM_LINES = (
 
 
 class TestFormFieldsAreNotStatements(unittest.TestCase):
-    @expected_defect("H29-03")
     def test_form_labels_yield_no_statement_in_english_and_spanish(self) -> None:
         for line in FORM_LINES:
             with self.subTest(line=line):
@@ -55,7 +53,6 @@ class TestFormFieldsAreNotStatements(unittest.TestCase):
         got = extract_statements("- Answer: the reminder is 3 working days\n")
         self.assertEqual([s["value"] for s in got], ["3 working days"])
 
-    @expected_defect("H29-03")
     def test_a_re_answer_with_new_evidence_and_owner_opens_no_contradiction_about_the_form(self) -> None:
         with workdir():
             stage(["request_alta_en.md"], FX)

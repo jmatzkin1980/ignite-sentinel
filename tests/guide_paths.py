@@ -78,5 +78,5 @@ INC9C_LEDGER = {
     # 0.52.0 (H29 independent review, critical correctness): `open` until the task that fixes one says `fixed`.
     # H29-01 SC-01 metric in synced evidence, H29-02 SC-02 re-answer keeps both versions, H29-03 SC-03 answer-form fields,
     # H29-04 SC-07 retired rule still in specs, H29-05 SC-08 change on change does not ask, H29-06 SC-11 replace on Windows.
-    "H29-01": "fixed", "H29-02": "open", "H29-03": "open", "H29-04": "open", "H29-05": "open", "H29-06": "open",
+    "H29-01": "fixed", "H29-02": "open", "H29-03": "fixed", "H29-04": "open", "H29-05": "open", "H29-06": "open",
 }
