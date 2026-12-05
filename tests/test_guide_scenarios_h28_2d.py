@@ -147,7 +147,6 @@ class TestChangeEventsAreEvents(_Walk):
         self.assertRegex(str(self.r["refine"].get("event_id")), r"^EVT-\d{3}$")
         self.assertEqual(types_numbered("CHG"), {"change"})
 
-    @expected_defect("H28-23")
     def test_answer_keys_of_a_change(self) -> None:
         """`event_id` and `resolution_id`, same value; `change_id` is still the change."""
         for answer in self.r["answers"]:
@@ -155,7 +154,6 @@ class TestChangeEventsAreEvents(_Walk):
             self.assertIn("event_id", answer)
             self.assertEqual(answer["resolution_id"], answer["event_id"])
 
-    @expected_defect("H28-23")
     def test_refinement_keys_of_a_change(self) -> None:
         self.assertEqual(self.r["refine"]["change_id"], "CHG-001")
         self.assertIn("event_id", self.r["refine"])
@@ -208,19 +206,16 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         self.assertEqual(types_numbered("CHG"), {"change"})
         self.assertTrue({"story_staleness", "acceptance_criteria_delta"} <= types_numbered("EVT"))
 
-    @expected_defect("H28-23")
     def test_refinement_keys_of_a_project(self) -> None:
         self.assertRegex(str(self.r["refine"].get("event_id")), r"^EVT-\d{3}$")
         self.assertEqual(self.r["refine"]["refinement_id"], self.r["refine"]["event_id"])
 
-    @expected_defect("H28-23")
     def test_status_names_the_last_event_with_both_keys(self) -> None:
         status = self.r["status"]
         self.assertEqual(status["last_change_id"], self.r["sync"]["event_id"], "control: the last event is the last /sync")
         self.assertIn("last_event_id", status)
         self.assertEqual(status["last_event_id"], status["last_change_id"])
 
-    @expected_defect("H28-23")
     def test_the_mcp_status_tool_returns_the_same_two_keys(self) -> None:
         payload = self.r["mcp_status"]
         if isinstance(payload, str):
