@@ -10,9 +10,9 @@ The walks run the guide's Compras / supplier registration project (ALTA_PROV) th
 - H28-21 (change, en): project with backlog, a change answered with `Affects`, derived and refined, then a second change.
 - H28-22 (project with backlog, en): a Ready story, a second acceptance answer (criteria delta), a `/sync` note that
   touches a spec unit (Stale stories), then the first change: it must be `CHG-001`.
-- H28-23 (keys, same walks): `event_id` beside `resolution_id` / `refinement_id`, `last_event_id` beside `last_change_id`,
-  same value, for one version (Decisions of Jose 2026-12-04: P1 the keys renamed in 0.43.0/0.44.0 stay as they are; P2 the
-  old names leave in 0.51.0).
+- H28-23 (keys, same walks): `event_id` and `last_event_id`; the old `resolution_id` / `refinement_id` / `last_change_id`
+  came out beside them in 0.50.0 only and were removed in 0.51.0 (Decisions of Jose 2026-12-04: P1 the keys renamed in
+  0.43.0/0.44.0 stay as they are; P2 the old names leave in 0.51.0).
 - H28-24 (es): a Spanish change over a project with stories; `/backlog --change` marks a project story Stale.
 - H28-25 (guard): no `add_node` outside `sentinel/changes.py` can number `CHG` (a static scan; no walk proves "no other path").
 
@@ -145,16 +145,16 @@ class TestChangeEventsAreEvents(_Walk):
         self.assertEqual(types_numbered("CHG"), {"change"})
 
     def test_answer_keys_of_a_change(self) -> None:
-        """`event_id` and `resolution_id`, same value; `change_id` is still the change."""
+        """`event_id`; `change_id` is still the change; `resolution_id` was removed in 0.51.0."""
         for answer in self.r["answers"]:
             self.assertEqual(answer["change_id"], "CHG-001")
             self.assertIn("event_id", answer)
-            self.assertEqual(answer["resolution_id"], answer["event_id"])
+            self.assertNotIn("resolution_id", answer)
 
     def test_refinement_keys_of_a_change(self) -> None:
         self.assertEqual(self.r["refine"]["change_id"], "CHG-001")
         self.assertIn("event_id", self.r["refine"])
-        self.assertEqual(self.r["refine"]["refinement_id"], self.r["refine"]["event_id"])
+        self.assertNotIn("refinement_id", self.r["refine"])
 
 
 class TestProjectEventsSpendNoChangeNumber(_Walk):
@@ -205,23 +205,21 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
 
     def test_refinement_keys_of_a_project(self) -> None:
         self.assertRegex(str(self.r["refine"].get("event_id")), r"^EVT-\d{3}$")
-        self.assertEqual(self.r["refine"]["refinement_id"], self.r["refine"]["event_id"])
+        self.assertNotIn("refinement_id", self.r["refine"])
 
-    def test_status_names_the_last_event_with_both_keys(self) -> None:
+    def test_status_names_the_last_event(self) -> None:
         status = self.r["status"]
-        self.assertEqual(status["last_change_id"], self.r["sync"]["event_id"], "control: the last event is the last /sync")
-        self.assertIn("last_event_id", status)
-        self.assertEqual(status["last_event_id"], status["last_change_id"])
+        self.assertEqual(status["last_event_id"], self.r["sync"]["event_id"], "control: the last event is the last /sync")
+        self.assertNotIn("last_change_id", status)
 
-    def test_the_mcp_status_tool_returns_the_same_two_keys(self) -> None:
+    def test_the_mcp_status_tool_returns_the_same_key(self) -> None:
         payload = self.r["mcp_status"]
         if isinstance(payload, str):
             self.skipTest(payload)
         self.assertEqual(payload["exit_code"], 0, payload)
         output = payload["output"]
-        self.assertEqual(output["last_change_id"], self.r["status"]["last_change_id"], "control: the tool runs the same /status")
-        self.assertIn("last_event_id", output)
-        self.assertEqual(output["last_event_id"], output["last_change_id"])
+        self.assertEqual(output["last_event_id"], self.r["status"]["last_event_id"], "control: the tool runs the same /status")
+        self.assertNotIn("last_change_id", output)
 
 
 class TestSpanishChangeStalesAsAnEvent(_Walk):

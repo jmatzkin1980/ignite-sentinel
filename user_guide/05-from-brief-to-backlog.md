@@ -289,12 +289,11 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
    /refine-backlog ALTA_PROV --source refinement.json
    ```
 
-   Skill `sentinel-backlog-refine`; a report is written under `04_backlog/refinements/`. The refinement is an event: `event_id` is its `EVT-nnn`. `refinement_id` carries the same value in 0.50.0 only and is removed in 0.51.0. Real result:
+   Skill `sentinel-backlog-refine`; a report is written under `04_backlog/refinements/`. The refinement is an event: `event_id` is its `EVT-nnn`. (`refinement_id` was removed in 0.51.0.) Real result:
 
    ```json
    {
      "event_id": "EVT-002",
-     "refinement_id": "EVT-002",
      "accepted": [ "BREF-001" ],
      "unchanged": [],
      "rejected": [],

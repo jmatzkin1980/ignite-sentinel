@@ -68,7 +68,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         self.assertIn("## Agent Backlog Refinements", (self.base / "04_backlog" / "EPIC-CHG-001.md").read_text(encoding="utf-8"))
         state = read_json(self.base / "state.json", {})
         self.assertEqual(state["changes"][CID]["refinements"]["count"], 1)
-        self.assertEqual(state["changes"][CID]["refinements"]["last_id"], result["refinement_id"])
+        self.assertEqual(state["changes"][CID]["refinements"]["last_id"], result["event_id"])
         self.assertNotIn("backlog_refinement_count", state)
         graph = (self.base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
         self.assertIn('"relation": "refined_by"', graph)

@@ -555,7 +555,6 @@ def _finish_change_resolution(
     return {
         "change_id": change_id,
         "event_id": record_id,  # IMP-451: the answers of a change are an event (EVT-nnn)
-        "resolution_id": record_id,  # deprecated in 0.50.0, same value as event_id; removed in 0.51.0
         "round": change.get("round"),
         "border": change.get("border", []),
         "gap_resolution_report_id": report_id,
