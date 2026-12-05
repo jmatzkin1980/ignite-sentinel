@@ -195,7 +195,7 @@ def classify_block(markdown: str) -> str:
         return "decision"
     if is_markdown_table(markdown):
         return "requirement-table"
-    if "trace" in lowered or re.search(r"\b(req|fr|jtbd|spec-u|us|ac|tc|klu|chg|raw|gap)-[a-z0-9-]+\b", lowered):
+    if "trace" in lowered or re.search(r"\b(req|fr|jtbd|spec-u|us|ac|tc|klu|chg|evt|raw|gap)-[a-z0-9-]+\b", lowered):
         return "traceability"
     if "persona" in lowered or "user:" in lowered or "usuario:" in lowered:
         return "persona"

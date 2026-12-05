@@ -1,0 +1,17 @@
+{
+  "project_id": "ALTA_PROV",
+  "source": "01_discovery/assumptions.md",
+  "source_of_truth": "01_discovery/assumptions.md",
+  "artifact": "08_context_packs/assumptions_projection.json",
+  "assumptions": [],
+  "cheapest_test_candidates": {},
+  "summary": {
+    "total_assumptions": 0,
+    "assumed": 0,
+    "high_risk_assumed": 0,
+    "high_risk_assumption_ids": [],
+    "test_before_advancing": 0,
+    "test_before_advancing_ids": [],
+    "cheapest_test_candidate_ids": []
+  }
+}

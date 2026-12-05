@@ -11,6 +11,7 @@ from .gates import backlog_gate_config
 from .rollup import backlog_status
 from .status import append_status_log, story_lifecycle_state, update_story_frontmatter
 from ..core.graph import add_edge, add_node
+from ..ids import EVENT_PREFIX
 from ..workspace import load_config, read_json, update_state, utc_now, workspace_path, write_json
 
 
@@ -322,7 +323,7 @@ def _apply_story_staleness(
     readiness_item["staleness"] = {"reason": reason, **detail, "updated_at": timestamp}
     change_node = add_node(
         project_id,
-        "CHG",
+        EVENT_PREFIX,  # IMP-451 (H28 2d): an event, never a change number
         "story_staleness",
         base / "04_backlog" / "status_log.md",
         change_message,

@@ -18,6 +18,7 @@ from .sources import mark_source_processed, open_source_row, settle_answer_rerun
 from .core.graph import add_edge, add_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
 from .core.text import project_language, unique_path
+from .ids import EVENT_PREFIX
 from .workspace import read_json, read_state, state_path, update_state, utc_now, workspace_path
 from .core.time import utc_now_ns
 
@@ -154,8 +155,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     unknown_gap_ids = sorted(gap_id for gap_id in responses if gap_id not in known_ids)
     req_id = change_id or (existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001")
 
-    # D-40: the record of a project /resolve-gaps is an event (EVT-nnn), never a change number; `--change` keeps CHG-nnn
-    record_id = add_node(project_id, "CHG" if change_id else "EVT", "change", target, source.stem, status="pending", domain="product")
+    # D-40 / IMP-451: the record of a /resolve-gaps is an event (EVT-nnn), with or without `--change`; only /ingest --change numbers CHG
+    record_id = add_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
     # IMP-250b / IMP-251: an example, an own artifact (echo) or a source that declares
     # itself not validated never closes a rule; its confirmed answers stay ANSWERED.
     # IMP-382: the border's surface names ("Guardar borrador") are not a claim that the source is a draft.
@@ -553,7 +554,8 @@ def _finish_change_resolution(
     refresh_coherence(project_id, change_id)  # IMP-410: the lens view follows the answers
     return {
         "change_id": change_id,
-        "resolution_id": record_id,
+        "event_id": record_id,  # IMP-451: the answers of a change are an event (EVT-nnn)
+        "resolution_id": record_id,  # deprecated in 0.50.0, same value as event_id; removed in 0.51.0
         "round": change.get("round"),
         "border": change.get("border", []),
         "gap_resolution_report_id": report_id,

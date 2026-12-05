@@ -1,0 +1,18 @@
+[
+  {
+    "id": "BREF-001",
+    "kind": "reslice",
+    "origin": "agent",
+    "target_stories": [
+      "US-001"
+    ],
+    "source_units": [
+      "SPEC-U-001"
+    ],
+    "recommendation": "Keep the registration story focused on the approvals queue; leave the rejection email for its own story.",
+    "rationale": "The unit names the approvals queue as the observable response, and the rejection email is a separate outcome.",
+    "citations": [
+      "When an analyst submits a supplier registration above the approval threshold"
+    ]
+  }
+]

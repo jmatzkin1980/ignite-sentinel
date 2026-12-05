@@ -71,4 +71,8 @@ INC9C_LEDGER = {
     "H28-13": "fixed", "H28-14": "fixed",
     # IMP-450 (0.49.0, H28 2b + 2c): `open` until the task that fixes one says `fixed` (docs/evolution/h28-2b2c-ledger.md)
     "H28-15": "fixed", "H28-16": "fixed", "H28-17": "fixed", "H28-18": "fixed", "H28-19": "fixed", "H28-20": "fixed",
+    # IMP-451 (0.50.0, H28 2d): one event prefix (`EVT-nnn`), old `CHG` ids still read, duplicated keys for one version.
+    # `open` until the task that fixes one says `fixed` (docs/evolution/h28-2d-ledger.md). H28-21 change walk,
+    # H28-22 project walk with backlog, H28-23 keys, H28-24 series in Spanish, H28-25 static guard (only changes.py numbers CHG), H28-26 0.47.0 workspace read today.
+    "H28-21": "fixed", "H28-22": "fixed", "H28-23": "fixed", "H28-24": "fixed", "H28-25": "fixed", "H28-26": "fixed",
 }

@@ -893,7 +893,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 
 **Refuses when.** Before `/ingest` → exit 4.
 
-**You get.** The gap ids `closed`, `answered`, `partially_closed` and `open` (a gap reopened with the closure `reopened_false_premise` is listed under `open`), `gap_counts`, `knowledge_metabolism` (the validated assumptions are in it), `closure_findings`, `unknown_gap_ids`, `coverage_questions` (the `GAP-COV-*` question opened this run, when a new answer covers fewer rules than the one before, or the rules in force come from more than one answer: medium, not blocking, `/next` names it as `coverage_question`), `coverage` (the answers to such a question applied this run: `option`, `replaced`, `kept`, and `retired` when the question was refreshed by a later answer before you chose), `event_id` (the `EVT-nnn` log entry of the round; in 0.42.0 and 0.43.0 the key was `change_id`: breaking for JSON readers; with `--change` the key stays `change_id`) and, for v2, `brief_v2` with `rewritten_places`. Four keys describe the file itself: `options` (the option chosen for each gap that closed with one), `owners` (for each gap, `decided_by` and `drafted_by`), `unvalidated_trigger` (the line, text and word that made the file count as not validated, or empty) and `rerun_of` (the earlier resolution when the same answers file is run again, so the run is not read as a possible new version). With `--change`, `next_step` and `skill` name the next command and the skill that explains its format.
+**You get.** The gap ids `closed`, `answered`, `partially_closed` and `open` (a gap reopened with the closure `reopened_false_premise` is listed under `open`), `gap_counts`, `knowledge_metabolism` (the validated assumptions are in it), `closure_findings`, `unknown_gap_ids`, `coverage_questions` (the `GAP-COV-*` question opened this run, when a new answer covers fewer rules than the one before, or the rules in force come from more than one answer: medium, not blocking, `/next` names it as `coverage_question`), `coverage` (the answers to such a question applied this run: `option`, `replaced`, `kept`, and `retired` when the question was refreshed by a later answer before you chose), `event_id` (the `EVT-nnn` log entry of the round; in 0.42.0 and 0.43.0 the key was `change_id`: breaking for JSON readers; with `--change`, `change_id` is the change and `event_id` the `EVT-nnn` record of these answers, and `resolution_id` carries the same value in 0.50.0 only: it is removed in 0.51.0) and, for v2, `brief_v2` with `rewritten_places`. Four keys describe the file itself: `options` (the option chosen for each gap that closed with one), `owners` (for each gap, `decided_by` and `drafted_by`), `unvalidated_trigger` (the line, text and word that made the file count as not validated, or empty) and `rerun_of` (the earlier resolution when the same answers file is run again, so the run is not read as a possible new version). With `--change`, `next_step` and `skill` name the next command and the skill that explains its format.
 
 **Next step.** `/maturity`. With `--change`, follow `next_step`.
 
@@ -2017,7 +2017,7 @@ In chat: "refine this change's stories"; behind it `/refine-backlog ALTA_PROV --
 
 **Refuses when.** Health `DIRTY` or privacy scan in `block` mode → exit 4. No `04_backlog/EPIC-001.md` (`/backlog` has not written an epic yet) → exit 4. A payload that is not a JSON object with `proposals`, or no proposal accepted → exit 3; the message lists why each proposal was refused and only `refinement_report.md` is written: the backlog, the payload archive, state and the graph are untouched. When some are accepted, the refused ones are listed in the same report.
 
-**You get.** The accepted proposals (`accepted`; the ones already on record are listed again in `unchanged`) and the refused ones.
+**You get.** `event_id` (the `EVT-nnn` of the refinement, with or without `--change`; `refinement_id` carries the same value in 0.50.0 only and is removed in 0.51.0; with `--change`, `change_id` is the change), the accepted proposals (`accepted`; the ones already on record are listed again in `unchanged`) and the refused ones.
 
 **Next step.** Decide whether to act on them upstream and regenerate with `/backlog`. For a change, ask for `/quality --change CHG-nnn` again.
 
@@ -2341,7 +2341,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--full` | flag | off | Add the detailed dump: maturity metrics, development readiness, assumptions, knowledge ledger, story gates, backlog rollup, last change ids. |
+| `--full` | flag | off | Add the detailed dump: maturity metrics, development readiness, assumptions, knowledge ledger, story gates, backlog rollup, and `last_event_id`, the id of the last project `/resolve-gaps` or `/sync` event (`last_change_id` carries the same value in 0.50.0 only and is removed in 0.51.0; both are `null` until the first project `/resolve-gaps` or `/sync` event). Changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | The verdict for one release. A release that depends on an unclosed release is `NOT_READY`, with the dependency named. |
 | `--change` | `CHG-NNN` | none | Show only that change: its round, whether the border is confirmed (`border_confirmed`), gap counts, `next_action`, the sources by role, the `crosses` block (for each of the three cross-reads. Details below. |
 
@@ -2488,6 +2488,22 @@ Every next step also carries `skill`: the skill that holds the format and the ru
 **See also.** [Artifact views](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md) · skill `sentinel-views`.
 
 ---
+
+## Migration note for MCP and agent consumers (0.50.0)
+
+From 0.50.0 only `/ingest --change` numbers `CHG-nnn`. Everything else Sentinel records is an event, numbered `EVT-nnn`, also inside a change: the answers of a change, a refinement of a change, a story marked `Stale` and a delta of acceptance criteria used to take change numbers and no longer do. The keys that carried such an id under a name about a change get a new name. For this one version the old key comes back too, with the same value; it is removed in 0.51.0.
+
+| Output | New key | Deprecated key (same value, removed in 0.51.0) |
+|---|---|---|
+| `/resolve-gaps --change`, `sentinel_resolve_gaps` with `change` | `event_id` (`EVT-nnn`; `change_id` is still the change) | `resolution_id` |
+| `/refine-backlog`, with or without `--change`, and `sentinel_refine_backlog` | `event_id` | `refinement_id` |
+| `/status --full`, `sentinel_status` with `full=true` | `last_event_id` | `last_change_id` |
+
+- Read the new keys now. A script that reads only the old one keeps working in 0.50.0 and breaks in 0.51.0.
+- Do not tell a change from an event by the prefix of `resolution_id` or `refinement_id`: before 0.50.0 they held `CHG-nnn` ids that were events. The change is `change_id`, or the list of `/status`.
+- `last_event_id` is the last project `/resolve-gaps` or `/sync` event, not every event: changes, `/story-status`, `/refine-backlog` and `/implementation-feedback` do not move it. It is `null` until the first project `/resolve-gaps` or `/sync` event.
+- The keys renamed in 0.43.0 and 0.44.0 (`event_id` of `/sync`, the project `/resolve-gaps`, `/story-status`, `/implementation-feedback` and `/trace --reviewed`) stay as they are: no old name comes back for them.
+- A workspace written before 0.50.0 keeps the `CHG-nnn` ids its events took then. It stays `VALID`, nothing is renumbered, a pending link marked with an old id is still reviewed with `/trace --reviewed CHG-nnn`, and the next change takes the number after the highest `CHG-nnn` already used: no number is reused.
 
 ## Where to go next
 

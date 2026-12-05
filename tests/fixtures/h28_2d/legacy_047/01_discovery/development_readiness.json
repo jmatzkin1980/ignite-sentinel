@@ -1,0 +1,1091 @@
+{
+  "project_id": "ALTA_PROV",
+  "artifact": "development_readiness",
+  "version": 1,
+  "threshold": 0.75,
+  "statuses": [
+    "CONFIRMED",
+    "ASSUMED",
+    "OPEN"
+  ],
+  "summary": {
+    "areas_total": 16,
+    "cells_total": 24,
+    "by_status": {
+      "CONFIRMED": 4,
+      "ASSUMED": 0,
+      "OPEN": 20
+    },
+    "by_lens": {
+      "business": {
+        "CONFIRMED": 1,
+        "ASSUMED": 0,
+        "OPEN": 2
+      },
+      "product": {
+        "CONFIRMED": 3,
+        "ASSUMED": 0,
+        "OPEN": 3
+      },
+      "quality": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 4
+      },
+      "technical": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 6
+      },
+      "design": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 3
+      },
+      "compliance": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 1
+      },
+      "delivery": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 1
+      }
+    },
+    "by_risk_category": {},
+    "lens_scores": {
+      "business": 0.333,
+      "compliance": 0.0,
+      "delivery": 0.0,
+      "design": 0.0,
+      "product": 0.5,
+      "quality": 0.0,
+      "technical": 0.0
+    },
+    "global_score": 0.167,
+    "open_cells": 20,
+    "assumed_cells": 0,
+    "high_risk_assumption_ids": [],
+    "crystallization_gate": {
+      "state": "NOT_READY_OPEN_UNCERTAINTY",
+      "ready_for_development": false,
+      "threshold": 0.75,
+      "rationale": "Open matrix cells remain; keep gaps explicit before development handoff."
+    }
+  },
+  "matrix": [
+    {
+      "area_id": "DRA-01",
+      "area": "Identity and value",
+      "mature_signal": "Initiative name, pain, target outcome, measurable success, and metric source are explicit.",
+      "gap_when_missing": "GAP-OBJECTIVE or GAP-METRIC-SOURCE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-01",
+          "area": "Identity and value",
+          "lens": "business",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-METRIC-SOURCE"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-OBJECTIVE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-01"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-01",
+          "area": "Identity and value",
+          "lens": "product",
+          "status": "CONFIRMED",
+          "score": 1.0,
+          "evidence": {
+            "trace_id": "RAW-001",
+            "quote": "In scope: registration form, approvals queue and tax id validation. Out of scope: removing or editing suppliers."
+          },
+          "links": [
+            {
+              "type": "seed",
+              "target": "SEED-001"
+            },
+            {
+              "type": "artifact",
+              "target": "SEED-001"
+            },
+            {
+              "type": "source",
+              "target": "RAW-001"
+            },
+            {
+              "type": "area",
+              "target": "DRA-01"
+            }
+          ],
+          "counts_as_open": false,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.5
+    },
+    {
+      "area_id": "DRA-02",
+      "area": "Actors and responsibilities",
+      "mature_signal": "Stakeholders, users, external teams, owners, and role-level objectives are identified.",
+      "gap_when_missing": "GAP-USERS",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-02",
+          "area": "Actors and responsibilities",
+          "lens": "business",
+          "status": "CONFIRMED",
+          "score": 1.0,
+          "evidence": {
+            "trace_id": "EVT-001",
+            "quote": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold."
+          },
+          "links": [
+            {
+              "type": "seed",
+              "target": "AUTO-SEED-EVT-001-001"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-USERS"
+            },
+            {
+              "type": "artifact",
+              "target": "SEED-001"
+            },
+            {
+              "type": "source",
+              "target": "EVT-001"
+            },
+            {
+              "type": "area",
+              "target": "DRA-02"
+            }
+          ],
+          "counts_as_open": false,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-02",
+          "area": "Actors and responsibilities",
+          "lens": "product",
+          "status": "CONFIRMED",
+          "score": 1.0,
+          "evidence": {
+            "trace_id": "EVT-001",
+            "quote": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold."
+          },
+          "links": [
+            {
+              "type": "seed",
+              "target": "AUTO-SEED-EVT-001-001"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-USERS"
+            },
+            {
+              "type": "artifact",
+              "target": "SEED-001"
+            },
+            {
+              "type": "source",
+              "target": "EVT-001"
+            },
+            {
+              "type": "area",
+              "target": "DRA-02"
+            }
+          ],
+          "counts_as_open": false,
+          "risk": ""
+        }
+      ],
+      "status": "CONFIRMED",
+      "score": 1.0
+    },
+    {
+      "area_id": "DRA-03",
+      "area": "Scope boundaries",
+      "mature_signal": "In scope, out of scope, unchanged behavior, and non-goals are stated.",
+      "gap_when_missing": "GAP-SCOPE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-03",
+          "area": "Scope boundaries",
+          "lens": "product",
+          "status": "CONFIRMED",
+          "score": 1.0,
+          "evidence": {
+            "trace_id": "RAW-001",
+            "quote": "In scope: registration form, approvals queue and tax id validation. Out of scope: removing or editing suppliers."
+          },
+          "links": [
+            {
+              "type": "seed",
+              "target": "SEED-001"
+            },
+            {
+              "type": "artifact",
+              "target": "SEED-001"
+            },
+            {
+              "type": "source",
+              "target": "RAW-001"
+            },
+            {
+              "type": "area",
+              "target": "DRA-03"
+            }
+          ],
+          "counts_as_open": false,
+          "risk": ""
+        }
+      ],
+      "status": "CONFIRMED",
+      "score": 1.0
+    },
+    {
+      "area_id": "DRA-04",
+      "area": "As-is / to-be delta",
+      "mature_signal": "Current process, target process, and functional delta are comparable.",
+      "gap_when_missing": "GAP-PRODUCT-ASIS-TOBE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-04",
+          "area": "As-is / to-be delta",
+          "lens": "product",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-PRODUCT-ASIS-TOBE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-04"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-05",
+      "area": "Business rules and edge cases",
+      "mature_signal": "Decision rules, exceptions, fallbacks, and boundary cases are explicit.",
+      "gap_when_missing": "GAP-BUSINESS-RULES",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-05",
+          "area": "Business rules and edge cases",
+          "lens": "business",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BUSINESS-RULES"
+            },
+            {
+              "type": "area",
+              "target": "DRA-05"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-05",
+          "area": "Business rules and edge cases",
+          "lens": "quality",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BUSINESS-RULES"
+            },
+            {
+              "type": "area",
+              "target": "DRA-05"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-06",
+      "area": "Data and integrations",
+      "mature_signal": "Systems, APIs/events, create/modify/reuse decisions, ownership, source of truth, and critical fields are clear enough for Technology to produce detailed context packs.",
+      "gap_when_missing": "GAP-TECH-DATA-SOURCE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-06",
+          "area": "Data and integrations",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-TECH-DATA-SOURCE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-06"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-07",
+      "area": "Technology deep-dive readiness",
+      "mature_signal": "Repositories or components to inspect, architecture questions, endpoint/event inventory, dependencies, and technical risks are explicit enough for a technical context pack.",
+      "gap_when_missing": "GAP-TECH-DEEP-DIVE-INPUT",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-07",
+          "area": "Technology deep-dive readiness",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "trace_id": "GAP-001",
+            "quote": "system"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-TECH-DEEP-DIVE-INPUT"
+            },
+            {
+              "type": "area",
+              "target": "DRA-07"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-08",
+      "area": "Frontend implementation readiness",
+      "mature_signal": "Affected surfaces, roles, UI states, validations, copy, analytics/telemetry needs, and API binding expectations are visible.",
+      "gap_when_missing": "GAP-FRONTEND-SURFACE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-08",
+          "area": "Frontend implementation readiness",
+          "lens": "design",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-FRONTEND-SURFACE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-08"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-08",
+          "area": "Frontend implementation readiness",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-FRONTEND-SURFACE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-08"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-09",
+      "area": "Backend implementation readiness",
+      "mature_signal": "Capabilities, business rules, integrations, persistence/source-of-truth needs, exposed contracts, observability, and failure behavior are visible.",
+      "gap_when_missing": "GAP-BACKEND-SURFACE",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-09",
+          "area": "Backend implementation readiness",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BACKEND-SURFACE"
+            },
+            {
+              "type": "area",
+              "target": "DRA-09"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-10",
+      "area": "Non-functional constraints",
+      "mature_signal": "Security, privacy, performance, observability, availability, and compliance constraints are visible.",
+      "gap_when_missing": "GAP-TECH-NFR or GAP-GOVERNANCE-CONSTRAINTS",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-10",
+          "area": "Non-functional constraints",
+          "lens": "compliance",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-GOVERNANCE-CONSTRAINTS"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-TECH-NFR"
+            },
+            {
+              "type": "area",
+              "target": "DRA-10"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-10",
+          "area": "Non-functional constraints",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-GOVERNANCE-CONSTRAINTS"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-TECH-NFR"
+            },
+            {
+              "type": "area",
+              "target": "DRA-10"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-11",
+      "area": "UX journey and states",
+      "mature_signal": "User flows, affected screens, copy/messaging, empty/loading/error states, and unchanged UX are clear.",
+      "gap_when_missing": "GAP-DESIGN-FLOW or GAP-DESIGN-STATES",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-11",
+          "area": "UX journey and states",
+          "lens": "design",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "trace_id": "GAP-001",
+            "quote": "app"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-DESIGN-FLOW"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-DESIGN-STATES"
+            },
+            {
+              "type": "area",
+              "target": "DRA-11"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-12",
+      "area": "Design prototype readiness",
+      "mature_signal": "The brief states what Design should validate or prototype, including target users, journey moments, decisions, states, and visual evidence references.",
+      "gap_when_missing": "GAP-DESIGN-PROTOTYPE-INPUT",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-12",
+          "area": "Design prototype readiness",
+          "lens": "design",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "trace_id": "GAP-001",
+            "quote": "app"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-DESIGN-PROTOTYPE-INPUT"
+            },
+            {
+              "type": "area",
+              "target": "DRA-12"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-13",
+      "area": "Acceptance and quality",
+      "mature_signal": "Happy path, negative paths, stale/missing data, test data, and acceptance criteria are testable.",
+      "gap_when_missing": "GAP-ACCEPTANCE or GAP-QUALITY",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-13",
+          "area": "Acceptance and quality",
+          "lens": "quality",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-ACCEPTANCE"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-QUALITY"
+            },
+            {
+              "type": "area",
+              "target": "DRA-13"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-14",
+      "area": "Quality handoff readiness",
+      "mature_signal": "Critical flows, edge cases, regression areas, test data needs, and evidence expectations are explicit enough for QA to deepen coverage.",
+      "gap_when_missing": "GAP-QUALITY-HANDOFF",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-14",
+          "area": "Quality handoff readiness",
+          "lens": "quality",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-QUALITY-HANDOFF"
+            },
+            {
+              "type": "area",
+              "target": "DRA-14"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-15",
+      "area": "Delivery readiness",
+      "mature_signal": "Dependencies, environments, pending approvals, timing, rollout, and open uncertainties are tracked.",
+      "gap_when_missing": "GAP-DELIVERY-READINESS",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-15",
+          "area": "Delivery readiness",
+          "lens": "delivery",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-DELIVERY-READINESS"
+            },
+            {
+              "type": "area",
+              "target": "DRA-15"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-15",
+          "area": "Delivery readiness",
+          "lens": "product",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-DELIVERY-READINESS"
+            },
+            {
+              "type": "area",
+              "target": "DRA-15"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    },
+    {
+      "area_id": "DRA-16",
+      "area": "Backlog slicing readiness",
+      "mature_signal": "First value slice, meaningful story boundary, deferred variants/rules, and valid cross-cutting enablers are explicit enough to avoid micro-stories or loose infrastructure work.",
+      "gap_when_missing": "GAP-BACKLOG-SLICING-READINESS or GAP-BACKLOG-ENABLERS",
+      "lenses": [
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-16",
+          "area": "Backlog slicing readiness",
+          "lens": "product",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-ENABLERS"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-SLICING-READINESS"
+            },
+            {
+              "type": "area",
+              "target": "DRA-16"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-16",
+          "area": "Backlog slicing readiness",
+          "lens": "quality",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-ENABLERS"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-SLICING-READINESS"
+            },
+            {
+              "type": "area",
+              "target": "DRA-16"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        },
+        {
+          "project_id": "ALTA_PROV",
+          "area_id": "DRA-16",
+          "area": "Backlog slicing readiness",
+          "lens": "technical",
+          "status": "OPEN",
+          "score": 0.0,
+          "evidence": {
+            "note": "[PENDING INPUT]"
+          },
+          "links": [
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-ENABLERS"
+            },
+            {
+              "type": "gap",
+              "target": "GAP-BACKLOG-SLICING-READINESS"
+            },
+            {
+              "type": "area",
+              "target": "DRA-16"
+            }
+          ],
+          "counts_as_open": true,
+          "risk": ""
+        }
+      ],
+      "status": "OPEN",
+      "score": 0.0
+    }
+  ],
+  "unit_implementability": {
+    "statuses": [
+      "CONFIRMED",
+      "DEFERRED_TO_CONTEXT",
+      "OPEN"
+    ],
+    "non_inferable_scope": "source",
+    "summary": {
+      "units_total": 4,
+      "implementable": [
+        "RU-002",
+        "RU-003",
+        "RU-004"
+      ],
+      "deferred_to_context": [],
+      "not_implementable": [
+        "RU-001"
+      ],
+      "implementability_score": 0.75,
+      "gate": {
+        "state": "UNITS_NOT_IMPLEMENTABLE",
+        "not_implementable_units": [
+          "RU-001"
+        ],
+        "deferred_units": [],
+        "blocks_by_default": false
+      }
+    },
+    "matrix": [
+      {
+        "unit_id": "RU-001",
+        "label": "supplier registration form in the backoffice",
+        "evidence_mention": "form",
+        "lenses": [
+          {
+            "lens": "business",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "product",
+            "status": "OPEN",
+            "gaps": [
+              "GAP-CTP-MANUAL-STEP"
+            ]
+          },
+          {
+            "lens": "quality",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "technical",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "compliance",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "delivery",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "design",
+            "status": "DEFERRED_TO_CONTEXT",
+            "gaps": [
+              "GAP-DESIGN-FLOW",
+              "GAP-DESIGN-STATES",
+              "GAP-DESIGN-PROTOTYPE-INPUT"
+            ]
+          }
+        ],
+        "readiness": "NOT_IMPLEMENTABLE",
+        "open_lenses": [
+          "product"
+        ],
+        "deferred_lenses": [
+          "design"
+        ]
+      },
+      {
+        "unit_id": "RU-002",
+        "label": "scope registration form approvals queue and",
+        "evidence_mention": "form",
+        "lenses": [
+          {
+            "lens": "business",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "product",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "quality",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "technical",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "compliance",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "delivery",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "design",
+            "status": "CONFIRMED",
+            "gaps": []
+          }
+        ],
+        "readiness": "IMPLEMENTABLE",
+        "open_lenses": [],
+        "deferred_lenses": []
+      },
+      {
+        "unit_id": "RU-003",
+        "label": "Metric average registration time",
+        "evidence_mention": "Metric",
+        "lenses": [
+          {
+            "lens": "business",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "product",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "quality",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "technical",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "compliance",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "delivery",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "design",
+            "status": "CONFIRMED",
+            "gaps": []
+          }
+        ],
+        "readiness": "IMPLEMENTABLE",
+        "open_lenses": [],
+        "deferred_lenses": []
+      },
+      {
+        "unit_id": "RU-004",
+        "label": "monthly Purchasing report",
+        "evidence_mention": "report",
+        "lenses": [
+          {
+            "lens": "business",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "product",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "quality",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "technical",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "compliance",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "delivery",
+            "status": "CONFIRMED",
+            "gaps": []
+          },
+          {
+            "lens": "design",
+            "status": "CONFIRMED",
+            "gaps": []
+          }
+        ],
+        "readiness": "IMPLEMENTABLE",
+        "open_lenses": [],
+        "deferred_lenses": []
+      }
+    ]
+  }
+}

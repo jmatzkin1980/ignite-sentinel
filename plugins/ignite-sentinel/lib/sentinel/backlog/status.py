@@ -17,6 +17,7 @@ from ..core.markdown import parse_frontmatter, parse_table_rows, update_frontmat
 from ..core.graph import add_edge, add_node, nodes_by_type
 from ..deltas import DELTA_LEGEND, delta_marker
 from ..story_ids import is_change_story
+from ..ids import EVENT_PREFIX
 from ..workspace import read_json, state_path, update_state, utc_now, workspace_path
 from ..core.io import write_text
 
@@ -199,7 +200,7 @@ def update_story_status(
     append_status_log(project_id, story_id, current_status, next_status, next_owner)
     change_id = add_node(
         project_id,
-        "EVT",
+        EVENT_PREFIX,
         "story_status_change",
         base / "04_backlog" / "status_log.md",
         f"{story_id} {current_status} -> {next_status}",
@@ -489,7 +490,7 @@ def markdown_cell(value: Any) -> str:
 def add_acceptance_delta_trace(project_id: str, report_path: Path, deltas: list[dict[str, Any]]) -> str:
     delta_id = add_node(
         project_id,
-        "CHG",
+        EVENT_PREFIX,  # IMP-451 (H28 2d): an event, never a change number
         "acceptance_criteria_delta",
         report_path,
         "Acceptance criteria delta report",

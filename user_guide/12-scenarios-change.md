@@ -557,32 +557,32 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 
 ### Variant: the project already has stories
 
-Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The ids differ from the walk above, because the project's own answers took the first numbers: here the change is `CHG-003`. Asking for it with the wrong number (`CHG-001`) is refused (exit 4) and lists the known changes. The refusal follows the language of the workspace:
+Say the supplier backoffice was itself built with Sentinel and its backlog exists. The change then touches stories that are already there, and the answer to a `MODIFIED` or `REMOVED` requirement has to say which. In this variant the project's `US-001` ("send it to the approvals queue of the Head of Purchasing when a registration is above the threshold") is `Done`, and a change modifies that rule so that the queue is also her delegate's. The change is `CHG-001` here too: what the project records (its answers, refinements, stories marked `Stale` and deltas of acceptance criteria) is numbered `EVT-nnn` and never takes a change number. Asking for it with a wrong number (`CHG-002`) is refused (exit 4) and lists the known changes. The refusal follows the language of the workspace:
 
 ```text
-sentinel error: CHG-001 is not an open change of ALTA_PROV
-next step: Known changes: CHG-003.
+sentinel error: CHG-002 is not an open change of ALTA_PROV
+next step: Known changes: CHG-001.
 ```
 
-This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-003` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.
+This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-001` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.
 
-**Tell the assistant:** "Process the answers in input/rules.md for change CHG-003 of ALTA_PROV." The answer to `GAP-BUSINESS-RULES` has `- Delta: MODIFIED` and no `Affects` line.
+**Tell the assistant:** "Process the answers in input/rules.md for change CHG-001 of ALTA_PROV." The answer to `GAP-BUSINESS-RULES` has `- Delta: MODIFIED` and no `Affects` line.
 
 **You'll see:** The acceptance answer closes; this one stays answered, with a message: `Affects is missing (US-nnn stories or `none`) for a MODIFIED Delta; candidates: none`. When the evidence of the answer mentions an existing story, it is listed as a candidate.
 
 **What it means:** Once a workspace has stories, a `MODIFIED` or `REMOVED` requirement must say which stories it affects, with `- Affects: US-001, US-007` (`- Afecta:` in Spanish files) or `none` when it affects none. Sentinel proposes candidates but never fills the line in: you decide. On `ADDED` and `UNCHANGED` the line is ignored.
 
 ```text
-/resolve-gaps ALTA_PROV --source input/rules.md --change CHG-003
-/resolve-gaps ALTA_PROV --source input/rules-affects.md --change CHG-003
-/brief ALTA_PROV --change CHG-003
-/specs ALTA_PROV --change CHG-003
-/backlog ALTA_PROV --change CHG-003
+/resolve-gaps ALTA_PROV --source input/rules.md --change CHG-001
+/resolve-gaps ALTA_PROV --source input/rules-affects.md --change CHG-001
+/brief ALTA_PROV --change CHG-001
+/specs ALTA_PROV --change CHG-001
+/backlog ALTA_PROV --change CHG-001
 ```
 
 ```json
 {
-  "change_id": "CHG-003",
+  "change_id": "CHG-001",
   "closed": ["GAP-ACCEPTANCE"],
   "answered": ["GAP-BUSINESS-RULES"],
   "affects_findings": [
@@ -599,7 +599,7 @@ This variant shows only the part about `Affects`. It goes from the answers to th
 
 ```json
 {
-  "change_id": "CHG-003",
+  "change_id": "CHG-001",
   "closed": ["GAP-BUSINESS-RULES", "GAP-ACCEPTANCE"],
   "gap_counts": {"open": 15, "closed": 6, "blocking_open": 0, "total": 21},
   "ears_rows": ["REQ-EARS-004"]
@@ -610,11 +610,11 @@ This variant shows only the part about `Affects`. It goes from the answers to th
 
 ```json
 {
-  "change_id": "CHG-003",
+  "change_id": "CHG-001",
   "units": ["SPEC-U-002", "SPEC-U-003"],
   "functionalities": ["FUN-01", "FUN-02"],
   "preserved": ["REQ-EARS-002"],
-  "next_step": "Review 03_specs/CHG-003/specs.md; then /backlog ALTA_PROV --change CHG-003 derives the stories."
+  "next_step": "Review 03_specs/CHG-001/specs.md; then /backlog ALTA_PROV --change CHG-001 derives the stories."
 }
 ```
 
@@ -622,8 +622,8 @@ This variant shows only the part about `Affects`. It goes from the answers to th
 
 ```json
 {
-  "change_id": "CHG-003",
-  "epic": "EPIC-CHG-003",
+  "change_id": "CHG-001",
+  "epic": "EPIC-CHG-001",
   "stories": ["US-002", "US-003"],
   "change_requests": ["US-003"],
   "stale": [],
@@ -633,7 +633,7 @@ This variant shows only the part about `Affects`. It goes from the answers to th
 
 (abridged)
 
-(abridged.) `US-003` is a *change request* on `US-001`: its file has `type: change_request`, `change: CHG-003`, `delta: MODIFIED` and `modifica: US-001`. `US-001` stays `Done`; it only gains `modificada_por: US-003`, so whoever reads it knows it has a pending change. `stale` is empty, because the story the change affects was already implemented.
+(abridged.) `US-003` is a *change request* on `US-001`: its file has `type: change_request`, `change: CHG-001`, `delta: MODIFIED` and `modifica: US-001`. `US-001` stays `Done`; it only gains `modificada_por: US-003`, so whoever reads it knows it has a pending change. `stale` is empty, because the story the change affects was already implemented.
 
 What happens to an affected story depends on how far it got. These three cases were not run in this example, which has one Done story:
 

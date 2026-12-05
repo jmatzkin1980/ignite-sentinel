@@ -1,0 +1,12 @@
+{
+  "candidates": [
+    {
+      "kind": "reopen_gap",
+      "target": "GAP-ACCEPTANCE",
+      "note_quote": "now go to the Compliance reviewer instead of the Head of Purchasing",
+      "target_quote": "send it to the approvals queue of the Head of Purchasing",
+      "question": "Does the board decision of 27 November replace the confirmed approval route?"
+    }
+  ],
+  "untouched": ["The sentence about the approvals queue only repeats the decision above."]
+}

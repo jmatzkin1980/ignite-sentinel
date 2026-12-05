@@ -1,0 +1,918 @@
+{
+  "project_id": "ALTA_PROV",
+  "workflow": "specs_generation",
+  "retrieval_plan": {
+    "workflow": "specs_generation",
+    "version": 1
+  },
+  "coverage_map": {
+    "strategic_foundation": "strong",
+    "personas": "strong",
+    "functional_requirements": "strong",
+    "nfr_kpi": "strong",
+    "jtbd_traceability": "strong",
+    "execution_plan": "weak",
+    "governance": "strong",
+    "backlog_handoff": "strong"
+  },
+  "coverage_score": 1.0,
+  "sections_total": 8,
+  "sections_with_evidence": 8,
+  "disclosure_budget": {
+    "global_budget_chars": 10000,
+    "used_chars": 4780,
+    "kept_chunks": 36,
+    "deduped_chunks": 4,
+    "truncated_chunks": 0
+  },
+  "sections": {
+    "strategic_foundation": {
+      "query": "problem outcome scope personas pain success metrics",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "business",
+        "product"
+      ],
+      "source_sections": [
+        "Identidad",
+        "Identity",
+        "Executive Summary",
+        "Problem",
+        "Scope"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.1 Identity and Value",
+          "chunk_id": "REQ-002::chunk-009",
+          "summary": "### 1.1 Identity and Value\n\n- Objective: reduce the supplier registration time from five days to one in the first quarter. [[sources § Source log - ALTA_PROV # F-01 — supports: Ide",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.1 Identity and Value",
+            "line_start": 53,
+            "line_end": 55
+          }
+        },
+        {
+          "artifact_id": "SPEC-001",
+          "artifact_type": "spec",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.1 Identity and Value",
+          "chunk_id": "SPEC-001::chunk-011",
+          "summary": "### 1.1 Identity and Value\n\n- Objective: reduce the supplier registration time from five days to one in the first quarter. [[sources § Source log - ALTA_PROV # F-01 — supports: Ide",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-001",
+            "REQ-002",
+            "PRD-001",
+            "SPEC-001"
+          ],
+          "source_hash": "da8f757212bc5a53326c18a00edfc9fae32631bc8df5ddcffd714e89259376df",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+            "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.1 Identity and Value",
+            "line_start": 67,
+            "line_end": 69
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > A.provenance Provenance and Reference Data",
+          "chunk_id": "REQ-002::chunk-134",
+          "summary": "## A.provenance Provenance and Reference Data\n\n| Source | Facts cited |\n|---|---|\n| `F-01` | 5 |\n| `F-02` | 2 |\n| `F-04` | 1 |\n\nReplaced by a confirmed answer:\n\n| Place | Previous ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > A.provenance Provenance and Reference Data",
+            "line_start": 616,
+            "line_end": 628
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 6. Release Agreements > 6.1 In Scope",
+          "chunk_id": "REQ-002::chunk-116",
+          "summary": "### 6.1 In Scope\n\n- In scope: registration form, approvals queue and tax id validation. [[sources § Source log - ALTA_PROV # F-01 — supports: In Scope]]",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 6. Release Agreements > 6.1 In Scope",
+            "line_start": 453,
+            "line_end": 455
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.1 Actors and Goals by Role",
+          "chunk_id": "REQ-002::chunk-017",
+          "summary": "### 2.1 Actors and Goals by Role\n\n- The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold. (`GAP-USERS`) [[sources § Source ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.1 Actors and Goals by Role",
+            "line_start": 84,
+            "line_end": 86
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    },
+    "personas": {
+      "query": "users personas actors goals pain points proficiency frequency impacted teams",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "business",
+        "product",
+        "design"
+      ],
+      "source_sections": [
+        "Usuarios",
+        "Users",
+        "Personas"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.1 Actors and Goals by Role",
+          "chunk_id": "REQ-002::chunk-017",
+          "summary": "### 2.1 Actors and Goals by Role\n\n- The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold. (`GAP-USERS`) [[sources § Source ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.1 Actors and Goals by Role",
+            "line_start": 84,
+            "line_end": 86
+          }
+        },
+        {
+          "artifact_id": "PRD-001",
+          "artifact_type": "prd",
+          "domain": "product",
+          "section_path": "ALTA_PROV - Strategic Foundation > 3. Users And Personas",
+          "chunk_id": "PRD-001::chunk-010",
+          "summary": "## 3. Users And Personas\n\n| ID | Persona Evidence | Source |\n| --- | --- | --- |\n| P-01 | The analyst enters the supplier's tax and bank details, and the system sends the registrat",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-001",
+            "REQ-002",
+            "PRD-001",
+            "SPEC-001"
+          ],
+          "source_hash": "6782cd468201844a0d4e364b56cea6ba5afd2bb4806c3882135b2b6132ff14c6",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/prd.md",
+            "section_path": "ALTA_PROV - Strategic Foundation > 3. Users And Personas",
+            "line_start": 39,
+            "line_end": 44
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-ANSWERS-ALTA-EN-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "GAP-USERS",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-ANSWERS-ALTA-EN-MD::chunk-001",
+          "summary": "### GAP-USERS\n- Answer: The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold.\n- Owner / source: Head of Purchasing\n- Eviden",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-ANSWERS-ALTA-EN-MD"
+          ],
+          "source_hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en.md",
+            "section_path": "GAP-USERS",
+            "line_start": 1,
+            "line_end": 5
+          }
+        },
+        {
+          "artifact_id": "EVT-001",
+          "artifact_type": "change",
+          "domain": "product",
+          "section_path": "GAP-USERS",
+          "chunk_id": "EVT-001::chunk-001",
+          "summary": "### GAP-USERS\n- Answer: The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold.\n- Owner / source: Head of Purchasing\n- Eviden",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "EVT-001"
+          ],
+          "source_hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en.md",
+            "section_path": "GAP-USERS",
+            "line_start": 1,
+            "line_end": 5
+          }
+        }
+      ],
+      "disclosure_deduped": 1,
+      "disclosure_truncated": 0,
+      "result_count": 4,
+      "evidence_strength": "strong"
+    },
+    "functional_requirements": {
+      "query": "functional requirements acceptance criteria given when then business rules priority",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "product",
+        "quality"
+      ],
+      "source_sections": [
+        "Functional Requirements",
+        "Requerimientos funcionales",
+        "Normalized Requirements"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process",
+          "chunk_id": "REQ-002::chunk-027",
+          "summary": "### 3.2 To-Be Process\n\n- Purchasing needs a supplier registration form in the backoffice. [[sources § Source log - ALTA_PROV # F-01 — supports: To-Be Process]]",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process",
+            "line_start": 120,
+            "line_end": 122
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Cutover, coexistence and rollback",
+          "chunk_id": "REQ-002::chunk-031",
+          "summary": "#### Cutover, coexistence and rollback\n\nN/A — nothing installed to respect: everything is created in this project. If a resource, system or data to reuse, extend or replace appears",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Cutover, coexistence and rollback",
+            "line_start": 136,
+            "line_end": 138
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > To-Be process",
+          "chunk_id": "REQ-002::chunk-028",
+          "summary": "#### To-Be process\n\n→ 3.2",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > To-Be process",
+            "line_start": 124,
+            "line_end": 126
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Manual operation and back office",
+          "chunk_id": "REQ-002::chunk-030",
+          "summary": "#### Manual operation and back office\n\n→ 3.2",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Manual operation and back office",
+            "line_start": 132,
+            "line_end": 134
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Input validations",
+          "chunk_id": "REQ-002::chunk-029",
+          "summary": "#### Input validations\n\n→ 3.2",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 3. Product Lens > 3.2 To-Be Process > Input validations",
+            "line_start": 128,
+            "line_end": 130
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    },
+    "nfr_kpi": {
+      "query": "non functional requirements security privacy reliability auditability kpi target measurement baseline timeframe",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "technical",
+        "quality",
+        "compliance",
+        "business"
+      ],
+      "source_sections": [
+        "Non-Functional",
+        "KPI",
+        "Metric",
+        "Lente Tecnico",
+        "Technical Lens"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 7. Dependencies and Open Questions > 7.2 Open Items Seeded in the Body (⏳)",
+          "chunk_id": "REQ-002::chunk-125",
+          "summary": "15 client marks (block) and 56 domain marks (deferrable) in the body.\n\n| Place | Class | Gap |\n|---|---|---|\n| 1.2 | client | `GAP-BRIEF-S1` |\n| 1.3 | client | `GAP-BRIEF-S1` |\n| 1",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 7. Dependencies and Open Questions > 7.2 Open Items Seeded in the Body (⏳)",
+            "line_start": 514,
+            "line_end": 588
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.3 Data Sources / Repositories > Parameters and switches",
+          "chunk_id": "REQ-002::chunk-064",
+          "summary": "#### Parameters and switches\n\n⏳ PENDING DOMAIN (GAP-TECH-DATA-SOURCE)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.3 Data Sources / Repositories > Parameters and switches",
+            "line_start": 265,
+            "line_end": 267
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.7 API Contracts > Versioning and compatibility",
+          "chunk_id": "REQ-002::chunk-075",
+          "summary": "#### Versioning and compatibility\n\n⏳ PENDING DOMAIN (GAP-BRIEF-S5)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.7 API Contracts > Versioning and compatibility",
+            "line_start": 303,
+            "line_end": 305
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.7 API Contracts > Idempotency and concurrency",
+          "chunk_id": "REQ-002::chunk-074",
+          "summary": "#### Idempotency and concurrency\n\n⏳ PENDING DOMAIN (GAP-BRIEF-S5)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.7 API Contracts > Idempotency and concurrency",
+            "line_start": 299,
+            "line_end": 301
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.4 Data Model / ERD > Personal data: classification, purpose and retention",
+          "chunk_id": "REQ-002::chunk-067",
+          "summary": "#### Personal data: classification, purpose and retention\n\n⏳ PENDING DOMAIN (GAP-BRIEF-S5)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.4 Data Model / ERD > Personal data: classification, purpose and retention",
+            "line_start": 275,
+            "line_end": 277
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    },
+    "jtbd_traceability": {
+      "query": "jobs to be done jtbd emotional social traceability functional requirements",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "business",
+        "product"
+      ],
+      "source_sections": [
+        "Jobs",
+        "Traceability",
+        "Trazabilidad"
+      ],
+      "results": [
+        {
+          "artifact_id": "GAP-001",
+          "artifact_type": "gap_report",
+          "domain": "product",
+          "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+          "chunk_id": "GAP-001::chunk-066",
+          "summary": "This table is kept for Sentinel traceability and automated processing.\n\n| Gap ID | Lens | Severity | Status | Parent | Description | Question For Client/Domain | Source Consulted |",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "GAP-001"
+          ],
+          "source_hash": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+            "section_path": "Discovery Gaps - ALTA_PROV > Framework Trace Table",
+            "line_start": 1164,
+            "line_end": 1198
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.4 Business Need",
+          "chunk_id": "REQ-002::chunk-023",
+          "summary": "### 2.4 Business Need\n\n⏳ PENDING DOMAIN (GAP-BRIEF-S2)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 2. Business Lens > 2.4 Business Need",
+            "line_start": 106,
+            "line_end": 108
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-GAP-RESOLUTION-REPORT-M",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-GAP-RESOLUTION-REPORT-M::chunk-006",
+          "summary": "- `GAP-BUSINESS-RULES`: Business rules, exclusions, or decision rules are not explicit enough for downstream slicing.\n- `GAP-PRD-PERSONA-DETAIL`: Persona attributes are not complet",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-GAP-RESOLUTION-REPORT-M"
+          ],
+          "source_hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+            "line_start": 20,
+            "line_end": 47
+          }
+        },
+        {
+          "artifact_id": "DISC-003",
+          "artifact_type": "knowledge_ledger",
+          "domain": "product",
+          "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+          "chunk_id": "DISC-003::chunk-004",
+          "summary": "| Unit ID | Lens | Status | Statement | Evidence | Links |\n| --- | --- | --- | --- | --- | --- |\n| KLU-001 | product | CONFIRMED | In scope: registration form, approvals queue and ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "RAW-001",
+            "GAP-001",
+            "DISC-003"
+          ],
+          "source_hash": "297195f2396f3c04320e99b0dadc3500892e5c2308a0467454e740184a222353",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/01_discovery/knowledge_state.md",
+            "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+            "line_start": 16,
+            "line_end": 81
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 4. Design Lens > 4.2 UX Considerations > Messages to the user",
+          "chunk_id": "REQ-002::chunk-048",
+          "summary": "#### Messages to the user\n\n⏳ PENDING (GAP-BRIEF-S4)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 4. Design Lens > 4.2 UX Considerations > Messages to the user",
+            "line_start": 209,
+            "line_end": 211
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    },
+    "execution_plan": {
+      "query": "dependencies owners mvp roadmap rollout environments team delivery",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "delivery",
+        "technical"
+      ],
+      "source_sections": [
+        "Dependency",
+        "Roadmap",
+        "Delivery"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 7. Dependencies and Open Questions > 7.1 Open Items Table (pre-development form) > Open items table",
+          "chunk_id": "REQ-002::chunk-122",
+          "summary": "28 open gaps in `gaps.md`.\n\n| Gap | Severity | Origin |\n|---|---|---|\n| `GAP-BACKEND-SURFACE` | medium | checklist |\n| `GAP-BACKLOG-ENABLERS` | medium | checklist |\n| `GAP-BACKLOG-",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 7. Dependencies and Open Questions > 7.1 Open Items Table (pre-development form) > Open items table",
+            "line_start": 475,
+            "line_end": 506
+          }
+        },
+        {
+          "artifact_id": "DEC-005",
+          "artifact_type": "gap_resolution_report",
+          "domain": "product",
+          "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+          "chunk_id": "DEC-005::chunk-006",
+          "summary": "- `GAP-BUSINESS-RULES`: Business rules, exclusions, or decision rules are not explicit enough for downstream slicing.\n- `GAP-PRD-PERSONA-DETAIL`: Persona attributes are not complet",
+          "why_retrieved": "lexical match; recency boost (iteration 1); domain coverage",
+          "trace_ids": [
+            "EVT-004",
+            "DEC-005"
+          ],
+          "source_hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+            "section_path": "Gap Resolution Report - ALTA_PROV > Still Open",
+            "line_start": 20,
+            "line_end": 47
+          }
+        }
+      ],
+      "disclosure_deduped": 3,
+      "disclosure_truncated": 0,
+      "result_count": 2,
+      "evidence_strength": "weak"
+    },
+    "governance": {
+      "query": "constraints compliance privacy glossary pending inputs decisions assumptions audit trail",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "compliance",
+        "delivery"
+      ],
+      "source_sections": [
+        "Governance",
+        "Constraints",
+        "Decisions"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Imposed constraints",
+          "chunk_id": "REQ-002::chunk-085",
+          "summary": "#### Imposed constraints\n\n⏳ PENDING DOMAIN (GAP-GOVERNANCE-CONSTRAINTS)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Imposed constraints",
+            "line_start": 337,
+            "line_end": 339
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Audit",
+          "chunk_id": "REQ-002::chunk-089",
+          "summary": "#### Audit\n\n⏳ PENDING DOMAIN (GAP-GOVERNANCE-CONSTRAINTS)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Audit",
+            "line_start": 353,
+            "line_end": 355
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Authorization and permissions",
+          "chunk_id": "REQ-002::chunk-087",
+          "summary": "#### Authorization and permissions\n\n⏳ PENDING DOMAIN (GAP-GOVERNANCE-CONSTRAINTS)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Authorization and permissions",
+            "line_start": 345,
+            "line_end": 347
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Authentication and session",
+          "chunk_id": "REQ-002::chunk-086",
+          "summary": "#### Authentication and session\n\n⏳ PENDING DOMAIN (GAP-GOVERNANCE-CONSTRAINTS)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Authentication and session",
+            "line_start": 341,
+            "line_end": 343
+          }
+        },
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Regulation: controls and verification",
+          "chunk_id": "REQ-002::chunk-090",
+          "summary": "#### Regulation: controls and verification\n\n⏳ PENDING DOMAIN (GAP-GOVERNANCE-CONSTRAINTS)",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 5. Technical Lens > 5.11 Governance and Constraints > Regulation: controls and verification",
+            "line_start": 357,
+            "line_end": 359
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    },
+    "backlog_handoff": {
+      "query": "epics user stories slicing acceptance criteria traceability progressive disclosure",
+      "domain": "any",
+      "filters": {},
+      "limit": 5,
+      "budget_chars": 2200,
+      "summary_chars": 240,
+      "lenses": [
+        "product",
+        "quality",
+        "delivery"
+      ],
+      "source_sections": [
+        "Backlog",
+        "Acceptance",
+        "Traceability"
+      ],
+      "results": [
+        {
+          "artifact_id": "REQ-002",
+          "artifact_type": "project_brief",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.5 Release Acceptance Criteria",
+          "chunk_id": "REQ-002::chunk-013",
+          "summary": "### 1.5 Release Acceptance Criteria\n\n- When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-002"
+          ],
+          "source_hash": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/project-brief.md",
+            "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.5 Release Acceptance Criteria",
+            "line_start": 69,
+            "line_end": 72
+          }
+        },
+        {
+          "artifact_id": "SPEC-001",
+          "artifact_type": "spec",
+          "domain": "product",
+          "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.5 Release Acceptance Criteria",
+          "chunk_id": "SPEC-001::chunk-015",
+          "summary": "### 1.5 Release Acceptance Criteria\n\n- When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of ",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-001",
+            "REQ-002",
+            "PRD-001",
+            "SPEC-001"
+          ],
+          "source_hash": "da8f757212bc5a53326c18a00edfc9fae32631bc8df5ddcffd714e89259376df",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/specs.md",
+            "section_path": "Project Brief — ALTA_PROV > 1. Overview > 1.5 Release Acceptance Criteria",
+            "line_start": 83,
+            "line_end": 85
+          }
+        },
+        {
+          "artifact_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-MD",
+          "artifact_type": "change_context",
+          "domain": "product",
+          "section_path": "GAP-ACCEPTANCE",
+          "chunk_id": "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-MD::chunk-001",
+          "summary": "### GAP-ACCEPTANCE\n- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewe",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "CTX-07-CHANGES-00-CLIENT-RESPONSES-SYNC-ANSWER-ACCEPTANCE-EN-MD"
+          ],
+          "source_hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en.md",
+            "section_path": "GAP-ACCEPTANCE",
+            "line_start": 1,
+            "line_end": 5
+          }
+        },
+        {
+          "artifact_id": "EVT-004",
+          "artifact_type": "change",
+          "domain": "product",
+          "section_path": "GAP-ACCEPTANCE",
+          "chunk_id": "EVT-004::chunk-001",
+          "summary": "### GAP-ACCEPTANCE\n- Answer: When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewe",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "EVT-004"
+          ],
+          "source_hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en.md",
+            "section_path": "GAP-ACCEPTANCE",
+            "line_start": 1,
+            "line_end": 5
+          }
+        },
+        {
+          "artifact_id": "REQ-EARS-001",
+          "artifact_type": "ears_requirement",
+          "domain": "product",
+          "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+          "chunk_id": "REQ-EARS-001::chunk-003",
+          "summary": "## Normalized Requirements (EARS)\n\nTestable statements normalized from confirmed functional answers (IMP-026). Specs and backlog cite these by `REQ-EARS-*`; prose answers stay as s",
+          "why_retrieved": "lexical match; recency boost (iteration 1)",
+          "trace_ids": [
+            "REQ-EARS-001"
+          ],
+          "source_hash": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445",
+          "read_plan": {
+            "source_path": "workspaces/ALTA_PROV/02_requirements/requirements.md",
+            "section_path": "Requirement Register - ALTA_PROV > Normalized Requirements (EARS)",
+            "line_start": 11,
+            "line_end": 18
+          }
+        }
+      ],
+      "disclosure_deduped": 0,
+      "disclosure_truncated": 0,
+      "result_count": 5,
+      "evidence_strength": "strong"
+    }
+  }
+}

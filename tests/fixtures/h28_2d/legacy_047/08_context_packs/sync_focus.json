@@ -1,0 +1,125 @@
+{
+  "project_id": "ALTA_PROV",
+  "workflow": "sync_focus",
+  "query": "# Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)\n\nThe Purchasing team reviewed SPEC-U-002 with the approvals team. From now on the approval threshold is reviewed every quarter instead of once a year, so the story built on that unit has to be looked at again.",
+  "backend": "json-hybrid",
+  "candidate_source": "json-fullscan",
+  "count": 6,
+  "disclosure_budget": {
+    "global_budget_chars": 4000,
+    "used_chars": 1080,
+    "kept_chunks": 6,
+    "deduped_chunks": 0,
+    "truncated_chunks": 0
+  },
+  "pointers": [
+    {
+      "artifact_id": "CTX-07-CHANGES-03-DOMAIN-UPDATES-SYNC-UNIT-NOTE-EN-MD",
+      "artifact_type": "change_context",
+      "domain": "product",
+      "section_path": "Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)",
+      "chunk_id": "CTX-07-CHANGES-03-DOMAIN-UPDATES-SYNC-UNIT-NOTE-EN-MD::chunk-001",
+      "summary": "# Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)\n\nThe Purchasing team reviewed SPEC-U-002 with the approvals team. From now on the approval threshold is reviewed every quarter inst",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "CTX-07-CHANGES-03-DOMAIN-UPDATES-SYNC-UNIT-NOTE-EN-MD"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en.md",
+        "section_path": "Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)",
+        "line_start": 1,
+        "line_end": 3
+      }
+    },
+    {
+      "artifact_id": "EVT-006",
+      "artifact_type": "change",
+      "domain": "product",
+      "section_path": "Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)",
+      "chunk_id": "EVT-006::chunk-001",
+      "summary": "# Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)\n\nThe Purchasing team reviewed SPEC-U-002 with the approvals team. From now on the approval threshold is reviewed every quarter inst",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "EVT-006"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en.md",
+        "section_path": "Purchasing note, 2026-12-02 (FICTIONAL SAMPLE)",
+        "line_start": 1,
+        "line_end": 3
+      }
+    },
+    {
+      "artifact_id": "AC-004",
+      "artifact_type": "acceptance_criteria",
+      "domain": "quality",
+      "section_path": "US-004 - Approvals queue: an analyst submits a supplier registration above the approval threshold, the… > Acceptance Criteria",
+      "chunk_id": "AC-004::chunk-014",
+      "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-004-01 | fail-to-pass | Given `SPEC-U-003` is confirmed and its sources are available, When an analyst submits a sup",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "AC-004"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/04_backlog/US-004.md",
+        "section_path": "US-004 - Approvals queue: an analyst submits a supplier registration above the approval threshold, the… > Acceptance Criteria",
+        "line_start": 105,
+        "line_end": 112
+      }
+    },
+    {
+      "artifact_id": "AC-004",
+      "artifact_type": "acceptance_criteria",
+      "domain": "quality",
+      "section_path": "US-004 - Approvals queue: an analyst submits a supplier registration above the approval threshold, the… > User Story",
+      "chunk_id": "AC-004::chunk-003",
+      "summary": "## User Story\n\nAs the Purchasing analysts, I want to send the supplier registration to the approvals queue of the Head of Purchasing or of her delegate when an analyst submits a su",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "AC-004"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/04_backlog/US-004.md",
+        "section_path": "US-004 - Approvals queue: an analyst submits a supplier registration above the approval threshold, the… > User Story",
+        "line_start": 26,
+        "line_end": 28
+      }
+    },
+    {
+      "artifact_id": "AC-003",
+      "artifact_type": "acceptance_criteria",
+      "domain": "quality",
+      "section_path": "US-003 - Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… > Acceptance Criteria",
+      "chunk_id": "AC-003::chunk-014",
+      "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-003-01 | fail-to-pass | Given `SPEC-U-004` is confirmed and its sources are available, When the Head of Purchasing n",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "AC-003"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/04_backlog/US-003.md",
+        "section_path": "US-003 - Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… > Acceptance Criteria",
+        "line_start": 105,
+        "line_end": 112
+      }
+    },
+    {
+      "artifact_id": "AC-002",
+      "artifact_type": "acceptance_criteria",
+      "domain": "quality",
+      "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+      "chunk_id": "AC-002::chunk-014",
+      "summary": "| AC ID | Classification | Criterion |\n| --- | --- | --- |\n| AC-002-01 | fail-to-pass | Given `SPEC-U-002` is confirmed and its sources are available, When an analyst submits a sup",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "AC-002"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/04_backlog/US-002.md",
+        "section_path": "US-002 - SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… > Acceptance Criteria",
+        "line_start": 100,
+        "line_end": 106
+      }
+    }
+  ]
+}

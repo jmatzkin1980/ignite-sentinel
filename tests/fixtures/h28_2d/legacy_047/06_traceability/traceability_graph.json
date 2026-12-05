@@ -1,0 +1,1363 @@
+{
+  "nodes": [
+    {
+      "id": "RAW-001",
+      "type": "raw_input",
+      "path": "00_raw/request_alta_en.md",
+      "title": "request_alta_en",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-001",
+      "type": "requirement",
+      "path": "02_requirements/requirements.md",
+      "title": "Primary requirement",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "RU-001",
+      "type": "requirement_unit",
+      "path": "01_discovery/requirement_units.md",
+      "title": "supplier registration form in the backoffice",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "RU-002",
+      "type": "requirement_unit",
+      "path": "01_discovery/requirement_units.md",
+      "title": "scope registration form approvals queue and",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "RU-003",
+      "type": "requirement_unit",
+      "path": "01_discovery/requirement_units.md",
+      "title": "Metric average registration time",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "RU-004",
+      "type": "requirement_unit",
+      "path": "01_discovery/requirement_units.md",
+      "title": "monthly Purchasing report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "GAP-001",
+      "type": "gap_report",
+      "path": "01_discovery/gaps.md",
+      "title": "Discovery gaps",
+      "status": "open",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-001",
+      "type": "decision_log",
+      "path": "01_discovery/decisions.md",
+      "title": "Pending decisions",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "SEED-001",
+      "type": "identity_seed_bank",
+      "path": "01_discovery/identity_seeds.md",
+      "title": "Identity seeds",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DISC-001",
+      "type": "discovery_log",
+      "path": "01_discovery/discovery_log.md",
+      "title": "Discovery log",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DISC-002",
+      "type": "lens_review",
+      "path": "01_discovery/lens_review.md",
+      "title": "Multi-lens critical review",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DISC-003",
+      "type": "knowledge_ledger",
+      "path": "01_discovery/knowledge_state.md",
+      "title": "Lens knowledge ledger",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DISC-004",
+      "type": "source_synthesis",
+      "path": "01_discovery/source_synthesis.md",
+      "title": "Per-source synthesis",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-002",
+      "type": "project_brief",
+      "path": "02_requirements/project-brief.md",
+      "title": "Mature project brief",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "EVT-001",
+      "type": "change",
+      "path": "07_changes/00_client_responses/answers_alta_en.md",
+      "title": "answers_alta_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-002",
+      "type": "gap_resolution_report",
+      "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+      "title": "Gap resolution report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "SEED-002",
+      "type": "identity_seed",
+      "path": "01_discovery/identity_seeds.md",
+      "title": "Confirmed answer for GAP-ACCEPTANCE",
+      "status": "confirmed",
+      "domain": "quality"
+    },
+    {
+      "id": "DEC-003",
+      "type": "decision",
+      "path": "01_discovery/decisions.md",
+      "title": "Confirmed decision for GAP-ACCEPTANCE",
+      "status": "confirmed",
+      "domain": "quality"
+    },
+    {
+      "id": "REQ-003",
+      "type": "ears_requirement",
+      "path": "02_requirements/requirements.md",
+      "title": "REQ-EARS-002 (event) from GAP-ACCEPTANCE",
+      "status": "confirmed",
+      "domain": "quality"
+    },
+    {
+      "id": "PRD-001",
+      "type": "prd",
+      "path": "03_specs/prd.md",
+      "title": "Human-readable PRD",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "SPEC-001",
+      "type": "spec",
+      "path": "03_specs/specs.md",
+      "title": "AI-friendly specification",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "SPEC-U-001",
+      "type": "spec_unit",
+      "path": "03_specs/units/SPEC-U-001.md",
+      "title": "SPEC-U-001 - REQ-EARS-001",
+      "status": "evidence-backed",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-EARS-001",
+      "type": "ears_requirement",
+      "path": "02_requirements/requirements.md",
+      "title": "REQ-EARS-001 normalized EARS requirement",
+      "status": "confirmed",
+      "domain": "product"
+    },
+    {
+      "id": "EPIC-001",
+      "type": "epic",
+      "path": "04_backlog/EPIC-001.md",
+      "title": "Deliver validated requirement value",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "US-001",
+      "type": "user_story",
+      "path": "04_backlog/US-001.md",
+      "title": "SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+      "status": "active",
+      "domain": "functional"
+    },
+    {
+      "id": "AC-001",
+      "type": "acceptance_criteria",
+      "path": "04_backlog/US-001.md",
+      "title": "Acceptance criteria for US-001",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "TC-001",
+      "type": "test_case",
+      "path": "05_quality/TC-001.md",
+      "title": "Test coverage for US-001",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "QA-001",
+      "type": "backlog_readiness_audit",
+      "path": "05_quality/backlog_readiness_audit.md",
+      "title": "Backlog readiness audit",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "EVT-002",
+      "type": "story_status_change",
+      "path": "04_backlog/status_log.md",
+      "title": "US-001 Draft -> Ready",
+      "status": "applied",
+      "domain": "delivery"
+    },
+    {
+      "id": "EVT-003",
+      "type": "change",
+      "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+      "title": "sync_note_board_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-004",
+      "type": "impact_report",
+      "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+      "title": "Change impact report",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "EVT-004",
+      "type": "change",
+      "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+      "title": "sync_answer_acceptance_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-005",
+      "type": "gap_resolution_report",
+      "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+      "title": "Gap resolution report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-006",
+      "type": "regeneration_diff",
+      "path": "07_changes/04_regeneration/regen-001-spec-units-delta.md",
+      "title": "Spec unit regeneration delta",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-007",
+      "type": "regeneration_diff",
+      "path": "07_changes/04_regeneration/regen-002-prd-md.md",
+      "title": "Regeneration diff for prd.md",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-008",
+      "type": "regeneration_diff",
+      "path": "07_changes/04_regeneration/regen-003-specs-md.md",
+      "title": "Regeneration diff for specs.md",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "SPEC-U-002",
+      "type": "spec_unit",
+      "path": "03_specs/units/SPEC-U-002.md",
+      "title": "SPEC-U-002 - REQ-EARS-002",
+      "status": "evidence-backed",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-EARS-002",
+      "type": "ears_requirement",
+      "path": "02_requirements/requirements.md",
+      "title": "REQ-EARS-002 normalized EARS requirement",
+      "status": "confirmed",
+      "domain": "product"
+    },
+    {
+      "id": "CHG-001",
+      "type": "acceptance_criteria_delta",
+      "path": "04_backlog/acceptance_criteria_deltas.md",
+      "title": "Acceptance criteria delta report",
+      "status": "review-needed",
+      "domain": "quality"
+    },
+    {
+      "id": "DEC-009",
+      "type": "regeneration_diff",
+      "path": "07_changes/04_regeneration/regen-004-EPIC-001-md.md",
+      "title": "Regeneration diff for EPIC-001.md",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "US-002",
+      "type": "user_story",
+      "path": "04_backlog/US-002.md",
+      "title": "SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+      "status": "active",
+      "domain": "functional"
+    },
+    {
+      "id": "AC-002",
+      "type": "acceptance_criteria",
+      "path": "04_backlog/US-002.md",
+      "title": "Acceptance criteria for US-002",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "EVT-005",
+      "type": "backlog_refinement",
+      "path": "04_backlog/refinements/refinement_report.md",
+      "title": "Backlog refinement from refinement_alta_en.json",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "CHG-002",
+      "type": "change",
+      "path": "00_raw/09_request/change_modify_request_en.md",
+      "title": "change_modify_request_en",
+      "status": "open",
+      "domain": "product"
+    },
+    {
+      "id": "CHG-003",
+      "type": "change",
+      "path": "07_changes/00_client_responses/change_modify_scope_en.md",
+      "title": "change_modify_scope_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-010",
+      "type": "gap_resolution_report",
+      "path": "07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+      "title": "Gap resolution report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "CHG-004",
+      "type": "change",
+      "path": "07_changes/00_client_responses/change_modify_answers_en.md",
+      "title": "change_modify_answers_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-011",
+      "type": "gap_resolution_report",
+      "path": "07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+      "title": "Gap resolution report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-004",
+      "type": "ears_requirement",
+      "path": "02_requirements/CHG-002/requirements.md",
+      "title": "REQ-EARS-005 (event, ADDED) from GAP-ACCEPTANCE",
+      "status": "confirmed",
+      "domain": "quality"
+    },
+    {
+      "id": "CHG-005",
+      "type": "change",
+      "path": "07_changes/00_client_responses/change_modify_rules_affects_en.md",
+      "title": "change_modify_rules_affects_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "DEC-012",
+      "type": "gap_resolution_report",
+      "path": "07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+      "title": "Gap resolution report",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "SPEC-U-003",
+      "type": "spec_unit",
+      "path": "03_specs/CHG-002/units/SPEC-U-003.md",
+      "title": "SPEC-U-003 - REQ-EARS-004",
+      "status": "evidence-backed",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-EARS-004",
+      "type": "ears_requirement",
+      "path": "02_requirements/CHG-002/requirements.md",
+      "title": "REQ-EARS-004 normalized EARS requirement",
+      "status": "confirmed",
+      "domain": "product"
+    },
+    {
+      "id": "SPEC-U-004",
+      "type": "spec_unit",
+      "path": "03_specs/CHG-002/units/SPEC-U-004.md",
+      "title": "SPEC-U-004 - REQ-EARS-005",
+      "status": "evidence-backed",
+      "domain": "product"
+    },
+    {
+      "id": "REQ-EARS-005",
+      "type": "ears_requirement",
+      "path": "02_requirements/CHG-002/requirements.md",
+      "title": "REQ-EARS-005 normalized EARS requirement",
+      "status": "confirmed",
+      "domain": "product"
+    },
+    {
+      "id": "EPIC-CHG-002",
+      "type": "epic",
+      "path": "04_backlog/EPIC-CHG-002.md",
+      "title": "Request: delegate the approval when the head of Purchasing is away (FICTIONAL SAMPLE)",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "US-003",
+      "type": "user_story",
+      "path": "04_backlog/US-003.md",
+      "title": "Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate…",
+      "status": "active",
+      "domain": "functional"
+    },
+    {
+      "id": "AC-003",
+      "type": "acceptance_criteria",
+      "path": "04_backlog/US-003.md",
+      "title": "Acceptance criteria for US-003",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "US-004",
+      "type": "user_story",
+      "path": "04_backlog/US-004.md",
+      "title": "Approvals queue: an analyst submits a supplier registration above the approval threshold, the…",
+      "status": "active",
+      "domain": "functional"
+    },
+    {
+      "id": "AC-004",
+      "type": "acceptance_criteria",
+      "path": "04_backlog/US-004.md",
+      "title": "Acceptance criteria for US-004",
+      "status": "active",
+      "domain": "quality"
+    },
+    {
+      "id": "CHG-006",
+      "type": "backlog_refinement",
+      "path": "04_backlog/CHG-002/refinements/refinement_report.md",
+      "title": "Backlog refinement from change_refinement_delegate_en.json",
+      "status": "active",
+      "domain": "product"
+    },
+    {
+      "id": "EVT-006",
+      "type": "change",
+      "path": "07_changes/03_domain_updates/sync_unit_note_en.md",
+      "title": "sync_unit_note_en",
+      "status": "pending",
+      "domain": "product"
+    },
+    {
+      "id": "CHG-007",
+      "type": "story_staleness",
+      "path": "04_backlog/status_log.md",
+      "title": "US-002 marked Stale by spec-unit change",
+      "status": "applied",
+      "domain": "delivery"
+    },
+    {
+      "id": "DEC-013",
+      "type": "impact_report",
+      "path": "07_changes/03_domain_updates/sync_unit_note_en_impact_report.md",
+      "title": "Change impact report",
+      "status": "pending",
+      "domain": "product"
+    }
+  ],
+  "edges": [
+    {
+      "from": "RAW-001",
+      "to": "REQ-001",
+      "relation": "extracts"
+    },
+    {
+      "from": "RAW-001",
+      "to": "RU-001",
+      "relation": "decomposes_into"
+    },
+    {
+      "from": "RU-001",
+      "to": "REQ-001",
+      "relation": "analyzes"
+    },
+    {
+      "from": "RAW-001",
+      "to": "RU-002",
+      "relation": "decomposes_into"
+    },
+    {
+      "from": "RU-002",
+      "to": "REQ-001",
+      "relation": "analyzes"
+    },
+    {
+      "from": "RAW-001",
+      "to": "RU-003",
+      "relation": "decomposes_into"
+    },
+    {
+      "from": "RU-003",
+      "to": "REQ-001",
+      "relation": "analyzes"
+    },
+    {
+      "from": "RAW-001",
+      "to": "RU-004",
+      "relation": "decomposes_into"
+    },
+    {
+      "from": "RU-004",
+      "to": "REQ-001",
+      "relation": "analyzes"
+    },
+    {
+      "from": "REQ-001",
+      "to": "GAP-001",
+      "relation": "has_gap"
+    },
+    {
+      "from": "REQ-001",
+      "to": "DEC-001",
+      "relation": "requires_decision"
+    },
+    {
+      "from": "RAW-001",
+      "to": "SEED-001",
+      "relation": "produces_seed"
+    },
+    {
+      "from": "SEED-001",
+      "to": "REQ-001",
+      "relation": "grounds"
+    },
+    {
+      "from": "RAW-001",
+      "to": "DISC-001",
+      "relation": "analyzed_by"
+    },
+    {
+      "from": "DISC-001",
+      "to": "GAP-001",
+      "relation": "identifies"
+    },
+    {
+      "from": "RAW-001",
+      "to": "DISC-002",
+      "relation": "scrutinized_by"
+    },
+    {
+      "from": "DISC-002",
+      "to": "GAP-001",
+      "relation": "raises"
+    },
+    {
+      "from": "SEED-001",
+      "to": "DISC-003",
+      "relation": "consolidated_by"
+    },
+    {
+      "from": "GAP-001",
+      "to": "DISC-003",
+      "relation": "consolidated_by"
+    },
+    {
+      "from": "DEC-001",
+      "to": "DISC-003",
+      "relation": "consolidated_by"
+    },
+    {
+      "from": "DISC-002",
+      "to": "DISC-003",
+      "relation": "informs"
+    },
+    {
+      "from": "DISC-003",
+      "to": "REQ-001",
+      "relation": "grounds"
+    },
+    {
+      "from": "RAW-001",
+      "to": "DISC-004",
+      "relation": "summarized_by"
+    },
+    {
+      "from": "DISC-004",
+      "to": "REQ-001",
+      "relation": "grounds"
+    },
+    {
+      "from": "REQ-001",
+      "to": "REQ-002",
+      "relation": "crystallizes"
+    },
+    {
+      "from": "SEED-001",
+      "to": "REQ-002",
+      "relation": "grounds"
+    },
+    {
+      "from": "DISC-002",
+      "to": "REQ-002",
+      "relation": "informs"
+    },
+    {
+      "from": "EVT-001",
+      "to": "DEC-002",
+      "relation": "produces"
+    },
+    {
+      "from": "EVT-001",
+      "to": "GAP-001",
+      "relation": "resolves"
+    },
+    {
+      "from": "EVT-001",
+      "to": "SEED-002",
+      "relation": "confirms"
+    },
+    {
+      "from": "EVT-001",
+      "to": "DEC-003",
+      "relation": "confirms"
+    },
+    {
+      "from": "EVT-001",
+      "to": "REQ-003",
+      "relation": "normalizes"
+    },
+    {
+      "from": "DISC-002",
+      "to": "DISC-003",
+      "relation": "consolidated_by"
+    },
+    {
+      "from": "REQ-001",
+      "to": "PRD-001",
+      "relation": "elaborates"
+    },
+    {
+      "from": "REQ-002",
+      "to": "PRD-001",
+      "relation": "elaborates"
+    },
+    {
+      "from": "PRD-001",
+      "to": "SPEC-001",
+      "relation": "agentizes"
+    },
+    {
+      "from": "PRD-001",
+      "to": "SPEC-U-001",
+      "relation": "decomposes"
+    },
+    {
+      "from": "SPEC-001",
+      "to": "SPEC-U-001",
+      "relation": "indexes"
+    },
+    {
+      "from": "SPEC-U-001",
+      "to": "REQ-EARS-001",
+      "relation": "traces_to"
+    },
+    {
+      "from": "SPEC-001",
+      "to": "EPIC-001",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "EPIC-001",
+      "to": "US-001",
+      "relation": "contains"
+    },
+    {
+      "from": "SPEC-001",
+      "to": "US-001",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "SPEC-U-001",
+      "to": "US-001",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "US-001",
+      "to": "AC-001",
+      "relation": "validated_by"
+    },
+    {
+      "from": "US-001",
+      "to": "TC-001",
+      "relation": "covered_by"
+    },
+    {
+      "from": "US-001",
+      "to": "QA-001",
+      "relation": "audited_by"
+    },
+    {
+      "from": "EVT-002",
+      "to": "US-001",
+      "relation": "updates_story_status"
+    },
+    {
+      "from": "EVT-003",
+      "to": "GAP-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "DEC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "REQ-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "PRD-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "DISC-003",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "SPEC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "SPEC-U-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "REQ-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "EPIC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "US-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "REQ-EARS-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "AC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "TC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "QA-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "reviewed",
+      "reviewed_at": "2026-12-05T00:43:12+00:00"
+    },
+    {
+      "from": "EVT-003",
+      "to": "DEC-004",
+      "relation": "produces"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-005",
+      "relation": "produces"
+    },
+    {
+      "from": "EVT-004",
+      "to": "GAP-001",
+      "relation": "resolves"
+    },
+    {
+      "from": "EVT-004",
+      "to": "SEED-002",
+      "relation": "confirms"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-003",
+      "relation": "confirms"
+    },
+    {
+      "from": "EVT-004",
+      "to": "REQ-003",
+      "relation": "normalizes"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-006",
+      "relation": "triggers_regeneration"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-007",
+      "relation": "triggers_regeneration"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-008",
+      "relation": "triggers_regeneration"
+    },
+    {
+      "from": "PRD-001",
+      "to": "SPEC-U-002",
+      "relation": "decomposes"
+    },
+    {
+      "from": "SPEC-001",
+      "to": "SPEC-U-002",
+      "relation": "indexes"
+    },
+    {
+      "from": "SPEC-U-002",
+      "to": "REQ-EARS-002",
+      "relation": "traces_to"
+    },
+    {
+      "from": "CHG-001",
+      "to": "US-001",
+      "relation": "records_acceptance_delta_for"
+    },
+    {
+      "from": "EVT-004",
+      "to": "DEC-009",
+      "relation": "triggers_regeneration"
+    },
+    {
+      "from": "EPIC-001",
+      "to": "US-002",
+      "relation": "contains"
+    },
+    {
+      "from": "SPEC-001",
+      "to": "US-002",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "SPEC-U-002",
+      "to": "US-002",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "US-002",
+      "to": "AC-002",
+      "relation": "validated_by"
+    },
+    {
+      "from": "EPIC-001",
+      "to": "EVT-005",
+      "relation": "refined_by"
+    },
+    {
+      "from": "EVT-005",
+      "to": "US-001",
+      "relation": "proposes_refinement_for"
+    },
+    {
+      "from": "SPEC-U-001",
+      "to": "EVT-005",
+      "relation": "grounds_refinement"
+    },
+    {
+      "from": "CHG-003",
+      "to": "DEC-010",
+      "relation": "produces"
+    },
+    {
+      "from": "CHG-004",
+      "to": "DEC-011",
+      "relation": "produces"
+    },
+    {
+      "from": "CHG-004",
+      "to": "REQ-004",
+      "relation": "normalizes"
+    },
+    {
+      "from": "CHG-005",
+      "to": "DEC-012",
+      "relation": "produces"
+    },
+    {
+      "from": "CHG-005",
+      "to": "REQ-004",
+      "relation": "normalizes"
+    },
+    {
+      "from": "SPEC-U-003",
+      "to": "REQ-EARS-004",
+      "relation": "traces_to"
+    },
+    {
+      "from": "SPEC-U-004",
+      "to": "REQ-EARS-005",
+      "relation": "traces_to"
+    },
+    {
+      "from": "CHG-002",
+      "to": "EPIC-CHG-002",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "EPIC-CHG-002",
+      "to": "US-003",
+      "relation": "contains"
+    },
+    {
+      "from": "SPEC-U-004",
+      "to": "US-003",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "US-003",
+      "to": "AC-003",
+      "relation": "validated_by"
+    },
+    {
+      "from": "EPIC-CHG-002",
+      "to": "US-004",
+      "relation": "contains"
+    },
+    {
+      "from": "SPEC-U-003",
+      "to": "US-004",
+      "relation": "decomposes_to"
+    },
+    {
+      "from": "US-004",
+      "to": "AC-004",
+      "relation": "validated_by"
+    },
+    {
+      "from": "EPIC-CHG-002",
+      "to": "CHG-006",
+      "relation": "refined_by"
+    },
+    {
+      "from": "SPEC-U-004",
+      "to": "CHG-006",
+      "relation": "grounds_refinement"
+    },
+    {
+      "from": "EVT-006",
+      "to": "GAP-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "DEC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "REQ-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "PRD-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "DISC-003",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "SPEC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "SPEC-U-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "SPEC-U-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "REQ-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "EPIC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "US-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "US-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "REQ-EARS-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "EVT-005",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "REQ-EARS-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "AC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "TC-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "QA-001",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "AC-002",
+      "relation": "may_impact",
+      "suspicious": true,
+      "suspicion_reason": "semantic-change-cue",
+      "suspicion_triggers": [
+        "instead",
+        "now"
+      ],
+      "review_status": "needs-ba-review"
+    },
+    {
+      "from": "EVT-006",
+      "to": "CHG-007",
+      "relation": "triggers_story_staleness"
+    },
+    {
+      "from": "CHG-007",
+      "to": "US-002",
+      "relation": "marks_story_stale"
+    },
+    {
+      "from": "EVT-006",
+      "to": "DEC-013",
+      "relation": "produces"
+    }
+  ]
+}

@@ -1,0 +1,74 @@
+{
+  "change_id": "CHG-002",
+  "language": "en",
+  "sections": {
+    "1": {
+      "filled": 1,
+      "pending": 0,
+      "na": false
+    },
+    "2": {
+      "filled": 2,
+      "pending": 0,
+      "na": false
+    },
+    "3": {
+      "filled": 3,
+      "pending": 0,
+      "na": false
+    },
+    "4": {
+      "filled": 1,
+      "pending": 0,
+      "na": false
+    },
+    "5": {
+      "filled": 0,
+      "pending": 13,
+      "na": false
+    },
+    "6": {
+      "filled": 1,
+      "pending": 0,
+      "na": false
+    },
+    "7": {
+      "filled": 2,
+      "pending": 1,
+      "na": false
+    },
+    "8": {
+      "filled": 1,
+      "pending": 1,
+      "na": false
+    },
+    "9": {
+      "filled": 0,
+      "pending": 0,
+      "na": false
+    }
+  },
+  "pending_gaps": [
+    "GAP-BUSINESS-RULE-WEAK-WORD-SMELL",
+    "GAP-BACKLOG-SLICING-READINESS",
+    "GAP-QUALITY",
+    "GAP-QUALITY-HANDOFF",
+    "GAP-QUALITY-WEAK-WORD-SMELL",
+    "GAP-TECH-DATA-SOURCE",
+    "GAP-TECH-NFR",
+    "GAP-FRONTEND-SURFACE",
+    "GAP-TECH-DEEP-DIVE-INPUT",
+    "GAP-GOVERNANCE-CONSTRAINTS",
+    "GAP-PRD-GLOSSARY-GOVERNANCE",
+    "GAP-DELIVERY-READINESS",
+    "GAP-PRD-ROLLOUT-ENVIRONMENTS",
+    "GAP-DESIGN-FLOW",
+    "GAP-DESIGN-STATES"
+  ],
+  "extraction_pending": [],
+  "blocking_open": 0,
+  "extraction": null,
+  "extraction_fingerprint": "",
+  "crosses_fingerprint": "",
+  "preserved_missing": []
+}

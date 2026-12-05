@@ -1,0 +1,47 @@
+{
+  "built_with": "v0.47.0",
+  "printed_ids": {
+    "ready": "EVT-002",
+    "sync_board": "EVT-003",
+    "second_acceptance": "EVT-004",
+    "project_refinement": "EVT-005",
+    "change": "CHG-002",
+    "change_answers": [
+      "CHG-003",
+      "CHG-004",
+      "CHG-005"
+    ],
+    "change_stale": [],
+    "change_refinement": "CHG-006",
+    "sync_unit": "EVT-006"
+  },
+  "nodes": {
+    "EVT-001": "change",
+    "EVT-002": "story_status_change",
+    "EVT-003": "change",
+    "EVT-004": "change",
+    "CHG-001": "acceptance_criteria_delta",
+    "EVT-005": "backlog_refinement",
+    "CHG-002": "change",
+    "CHG-003": "change",
+    "CHG-004": "change",
+    "CHG-005": "change",
+    "CHG-006": "backlog_refinement",
+    "EVT-006": "change",
+    "CHG-007": "story_staleness"
+  },
+  "health": {
+    "verdict": "DIRTY",
+    "findings": [
+      "Backlog contains Stale stories after source changes: US-002.",
+      "Semantic change may invalidate downstream trace links for EVT-006; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-006."
+    ],
+    "warnings": [
+      "Domain context changed after backlog generation; run /reindex and retrieve focused context before implementation handoff. Regenerate backlog only if the change materially affects story scope, sequencing, acceptance, or execution contracts. Changed domains: Delivery, Product."
+    ]
+  },
+  "validate": {
+    "verdict": "VALID",
+    "findings": []
+  }
+}

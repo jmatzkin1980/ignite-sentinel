@@ -1,0 +1,15 @@
+{
+  "proposals": [
+    {
+      "kind": "missing-story",
+      "source_units": [
+        "SPEC-U-004"
+      ],
+      "recommendation": "Add a story for the delegate approving while the Purchasing head is away.",
+      "rationale": "The confirmed answer names the delegate as an approver in her place.",
+      "citations": [
+        "the system shall let the delegate approve registrations in her place"
+      ]
+    }
+  ]
+}

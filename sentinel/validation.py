@@ -11,7 +11,7 @@ from .ears import requirements_quality_report
 from .gaps import parse_gap_table
 from .handoff_contracts import load_handoff_contract_registry
 from .citations import validate_structured_citations
-from .ids import prefix_for_node_type
+from .ids import accepts_prefix
 from .iso29148 import coverage_report as iso29148_coverage_report
 from .maturity import brief_section_readiness, prd_section_readiness
 from .core.graph import load_graph, parents_of
@@ -34,15 +34,8 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
     for node in graph.get("nodes", []):
         node_id = node.get("id", "")
         node_type = node.get("type", "")
-        expected_prefix = prefix_for_node_type(node_type)
-        # D-08: a project /sync event is a `change` node numbered EVT-nnn, so that it never takes a change number
-        # D-40: the same for the record of a project /resolve-gaps and of a project /refine-backlog
-        if expected_prefix == "CHG" and node_type in {"change", "backlog_refinement"} and node_id.startswith("EVT-"):
-            expected_prefix = "EVT"
-        # review I-3: `/story-status` of 0.42.0 numbered its node CHG-nnn; that stays valid, new ones are EVT-nnn
-        if expected_prefix == "EVT" and node_type == "story_status_change" and node_id.startswith("CHG-"):
-            expected_prefix = "CHG"
-        if expected_prefix and not node_id.startswith(f"{expected_prefix}-"):
+        # D-08, D-40, review I-3, IMP-451 (H28 2d): every event is EVT-nnn; one an earlier version numbered CHG-nnn stays valid
+        if not accepts_prefix(node_id, node_type):
             findings.append(f"{node_id} prefix does not match type {node_type}.")
         if node_id in node_ids:
             findings.append(f"Duplicate node id: {node_id}.")
