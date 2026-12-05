@@ -9,7 +9,6 @@ from __future__ import annotations
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import expected_defect
 from tests.inc9d_support import FX, JsonBackend, P, cli, ok, stage, workdir
 
 _BACKEND = JsonBackend()
@@ -45,14 +44,12 @@ def start() -> None:
 
 
 class TestMetricInClientEvidence(unittest.TestCase):
-    @expected_defect("H29-01")
     def test_answered_metric_gap_clears_the_finding_in_the_sync_copy(self) -> None:
         with workdir():
             start()
             ok("resolve-gaps", P, "--source", "input/answers/metric.md")
             self.assertEqual(metric_findings(), [])
 
-    @expected_defect("H29-01")
     def test_a_retired_source_is_never_scanned(self) -> None:
         with workdir():
             start()
