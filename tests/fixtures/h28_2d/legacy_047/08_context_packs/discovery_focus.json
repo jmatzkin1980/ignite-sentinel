@@ -1,0 +1,135 @@
+{
+  "project_id": "ALTA_PROV",
+  "workflow": "discovery_focus",
+  "query": "Purchasing needs a supplier registration form in the backoffice. The analyst enters the supplier's tax and bank details, and the system sends the registration for approval when the estimated purchase amount is above the threshold set by the Head of Purchasing.",
+  "backend": "json-hybrid",
+  "candidate_source": "json-fullscan",
+  "count": 6,
+  "disclosure_budget": {
+    "global_budget_chars": 4000,
+    "used_chars": 1080,
+    "kept_chunks": 6,
+    "deduped_chunks": 0,
+    "truncated_chunks": 0
+  },
+  "pointers": [
+    {
+      "artifact_id": "DISC-001",
+      "artifact_type": "discovery_log",
+      "domain": "product",
+      "section_path": "Discovery Log - ALTA_PROV > Atomic Inventory",
+      "chunk_id": "DISC-001::chunk-007",
+      "summary": "## Atomic Inventory\n\n| ID | Type | Domain | Description |\n| --- | --- | --- | --- |\n| ATOM-001 | REQUIREMENT | product | Purchasing needs a supplier registration form in the backof",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "RAW-001",
+        "DISC-001",
+        "GAP-001"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/01_discovery/discovery_log.md",
+        "section_path": "Discovery Log - ALTA_PROV > Atomic Inventory",
+        "line_start": 36,
+        "line_end": 40
+      }
+    },
+    {
+      "artifact_id": "DISC-001",
+      "artifact_type": "discovery_log",
+      "domain": "product",
+      "section_path": "Discovery Log - ALTA_PROV > Business Lens / JTBD",
+      "chunk_id": "DISC-001::chunk-003",
+      "summary": "## Business Lens / JTBD\n\n| JTBD ID | Context | Need | Expected Result | Certainty |\n| --- | --- | --- | --- | --- |\n| JTBD-001 | When the target user faces the operational situatio",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "RAW-001",
+        "DISC-001",
+        "GAP-001"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/01_discovery/discovery_log.md",
+        "section_path": "Discovery Log - ALTA_PROV > Business Lens / JTBD",
+        "line_start": 12,
+        "line_end": 16
+      }
+    },
+    {
+      "artifact_id": "REQ-001",
+      "artifact_type": "requirement",
+      "domain": "product",
+      "section_path": "Requirement Register - ALTA_PROV > REQ-001 Primary Requirement",
+      "chunk_id": "REQ-001::chunk-002",
+      "summary": "## REQ-001 Primary Requirement\n\n- Source: `RAW-001`\n- Status: `draft`\n- Domains: product, functional, quality\n\nPurchasing needs a supplier registration form in the backoffice. The ",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "RAW-001",
+        "REQ-001"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/02_requirements/requirements.md",
+        "section_path": "Requirement Register - ALTA_PROV > REQ-001 Primary Requirement",
+        "line_start": 3,
+        "line_end": 9
+      }
+    },
+    {
+      "artifact_id": "RAW-001",
+      "artifact_type": "raw_input",
+      "domain": "product",
+      "section_path": "Request: supplier registration with approval by amount",
+      "chunk_id": "RAW-001::chunk-001",
+      "summary": "# Request: supplier registration with approval by amount\n\nPurchasing needs a supplier registration form in the backoffice. The analyst enters the supplier's tax and bank details, a",
+      "why_retrieved": "lexical match",
+      "trace_ids": [
+        "RAW-001"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/00_raw/request_alta_en.md",
+        "section_path": "Request: supplier registration with approval by amount",
+        "line_start": 1,
+        "line_end": 9
+      }
+    },
+    {
+      "artifact_id": "DISC-003",
+      "artifact_type": "knowledge_ledger",
+      "domain": "product",
+      "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+      "chunk_id": "DISC-003::chunk-004",
+      "summary": "| Unit ID | Lens | Status | Statement | Evidence | Links |\n| --- | --- | --- | --- | --- | --- |\n| KLU-001 | product | CONFIRMED | In scope: registration form, approvals queue and ",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "RAW-001",
+        "SEED-001",
+        "GAP-001",
+        "DEC-001",
+        "DISC-003"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/01_discovery/knowledge_state.md",
+        "section_path": "Knowledge State - ALTA_PROV > Knowledge Units",
+        "line_start": 16,
+        "line_end": 69
+      }
+    },
+    {
+      "artifact_id": "GAP-001",
+      "artifact_type": "gap_report",
+      "domain": "product",
+      "section_path": "Discovery Gaps - ALTA_PROV > Client Response Sections > GAP-DESIGN-FLOW - User Journey And Screens",
+      "chunk_id": "GAP-001::chunk-046",
+      "summary": "Expected response format:\nEntry point and step-by-step journey to the affected screen(s).\n\nExample of a useful answer:\nThe indicator appears on the daily dashboard list. Users ente",
+      "why_retrieved": "lexical match; recency boost (iteration 1)",
+      "trace_ids": [
+        "REQ-001",
+        "GAP-001"
+      ],
+      "read_plan": {
+        "source_path": "workspaces/ALTA_PROV/01_discovery/gaps.md",
+        "section_path": "Discovery Gaps - ALTA_PROV > Client Response Sections > GAP-DESIGN-FLOW - User Journey And Screens",
+        "line_start": 838,
+        "line_end": 856
+      }
+    }
+  ]
+}

@@ -1,0 +1,243 @@
+{
+  "GAP-USERS": {
+    "kind": "client",
+    "closure_reason": "answered",
+    "example": "Primary users are operations analysts. Supervisors only review summary status. The compliance team consumes audit evidence but does not use the screen.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BUSINESS-RULES": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "A queue is high risk when more than 10 cases are within 30 minutes of SLA breach or any case is already breached.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-PERSONA-DETAIL": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Primary persona: central operator. Goal: resolve cases without IT. Pain: risky manual process. Frequency: daily. Proficiency: advanced internal tool.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-CTP-EXCLUSION": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Editing cases is out of scope by decision of the product owner (workshop 03/11); it returns in release 2.",
+    "recommended": {
+      "label": "A",
+      "text": "Confirm `out of scope` is in scope and answer the missing `Exclusion Counterpart` detail.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-PRODUCT-ASIS-TOBE": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Today analysts open each queue to infer risk. To-be: the list shows risk directly so they can prioritize before opening details.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BACKLOG-SLICING-READINESS": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "First slice: authorized user sees one high-risk case with current data. Defer export, bulk actions, and advanced rules. Do not split into button/endpoint/table because none validates value alone.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-CTP-MANUAL-STEP": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Back office reviews flagged refunds daily (procedure BO-7, owner: Payments Ops).",
+    "recommended": {
+      "label": "A",
+      "text": "Confirm `backoffice` is in scope and answer the missing `Manual Step Counterpart` detail.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-ACCEPTANCE": {
+    "kind": "client",
+    "closure_reason": "answered",
+    "example": "Given a queue has cases above the SLA threshold, when the dashboard loads, then the queue is marked as high risk and the analyst can identify it without opening case details.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-QUALITY": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "QA should cover happy path, no data, stale data, external service failure, and permission denied scenarios.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-QUALITY-HANDOFF": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Critical tests: high risk, normal risk, stale source data, missing permissions, empty queue, and regression of existing filters.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-NFR-KPI": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "NFR: audit records available for 2 years. KPI: 0 incorrect operations, measured through daily post-release incidents during month one.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-TECH-DATA-SOURCE": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Reuse `GET /queues`; modify it to include `slaRisk`. Risk source of truth is the Case Management service owned by Operations Platform.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-TECH-NFR": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Dashboard response should stay under 2 seconds p95. Log risk-calculation failures and expose metrics for missing/stale source data.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BACKLOG-ENABLERS": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Valid enabler: shared backend support for risk queries and role permissions for the flow, with objective validation. Not an enabler: 'make an internal tool accessible'; that is an operational precondition.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BACKEND-SURFACE": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Backend enriches queue summaries with SLA risk, handles unavailable Case Management data as `riskUnknown`, and does not persist risk locally.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-TECH-DEEP-DIVE-INPUT": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Technology should inspect `ops-dashboard-web`, `queue-summary-api`, and Case Management integration docs before proposing architecture.",
+    "recommended": {
+      "label": "A",
+      "text": "Confirm `system` is in scope and answer the missing `Technology Deep Dive` detail.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-GOVERNANCE-CONSTRAINTS": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "No PII should be added to the dashboard list. Audit logs must not include customer names or document numbers.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-GLOSSARY-GOVERNANCE": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Risk queue: open cases sharing the same SLA (canonical `risk_queue`; not to be confused with a support ticket); Stale data: metrics older than 15 minutes",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-GOVERNANCE": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Access logs kept 5 years (Security, verified by the audit table); no PII in exports (Legal).",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-DELIVERY-READINESS": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Dependency: Case Management team must expose SLA threshold by June 15. Rollout behind feature flag for Operations supervisors first.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-DEPENDENCIES-ROADMAP": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "MVP: query, main rule, and audit. Dependencies: service X owner Team A, copy owner Design, credentials owner Security. Phase 2: reporting.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-PRD-ROLLOUT-ENVIRONMENTS": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Rollout: feature flag first in staging, then pilot with supervisors. Production requires approved window and rollback plan.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-DESIGN-FLOW": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "The indicator appears on the daily dashboard list. Users enter from Home > Operations > Daily queues and decide which queue to inspect first.",
+    "recommended": {
+      "label": "A",
+      "text": "Confirm `app` is in scope and answer the missing `User Journey And Screens` detail.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-DESIGN-STATES": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Show skeleton while loading, neutral state when there are no queues, warning state for stale data, and existing generic error for service failures.",
+    "recommended": {
+      "label": "A",
+      "text": "Apply the missing `UX States` detail to the mentioned surface `app`.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-DESIGN-PROTOTYPE-INPUT": {
+    "kind": "domain",
+    "closure_reason": null,
+    "example": "Prototype the dashboard list with normal, high-risk, stale-data, and empty states to validate scanability with analysts.",
+    "recommended": {
+      "label": "A",
+      "text": "Confirm `app` is in scope and answer the missing `Prototype Focus` detail.",
+      "inferred": true
+    },
+    "meanwhile": null
+  },
+  "GAP-BRIEF-S1": {
+    "kind": "template",
+    "closure_reason": null,
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BRIEF-S2": {
+    "kind": "template",
+    "closure_reason": null,
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BRIEF-S3": {
+    "kind": "template",
+    "closure_reason": null,
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BRIEF-S4": {
+    "kind": "template",
+    "closure_reason": null,
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-BRIEF-S5": {
+    "kind": "template",
+    "closure_reason": null,
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  },
+  "GAP-CHG-CEC9DD": {
+    "kind": "synthesis",
+    "closure_reason": "answered",
+    "example": "A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.",
+    "recommended": null,
+    "meanwhile": null
+  }
+}

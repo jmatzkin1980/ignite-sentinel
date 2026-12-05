@@ -1,0 +1,1187 @@
+{
+  "schema_version": 1,
+  "project_id": "ALTA_PROV",
+  "phase": "change_synced",
+  "created_at": "2026-12-05T00:42:38+00:00",
+  "updated_at": "2026-12-05T00:43:43+00:00",
+  "artifacts": {
+    "raw_input": "00_raw/request_alta_en.md",
+    "requirements": "02_requirements/requirements.md",
+    "gaps": "01_discovery/gaps.md",
+    "decisions": "01_discovery/decisions.md",
+    "identity_seeds": "01_discovery/identity_seeds.md",
+    "discovery_log": "01_discovery/discovery_log.md",
+    "lens_review": "01_discovery/lens_review.md",
+    "requirement_units": "01_discovery/requirement_units.md",
+    "source_synthesis": "01_discovery/source_synthesis.md",
+    "knowledge_state": "01_discovery/knowledge_state.md",
+    "knowledge_state_json": "01_discovery/knowledge_state.json",
+    "project_brief": "02_requirements/project-brief.md"
+  },
+  "project_language": "en",
+  "privacy_mode": "local-only",
+  "readiness_stage": "READY_FOR_BACKLOG",
+  "brief_settings": {
+    "profiles": [
+      "UI"
+    ],
+    "genesis": "greenfield",
+    "genesis_also": [],
+    "validation_direction": "to-build",
+    "confirmed_by": "ba",
+    "confirmed_at": "2026-12-05T00:42:42+00:00",
+    "contradictions": [],
+    "release_overrides": {},
+    "brief_version": 2
+  },
+  "metrics": {
+    "requirements": 1,
+    "gaps_open": 0,
+    "decisions_pending": 1,
+    "user_stories": 2,
+    "epics": 1
+  },
+  "health": "DIRTY",
+  "artifact_hashes": {
+    "01_discovery/gaps.md": "b7715c7ecf7bf25e4bb21274247ebc34a86a11ed5dd6cef55a595bf18901cfe9",
+    "02_requirements/requirements.md": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445",
+    "02_requirements/project-brief.md": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+    "03_specs/prd.md": "41d20dfc8f775bbc804b10e63285ca8ba09eeceee785caca2651ac3483162dcf",
+    "03_specs/specs.md": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d",
+    "04_backlog/acceptance_criteria_deltas.md": "16eba0731de894bd3c80e4ff25c3530f4430a63f5069a5fe8e5a866e63ae530e",
+    "04_backlog/BACKLOG.md": "47353bfa3c2a31ea0cf178db5811ca81d35aae2a5ab9146ea70aaceab77aab24",
+    "04_backlog/EPIC-001.md": "aca47b3dc1f2dc682a2bfb6e0ded1c3cb595bb93c934cbf06bc58cb12789fafa",
+    "04_backlog/EPIC-CHG-002.md": "3cf6935d009763226d15b3872836729a0fc8aa8533a90d0811696d7c0d54c5fe",
+    "04_backlog/SLICE-PLAN.md": "17f11a3950f4c468912c1b6e84930af2033fc32121ddd9a046175418c4d5c716",
+    "04_backlog/status_log.md": "3fa94b09784eaacd40e6b0d9555292cf04245601500d65cc655d4e57cd5e5714",
+    "04_backlog/US-001.md": "3de3c6ce676bb3efb7c6b6cf247c916fa88a09dcc5717295b4da9d947c368f62",
+    "04_backlog/US-002.md": "f6e4a4f069ca59703d987f3b055d244c0ceef728d65658c5a8c05da59958a120",
+    "04_backlog/US-003.md": "fe9884358c418cc563bf80ad2ad7f4b126528ab14d29dee5f1404d911f97b39a",
+    "04_backlog/US-004.md": "6d9df2b96a1755336777d883e90255e4cee42a65ebaddedc2cf6f71a241f6b0b"
+  },
+  "last_command": "validate",
+  "last_command_at": "2026-12-05T00:43:43+00:00",
+  "knowledge_ledger_summary": {
+    "total": 64,
+    "by_status": {
+      "CONFIRMED": 10,
+      "OPEN": 54
+    },
+    "by_lens": {
+      "product": 26,
+      "business": 6,
+      "quality": 8,
+      "technical": 8,
+      "compliance": 6,
+      "delivery": 4,
+      "design": 6
+    }
+  },
+  "development_readiness": {
+    "areas_total": 16,
+    "cells_total": 24,
+    "by_status": {
+      "CONFIRMED": 4,
+      "ASSUMED": 0,
+      "OPEN": 20
+    },
+    "by_lens": {
+      "business": {
+        "CONFIRMED": 1,
+        "ASSUMED": 0,
+        "OPEN": 2
+      },
+      "product": {
+        "CONFIRMED": 3,
+        "ASSUMED": 0,
+        "OPEN": 3
+      },
+      "quality": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 4
+      },
+      "technical": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 6
+      },
+      "design": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 3
+      },
+      "compliance": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 1
+      },
+      "delivery": {
+        "CONFIRMED": 0,
+        "ASSUMED": 0,
+        "OPEN": 1
+      }
+    },
+    "by_risk_category": {},
+    "lens_scores": {
+      "business": 0.333,
+      "compliance": 0.0,
+      "delivery": 0.0,
+      "design": 0.0,
+      "product": 0.5,
+      "quality": 0.0,
+      "technical": 0.0
+    },
+    "global_score": 0.167,
+    "open_cells": 20,
+    "assumed_cells": 0,
+    "high_risk_assumption_ids": [],
+    "crystallization_gate": {
+      "state": "NOT_READY_OPEN_UNCERTAINTY",
+      "ready_for_development": false,
+      "threshold": 0.75,
+      "rationale": "Open matrix cells remain; keep gaps explicit before development handoff."
+    }
+  },
+  "last_knowledge_metabolism": {
+    "change_id": "EVT-006",
+    "validated_gap_ids": [],
+    "validated_assumptions": [],
+    "invalidated_assumptions": [],
+    "impacted_knowledge_units": [],
+    "superseded_units": [],
+    "promotion_events": [],
+    "associative_findings": [],
+    "knowledge_state": "workspaces/ALTA_PROV/01_discovery/knowledge_state.md",
+    "development_readiness": "workspaces/ALTA_PROV/01_discovery/development_readiness.json",
+    "readiness_summary": {
+      "areas_total": 16,
+      "cells_total": 24,
+      "by_status": {
+        "CONFIRMED": 4,
+        "ASSUMED": 0,
+        "OPEN": 20
+      },
+      "by_lens": {
+        "business": {
+          "CONFIRMED": 1,
+          "ASSUMED": 0,
+          "OPEN": 2
+        },
+        "product": {
+          "CONFIRMED": 3,
+          "ASSUMED": 0,
+          "OPEN": 3
+        },
+        "quality": {
+          "CONFIRMED": 0,
+          "ASSUMED": 0,
+          "OPEN": 4
+        },
+        "technical": {
+          "CONFIRMED": 0,
+          "ASSUMED": 0,
+          "OPEN": 6
+        },
+        "design": {
+          "CONFIRMED": 0,
+          "ASSUMED": 0,
+          "OPEN": 3
+        },
+        "compliance": {
+          "CONFIRMED": 0,
+          "ASSUMED": 0,
+          "OPEN": 1
+        },
+        "delivery": {
+          "CONFIRMED": 0,
+          "ASSUMED": 0,
+          "OPEN": 1
+        }
+      },
+      "by_risk_category": {},
+      "lens_scores": {
+        "business": 0.333,
+        "compliance": 0.0,
+        "delivery": 0.0,
+        "design": 0.0,
+        "product": 0.5,
+        "quality": 0.0,
+        "technical": 0.0
+      },
+      "global_score": 0.167,
+      "open_cells": 20,
+      "assumed_cells": 0,
+      "high_risk_assumption_ids": [],
+      "crystallization_gate": {
+        "state": "NOT_READY_OPEN_UNCERTAINTY",
+        "ready_for_development": false,
+        "threshold": 0.75,
+        "rationale": "Open matrix cells remain; keep gaps explicit before development handoff."
+      }
+    },
+    "downstream_stale_artifacts": []
+  },
+  "knowledge_staleness": {
+    "change_id": "EVT-004",
+    "impacted_knowledge_units": [
+      "KLU-028",
+      "KLU-029",
+      "KLU-037",
+      "KLU-060"
+    ],
+    "downstream_artifacts": [
+      "{WORK}/workspaces/ALTA_PROV/03_specs/prd.md",
+      "{WORK}/workspaces/ALTA_PROV/03_specs/specs.md",
+      "{WORK}/workspaces/ALTA_PROV/04_backlog/BACKLOG.md",
+      "{WORK}/workspaces/ALTA_PROV/08_context_packs/implementation_readiness.json"
+    ],
+    "recorded_at": "2026-12-05T00:43:00+00:00",
+    "recorded_at_ns": 1796431380802250500
+  },
+  "last_gap_resolution_id": "DEC-005",
+  "last_change_id": "EVT-006",
+  "specs_gate": {
+    "threshold": 0.75,
+    "strict": false,
+    "below_threshold": true
+  },
+  "specs_gate_warnings": [
+    "PRD section 2 (Scope) is below threshold; feed it via `GAP-PRODUCT-ASIS-TOBE`.",
+    "PRD section 5 (Non-Functional Requirements) is below threshold; feed it via `GAP-PRD-NFR-KPI`, `GAP-QUALITY`, `GAP-QUALITY-HANDOFF`, `GAP-TECH-NFR`.",
+    "PRD section 6 (Business Success Criteria (KPIs)) is below threshold; feed it via domain context.",
+    "PRD section 7 (Jobs To Be Done) is below threshold; feed it via domain context.",
+    "PRD section 8 (Dependency Map) is below threshold; feed it via domain context.",
+    "PRD section 9 (Risks And Assumptions) is below threshold; feed it via domain context.",
+    "PRD section 12 (Suggested Or Assigned Team) is below threshold; feed it via domain context.",
+    "PRD section 13 (Glossary) is below threshold; feed it via `GAP-PRD-GLOSSARY-GOVERNANCE`."
+  ],
+  "derived_source_fingerprints": {
+    "specs": {
+      "02_requirements/project-brief.md": "4b82f38f33dfc7d99e844906a62a340d29637b9ce8f6ccbcc21cca6bb78754d4",
+      "02_requirements/requirements.md": "6d15e9a9c83371384db8d190b7a63ba70709597d6b0fc21a6ebcad9c8eb2f445"
+    },
+    "backlog": {
+      "03_specs/specs.md": "bade7b76b7a591436735d1d8b468b585e304ee1067531945afbe7981a806f33d"
+    }
+  },
+  "story_lifecycle": {
+    "US-001": {
+      "status": "Stale",
+      "owner": "",
+      "updated_at": "2026-12-05T00:43:08+00:00",
+      "stale_reason": "a later answer to the same question replaced this story's rule",
+      "replaced_by": "US-002"
+    },
+    "US-002": {
+      "status": "Stale",
+      "owner": "",
+      "updated_at": "2026-12-05T00:43:37+00:00",
+      "stale_reason": "/sync event EVT-006 touched Spec Unit source.",
+      "stale_spec_units": [
+        "SPEC-U-002"
+      ]
+    },
+    "US-003": {
+      "status": "Draft",
+      "owner": ""
+    },
+    "US-004": {
+      "status": "Draft",
+      "owner": ""
+    }
+  },
+  "story_gates": {
+    "US-001": {
+      "story_id": "US-001",
+      "threshold": 1.0,
+      "strict": false,
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          },
+          {
+            "key": "story_quality_invest",
+            "passed": true,
+            "missing": "",
+            "score": 0.833,
+            "status": "WARN",
+            "warnings": [
+              "Story must be small but still independently meaningful, testable and useful."
+            ]
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      }
+    },
+    "US-002": {
+      "story_id": "US-002",
+      "threshold": 1.0,
+      "strict": false,
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      }
+    },
+    "US-003": {
+      "story_id": "US-003",
+      "threshold": 1.0,
+      "strict": false,
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      }
+    },
+    "US-004": {
+      "story_id": "US-004",
+      "threshold": 1.0,
+      "strict": false,
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      }
+    }
+  },
+  "last_story_gate_update": "US-004",
+  "backlog_board_path": "04_backlog/BACKLOG.md",
+  "story_quality": {
+    "US-001": {
+      "story_id": "US-001",
+      "score": 0.833,
+      "status": "WARN",
+      "verdict": "review-before-handoff",
+      "threshold": 0.8,
+      "checks": [
+        {
+          "key": "slicing_pattern_governed",
+          "passed": true,
+          "warning": ""
+        },
+        {
+          "key": "vertical_slice",
+          "passed": true,
+          "warning": ""
+        },
+        {
+          "key": "small_but_valuable",
+          "passed": false,
+          "warning": "Story must be small but still independently meaningful, testable and useful."
+        },
+        {
+          "key": "acceptance_criteria_coverage",
+          "passed": true,
+          "warning": "",
+          "observed": [
+            "evidence",
+            "fail-to-pass",
+            "pass-to-pass"
+          ]
+        },
+        {
+          "key": "traceability_chain",
+          "passed": true,
+          "warning": "",
+          "trace": [
+            "REQ-001",
+            "PRD-001",
+            "SPEC-001",
+            "SPEC-U-001",
+            "REQ-EARS-001"
+          ]
+        },
+        {
+          "key": "independent_dependencies",
+          "passed": true,
+          "warning": "",
+          "dependencies": []
+        }
+      ],
+      "warnings": [
+        "Story must be small but still independently meaningful, testable and useful."
+      ],
+      "invest_audit": {
+        "I": {
+          "label": "Independent",
+          "passed": true,
+          "finding": "No prerequisite story or pending dependency is required to start this slice.",
+          "evidence": {
+            "source_unit": "SPEC-U-001",
+            "trace": [
+              "REQ-001",
+              "PRD-001",
+              "SPEC-001",
+              "SPEC-U-001",
+              "REQ-EARS-001"
+            ]
+          }
+        },
+        "N": {
+          "label": "Negotiable",
+          "passed": true,
+          "finding": "The story is framed as a traced outcome contract with acceptance coverage.",
+          "evidence": {
+            "trace": [
+              "SPEC-U-001",
+              "REQ-001",
+              "SPEC-001",
+              "REQ-EARS-001"
+            ],
+            "acceptance_ids": [
+              "AC-001-01",
+              "AC-001-02",
+              "AC-001-03",
+              "AC-001-04",
+              "AC-001-05"
+            ],
+            "acceptance_classes": [
+              "evidence",
+              "fail-to-pass",
+              "pass-to-pass"
+            ]
+          }
+        },
+        "V": {
+          "label": "Valuable",
+          "passed": true,
+          "finding": "Value is anchored to upstream requirements or to enabled downstream stories.",
+          "evidence": {
+            "source_unit": "SPEC-U-001",
+            "trace": [
+              "SPEC-U-001",
+              "REQ-001",
+              "SPEC-001",
+              "REQ-EARS-001"
+            ]
+          }
+        },
+        "E": {
+          "label": "Estimable",
+          "passed": true,
+          "finding": "Scope, dependencies, and acceptance coverage are explicit enough to estimate.",
+          "evidence": {
+            "trace": [
+              "SPEC-U-001",
+              "REQ-001",
+              "SPEC-001",
+              "REQ-EARS-001"
+            ],
+            "acceptance_classes": [
+              "evidence",
+              "fail-to-pass",
+              "pass-to-pass"
+            ],
+            "readiness_score": 0.6
+          }
+        },
+        "S": {
+          "label": "Small",
+          "passed": false,
+          "finding": "The slice looks broad because upstream scope or prerequisite coupling is not tightly bounded.",
+          "evidence": {
+            "source_unit": "SPEC-U-001",
+            "trace": [
+              "SPEC-U-001",
+              "REQ-001",
+              "SPEC-001",
+              "REQ-EARS-001"
+            ]
+          }
+        },
+        "T": {
+          "label": "Testable",
+          "passed": true,
+          "finding": "Classified acceptance criteria cover fail-to-pass, pass-to-pass, and evidence paths.",
+          "evidence": {
+            "acceptance_ids": [
+              "AC-001-01",
+              "AC-001-02",
+              "AC-001-03",
+              "AC-001-04",
+              "AC-001-05"
+            ],
+            "acceptance_classes": [
+              "evidence",
+              "fail-to-pass",
+              "pass-to-pass"
+            ]
+          }
+        }
+      },
+      "invest_audit_summary": {
+        "passed": 5,
+        "total": 6
+      }
+    }
+  },
+  "acceptance_criteria_freezes": {
+    "US-001": {
+      "version": 1,
+      "story_id": "US-001",
+      "frozen_at": "2026-12-05T00:42:54+00:00",
+      "source": "04_backlog/US-001.md",
+      "trigger": "/story-status --set Ready",
+      "items": [
+        {
+          "id": "AC-001-01",
+          "classification": "fail-to-pass",
+          "criterion": "Given `SPEC-U-001` is confirmed and its sources are available, When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing., Then the system produces the observable result the unit states and keeps the trace to its evidence.",
+          "hash": "ef922b38e6f0bbb20406eb0e24335d23b73af85654ecc6218ffdd3591fa77b21"
+        },
+        {
+          "id": "AC-001-02",
+          "classification": "fail-to-pass",
+          "criterion": "Given a precondition, data item or rule that `SPEC-U-001` requires is not met, When the user or the system tries to complete the slice, Then the risky step is blocked or left recoverable, and no false success is recorded.",
+          "hash": "43ca5995517f98f40b022f12d97b3f3d43752f990d02c717e602d7a380c6a282"
+        },
+        {
+          "id": "AC-001-03",
+          "classification": "fail-to-pass",
+          "criterion": "Given a dependency, data item, permission or external state the unit cites is not available, When the system tries to complete the slice, Then the failure is visible, partial information is not shown as final, and auditability is preserved.",
+          "hash": "e9aa034a796e6ac27fc9035481b80d9dedfc96b719edd9b65eab2e57b147f3bf"
+        },
+        {
+          "id": "AC-001-04",
+          "classification": "pass-to-pass",
+          "criterion": "Given existing behavior, contracts or related tests are in place before this story is built, When the increment is validated together with the regression defined by Quality or the repository, Then existing capabilities keep passing with no side effects outside the declared blast radius.",
+          "hash": "e9fa5d8cf950ab6ec16908dce10f2e59b6ba44aa57f7e0b43002c0889d25228e"
+        },
+        {
+          "id": "AC-001-05",
+          "classification": "evidence",
+          "criterion": "Given Quality reviews the story for acceptance or automation, When it reads the criteria, scope, dependencies and traces, Then it finds SPEC-U-001, REQ-EARS-001, REQ-001, PRD-001, SPEC-001 and the criteria in a verifiable form.",
+          "hash": "179d56a27eaf665504c25bde64138b9154ba284437d22ddb09b56e2a137bc3d1"
+        }
+      ]
+    }
+  },
+  "last_story_status_update": "US-001",
+  "prose_notice": {
+    "event_id": "EVT-006",
+    "notice": "Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE."
+  },
+  "suspicious_trace_links": {
+    "change_id": "EVT-006",
+    "count": 19,
+    "links": [
+      {
+        "from": "EVT-006",
+        "to": "GAP-001",
+        "relation": "may_impact",
+        "target_type": "gap_report",
+        "target_title": "Discovery gaps",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "DEC-001",
+        "relation": "may_impact",
+        "target_type": "decision_log",
+        "target_title": "Pending decisions",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "REQ-002",
+        "relation": "may_impact",
+        "target_type": "project_brief",
+        "target_title": "Mature project brief",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "PRD-001",
+        "relation": "may_impact",
+        "target_type": "prd",
+        "target_title": "Human-readable PRD",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "DISC-003",
+        "relation": "may_impact",
+        "target_type": "knowledge_ledger",
+        "target_title": "Lens knowledge ledger",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "SPEC-001",
+        "relation": "may_impact",
+        "target_type": "spec",
+        "target_title": "AI-friendly specification",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "SPEC-U-001",
+        "relation": "may_impact",
+        "target_type": "spec_unit",
+        "target_title": "SPEC-U-001 - REQ-EARS-001",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "SPEC-U-002",
+        "relation": "may_impact",
+        "target_type": "spec_unit",
+        "target_title": "SPEC-U-002 - REQ-EARS-002",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "REQ-001",
+        "relation": "may_impact",
+        "target_type": "requirement",
+        "target_title": "Primary requirement",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "EPIC-001",
+        "relation": "may_impact",
+        "target_type": "epic",
+        "target_title": "Deliver validated requirement value",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "US-001",
+        "relation": "may_impact",
+        "target_type": "user_story",
+        "target_title": "SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "US-002",
+        "relation": "may_impact",
+        "target_type": "user_story",
+        "target_title": "SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "REQ-EARS-001",
+        "relation": "may_impact",
+        "target_type": "ears_requirement",
+        "target_title": "REQ-EARS-001 normalized EARS requirement",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "EVT-005",
+        "relation": "may_impact",
+        "target_type": "backlog_refinement",
+        "target_title": "Backlog refinement from refinement_alta_en.json",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "REQ-EARS-002",
+        "relation": "may_impact",
+        "target_type": "ears_requirement",
+        "target_title": "REQ-EARS-002 normalized EARS requirement",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "AC-001",
+        "relation": "may_impact",
+        "target_type": "acceptance_criteria",
+        "target_title": "Acceptance criteria for US-001",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "TC-001",
+        "relation": "may_impact",
+        "target_type": "test_case",
+        "target_title": "Test coverage for US-001",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "QA-001",
+        "relation": "may_impact",
+        "target_type": "backlog_readiness_audit",
+        "target_title": "Backlog readiness audit",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      },
+      {
+        "from": "EVT-006",
+        "to": "AC-002",
+        "relation": "may_impact",
+        "target_type": "acceptance_criteria",
+        "target_title": "Acceptance criteria for US-002",
+        "reason": "semantic-change-cue",
+        "triggers": [
+          "instead",
+          "now"
+        ]
+      }
+    ],
+    "recorded_at": "2026-12-05T00:43:39+00:00",
+    "recorded_at_ns": 1796431419732182500,
+    "downstream_artifacts": [
+      "{WORK}/workspaces/ALTA_PROV/02_requirements/project-brief.md",
+      "{WORK}/workspaces/ALTA_PROV/03_specs/prd.md",
+      "{WORK}/workspaces/ALTA_PROV/03_specs/specs.md",
+      "{WORK}/workspaces/ALTA_PROV/04_backlog/BACKLOG.md",
+      "{WORK}/workspaces/ALTA_PROV/08_context_packs/implementation_readiness.json"
+    ]
+  },
+  "ears_after_backlog": [
+    "REQ-EARS-002"
+  ],
+  "stale_spec_units": [
+    {
+      "unit_id": "SPEC-U-001",
+      "status": "MODIFIED",
+      "path": "03_specs/units/SPEC-U-001.md",
+      "frontmatter_changes": [
+        "replaced_by"
+      ],
+      "previous_ears": [
+        "REQ-EARS-001"
+      ],
+      "current_ears": [
+        "REQ-EARS-001"
+      ],
+      "previous_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ],
+      "current_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ]
+    },
+    {
+      "unit_id": "SPEC-U-002",
+      "status": "ADDED",
+      "path": "03_specs/units/SPEC-U-002.md",
+      "frontmatter_changes": [
+        "ears",
+        "id",
+        "sources",
+        "status",
+        "trace_ids"
+      ],
+      "previous_ears": [],
+      "current_ears": [
+        "REQ-EARS-002"
+      ],
+      "previous_sources": [],
+      "current_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ]
+    }
+  ],
+  "last_spec_unit_delta_id": "DEC-006",
+  "last_spec_unit_delta_path": "{WORK}/workspaces/ALTA_PROV/07_changes/04_regeneration/regen-001-spec-units-delta.md",
+  "story_replacements": {
+    "US-001": {
+      "replaced_by": "US-002",
+      "action": "stale",
+      "recorded_at": "2026-12-05T00:43:08+00:00",
+      "previous": "Ready"
+    }
+  },
+  "last_story_staleness_update": "2026-12-05T00:43:37+00:00",
+  "acceptance_criteria_deltas": [
+    {
+      "version": 1,
+      "recorded_at": "2026-12-05T00:43:08+00:00",
+      "path": "04_backlog/acceptance_criteria_deltas.md",
+      "delta_count": 5
+    }
+  ],
+  "backlog_refinement_count": 1,
+  "last_backlog_refinement_id": "EVT-005",
+  "last_backlog_refinement_source": "04_backlog/refinements/refinement_alta_en.json",
+  "changes": {
+    "CHG-002": {
+      "source": "00_raw/09_request/change_modify_request_en.md",
+      "origin": "change_modify_request_en.md",
+      "language": "en",
+      "opened_at": "2026-12-05T00:43:16+00:00",
+      "round": "lenses",
+      "border": [
+        {
+          "zone": "nuevo",
+          "type": "regla",
+          "name": "Approval delegation",
+          "cite": "07_changes/00_client_responses/change_modify_scope_en.md#GAP-SCOPE"
+        },
+        {
+          "zone": "adyacente",
+          "type": "pantalla",
+          "name": "Approvals queue",
+          "cite": "07_changes/00_client_responses/change_modify_scope_en.md#GAP-SCOPE"
+        },
+        {
+          "zone": "preservado",
+          "type": "regla",
+          "name": "Approval threshold",
+          "cite": "07_changes/00_client_responses/change_modify_scope_en.md#GAP-SCOPE"
+        }
+      ],
+      "border_confirmed_at": "2026-12-05T00:43:18+00:00",
+      "responses": [
+        "07_changes/00_client_responses/change_modify_scope_en.md",
+        "07_changes/00_client_responses/change_modify_answers_en.md",
+        "07_changes/00_client_responses/change_modify_rules_affects_en.md"
+      ],
+      "gap_counts": {
+        "open": 15,
+        "answered": 0,
+        "partially_closed": 0,
+        "closed": 6,
+        "blocking_open": 0,
+        "total": 21
+      },
+      "sources": [
+        "F-05"
+      ],
+      "specs": {
+        "units": [
+          "SPEC-U-003",
+          "SPEC-U-004"
+        ],
+        "generated_at": "2026-12-05T00:43:29+00:00"
+      },
+      "backlog": {
+        "stories": [
+          "US-003",
+          "US-004"
+        ],
+        "change_requests": [],
+        "stale": [
+          "US-001"
+        ],
+        "generated_at": "2026-12-05T00:43:33+00:00",
+        "dropped_units": []
+      },
+      "refinements": {
+        "count": 1,
+        "last_id": "CHG-006",
+        "last_source": "{WORK}/workspaces/ALTA_PROV/04_backlog/CHG-002/refinements/change_refinement_delegate_en.json"
+      }
+    }
+  },
+  "stale_stories": {
+    "reason": "/sync event EVT-006 touched Spec Unit source.",
+    "spec_units": [
+      "SPEC-U-002"
+    ],
+    "stories": [
+      "US-002"
+    ],
+    "updated_at": "2026-12-05T00:43:37+00:00"
+  }
+}

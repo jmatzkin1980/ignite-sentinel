@@ -1,0 +1,712 @@
+{
+  "sources": {
+    "input/request_alta_en.md": {
+      "path": "input/request_alta_en.md",
+      "hash": "9d6d932e66a2033d342f80a4eb96fe24f8a99cbc7fd10268169cf9e1749925ce",
+      "size": 614,
+      "mtime": 1796431358,
+      "status": "initial_ingested",
+      "event_id": null,
+      "last_seen_at": "2026-12-05T00:42:40+00:00",
+      "last_processed_at": "2026-12-05T00:42:40+00:00",
+      "source_id": "F-01"
+    },
+    "workspaces/ALTA_PROV/00_raw/request_alta_en.md": {
+      "path": "workspaces/ALTA_PROV/00_raw/request_alta_en.md",
+      "hash": "9d6d932e66a2033d342f80a4eb96fe24f8a99cbc7fd10268169cf9e1749925ce",
+      "size": 614,
+      "mtime": 1796431360,
+      "status": "raw_copy",
+      "event_id": null,
+      "last_seen_at": "2026-12-05T00:42:40+00:00",
+      "last_processed_at": "2026-12-05T00:42:40+00:00",
+      "source_id": "F-01"
+    },
+    "input/answers_alta_en.md": {
+      "path": "input/answers_alta_en.md",
+      "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e",
+      "size": 571,
+      "mtime": 1796431358,
+      "status": "gap_resolved",
+      "event_id": "EVT-001",
+      "last_seen_at": "2026-12-05T00:42:44+00:00",
+      "last_processed_at": "2026-12-05T00:42:44+00:00",
+      "source_id": "F-02"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en.md",
+      "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e",
+      "size": 571,
+      "mtime": 1796431364,
+      "status": "gap_response_copy",
+      "event_id": "EVT-001",
+      "last_seen_at": "2026-12-05T00:42:44+00:00",
+      "last_processed_at": "2026-12-05T00:42:44+00:00",
+      "source_id": "F-02"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+      "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab",
+      "size": 4592,
+      "mtime": 1796431364,
+      "status": "gap_resolution_report",
+      "event_id": "DEC-002",
+      "last_seen_at": "2026-12-05T00:42:44+00:00",
+      "last_processed_at": "2026-12-05T00:42:44+00:00"
+    },
+    "input/sync_note_board_en.md": {
+      "path": "input/sync_note_board_en.md",
+      "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874",
+      "size": 212,
+      "mtime": 1796431358,
+      "status": "synced",
+      "event_id": "EVT-003",
+      "last_seen_at": "2026-12-05T00:42:57+00:00",
+      "last_processed_at": "2026-12-05T00:42:57+00:00",
+      "source_id": "F-03"
+    },
+    "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_note_board_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_note_board_en.md",
+      "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874",
+      "size": 212,
+      "mtime": 1796431375,
+      "status": "change_copy",
+      "event_id": "EVT-003",
+      "last_seen_at": "2026-12-05T00:42:57+00:00",
+      "last_processed_at": "2026-12-05T00:42:57+00:00",
+      "source_id": "F-03"
+    },
+    "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_note_board_en_impact_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+      "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83",
+      "size": 4009,
+      "mtime": 1796431376,
+      "status": "impact_report",
+      "event_id": "DEC-004",
+      "last_seen_at": "2026-12-05T00:42:57+00:00",
+      "last_processed_at": "2026-12-05T00:42:57+00:00"
+    },
+    "input/sync_answer_acceptance_en.md": {
+      "path": "input/sync_answer_acceptance_en.md",
+      "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb",
+      "size": 301,
+      "mtime": 1796431358,
+      "status": "gap_resolved",
+      "event_id": "EVT-004",
+      "last_seen_at": "2026-12-05T00:43:01+00:00",
+      "last_processed_at": "2026-12-05T00:43:01+00:00",
+      "source_id": "F-04"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en.md",
+      "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb",
+      "size": 301,
+      "mtime": 1796431380,
+      "status": "gap_response_copy",
+      "event_id": "EVT-004",
+      "last_seen_at": "2026-12-05T00:43:01+00:00",
+      "last_processed_at": "2026-12-05T00:43:01+00:00",
+      "source_id": "F-04"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+      "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5",
+      "size": 4974,
+      "mtime": 1796431380,
+      "status": "gap_resolution_report",
+      "event_id": "DEC-005",
+      "last_seen_at": "2026-12-05T00:43:01+00:00",
+      "last_processed_at": "2026-12-05T00:43:01+00:00"
+    },
+    "input/change_modify_request_en.md": {
+      "path": "input/change_modify_request_en.md",
+      "hash": "d6fbf13128de1d8e637cc67820d977c64b0a60cc0b57f5baf187cd40dcef885d",
+      "size": 788,
+      "mtime": 1796431358,
+      "status": "change_ingested",
+      "event_id": null,
+      "last_seen_at": "2026-12-05T00:43:15+00:00",
+      "last_processed_at": "2026-12-05T00:43:15+00:00",
+      "source_id": "F-05"
+    },
+    "workspaces/ALTA_PROV/00_raw/09_request/change_modify_request_en.md": {
+      "path": "workspaces/ALTA_PROV/00_raw/09_request/change_modify_request_en.md",
+      "hash": "d6fbf13128de1d8e637cc67820d977c64b0a60cc0b57f5baf187cd40dcef885d",
+      "size": 788,
+      "mtime": 1796431395,
+      "status": "raw_copy",
+      "event_id": null,
+      "last_seen_at": "2026-12-05T00:43:15+00:00",
+      "last_processed_at": "2026-12-05T00:43:15+00:00",
+      "source_id": "F-05"
+    },
+    "input/change_modify_scope_en.md": {
+      "path": "input/change_modify_scope_en.md",
+      "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337",
+      "size": 354,
+      "mtime": 1796431358,
+      "status": "gap_resolved",
+      "event_id": "CHG-003",
+      "last_seen_at": "2026-12-05T00:43:19+00:00",
+      "last_processed_at": "2026-12-05T00:43:19+00:00",
+      "source_id": "F-06"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_scope_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_scope_en.md",
+      "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337",
+      "size": 354,
+      "mtime": 1796431397,
+      "status": "gap_response_copy",
+      "event_id": "CHG-003",
+      "last_seen_at": "2026-12-05T00:43:19+00:00",
+      "last_processed_at": "2026-12-05T00:43:19+00:00",
+      "source_id": "F-06"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_scope_en_gap_resolution_report.md",
+      "hash": "9f1ddacdb970f5172c20413351aa6c52b2a17e8a898e41a6bc760aac9994cf0b",
+      "size": 803,
+      "mtime": 1796431399,
+      "status": "gap_resolution_report",
+      "event_id": "DEC-010",
+      "last_seen_at": "2026-12-05T00:43:19+00:00",
+      "last_processed_at": "2026-12-05T00:43:19+00:00"
+    },
+    "input/change_modify_answers_en.md": {
+      "path": "input/change_modify_answers_en.md",
+      "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6",
+      "size": 910,
+      "mtime": 1796431358,
+      "status": "gap_resolved",
+      "event_id": "CHG-004",
+      "last_seen_at": "2026-12-05T00:43:22+00:00",
+      "last_processed_at": "2026-12-05T00:43:22+00:00",
+      "source_id": "F-07"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_answers_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_answers_en.md",
+      "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6",
+      "size": 910,
+      "mtime": 1796431401,
+      "status": "gap_response_copy",
+      "event_id": "CHG-004",
+      "last_seen_at": "2026-12-05T00:43:22+00:00",
+      "last_processed_at": "2026-12-05T00:43:22+00:00",
+      "source_id": "F-07"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_answers_en_gap_resolution_report.md",
+      "hash": "f231b98514b2bc1aa5400560a673c2569126591bc5cf0273ad017a86e1fd4994",
+      "size": 3144,
+      "mtime": 1796431401,
+      "status": "gap_resolution_report",
+      "event_id": "DEC-011",
+      "last_seen_at": "2026-12-05T00:43:22+00:00",
+      "last_processed_at": "2026-12-05T00:43:22+00:00"
+    },
+    "input/change_modify_rules_affects_en.md": {
+      "path": "input/change_modify_rules_affects_en.md",
+      "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d",
+      "size": 740,
+      "mtime": 1796431358,
+      "status": "gap_resolved",
+      "event_id": "CHG-005",
+      "last_seen_at": "2026-12-05T00:43:25+00:00",
+      "last_processed_at": "2026-12-05T00:43:25+00:00",
+      "source_id": "F-08"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en.md",
+      "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d",
+      "size": 740,
+      "mtime": 1796431403,
+      "status": "gap_response_copy",
+      "event_id": "CHG-005",
+      "last_seen_at": "2026-12-05T00:43:25+00:00",
+      "last_processed_at": "2026-12-05T00:43:25+00:00",
+      "source_id": "F-08"
+    },
+    "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en_gap_resolution_report.md",
+      "hash": "bce3c29624731617639f34153ed05429b14694297538b904159a454c4d2972d7",
+      "size": 2838,
+      "mtime": 1796431404,
+      "status": "gap_resolution_report",
+      "event_id": "DEC-012",
+      "last_seen_at": "2026-12-05T00:43:25+00:00",
+      "last_processed_at": "2026-12-05T00:43:25+00:00"
+    },
+    "input/sync_unit_note_en.md": {
+      "path": "input/sync_unit_note_en.md",
+      "hash": "92b7d08c1251e2cdc4587fb2c808f58b22c904ccc516f47d767f14ebcf7dd4a7",
+      "size": 259,
+      "mtime": 1796431358,
+      "status": "synced",
+      "event_id": "EVT-006",
+      "last_seen_at": "2026-12-05T00:43:39+00:00",
+      "last_processed_at": "2026-12-05T00:43:39+00:00",
+      "source_id": "F-09"
+    },
+    "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en.md",
+      "hash": "92b7d08c1251e2cdc4587fb2c808f58b22c904ccc516f47d767f14ebcf7dd4a7",
+      "size": 259,
+      "mtime": 1796431417,
+      "status": "change_copy",
+      "event_id": "EVT-006",
+      "last_seen_at": "2026-12-05T00:43:39+00:00",
+      "last_processed_at": "2026-12-05T00:43:39+00:00",
+      "source_id": "F-09"
+    },
+    "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en_impact_report.md": {
+      "path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en_impact_report.md",
+      "hash": "f436d9bdcfea4d64713f6c792d877bec3e4eb4271b253adf0560c7485a2b7d17",
+      "size": 4300,
+      "mtime": 1796431418,
+      "status": "impact_report",
+      "event_id": "DEC-013",
+      "last_seen_at": "2026-12-05T00:43:39+00:00",
+      "last_processed_at": "2026-12-05T00:43:39+00:00"
+    }
+  },
+  "registry": [
+    {
+      "id": "F-01",
+      "hash": "9d6d932e66a2033d342f80a4eb96fe24f8a99cbc7fd10268169cf9e1749925ce",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:42:40+00:00",
+      "paths": [
+        "input/request_alta_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/00_raw/request_alta_en.md"
+      ],
+      "events": [
+        {
+          "via": "initial_ingested",
+          "event_id": null,
+          "at": "2026-12-05T00:42:40+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:42:40+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "client_document",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Goals, actors and scope",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        },
+        {
+          "document": "requirements",
+          "section": "functional",
+          "look_for": "Rules and constraints",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        },
+        {
+          "document": "gaps",
+          "section": "open",
+          "look_for": "Answers to open gaps",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-02",
+      "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:42:44+00:00",
+      "paths": [
+        "input/answers_alta_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en.md"
+      ],
+      "events": [
+        {
+          "via": "gap_resolved",
+          "event_id": "EVT-001",
+          "at": "2026-12-05T00:42:44+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:42:44+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-03",
+      "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:42:55+00:00",
+      "paths": [
+        "input/sync_note_board_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_note_board_en.md"
+      ],
+      "events": [
+        {
+          "via": "synced",
+          "event_id": "EVT-003",
+          "at": "2026-12-05T00:42:55+00:00"
+        }
+      ],
+      "impacted": [
+        "GAP-001",
+        "DEC-001",
+        "REQ-002",
+        "PRD-001",
+        "DISC-003",
+        "SPEC-001",
+        "SPEC-U-001",
+        "REQ-001",
+        "EPIC-001",
+        "US-001",
+        "REQ-EARS-001",
+        "AC-001",
+        "TC-001",
+        "QA-001"
+      ],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:42:57+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-04",
+      "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:00+00:00",
+      "paths": [
+        "input/sync_answer_acceptance_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/00_client_responses/sync_answer_acceptance_en.md"
+      ],
+      "events": [
+        {
+          "via": "gap_resolved",
+          "event_id": "EVT-004",
+          "at": "2026-12-05T00:43:00+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:01+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-05",
+      "hash": "d6fbf13128de1d8e637cc67820d977c64b0a60cc0b57f5baf187cd40dcef885d",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:15+00:00",
+      "paths": [
+        "input/change_modify_request_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/00_raw/09_request/change_modify_request_en.md"
+      ],
+      "events": [
+        {
+          "via": "change_ingested",
+          "event_id": null,
+          "at": "2026-12-05T00:43:15+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:15+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "client_document",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Goals, actors and scope",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        },
+        {
+          "document": "requirements",
+          "section": "functional",
+          "look_for": "Rules and constraints",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        },
+        {
+          "document": "gaps",
+          "section": "open",
+          "look_for": "Answers to open gaps",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ],
+      "role": "pedido"
+    },
+    {
+      "id": "F-06",
+      "hash": "93b38dbe06c2af21ec25eb5ab80330d8a3e8d0d86461c1c2ec5a217d2a5af337",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:17+00:00",
+      "paths": [
+        "input/change_modify_scope_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_scope_en.md"
+      ],
+      "events": [
+        {
+          "via": "gap_resolved",
+          "event_id": "CHG-003",
+          "at": "2026-12-05T00:43:17+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:19+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-07",
+      "hash": "710ba939566c62ae30bdc0560b5d4f935ef367323bdb186849c79ff9919035c6",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:21+00:00",
+      "paths": [
+        "input/change_modify_answers_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_answers_en.md"
+      ],
+      "events": [
+        {
+          "via": "gap_resolved",
+          "event_id": "CHG-004",
+          "at": "2026-12-05T00:43:21+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:22+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-08",
+      "hash": "9b63f07cf224d8a70427eadb4d27ad3ac392bca357ee4fb810c86deb4a2fd78d",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:23+00:00",
+      "paths": [
+        "input/change_modify_rules_affects_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/00_client_responses/change_modify_rules_affects_en.md"
+      ],
+      "events": [
+        {
+          "via": "gap_resolved",
+          "event_id": "CHG-005",
+          "at": "2026-12-05T00:43:23+00:00"
+        }
+      ],
+      "impacted": [],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:25+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    },
+    {
+      "id": "F-09",
+      "hash": "92b7d08c1251e2cdc4587fb2c808f58b22c904ccc516f47d767f14ebcf7dd4a7",
+      "kind": "external",
+      "from": null,
+      "registered_at": "2026-12-05T00:43:37+00:00",
+      "paths": [
+        "input/sync_unit_note_en.md"
+      ],
+      "copies": [
+        "workspaces/ALTA_PROV/07_changes/03_domain_updates/sync_unit_note_en.md"
+      ],
+      "events": [
+        {
+          "via": "synced",
+          "event_id": "EVT-006",
+          "at": "2026-12-05T00:43:37+00:00"
+        }
+      ],
+      "impacted": [
+        "GAP-001",
+        "DEC-001",
+        "REQ-002",
+        "PRD-001",
+        "DISC-003",
+        "SPEC-001",
+        "SPEC-U-001",
+        "SPEC-U-002",
+        "REQ-001",
+        "EPIC-001",
+        "US-001",
+        "US-002",
+        "REQ-EARS-001",
+        "EVT-005",
+        "REQ-EARS-002",
+        "AC-001",
+        "TC-001",
+        "QA-001",
+        "AC-002"
+      ],
+      "lifecycle": "closed",
+      "closed_at": "2026-12-05T00:43:39+00:00",
+      "validity": "current",
+      "superseded_by": null,
+      "replacement": null,
+      "cutoff": null,
+      "topic": null,
+      "reason": null,
+      "pending_version_of": null,
+      "authority": "unclassified",
+      "impact": [
+        {
+          "document": "brief",
+          "section": "business",
+          "look_for": "Classify the source first, then route it",
+          "state": "pending",
+          "reason": null,
+          "cascade": false
+        }
+      ]
+    }
+  ],
+  "next_source_number": 10
+}

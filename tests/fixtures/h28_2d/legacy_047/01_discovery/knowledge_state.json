@@ -1,0 +1,1535 @@
+{
+  "project_id": "ALTA_PROV",
+  "artifact": "knowledge_state",
+  "version": 1,
+  "materialized_at": "2026-12-05T00:43:38+00:00",
+  "statuses": [
+    "ASSUMED",
+    "CONFIRMED",
+    "INFERRED",
+    "OPEN"
+  ],
+  "summary": {
+    "total": 64,
+    "by_status": {
+      "CONFIRMED": 10,
+      "OPEN": 54
+    },
+    "by_lens": {
+      "product": 26,
+      "business": 6,
+      "quality": 8,
+      "technical": 8,
+      "compliance": 6,
+      "delivery": 4,
+      "design": 6
+    }
+  },
+  "units": [
+    {
+      "id": "KLU-001",
+      "lens": "product",
+      "statement": "In scope: registration form, approvals queue and tax id validation. Out of scope: removing or editing suppliers.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "RAW-001",
+        "quote": "In scope: registration form, approvals queue and tax id validation. Out of scope: removing or editing suppliers."
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-001"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-002",
+      "lens": "business",
+      "statement": "Target users or personas are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-002"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-003",
+      "lens": "business",
+      "statement": "Business rules, exclusions, or decision rules are not explicit enough for downstream slicing.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-003"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-004",
+      "lens": "product",
+      "statement": "Persona attributes are not complete enough for a PRD: goals, pain points, proficiency, and usage frequency are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-004"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-005",
+      "lens": "product",
+      "statement": "Exclusion named without its counterpart: decision (who, when) · destination.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-005"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-006",
+      "lens": "product",
+      "statement": "Current state and target state are not both explicit enough to compare impact.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-006"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-007",
+      "lens": "product",
+      "statement": "Backlog slicing signals are not explicit enough: first value slice, workflow paths, variants, rule deferral, or story boundaries are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-007"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-008",
+      "lens": "product",
+      "statement": "Manual Step named without its counterpart: procedure · owner.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-008"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-009",
+      "lens": "quality",
+      "statement": "Acceptance criteria or success conditions are missing.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-009"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-010",
+      "lens": "quality",
+      "statement": "Quality or testability expectations are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-010"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-011",
+      "lens": "quality",
+      "statement": "Quality handoff is not explicit enough: critical flows, edge cases, test data, regression risks, or evidence expectations are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-011"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-012",
+      "lens": "product",
+      "statement": "NFRs, KPIs, targets, measurement method, or timeframe are not explicit enough for PRD governance.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-012"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-013",
+      "lens": "technical",
+      "statement": "Data source, integration, or system ownership is not explicit in source or technology context.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-013"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-014",
+      "lens": "technical",
+      "statement": "Performance, security, observability, or operational constraints are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-014"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-015",
+      "lens": "product",
+      "statement": "Cross-cutting enablers are not explicit enough: implementation work that must be built in advance across frontend/backend or architecture surfaces must be tied to confirmed project functionality and boundary.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-015"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-016",
+      "lens": "product",
+      "statement": "Backend implementation surface is not explicit enough: capabilities, integrations, rules, persistence, contracts, or failure behavior are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-016"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-017",
+      "lens": "technical",
+      "statement": "Technology has insufficient input to perform repository, architecture, endpoint/event, source-of-truth, or risk analysis.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-017"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-018",
+      "lens": "compliance",
+      "statement": "Governance, security, privacy, compliance, or operational restrictions are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-018"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-019",
+      "lens": "compliance",
+      "statement": "Domain terms are used without a glossary: no definitions, canonical names or 'do not confuse with' notes.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-019"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-020",
+      "lens": "compliance",
+      "statement": "Mandatory constraints, pending inputs or governance and audit notes are not explicit enough for a complete PRD.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-020"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-021",
+      "lens": "delivery",
+      "statement": "Dependencies, environments, ownership, timing, or rollout constraints are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-021"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-022",
+      "lens": "product",
+      "statement": "Dependencies, owners, MVP scope, nice-to-haves, or roadmap are not explicit enough for PRD execution planning.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-022"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-023",
+      "lens": "product",
+      "statement": "Rollout approach, target environments, or release constraints are not explicit enough for PRD execution planning.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-023"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-024",
+      "lens": "design",
+      "statement": "User journey, screen flow, or interaction model is not explicit in source or design context.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-024"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-025",
+      "lens": "design",
+      "statement": "Required UI states for loading, empty, error, and recovery are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-025"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-026",
+      "lens": "design",
+      "statement": "The requirement does not make clear what Design must prototype or validate in user flows.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "SEED-026"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "RAW-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-027",
+      "lens": "product",
+      "statement": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "EVT-001",
+        "quote": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold."
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "AUTO-SEED-EVT-001-001"
+        },
+        {
+          "type": "gap",
+          "target": "GAP-USERS"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "EVT-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-028",
+      "lens": "product",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "EVT-001",
+        "quote": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing."
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "AUTO-SEED-EVT-001-002"
+        },
+        {
+          "type": "gap",
+          "target": "GAP-ACCEPTANCE"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "EVT-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-029",
+      "lens": "product",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "EVT-004",
+        "quote": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer."
+      },
+      "links": [
+        {
+          "type": "seed",
+          "target": "AUTO-SEED-EVT-004-001"
+        },
+        {
+          "type": "gap",
+          "target": "GAP-ACCEPTANCE"
+        },
+        {
+          "type": "artifact",
+          "target": "SEED-001"
+        },
+        {
+          "type": "source",
+          "target": "EVT-004"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-030",
+      "lens": "business",
+      "statement": "Target users or personas are not explicit.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-USERS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-031",
+      "lens": "business",
+      "statement": "Business rules, exclusions, or decision rules are not explicit enough for downstream slicing.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BUSINESS-RULES"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-032",
+      "lens": "business",
+      "statement": "Persona attributes are not complete enough for a PRD: goals, pain points, proficiency, and usage frequency are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-PERSONA-DETAIL"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-033",
+      "lens": "business",
+      "statement": "Exclusion named without its counterpart: decision (who, when) · destination.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "out of scope"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-CTP-EXCLUSION"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-034",
+      "lens": "product",
+      "statement": "Current state and target state are not both explicit enough to compare impact.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRODUCT-ASIS-TOBE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-035",
+      "lens": "product",
+      "statement": "Backlog slicing signals are not explicit enough: first value slice, workflow paths, variants, rule deferral, or story boundaries are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BACKLOG-SLICING-READINESS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-036",
+      "lens": "product",
+      "statement": "Manual Step named without its counterpart: procedure · owner.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "backoffice"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-CTP-MANUAL-STEP"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-037",
+      "lens": "quality",
+      "statement": "Acceptance criteria or success conditions are missing.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "reopened (false premise); previous closure kept: answered (accepted late change GAP-CHG-CEC9DD)"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-ACCEPTANCE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-038",
+      "lens": "quality",
+      "statement": "Quality or testability expectations are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-QUALITY"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-039",
+      "lens": "quality",
+      "statement": "Quality handoff is not explicit enough: critical flows, edge cases, test data, regression risks, or evidence expectations are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-QUALITY-HANDOFF"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-040",
+      "lens": "quality",
+      "statement": "NFRs, KPIs, targets, measurement method, or timeframe are not explicit enough for PRD governance.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-NFR-KPI"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-041",
+      "lens": "technical",
+      "statement": "Data source, integration, or system ownership is not explicit in source or technology context.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-TECH-DATA-SOURCE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-042",
+      "lens": "technical",
+      "statement": "Performance, security, observability, or operational constraints are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-TECH-NFR"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-043",
+      "lens": "technical",
+      "statement": "Cross-cutting enablers are not explicit enough: implementation work that must be built in advance across frontend/backend or architecture surfaces must be tied to confirmed project functionality and boundary.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BACKLOG-ENABLERS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-044",
+      "lens": "technical",
+      "statement": "Backend implementation surface is not explicit enough: capabilities, integrations, rules, persistence, contracts, or failure behavior are unclear.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BACKEND-SURFACE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-045",
+      "lens": "technical",
+      "statement": "Technology has insufficient input to perform repository, architecture, endpoint/event, source-of-truth, or risk analysis.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "system"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-TECH-DEEP-DIVE-INPUT"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-046",
+      "lens": "compliance",
+      "statement": "Governance, security, privacy, compliance, or operational restrictions are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-GOVERNANCE-CONSTRAINTS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-047",
+      "lens": "compliance",
+      "statement": "Domain terms are used without a glossary: no definitions, canonical names or 'do not confuse with' notes.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-GLOSSARY-GOVERNANCE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-048",
+      "lens": "compliance",
+      "statement": "Mandatory constraints, pending inputs or governance and audit notes are not explicit enough for a complete PRD.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-GOVERNANCE"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-049",
+      "lens": "delivery",
+      "statement": "Dependencies, environments, ownership, timing, or rollout constraints are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-DELIVERY-READINESS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-050",
+      "lens": "delivery",
+      "statement": "Dependencies, owners, MVP scope, nice-to-haves, or roadmap are not explicit enough for PRD execution planning.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-DEPENDENCIES-ROADMAP"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-051",
+      "lens": "delivery",
+      "statement": "Rollout approach, target environments, or release constraints are not explicit enough for PRD execution planning.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-PRD-ROLLOUT-ENVIRONMENTS"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-052",
+      "lens": "design",
+      "statement": "User journey, screen flow, or interaction model is not explicit in source or design context.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "app"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-DESIGN-FLOW"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-053",
+      "lens": "design",
+      "statement": "Required UI states for loading, empty, error, and recovery are not explicit.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "app"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-DESIGN-STATES"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-054",
+      "lens": "design",
+      "statement": "The requirement does not make clear what Design must prototype or validate in user flows.",
+      "status": "OPEN",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "app"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-DESIGN-PROTOTYPE-INPUT"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-055",
+      "lens": "product",
+      "statement": "Brief v2 places with no open gap of their own (1.2, 1.3, 1.4).",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BRIEF-S1"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-056",
+      "lens": "product",
+      "statement": "Brief v2 places with no open gap of their own (2.3, 2.4, 2.5).",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BRIEF-S2"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-057",
+      "lens": "product",
+      "statement": "Brief v2 places with no open gap of their own (3.1, 3.3, 3.4, 3.5).",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BRIEF-S3"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-058",
+      "lens": "product",
+      "statement": "Brief v2 places with no open gap of their own (4.2, 4.4, 4.5).",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BRIEF-S4"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-059",
+      "lens": "product",
+      "statement": "Brief v2 places with no open gap of their own (5.0, 5.4, 5.6, 5.7, 5.8, 5.9, 5.10, 5.13, 5.14, 5.15, 5.18, 5.19, 5.20, 5.21, 5.22, 5.23, 5.25).",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-BRIEF-S5"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-060",
+      "lens": "quality",
+      "statement": "Late change on GAP-ACCEPTANCE (reopen_gap): EVT-003 line 3: \"now go to the Compliance reviewer instead of the Head of Purchasing\"; GAP-ACCEPTANCE: \"send it to the approvals queue of the Head of Purchasing\"",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "GAP-001",
+        "quote": "EVT-003, F-03"
+      },
+      "links": [
+        {
+          "type": "gap",
+          "target": "GAP-CHG-CEC9DD"
+        },
+        {
+          "type": "artifact",
+          "target": "GAP-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-061",
+      "lens": "product",
+      "statement": "Confirm scope, success criteria, and implementation constraints with stakeholders.",
+      "status": "OPEN",
+      "evidence": {
+        "note": "[PENDING INPUT]"
+      },
+      "links": [
+        {
+          "type": "decision",
+          "target": "DEC-001"
+        },
+        {
+          "type": "artifact",
+          "target": "DEC-001"
+        },
+        {
+          "type": "parent",
+          "target": "REQ-001"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-062",
+      "lens": "product",
+      "statement": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "DEC-001",
+        "quote": "The Purchasing analysts enter the registrations and the Head of Purchasing approves those above the threshold."
+      },
+      "links": [
+        {
+          "type": "decision",
+          "target": "AUTO-DEC-EVT-001-001"
+        },
+        {
+          "type": "artifact",
+          "target": "DEC-001"
+        },
+        {
+          "type": "parent",
+          "target": "GAP-USERS"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-063",
+      "lens": "product",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "DEC-001",
+        "quote": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Head of Purchasing."
+      },
+      "links": [
+        {
+          "type": "decision",
+          "target": "AUTO-DEC-EVT-001-002"
+        },
+        {
+          "type": "artifact",
+          "target": "DEC-001"
+        },
+        {
+          "type": "parent",
+          "target": "GAP-ACCEPTANCE"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    },
+    {
+      "id": "KLU-064",
+      "lens": "product",
+      "statement": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer.",
+      "status": "CONFIRMED",
+      "evidence": {
+        "trace_id": "DEC-001",
+        "quote": "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals queue of the Compliance reviewer."
+      },
+      "links": [
+        {
+          "type": "decision",
+          "target": "AUTO-DEC-EVT-004-001"
+        },
+        {
+          "type": "artifact",
+          "target": "DEC-001"
+        },
+        {
+          "type": "parent",
+          "target": "GAP-ACCEPTANCE"
+        }
+      ],
+      "valid_at": "2026-12-05T00:43:38+00:00",
+      "invalid_at": null
+    }
+  ],
+  "invalidated_units": [],
+  "promotion_events": []
+}

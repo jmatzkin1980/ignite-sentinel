@@ -1,0 +1,32 @@
+{
+  "change_id": "CHG-002",
+  "epic": "EPIC-CHG-002",
+  "stories": [
+    "US-003",
+    "US-004"
+  ],
+  "removed": [],
+  "pass_to_pass": [
+    "REQ-EARS-003"
+  ],
+  "change_requests": [],
+  "stale": [],
+  "warnings": [],
+  "slices": {
+    "US-003": {
+      "functionality": "FUN-01",
+      "units": [
+        "SPEC-U-004"
+      ],
+      "axis": "all"
+    },
+    "US-004": {
+      "functionality": "FUN-02",
+      "units": [
+        "SPEC-U-003"
+      ],
+      "axis": "all"
+    }
+  },
+  "slice_plan": "04_backlog/CHG-002/SLICE-PLAN.md"
+}

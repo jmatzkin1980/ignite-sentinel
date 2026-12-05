@@ -1,0 +1,2 @@
+# IMP-451: the 0.47.0 workspace is kept byte for byte (its state stores source hashes); never normalize line endings
+legacy_047/** -text

@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "families": {
+    "SPEC-U": {
+      "issued": {
+        "REQ-EARS-001": "SPEC-U-001",
+        "REQ-EARS-002": "SPEC-U-002",
+        "REQ-EARS-004": "SPEC-U-003",
+        "REQ-EARS-005": "SPEC-U-004"
+      },
+      "last": 4
+    },
+    "US": {
+      "issued": {
+        "SPEC-U-001": "US-001",
+        "SPEC-U-002": "US-002",
+        "CHG-002|regla:approval delegation|ADDED|all|1": "US-003",
+        "CHG-002|pantalla:approvals queue|MODIFIED|all|1": "US-004"
+      },
+      "last": 4
+    }
+  }
+}

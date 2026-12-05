@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "candidates": {
+    "GAP-CHG-CEC9DD": {
+      "kind": "reopen_gap",
+      "target": "GAP-ACCEPTANCE",
+      "note_quote": "now go to the Compliance reviewer instead of the Head of Purchasing",
+      "target_quote": "send it to the approvals queue of the Head of Purchasing",
+      "change_id": "EVT-003",
+      "source_id": "F-03",
+      "note_line": 3,
+      "state": "accepted"
+    }
+  }
+}

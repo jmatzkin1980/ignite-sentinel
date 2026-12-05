@@ -1,0 +1,1004 @@
+{
+  "project_id": "ALTA_PROV",
+  "workflow": "implementation_readiness",
+  "verdict": "PARTIAL",
+  "summary": {
+    "stories_total": 4,
+    "stories_ready": 0,
+    "stories_needing_context": 4,
+    "avg_readiness_score": 0.6,
+    "pending_context_by_domain": {}
+  },
+  "generated_from": {
+    "backlog_context_pack": "08_context_packs/backlog_generation.json",
+    "domain_context_snapshot": {
+      "aggregate_hash": "5415ff448ce04afe15b5cfa3c4f229169dc13a9fd2f39fbd99f624d84d659314",
+      "domains": {
+        "Product": {
+          "aggregate_hash": "00a9ed52a849259368fe8696462f34dee13a548c00e6a340434bc73b8419394d",
+          "file_count": 8,
+          "files": [
+            {
+              "path": "07_changes/00_client_responses/answers_alta_en.md",
+              "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+            },
+            {
+              "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+              "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+            },
+            {
+              "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+              "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+            },
+            {
+              "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+              "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+            },
+            {
+              "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+              "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+            },
+            {
+              "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+              "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+            },
+            {
+              "path": "07_changes/metabolism_log.md",
+              "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+            },
+            {
+              "path": "07_changes/source_log.md",
+              "hash": "fecc465019337fd13fbff2abdae562a51b3672771a3bade9a86f52339a18472f"
+            }
+          ]
+        },
+        "Technology": {
+          "aggregate_hash": "empty",
+          "file_count": 0,
+          "files": []
+        },
+        "Design": {
+          "aggregate_hash": "empty",
+          "file_count": 0,
+          "files": []
+        },
+        "Quality": {
+          "aggregate_hash": "empty",
+          "file_count": 0,
+          "files": []
+        },
+        "Delivery": {
+          "aggregate_hash": "00a9ed52a849259368fe8696462f34dee13a548c00e6a340434bc73b8419394d",
+          "file_count": 8,
+          "files": [
+            {
+              "path": "07_changes/00_client_responses/answers_alta_en.md",
+              "hash": "0e160577bdd83bcb738d45968071b39f8e33906df9dd81f6e191e01c78b9bb0e"
+            },
+            {
+              "path": "07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+              "hash": "a65dc98a391113c1ad1b0a0cef6080c75d1c8a9a6f6562ddcff07c97761ca1ab"
+            },
+            {
+              "path": "07_changes/00_client_responses/sync_answer_acceptance_en.md",
+              "hash": "c51ecee51203a6ef9b27d1c16c5267a8540ed1327b02480ce011aaaf574f17bb"
+            },
+            {
+              "path": "07_changes/00_client_responses/sync_answer_acceptance_en_gap_resolution_report.md",
+              "hash": "c1834264da66a0184111d40ab3a0ac98c373c834d268f75a80e3d48f8ce76db5"
+            },
+            {
+              "path": "07_changes/03_domain_updates/sync_note_board_en.md",
+              "hash": "49cb91a339367b3e1da9fba208ffdbc27c34315759a604ebaba6892c546c3874"
+            },
+            {
+              "path": "07_changes/03_domain_updates/sync_note_board_en_impact_report.md",
+              "hash": "5074babe6294742ceed4906b3dd91671a028d6be3c87d5aba6bb0d9684317f83"
+            },
+            {
+              "path": "07_changes/metabolism_log.md",
+              "hash": "fd15d3a8a66fadd4afa6f6ebd4d4b7895a5bd0e84fb471fcbdf2212f78950453"
+            },
+            {
+              "path": "07_changes/source_log.md",
+              "hash": "fecc465019337fd13fbff2abdae562a51b3672771a3bade9a86f52339a18472f"
+            }
+          ]
+        }
+      }
+    }
+  },
+  "retrieval_contract": {
+    "rule": "Execution agents should use these queries before planning, implementing, or testing. Workspace files remain source of truth; memory is only retrieval evidence.",
+    "freshness_rule": "If the current domain context snapshot differs from this pack, rerun /reindex and /backlog before implementation handoff."
+  },
+  "stories": [
+    {
+      "story_id": "US-001",
+      "title": "SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+      "type": "value_story",
+      "domain": "functional",
+      "status": "needs-context",
+      "story_status": "Stale",
+      "owner": "",
+      "readiness_score": 0.6,
+      "readiness": "Ready With Domain Evidence",
+      "required_domains": [
+        "Product",
+        "Quality"
+      ],
+      "pending": [
+        "Pending execution field: commands",
+        "Pending execution field: engineering_practices"
+      ],
+      "dependencies": [],
+      "enables": [],
+      "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+      "execution_contract": {
+        "readiness": "Ready With Domain Evidence",
+        "agent_profile": "Product-to-implementation planning agent",
+        "decision_priority": "Business value > correctness > safety/privacy > test evidence > implementation elegance",
+        "commands": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide build, lint, test, typecheck, migration or boot commands."
+        },
+        "critical_surfaces": {
+          "status": "Confirmed",
+          "source": "`SPEC-U-001` (spec_unit, SPEC-U-001 - REQ-EARS-001 > Normalized Requirement)",
+          "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-001` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+          "anchor": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/units/SPEC-U-001.md",
+            "section_path": "SPEC-U-001 - REQ-EARS-001 > Normalized Requirement",
+            "line_start": 28,
+            "line_end": 32
+          }
+        },
+        "design_match": {
+          "status": "Not Applicable",
+          "source": "N/A",
+          "summary": "No direct design execution contract is required for this story unless design context later marks it as impacted."
+        },
+        "engineering_practices": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide engineering handbook, ADRs, style rules, logging/error patterns or repo conventions."
+        },
+        "validation": {
+          "fail_to_pass": "AC-001-01, AC-001-02, AC-001-03",
+          "pass_to_pass": "AC-001-04",
+          "evidence": "AC-001-05"
+        },
+        "autonomy": {
+          "always": [
+            "Preserve trace IDs in implementation notes, tests or evidence.",
+            "Write or update tests/evidence for the acceptance criteria before marking the story done.",
+            "Use retrieved domain context and workspace source files as authority."
+          ],
+          "ask_first": [
+            "Changing database schemas, auth/permission behavior, external contracts, deployment settings or shared platform configuration.",
+            "Adding new dependencies or expanding scope beyond the story boundary.",
+            "Editing files or surfaces not cited by Technology/Design context when the blast radius is unclear."
+          ],
+          "never": [
+            "Invent missing Technology, Design or Quality context.",
+            "Commit credentials, private URLs, raw payloads, account IDs or sensitive client facts.",
+            "Modify unrelated flows to make the story pass."
+          ]
+        },
+        "blast_radius": [
+          "Keep changes inside the confirmed capability boundary for this story.",
+          "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+          "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+        ],
+        "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+        "retrieval_plan": [
+          {
+            "agent": "Planner",
+            "workflow": "planning",
+            "query": "US-001 SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… dependencies sequencing parallelization blast radius",
+            "domain": "any",
+            "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+            "required_before": "planning"
+          },
+          {
+            "agent": "QA",
+            "workflow": "quality",
+            "query": "US-001 SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… fail-to-pass pass-to-pass regression evidence test data acceptance",
+            "domain": "quality",
+            "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+            "required_before": "test design"
+          }
+        ]
+      },
+      "retrieval_plan": [
+        {
+          "agent": "Planner",
+          "workflow": "planning",
+          "query": "US-001 SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… dependencies sequencing parallelization blast radius",
+          "domain": "any",
+          "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+          "required_before": "planning"
+        },
+        {
+          "agent": "QA",
+          "workflow": "quality",
+          "query": "US-001 SPEC-U-001 - an analyst submits a supplier registration above the approval threshold, the system shall send… fail-to-pass pass-to-pass regression evidence test data acceptance",
+          "domain": "quality",
+          "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+          "required_before": "test design"
+        }
+      ],
+      "validation": {
+        "fail_to_pass": "AC-001-01, AC-001-02, AC-001-03",
+        "pass_to_pass": "AC-001-04",
+        "evidence": "AC-001-05"
+      },
+      "blast_radius": [
+        "Keep changes inside the confirmed capability boundary for this story.",
+        "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+        "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+      ],
+      "trace": [
+        "REQ-001",
+        "PRD-001",
+        "SPEC-001",
+        "SPEC-U-001",
+        "REQ-EARS-001"
+      ],
+      "source_unit": "SPEC-U-001",
+      "slicing": "Rules / Regression Slice",
+      "slicing_rationale": "SPEC-U-001: The Spec Unit is shaped by a business rule, threshold, eligibility, exception, or regression-sensitive condition, so the slice uses the SPIDR Rules path.",
+      "context_pack": "08_context_packs/backlog_generation.json",
+      "context_pack_section": "per_story.US-001",
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          },
+          {
+            "key": "story_quality_invest",
+            "passed": true,
+            "missing": "",
+            "score": 0.833,
+            "status": "WARN",
+            "warnings": [
+              "Story must be small but still independently meaningful, testable and useful."
+            ]
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      },
+      "backlog_gate": {
+        "threshold": 1.0,
+        "strict": false
+      }
+    },
+    {
+      "story_id": "US-002",
+      "title": "SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send…",
+      "type": "value_story",
+      "domain": "functional",
+      "status": "needs-context",
+      "story_status": "Stale",
+      "owner": "",
+      "readiness_score": 0.6,
+      "readiness": "Ready With Domain Evidence",
+      "required_domains": [
+        "Product",
+        "Quality"
+      ],
+      "pending": [
+        "Pending execution field: commands",
+        "Pending execution field: engineering_practices"
+      ],
+      "dependencies": [],
+      "enables": [],
+      "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+      "execution_contract": {
+        "readiness": "Ready With Domain Evidence",
+        "agent_profile": "Product-to-implementation planning agent",
+        "decision_priority": "Business value > correctness > safety/privacy > test evidence > implementation elegance",
+        "commands": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide build, lint, test, typecheck, migration or boot commands."
+        },
+        "critical_surfaces": {
+          "status": "Confirmed",
+          "source": "`SPEC-U-002` (spec_unit, SPEC-U-002 - REQ-EARS-002 > Normalized Requirement)",
+          "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-002` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+          "anchor": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/units/SPEC-U-002.md",
+            "section_path": "SPEC-U-002 - REQ-EARS-002 > Normalized Requirement",
+            "line_start": 27,
+            "line_end": 31
+          }
+        },
+        "design_match": {
+          "status": "Not Applicable",
+          "source": "N/A",
+          "summary": "No direct design execution contract is required for this story unless design context later marks it as impacted."
+        },
+        "engineering_practices": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide engineering handbook, ADRs, style rules, logging/error patterns or repo conventions."
+        },
+        "validation": {
+          "fail_to_pass": "AC-002-01, AC-002-02, AC-002-03",
+          "pass_to_pass": "AC-002-04",
+          "evidence": "AC-002-05"
+        },
+        "autonomy": {
+          "always": [
+            "Preserve trace IDs in implementation notes, tests or evidence.",
+            "Write or update tests/evidence for the acceptance criteria before marking the story done.",
+            "Use retrieved domain context and workspace source files as authority."
+          ],
+          "ask_first": [
+            "Changing database schemas, auth/permission behavior, external contracts, deployment settings or shared platform configuration.",
+            "Adding new dependencies or expanding scope beyond the story boundary.",
+            "Editing files or surfaces not cited by Technology/Design context when the blast radius is unclear."
+          ],
+          "never": [
+            "Invent missing Technology, Design or Quality context.",
+            "Commit credentials, private URLs, raw payloads, account IDs or sensitive client facts.",
+            "Modify unrelated flows to make the story pass."
+          ]
+        },
+        "blast_radius": [
+          "Keep changes inside the confirmed capability boundary for this story.",
+          "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+          "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+        ],
+        "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+        "retrieval_plan": [
+          {
+            "agent": "Planner",
+            "workflow": "planning",
+            "query": "US-002 SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… dependencies sequencing parallelization blast radius",
+            "domain": "any",
+            "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+            "required_before": "planning"
+          },
+          {
+            "agent": "QA",
+            "workflow": "quality",
+            "query": "US-002 SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… fail-to-pass pass-to-pass regression evidence test data acceptance",
+            "domain": "quality",
+            "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+            "required_before": "test design"
+          }
+        ]
+      },
+      "retrieval_plan": [
+        {
+          "agent": "Planner",
+          "workflow": "planning",
+          "query": "US-002 SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… dependencies sequencing parallelization blast radius",
+          "domain": "any",
+          "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+          "required_before": "planning"
+        },
+        {
+          "agent": "QA",
+          "workflow": "quality",
+          "query": "US-002 SPEC-U-002 - an analyst submits a supplier registration above the approval threshold, the system shall send… fail-to-pass pass-to-pass regression evidence test data acceptance",
+          "domain": "quality",
+          "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+          "required_before": "test design"
+        }
+      ],
+      "validation": {
+        "fail_to_pass": "AC-002-01, AC-002-02, AC-002-03",
+        "pass_to_pass": "AC-002-04",
+        "evidence": "AC-002-05"
+      },
+      "blast_radius": [
+        "Keep changes inside the confirmed capability boundary for this story.",
+        "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+        "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+      ],
+      "trace": [
+        "REQ-001",
+        "PRD-001",
+        "SPEC-001",
+        "SPEC-U-002",
+        "REQ-EARS-002"
+      ],
+      "source_unit": "SPEC-U-002",
+      "slicing": "Rules / Regression Slice",
+      "slicing_rationale": "SPEC-U-002: The Spec Unit is shaped by a business rule, threshold, eligibility, exception, or regression-sensitive condition, so the slice uses the SPIDR Rules path.",
+      "context_pack": "08_context_packs/backlog_generation.json",
+      "context_pack_section": "per_story.US-002",
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      },
+      "backlog_gate": {
+        "threshold": 1.0,
+        "strict": false
+      },
+      "staleness": {
+        "reason": "/sync event EVT-006 touched Spec Unit source.",
+        "stale_spec_units": [
+          "SPEC-U-002"
+        ],
+        "updated_at": "2026-12-05T00:43:37+00:00"
+      }
+    },
+    {
+      "story_id": "US-003",
+      "title": "Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate…",
+      "type": "value_story",
+      "domain": "functional",
+      "status": "needs-context",
+      "story_status": "Draft",
+      "owner": "",
+      "readiness_score": 0.6,
+      "readiness": "Ready With Domain Evidence",
+      "required_domains": [
+        "Product",
+        "Quality"
+      ],
+      "pending": [
+        "Pending execution field: commands",
+        "Pending execution field: engineering_practices"
+      ],
+      "dependencies": [],
+      "enables": [],
+      "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+      "execution_contract": {
+        "readiness": "Ready With Domain Evidence",
+        "agent_profile": "Product-to-implementation planning agent",
+        "decision_priority": "Business value > correctness > safety/privacy > test evidence > implementation elegance",
+        "commands": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide build, lint, test, typecheck, migration or boot commands."
+        },
+        "critical_surfaces": {
+          "status": "Confirmed",
+          "source": "`SPEC-U-004` (spec_unit, SPEC-U-004 - REQ-EARS-005 > Normalized Requirement)",
+          "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-005` | When the Head of Purchasing names a delegate, the system shall let the delegate approve registra",
+          "anchor": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-004.md",
+            "section_path": "SPEC-U-004 - REQ-EARS-005 > Normalized Requirement",
+            "line_start": 27,
+            "line_end": 31
+          }
+        },
+        "design_match": {
+          "status": "Not Applicable",
+          "source": "N/A",
+          "summary": "No direct design execution contract is required for this story unless design context later marks it as impacted."
+        },
+        "engineering_practices": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide engineering handbook, ADRs, style rules, logging/error patterns or repo conventions."
+        },
+        "validation": {
+          "fail_to_pass": "AC-003-01, AC-003-02, AC-003-03",
+          "pass_to_pass": "AC-003-04, AC-003-06",
+          "evidence": "AC-003-05"
+        },
+        "autonomy": {
+          "always": [
+            "Preserve trace IDs in implementation notes, tests or evidence.",
+            "Write or update tests/evidence for the acceptance criteria before marking the story done.",
+            "Use retrieved domain context and workspace source files as authority."
+          ],
+          "ask_first": [
+            "Changing database schemas, auth/permission behavior, external contracts, deployment settings or shared platform configuration.",
+            "Adding new dependencies or expanding scope beyond the story boundary.",
+            "Editing files or surfaces not cited by Technology/Design context when the blast radius is unclear."
+          ],
+          "never": [
+            "Invent missing Technology, Design or Quality context.",
+            "Commit credentials, private URLs, raw payloads, account IDs or sensitive client facts.",
+            "Modify unrelated flows to make the story pass."
+          ]
+        },
+        "blast_radius": [
+          "Keep changes inside the confirmed capability boundary for this story.",
+          "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+          "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+        ],
+        "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+        "retrieval_plan": [
+          {
+            "agent": "Planner",
+            "workflow": "planning",
+            "query": "US-003 Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… dependencies sequencing parallelization blast radius",
+            "domain": "any",
+            "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+            "required_before": "planning"
+          },
+          {
+            "agent": "QA",
+            "workflow": "quality",
+            "query": "US-003 Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… fail-to-pass pass-to-pass regression evidence test data acceptance",
+            "domain": "quality",
+            "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+            "required_before": "test design"
+          }
+        ]
+      },
+      "retrieval_plan": [
+        {
+          "agent": "Planner",
+          "workflow": "planning",
+          "query": "US-003 Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… dependencies sequencing parallelization blast radius",
+          "domain": "any",
+          "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+          "required_before": "planning"
+        },
+        {
+          "agent": "QA",
+          "workflow": "quality",
+          "query": "US-003 Approval delegation: the Head of Purchasing names a delegate, the system shall let the delegate… fail-to-pass pass-to-pass regression evidence test data acceptance",
+          "domain": "quality",
+          "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+          "required_before": "test design"
+        }
+      ],
+      "validation": {
+        "fail_to_pass": "AC-003-01, AC-003-02, AC-003-03",
+        "pass_to_pass": "AC-003-04, AC-003-06",
+        "evidence": "AC-003-05"
+      },
+      "blast_radius": [
+        "Keep changes inside the confirmed capability boundary for this story.",
+        "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+        "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+      ],
+      "trace": [
+        "CHG-002",
+        "REQ-EARS-005",
+        "SPEC-U-004"
+      ],
+      "source_unit": "SPEC-U-004",
+      "slicing": "Workflow Step / Happy Path",
+      "slicing_rationale": "FUN-01: 1 unit(s) of Approval delegation; The Spec Unit expresses the smallest useful value path without a stronger rule, data, interface, or evidence shape, so the slice remains a vertical happy-path increment.",
+      "context_pack": "08_context_packs/CHG-002/backlog_generation.json",
+      "context_pack_section": "per_story.US-003",
+      "source_units": [
+        "SPEC-U-004"
+      ],
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      },
+      "backlog_gate": {
+        "threshold": 1.0,
+        "strict": false
+      }
+    },
+    {
+      "story_id": "US-004",
+      "title": "Approvals queue: an analyst submits a supplier registration above the approval threshold, the…",
+      "type": "value_story",
+      "domain": "functional",
+      "status": "needs-context",
+      "story_status": "Draft",
+      "owner": "",
+      "readiness_score": 0.6,
+      "readiness": "Ready With Domain Evidence",
+      "required_domains": [
+        "Product",
+        "Quality"
+      ],
+      "pending": [
+        "Pending execution field: commands",
+        "Pending execution field: engineering_practices"
+      ],
+      "dependencies": [],
+      "enables": [],
+      "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+      "execution_contract": {
+        "readiness": "Ready With Domain Evidence",
+        "agent_profile": "Product-to-implementation planning agent",
+        "decision_priority": "Business value > correctness > safety/privacy > test evidence > implementation elegance",
+        "commands": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide build, lint, test, typecheck, migration or boot commands."
+        },
+        "critical_surfaces": {
+          "status": "Confirmed",
+          "source": "`SPEC-U-003` (spec_unit, SPEC-U-003 - REQ-EARS-004 > Normalized Requirement)",
+          "summary": "## Normalized Requirement\n\n| EARS ID | Statement |\n| --- | --- |\n| `REQ-EARS-004` | When an analyst submits a supplier registration above the approval threshold, the system shall s",
+          "anchor": {
+            "source_path": "workspaces/ALTA_PROV/03_specs/CHG-002/units/SPEC-U-003.md",
+            "section_path": "SPEC-U-003 - REQ-EARS-004 > Normalized Requirement",
+            "line_start": 27,
+            "line_end": 31
+          }
+        },
+        "design_match": {
+          "status": "Not Applicable",
+          "source": "N/A",
+          "summary": "No direct design execution contract is required for this story unless design context later marks it as impacted."
+        },
+        "engineering_practices": {
+          "status": "Pending",
+          "source": "[PENDING DOMAIN CONTEXT]",
+          "summary": "[PENDING TECHNOLOGY CONTEXT] Provide engineering handbook, ADRs, style rules, logging/error patterns or repo conventions."
+        },
+        "validation": {
+          "fail_to_pass": "AC-004-01, AC-004-02, AC-004-03",
+          "pass_to_pass": "AC-004-04, AC-004-06",
+          "evidence": "AC-004-05"
+        },
+        "autonomy": {
+          "always": [
+            "Preserve trace IDs in implementation notes, tests or evidence.",
+            "Write or update tests/evidence for the acceptance criteria before marking the story done.",
+            "Use retrieved domain context and workspace source files as authority."
+          ],
+          "ask_first": [
+            "Changing database schemas, auth/permission behavior, external contracts, deployment settings or shared platform configuration.",
+            "Adding new dependencies or expanding scope beyond the story boundary.",
+            "Editing files or surfaces not cited by Technology/Design context when the blast radius is unclear."
+          ],
+          "never": [
+            "Invent missing Technology, Design or Quality context.",
+            "Commit credentials, private URLs, raw payloads, account IDs or sensitive client facts.",
+            "Modify unrelated flows to make the story pass."
+          ]
+        },
+        "blast_radius": [
+          "Keep changes inside the confirmed capability boundary for this story.",
+          "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+          "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+        ],
+        "parallelization": "Can be planned as an early slice if domain context is sufficient and no shared-surface conflict is detected.",
+        "retrieval_plan": [
+          {
+            "agent": "Planner",
+            "workflow": "planning",
+            "query": "US-004 Approvals queue: an analyst submits a supplier registration above the approval threshold, the… dependencies sequencing parallelization blast radius",
+            "domain": "any",
+            "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+            "required_before": "planning"
+          },
+          {
+            "agent": "QA",
+            "workflow": "quality",
+            "query": "US-004 Approvals queue: an analyst submits a supplier registration above the approval threshold, the… fail-to-pass pass-to-pass regression evidence test data acceptance",
+            "domain": "quality",
+            "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+            "required_before": "test design"
+          }
+        ]
+      },
+      "retrieval_plan": [
+        {
+          "agent": "Planner",
+          "workflow": "planning",
+          "query": "US-004 Approvals queue: an analyst submits a supplier registration above the approval threshold, the… dependencies sequencing parallelization blast radius",
+          "domain": "any",
+          "expected_evidence": "Dependencies, blockers, enables edges, sequencing and scope boundaries.",
+          "required_before": "planning"
+        },
+        {
+          "agent": "QA",
+          "workflow": "quality",
+          "query": "US-004 Approvals queue: an analyst submits a supplier registration above the approval threshold, the… fail-to-pass pass-to-pass regression evidence test data acceptance",
+          "domain": "quality",
+          "expected_evidence": "Acceptance criteria classifications, regression expectations, evidence and test data.",
+          "required_before": "test design"
+        }
+      ],
+      "validation": {
+        "fail_to_pass": "AC-004-01, AC-004-02, AC-004-03",
+        "pass_to_pass": "AC-004-04, AC-004-06",
+        "evidence": "AC-004-05"
+      },
+      "blast_radius": [
+        "Keep changes inside the confirmed capability boundary for this story.",
+        "Do not alter upstream discovery, PRD or specs without a traced /sync or gap-resolution event.",
+        "Treat unlisted shared systems, auth flows, data contracts, design system foundations and deployment settings as out of scope unless domain context explicitly includes them."
+      ],
+      "trace": [
+        "CHG-002",
+        "REQ-EARS-004",
+        "SPEC-U-003"
+      ],
+      "source_unit": "SPEC-U-003",
+      "slicing": "Rules / Regression Slice",
+      "slicing_rationale": "FUN-02: 1 unit(s) of Approvals queue; The Spec Unit is shaped by a business rule, threshold, eligibility, exception, or regression-sensitive condition, so the slice uses the SPIDR Rules path.",
+      "context_pack": "08_context_packs/CHG-002/backlog_generation.json",
+      "context_pack_section": "per_story.US-004",
+      "source_units": [
+        "SPEC-U-003"
+      ],
+      "dor": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_criteria_classified",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "readiness_score",
+            "passed": false,
+            "missing": "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+            "score": 0.6
+          },
+          {
+            "key": "no_blocking_trace_gaps",
+            "passed": true,
+            "missing": "",
+            "gaps": []
+          },
+          {
+            "key": "slicing_pattern_assigned",
+            "passed": true,
+            "missing": ""
+          },
+          {
+            "key": "owner_assigned",
+            "passed": false,
+            "missing": "Assign a human owner with /story-status --owner before treating the story as Ready."
+          }
+        ],
+        "missing": [
+          "Implementation readiness must be Ready With Domain Evidence and score >= 1.00; current score is 0.60.",
+          "Assign a human owner with /story-status --owner before treating the story as Ready."
+        ]
+      },
+      "dod": {
+        "passed": false,
+        "items": [
+          {
+            "key": "acceptance_evidence_traced",
+            "passed": false,
+            "missing": "Attach traced downstream acceptance evidence before treating the story as Done.",
+            "evidence": []
+          },
+          {
+            "key": "implementation_feedback_resolved",
+            "passed": true,
+            "missing": "",
+            "feedback": []
+          },
+          {
+            "key": "ready_gate_passed",
+            "passed": false,
+            "missing": "DoR must pass before DoD can pass."
+          }
+        ],
+        "missing": [
+          "Attach traced downstream acceptance evidence before treating the story as Done.",
+          "DoR must pass before DoD can pass."
+        ]
+      },
+      "backlog_gate": {
+        "threshold": 1.0,
+        "strict": false
+      }
+    }
+  ],
+  "stale_spec_units": [
+    {
+      "unit_id": "SPEC-U-001",
+      "status": "MODIFIED",
+      "path": "03_specs/units/SPEC-U-001.md",
+      "frontmatter_changes": [
+        "replaced_by"
+      ],
+      "previous_ears": [
+        "REQ-EARS-001"
+      ],
+      "current_ears": [
+        "REQ-EARS-001"
+      ],
+      "previous_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ],
+      "current_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ]
+    },
+    {
+      "unit_id": "SPEC-U-002",
+      "status": "ADDED",
+      "path": "03_specs/units/SPEC-U-002.md",
+      "frontmatter_changes": [
+        "ears",
+        "id",
+        "sources",
+        "status",
+        "trace_ids"
+      ],
+      "previous_ears": [],
+      "current_ears": [
+        "REQ-EARS-002"
+      ],
+      "previous_sources": [],
+      "current_sources": [
+        "02_requirements/requirements.md#normalized-requirements-ears",
+        "02_requirements/project-brief.md",
+        "03_specs/prd.md#4-functional-requirements"
+      ]
+    }
+  ]
+}
