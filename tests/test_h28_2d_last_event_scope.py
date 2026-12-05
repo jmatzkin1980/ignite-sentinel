@@ -1,6 +1,6 @@
 """IMP-451 (0.50.0) final review I-1, option (a): what `last_event_id` names, pinned.
 
-`last_event_id` (and its deprecated twin `last_change_id`) is the last project `/resolve-gaps` or `/sync` event, not every
+`last_event_id` (its old twin `last_change_id` was removed in 0.51.0) is the last project `/resolve-gaps` or `/sync` event, not every
 event: a `/story-status` event leaves it as it is, while a project `/resolve-gaps` moves it. It is `null` until the first
 project `/resolve-gaps` or `/sync` event. The guide, the MCP description of `status` and the `status` command say so.
 """
@@ -23,7 +23,7 @@ SCOPE = "last project /resolve-gaps or /sync event"
 
 def last_event() -> str | None:
     status = ok("status", P, "--full").json
-    assert status["last_event_id"] == status["last_change_id"]
+    assert "last_change_id" not in status
     return status["last_event_id"]
 
 

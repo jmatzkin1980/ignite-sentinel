@@ -1,8 +1,8 @@
-"""IMP-451 (0.50.0, H28 2d, Task 3): the events of a change are `EVT-nnn` and the keys that change keep the old name one version.
+"""IMP-451 (0.50.0, H28 2d, Task 3): the events of a change are `EVT-nnn`; the old key names were removed in 0.51.0.
 
 The walks of `tests/test_guide_scenarios_h28_2d.py` run a project with a backlog; this module adds the flow they do not
 cover, a change-only workspace (`/init` then `/ingest --change`, no project ingest), and the MCP descriptions that tell an
-integrator which key to read (Decisions of Jose 2026-12-04: P2 the old names leave in 0.51.0).
+integrator which key to read (Decisions of Jose 2026-12-04: P2 the old names leave in 0.51.0; they came out in 0.50.0 only).
 """
 from __future__ import annotations
 
@@ -41,21 +41,21 @@ class TestChangeOnlyWorkspace(unittest.TestCase):
         self.assertEqual(change, "CHG-001")
         self.assertEqual(answer["change_id"], "CHG-001")
         self.assertRegex(str(answer.get("event_id")), r"^EVT-\d{3}$")
-        self.assertEqual(answer["resolution_id"], answer["event_id"])
+        self.assertNotIn("resolution_id", answer)
         self.assertEqual(second, "CHG-002", "the answer record of CHG-001 spent a change number")
         self.assertEqual(sorted(k for k in nodes if k.startswith("CHG-")), ["CHG-001", "CHG-002"])
         self.assertEqual(nodes[answer["event_id"]], "change", "the record keeps its node type; only its prefix changes")
-        # an answer of a change is not a project /resolve-gaps or /sync event: both keys stay null, side by side
+        # an answer of a change is not a project /resolve-gaps or /sync event: last_event_id stays null
         self.assertIn("last_event_id", status)
         self.assertIsNone(status["last_event_id"])
-        self.assertEqual(status["last_event_id"], status["last_change_id"])
+        self.assertNotIn("last_change_id", status)
         self.assertEqual(verdict, "VALID")
 
 
 class TestMcpDescriptionsNameTheNewKeys(unittest.TestCase):
-    """The tool text an MCP client reads says which key to use and when the old one leaves."""
+    """The tool text an MCP client reads says which key to use and that the old one is gone."""
 
-    def test_each_tool_names_the_new_key_and_the_deprecated_one(self) -> None:
+    def test_each_tool_names_the_new_key_and_the_removed_one(self) -> None:
         from sentinel.mcp import TOOL_DESCRIPTIONS
 
         for tool, new, old in (("resolve_gaps", "event_id", "resolution_id"), ("refine_backlog", "event_id", "refinement_id"),
@@ -63,8 +63,8 @@ class TestMcpDescriptionsNameTheNewKeys(unittest.TestCase):
             text = TOOL_DESCRIPTIONS[tool]
             with self.subTest(tool=tool):
                 self.assertIn(new, text)
-                self.assertIn(f"{old} is deprecated", text)
-                self.assertIn("removed in 0.51.0", text)
+                self.assertIn(f"{old} was removed in 0.51.0", text)
+                self.assertNotIn("deprecated", text)
 
 
 if __name__ == "__main__":

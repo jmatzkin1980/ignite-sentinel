@@ -9,7 +9,7 @@ Stale (`CHG-007`); the change itself is `CHG-002`. A `/sync` note left a semanti
 
 Decisions of Jose (2026-12-04): nothing saved is renumbered (P3), so the old `CHG` events stay, the workspace stays VALID
 and the next change takes the number after the highest `CHG` (ghosts included): no number is reused. What 0.50.0 changes is
-only what comes next: new events are `EVT-nnn`, and `/status` adds `last_event_id` beside `last_change_id` for one version.
+only what comes next: new events are `EVT-nnn`, and `/status --full` names the last event `last_event_id` (`last_change_id` was removed in 0.51.0).
 Steps that pass today carry no mark; the ones that need 0.50.0 carry `@expected_defect("H28-26")`.
 """
 from __future__ import annotations
@@ -117,14 +117,14 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         res = ok("resolve-gaps", P, "--source", "input/again.md", "--change", CHANGE)
         self.assertEqual(res.json["change_id"], CHANGE)
         self.assertRegex(str(res.json.get("event_id")), r"^EVT-\d{3}$")
-        self.assertEqual(res.json.get("resolution_id"), res.json.get("event_id"))
+        self.assertNotIn("resolution_id", res.json)
         self.assertEqual([n for n, t in event_and_change_nodes().items() if n.startswith("CHG-") and n not in EXPECTED["nodes"]], [])
 
-    def test_status_names_the_last_event_with_both_keys(self) -> None:
-        """`last_event_id` beside `last_change_id`, same value, for one version (the value may be an old id)."""
+    def test_status_names_the_last_event(self) -> None:
+        """`last_event_id` (the value may be an old id); `last_change_id` was removed in 0.51.0."""
         status = ok("status", P, "--full").json
         self.assertIn("last_event_id", status)
-        self.assertEqual(status["last_event_id"], status["last_change_id"])
+        self.assertNotIn("last_change_id", status)
 
 
 if __name__ == "__main__":

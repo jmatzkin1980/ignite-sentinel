@@ -6,6 +6,23 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.51.0] — 2026-12-05
+
+### Breaking for JSON consumers / scripts
+
+The keys deprecated in 0.50.0 are removed. Each one came out next to its new key with the same value; read the new key.
+
+- `/resolve-gaps --change` and `sentinel_resolve_gaps` with a change: `resolution_id` is removed. Read `event_id` (`EVT-nnn`); `change_id` is still the change.
+- `/refine-backlog` (project and `--change`) and `sentinel_refine_backlog`: `refinement_id` is removed. Read `event_id` (`EVT-nnn`).
+- `/status --full` and `sentinel_status` with `full=true`: `last_change_id` is removed. Read `last_event_id`: the last project `/resolve-gaps` or `/sync` event (`null` until the first one).
+
+`change_id` stays wherever it names a change (`CHG-nnn`). Stored state keeps its key names, so workspaces written by earlier versions, 0.47.0 ones included, still load and validate.
+
+### Changed
+
+- The MCP descriptions of `resolve_gaps`, `refine_backlog` and `status` say the old key was removed in 0.51.0.
+- Command reference: the migration note for MCP and agent consumers covers 0.50.0 and 0.51.0.
+
 ## [0.50.0] — 2026-12-05
 
 ### Deprecated (removed in 0.51.0)

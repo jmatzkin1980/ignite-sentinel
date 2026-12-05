@@ -23,7 +23,7 @@ class TestEventIds(SnapshotWorkspaceCase):
     @classmethod
     def build_workspace(cls) -> None:
         os.environ["SENTINEL_MEMORY_BACKEND"] = "json"
-        stage(["answers_alta_round2_en.md", "refinement_alta_en.json"])
+        stage(["answers_alta_round2_en.md", "refinement_alta_en.json", "change_request_en.md", "change_answers_en.md"])
         build_to_backlog()
         ok("quality", P)
 
@@ -32,15 +32,34 @@ class TestEventIds(SnapshotWorkspaceCase):
         res = ok("resolve-gaps", P, "--source", "input/answers_alta_round2_en.md")
         self.assertRegex(res.json["event_id"], r"^EVT-\d{3}$")
         self.assertNotIn("change_id", res.json)
-        self.assertRegex(ref.json["refinement_id"], r"^EVT-\d{3}$")
+        self.assertRegex(ref.json["event_id"], r"^EVT-\d{3}$")
         self.assertEqual(ok("validate", P).json["verdict"], "VALID")
         # a 0.43.0 workspace numbered both nodes CHG-nnn: still VALID
         graph = workspace_path(P) / "06_traceability" / "traceability_graph.json"
         text = graph.read_text(encoding="utf-8")
-        for event in (res.json["event_id"], ref.json["refinement_id"]):
+        for event in (res.json["event_id"], ref.json["event_id"]):
             text = text.replace(event, event.replace("EVT", "CHG"))
         graph.write_text(text, encoding="utf-8")
         self.assertEqual(ok("validate", P).json["verdict"], "VALID")
+
+    def test_keys_deprecated_in_0_50_0_are_gone(self) -> None:
+        """0.51.0: `resolution_id`, `refinement_id` and `last_change_id` no longer come out; `event_id` / `last_event_id` do."""
+        from sentinel.mcp import run_cli
+
+        refine = ok("refine-backlog", P, "--source", "input/refinement_alta_en.json").json
+        change = ok("ingest", P, "--source", "input/change_request_en.md", "--change").json["change_id"]
+        answer = ok("resolve-gaps", P, "--source", "input/change_answers_en.md", "--change", change).json
+        status = ok("status", P, "--full").json
+        mcp_status = run_cli(["status", P, "--full"])  # what the sentinel_status tool returns with full=true
+        self.assertEqual(mcp_status["exit_code"], 0, mcp_status)
+        self.assertRegex(refine["event_id"], r"^EVT-\d{3}$")
+        self.assertNotIn("refinement_id", refine)
+        self.assertEqual(answer["change_id"], change)
+        self.assertRegex(answer["event_id"], r"^EVT-\d{3}$")
+        self.assertNotIn("resolution_id", answer)
+        for output in (status, mcp_status["output"]):
+            self.assertIn("last_event_id", output)
+            self.assertNotIn("last_change_id", output)
 
 
 class TestSavedAnswersAndFindings(unittest.TestCase):

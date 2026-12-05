@@ -390,7 +390,6 @@ Two commands let the assistant improve the stories and the PRD of a change witho
 {
   "change_id": "CHG-001",
   "event_id": "EVT-006",
-  "refinement_id": "EVT-006",
   "accepted": ["BREF-001"],
   "unchanged": [],
   "rejected": [],

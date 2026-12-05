@@ -145,7 +145,6 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
     return {
         **({"change_id": change_id} if change_id else {}),
         "event_id": refinement_id,  # IMP-451
-        "refinement_id": refinement_id,  # deprecated in 0.50.0, same value as event_id; removed in 0.51.0
         "accepted": [item["id"] for item in accepted],
         "unchanged": unchanged,
         "rejected": rejected,
