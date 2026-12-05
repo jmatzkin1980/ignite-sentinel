@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 
 from ..core.graph import add_edge, add_node, load_graph
+from ..core.grounding import resolve_quote
 from ..core.io import append_text, read_json, write_text
 from ..core.markdown import parse_table_rows
 from ..domain_context import respondent_profile_from_domain_context
@@ -161,10 +162,12 @@ def validate_agent_gaps(data: dict, raw_text: str, lenses_dir=None, origin: str 
                 f"{gap_id}: a verbatim 'evidence' quote from the raw input is required "
                 "(evidence or explicit silence — invariant #3)."
             )
-        if _normalize_for_match(evidence) not in haystack:
+        grounding = resolve_quote(raw_text, evidence)
+        if not grounding.ok:
             raise AnnotationError(
                 f"{gap_id}: the evidence quote is not found verbatim in the raw input. "
                 "An agent must cite real text, never invent it."
+                + (f" {grounding.hint}" if grounding.hint else "")
             )
         description = str(item.get("description", "")).strip() or question
         gap = {

@@ -9,6 +9,7 @@ import html
 import re
 from pathlib import Path
 
+from ..core.grounding import resolve_quote
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
 from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows
 from ..source_registry import row_role
@@ -197,24 +198,15 @@ def locate_quote(text: str, suffix: str, quote: str) -> dict | None:
         return None
     start = -1
     for variant in visible_variants(text, suffix):
-        start = _squash(variant).find(needle)
-        if start >= 0:
+        found = resolve_quote(_squash(variant), needle)
+        if found.ok:
+            start = found.start
             break
     if start < 0:
         return None
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-
-
-    def window(first: int, size: int) -> str:
-        return _squash(" ".join(lines[first : first + size]))
-
-    line: int | None = None
-    for index in range(len(lines)):
-        # the line the quote starts on: the window from here has it, the shorter one from the next line does not
-        if needle in window(index, CONTEXT_LINES + 1) and needle not in window(index + 1, CONTEXT_LINES):
-            line = index + 1
-            break
-    return {"line": line, "start": start}
+    # the line the quote starts on in the raw text (None when only the visible text of an HTML has it)
+    raw = resolve_quote(text, needle)
+    return {"line": raw.line if raw.ok else None, "start": start}
 
 
 def cross_sources(project_id: str, change_id: str | None) -> dict[str, dict[str, dict]]:
