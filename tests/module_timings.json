@@ -115,6 +115,10 @@
   "seconds": 137.6,
   "tests": 5
  },
+ "test_guide_scenarios_h28_2b2c_fixes": {
+  "seconds": 137.0,
+  "tests": 26
+ },
  "test_change_affected_stories": {
   "seconds": 133.8,
   "tests": 11

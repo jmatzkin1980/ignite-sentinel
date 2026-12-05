@@ -132,15 +132,17 @@ def reconcile_replace(project_id: str, before: ReplaceSnapshot, new_text: str, u
     Runs after `ingest` wrote the new `requirements.md` and `gaps.md`. Returns the keys `ingest` adds to `replaced`:
     `rules_carried` (in force, kept without a question), `rules_retired` (explicitly, P2), `questions_opened` (new
     `GAP-COV-*` about what the document leaves out), `questions_carried` (`GAP-COV-*` / `GAP-SPLIT-*` rows kept) and
-    `questions_retired` (open questions whose rules were all retired)."""
+    `questions_retired` (open questions whose rules were all retired) and `questions_released` (open omission questions of an
+    earlier replace whose element the new document mentions again: nothing is left to ask, they close as no longer needed)."""
     from .coverage_question import (SURVIVING_PREFIXES, carry_question_rows, close_retired, explicit_retirements, open_omission,
-                                    questions, retire_explicitly, rules_in_force)
+                                    KIND_DOCUMENT, open_question_naming, questions, release_project_moot, retire_explicitly,
+                                    rules_in_force)
     from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
     from .workspace import update_state, workspace_path
 
     base = workspace_path(project_id)
     result: dict[str, list[str]] = {"rules_carried": [], "rules_retired": [], "questions_opened": [], "questions_carried": [],
-                                    "questions_retired": []}
+                                    "questions_retired": [], "questions_released": []}
     gaps_with_rules = _ears_gaps(before.ears_rows)
     in_force = {gap: [{**item, "gap": gap} for group in rules_in_force(project_id, gap, before.ears_rows, "") for item in group]
                 for gap in gaps_with_rules}
@@ -179,21 +181,38 @@ def reconcile_replace(project_id: str, before: ReplaceSnapshot, new_text: str, u
     # (2) H28-17: the rules of an element the new document no longer has are asked about, one question per gap
     lens = {str(r.get("id", "")).strip("`"): str(r.get("lens", "")) for r in before.gap_rows}
     asked: dict[str, list[dict[str, str]]] = {}
+    labels: dict[str, list[str]] = {}
     for element in removed_elements(before.units, units, before.raw_text, new_text):
         for rule in rules_of_element(element, before.gap_rows, [r for r in every_rule if r["id"] not in retired]):
             bucket = asked.setdefault(rule["gap"], [])
             if rule["id"] not in {r["id"] for r in bucket}:
                 bucket.append({"id": rule["id"], "statement": rule["statement"]})
-    known = set(questions(project_id))
+            if element["label"] not in labels.setdefault(rule["gap"], []):
+                labels[rule["gap"]].append(element["label"])
+    known = {i for i, e in questions(project_id).items() if e.get("status") != "moot"}
     asked_ids: set[str] = set()
+    still_asked: set[str] = set()
     for gap, rules in asked.items():
         order = [r["id"] for r in in_force[gap]]
         rules.sort(key=lambda r: order.index(r["id"]))
-        gap_id = open_omission(project_id, gap, rules, CAUSE, cause_ref, language, lens.get(gap, ""))
+        already = open_question_naming(project_id, gap, {r["id"] for r in rules})
+        if already:
+            still_asked.add(already)
+            asked_ids.update(r["id"] for r in rules)  # final review I-1: already asked about by an open question of the gap
+            continue
+        gap_id = open_omission(project_id, gap, rules, CAUSE, cause_ref, language, lens.get(gap, ""), elements=labels.get(gap, []))
+        still_asked.add(gap_id)
         if gap_id not in known:
             result["questions_opened"].append(gap_id)
         if questions(project_id).get(gap_id, {}).get("status") == "open":  # answered B earlier: they stay carried
             asked_ids.update(r["id"] for r in rules)
+    # final review M-2: an omission question of an earlier replace whose element the new document has again is released
+    # (every element it was asked for is again a Requirement Unit, by label; an element absent from both documents is not back)
+    present = {" ".join(str(unit.get("label", "")).split()).lower() for unit in units}
+    stale = [i for i, e in questions(project_id).items() if e.get("kind") == KIND_DOCUMENT and e.get("cause") == CAUSE
+             and e.get("status") == "open" and i not in still_asked and e.get("elements")
+             and all(" ".join(str(label).split()).lower() in present for label in e["elements"])]
+    result["questions_released"] = release_project_moot(project_id, stale, "element_back", language)
     # (3) P1: a rule tied to nothing the old document said stays in force, and the result lists it
     result["rules_carried"] = [r["id"] for r in every_rule if r["id"] not in retired and r["id"] not in asked_ids]
     return result

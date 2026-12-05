@@ -46,6 +46,56 @@ def _rows_of(rows: list[dict], gap_id: str) -> list[dict[str, str]]:
     return found
 
 
+PROJECT_SCOPE = "project"  # final review I-2: `scope` of a prior entry that the project decided
+
+
+def scope_rules(project_id: str, scope: str, gap_id: str) -> list[dict[str, str]]:
+    """IMP-450 (final review I-2): the EARS rules in force of `gap_id` in `scope` (`PROJECT_SCOPE` or an earlier change).
+
+    The project: the rows `coverage_question.rules_in_force` keeps (nothing replaced, retired or held by an open question).
+    A change: its active rows (the superseded table is not read). Each item is `{"id", "statement", "pattern"}`."""
+    from .change_requirements import load_change_ears
+
+    if scope != PROJECT_SCOPE:
+        return [{"id": r["id"], "statement": r["statement"], "pattern": r["pattern"]} for r in _rows_of(load_change_ears(project_id, scope), gap_id)]
+    from .coverage_question import rules_in_force
+    from .generation import parse_ears_requirements
+    from .workspace import workspace_path
+
+    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    rows = parse_ears_requirements(path.read_text(encoding="utf-8")) if path.is_file() else []
+    if not any(str(r.get("source", "")).strip("` ").startswith(gap_id) for r in rows):
+        return []
+    pattern = {str(r["id"]): str(r.get("pattern", "")) for r in rows}
+    return [{**item, "pattern": pattern.get(item["id"], "")} for group in rules_in_force(project_id, gap_id, rows, "") for item in group]
+
+
+def earlier_rules(project_id: str, change_id: str, gap_id: str) -> tuple[str, list[dict[str, str]]] | None:
+    """IMP-450 (final review I-2, P4): the latest earlier decision of the same question that put EARS rules in force.
+
+    P4 (Jose, 2026-12-04) covers a question "ya decidida por un cambio anterior o por el proyecto": the earlier changes,
+    newest first, then the project. Only the questions an EARS rule can answer (`is_ears_eligible_gap`) and only a decision
+    with rules in force: a prose answer elsewhere decides nothing here. `(scope, rules)` or None."""
+    from .changes import list_changes
+    from .gap_resolution import is_ears_eligible_gap
+
+    if not change_id or not is_ears_eligible_gap(gap_id):
+        return None
+    for scope in [*sorted((c for c in list_changes(project_id) if c < change_id), reverse=True), PROJECT_SCOPE]:
+        rules = scope_rules(project_id, scope, gap_id)
+        if rules:
+            return scope, rules
+    return None
+
+
+def where(entry: dict, language: str) -> str:
+    """`GAP-X`, or `GAP-X (CHG-001)` / `GAP-X (project)` when the earlier decision is another scope's (final review I-2)."""
+    prior, scope = str(entry.get("prior", "")), str(entry.get("scope", ""))
+    if not scope:
+        return prior
+    return f"{prior} ({'proyecto' if language == 'es' else 'project'})" if scope == PROJECT_SCOPE else f"{prior} ({scope})"
+
+
 def prior_rules(project_id: str, change_id: str, entry: dict) -> list[dict[str, str]]:
     """IMP-450 (2c): the rules an earlier decision put in force: the active EARS rows of its gap, in this change first, then in
     the project, then in another change; with none, the EARS statements of its answer (ids `PRIOR#n`)."""
@@ -54,6 +104,9 @@ def prior_rules(project_id: str, change_id: str, entry: dict) -> list[dict[str, 
     from .gap_resolution import ears_statements
 
     prior = str(entry.get("prior", ""))
+    if entry.get("scope"):  # final review I-2: an earlier change's or the project's decision: its rules in force there
+        return [{**item, "pattern": item.get("pattern", ""), "delta": "UNCHANGED", "affects": "-", "surfaces": "-"}
+                for item in scope_rules(project_id, str(entry["scope"]), prior)]
     for scope in (change_id, None, *sorted(c for c in list_changes(project_id) if c != change_id)):
         found = _rows_of(load_change_ears(project_id, scope), prior)
         if found:
@@ -175,7 +228,9 @@ def apply_prior_answers(project_id: str, change_id: str, closed: list[dict], lan
             _, uncovered = match_by_text(entry["old"], entry["new"])
             todo = [o for o in carry_candidates(uncovered, load_change_ears(project_id, change_id)) if str(o["id"]) not in carried]
             if todo:
-                added = carry_prior_rows(project_id, change_id, key, str(priors.get(key, {}).get("prior", "")), todo, language)
+                prior_entry = priors.get(key, {})
+                label = str(prior_entry.get("prior", "")) + (f"@{prior_entry['scope']}" if prior_entry.get("scope") else "")
+                added = carry_prior_rows(project_id, change_id, key, label, todo, language)
                 carried.update(zip((str(o["id"]) for o in todo), added))
         found[gap_id] = {**decided, **({"carried": carried} if carried else {})}
         if key in priors:
@@ -195,7 +250,7 @@ def _flat(text: Any) -> str:
 
 def prior_note(entry: dict, language: str) -> str:
     """The `resolution_note` of a PRE_DECIDED row."""
-    prior, answer = entry.get("prior", ""), _flat(entry.get("answer"))[:120]
+    prior, answer = where(entry, language), _flat(entry.get("answer"))[:120]
     if entry.get("changed") and entry.get("match") == "linked":
         return (f"ya decidido en {prior} (la decisión previa cambió): {answer}" if language == "es"
                 else f"already decided in {prior} (the earlier decision changed): {answer}")
@@ -208,7 +263,7 @@ def prior_note(entry: dict, language: str) -> str:
 
 
 def prefill_lines(entry: dict, gap_id: str, project_id: str, change_id: str, language: str) -> list[str]:
-    prior, answer = entry.get("prior", ""), _flat(entry.get("answer"))
+    prior, answer = where(entry, language), _flat(entry.get("answer"))
     es = language == "es"
     match = entry.get("match")
     if match == "suggested":
@@ -248,6 +303,9 @@ def live_prior_answer(project_id: str, change_id: str, entry: dict, live: dict[s
     from .changes import change_language, resolve_scope
 
     prior = str(entry.get("prior", ""))
+    if entry.get("scope"):  # final review I-2: the earlier change's or the project's rules in force now
+        rules = scope_rules(project_id, str(entry["scope"]), prior)
+        return " ".join(r["statement"] for r in rules) if rules else None
     if live is None:
         from .decision_memory import closed_decisions
 
@@ -321,6 +379,7 @@ class PriorDecision:
     option: str = ""
     score: float = 0.0
     option_unmapped: bool = False
+    scope: str = ""  # final review I-2: "" (this change), an earlier change id or PROJECT_SCOPE
 
 
 def candidate_from_claim(gap: dict, claim: dict) -> dict:
@@ -513,6 +572,10 @@ def find_prior_decision(project_id: str, change_id: str, candidate: dict, _index
             if wanted <= {e for e in decision["elements"] if _linkable(e)}:
                 return PriorDecision(decision["id"], "linked", "element", decision["answer"], carried(decision),
                                      option_unmapped=unmapped(decision))
+    earlier = earlier_rules(project_id, change_id, gap_id)
+    if earlier is not None:  # (d) final review I-2: the same question, decided with rules by an earlier change or the project
+        scope, rules = earlier
+        return PriorDecision(gap_id, "linked", "rules", " ".join(r["statement"] for r in rules), scope=scope)
     sources = set(candidate.get("sources") or []) or {str(c["source_id"]) for c in candidate.get("citations", []) if c.get("source_id")}
     query = " ".join(_flat(c.get("quote")) for c in candidate.get("citations", []) if c.get("quote")) or _flat(candidate.get("text"))
     if change_id is None or not decisions or not sources or not query:
@@ -581,7 +644,7 @@ def apply_prior_decisions(project_id: str, change_id: str, gaps: list[dict], can
         if found is not None:
             entry = {"prior": found.gap_id, "match": found.match, "basis": found.basis, "answer": found.answer,
                      "option": found.option, **({"score": found.score} if found.match == "suggested" else {}),
-                     **({"option_unmapped": True} if found.option_unmapped else {})}
+                     **({"option_unmapped": True} if found.option_unmapped else {}), **({"scope": found.scope} if found.scope else {})}
         elif ref:
             quoted = f"{ref['ref']}: «{ref['text']}»" if es else f"{ref['ref']}: “{ref['text']}”"
             entry = {"prior": ref["ref"], "match": "design_request", "basis": "pd", "option": "B",

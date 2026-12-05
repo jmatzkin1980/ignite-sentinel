@@ -31,6 +31,7 @@ test_h27_consolidation  # 147 s
 test_inc9d_upgrade_coverage  # 145 s
 test_inc9a_walk  # 140 s
 test_inc9a_deterministic  # 138 s
+test_guide_scenarios_h28_2b2c_fixes  # 137 s
 test_change_affected_stories  # 134 s
 test_backlog_dynamic_derivation  # 127 s
 test_series_e2e  # 126 s

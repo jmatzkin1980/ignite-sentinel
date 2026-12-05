@@ -341,10 +341,11 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
         if ears and not unit.get("replaced_by") and all(e in retired for e in ears):
             unit["retired_by"] = retired[ears[0]]
     active_paths: set[Path] = set()
+    language = project_language(project_id)  # IMP-450 (final review M-4): in the project language, like a change unit
     for unit in units:
         path = units_dir / f"{unit['id']}.md"
         unit["path"] = path
-        write_text(path, render_spec_unit(project_id, unit))
+        write_text(path, render_spec_unit(project_id, unit, language))
         active_paths.add(path)
     for stale in units_dir.glob("SPEC-U-*.md"):
         if stale not in active_paths:

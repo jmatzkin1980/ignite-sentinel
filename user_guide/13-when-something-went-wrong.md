@@ -471,34 +471,35 @@ It exits 3 for bad input: a folder passed to `--offline-from` that does not exis
 /ingest ALTA_PROV --source input/the-right-request.md --replace
 ```
 
-Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS rules decided so far stay in `requirements.md` (their ids are never reused), the open `GAP-COV-*` and `GAP-SPLIT-*` questions stay in `gaps.md` with their status, and an answered gap whose rules are kept stays `CLOSED` with its answer. The other answered gaps open again. The result lists the answer files it saved under `07_changes/00_client_responses/`, and how many gaps were answered before the replace. Real result (abridged, paths shortened):
-
-```json
-"replaced": {
-  "previous_raw_input": "00_raw/request_alta_en.md",
-  "answered_gaps_reopened": 6,
-  "saved_answers": [
-    ".../07_changes/00_client_responses/answers_alta_en.md",
-    ".../07_changes/00_client_responses/answers_alta_round2_en.md",
-    "..."
-  ]
-}
-```
-
-`saved_answers` lists only the answer files you sent to `/resolve-gaps` for the project (here `answers_alta_en.md` and `answers_alta_round2_en.md`), never Sentinel's own `*_gap_resolution_report.md` nor the responses a change keeps (`--change`). Re-apply the answers that still hold with `/resolve-gaps`; an answer identical to the one already decided replaces no story.
-
-**When the new file leaves something out.** After the first backlog, if the new file no longer mentions an element whose rules are in force, Sentinel does not drop those rules and does not keep them in silence: it asks. Real result of replacing a request that described the approval workflow with one that does not (`REQ-EARS-001` came from it; a coverage question `GAP-COV-F81A15E6` was open):
+Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS rules decided so far stay in `requirements.md` (their ids are never reused), the open `GAP-COV-*` and `GAP-SPLIT-*` questions stay in `gaps.md` with their status, and an answered gap whose rules are kept stays `CLOSED` with its answer. The other answered gaps open again: the result lists them (`gaps_reopened`), counts them (`answered_gaps_reopened`) and names the saved answer files under `07_changes/00_client_responses/` that answer them. Real result of replacing `request_alta_v1_en.md` with itself after `answers.md` decided `GAP-USERS` in prose and `GAP-ACCEPTANCE` with two rules (abridged, paths shortened):
 
 ```json
 "replaced": {
   "previous_raw_input": "00_raw/request_alta_v1_en.md",
-  "answered_gaps_reopened": 2,
+  "answered_gaps_reopened": 1,
+  "saved_answers": [".../07_changes/00_client_responses/answers.md"],
+  "next_step": "Re-apply the answers of the reopened gaps (GAP-USERS) with /resolve-gaps ALTA_PROV --source FILE, one file at a time (an answer identical to the rules in force changes nothing): .../answers.md",
+  "rules_carried": ["REQ-EARS-001", "REQ-EARS-002"],
+  "gaps_reopened": ["GAP-USERS"]
+}
+```
+
+`saved_answers` lists only the answer files you sent to `/resolve-gaps` for the project, never Sentinel's own `*_gap_resolution_report.md` nor the responses a change keeps (`--change`). Re-apply the answers that still hold with `/resolve-gaps`. An answer whose rules are the same as the rules in force of its gap changes nothing: no new `REQ-EARS-*` id, and the next `/backlog` replaces no story (re-applying `answers.md` here only answers `GAP-USERS` again). When nothing reopened, `next_step` says so and there is nothing to re-apply.
+
+**When the new file leaves something out.** If the new file no longer mentions an element whose rules are in force, Sentinel does not drop those rules and does not keep them in silence: it asks. Real result of replacing a request that described the approval workflow with one that does not (`REQ-EARS-001` came from it; a coverage question `GAP-COV-F81A15E6` was open):
+
+```json
+"replaced": {
+  "previous_raw_input": "00_raw/request_alta_v1_en.md",
+  "answered_gaps_reopened": 1,
   "saved_answers": [".../answers.md", ".../one-rule.md"],
   "rules_carried": ["REQ-EARS-002"],
   "rules_retired": [],
   "questions_opened": ["GAP-COV-C98DC462"],
   "questions_carried": ["GAP-COV-F81A15E6"],
-  "questions_retired": []
+  "questions_retired": [],
+  "questions_released": [],
+  "gaps_reopened": ["GAP-USERS"]
 }
 ```
 
@@ -510,7 +511,7 @@ question: Does the new document replace or complement what was decided? Options:
 mentions are retired (REQ-EARS-001); (B) it complements: they stay in force.
 ```
 
-`rules_carried` are the rules that stay in force without a question: the client decided them in answers, not the old document, or the new file still mentions what they rest on. An element that is only reworded asks nothing. Answer the question like any coverage question (`Option: A` or `Option: B` under its id): A retires the rule and its story goes `Stale` with `retired_by` at the next `/backlog`, B keeps it. It never blocks; right after the replace, `/next` names the reopened gaps first. If the new file retires a rule on purpose, say so on one line, with the rule's id or a quote of it (20+ characters): `- Delta: REMOVED REQ-EARS-001 (the approvals queue of the Head of Purchasing)`. Then the rule is retired without asking (`"rules_retired": ["REQ-EARS-001"]`, `"questions_opened": []`).
+`rules_carried` are the rules that stay in force without a question: the client decided them in answers, not the old document, or the new file still mentions what they rest on. An element that is only reworded asks nothing. Answer the question like any coverage question (`Option: A` or `Option: B` under its id): A retires the rule and its story goes `Stale` with `retired_by` at the next `/backlog`, B keeps it. It never blocks; right after the replace, `/next` names the reopened gaps first. If the new file retires a rule on purpose, say so on one line, with the rule's id or a quote of it (20+ characters): `- Delta: REMOVED REQ-EARS-001 (the approvals queue of the Head of Purchasing)`. Then the rule is retired without asking (`"rules_retired": ["REQ-EARS-001"]`, `"questions_opened": []`). If a later replace mentions the element again, the question has nothing left to ask: it closes as no longer needed and the result lists it under `questions_released` (real result of replacing `v2.md` with `request_alta_v1_en.md` again: `"questions_released": ["GAP-COV-C98DC462"]`, `"rules_carried": ["REQ-EARS-001", "REQ-EARS-002"]`); if the element goes missing once more, it is asked again. Answering the gap again with rules that repeat or adjust every rule the question names closes it the same way. This applies before the first backlog too: the rules a replace would leave out are already decided.
 
 **If it came in later (`/sync`, or any other source)**, retire its source row so it stops governing. First list the sources to get the number:
 

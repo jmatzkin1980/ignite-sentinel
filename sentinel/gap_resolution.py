@@ -1131,6 +1131,7 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
+    candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)
     if not candidates:
         _screen_prose_reanswers(project_id, text, prose, change_id)
         return []
@@ -1180,21 +1181,54 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     return node_ids
 
 
+def _flat_statement(text: str) -> str:
+    return " ".join(str(text).split()).lower().rstrip(".;")
+
+
+def _drop_identical_reanswers(project_id: str, text: str, candidates: list[tuple[dict[str, str], str, str]],
+                              record_id: str) -> list[tuple[dict[str, str], str, str]]:
+    """IMP-450 (final review C-1): a gap answered again with exactly the rules already in force changes nothing.
+
+    `/ingest --replace` keeps the decided rules, so re-applying a saved answer used to write them again under new ids (and the
+    first `/backlog` after it replaced every story by an identical one). When the statements of a gap's candidates are the
+    same set (normalized text) as its rules in force (`rules_in_force`), none of them is written; any difference (a rule more,
+    a rule less, a word changed) keeps the answer as it is, and the usual screening applies."""
+    from .coverage_question import rules_in_force
+    from .generation import parse_ears_requirements
+
+    by_gap: dict[str, list[str]] = {}
+    for gap, statement, _pattern in candidates:
+        by_gap.setdefault(str(gap["id"]).strip("`"), []).append(_flat_statement(statement))
+    rows = parse_ears_requirements(text) if "REQ-EARS-" in text else []
+    if not rows:
+        return candidates
+    same: set[str] = set()
+    for gap_id, statements in by_gap.items():
+        in_force = [_flat_statement(item["statement"]) for group in rules_in_force(project_id, gap_id, rows, record_id) for item in group]
+        if in_force and sorted(statements) == sorted(in_force):
+            same.add(gap_id)
+    return [c for c in candidates if str(c[0]["id"]).strip("`") not in same] if same else candidates
+
+
 def _prose_per_gap(project_id: str, rows: list[dict[str, str]], prose: list[dict[str, str]], record_id: str) -> dict[str, dict[str, object]]:
     """IMP-450 (2c, H28-19): `screen_rows`'s `per_gap` entries (`new: []`) for EARS-eligible gaps answered again in prose.
 
     A prose re-answer covers none of the rules in force: `needs_question` asks when there are any (none: nothing opens). Review
     Focus 3: a gap whose open omission question (`KIND_DOCUMENT`) already names every rule in force is left out, since that
-    question already asks retire-or-keep for exactly those rules (it is not refreshed and no second question opens)."""
-    from .coverage_question import KIND_DOCUMENT, questions, rules_in_force
+    question already asks retire-or-keep for exactly those rules (it is not refreshed and no second question opens). Final
+    review C-2: a gap whose rules question (`KIND_RULES`) is still open is left out too: that question holds the client's
+    pending rule, and a prose answer has no rule to stand in for it (refreshing would turn the pending rule into a draft that A
+    or B retires without the question ever naming it). The open question keeps asking about what it named."""
+    from .coverage_question import KIND_DOCUMENT, KIND_RULES, open_question_naming, questions, rules_in_force
 
     found = questions(project_id)
     per_gap: dict[str, dict[str, object]] = {}
     for gap in prose:
         gap_id = str(gap["id"]).strip("`")
+        if any(e.get("kind") == KIND_RULES and e.get("status") == "open" and e.get("key") == gap_id for e in found.values()):
+            continue
         in_force = {str(item["id"]) for group in rules_in_force(project_id, gap_id, rows, record_id) for item in group}
-        asked = any(e.get("kind") == KIND_DOCUMENT and e.get("status") == "open" and e.get("key") == gap_id
-                    and in_force <= {str(o["id"]) for o in e.get("old", []) if isinstance(o, dict) and "id" in o} for e in found.values())
+        asked = bool(open_question_naming(project_id, gap_id, in_force, frozenset({KIND_DOCUMENT})))
         if in_force and not asked:
             per_gap.setdefault(gap_id, {"lens": gap.get("lens", ""), "new": []})
     return per_gap

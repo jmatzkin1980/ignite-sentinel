@@ -316,6 +316,20 @@ def previous_record_rows(rows: list[dict[str, str]], gap_id: str, record_id: str
     return list(groups.values())[-1] if groups else []
 
 
+def open_question_naming(project_id: str, gap_id: str, rule_ids: set[str], kinds: frozenset[str] = RULE_KINDS) -> str:
+    """IMP-450 (final review I-1): the open retire-or-keep question (of `kinds`, with no new rule: a prose re-answer or an
+    omission) of `gap_id` that already names every rule in `rule_ids`, or ''. A second question about the same rules is never
+    opened: whichever order the prose re-answer and the new version of a source arrive in, the BA answers one question. A
+    question about a re-answer WITH rules asks something else (which rules the new ones replace) and is not reused."""
+    for question_id, entry in questions(project_id).items():
+        if entry.get("kind") not in kinds or entry.get("status") != "open" or entry.get("key") != gap_id or entry.get("new"):
+            continue
+        named = {str(i["id"]) for i in entry.get("old", []) if isinstance(i, dict) and "id" in i}
+        if rule_ids and set(rule_ids) <= named:
+            return question_id
+    return ""
+
+
 def asked_rows(project_id: str) -> set[str]:
     """IMP-449: the ids of the `new` rows (and the refresh `drafts`) of every rules question, in any state: never paired by position."""
     return {str(item["id"]) for entry in questions(project_id).values() if entry.get("kind") in RULE_KINDS
@@ -356,6 +370,8 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
     for gap_id, info in per_gap.items():
         new = info["new"]
         if _open_rules(found, gap_id, refreshable=True):
+            if not new:  # final review C-2: a prose answer has no rule to stand in for the pending one: nothing to refresh
+                continue
             _refresh_open(project_id, found, gap_id, new, language, str(info.get("lens", "")))
             held.update(item["id"] for item in new)
             continue
@@ -368,6 +384,8 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
         found.setdefault(row["id"], new_entry(KIND_RULES, gap_id, old, new))
         open_project_gap(project_id, row, language)
     _save(project_id, found)
+    for gap_id, info in per_gap.items():  # final review M-2: an omission question the new rules cover has nothing left to ask
+        release_project_moot(project_id, covered_omissions(project_id, gap_id, info["new"]), "covered", language)
     return held
 
 
@@ -408,21 +426,72 @@ def _save(project_id: str, found: dict[str, dict[str, Any]]) -> None:
         update_state(project_id, **{STATE_KEY: found})
 
 
-def open_omission(project_id: str, key: str, old: list[dict[str, str]], cause: str, cause_ref: str, language: str, lens: str = "") -> str:
+def open_omission(project_id: str, key: str, old: list[dict[str, str]], cause: str, cause_ref: str, language: str, lens: str = "",
+                  elements: list[str] | None = None) -> str:
     """IMP-450 (2b): open the project's question "a document left out the rules in force of `key`"; returns its id.
 
     Stores `new_entry(KIND_DOCUMENT, key, old, [])` (plus `cause` and `cause_ref`) in `coverage_questions` and opens the row
-    with `open_project_gap`. Idempotent by id: a question already stored (open or answered) is neither reset nor reopened."""
+    with `open_project_gap`. Idempotent by id: a question already stored (open or answered) is neither reset nor reopened.
+    `elements` (final review M-2): the labels of the Requirement Units the document left out, so a later replace that has them
+    again releases the question (`release_project_moot`); a moot question is asked again when they go missing again."""
     from .gaps import open_project_gap
 
     row = omission_gap(key, old, cause, cause_ref, language, lens)
     found = questions(project_id)
-    if row["id"] in found:
+    if row["id"] in found and found[row["id"]].get("status") != "moot":  # final review M-2: a moot one asks again
         return row["id"]
-    found[row["id"]] = {**new_entry(KIND_DOCUMENT, key, old, []), "cause": cause, "cause_ref": cause_ref}
+    found[row["id"]] = {**new_entry(KIND_DOCUMENT, key, old, []), "cause": cause, "cause_ref": cause_ref,
+                        **({"elements": list(elements)} if elements else {})}
     _save(project_id, found)
     open_project_gap(project_id, row, language)
     return row["id"]
+
+
+MOOT_NOTE = {"es": "ya no hace falta: {why}", "en": "no longer needed: {why}"}
+MOOT_WHY = {
+    "element_back": {"es": "el documento vuelve a mencionar lo que decidieron sus reglas",
+                     "en": "the document mentions again what its rules decided"},
+    "covered": {"es": "la respuesta nueva cubre las reglas anteriores", "en": "the new answer covers the earlier rules"},
+}
+
+
+def release_project_moot(project_id: str, moot: list[str], why: str, language: str) -> list[str]:
+    """IMP-450 (final review M-2): open omission questions with nothing left to ask close as `moot` (state) and CLOSED with the
+    note of `release_moot` (gaps.md): the element came back, or the gap was answered again with rules that cover them.
+    Answered questions are never touched. Returns the ids closed."""
+    from .core.io import write_text
+    from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
+    from .series_scope import series_scope
+    from .workspace import update_state
+
+    found = questions(project_id)
+    closing = [i for i in moot if found.get(i, {}).get("status") == "open"]
+    if not closing:
+        return []
+    for gap_id in closing:
+        found[gap_id] = {**found[gap_id], "status": "moot"}
+    _save(project_id, found)
+    path = series_scope(project_id).gaps_path
+    if path.exists():
+        rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"]
+        note = MOOT_NOTE["es" if language == "es" else "en"].format(why=MOOT_WHY[why]["es" if language == "es" else "en"])
+        for row in rows:
+            if str(row.get("id", "")).strip("`") in closing and str(row.get("status", "")).strip("`").upper() != "CLOSED":
+                row.update(status="CLOSED", resolution_note=note)
+        req_id = rows[0].get("parent", "REQ-001").strip("`") if rows else "REQ-001"
+        write_text(path, render_gaps(project_id, rows, req_id, language))
+        counts = count_gaps(rows)
+        update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
+    return closing
+
+
+def covered_omissions(project_id: str, gap_id: str, new: list[dict[str, str]]) -> list[str]:
+    """IMP-450 (final review M-2): the open omission questions (`KIND_DOCUMENT`) of `gap_id` whose every rule the new rows
+    repeat or adjust (`match_by_text`, nothing uncovered): the new answer settled them."""
+    if not new:
+        return []
+    return [i for i, e in questions(project_id).items() if e.get("kind") == KIND_DOCUMENT and e.get("status") == "open"
+            and e.get("key") == gap_id and not e.get("explicit") and e.get("old") and not match_by_text(e["old"], new)[1]]
 
 
 def retire_explicitly(project_id: str, key: str, rules: list[dict[str, str]], cause: str, cause_ref: str) -> str:

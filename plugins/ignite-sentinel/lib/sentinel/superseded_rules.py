@@ -47,7 +47,7 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
     from .compilers.specs import project_backlog_exists
     from .core.paths import workspace_path
     from .coverage_question import (
-        explicit_retirements, open_omission, retire_explicitly, rules_by_record, rules_in_force,
+        explicit_retirements, open_omission, open_question_naming, retire_explicitly, rules_by_record, rules_in_force,
     )
     from .gaps import parse_gap_rows
     from .generation import parse_ears_requirements
@@ -80,6 +80,8 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
             retire_explicitly(project_id, gap_id, [r for r in left_out if r["id"] in retired], "superseded_source", new_id)
             settled["rules_retired"].extend(r["id"] for r in left_out if r["id"] in retired)
         asked = [r for r in left_out if r["id"] not in retired]
+        if asked and open_question_naming(project_id, gap_id, {r["id"] for r in asked}):
+            continue  # final review I-1: a prose re-answer already asks about exactly these rules; never a second question
         if asked:
             settled["questions_opened"].append(
                 open_omission(project_id, gap_id, asked, "superseded_source", new_id, language, lens.get(gap_id, "")))
