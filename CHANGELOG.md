@@ -23,6 +23,10 @@ The keys deprecated in 0.50.0 are removed. Each one came out next to its new key
 - The MCP descriptions of `resolve_gaps`, `refine_backlog` and `status` say the old key was removed in 0.51.0.
 - Command reference: the migration note for MCP and agent consumers covers 0.50.0 and 0.51.0.
 
+### Security
+
+- The `[embeddings]` and `[memory-semantic]` locks pin `filelock` 4.3.0 on Python 3.11 and later, which fixes the CVEs pip-audit reported in 4.2.4. filelock 4.3.0 requires Python 3.11, so the Python 3.10 line stays at 4.1.0.
+
 ## [0.50.0] — 2026-12-05
 
 ### Deprecated (removed in 0.51.0)
