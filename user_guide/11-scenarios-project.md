@@ -1029,9 +1029,27 @@ Option: B   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "B", "replaced": {
             after /specs and /backlog: no replaced_stories; the new rule is added and nothing is replaced
 ```
 
-Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. Known limit: the comparison is against the latest earlier answer of the same question only, and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. A project answer to a question that was already answered opens this question, and so does a change answer given again (see [the change side](12-scenarios-change.md#variant-i-answer-the-change-again-with-fewer-rules)); `/ingest --replace` and `--retire` are explicit and apply without asking.
+Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. The comparison is against every rule of the question still in force (the latest answer plus the rules a coverage answer kept), and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. A project answer to a question that was already answered opens this question, and so does a change answer given again (see [the change side](12-scenarios-change.md#variant-i-answer-the-change-again-with-fewer-rules)); `/ingest --replace` and `--retire` are explicit and apply without asking.
 
-Known limit: rules that a coverage answer keeps in force (the ones answer A leaves uncovered, or every earlier rule under B) are not compared again by later re-answers. A later answer that revises one of them is added next to it, nothing asks, and nothing marks the old rule replaced. To retire one, use the explicit paths (`/ingest --replace`, `--retire`).
+**Rules kept in force are compared too.** After answer A above, `REQ-EARS-002` is still in force next to `REQ-EARS-003`. Say a later answer to `GAP-ACCEPTANCE` revises it ("When the Head of Purchasing rejects a registration, the system shall return it to the analyst with the reason and the date of the rejection."). Sentinel compares it with every rule in force of the question, not only with the last answer, and asks again. Real result of `/resolve-gaps ALTA_PROV --source input/third.md`:
+
+```json
+"coverage_questions": ["GAP-COV-173A28F3"]
+```
+
+```text
+question: Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers
+(REQ-EARS-002 -> REQ-EARS-004) and what it does not cover stays in force (REQ-EARS-003); (B) it complements: the new
+rules are added and nothing is replaced.
+```
+
+The question opens whenever the rules in force come from more than one answer (some rule was kept) or the new answer carries fewer rules, even when the count matches: nothing is paired by position. Its description names them as such: "the rules in force are 2 (REQ-EARS-002, REQ-EARS-003)". Until you answer, nothing is replaced; after `/specs` and `/backlog`, `/health` and `/status` say `CLEAN` and `/next` names the question (`coverage_question`, with `GAP-COV-173A28F3` in its text). Answer A (real result): `"coverage": [{"id": "GAP-COV-173A28F3", "option": "A", "replaced": {"REQ-EARS-002": "REQ-EARS-004"}, "kept": ["REQ-EARS-003"]}]`, and the next `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`; `REQ-EARS-003` stays in force. Answer B adds the rule and replaces nothing. Flipping works as above. If you answer the same question again while its coverage question is still open, Sentinel does not open a second one: it refreshes the open one so it asks about your newest answer. The answer it was holding was never decided, so your newest answer stands in for it: it is set aside (never matched against the new rules, never paired by position), and your A or B retires it. With the two-rule answer of `input/third-two.md` sent before you answer (`REQ-EARS-005` corrects `REQ-EARS-004`, `REQ-EARS-006` is new), answer A replaces `REQ-EARS-002` with `REQ-EARS-005`, keeps `REQ-EARS-003`, adds `REQ-EARS-006`, and the result lists `"retired": {"REQ-EARS-004": "REQ-EARS-005"}`; answer B replaces nothing in force and retires `REQ-EARS-004` the same way.
+
+Answers given **before the first backlog** count too. They accumulate (each adds its rules), so after the first `/backlog` they are separate answers in force: the next re-answer of that question asks "replace or complement?", whatever its number of rules. Until 0.47.0 it was compared with the latest of those answers only.
+
+What does not change: `/ingest --replace` and `--retire` still apply without asking, and the open question never blocks: it is medium, and `/health` stays `CLEAN`.
+
+**Upgrading to 0.48.0.** Nothing is reopened on its own: rules that already live side by side from 0.44.0 to 0.47.0 stay as they are, and are compared from the next time you answer that question again.
 
 **Upgrading from 0.43.0.** If you re-answered a rule question with fewer rules on 0.43.0, Sentinel paired the new rule with an old one by position and marked that story Stale. On 0.44.0 the next `/specs` asks instead: it opens `GAP-COV-...` for that question, and the next `/backlog` puts those stories back to the status they had before (Draft if unknown). Nothing stays replaced until you answer (A replaces what the new answer covers, B adds). It happens once; running `/specs` again does nothing more.
 
