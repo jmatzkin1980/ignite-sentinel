@@ -107,7 +107,7 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
     refinement_id = add_node(
         project_id,
-        "CHG" if change_id else "EVT",  # D-40: a project /refine-backlog is an event, not a change
+        "EVT",  # D-40 / IMP-451: a /refine-backlog is an event, with or without `--change`; only /ingest --change numbers CHG
         "backlog_refinement",
         report_path,
         f"Backlog refinement from {source.name}",
@@ -143,7 +143,8 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
     return {
         **({"change_id": change_id} if change_id else {}),
-        "refinement_id": refinement_id,
+        "event_id": refinement_id,  # IMP-451
+        "refinement_id": refinement_id,  # deprecated in 0.50.0, same value as event_id; removed in 0.51.0
         "accepted": [item["id"] for item in accepted],
         "unchanged": unchanged,
         "rejected": rejected,
