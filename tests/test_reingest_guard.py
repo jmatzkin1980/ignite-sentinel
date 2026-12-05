@@ -91,9 +91,10 @@ class ReingestGuardTests(SnapshotWorkspaceCase):
         out = run_ok(["ingest", PROJECT, "--source", str(self.temp / "context.md"), "--replace"])
         result = json.loads(out)
         replaced = result["replaced"]
-        self.assertGreaterEqual(replaced["answered_gaps_reopened"], 1)
+        # IMP-450 (P3, final review M-3): the only answered gap has EARS rules, they are kept and it stays closed
+        self.assertEqual((replaced["answered_gaps_reopened"], replaced["gaps_reopened"]), (0, []))
         self.assertTrue(any("answers.md" in path for path in replaced["saved_answers"]))
-        self.assertIn("/resolve-gaps", replaced["next_step"])
+        self.assertIn("Nothing to re-apply", replaced["next_step"])
 
 
 if __name__ == "__main__":

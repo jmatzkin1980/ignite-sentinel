@@ -61,6 +61,7 @@ def read_spec_units(project_id: str) -> list[dict[str, Any]]:
                 "statement": spec_unit_statement(text),
                 "pattern": spec_unit_pattern(text),
                 "replaced_by": str(frontmatter.get("replaced_by", "")).strip(),
+                "retired_by": str(frontmatter.get("retired_by", "")).strip(),
             }
         )
     return units
@@ -321,7 +322,7 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
     # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
     from ..core.text import project_language
-    from ..coverage_question import asked_rows, explicit_replacements, reconcile_legacy_pairs
+    from ..coverage_question import asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
 
     ears_rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
     reconcile_legacy_pairs(project_id, ears_rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
@@ -334,11 +335,17 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
         newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")
         if newer and newer != unit["id"]:
             unit["replaced_by"] = newer
+    retired = retired_rules(project_id)
+    for unit in units:  # IMP-450: a rule an answer A retired with no successor: the unit says which question retired it
+        ears = [str(e) for e in unit.get("ears", [])]
+        if ears and not unit.get("replaced_by") and all(e in retired for e in ears):
+            unit["retired_by"] = retired[ears[0]]
     active_paths: set[Path] = set()
+    language = project_language(project_id)  # IMP-450 (final review M-4): in the project language, like a change unit
     for unit in units:
         path = units_dir / f"{unit['id']}.md"
         unit["path"] = path
-        write_text(path, render_spec_unit(project_id, unit))
+        write_text(path, render_spec_unit(project_id, unit, language))
         active_paths.add(path)
     for stale in units_dir.glob("SPEC-U-*.md"):
         if stale not in active_paths:
@@ -424,6 +431,7 @@ UNIT_LABELS = {
         "ears_id": "EARS ID", "statement": "Statement", "no_ears": "No confirmed EARS row was available.",
         "execution": "Execution Pointer", "project": "Project", "pattern": "Pattern", "answer": "Source answer",
         "replaced": "Replaced by {unit}: a later answer to the same question changed this rule; do not build from this unit.",
+        "retired": "Retired by {gap}: the answer to that question retired this rule with nothing in its place; do not build from this unit.",
         "bounded": ("Use this unit as the bounded execution context for backlog slicing. Retrieve domain context only for "
                     "the surfaces, risks, and validation evidence needed by this statement."),
         "missing": ("Missing implementation detail remains a `GAP-*` or `[PENDING DOMAIN CONTEXT]`; do not infer "
@@ -435,6 +443,7 @@ UNIT_LABELS = {
         "ears_id": "ID EARS", "statement": "Enunciado", "no_ears": "No había fila EARS confirmada.",
         "execution": "Puntero de ejecución", "project": "Proyecto", "pattern": "Patrón", "answer": "Respuesta de origen",
         "replaced": "Reemplazada por {unit}: una respuesta posterior a la misma pregunta cambió esta regla; no construyas desde esta unidad.",
+        "retired": "Retirada por {gap}: la respuesta a esa pregunta retiró esta regla sin nada en su lugar; no construyas desde esta unidad.",
         "bounded": ("Usá esta unidad como el contexto de ejecución acotado para cortar el backlog. Recuperá contexto de "
                     "dominio sólo para las superficies, riesgos y evidencia de validación que pide este enunciado."),
         "missing": ("El detalle de implementación que falte sigue siendo un `GAP-*` o `[PENDING DOMAIN CONTEXT]`; no "
@@ -458,6 +467,9 @@ def render_spec_unit(project_id: str, unit: dict[str, object], language: str = "
             change_lines += f"surfaces:\n{frontmatter_list(surfaces)}\n"
     replaced_line = f"replaced_by: {unit['replaced_by']}\n" if unit.get("replaced_by") else ""
     replaced_body = f"- {lab['replaced'].format(unit=unit['replaced_by'])}\n" if unit.get("replaced_by") else ""
+    if unit.get("retired_by"):  # IMP-450: retired with no successor
+        replaced_line += f"retired_by: {unit['retired_by']}\n"
+        replaced_body += f"- {lab['retired'].format(gap=unit['retired_by'])}\n"
     return f"""---
 id: {unit['id']}
 status: {unit['status']}

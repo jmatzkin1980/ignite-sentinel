@@ -472,7 +472,7 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 - The file is not UTF-8 text and not a readable `.docx` (a PDF, a damaged `.docx`) → exit 3, before any source row opens. Convert it to Markdown first.
 - The file does not exist → exit 3 (`--source file not found`) with no traceback; check the path, it is read relative to the folder you run Sentinel from.
 
-**You get.** The paths created and the source row. With `--replace`, a `replaced` block: the previous primary file, `answered_gaps_reopened`, the `saved_answers` files under `07_changes/00_client_responses/` (only the answer files you sent to `/resolve-gaps` for the project: no resolution reports, no responses of a change) and how to re-apply them.
+**You get.** The paths created and the source row. With `--replace`, a `replaced` block: the previous primary file, the answered gaps open again (`gaps_reopened`, counted in `answered_gaps_reopened`), the decided rules kept or retired and the questions opened, carried, retired or released (`rules_carried`, `rules_retired`, `questions_opened`, `questions_carried`, `questions_retired`, `questions_released`), the `saved_answers` files under `07_changes/00_client_responses/` (only the answer files you sent to `/resolve-gaps` for the project: no resolution reports, no responses of a change) and how to re-apply them.
 
 **Next step.** On the first ingest of a brief v2 project, confirm its settings now with `/brief PROJECT_ID --profile ... --genesis ...` (`/next` asks for it with suggested values). Then read `01_discovery/gaps.md`, deepen it with `/annotate`, `/challenge` or `/scrutinize` if useful, and share it with the client.
 

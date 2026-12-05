@@ -689,7 +689,9 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
     def test_replace_reopens_answered_gaps(self) -> None:
         res = ok("ingest", P, "--source", "input/request_alta_en.md", "--replace").json
         self.assertEqual(res["replaced"]["previous_raw_input"], "00_raw/request_alta_en.md")
-        self.assertEqual(res["replaced"]["answered_gaps_reopened"], 2)
+        # IMP-450 (final review M-3): only the answered gaps open again are counted (a gap whose rules are kept stays closed)
+        self.assertEqual(res["replaced"]["answered_gaps_reopened"], len(res["replaced"]["gaps_reopened"]))
+        self.assertEqual(res["replaced"]["gaps_reopened"], ["GAP-USERS"])
         self.assertTrue(res["replaced"]["saved_answers"])
         self.assertIn('"answered_gaps_reopened"', section(WRONG, "A wrong file was ingested"))
 

@@ -586,6 +586,7 @@ def _generate_backlog(
         **({"refinements_dropped": refinements["dropped"]} if refinements["dropped"] else {}),
         **({"replaced_stories": replacements["marked"]} if replacements["marked"] else {}),
         **({"replacement_review": replacements["review"]} if replacements["review"] else {}),
+        **({"retired_stories": replacements["retired"]} if replacements["retired"] else {}),
     }
 
 
