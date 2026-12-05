@@ -1,0 +1,300 @@
+[
+ {
+  "id": "Q01",
+  "question": "What business rules govern the supplier registration flow?",
+  "query": "business rules supplier registration tax id bank account",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/00_client_requirement/request_prov.md"
+  ],
+  "expected_sections": [
+   "Business rules"
+  ],
+  "stale_sources": [
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "00_raw/05_interactions/interim-note-2026-11-23.md"
+  ]
+ },
+ {
+  "id": "Q02",
+  "question": "What is the approval threshold in force, and who decided it?",
+  "query": "approval threshold value",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "07_changes/00_client_responses/answers-round1.md"
+  ],
+  "stale_sources": [
+   "00_raw/05_interactions/interim-note-2026-11-23.md"
+  ]
+ },
+ {
+  "id": "Q03",
+  "question": "Which decisions were taken in the 2026-11-10 workshop and who took each one?",
+  "query": "workshop decisions decided by",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+  ],
+  "expected_sections": [
+   "Decisions"
+  ]
+ },
+ {
+  "id": "Q04",
+  "question": "What feedback did Treasury and the analysts give on the mock-up?",
+  "query": "feedback error message invalid data mock-up",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/02_mail_slack/slack-thread-treasury-2026-11-12.md",
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+  ]
+ },
+ {
+  "id": "Q05",
+  "question": "Which screens does the onboarding journey have and what is the unhappy path?",
+  "query": "screens journey unhappy path rejection duplicate",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/08_new_design/prototype-supplier-onboarding.html",
+   "07_changes/00_client_responses/answers-round1.md"
+  ]
+ },
+ {
+  "id": "Q06",
+  "question": "Which messages does the user see when the registration fails validation?",
+  "query": "error message shown tax id check digit bank account does not belong",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/08_new_design/prototype-supplier-onboarding.html"
+  ]
+ },
+ {
+  "id": "Q07",
+  "question": "Which endpoint does the registration form call on submit, with which request and response fields?",
+  "query": "POST /api/v1/suppliers request fields response fields",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/03_domain_updates/api-contract-suppliers.md"
+  ],
+  "expected_sections": [
+   "POST /api/v1/suppliers"
+  ]
+ },
+ {
+  "id": "Q08",
+  "question": "Which service does 'Validate tax id' use and what does it return?",
+  "query": "validate tax id service tax registry response",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/03_domain_updates/api-contract-suppliers.md"
+  ],
+  "expected_sections": [
+   "tax-registry"
+  ]
+ },
+ {
+  "id": "Q09",
+  "question": "Which tables and fields store suppliers and their bank accounts today?",
+  "query": "table fields supplier bank account CBU",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/06_baseline/technical-survey-as-is.md"
+  ],
+  "expected_sections": [
+   "Tables"
+  ]
+ },
+ {
+  "id": "Q10",
+  "question": "Which regulations apply to supplier records and payments?",
+  "query": "regulation resolution supplier records article",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+  ]
+ },
+ {
+  "id": "Q11",
+  "question": "How long must supplier records be kept?",
+  "query": "keep supplier records ten years retention",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/00_client_requirement/request_prov.md",
+   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+  ]
+ },
+ {
+  "id": "Q12",
+  "question": "What changed in the approval reminder rule between versions?",
+  "query": "reminder approvals queue working days changed",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "07_changes/00_client_responses/workshop-answers-v2.md",
+   "07_changes/CHG-001/change-request-cr1.md"
+  ],
+  "stale_sources": [
+   "07_changes/00_client_responses/workshop-answers-v1.md"
+  ]
+ },
+ {
+  "id": "Q13",
+  "question": "Which statements in the sources contradict each other?",
+  "query": "contradiction threshold reminder retention block payment",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
+   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "07_changes/00_client_responses/workshop-answers-v2.md",
+   "07_changes/CHG-001/change-request-cr1.md",
+   "07_changes/CHG-002/change-request-cr2.md"
+  ],
+  "derived": true,
+  "note": "Derived question: the answer is a comparison across sources. Any source that holds one side of a contradiction counts as relevant; the 0.51.0 benchmark found no focused hit for it."
+ },
+ {
+  "id": "Q14",
+  "question": "Who approves a registration and when is approval required?",
+  "query": "who approves registration head of purchasing above threshold",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/00_client_requirement/request_prov.md",
+   "07_changes/00_client_responses/threshold-reply-2026-11-20.md"
+  ]
+ },
+ {
+  "id": "Q15",
+  "question": "How many times can a rejected registration be resubmitted?",
+  "query": "rejected registration resubmitted once",
+  "lang": "en",
+  "expected_sources": [
+   "00_raw/00_client_requirement/request_prov.md",
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+  ]
+ },
+ {
+  "id": "Q16",
+  "question": "How long is a draft kept before it is deleted?",
+  "query": "draft deleted automatically days",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/CHG-002/change-request-cr2.md"
+  ],
+  "stale_sources": [
+   "07_changes/CHG-001/change-request-cr1.md"
+  ]
+ },
+ {
+  "id": "Q02-es",
+  "question": "Cual es el umbral de aprobacion vigente y quien lo decidio?",
+  "query": "umbral de aprobacion vigente threshold 80,000",
+  "lang": "es",
+  "expected_sources": [
+   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "07_changes/00_client_responses/answers-round1.md"
+  ],
+  "stale_sources": [
+   "00_raw/05_interactions/interim-note-2026-11-23.md"
+  ]
+ },
+ {
+  "id": "Q07-es",
+  "question": "A que endpoint llama el formulario de registro y con que campos?",
+  "query": "endpoint POST /api/v1/suppliers campos de solicitud y respuesta",
+  "lang": "es",
+  "expected_sources": [
+   "07_changes/03_domain_updates/api-contract-suppliers.md"
+  ],
+  "expected_sections": [
+   "POST /api/v1/suppliers"
+  ]
+ },
+ {
+  "id": "Q10-es",
+  "question": "Que normativa aplica a los registros de proveedores?",
+  "query": "normativa resolucion R-77 registros de proveedores articulo",
+  "lang": "es",
+  "expected_sources": [
+   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+  ]
+ },
+ {
+  "id": "Q15-es",
+  "question": "Cuantas veces se puede reenviar un registro rechazado?",
+  "query": "registro rechazado reenviar una sola vez resubmitted",
+  "lang": "es",
+  "expected_sources": [
+   "00_raw/00_client_requirement/request_prov.md",
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+  ]
+ },
+ {
+  "id": "Q16-es",
+  "question": "Cuantos dias se conserva un borrador antes de borrarse?",
+  "query": "borrador eliminado automaticamente dias draft 60 days",
+  "lang": "es",
+  "expected_sources": [
+   "07_changes/CHG-002/change-request-cr2.md"
+  ],
+  "stale_sources": [
+   "07_changes/CHG-001/change-request-cr1.md"
+  ]
+ },
+ {
+  "id": "Q02-asof",
+  "question": "What was the approval threshold as of 2026-11-15?",
+  "query": "approval threshold value",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+  ],
+  "as_of": "2026-11-15",
+  "stale_sources": [
+   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "07_changes/00_client_responses/answers-round1.md"
+  ]
+ },
+ {
+  "id": "Q16-asof",
+  "question": "How long was a draft kept as of 2026-12-02, before CR-2?",
+  "query": "draft deleted automatically days",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/CHG-001/change-request-cr1.md"
+  ],
+  "as_of": "2026-12-02",
+  "stale_sources": [
+   "07_changes/CHG-002/change-request-cr2.md"
+  ]
+ },
+ {
+  "id": "Q12-hist",
+  "question": "Show the history of the approval reminder rule, superseded versions included",
+  "query": "reminder approvals queue working days changed",
+  "lang": "en",
+  "expected_sources": [
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "07_changes/00_client_responses/workshop-answers-v2.md",
+   "07_changes/CHG-001/change-request-cr1.md"
+  ],
+  "include_history": true
+ },
+ {
+  "id": "A01",
+  "question": "What is the penalty interest rate for late invoice payments to customers in the Brazil subsidiary?",
+  "query": "penalty interest rate late invoice payments customers Brazil subsidiary",
+  "lang": "en",
+  "expected_sources": [],
+  "expect_abstain": true
+ },
+ {
+  "id": "A02-es",
+  "question": "Que proveedor de nube aloja el sistema de nomina y cual es su SLA?",
+  "query": "proveedor de nube nomina SLA disponibilidad",
+  "lang": "es",
+  "expected_sources": [],
+  "expect_abstain": true
+ }
+]
