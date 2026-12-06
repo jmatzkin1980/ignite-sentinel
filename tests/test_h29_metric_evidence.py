@@ -6,10 +6,11 @@ Generated artifacts (`03_specs/`...) keep the check.
 """
 from __future__ import annotations
 
+import shutil
 import unittest
 from pathlib import Path
 
-from tests.inc9d_support import FX, JsonBackend, P, cli, ok, stage, workdir
+from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, gap_rows, ok, stage, workdir
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -64,6 +65,44 @@ class TestMetricInClientEvidence(unittest.TestCase):
             (Path("workspaces") / P / "03_specs").mkdir(exist_ok=True)
             (Path("workspaces") / P / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
             self.assertTrue(any("note.md" in f for f in metric_findings()))
+
+
+CHANGE_REQUEST = (
+    "# Change request: draft reminders\n\n"
+    "Today 30% of drafts are abandoned before submission. Purchasing wants a reminder for drafts older than 7 days.\n"
+)
+CHANGE_METRIC_ANSWER = (
+    "### GAP-METRIC-SOURCE\n"
+    "- Answer: The 30% of abandoned drafts comes from the Purchasing drafts report of 2026-10.\n"
+    "- Owner / source: Head of Purchasing (L. O.)\n"
+    "- Evidence or reference: Purchasing drafts report 2026-10\n"
+    "- Decision status: confirmed\n"
+)
+
+
+class TestMetricInAChangeRequest(unittest.TestCase):
+    """0.52.0 release review I-3: a change request with an unsourced metric made the project DIRTY with no command to clear
+    it (no metric gap in the project or in the change). The change intake now asks GAP-METRIC-SOURCE in the change's own
+    gaps.md; once it is closed, that change's request is governed and the project walks back to CLEAN with real commands."""
+
+    def test_the_change_asks_for_the_metric_source_and_its_answer_cleans_the_project(self) -> None:
+        with workdir():
+            stage(["request_alta_en.md"], FX)
+            ok("init", P)
+            ok("ingest", P, "--source", "input/request_alta_en.md")
+            shutil.copy(FX9D / "coverage_answers_en.md", "input/blocking.md")  # the project's blocking gaps: CLEAN before the change
+            ok("resolve-gaps", P, "--source", "input/blocking.md")
+            self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+            Path("cr.md").write_text(CHANGE_REQUEST, encoding="utf-8")
+            cid = ok("ingest", P, "--source", "cr.md", "--change").json["change_id"]
+            self.assertTrue(any("cr.md" in f for f in metric_findings()), "control: the unanswered figure is a finding")
+            metric = [r for r in gap_rows(P, cid) if str(r["id"]).startswith("GAP-METRIC-SOURCE")]
+            self.assertEqual(len(metric), 1, "the change does not ask where the figure comes from")
+            self.assertIn("30%", metric[0]["evidence_mention"])
+            Path("input/cr-metric.md").write_text(CHANGE_METRIC_ANSWER, encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/cr-metric.md", "--change", cid)
+            self.assertEqual(metric_findings(), [])
+            self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
 
 if __name__ == "__main__":

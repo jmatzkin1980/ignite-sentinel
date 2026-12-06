@@ -102,9 +102,12 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     # both folders are exempt the same way, and a file of a retired source is never scanned.
     metrics_governed = metric_source_gaps_closed(gaps_text)
     retired_files = retired_source_keys(project_id)
+    change_governed = change_metric_governed_files(project_id)  # 0.52.0 release review I-3
     for path in base.rglob("*.md"):
         parts = path.relative_to(base).parts
         if parts[0] == ".sentinel" or (parts[0] in CLIENT_EVIDENCE_DIRS and metrics_governed):
+            continue
+        if path.relative_to(base).as_posix() in change_governed:
             continue
         if retired_files and memory_key(project_id, path) in retired_files:
             continue
@@ -805,6 +808,22 @@ def _open_change_gaps(project_id: str) -> list[str]:
         str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
         if str(gap.get("id", "")).strip("`").startswith("GAP-CHG-") and str(gap.get("status", "")).strip("`").upper() != "CLOSED"
     )
+
+
+def change_metric_governed_files(project_id: str) -> set[str]:
+    """0.52.0 release review I-3: the request files (workspace-relative) of the changes whose own `GAP-METRIC-SOURCE*` gaps
+    are all CLOSED. `/ingest --change` asks the metric gap in the change's gaps.md, so the change's answer governs the
+    figure of its own request, as the project's metric gaps govern `00_raw/` and `07_changes/`."""
+    from .changes import change_gaps_path, list_changes
+
+    base = workspace_path(project_id)
+    governed: set[str] = set()
+    for change_id, entry in list_changes(project_id).items():
+        source = str((entry or {}).get("source", "")).strip()
+        path = change_gaps_path(base, change_id)
+        if source and path.is_file() and metric_source_gaps_closed(path.read_text(encoding="utf-8", errors="replace")):
+            governed.add(source)
+    return governed
 
 
 def metric_source_gaps_closed(gaps_text: str) -> bool:
