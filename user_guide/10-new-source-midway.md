@@ -229,7 +229,7 @@ The result lists `GAP-CTR-2DBC01` under `"closed"`, and the value that governs a
 
 If the old document is now obsolete as a whole, say so: `/sources ALTA_PROV --id F-08 --superseded-by F-09`, or retire it ([next section](#a-source-was-wrong-or-is-outdated)).
 
-**When the new version leaves out a decided gap.** After the first backlog, if the old version was loaded with `/sync` and its answers gave rules (`REQ-EARS-*`) to a gap that the new version no longer answers, `--superseded-by` does not drop those rules and does not keep them in silence: it asks. Real result, after workshop answers v1 (`F-02`) and v2 (`F-03`, which no longer answers `GAP-BUSINESS-RULES`) were synced:
+**When the new version leaves out a decided gap.** Before or after the first backlog (since 0.52.0; until then nothing happened before it), if the old version was loaded with `/sync` and its answers gave rules (`REQ-EARS-*`) to a gap that the new version no longer answers, `--superseded-by` does not drop those rules and does not keep them in silence: it asks. Real result, after workshop answers v1 (`F-02`) and v2 (`F-03`, which no longer answers `GAP-BUSINESS-RULES`) were synced:
 
 ```text
 /sources ALTA_PROV --id F-02 --superseded-by F-03 --reason "version 2 of the workshop answers"
