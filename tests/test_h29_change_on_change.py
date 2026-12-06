@@ -147,6 +147,28 @@ class TestChangeOnChange(unittest.TestCase):
             self.assertIn("REQ-EARS-006, REQ-EARS-007", description, "the gaps.md row does not name the newest rows")
             self.assertNotIn("REQ-EARS-005", description, "the gaps.md row still names the superseded row")
 
+    def test_a_reanswer_inside_one_change_refreshes_its_question_in_gaps_md(self) -> None:
+        """0.52.0 final review I-3 (probe P1): inside CHG-001, GAP-QUALITY (two rules) answered again with one, then again with
+        another one: the gaps.md row of the open question names the newest row, not the earlier answer's, and the result lists
+        the question."""
+        with workdir():
+            self.project()
+            cid, _ = self.chg001()
+            first = self.answer(cid, "cr1-quality", block("GAP-QUALITY", CHECK_DIGIT, "UNCHANGED", "Tax id validation"))
+            (question, status), = coverage_gaps(P, cid)
+            self.assertEqual(status, "OPEN")
+            self.assertIn(question, first.get("coverage_questions", []))
+            self.assertIn("answered again with 1 rule(s) (REQ-EARS-002)", self.question_rows(cid)[question]["description"])
+            res = self.answer(cid, "cr1-quality-v2", block("GAP-QUALITY", CHECK_DIGIT_V2, "UNCHANGED", "Tax id validation"))
+            self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")], "the question was closed or duplicated")
+            self.assertIn(question, res.get("coverage_questions", []), "the result does not list the refreshed question")
+            forget_read_snapshots()
+            self.assertEqual([i["id"] for i in change_questions(P, cid)[question]["new"]], ["REQ-EARS-005"])
+            description = self.question_rows(cid)[question]["description"]
+            self.assertIn("answered again with 1 rule(s) (REQ-EARS-005)", description, "the gaps.md row does not name the newest row")
+            self.assertNotIn("(REQ-EARS-002) and", description, "the gaps.md row still names the earlier answer")
+            self.assertNotIn("REQ-EARS-002 -> REQ-EARS-002", description, "the gaps.md row still names the earlier answer")
+
     def test_an_identical_answer_asks_nothing(self) -> None:
         """Control: the same statement CHG-001 decided changes nothing and asks nothing."""
         with workdir():

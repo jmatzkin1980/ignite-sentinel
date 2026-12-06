@@ -331,12 +331,16 @@ def questions(project_id: str) -> dict[str, dict[str, Any]]:
     return {str(k): v for k, v in stored.items() if isinstance(v, dict)} if isinstance(stored, dict) else {}
 
 
-def snapshot(project_id: str) -> set[str]:
-    return set(questions(project_id))
+def snapshot(project_id: str) -> dict[str, Any]:
+    """The `new` rows of every stored question (what `opened_since` compares)."""
+    return {gap_id: entry.get("new") for gap_id, entry in questions(project_id).items()}
 
 
-def opened_since(project_id: str, before: set[str]) -> list[str]:
-    return sorted(set(questions(project_id)) - before)
+def opened_since(project_id: str, before: dict[str, Any]) -> list[str]:
+    """The questions opened since `before`, and (0.52.0, final review M-5) the open ones a re-answer refreshed (`_refresh_open`
+    gave them newer rows): `/resolve-gaps` and `/sync` list both, as the change side does."""
+    return sorted(gap_id for gap_id, entry in questions(project_id).items()
+                  if gap_id not in before or (entry.get("status") == "open" and entry.get("new") != before[gap_id]))
 
 
 def previous_record_rows(rows: list[dict[str, str]], gap_id: str, record_id: str) -> list[dict[str, str]]:
@@ -726,10 +730,20 @@ def _save_change(project_id: str, change_id: str, found: dict[str, dict[str, Any
     write_json(path, {"schema_version": 1, "questions": found})
 
 
-def hold_for_key(project_id: str, change_id: str, key: str) -> set[str]:
-    """The rows an unanswered question of this gap keeps in force (a new answer must not supersede them meanwhile)."""
-    return {str(o["id"]) for e in change_questions(project_id, change_id).values()
-            if e.get("kind") == KIND_CHANGE_RULES and e.get("key") == key and e.get("status") == "open" for o in e.get("old", [])}
+def held_rules(project_id: str, change_id: str, key: str) -> list[dict[str, str]]:
+    """The rules (`old`) an unanswered question of this gap keeps in force (a new answer must not supersede them meanwhile).
+
+    0.52.0 (final review I-2): the items, not only their ids, so a new answer is compared with them (`needs_question`)."""
+    return [{"id": str(o["id"]), "statement": str(o.get("statement", ""))} for e in change_questions(project_id, change_id).values()
+            if e.get("kind") == KIND_CHANGE_RULES and e.get("key") == key and e.get("status") == "open"
+            for o in e.get("old", []) if isinstance(o, dict) and "id" in o]
+
+
+def pending_rows(project_id: str, change_id: str, key: str) -> set[str]:
+    """0.52.0 (final review I-2): the ids of the rows an open question of this gap (any kind) holds as its undecided answer
+    (`new` and refresh `drafts`): never compared as rules in force, never paired by count."""
+    return {str(i["id"]) for e in change_questions(project_id, change_id).values() if e.get("key") == key and e.get("status") == "open"
+            for i in [*e.get("new", []), *e.get("drafts", [])] if isinstance(i, dict) and "id" in i}
 
 
 def open_change_question(project_id: str, change_id: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]],
@@ -762,21 +776,36 @@ def refresh_change_row(project_id: str, change_id: str, gap_id: str, entry: dict
         return
     rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8-sig")) if r.get("id") != "NONE"]
     lens = next((str(r.get("lens", "")).strip("`") for r in rows if str(r.get("id", "")).strip("`") == gap_id), "")
-    fresh = coverage_gap(str(entry.get("kind", KIND_CHANGE_RULES)), str(entry["key"]), entry["old"], entry["new"], language, lens or "product")
+    fresh = coverage_gap(str(entry.get("kind", KIND_CHANGE_RULES)), str(entry["key"]), entry["old"], entry["new"], language, lens or "product",
+                         entry.get("drafts"))
     if rewrite_row(rows, gap_id, fresh):
         _save_change_gaps(project_id, change_id, path, rows)
 
 
-def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[str, str]]) -> None:
-    """The answer was given again while the question was open: it now applies to the rows of the latest answer."""
+def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[str, str]], language: str) -> list[str]:
+    """The answer was given again while the question was open: it now applies to the rows of the latest answer.
+
+    0.52.0 (final review I-2/I-3), the project side's `_refresh_open`: the earlier pending rows the newest answer no longer
+    has become `drafts` (named in the question, retired by A, kept by B: `draft_retirements`); a row the question holds in
+    force (`old`) is never a draft. Each refreshed question's gaps.md row is re-rendered (`refresh_change_row`). Returns the
+    ids of the questions refreshed."""
     found = change_questions(project_id, change_id)
-    changed = False
-    for entry in found.values():
-        if entry.get("kind") == KIND_CHANGE_RULES and entry.get("key") == key and entry.get("status") == "open" and entry.get("new") != new:
-            entry["new"] = new
-            changed = True
+    fresh = {str(item["id"]) for item in new}
+    changed: list[str] = []
+    for gap_id, entry in found.items():
+        if entry.get("kind") != KIND_CHANGE_RULES or entry.get("key") != key or entry.get("status") != "open" or entry.get("new") == new:
+            continue
+        kept = {str(o["id"]) for o in entry.get("old", [])} | fresh
+        seen = {str(d["id"]) for d in entry.get("drafts", [])}
+        drafts = [d for d in [*entry.get("drafts", []), *[i for i in entry.get("new", []) if str(i["id"]) not in seen]]
+                  if str(d["id"]) not in kept]
+        found[gap_id] = {**{k: v for k, v in entry.items() if k != "drafts"}, "new": new, **({"drafts": drafts} if drafts else {})}
+        changed.append(gap_id)
     if changed:
         _save_change(project_id, change_id, found)
+        for gap_id in changed:
+            refresh_change_row(project_id, change_id, gap_id, found[gap_id], language)
+    return changed
 
 
 def release_moot(project_id: str, change_id: str, key: str, language: str) -> None:
@@ -796,7 +825,8 @@ def release_moot(project_id: str, change_id: str, key: str, language: str) -> No
 def apply_change_answers(project_id: str, change_id: str, closed: list[dict[str, Any]], language: str) -> list[dict[str, Any]]:
     """Apply the answers `A` / `B` given to the change's `GAP-COV-*` questions; returns what each did.
 
-    A moves the rows the new answer repeats or adjusts to the superseded table (the others stay in force); B moves nothing;
+    A moves the rows the new answer repeats or adjusts, and the drafts the question names, to the superseded table (the others
+    stay in force); B moves nothing;
     a flipped answer takes the other path, which undoes the first. Idempotent for an answer already applied."""
     from .change_requirements import move_rows
 
@@ -808,11 +838,12 @@ def apply_change_answers(project_id: str, change_id: str, closed: list[dict[str,
         option = str(gap.get("option", "")).strip().upper()
         if entry is None or entry.get("kind") != KIND_CHANGE_RULES or option not in ("A", "B") or entry.get("option") == option:
             continue
-        before = {o: n for o, n in (entry.get("replaces") or {}).items()}
+        before = [*(entry.get("replaces") or {}), *(entry.get("retires") or {})]
         decided = choose(entry, option)
         replaces = {o: n for o, n in decided["replaces"].items() if o != n}  # a row the new answer repeats exactly is not replaced
         decided["replaces"] = replaces
-        moved = move_rows(project_id, change_id, [o for o in replaces if o not in before], [o for o in before if o not in replaces], language)
+        gone = [*replaces, *[d for d in decided.get("retires") or {} if d not in replaces]]  # 0.52.0: A retires the named drafts
+        moved = move_rows(project_id, change_id, [o for o in gone if o not in before], [o for o in before if o not in gone], language)
         found[gap_id] = decided
         applied.append({"id": gap_id, "option": option, "replaced": moved["superseded"], "restored": moved["restored"], "kept": decided["kept"]})
     if applied:

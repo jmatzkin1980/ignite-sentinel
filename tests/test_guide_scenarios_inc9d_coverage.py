@@ -257,13 +257,16 @@ class _ChangeCoverage:
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(active))
             self.assertEqual(len(active), 3, "the new row is not added next to the two earlier ones")
 
-    def test_the_same_number_of_rows_supersedes_as_in_0_43_0(self) -> None:
-        """Control, green today: two rows answered by two reworded rows are superseded and replaced; no question."""
+    def test_the_same_number_of_rows_asks_and_answer_a_replaces_by_text(self) -> None:
+        """0.52.0 final review I-2 (owner rule 1): two rows answered again by two reworded rows no longer supersede position by
+        position with nothing asked (the 0.43.0 control this test pinned): the question opens, and answer A replaces by text."""
         with workdir():
             cid = self.start()
             res = self.answer(cid, self.reworded)
-            self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
-            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(res["superseded_rows"], [], "a same-count re-answer was paired by count")
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-004"])
+            self.answer_question(cid, "A")
             self.assertEqual(self.active_ids(cid), ["REQ-EARS-003", "REQ-EARS-004"])
 
 

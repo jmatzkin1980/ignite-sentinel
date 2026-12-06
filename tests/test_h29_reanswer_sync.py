@@ -45,7 +45,7 @@ class TestReanswerAsks(unittest.TestCase):
 
     channel = "sync"
 
-    def start(self) -> None:
+    def start(self) -> list[dict]:
         stage(["request_alta_en.md"], FX)
         Path("input/answers").mkdir()
         Path("input/answers/workshop-answers-v1.md").write_text(V1, encoding="utf-8")
@@ -150,7 +150,7 @@ class TestDraftsOfARefreshedQuestion(unittest.TestCase):
     The second answer opens the question; the third refreshes it, and the second becomes a draft. B ("complement") keeps
     everything: the three rules stay in force down to specs and stories. A retires the draft, as before."""
 
-    def start(self) -> None:
+    def start(self) -> list[dict]:
         stage(["request_alta_en.md"], FX)
         Path("input/answers").mkdir()
         users = (FX9D / "coverage_answers_en.md").read_text(encoding="utf-8").split("### GAP-ACCEPTANCE")[0]
@@ -159,9 +159,19 @@ class TestDraftsOfARefreshedQuestion(unittest.TestCase):
         ok("ingest", P, "--source", "input/request_alta_en.md")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
         ok("resolve-gaps", P, "--source", "input/answers/users.md")
+        results = []
         for index, rule in enumerate(RULES, start=1):
             Path(f"input/answers/rule-{index}.md").write_text(acceptance(rule), encoding="utf-8")
-            ok("resolve-gaps", P, "--source", f"input/answers/rule-{index}.md")
+            results.append(ok("resolve-gaps", P, "--source", f"input/answers/rule-{index}.md").json)
+        return results
+
+    def test_the_result_lists_the_refreshed_question(self) -> None:
+        """0.52.0 final review M-5: the answer that refreshes the open question lists it, as the change side does."""
+        with workdir():
+            _first, second, third = self.start()
+            (question, _status), = coverage_gaps()
+            self.assertEqual(second.get("coverage_questions"), [question])
+            self.assertEqual(third.get("coverage_questions"), [question], "the refreshed question is not listed")
 
     def answer(self, option: str) -> dict:
         (question, status), = coverage_gaps()

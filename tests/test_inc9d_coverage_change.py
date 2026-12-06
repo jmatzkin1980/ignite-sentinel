@@ -2,7 +2,8 @@
 
 The end-to-end scenarios (the question opens and nothing is superseded; A; B; same count as in 0.43.0; es and en) are in
 `tests/test_guide_scenarios_inc9d_coverage.py` (`TestCoverageQuestionChange*`). Here: what they do not pin (a flipped answer, an
-answer without a letter, a second fewer-rows answer while the question is open, a full answer that makes it moot, an input that
+answer without a letter, a second answer while the question is open (a named draft), a different one that refreshes it, only
+an identical one that makes it moot, a same-count answer that swaps a rule (0.52.0: never paired by count), an input that
 explicitly retires, `/next --change`, the question never blocking) and the unit behavior of the change sink.
 """
 from __future__ import annotations
@@ -99,26 +100,87 @@ class _ChangeMore(_ChangeCoverage):
             self.assertEqual(self.superseded_ids(cid), [])
             self.assertEqual(open_change_question_ids(P, cid), [gap_id])
 
-    def test_a_second_fewer_answer_while_the_question_is_open_supersedes_nothing_of_the_held_rows(self) -> None:
-        with workdir():
-            cid = self.start()
-            self.answer(cid, self.one)
-            self.answer(cid, self.one + " It also keeps who saved it.")
-            self.assertEqual(self.superseded_ids(cid), ["REQ-EARS-003"], "only the row of the answer that was given again is replaced")
-            self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(self.active_ids(cid)))
-            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
-            self.answer_question(cid, "B")
-            self.assertEqual(self.superseded_ids(cid), ["REQ-EARS-003"])
+    def question_row(self, cid: str) -> dict:
+        from sentinel.core.io import forget_read_snapshots
 
-    def test_a_full_answer_while_the_question_is_open_makes_it_moot_and_replaces_as_in_0_43_0(self) -> None:
+        forget_read_snapshots()
+        rows = [r for r in gap_rows(P, cid) if str(r["id"]).startswith("GAP-COV-")]
+        self.assertEqual(len(rows), 1, f"expected one GAP-COV question in the change, found {[r['id'] for r in rows]}")
+        return rows[0]
+
+    def test_a_second_answer_while_the_question_is_open_keeps_the_pending_row_as_a_named_draft(self) -> None:
+        """0.52.0 final review I-2/I-3: the pending answer the newest one stands in for is not superseded in silence: it is
+        named in the refreshed question as a draft; B keeps it, A retires it (the project side's `_refresh_open`)."""
+        with workdir():
+            cid = self.start()
+            first = self.answer(cid, self.one)
+            question = first["coverage_questions"][0]
+            res = self.answer(cid, self.one + " It also keeps who saved it.")
+            self.assertEqual(res["superseded_rows"], [], "the pending answer was superseded in silence")
+            self.assertEqual(self.superseded_ids(cid), [])
+            self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")], "the question was closed or duplicated")
+            self.assertIn(question, res.get("coverage_questions", []), "the result does not list the refreshed question")
+            row = self.question_row(cid)
+            self.assertIn("REQ-EARS-004", row["description"], "the question does not name the newest row")
+            self.assertIn("REQ-EARS-003", row["description"], "the question does not name the draft it would retire")
+            self.assertIn("REQ-EARS-003", row["question"])
+            self.answer_question(cid, "B")
+            self.assertEqual(self.superseded_ids(cid), [], "B keeps everything, the draft too")
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-004"])
+            self.answer_question_again(cid, "A")
+            self.assertIn("REQ-EARS-003", self.superseded_ids(cid), "A retires the draft the question named")
+            self.assertIn("REQ-EARS-004", self.active_ids(cid))
+            self.answer_question_again(cid, "B")
+            self.assertEqual(self.superseded_ids(cid), [], "a flip back to B restores what A retired")
+
+    def test_a_different_answer_while_the_question_is_open_refreshes_it_and_is_not_moot(self) -> None:
+        """0.52.0 final review I-2: the same number of rules as the question held, reworded, is not identical: no moot by count;
+        the open question now asks about the newest rows and nothing is superseded."""
+        with workdir():
+            cid = self.start()
+            question = self.answer(cid, self.one)["coverage_questions"][0]
+            res = self.answer(cid, self.reworded)
+            self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")])
+            self.assertEqual(res["superseded_rows"], [])
+            self.assertIn(question, res.get("coverage_questions", []))
+            self.assertEqual([e["status"] for e in change_questions(P, cid).values()], ["open"])
+            description = self.question_row(cid)["description"]
+            self.assertIn("REQ-EARS-004, REQ-EARS-005", description, "the gaps.md row does not name the newest rows")
+
+    def test_only_an_identical_answer_while_the_question_is_open_makes_it_moot(self) -> None:
+        """0.52.0 final review I-2: the earlier rules given again word for word leave nothing to ask: the question is moot and
+        the pending answer the newest one stands in for is superseded."""
         with workdir():
             cid = self.start()
             self.answer(cid, self.one)
-            res = self.answer(cid, self.reworded)
+            res = self.answer(cid, self.two)
             self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["CLOSED"])
-            self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(res["superseded_rows"]))
             self.assertEqual(open_change_question_ids(P, cid), [])
             self.assertEqual([e["status"] for e in change_questions(P, cid).values()], ["moot"])
+            self.assertEqual(res["superseded_rows"], ["REQ-EARS-003"])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
+
+    def test_a_same_count_answer_that_swaps_a_rule_asks_and_drops_nothing(self) -> None:
+        """0.52.0 final review I-2 (owner rule 1, never pair by count): R1, R2 answered again as R1, R3 asks; R2 is never
+        dropped without asking, and A keeps it (R3 does not revise it)."""
+        with workdir():
+            cid = self.start()
+            res = self.answer(cid, self.swapped)
+            self.assertEqual(len(res.get("coverage_questions", [])), 1, "a same-count re-answer asked nothing")
+            self.assertEqual(res["superseded_rows"], [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002", "REQ-EARS-003"])
+            self.assertIn("REQ-EARS-002", self.question_row(cid)["description"])
+            self.answer_question(cid, "A")
+            self.assertIn("REQ-EARS-002", self.active_ids(cid), "A dropped the rule the new answer does not revise")
+            self.assertEqual(self.superseded_ids(cid), [])
+
+    def test_an_identical_reanswer_asks_nothing(self) -> None:
+        with workdir():
+            cid = self.start()
+            res = self.answer(cid, self.two.replace(". ", ".  "))
+            self.assertNotIn("coverage_questions", res)
+            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
 
     def test_an_input_that_declares_the_rows_removed_applies_without_asking(self) -> None:
         with workdir():
@@ -204,6 +266,9 @@ class _ChangeMore(_ChangeCoverage):
 class TestChangeCoverageMore(_ChangeMore, unittest.TestCase):
     """English change."""
 
+    swapped = ("When an analyst saves an incomplete registration, the system shall keep the data entered. "
+               "When an analyst deletes an incomplete registration, the system shall ask for confirmation.")
+
 
 class TestChangeCoverageMoreEs(_ChangeMore, unittest.TestCase):
     """Spanish change."""
@@ -215,6 +280,8 @@ class TestChangeCoverageMoreEs(_ChangeMore, unittest.TestCase):
     reworded = ("Cuando el comprador guarda el alta incompleta, el sistema debe conservar los datos ingresados. "
                 "Cuando el comprador abre la lista de pendientes, el sistema debe mostrar sus altas incompletas.")
     surface = "Tabla de proveedores"
+    swapped = ("Cuando el comprador guarda el alta incompleta, el sistema debe conservar los datos cargados. "
+               "Cuando el comprador borra un alta incompleta, el sistema debe pedir confirmación.")
 
 
 class ChangeSinkUnit(unittest.TestCase):
