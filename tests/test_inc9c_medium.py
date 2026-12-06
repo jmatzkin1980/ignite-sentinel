@@ -155,6 +155,14 @@ class ReplacedRule(unittest.TestCase):
         sync = ok("sync", P, "--source", "input/board-note.md", "--analysis", "input/change-analysis.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/acceptance-answer.md")
+        # H29-02 (0.52.0, SC-02): the new answer asks "replace or complement?" instead of pairing by position; the BA's
+        # answer A is what replaces now (by text), and the rest of this class pins what the replacement does downstream
+        from tests.inc9d_support import coverage_gaps
+        from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+
+        (question, _status), = coverage_gaps()
+        Path("input/coverage-answer.md").write_text(coverage_answer("en", question, "A"), encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
         ok("specs", P)
         return ok("backlog", P).json
 

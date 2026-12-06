@@ -529,7 +529,9 @@ def requirement_quality_validation(base: Path) -> tuple[dict[str, object], list[
     path = base / "02_requirements" / "requirements.md"
     if not path.exists():
         return {"score": 0.0, "statement_count": 0, "classifications": {}, "statements": [], "warnings": []}, []
-    report = requirements_quality_report(path.read_text(encoding="utf-8"))
+    from .compilers.specs import strip_out_of_force_section
+
+    report = requirements_quality_report(strip_out_of_force_section(path.read_text(encoding="utf-8")))  # release review m-6
     warnings = [
         (
             f"{item['statement_id']} requirement-quality warning {item['signal_id']}: "

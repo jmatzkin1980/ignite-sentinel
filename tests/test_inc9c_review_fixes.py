@@ -88,9 +88,20 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
         self.assert_accumulated()
 
     def test_an_answer_after_the_first_backlog_replaces(self) -> None:
+        """H29-02 (0.52.0, SC-02): the second answer no longer replaces by position on its own: it asks, and answer A
+        replaces (by text). What this pins is unchanged: after the first backlog, the replacement reaches unit and story."""
+        from tests.inc9d_support import coverage_gaps
+        from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+
         ok("specs", P)
         ok("backlog", P)
         self.second_acceptance_answer()
+        ok("specs", P)
+        self.assertEqual(ok("backlog", P).json.get("replaced_stories", {}), {}, "replaced before the BA answered")
+        (question, status), = coverage_gaps()
+        self.assertEqual(status, "OPEN")
+        Path("input/coverage-answer.md").write_text(coverage_answer("en", question, "A"), encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
         ok("specs", P)
         out = ok("backlog", P).json
         self.assertIn("replaced_by: SPEC-U-002", self.unit(1))

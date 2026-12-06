@@ -23,7 +23,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX9D, P, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, workdir
+from tests.inc9d_support import FX9D, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, question_verdict, workdir
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
 
 FX2A = ROOT / "tests" / "fixtures" / "h28_2a"
@@ -119,7 +119,7 @@ class _Replace(_ProjectCoverage):
         self.regenerate()
         self.assertEqual(self.replaced_units(), units, "a rule was marked replaced before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_answer_a_retires_the_rules_the_document_no_longer_mentions(self) -> None:
         before = {gap for gap, _ in coverage_gaps()}

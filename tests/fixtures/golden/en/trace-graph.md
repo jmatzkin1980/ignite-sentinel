@@ -44,6 +44,9 @@ flowchart TD
     EVT_006["EVT-006<br/>change"]
     style EVT_006 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
     DEC_008["DEC-008<br/>gap_resolution_report"]
+    EVT_007["EVT-007<br/>change"]
+    style EVT_007 fill:#dbeafe,stroke:#1d4ed8,stroke-width:2px
+    DEC_009["DEC-009<br/>gap_resolution_report"]
     REQ_003["REQ-003<br/>project_brief"]
     PRD_001["PRD-001<br/>prd"]
     style PRD_001 fill:#f1f5f9,stroke:#475569
@@ -154,6 +157,10 @@ flowchart TD
     EVT_006 -->|confirms| SEED_002
     EVT_006 -->|confirms| DEC_003
     EVT_006 -->|normalizes| REQ_002
+    EVT_007 -->|produces| DEC_009
+    EVT_007 -->|resolves| GAP_001
+    EVT_007 -->|confirms| SEED_002
+    EVT_007 -->|confirms| DEC_003
     REQ_001 -->|crystallizes| REQ_003
     SEED_001 -->|grounds| REQ_003
     DISC_002 -->|informs| REQ_003

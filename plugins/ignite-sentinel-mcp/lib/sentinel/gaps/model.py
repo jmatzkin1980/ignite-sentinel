@@ -244,6 +244,25 @@ def merge_gaps_by_topic(existing: list[dict[str, str]], new: list[dict[str, str]
     return {"gaps": rows, "added": added, "skipped": skipped, "extended": extended}
 
 
+# H29-03: the labels of the answer form (written by `discovery/elicitation.py`, read by `parse_gap_responses`). One list:
+# `source_conflicts` imports it so a form field is never read as a business statement.
+RESPONSE_FORM_FIELDS: dict[str, tuple[str, ...]] = {
+    "answer": ("Respuesta", "Answer"),
+    "owner": ("Owner / fuente", "Owner / source"),
+    "evidence": ("Evidencia o referencia", "Evidence or reference"),
+    "decision_status": ("Estado de decisión", "Decision status"),
+    "closure": ("Motivo de cierre", "Closure reason"),
+    "delta": ("Delta",),
+    "affects": ("Afecta", "Affects"),
+    "surface": ("Superficie", "Surface"),
+    "option": ("Opción", "Opcion", "Option"),
+    "drafted_by": ("Redactado por", "Drafted by"),
+    "validates": ("Valida", "Validates with"),
+    "confirmed_by": ("Confirmado por", "Confirmed by"),
+}
+RESPONSE_FORM_LABELS: tuple[str, ...] = tuple(label for labels in RESPONSE_FORM_FIELDS.values() for label in labels)
+
+
 def parse_gap_responses(text: str) -> dict[str, dict[str, str]]:
     pattern = re.compile(r"^###\s+(GAP-[A-Z0-9-]+).*?(?=^###\s+GAP-[A-Z0-9-]+|\Z)", re.M | re.S)
     responses: dict[str, dict[str, str]] = {}
@@ -251,33 +270,33 @@ def parse_gap_responses(text: str) -> dict[str, dict[str, str]]:
         gap_id = match.group(1).strip()
         block = match.group(0)
         response = {
-            "answer": extract_field(block, ("Respuesta", "Answer")),
-            "owner": extract_field(block, ("Owner / fuente", "Owner / source")),
-            "evidence": extract_field(block, ("Evidencia o referencia", "Evidence or reference")),
-            "decision_status": extract_field(block, ("Estado de decisión", "Decision status")),
+            "answer": extract_field(block, RESPONSE_FORM_FIELDS["answer"]),
+            "owner": extract_field(block, RESPONSE_FORM_FIELDS["owner"]),
+            "evidence": extract_field(block, RESPONSE_FORM_FIELDS["evidence"]),
+            "decision_status": extract_field(block, RESPONSE_FORM_FIELDS["decision_status"]),
         }
-        closure = extract_field(block, ("Motivo de cierre", "Closure reason"))  # IMP-257, optional
+        closure = extract_field(block, RESPONSE_FORM_FIELDS["closure"])  # IMP-257, optional
         if closure:
             response["closure"] = closure
-        delta = extract_field(block, ("Delta",))  # IMP-388, optional: only a change reads it
+        delta = extract_field(block, RESPONSE_FORM_FIELDS["delta"])  # IMP-388, optional: only a change reads it
         if delta:
             response["delta"] = delta
-        affects = extract_field(block, ("Afecta", "Affects"))  # IMP-393, optional: only a change reads it
+        affects = extract_field(block, RESPONSE_FORM_FIELDS["affects"])  # IMP-393, optional: only a change reads it
         if affects:
             response["affects"] = affects
-        surface = extract_field(block, ("Superficie", "Surface"))  # IMP-396, optional: only a change reads it
+        surface = extract_field(block, RESPONSE_FORM_FIELDS["surface"])  # IMP-396, optional: only a change reads it
         if surface:
             response["surface"] = surface
-        option = extract_field(block, ("Opción", "Opcion", "Option"))  # IMP-408, optional: the chosen option
+        option = extract_field(block, RESPONSE_FORM_FIELDS["option"])  # IMP-408, optional: the chosen option
         if option:
             response["option"] = option
-        drafted_by = extract_field(block, ("Redactado por", "Drafted by"))  # IMP-408, optional: who prepared the answer
+        drafted_by = extract_field(block, RESPONSE_FORM_FIELDS["drafted_by"])  # IMP-408, optional: who prepared the answer
         if drafted_by:
             response["drafted_by"] = drafted_by
-        validates = extract_field(block, ("Valida", "Validates with"))  # IMP-412, optional: who validates an assumption
+        validates = extract_field(block, RESPONSE_FORM_FIELDS["validates"])  # IMP-412, optional: who validates an assumption
         if validates:
             response["validates"] = validates
-        confirmed_by = extract_field(block, ("Confirmado por", "Confirmed by"))  # IMP-412, optional: who confirmed the answer
+        confirmed_by = extract_field(block, RESPONSE_FORM_FIELDS["confirmed_by"])  # IMP-412, optional: who confirmed the answer
         if confirmed_by:
             response["confirmed_by"] = confirmed_by
         responses[gap_id] = merge_gap_response(responses[gap_id], response) if gap_id in responses else response

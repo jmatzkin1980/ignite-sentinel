@@ -2,7 +2,8 @@
 
 Compras / supplier-registration project, in English and in Spanish, by real commands only: the first coverage question is
 answered A (one rule replaced, one kept in force), a third answer revises the kept rule, and the screens agree at every step:
-`/next` names the question (`coverage_question`), `/status` and `/health` stay CLEAN, nothing is replaced until the BA answers.
+`/next` names the question (`coverage_question`), `/status` and `/health` are DIRTY only by it (0.52.0 release review I-1),
+nothing is replaced until the BA answers.
 Answer A and answer B close the question. A confirmed release series with no kept rule opens no question (control).
 Fields, keys and ids only.
 
@@ -21,7 +22,7 @@ from sentinel.compilers.specs import replaced_ears_rows
 from sentinel.coverage_question import _open_rules
 from tests.h28_support import JsonBackend, P, ok, payload, workdir
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, coverage_gaps
+from tests.inc9d_support import FX, QUESTION_DIRTY, coverage_gaps, question_verdict
 from tests.test_guide_scenarios_h28_covigent import FX2A, FX9D, FX_ES, _KeptRule
 from tests.test_inc9c_series_decisions import confirmed_series
 
@@ -38,7 +39,8 @@ class _Walk(_KeptRule):
         self.reanswer("input/third.md")
         self.regenerate()
         self.assertEqual(sorted(status for _, status in coverage_gaps()), ["CLOSED", "OPEN"])
-        self.assertEqual(self.screens(), ("coverage_question", "CLEAN", "CLEAN"))
+        self.assertEqual(self.screens(), ("coverage_question", "DIRTY", "DIRTY"))  # release review I-1
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)
 
     def test_the_screens_agree_while_the_question_is_open_and_after_answer_a(self) -> None:
         self.open_second_question()
@@ -76,11 +78,12 @@ class _Walk(_KeptRule):
                          "after a refresh, A kept the revised rule in force next to its revision")
         self.assertEqual(self.in_force_units(), ["SPEC-U-003", "SPEC-U-005", "SPEC-U-006"])
 
-    def test_refresh_then_b_adds_the_newest_answer_and_retires_the_draft(self) -> None:
+    def test_refresh_then_b_adds_the_newest_answer_and_keeps_the_draft(self) -> None:
+        """H29-02 fix round 1 (owner ruling): B keeps everything, the draft too (this test pinned that B retired it)."""
         self.refresh()
         self.answer_second("B")
-        self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-004"], "after a refresh, B left the draft in force")
-        self.assertEqual(self.in_force_units(), ["SPEC-U-002", "SPEC-U-003", "SPEC-U-005", "SPEC-U-006"])
+        self.assertEqual(self.replaced_units(), ["SPEC-U-001"], "after a refresh, B retired the draft")
+        self.assertEqual(self.in_force_units(), ["SPEC-U-002", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"])
 
 
 class TestWalkEnglish(_Walk, SnapshotWorkspaceCase):
@@ -110,7 +113,10 @@ class TestSeriesWithoutAKeptRule(unittest.TestCase):
 
 
 class TestAnswersBeforeTheFirstBacklog(unittest.TestCase):
-    """M-1 (declared in 0.48.0): two answers given before the first backlog are two records in force; a later re-answer asks."""
+    """M-1 (declared in 0.48.0): two answers given before the first backlog are two records in force; a later re-answer asks.
+
+    H29-02 (0.52.0, SC-02): the second answer before the backlog no longer only accumulates; it asks right away, and the
+    re-answer after the backlog refreshes that open question (P3) instead of opening a second one."""
 
     def test_a_re_answer_after_the_backlog_opens_a_question(self) -> None:
         fixtures = Path(_Walk.first_answers).parent
@@ -128,10 +134,10 @@ class TestAnswersBeforeTheFirstBacklog(unittest.TestCase):
             ok("resolve-gaps", P, "--source", "input/early.md")
             ok("specs", P)
             ok("backlog", P)
-            self.assertEqual(coverage_gaps(), [], "answers before the first backlog only accumulate")
-            opened = ok("resolve-gaps", P, "--source", "input/late.md").json
-            self.assertEqual(len(opened.get("coverage_questions", [])), 1)
-            self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"])
+            early = coverage_gaps()
+            self.assertEqual([status for _, status in early], ["OPEN"], "a re-answer before the first backlog asks too (H29-02)")
+            ok("resolve-gaps", P, "--source", "input/late.md")
+            self.assertEqual(coverage_gaps(), early, "the open question is refreshed, not doubled")
 
 
 class TestPurePieces(unittest.TestCase):

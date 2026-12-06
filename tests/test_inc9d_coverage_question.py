@@ -125,14 +125,17 @@ class AnswerWithoutLetterEs(AnswerWithoutLetter):
 
 
 class MoreRules(_Flow):
-    def test_a_third_rule_added_after_the_backlog_asks_nothing_and_replaces_as_in_0_43_0(self) -> None:
+    def test_a_third_rule_added_after_the_backlog_asks_and_answer_a_replaces_by_text(self) -> None:
+        """H29-02 (0.52.0, SC-02): was "asks nothing and replaces as in 0.43.0"; more rules now ask too, A replaces by text."""
         t = LABELS[self.language]
         text = (f"### GAP-ACCEPTANCE\n- {t['answer']}: {self.same_count} When an analyst saves a draft, the system shall keep the "
                 f"data entered.\n- {t['owner']}: Head of Purchasing\n- {t['evidence']}: board note 2026-11-27\n"
                 f"- {t['status']}: {t['confirmed']}\n")
         Path("input/three-rules.md").write_text(text, encoding="utf-8")
         self.reanswer("input/three-rules.md")
-        self.assertEqual(coverage_gaps(), [])
+        self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"])
+        self.assertEqual(self.replaced_units(), [])
+        self.answer_question("A")
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002"])
 
 

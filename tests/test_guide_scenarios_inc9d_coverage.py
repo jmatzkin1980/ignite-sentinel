@@ -3,7 +3,8 @@
 Jose, 2026-11-29 (binding): a re-answer that leaves out rules opens a question `GAP-COV-...` ("does the new answer replace or
 complement the earlier one?"); until it is answered nothing earlier is marked replaced and nothing is paired by position.
 Answer A replaces the rules the new answer covers and keeps the ones it does not; B adds and replaces nothing. The question is
-not blocking: `/next` names it (key `coverage_question`) and `/health` stays CLEAN.
+not blocking: `/next` names it (key `coverage_question`); 0.52.0 release review I-1: `/health` is DIRTY only by the question
+(`coverage_question_open`), `/backlog` still runs and flags the stories of the rules it holds `blocked_by` it.
 
 - `TestCoverageQuestion` / `TestCoverageQuestionEs`: the project, a rule answered after the first backlog (Task 9, D-43).
 - `TestCoverageQuestionChange` (Task 9b, D-47): the same for a change that is answered again with fewer rows.
@@ -20,7 +21,9 @@ from pathlib import Path
 from sentinel.change_requirements import load_change_ears
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, FX9D, FX_ES, P, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, stage, workdir
+from tests.inc9d_support import (
+    FX, FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, question_verdict, stage, workdir,
+)
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -126,7 +129,7 @@ class _ProjectCoverage:
     def test_the_question_does_not_block_and_next_names_it(self) -> None:
         self.reanswer()
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_answer_a_replaces_the_covered_rule_and_keeps_the_other(self) -> None:
         self.reanswer()
@@ -148,16 +151,19 @@ class _ProjectCoverage:
         self.assertEqual([status for _, status in coverage_gaps()], ["ANSWERED"])
         self.assertEqual(self.replaced_units(), [])
 
-    def test_the_same_number_of_rules_replaces_as_in_0_43_0(self) -> None:
-        """Control, green today: two rules answered by two rules replace position by position and ask nothing."""
+    def test_the_same_number_of_rules_asks_and_answer_a_replaces_by_text(self) -> None:
+        """H29-02 (0.52.0, SC-02): two rules answered again by two rules (one adjusted) no longer replace position by position
+        with nothing asked (the 0.43.0 control this test pinned): the question opens, and answer A replaces by text."""
         t = LABELS[self.language]
         text = (f"### GAP-ACCEPTANCE\n- {t['answer']}: {self.same_count}\n- {t['owner']}: Head of Purchasing\n"
                 f"- {t['evidence']}: board note 2026-11-27\n- {t['status']}: {t['confirmed']}\n")
         Path("input/two-rules.md").write_text(text, encoding="utf-8")
         backlog = self.reanswer("input/two-rules.md")
-        self.assertEqual(coverage_gaps(), [])
+        self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"])
+        self.assertEqual(self.replaced_units(), [], "a same-count re-answer was paired by position")
+        self.assertEqual(backlog.get("replaced_stories", {}), {})
+        self.answer_question("A")
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002"])
-        self.assertEqual(len(backlog.get("replaced_stories", {})), 2)
 
 
 class TestCoverageQuestion(_ProjectCoverage, SnapshotWorkspaceCase):
@@ -254,13 +260,16 @@ class _ChangeCoverage:
             self.assertTrue({"REQ-EARS-001", "REQ-EARS-002"} <= set(active))
             self.assertEqual(len(active), 3, "the new row is not added next to the two earlier ones")
 
-    def test_the_same_number_of_rows_supersedes_as_in_0_43_0(self) -> None:
-        """Control, green today: two rows answered by two reworded rows are superseded and replaced; no question."""
+    def test_the_same_number_of_rows_asks_and_answer_a_replaces_by_text(self) -> None:
+        """0.52.0 final review I-2 (owner rule 1): two rows answered again by two reworded rows no longer supersede position by
+        position with nothing asked (the 0.43.0 control this test pinned): the question opens, and answer A replaces by text."""
         with workdir():
             cid = self.start()
             res = self.answer(cid, self.reworded)
-            self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
-            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(res["superseded_rows"], [], "a same-count re-answer was paired by count")
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-004"])
+            self.answer_question(cid, "A")
             self.assertEqual(self.active_ids(cid), ["REQ-EARS-003", "REQ-EARS-004"])
 
 

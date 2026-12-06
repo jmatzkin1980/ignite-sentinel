@@ -21,7 +21,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.guide_paths import ROOT, expected_defect
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, FX_ES, P, JsonBackend, cli, coverage_gaps, gap_rows, ok, stage
+from tests.inc9d_support import FX, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, ok, question_verdict, stage
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
 
 FXS = ROOT / "tests" / "fixtures" / "h28_2b_sources"
@@ -83,8 +83,14 @@ class _Superseded:
         return next(text for path in sorted((self.ws / "03_specs" / "units").glob("SPEC-U-*.md"))
                     if rule in (text := path.read_text(encoding="utf-8")))
 
+    def omission_gaps(self) -> list[tuple[str, str]]:
+        """The `GAP-COV-*` rows about GAP-BUSINESS-RULES (the rule v2 leaves out). H29-02 (0.52.0): the /sync of v2 also asks
+        about GAP-ACCEPTANCE, which it revises with the same count of rules (no longer paired by position)."""
+        about = {r["id"] for r in gap_rows() if "GAP-BUSINESS-RULES" in str(r.get("description", ""))}
+        return [item for item in coverage_gaps() if item[0] in about]
+
     def question_row(self) -> dict:
-        found = coverage_gaps()
+        found = self.omission_gaps()
         self.assertEqual(len(found), 1, f"expected one GAP-COV question, found {found}")
         return next(r for r in gap_rows() if r["id"] == found[0][0])
 
@@ -110,7 +116,7 @@ class _Superseded:
         self.regenerate()
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
 
     def test_the_gap_the_new_version_answers_again_is_not_asked_twice(self) -> None:
@@ -122,21 +128,22 @@ class _Superseded:
 
     def test_explicit_retirement_in_the_new_version_applies_without_asking(self) -> None:
         result = self.supersede("answers_v2_retires")
-        self.assertEqual(coverage_gaps(), [], "an explicit retirement was asked about")
+        self.assertEqual(self.omission_gaps(), [], "an explicit retirement was asked about")
+        self.assertEqual(len(coverage_gaps()), 1, "the revised GAP-ACCEPTANCE is asked about (H29-02)")
         self.assertEqual(result.get("rules_retired"), ["REQ-EARS-001"])
         self.assertFalse(self.in_force("REQ-EARS-001"), "the explicitly retired rule is still in force")
         self.regenerate()
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
 
     def test_answer_a_retires_b_keeps(self) -> None:
         self.regenerate()
         self.supersede()
         self.answer("B")
-        self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED"])
+        self.assertEqual([status for _, status in self.omission_gaps()], ["CLOSED"])
         self.assertTrue(self.in_force("REQ-EARS-001"), "answer B retired the rule")
         self.assertNotIn("replaced_by:", self.unit_of("REQ-EARS-001"), "answer B marked the rule replaced")
-        Path("input/flip.md").write_text(coverage_answer(self.language, coverage_gaps()[0][0], "A"), encoding="utf-8")
+        Path("input/flip.md").write_text(coverage_answer(self.language, self.omission_gaps()[0][0], "A"), encoding="utf-8")
         ok("resolve-gaps", P, "--source", "input/flip.md")
         self.regenerate()
         self.assertFalse(self.in_force("REQ-EARS-001"), "answer A kept the rule the new version left out")

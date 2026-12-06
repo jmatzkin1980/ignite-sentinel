@@ -27,7 +27,7 @@ GOVERNED_ARTIFACTS: tuple[tuple[str, str], ...] = (
         "`/ingest`, `/gaps` and `/resolve-gaps` (and the commands that add gaps, "
         "such as `/annotate`, `/challenge`, `/scrutinize`, `/harvest`, `/sync` and `/self-review`)",
     ),
-    ("02_requirements/requirements.md", "`/ingest` and `/resolve-gaps`"),
+    ("02_requirements/requirements.md", "`/ingest` and `/resolve-gaps` (and `/specs` for its retired or replaced EARS rules section)"),
     ("02_requirements/project-brief.md", "`/brief`"),
     ("03_specs/*.md", "`/specs` (and `/compose` for the PRD)"),
     ("04_backlog/*.md", "`/backlog`, `/refine-backlog` and `/story-status`"),

@@ -473,7 +473,7 @@ Primera compilación v2: todas las secciones son `ADDED`. PRD, specs y backlog s
 
 #### Tabla de pendientes
 
-31 gaps abiertos en `gaps.md`.
+32 gaps abiertos en `gaps.md`.
 
 | Gap | Severidad | Origen |
 |---|---|---|
@@ -486,6 +486,7 @@ Primera compilación v2: todas las secciones son `ADDED`. PRD, specs y backlog s
 | `GAP-BRIEF-S4` | medium | checklist |
 | `GAP-BRIEF-S5` | medium | checklist |
 | `GAP-BUSINESS-RULES` | medium | checklist |
+| `GAP-COV-2FA5D508` | medium | coverage |
 | `GAP-CTP-EXCLUSION` | medium | checklist |
 | `GAP-DELIVERY-READINESS` | medium | checklist |
 | `GAP-DESIGN-FLOW` | medium | checklist |

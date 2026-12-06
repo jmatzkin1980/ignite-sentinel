@@ -23,6 +23,7 @@ LINE_TEXT: dict[str, dict[str, str]] = {
         "criteria_no_parent_story": "{id} no tiene historia de usuario padre.",
         "blocking_gaps_open": "Siguen abiertos gaps bloqueantes.",
         "metric_without_source": "Se detectó una métrica sin fuente explícita en {file}.",
+        "coverage_question_open": "La pregunta de cobertura {id} está abierta: las reglas {rules} esperan su decisión.",
         "node_not_indexed": "{id} no está indexado en la memoria.",
         "path_outside_workspace": "{id} apunta fuera del workspace: {path}. Mové el archivo dentro del workspace y regeneralo.",
         "path_missing": "{id} apunta a una ruta que no existe: {path}.",

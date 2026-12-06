@@ -474,7 +474,7 @@ First v2 compilation: every section is `ADDED`. PRD, specs and backlog regenerat
 
 #### Open items table
 
-31 open gaps in `gaps.md`.
+32 open gaps in `gaps.md`.
 
 | Gap | Severity | Origin |
 |---|---|---|
@@ -487,6 +487,7 @@ First v2 compilation: every section is `ADDED`. PRD, specs and backlog regenerat
 | `GAP-BRIEF-S4` | medium | checklist |
 | `GAP-BRIEF-S5` | medium | checklist |
 | `GAP-BUSINESS-RULES` | medium | checklist |
+| `GAP-COV-2FA5D508` | medium | coverage |
 | `GAP-CTP-EXCLUSION` | medium | checklist |
 | `GAP-DELIVERY-READINESS` | medium | checklist |
 | `GAP-DESIGN-FLOW` | medium | checklist |

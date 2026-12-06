@@ -336,8 +336,10 @@ def maturity_metrics(
             artifact_scores[name] = float(score_artifact_text(path.read_text(encoding="utf-8"), report)["score"])
     evidence_score = round(sum(artifact_scores.values()) / len(artifact_scores), 3) if artifact_scores else None
     requirements_path = base / "02_requirements" / "requirements.md"
+    from .compilers.specs import strip_out_of_force_section
+
     requirement_quality = (
-        requirements_quality_report(requirements_path.read_text(encoding="utf-8"))
+        requirements_quality_report(strip_out_of_force_section(requirements_path.read_text(encoding="utf-8")))  # release review m-6
         if requirements_path.exists()
         else {"score": 0.0, "statement_count": 0, "classifications": {}, "statements": [], "warnings": []}
     )

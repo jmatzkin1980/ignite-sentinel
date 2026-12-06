@@ -7,7 +7,7 @@ Two parts:
    leaves `rules_in_force`, and since 0.49.0 `/specs` writes `retired_by: GAP-COV-...` on its unit and `/backlog` moves the
    story to Stale with the same `retired_by` (health stays CLEAN: nothing to review). B, or a flip back to B, undoes it.
 2. The release walk: one project goes through `/ingest --replace`, `/sources --superseded-by` and a prose minute; `/next`,
-   `/status`, `/health` and `/dashboard` agree (`coverage_question`, CLEAN).
+   `/status`, `/health` and `/dashboard` agree (`coverage_question`; DIRTY only by the question, release review I-1).
 
 Fields, counts, ids and statuses only.
 """
@@ -19,7 +19,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import P, JsonBackend, coverage_gaps, ok
+from tests.inc9d_support import P, QUESTION_DIRTY, JsonBackend, coverage_gaps, ok, question_verdict
 from tests import test_guide_scenarios_h28_prose_reanswer as prose
 from tests.test_guide_scenarios_h28_prose_reanswer import _ProseReanswer
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -145,7 +145,8 @@ class _ReleaseWalk:
         self.assertNotIn("coverage_questions", result, "a minute with no rule asked about rules on superseding")
         self.regenerate()
         self.assertEqual(coverage_gaps(), [(opened[0], "OPEN")])
-        self.assertEqual(self.surfaces(), ("coverage_question",) * 3 + ("CLEAN", "CLEAN"))
+        self.assertEqual(self.surfaces(), ("coverage_question",) * 3 + ("DIRTY", "DIRTY"))  # release review I-1
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)
 
 
 class TestReleaseWalk(_ReleaseWalk, SnapshotWorkspaceCase):

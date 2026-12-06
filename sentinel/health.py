@@ -18,6 +18,7 @@ from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
 RELEASE_MEMORY_NOTE = "not opened in a release: the memory index is the project's (run /health without --release)"
+CLIENT_EVIDENCE_DIRS = ("00_raw", "07_changes")
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
@@ -93,13 +94,22 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     gaps_text = gaps_path.read_text(encoding="utf-8", errors="replace") if gaps_path.exists() else ""  # IMP-448 (M-1): a BA edit in cp1252
     if gaps_text and has_blocking_open_gap(gaps_text, blocking_severities(load_config(project_id))):
         findings.append("Blocking gaps remain open.")
+    findings.extend(coverage_question_findings(project_id))  # 0.52.0 release review I-1
 
     # IMP-332: a raw source is immutable, so its unsourced metric is governed by
     # GAP-METRIC-SOURCE; once every such gap is closed the finding clears.
-    raw_metrics_governed = metric_source_gaps_closed(gaps_text)
+    # H29-01 (0.52.0): client evidence is `00_raw/` and `07_changes/` (a `/sync` copy, a client response, their reports):
+    # both folders are exempt the same way, and a file of a retired source is never scanned.
+    metrics_governed = metric_source_gaps_closed(gaps_text)
+    retired_files = retired_source_keys(project_id)
+    change_governed = change_metric_governed_files(project_id)  # 0.52.0 release review I-3
     for path in base.rglob("*.md"):
         parts = path.relative_to(base).parts
-        if parts[0] == ".sentinel" or (parts[0] == "00_raw" and raw_metrics_governed):
+        if parts[0] == ".sentinel" or (parts[0] in CLIENT_EVIDENCE_DIRS and metrics_governed):
+            continue
+        if path.relative_to(base).as_posix() in change_governed:
+            continue
+        if retired_files and memory_key(project_id, path) in retired_files:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")  # a stray non-UTF-8 file must not stop every command (IMP-448: each one computes this)
         if METRIC_RE.search(text) and not re.search(r"(source|fuente|baseline|measured|medido)", text, re.I):
@@ -180,6 +190,20 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
         "broker": broker,
         "needs_context_gate": needs_context,
     }
+
+
+def coverage_question_findings(project_id: str) -> list[str]:
+    """0.52.0 release review I-1 (owner ruling): one finding per open replace-or-complement question that holds rules.
+
+    While it is open, neither the re-answer nor the rules it revises is confirmed (`coverage_question.pending_rules`), so
+    health is not CLEAN and the DIRTY gate stops `/backlog` from building stories from them. Answering A or B clears it."""
+    from .coverage_question import pending_rules
+
+    held: dict[str, list[str]] = {}
+    for rule, question in pending_rules(project_id).items():
+        held.setdefault(question, []).append(rule)
+    return [f"Coverage question {question} is open: rules {', '.join(sorted(rules))} are pending its decision."
+            for question, rules in sorted(held.items())]
 
 
 def graph_path_findings(project_id: str, graph: dict) -> list[str]:
@@ -594,6 +618,7 @@ def implementation_feedback_findings(project_id: str) -> list[str]:
 
 _NOT_INDEXED_RE = re.compile(r"^(\S+) is not indexed in memory\.$")
 _STALE_STORIES_PREFIX = "Backlog contains Stale stories after source changes: "
+_COVERAGE_RE = re.compile(r"^Coverage question (?P<id>GAP-COV-\S+) is open: ")
 # the two drift lines of `drift.derived_drift_warnings` (blockers only under drift_gate.strict)
 _DRIFT_RE = re.compile(r"^Derived artifact `(?P<id>[^`]+)` (may have DRIFTED|cannot be verified): ")
 
@@ -603,6 +628,7 @@ FIX_TEXT = {
         "reindex": "Run /reindex {pid}.",
         "late_one": "Decide the late change: run {steps}.",
         "late_many": "Decide the late changes: run {steps}.",
+        "coverage": "Answer {question} (Option: A replaces, Option: B complements): run /resolve-gaps {pid} --source ANSWERS.",
         "feedback": "Record the decision on each finding with /implementation-feedback {pid} --source FILE (same id, status resolved).",
         "stale": "Review each story against the change, then move it back: run {steps}.",
         "other": "Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
@@ -622,6 +648,7 @@ FIX_TEXT = {
         "reindex": "Corré /reindex {pid}.",
         "late_one": "Decidí el cambio tardío: corré {steps}.",
         "late_many": "Decidí los cambios tardíos: corré {steps}.",
+        "coverage": "Respondé {question} (Opción: A reemplaza, Opción: B complementa): corré /resolve-gaps {pid} --source ANSWERS.",
         "feedback": "Registrá la decisión sobre cada hallazgo con /implementation-feedback {pid} --source FILE (mismo id, estado resolved).",
         "stale": "Revisá cada historia contra el cambio y devolvela a Draft: corré {steps}.",
         "other": "Arreglalo con el comando dueño de ese artefacto (nunca a mano); /health {pid} lo lista.",
@@ -677,6 +704,9 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             else:
                 fix, steps = blocking_gap_fix(project_id)
                 add("gaps", 1, finding, fix, steps)
+        elif (coverage := _COVERAGE_RE.match(finding)):  # release review I-1: answered with /resolve-gaps, Option A or B
+            add("gaps-coverage", 1, finding, text["coverage"].format(pid=pid, question=coverage.group("id")),
+                [f"/resolve-gaps {pid} --source ANSWERS"])
         elif finding.startswith("Open implementation feedback blocks DoD"):
             add("feedback", 2, finding, text["feedback"].format(pid=pid), [f"/implementation-feedback {pid} --source FILE"])
         elif finding.startswith(_STALE_STORIES_PREFIX):
@@ -778,6 +808,22 @@ def _open_change_gaps(project_id: str) -> list[str]:
         str(gap.get("id", "")).strip("`") for gap in parse_gap_table(path.read_text(encoding="utf-8", errors="replace"), include_legacy=True)
         if str(gap.get("id", "")).strip("`").startswith("GAP-CHG-") and str(gap.get("status", "")).strip("`").upper() != "CLOSED"
     )
+
+
+def change_metric_governed_files(project_id: str) -> set[str]:
+    """0.52.0 release review I-3: the request files (workspace-relative) of the changes whose own `GAP-METRIC-SOURCE*` gaps
+    are all CLOSED. `/ingest --change` asks the metric gap in the change's gaps.md, so the change's answer governs the
+    figure of its own request, as the project's metric gaps govern `00_raw/` and `07_changes/`."""
+    from .changes import change_gaps_path, list_changes
+
+    base = workspace_path(project_id)
+    governed: set[str] = set()
+    for change_id, entry in list_changes(project_id).items():
+        source = str((entry or {}).get("source", "")).strip()
+        path = change_gaps_path(base, change_id)
+        if source and path.is_file() and metric_source_gaps_closed(path.read_text(encoding="utf-8", errors="replace")):
+            governed.add(source)
+    return governed
 
 
 def metric_source_gaps_closed(gaps_text: str) -> bool:

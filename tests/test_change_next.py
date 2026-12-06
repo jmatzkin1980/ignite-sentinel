@@ -16,6 +16,7 @@ from helpers import (  # noqa: E402
 )
 from sentinel import mcp as sentinel_mcp  # noqa: E402
 from sentinel.compilers.change_backlog import _change_story_ids  # noqa: E402
+from sentinel.coverage_question import change_questions  # noqa: E402
 from sentinel.readiness_verdict import changes_overview, change_next_step  # noqa: E402
 from sentinel.workspace import read_json, update_state, workspace_path  # noqa: E402
 from test_change_flow import SCOPE_ANSWER  # noqa: E402
@@ -349,10 +350,20 @@ class ChangeNextRemovedUnit(SnapshotWorkspaceCase):
         cls.cid = open_change("MIX")
         load_baseline("MIX", cls.cid)
         answer("MIX", cls.cid, "a.md", REMOVED_ANSWERS)
+        # 0.52.0 release review I-2 (owner rule): the REMOVED row quotes no earlier GAP-ACCEPTANCE rule (REQ-EARS-001/002),
+        # so it asks "replace or complement?". The BA answers A; nothing is replaced by text and the unit is still dropped.
+        cls.asked = change_next_step("MIX", cls.cid)["key"]
+        (cls.question,) = [g for g, q in change_questions("MIX", cls.cid).items() if q.get("status") == "open"]
+        answer("MIX", cls.cid, "cov.md", f"### {cls.question}\n- Respuesta: La baja no reemplaza las reglas anteriores.\n"
+               "- Opción: A\n- Owner / fuente: Jefa de Compras\n- Estado de decisión: confirmado\n")
         complete_extraction("MIX", cls.cid)
         run_ok(["brief", "MIX", "--change", cls.cid])
         export_final_brief("MIX", cls.cid)
         run_ok(["specs", "MIX", "--change", cls.cid])
+
+    def test_unnamed_removed_row_asks_first(self):
+        self.assertEqual(self.asked, "coverage_question")
+        self.assertEqual(change_questions("MIX", self.cid)[self.question]["status"], "closed")
 
     def test_dropped_unit_does_not_keep_next_on_backlog(self):
         self.assertEqual(change_next_step("MIX", self.cid)["key"], "backlog")

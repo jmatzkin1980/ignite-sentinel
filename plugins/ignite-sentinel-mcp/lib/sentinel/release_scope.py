@@ -99,6 +99,9 @@ def _series_releases(base: Path) -> list[str]:
 
 
 def _strip_ears(text: str) -> str:
+    from .compilers.specs import strip_out_of_force_section
+
+    text = strip_out_of_force_section(text)  # H29-04: whole-project EARS rows out of force are not carried either
     out, skipping = [], False
     for line in text.splitlines():
         if line.strip().startswith("## "):

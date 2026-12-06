@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
+from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.guide_paths import ROOT
 from tests.test_guide_scenarios_inc9d_coverage import _ChangeCoverage, _ProjectCoverage, coverage_answer
 
@@ -74,7 +74,7 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(list(self.statuses().values()).count("Stale"), 1, "a story went Stale before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_the_same_count_still_asks_when_a_rule_is_kept(self) -> None:
         """P1: rules in force from two records; the two-rule answer covers as many rules and is still asked, not paired."""
@@ -163,16 +163,24 @@ class TestKeptRuleEs(_KeptRule, SnapshotWorkspaceCase):
 
 
 class TestWithoutAKeptRule(_ProjectCoverage, SnapshotWorkspaceCase):
-    """Control, green today: with one record in force (same-count answers) nothing extra is asked."""
+    """Control: with one record in force (same-count answers) each re-answer asks once and answer A replaces by text.
 
-    def test_without_a_kept_rule_nothing_changes(self) -> None:
+    H29-02 (0.52.0, SC-02): this control pinned "nothing is asked, the same count pairs by position" (0.43.0); a same-count
+    re-answer now asks too. What it still pins: one record in force at a time, one question per re-answer, A chains."""
+
+    def test_without_a_kept_rule_each_re_answer_asks_once(self) -> None:
         t = {"answer": "Answer", "owner": "Owner / source", "evidence": "Evidence or reference", "status": "Decision status"}
         for index, extra in enumerate(("", " and the date")):
             text = (f"### GAP-ACCEPTANCE\n- {t['answer']}: {self.same_count[:-1]}{extra}.\n- {t['owner']}: Head of Purchasing\n"
                     f"- {t['evidence']}: board note 2026-11-2{index + 7}\n- {t['status']}: confirmed\n")
             Path(f"input/same-{index}.md").write_text(text, encoding="utf-8")
             self.reanswer(f"input/same-{index}.md")
-        self.assertEqual(coverage_gaps(), [])
+            pending = [gap_id for gap_id, status in coverage_gaps() if status == "OPEN"]
+            self.assertEqual(len(pending), 1, f"expected one open GAP-COV question, found {coverage_gaps()}")
+            Path(f"input/cov-{index}.md").write_text(coverage_answer("en", pending[0], "A"), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", f"input/cov-{index}.md")
+            self.regenerate()
+        self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED", "CLOSED"])
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002", "SPEC-U-003", "SPEC-U-004"])
 
 

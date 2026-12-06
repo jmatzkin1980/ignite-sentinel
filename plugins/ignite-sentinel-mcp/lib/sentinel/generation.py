@@ -43,10 +43,12 @@ from .compilers.specs import (
     delta_value,
     read_spec_units,
     record_spec_unit_delta,
+    refresh_out_of_force_section,
     render_backlog_seed_rows,
     render_spec_unit,
     render_spec_units_index,
     render_specs,
+    rules_out_of_force,
     spec_unit_delta_entry,
     spec_unit_pattern,
     spec_unit_relative_path,
@@ -262,6 +264,12 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     config = load_config(project_id)
     # IMP-151: soft gate — warn when the foundation drifted since last generation.
     enforce_foundation_drift_gate(project_id, "specs", config)
+    # H29-04 (SC-07): which rules an answer replaced or retired, read once; requirements.md names them in a regenerated
+    # section (before its text is read below, and before the drift baseline is recorded), the PRD and specs.md drop them
+    # from "Confirmed EARS Requirements" and the units are marked from the same map
+    ears_rows = load_ears_requirements(project_id)
+    out_of_force = rules_out_of_force(project_id, ears_rows)
+    refresh_out_of_force_section(project_id, out_of_force)
     req_path = base / "02_requirements" / "requirements.md"
     brief_path = base / "02_requirements" / "project-brief.md"
     source_path = brief_path if brief_path.exists() else req_path
@@ -276,7 +284,8 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     context = get_multi_domain_context(req_text, project_id)
     generation_context = build_specs_generation_context(project_id, req_text)
     context["prd_sections"] = generation_context["sections"]
-    context["ears_requirements"] = load_ears_requirements(project_id)
+    context["ears_requirements"] = ears_rows
+    context["ears_out_of_force"] = out_of_force
     seed_text = read_artifact_text(base / "01_discovery" / "identity_seeds.md")
     decision_text = read_artifact_text(base / "01_discovery" / "decisions.md")
     context["gap_answers"] = parse_gap_answers(seed_text + "\n" + decision_text)
@@ -355,7 +364,7 @@ def _generate_specs(project_id: str) -> dict[str, object]:
                     "ears_requirement",
                     req_path_for_units,
                     f"{ears_id} normalized EARS requirement",
-                    status="confirmed",
+                    status=ears_node_status(ears_id, out_of_force),  # H29-04 fix round 2: not confirmed once out of force
                     domain="product",
                 )
                 add_edge(project_id, unit_node, ears_node, "traces_to")
@@ -587,6 +596,8 @@ def _generate_backlog(
         **({"replaced_stories": replacements["marked"]} if replacements["marked"] else {}),
         **({"replacement_review": replacements["review"]} if replacements["review"] else {}),
         **({"retired_stories": replacements["retired"]} if replacements["retired"] else {}),
+        # 0.52.0 release review I-1: the stories of rules an open GAP-COV question holds, {story: question}
+        **({"blocked_stories": blocked} if (blocked := {str(s["id"]): str(s["blocked_by"]) for s in story_specs if s.get("blocked_by")}) else {}),
     }
 
 
@@ -646,13 +657,16 @@ def build_backlog_generation_context(
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
     domain_snapshot = domain_context_snapshot(project_id)
+    ears_rows = load_ears_requirements(project_id)
     pack = {
         "project_id": project_id,
         "workflow": "backlog_generation",
         "retrieval_plan": {"workflow": plan["workflow"], "version": plan["version"]},
         "slicing_model": "vertical_value_slices_with_spidr_lawrence_invest",
         "domain_context_snapshot": domain_snapshot,
-        "ears_requirements": load_ears_requirements(project_id),
+        "ears_requirements": ears_rows,
+        # H29-04 fix round 1: the epics list and trace only the rules in force, read as `/specs` reads them
+        "ears_out_of_force": rules_out_of_force(project_id, ears_rows, reconcile=False),  # only /specs reconciles
         "sections": sections,
         "disclosure_budget": disclosure_budget,
         "domain_context_coverage": [],
@@ -752,6 +766,8 @@ def implementation_readiness_for_story(story: dict[str, Any]) -> dict[str, Any]:
     pending_contract = pending_execution_fields(execution)
     blockers = [f"Pending domain context: {domain}" for domain in pending_domains]
     blockers.extend(f"Pending execution field: {field}" for field in pending_contract)
+    if story.get("blocked_by"):  # 0.52.0 release review I-1: an open GAP-COV question holds the story's rule
+        blockers.insert(0, f"Pending decision: {story['blocked_by']}")
     status = "ready" if not blockers else "needs-context"
     score_basis = len(required_domains_for_story(story)) + 3  # domains + execution contract fields
     readiness_score = round(max(0.0, 1.0 - len(blockers) / score_basis), 3)
@@ -921,6 +937,16 @@ def pending_execution_fields(execution: dict[str, Any]) -> list[str]:
     if isinstance(design_signal, dict) and design_signal.get("status") == "Pending":
         pending.append("design_match")
     return pending
+
+
+def ears_node_status(ears_id: str, out_of_force: dict[str, dict[str, str]]) -> str:
+    """H29-04 (fix round 2): the graph status of an EARS node: `replaced` or `retired` once an answer took the rule out of
+    force (`rules_out_of_force`), `pending_decision` while an open question holds it (release review I-1), else
+    `confirmed`; the traceability matrix shows it."""
+    why = out_of_force.get(ears_id) or {}
+    if why.get("pending"):  # release review I-1: an open GAP-COV question holds it
+        return "pending_decision"
+    return "replaced" if why.get("replaced_by") else "retired" if why.get("retired_by") else "confirmed"
 
 
 def load_ears_requirements(project_id: str) -> list[dict[str, str]]:

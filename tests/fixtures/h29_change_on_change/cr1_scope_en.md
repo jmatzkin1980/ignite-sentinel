@@ -1,0 +1,12 @@
+### GAP-SCOPE
+- Answer: Drafts of the supplier registration and the reminder of pending approvals.
+- Border:
+  - new | screen | Save draft button in the registration form
+  - new | rule | Draft expiry after 30 days
+  - adjacent | rule | Approval reminder
+  - adjacent | data | Supplier table
+  - preserved | rule | Tax id validation
+  - preserved | process | Approval by amount
+- Owner / source: Head of Purchasing (L.O.)
+- Evidence or reference: change request CR-1
+- Decision status: confirmed

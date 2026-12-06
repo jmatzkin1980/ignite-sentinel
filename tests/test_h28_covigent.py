@@ -57,10 +57,14 @@ class Trigger(unittest.TestCase):
         self.assertTrue(needs_question([self.two], self.one))
         self.assertTrue(needs_question([self.two], []))
 
-    def test_same_or_more_rules_against_one_record_asks_nothing(self) -> None:
+    def test_same_or_more_rules_against_one_record_ask_unless_identical(self) -> None:
+        """H29-02 (0.52.0, SC-02): the same count or more no longer pairs by position; only an identical repeat (or no rule in
+        force) asks nothing."""
         self.assertFalse(needs_question([self.two], self.two))
-        self.assertFalse(needs_question([self.one], self.two))
+        self.assertFalse(needs_question([self.two], [{"id": "REQ-EARS-009", "statement": "B."}, {"id": "REQ-EARS-008", "statement": " a "}]))
         self.assertFalse(needs_question([], self.one))
+        self.assertTrue(needs_question([self.one], self.two))
+        self.assertTrue(needs_question([self.one], [{"id": "REQ-EARS-002", "statement": "a, adjusted"}]))
 
 
 class Pairing(unittest.TestCase):

@@ -172,6 +172,13 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         sync = ok("sync", P, "--source", "input/sync_note_board_en.md", "--analysis", "input/sync_analysis_board_en.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/sync_answer_acceptance_en.md")  # the second acceptance answer
+        # H29-02 (0.52.0, SC-02): the second answer asks "replace or complement?"; the page's walk answers A (replace)
+        from tests.inc9d_support import coverage_gaps
+        from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+
+        (question, _status), = coverage_gaps()
+        Path("input/coverage-answer.md").write_text(coverage_answer("en", question, "A"), encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
         ok("specs", P)
         r["backlog"] = ok("backlog", P).json
         ok("backlog-status", P)

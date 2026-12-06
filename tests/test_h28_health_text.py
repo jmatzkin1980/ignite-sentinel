@@ -17,6 +17,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "criteria_no_parent_story": ("finding", "AC-001 has no parent user story."),
     "blocking_gaps_open": ("finding", "Blocking gaps remain open."),
     "metric_without_source": ("finding", "Metric without explicit source detected in note.md."),
+    "coverage_question_open": ("finding", "Coverage question GAP-COV-1A2B3C4D is open: rules REQ-EARS-003, REQ-EARS-004 are pending its decision."),
     "node_not_indexed": ("finding", "PRD-001 is not indexed in memory."),
     "path_outside_workspace": ("finding", "NOTE-001 points outside the workspace: C:/elsewhere/x.md. Move the file into the workspace and regenerate it."),
     "path_missing": ("finding", "NOTE-002 points to a path that does not exist: 03_specs/gone.md."),
@@ -61,7 +62,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
 SPANISH_ALREADY = {"story_replaced_in_progress", "change_stale_stories"}  # the producer writes es/en itself
 ENGLISH = ("has no ", " is not ", "remain", "Run /", " points ", "does not exist", "Raw input", "Metric without", "Open implementation",
            "Backlog contains", "Knowledge changed", "Semantic change", "Domain context", "Governed artifact", "Hand edit",
-           "Derived artifact", "Foundation for", "Project holds", "Blocking gaps", "Move the file")
+           "Derived artifact", "Foundation for", "Project holds", "Blocking gaps", "Move the file", "Coverage question", "pending its")
 DATA = re.compile(r"`[^`]+`|\b[A-Z][A-Z0-9]*-\d+\b|(?<![\w/:])/[a-z][\w-]*|[\w./-]+\.(?:md|json|html)\b|\d{2}_\w+/[\w./*-]+")
 
 

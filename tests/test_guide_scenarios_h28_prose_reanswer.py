@@ -18,7 +18,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
+from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
 
 FX2C = ROOT / "tests" / "fixtures" / "h28_2c"
@@ -88,7 +88,7 @@ class _ProseReanswer:
             self.assertIn(rule, self.question_text(opened[0]), f"{rule} is not named in the question")
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_resolve_gaps_prose_reanswer_opens_the_same_question(self) -> None:
         before = self.replaced_units()
@@ -143,7 +143,10 @@ class _ProseReanswer:
 
 
 class _BeforeBacklog:
-    """Control: before the first backlog nothing is replaced and nothing is asked (0.43.0's design, unchanged)."""
+    """Before the first backlog nothing is replaced or stamped; H29-02 (0.52.0, SC-02): the prose re-answer asks there too.
+
+    This class pinned "nothing is asked before the first backlog" (0.43.0's design); the owner's ruling for H29-02 screens
+    every re-answer of a question with rules in force, before and after the first backlog. Stamping stays after-backlog."""
 
     language = "en"
     request: tuple[str, Path] = ("request_alta_en.md", _ProjectCoverage.request[1])
@@ -164,12 +167,13 @@ class _BeforeBacklog:
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
         ok("resolve-gaps", P, "--source", "input/answers.md")
 
-    def test_before_the_first_backlog_nothing_changes(self) -> None:
+    def test_before_the_first_backlog_it_asks_and_stamps_nothing(self) -> None:
         ok("sync", P, "--source", "input/minutes_prose.md")
         ok("resolve-gaps", P, "--source", "input/prose_reanswer.md")
-        self.assertEqual(coverage_gaps(), [], "a question was opened before the first backlog")
+        self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"], "one question, asked once for both prose re-answers")
         state = json.loads((workspace_path(P) / "state.json").read_text(encoding="utf-8"))
-        self.assertEqual(state.get("coverage_questions", {}), {})
+        (entry,) = state.get("coverage_questions", {}).values()
+        self.assertEqual(([o["id"] for o in entry["old"]], entry["new"]), (list(RULES), []))
         self.assertEqual(state.get("ears_after_backlog", []), [])
 
 

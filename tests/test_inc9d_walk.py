@@ -1,7 +1,7 @@
 """IMP-441 (0.44.0) release walk, lean: the corrections seen from the CLI, in both languages and in a series.
 
 - project, es and en: `/init` -> `/validate` (VALID with the "nothing generated yet" warning) -> backlog -> a rule answer with
-  fewer rules -> `GAP-COV` open, nothing Stale, `/health` CLEAN -> `Option: A` -> the replacement is recorded; event ids `EVT-`.
+  fewer rules -> `GAP-COV` open, nothing Stale, `/health` DIRTY only by the question (release review I-1) -> `Option: A` -> the replacement is recorded; event ids `EVT-`.
 - series: `/implementation-feedback --release r1` twice -> the report accumulates; the release validates with its own feedback blocker, not a phantom one.
 The change-side coverage leg lives in the 9b tests; the change story text in `test_inc9d_story_text`.
 """
@@ -13,7 +13,7 @@ import unittest
 
 from tests import test_guide_scenarios_inc9d_coverage as cov
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import P, JsonBackend, cli, coverage_gaps, ok, stage, workdir
+from tests.inc9d_support import P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, ok, question_verdict, stage, workdir
 from tests.test_guide_scenarios_inc9d_series import FIRST, SECOND, report_text
 from tests.test_inc9c_series_decisions import confirmed_series
 
@@ -37,7 +37,7 @@ class _ProjectWalk(cov._ProjectCoverage):
         self.assertEqual(self.replaced_units(), [])
         self.assertNotIn("Stale", set(self.statuses().values()))
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
         self.answer_question("A")
         self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED"])
@@ -54,6 +54,8 @@ class ProjectWalkEs(_ProjectWalk, SnapshotWorkspaceCase):
     request = ("pedido_alta.md", cov.FX_ES)
     first_answers = cov.FX9D / "coverage_answers_es.md"
     one_rule = cov.FX9D / "coverage_one_rule_es.md"
+    # H29-02: the Spanish rules, as the es scenario has them (the English ones only "replaced" by position, never by text)
+    same_count = cov.TestCoverageQuestionEs.same_count
 
 
 class SeriesWalk(unittest.TestCase):

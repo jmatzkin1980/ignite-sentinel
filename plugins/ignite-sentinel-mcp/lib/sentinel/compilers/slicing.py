@@ -543,6 +543,8 @@ def build_backlog_story_specs(
             "acceptance": acceptance_criteria_for_spec_unit_story(story_id, unit, statement, language),
             "source_unit": str(unit.get("id", "")),
         }
+        if unit.get("pending_decision"):  # 0.52.0 release review I-1: an open GAP-COV question holds the unit's rule
+            story["blocked_by"] = str(unit["pending_decision"])
         if unit.get("change"):
             story["change"] = str(unit["change"])
             story["delta"] = str(unit.get("delta", ""))
