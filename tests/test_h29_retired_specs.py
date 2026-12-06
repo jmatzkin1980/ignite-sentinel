@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
+from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -200,6 +201,44 @@ class _RetiredBySupersededSource:
         ok("specs", P)  # idempotent: a second /specs writes the same section
         self.assertEqual(self.read("02_requirements/requirements.md"), text)
 
+    @expected_defect("H29-04")
+    def test_traceability_matrix_no_longer_calls_the_rule_confirmed(self) -> None:
+        """Fix round 2 (I-1): the graph node of the retired rule says `retired`, so the matrix no longer calls it confirmed."""
+        ok("trace", P)
+        matrix = self.read("06_traceability/traceability_matrix.md")
+        rows = [line for line in matrix.splitlines() if f"`{self.retired}` | ears_requirement |" in line]
+        node_rows = [line for line in rows if line.count("|") == 6]  # Artifact Registry: 5 cells
+        edges = [line for line in rows if line.count("|") == 8]  # Edge Matrix: 7 cells, the target status last
+        self.assertTrue(node_rows and edges, "the matrix has no node or edge row for the retired rule")
+        for line in node_rows:
+            self.assertNotIn("| confirmed |", line, "the matrix still calls the retired rule confirmed")
+            self.assertIn("| retired |", line)
+        for line in edges:
+            self.assertTrue(line.rstrip().endswith("| retired |"), f"an edge to the retired rule shows it confirmed: {line}")
+        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+
+    def test_the_next_rule_takes_the_next_id_after_the_section_exists(self) -> None:
+        """Fix round 2 (M-3): the section names ids again; the next EARS row still takes max + 1, inside the table."""
+        before = [str(r["id"]) for r in parse_ears_requirements(self.read("02_requirements/requirements.md"))]
+        rule = ("When a supplier registration is approved, the system shall send a confirmation to the Purchasing analyst."
+                if self.language == "en" else
+                "Cuando se aprueba un alta de proveedor, el sistema deberá enviar una confirmación al analista de Compras.")
+        Path("input/answers/new-rule.md").write_text(answer_block("GAP-DESIGN-STATES", rule, "workshop 2026-12-01"),
+                                                     encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/answers/new-rule.md")
+        after = parse_ears_requirements(self.read("02_requirements/requirements.md"))
+        newest = max(int(i.rsplit("-", 1)[1]) for i in before)
+        added = [r for r in after if str(r["id"]) not in before]
+        self.assertEqual([str(r["id"]) for r in added], [f"REQ-EARS-{newest + 1:03d}"], "the next EARS id was skipped or the row was lost")
+
+    def test_specs_prd_and_epics_are_stable_on_a_second_run(self) -> None:
+        """Fix round 2 (M-3): a second /specs and /backlog write the same specs.md, prd.md and epics."""
+        names = ["03_specs/specs.md", "03_specs/prd.md", *(f"04_backlog/{p.name}" for p in sorted((self.ws / "04_backlog").glob("EPIC-*.md")))]
+        first = {name: self.read(name) for name in names}
+        ok("specs", P)
+        ok("backlog", P)
+        self.assertEqual({name: self.read(name) for name in names}, first)
+
 
 class TestRetiredById(_RetiredBySupersededSource, SnapshotWorkspaceCase):
     """`- Delta: REMOVED REQ-EARS-003`."""
@@ -242,19 +281,41 @@ class TestReplacedAndDrafts(unittest.TestCase):
     def confirmed(self, rel: str, heading: str) -> str:
         return section_of((workspace_path(P) / rel).read_text(encoding="utf-8"), heading)
 
+    def reanswer(self, option: str) -> None:
+        """The H29-02 walk: GAP-DESIGN-STATES answered (3 working days) and answered again (5), then the question answered."""
+        from tests.inc9d_support import FX9D
+        import shutil
+
+        self.begin()
+        shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")
+        ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
+        Path("input/answers/v1.md").write_text(REANSWER_V1, encoding="utf-8")
+        Path("input/answers/v2.md").write_text(REANSWER_V2, encoding="utf-8")
+        ok("sync", P, "--source", "input/answers/v1.md")
+        ok("sync", P, "--source", "input/answers/v2.md")
+        (question, _status), = coverage_gaps()
+        Path("input/coverage-answer.md").write_text(coverage_answer("en", question, option), encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
+        ok("specs", P)
+
+    def test_option_b_keeps_both_rules_confirmed(self) -> None:
+        """Fix round 2 (M-3): B keeps both rules in force: both confirmed, no retired-or-replaced note anywhere."""
+        with workdir():
+            self.reanswer("B")
+            ok("backlog", P)
+            kept = [self.rule_id("3 working days"), self.rule_id("5 working days")]
+            for rel, heading in (("03_specs/specs.md", "## Confirmed EARS Requirements"),
+                                 ("03_specs/prd.md", "### Confirmed EARS Requirements"),
+                                 ("04_backlog/EPIC-001.md", "## Confirmed EARS Requirements")):
+                for rule in kept:
+                    self.assertIn(rule, self.confirmed(rel, heading), f"{rel} dropped {rule}, which B keeps")
+                self.assertNotIn("Retired or replaced EARS rules", (workspace_path(P) / rel).read_text(encoding="utf-8"))
+            requirements = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+            self.assertNotIn("## Retired or replaced EARS rules", requirements)
+
     def test_a_replaced_rule_is_not_confirmed(self) -> None:
         with workdir():
-            self.begin()
-            from tests.inc9d_support import FX9D
-            import shutil
-
-            shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")
-            ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
-            Path("input/answers/v1.md").write_text(REANSWER_V1, encoding="utf-8")
-            Path("input/answers/v2.md").write_text(REANSWER_V2, encoding="utf-8")
-            ok("sync", P, "--source", "input/answers/v1.md")
-            ok("sync", P, "--source", "input/answers/v2.md")
-            self.answer_a()
+            self.reanswer("A")
             old, new = self.rule_id("3 working days"), self.rule_id("5 working days")
             for rel, heading in (("03_specs/specs.md", "## Confirmed EARS Requirements"),
                                  ("03_specs/prd.md", "### Confirmed EARS Requirements")):
