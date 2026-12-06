@@ -16,21 +16,25 @@ import io
 import json
 import os
 import shutil
+import sys
 import tempfile
 import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from sentinel.cli import main
-from sentinel.memory import (
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers import capture_stderr_fd  # noqa: E402
+
+from sentinel.cli import main  # noqa: E402
+from sentinel.memory import (  # noqa: E402
     ContextBroker,
     chunk_passes_filters,
     lancedb_where,
     reindex_workspace,
     retrieve_filters,
 )
-from sentinel.sources import load_source_manifest
+from sentinel.sources import load_source_manifest  # noqa: E402
 
 HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
 PID = "LIFE"
@@ -53,23 +57,6 @@ def _run(argv: list[str]) -> dict:
         raise AssertionError(f"{argv} exited {code}: {out.getvalue()}")
     return json.loads(out.getvalue())
 
-
-def _capture_stderr_fd(action) -> str:
-    """Run `action` with the process stderr (fd 2, where Rust writes a panic) sent to a temp file."""
-    import sys
-
-    sys.stderr.flush()
-    saved = os.dup(2)
-    with tempfile.TemporaryFile() as sink:
-        os.dup2(sink.fileno(), 2)
-        try:
-            action()
-        finally:
-            sys.stderr.flush()
-            os.dup2(saved, 2)
-            os.close(saved)
-        sink.seek(0)
-        return sink.read().decode("utf-8", "replace")
 
 
 class LifecycleMixin:
@@ -302,6 +289,13 @@ class LifecycleMixin:
         self.assertEqual({hit["status"] for hit in superseded}, {"superseded"})
         history = self._hits(broker, include_history=True)
         self.assertEqual(self._words(history), {"zebrafinch", "kestrelwing"})
+        # Starvation: every Lance candidate is a legacy row the Python filter drops.
+        starved = self._broker()
+        legacy = [c["chunk_id"] for c in starved.data["chunks"] if "zebrafinch" in c["text"]]
+        starved._table = starved._table if starved._table is not None else object()
+        starved._lancedb_candidates = lambda *a, **k: {cid: {"score": 0.5, "vector_rank": 1} for cid in legacy}
+        self.assertEqual(self._words(self._hits(starved)), {"kestrelwing"})
+        self.assertEqual(starved.last_candidate_source, "json-fullscan")
         plain = ContextBroker(PID)
         plain._table = None
         for kwargs in ({}, {"status": "superseded"}, {"include_history": True}):
@@ -330,7 +324,7 @@ class LifecycleMixin:
                 reindex_workspace(PID, full=True)
             broker_reason.append(self._broker().lancedb_degraded_reason)
 
-        captured = _capture_stderr_fd(flow)
+        captured = capture_stderr_fd(flow)
         self.assertNotIn("panicked", captured)
         self.assertNotIn("optimize unavailable", broker_reason[0])
         self.assertEqual(self._words(self._hits()), {"kestrelwing"})
