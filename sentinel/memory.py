@@ -1122,6 +1122,10 @@ class ContextBroker:
                     pending = max(pending, int(getattr(stats, "num_unindexed_rows", 0) or 0))
         except Exception:
             pass
+        except BaseException as exc:  # a Rust panic in the stats read must not abort the pass
+            if not is_lance_panic(exc):
+                raise
+            self.lancedb_degraded_reason = f"index stats (Rust panic caught): {type(exc).__name__}: {exc}"
         return pending >= lance_optimize_threshold(table_rows)
 
     def _guarded_lance_call(self, label: str, call: Callable[[], Any]) -> bool:
