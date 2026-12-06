@@ -119,7 +119,6 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 - `GAP-DESIGN-FLOW` (design, medium): User journey, screen flow, or interaction model is not explicit in source or design context.
 - `GAP-DESIGN-STATES` (design, medium): Required UI states for loading, empty, error, and recovery are not explicit.
 - `GAP-DESIGN-PROTOTYPE-INPUT` (design, medium): The requirement does not make clear what Design must prototype or validate in user flows.
-- `GAP-COV-2FA5D508` (quality, medium): GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-006) and the rules in force are 1 (REQ-EARS-001). The new one repeats or adjusts: none. It does not cover: REQ-EARS-001 «When queue metrics are available, the system shall display open risk queues.». Until you answer, nothing earlier is marked replaced. Earlier pending answers the newest one stands in for: REQ-EARS-002 «When a case breaches SLA, the system shall flag the queue as high risk.»; REQ-EARS-003 «When a queue has no open cases, the system shall hide risk indicators.»; REQ-EARS-004 «While risk data is stale, the system shall show a stale data warning.»; REQ-EARS-005 «If the metrics service is unavailable, then the system shall show risk status unknown.».
 
 ## 9. Readiness for PRD, Specs and Backlog
 

@@ -1024,7 +1024,7 @@ Client / domain response:
 
 - Lens: `quality`
 - Severity: `medium`
-- Status: `OPEN`
+- Status: `CLOSED`
 - Related requirement: `REQ-001`
 
 Brief description:
@@ -1047,11 +1047,6 @@ A decision plus owner/source, evidence, and whether it is confirmed or pending.
 
 Example of a useful answer:
 A useful answer names the decision, owner/source, evidence, and whether the answer is confirmed or pending.
-
-Cited candidate options (not selected):
-- Option A (recommended: inferred, never applied by itself): Confirm `REQ-EARS-001 // REQ-EARS-006` is in scope and answer the missing `Information Needed` detail. Local citation: `REQ-EARS-001 // REQ-EARS-006`.
-- Option B: Confirm `REQ-EARS-001 // REQ-EARS-006` is context-only, out of scope, or pending, and state the boundary. Local citation: `REQ-EARS-001 // REQ-EARS-006`.
-These options do not close the gap; the BA/owner must confirm an answer.
 
 
 Client / domain response:
@@ -1101,7 +1096,7 @@ This table is kept for Sentinel traceability and automated processing.
 | GAP-DESIGN-FLOW | design | medium | OPEN | `REQ-001` | User journey, screen flow, or interaction model is not explicit in source or design context. | Which user journey, screens, flows, copy, or interaction changes are in scope? | Context folders and source input. | dashboard | checklist | N/A | RU-001 | domain | N/A |
 | GAP-DESIGN-STATES | design | medium | OPEN | `REQ-001` | Required UI states for loading, empty, error, and recovery are not explicit. | What loading, empty, error, recovery, and accessibility states must be handled? | Context folders and source input. | dashboard | checklist | N/A | RU-001 | domain | N/A |
 | GAP-DESIGN-PROTOTYPE-INPUT | design | medium | OPEN | `REQ-001` | The requirement does not make clear what Design must prototype or validate in user flows. | What should Design prototype or validate, and which users, journey moments, states, and visual references should guide it? | Context folders and source input. | dashboard | checklist | N/A | RU-001 | domain | N/A |
-| GAP-COV-2FA5D508 | quality | medium | OPEN | `REQ-001` | GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-006) and the rules in force are 1 (REQ-EARS-001). The new one repeats or adjusts: none. It does not cover: REQ-EARS-001 «When queue metrics are available, the system shall display open risk queues.». Until you answer, nothing earlier is marked replaced. Earlier pending answers the newest one stands in for: REQ-EARS-002 «When a case breaches SLA, the system shall flag the queue as high risk.»; REQ-EARS-003 «When a queue has no open cases, the system shall hide risk indicators.»; REQ-EARS-004 «While risk data is stale, the system shall show a stale data warning.»; REQ-EARS-005 «If the metrics service is unavailable, then the system shall show risk status unknown.». | Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001), and it also retires the earlier pending answers REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (each replaced by the newest answer); (B) it complements: the new rules are added and nothing is replaced. The earlier pending answers (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) stay in force too. | Context folders and source input. | REQ-EARS-001 // REQ-EARS-006 | coverage | N/A | N/A | domain | N/A |
+| GAP-COV-2FA5D508 | quality | medium | CLOSED | `REQ-001` | GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-006) and the rules in force are 1 (REQ-EARS-001). The new one repeats or adjusts: none. It does not cover: REQ-EARS-001 «When queue metrics are available, the system shall display open risk queues.». Until you answer, nothing earlier is marked replaced. Earlier pending answers the newest one stands in for: REQ-EARS-002 «When a case breaches SLA, the system shall flag the queue as high risk.»; REQ-EARS-003 «When a queue has no open cases, the system shall hide risk indicators.»; REQ-EARS-004 «While risk data is stale, the system shall show a stale data warning.»; REQ-EARS-005 «If the metrics service is unavailable, then the system shall show risk status unknown.». | Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001), and it also retires the earlier pending answers REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (each replaced by the newest answer); (B) it complements: the new rules are added and nothing is replaced. The earlier pending answers (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) stay in force too. | Context folders and source input. | REQ-EARS-001 // REQ-EARS-006 | coverage | N/A | N/A | domain | answered |
 
 ## Resolution Trace
 

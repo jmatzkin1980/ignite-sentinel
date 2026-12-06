@@ -103,6 +103,12 @@ SCENARIOS = {
             "### GAP-ACCEPTANCE\n- Answer: {s}\n- Owner / source: Client workshop\n"
             "- Evidence or reference: EARS {i}\n- Decision status: confirmed\n"
         ),
+        # The answer to the "replace or complement?" question the re-answers open (`{gap}` is its GAP-COV id).
+        "coverage": (
+            "### {gap}\n- Answer: The six answers complement each other: every rule stays in force.\n"
+            "- Option: B\n- Owner / source: Client workshop\n- Evidence or reference: EARS 1-6\n"
+            "- Decision status: confirmed\n"
+        ),
     },
     "es": {
         "project_id": "GOLDEN_ES",
@@ -119,6 +125,11 @@ SCENARIOS = {
         "answer": (
             "### GAP-ACCEPTANCE\n- Respuesta: {s}\n- Owner / fuente: Taller con cliente\n"
             "- Evidencia o referencia: EARS {i}\n- Estado de decisión: confirmado\n"
+        ),
+        "coverage": (
+            "### {gap}\n- Respuesta: Las seis respuestas se complementan: todas las reglas siguen vigentes.\n"
+            "- Opción: B\n- Owner / fuente: Taller con cliente\n- Evidencia o referencia: EARS 1-6\n"
+            "- Estado de decisión: confirmado\n"
         ),
     },
 }
@@ -146,6 +157,18 @@ def _generate(scenario: dict) -> dict[str, str]:
                 answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                 if main(["resolve-gaps", pid, "--source", str(answer)]) != 0:
                     raise AssertionError(f"resolve-gaps {index} failed")
+            # 0.52.0 release review I-1: answering GAP-ACCEPTANCE again opens the "replace or complement?" question and
+            # holds its rules as pending (/health DIRTY, /quality refuses). The six answers are meant together, so the
+            # happy path answers it B (complement): every rule stays in force.
+            from sentinel.coverage_question import open_question_ids
+
+            questions = open_question_ids(pid)
+            if len(questions) != 1:
+                raise AssertionError(f"expected one coverage question, found {questions}")
+            coverage = tmp / "answer-coverage.md"
+            coverage.write_text(scenario["coverage"].format(gap=questions[0]), encoding="utf-8")
+            if main(["resolve-gaps", pid, "--source", str(coverage)]) != 0 or open_question_ids(pid):
+                raise AssertionError("the coverage question did not close")
             for command in ("brief", "specs", "backlog", "quality", "trace"):
                 if main([command, pid]) != 0:
                     raise AssertionError(f"{command} failed")

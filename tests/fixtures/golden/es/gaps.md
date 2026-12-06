@@ -992,7 +992,7 @@ Respuesta del cliente / dominio:
 
 - Lente: `quality`
 - Severidad: `medium`
-- Estado: `OPEN`
+- Estado: `CLOSED`
 - Requerimiento relacionado: `REQ-001`
 
 Descripción breve:
@@ -1015,11 +1015,6 @@ Una decisión más owner/fuente, evidencia y si está confirmada o pendiente.
 
 Ejemplo de respuesta útil:
 Una respuesta útil indica decisión, owner/fuente, evidencia y si está confirmado o pendiente.
-
-Opciones candidatas citadas (no seleccionadas):
-- Opcion A (recomendada: inferida, no se aplica sola): Confirmar que `REQ-EARS-001 // REQ-EARS-006` esta dentro del alcance y responder el detalle faltante de `Información necesaria`. Cita local: `REQ-EARS-001 // REQ-EARS-006`.
-- Opcion B: Confirmar que `REQ-EARS-001 // REQ-EARS-006` es solo contexto, fuera de alcance o pendiente, y explicitar el limite. Cita local: `REQ-EARS-001 // REQ-EARS-006`.
-Estas opciones no cierran el gap; el BA/owner debe confirmar una respuesta.
 
 
 Respuesta del cliente / dominio:
@@ -1069,7 +1064,7 @@ Esta tabla se mantiene para trazabilidad y procesamiento automático de Sentinel
 | GAP-DESIGN-FLOW | design | medium | OPEN | `REQ-001` | El journey de usuario, flujo de pantallas o modelo de interacción no está explícito en el input o contexto de diseño. | ¿Qué journey, pantallas, flujos, copy o cambios de interacción están dentro del alcance? | Carpetas de contexto e input fuente. | N/A | checklist | N/A | N/A | domain | N/A |
 | GAP-DESIGN-STATES | design | medium | OPEN | `REQ-001` | No están explícitos los estados requeridos de UI: loading, empty, error y recuperación. | ¿Qué estados de loading, empty, error, recuperación y accesibilidad deben contemplarse? | Carpetas de contexto e input fuente. | N/A | checklist | N/A | N/A | domain | N/A |
 | GAP-DESIGN-PROTOTYPE-INPUT | design | medium | OPEN | `REQ-001` | No queda claro qué debe prototipar o validar Diseño en los flujos de usuario. | ¿Qué debería prototipar o validar Diseño, y qué usuarios, momentos del journey, estados y referencias visuales deberían guiarlo? | Carpetas de contexto e input fuente. | N/A | checklist | N/A | N/A | domain | N/A |
-| GAP-COV-2FA5D508 | quality | medium | OPEN | `REQ-001` | GAP-ACCEPTANCE se respondió de nuevo con 1 regla(s) (REQ-EARS-006) y las reglas vigentes son 1 (REQ-EARS-001). La nueva repite o ajusta: ninguna. No cubre: REQ-EARS-001 «Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas.». Mientras no respondas, nada de lo anterior se marca reemplazado. Respuestas pendientes anteriores, a las que la más nueva reemplaza: REQ-EARS-002 «Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto.»; REQ-EARS-003 «Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo.»; REQ-EARS-004 «Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos.»; REQ-EARS-005 «Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido.». | ¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001), y además retira las respuestas pendientes anteriores REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (las reemplaza la respuesta más nueva); (B) complementa: las reglas nuevas se suman y no se reemplaza nada. Las respuestas pendientes anteriores (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) también siguen vigentes. | Carpetas de contexto e input fuente. | REQ-EARS-001 // REQ-EARS-006 | coverage | N/A | N/A | domain | N/A |
+| GAP-COV-2FA5D508 | quality | medium | CLOSED | `REQ-001` | GAP-ACCEPTANCE se respondió de nuevo con 1 regla(s) (REQ-EARS-006) y las reglas vigentes son 1 (REQ-EARS-001). La nueva repite o ajusta: ninguna. No cubre: REQ-EARS-001 «Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas.». Mientras no respondas, nada de lo anterior se marca reemplazado. Respuestas pendientes anteriores, a las que la más nueva reemplaza: REQ-EARS-002 «Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto.»; REQ-EARS-003 «Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo.»; REQ-EARS-004 «Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos.»; REQ-EARS-005 «Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido.». | ¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001), y además retira las respuestas pendientes anteriores REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (las reemplaza la respuesta más nueva); (B) complementa: las reglas nuevas se suman y no se reemplaza nada. Las respuestas pendientes anteriores (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) también siguen vigentes. | Carpetas de contexto e input fuente. | REQ-EARS-001 // REQ-EARS-006 | coverage | N/A | N/A | domain | answered |
 
 ## Trazabilidad de resolución
 

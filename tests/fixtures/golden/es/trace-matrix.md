@@ -59,6 +59,10 @@ This matrix supports the Sentinel vNext golden thread. Source files remain autho
 | `EVT-006` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
 | `EVT-006` | change | `DEC-003` | decision | confirms | quality | confirmed |
 | `EVT-006` | change | `REQ-002` | ears_requirement | normalizes | quality | confirmed |
+| `EVT-007` | change | `DEC-009` | gap_resolution_report | produces | product | active |
+| `EVT-007` | change | `GAP-001` | gap_report | resolves | product | open |
+| `EVT-007` | change | `SEED-002` | identity_seed | confirms | quality | confirmed |
+| `EVT-007` | change | `DEC-003` | decision | confirms | quality | confirmed |
 | `REQ-001` | requirement | `REQ-003` | project_brief | crystallizes | product | active |
 | `SEED-001` | identity_seed_bank | `REQ-003` | project_brief | grounds | product | active |
 | `DISC-002` | lens_review | `REQ-003` | project_brief | informs | product | active |
@@ -164,6 +168,8 @@ This matrix supports the Sentinel vNext golden thread. Source files remain autho
 | `DEC-007` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-5_gap_resolution_report.md` |
 | `EVT-006` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-6.md` |
 | `DEC-008` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-6_gap_resolution_report.md` |
+| `EVT-007` | change | product | pending | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-coverage.md` |
+| `DEC-009` | gap_resolution_report | product | active | `workspaces/[PROJECT_ID]/07_changes/00_client_responses/answer-coverage_gap_resolution_report.md` |
 | `REQ-003` | project_brief | product | active | `workspaces/[PROJECT_ID]/02_requirements/project-brief.md` |
 | `PRD-001` | prd | product | active | `workspaces/[PROJECT_ID]/03_specs/prd.md` |
 | `SPEC-001` | spec | product | active | `workspaces/[PROJECT_ID]/03_specs/specs.md` |
