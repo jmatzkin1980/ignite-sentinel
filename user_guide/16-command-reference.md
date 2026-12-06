@@ -980,7 +980,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 | `--id` | `F-NN` | none | The row to change. Required for every row change. |
 | `--from` | text | none | Who delivered the source. |
 | `--superseded-by` | `F-NN` | none | This row is corrected by another (cycles are refused). |
-| `--retire` | flag | off | The source is dead. Needs `--reason`. Its files leave the local memory (see below). |
+| `--retire` | flag | off | The source is dead. Needs `--reason`. Its memory rows are marked `retired` (see below). |
 | `--replacement` | `F-NN` | none | With `--retire`: the row that replaces it (must exist). |
 | `--expire` | `YYYY-MM-DD` | none | The source stops governing from this date. |
 | `--topic` | text | none | With `--expire`: only for this topic. |
@@ -1013,11 +1013,11 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 **Roles in a change.** Only a current source registered as `linea_de_base` can close a question `by_baseline`; a hand copy in `00_raw/`, the harvest, a `plan_previo`, a `diseno_nuevo` or a replaced source is rejected, and the message says which and how to register it. Loading a document with a different role than the one it already has is refused: correct the role with `--id F-NN --role ROLE` (the request citations of every change are checked again right away). Reloading a document whose row is retired, superseded or expired registers it but the message says it is not current and names its replacement. A change created with 0.23.0 whose baseline was copied into `00_raw/` by hand and never registered now shows the `baseline` step: register that file in place with `--load <that path> --role linea_de_base --change CHG-NNN`, or waive it with `--no-baseline --reason`. If the request cites a document by name or sha and another version of it is loaded (or the sha, raw or line-ending-aware, does not match; the same name in another format or spacing with the same version marks counts as the same document), a blocking `GAP-VER-xxxxxx` opens in the change, one per citation. A cited document that was never loaded is only a warning in `/status --change`. `/status --change` lists the `sources` by role and `/next --change` has a `baseline` step between the scope and the lenses.
 
-`--retire` removes the source's files from the local memory: the original path, any other path with the same content, and Sentinel's copy under `00_raw/` or `07_changes/`. `/retrieve` and context packs stop returning them, and `/reindex` skips them. The files stay on disk, and so do their graph nodes and Sentinel's own reports about the source (the impact report, for example). After `--current` (or any other validity change), the source is indexed again on the next `/reindex`.
+`--retire` marks the memory rows of the source's files `retired`, and `--superseded-by` marks them `superseded`: the original path, any other path with the same content, and Sentinel's copy under `00_raw/` or `07_changes/`. Nothing is removed (since 0.53.0): `/retrieve` and context packs stop returning them by default, `--include-history` and `--as-of` still reach them, and `/reindex` keeps the mark. The files stay on disk, and so do their graph nodes and Sentinel's own reports about the source (the impact report, for example). `--current` or `--expire` makes the rows current again at once, with no `/reindex`.
 
 **Reads.** `00_raw/source_manifest.json`.
 
-**Writes.** The registry rows in `00_raw/source_manifest.json`, `07_changes/source_log.md`, and with `--report` `07_changes/closing_report.md` (it never deletes a file). With `--retire`, also `memory.lancedb/`.
+**Writes.** The registry rows in `00_raw/source_manifest.json`, `07_changes/source_log.md`, and with `--report` `07_changes/closing_report.md` (it never deletes a file). With `--retire`, `--superseded-by`, `--current` or `--expire`, also the status of the rows in `memory.lancedb/`.
 
 **Refuses when.**
 
@@ -1030,7 +1030,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 - `--load` of a file that is the harvest (or has the same content as a harvest draft), a Sentinel output or not UTF-8 text, or whose content already has another declared role → exit 3, the message says why; nothing is registered.
 - `--id F-NN --role ROLE` on a row the harvest registered → exit 3: the harvest is Sentinel's reading and has no role.
 
-**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids that left the index (the file's own entry and the change record, `EVT-nnn`, when it came in with `/sync`); it is empty when the source had nothing indexed. A retired source is not asked for again: `/health` does not report its files as not indexed, so `/reindex` is not needed after a retire (only after `--current`). With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
+**You get.** The rows, the precedence answer or the report path. With `--retire`, `memory_removed` lists the memory ids marked `retired` (the file's own entry and the change record, `EVT-nnn`, when it came in with `/sync`); they stay in the index, and the key keeps its old name. It is empty when the source had nothing indexed. A retired source is not asked for again: `/health` does not report its files as not indexed, so `/reindex` is not needed after a retire, nor after `--current`. With `--load` or `--id F-NN --role`, `version_gaps` lists the `GAP-VER-*` it opened.
 
 **Next step.** `/status PROJECT_ID` to see the `sources` gate clear.
 
@@ -1112,7 +1112,9 @@ Pass one validity change at a time. The newest source never wins by default: an 
 | `--domain` | text | none | Only this domain. |
 | `--trace-id` | an id | none | Only chunks linked to this id. |
 | `--iteration-min` | integer | `1` | Only chunks from this iteration on. |
-| `--status` | text | none | Only chunks with this status. |
+| `--status` | `active`, `contradicted`, `superseded`, `retired` | none | Only chunks with this status. Without it, only current chunks (`active`, `contradicted`) are returned. |
+| `--as-of` | ISO date or date-time | none | The chunks that were valid at that moment, whatever their status today (`valid_from` on or before it, `invalid_at` empty or after it). A bare date means the end of that day, UTC. |
+| `--include-history` | flag | off | Also return superseded and retired chunks, each with its `status`. |
 | `--language` | text | none | Only this language. |
 | `--sensitivity` | text | none | Only this sensitivity. |
 | `--section` | text | none | Only this section. |
@@ -1120,9 +1122,9 @@ Pass one validity change at a time. The newest source never wins by default: an 
 | `--summary-only` | flag | off | Return summaries without the full excerpt. |
 | `--write-pack` | flag | off | Also write the result as a reusable context pack. |
 | `--order` | `relevance`, `recency` | `relevance` | Rank by relevance, or reorder the same shortlist newest first. |
-| `--timeline` | flag | off | Return the change timeline instead (honours `--limit`, `--artifact-type`, `--trace-id`; ignores `--write-pack`). |
+| `--timeline` | flag | off | Return the change timeline instead (honours `--limit`, `--artifact-type`, `--trace-id`, `--include-history`; ignores `--write-pack`). |
 
-An excerpt from a retired source (`/sources --retire`) is never returned, in results, packs or the timeline.
+By default an excerpt from a retired or superseded source (`/sources --retire`, `--superseded-by`) is not returned, in results, packs or the timeline: those rows stay in memory, marked, and `--include-history` or `--as-of` reach them. Every result carries `status`, `valid_from`, `invalid_at` and `superseded_by`.
 
 **Reads.** `memory.lancedb/`, the indexed artifacts and the source rows in `00_raw/source_manifest.json`.
 
@@ -1160,7 +1162,7 @@ An excerpt from a retired source (`/sources --retire`) is never returned, in res
 | `PROJECT_ID` | id | required | The workspace. |
 | `--full` | flag | off | Re-chunk and re-embed everything. By default unchanged artifacts are skipped (same hash, embedder and chunking version); an artifact whose rows are missing from the LanceDB table is indexed again. |
 
-Both modes skip the files of a retired source (`/sources --retire`) and remove any memory rows still left from them. A source brought back with `/sources --current` is indexed again.
+Both modes index every file, the files of retired and superseded sources included, and keep their mark (`retired`, `superseded`), so a default `/retrieve` still leaves them out. A file whose content is already indexed (the `/sync` copy of a graph node, or the same content in another folder) is indexed once. After upgrading to 0.53.0 (chunking version `heading-table:v3`), run `/reindex PROJECT_ID --full` once per project.
 
 **Reads.** The graph, the artifacts, the context folders and the source rows in `00_raw/source_manifest.json`.
 
@@ -1168,7 +1170,7 @@ Both modes skip the files of a retired source (`/sources --retire`) and remove a
 
 **Refuses when.** Only the common gates.
 
-**You get.** Counts of indexed and skipped artifacts; `retired_skipped` lists the memory ids not indexed because their source is retired, and `retired_removed` the ones it took out.
+**You get.** Counts of indexed and skipped artifacts; `duplicates` lists the context-folder ids left out because their content is already indexed; `retired_skipped` lists the memory ids marked `retired`, and `retired_removed` every id marked non-current (retired or superseded). Both keep their old names; the rows stay in the index.
 
 **Next step.** `/retrieve` for focused context.
 
@@ -2583,7 +2585,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "We keep it as one change" | `/sources --change CHG-nnn --keep-single --reason TEXT` | Your decision on the escalation warning; it stops repeating. |
 | "The new contract replaces the old one" | `/sources` → `/sources --id F-NN --superseded-by F-MM` | Ask the BA which governs; never assume the newest. |
 | "Which source wins for payment rules?" | `/sources --precedence SCOPE --between F-NN,F-MM` | `SCOPE` is one of `business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`; another value is refused (exit 3). |
-| "This source was withdrawn" | `/sources --id F-NN --retire --reason TEXT --replacement F-MM` | `--replacement` is optional. Its files leave the local memory; `/sources --id F-NN --current` brings it back. |
+| "This source was withdrawn" | `/sources --id F-NN --retire --reason TEXT --replacement F-MM` | `--replacement` is optional. Its memory rows are marked `retired` and leave the default search; `/sources --id F-NN --current` brings it back. |
 | "This source stops governing at the end of the year" | `/sources --id F-NN --expire YYYY-MM-DD` | Add `--topic TOPIC` to expire it for one topic only. |
 | "We carried this source into the brief" | `/sources --id F-NN --cell brief/business --mark updated` | `--mark reviewed --reason TEXT` when nothing had to change, `pending` to reopen the cell. `--authority`, `--from` and `--close` set the other row fields. |
 | "Write the closing report of the sources" | `/sources --report` | `07_changes/closing_report.md`. |
@@ -2630,7 +2632,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Is it ready to hand off?" | `/trace` → `/health` → `/validate` → `/status` | Hand off on `CLEAN`, `VALID`, `READY`. |
 | "We accept this validation finding on purpose" | `/validate --override decisions.json` | Records cited decisions; the verdict stays. `/backlog-status` and `/quality` take `--override` the same way. |
 | "What changed since the backlog was generated?" | `/health` | Names the changed domains. |
-| "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result (all options in the [command reference](#retrieve)). |
+| "Give the agent only the context it needs" | `/retrieve --query TEXT --workflow implementation --write-pack` | `--timeline` for what changed and when; `--order recency` for newest first; filters such as `--artifact-type`, `--domain`, `--trace-id` and `--limit N` narrow the result; `--include-history` and `--as-of DATE` look past the current rows (all options in the [command reference](#retrieve)). |
 | "Refresh memory after context changed" | `/reindex` | `--full` for a total rebuild. |
 | "Give developers sample data" | `sentinel-handoff-datasets` skill | Synthetic, git-ignored, never evidence. |
 

@@ -294,6 +294,7 @@ def _run_project_command(args) -> int:
                     args.limit if args.limit and args.limit > 0 else None,
                     args.artifact_type,
                     args.trace_id,
+                    include_history=args.include_history,
                 )
             elif args.write_pack:
                 result = broker.build_context_pack(
@@ -311,6 +312,8 @@ def _run_project_command(args) -> int:
                     args.max_chars,
                     args.summary_only,
                     args.order,
+                    as_of=args.as_of,
+                    include_history=args.include_history,
                 )
             else:
                 result = broker.retrieve(
@@ -328,6 +331,8 @@ def _run_project_command(args) -> int:
                     args.max_chars,
                     args.summary_only,
                     args.order,
+                    as_of=args.as_of,
+                    include_history=args.include_history,
                 )
             print_json(result)
         elif args.command == "sync":
@@ -904,7 +909,7 @@ def _run_project_command(args) -> int:
         elif args.command == "reindex":
             from .memory import reindex_workspace
 
-            result = reindex_workspace(args.project_id, full=args.full)
+            result = reindex_workspace(args.project_id, full=args.full, optimize=True)
             print_json(result)
         postflight_command(args.command, project_id, result)
         return EXIT_OK

@@ -267,9 +267,9 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 /sources ALTA_PROV --id F-08 --retire --reason "the steering minutes replaced the client reply" --replacement F-09
 ```
 
-**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (the memory ids that left the index; empty if the source had nothing indexed) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
+**You'll see:** the list gives every loaded file with its number, kind and status (`current`, `superseded`, `retired` or `expired`). The retire shows the source as retired with your reason (`"validity": "retired"`, `"replacement": "F-09"`), a `memory_removed` list (the memory ids it marked `retired`; they stay in the index, out of the default search; empty if the source had nothing indexed) and a summary: `"by_validity": {"current": 10, "superseded": 0, "retired": 1, "expired": 0}`. `--replacement` is optional. You need a reason (`--retire needs --reason: say why the source is dead.`), and only one change of validity at a time (`Pass only one of --superseded-by, --retire, --expire or --current.`).
 
-**What it means:** The file stays on disk for audit, but its text no longer comes back in searches or context bundles (`/retrieve`, context packs; `/reindex` skips it). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
+**What it means:** The file stays on disk for audit, and its text stays in the search memory marked `retired`, but it no longer comes back in searches or context bundles (`/retrieve`, context packs) unless you ask for history (`/retrieve --include-history` or `--as-of`). Every document gets a pending review item ("Content that relied on F-08") to check; mark each as you look at it:
 
 ```text
 /sources ALTA_PROV --id F-08 --cell brief/business --mark reviewed --reason "nothing relied on it"
@@ -277,13 +277,13 @@ Run what it names; `/health` is clean again afterwards. The longer version is in
 
 Questions the file opened stay open: answer them ("not applicable" if they no longer apply). Facts already confirmed from it are not undone; if something confirmed was wrong, reopen it as described in [When something went wrong](13-when-something-went-wrong.md#a-wrong-answer-was-applied).
 
-If the reply came in with `/sync`, the change record it made (an event, `EVT-001` in the run) also leaves the index with it. Retiring is enough: `/health` does not ask for the index of a retired source's files, and `/reindex` and `/health` use the same idea of "retired". Real run, right after the retire and the semantic review (`/trace ALTA_PROV --reviewed EVT-001 --reason "..."`):
+If the reply came in with `/sync`, the change record it made (an event, `EVT-001` in the run) is marked `retired` with it. Retiring is enough: `/health` does not ask for the index of a retired source's files, and `/reindex` and `/health` use the same idea of "retired". Real run, right after the retire and the semantic review (`/trace ALTA_PROV --reviewed EVT-001 --reason "..."`):
 
 - `/health ALTA_PROV` gave `"verdict": "CLEAN"` with `"findings": []`.
 - `/backlog ALTA_PROV` ran (exit 0).
 - `/reindex ALTA_PROV` ran and listed `"retired_skipped": ["EVT-001", "CTX-07-CHANGES-01-MEETINGS-MINUTES-MD"]`.
 
-The retire itself printed `"memory_removed": ["CTX-07-CHANGES-01-MEETINGS-MINUTES-MD", "EVT-001"]`: the ids that left the index. `/reindex` has nothing to do for them, and nothing sends you to it. If you bring the source back (`--current`, below), `/health` asks for the index again (`EVT-001 is not indexed in memory.`) until you run `/reindex ALTA_PROV`.
+The retire itself printed `"memory_removed": ["CTX-07-CHANGES-01-MEETINGS-MINUTES-MD", "EVT-001"]`: the ids it marked `retired`. Since 0.53.0 they stay in the index, out of the default search (the key keeps its old name). `/reindex` has nothing to do for them, and nothing sends you to it. If you bring the source back (`--current`, below), its rows are current again at once.
 
 **Check that it worked.** Search for a phrase of the retired file:
 
@@ -300,7 +300,7 @@ After the retire the file name `threshold-reply` appears in none of the results 
 /reindex ALTA_PROV
 ```
 
-The source is current again and the search memory is rebuilt; the same search finds it. For a wrong first request, replace it instead: see [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested).
+The source is current again and its memory rows are current at once; the same search finds it. The `/reindex` is no longer needed since 0.53.0, but it does no harm. For a wrong first request, replace it instead: see [When something went wrong](13-when-something-went-wrong.md#a-wrong-file-was-ingested).
 
 ## The scope changes after the backlog exists
 

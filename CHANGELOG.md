@@ -6,6 +6,67 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.53.0] — 2026-12-06
+
+Knowledge base R1: the search memory keeps replaced and retired content instead of deleting it, answers with current content by default, cites exact lines and indexes each file once.
+
+### Upgrade
+
+- The chunking version is now `heading-table:v3`. Run `/reindex PROJECT_ID --full` once per project after upgrading, so every file is re-chunked and every row gets its status, validity dates and scope. Until then, older rows still answer: a row of a retired or superseded source with no mark is recognised from the source registry and left out of the default search.
+- A LanceDB table with the old schema is rebuilt from `memory.json` the first time it is opened.
+
+### Changed
+
+- **Retired and superseded sources are marked, not deleted.** `/sources --retire` marks the memory rows of the source's files `retired`; `--superseded-by` marks them `superseded` (with `superseded_by`). `--current` and `--expire` make them current again at once, with no `/reindex`. `/reindex` (with or without `--full`) and `/ingest` index those files like any other and keep the mark. Each row carries `status`, `valid_from` (event time: when the content entered the workspace), `invalid_at` (when the source registry recorded the retire or supersede; empty while current) and `superseded_by`.
+- **Current-only retrieve by default.** `/retrieve`, context packs and the timeline return only current rows (`active`, `contradicted`). Statuses are `active`, `contradicted` (reserved: nothing sets it yet), `superseded` and `retired`.
+- **New `/retrieve` options:** `--as-of DATE` (rows valid at that moment; a bare date is the end of that day, UTC) and `--include-history` (every row, each with its status; also for `--timeline`). `--status` keeps only one status. Every hit carries `status`, `valid_from`, `invalid_at` and `superseded_by`, and `why_retrieved` ends with `; superseded by F-NN` or `; retired`. MCP `sentinel_retrieve` takes `as_of` and `include_history`.
+- `/reindex` result keys keep their names: `retired_skipped` is now the ids marked `retired` (indexed, not served by default) and `retired_removed` every id marked non-current. `/sources` keeps `memory_removed`, now the ids it marked. A new `duplicates` key lists the context-folder files left out because their content is already indexed.
+- One Python filter decides whether a row passes the retrieve filters, for the JSON full scan and the LanceDB candidates alike; the LanceDB `where` clause only narrows candidates and is never stricter. The `language`, `sensitivity` and `section` filters are case-insensitive on both backends. When the LanceDB candidates that pass are fewer than the limit for a history, point-in-time or non-current query, the JSON full scan fills in.
+- **Grounding resolver.** A shared `sentinel/core/grounding.py` (`resolve_quote`) checks verbatim quotes: exact match first, then a normalised match (Unicode NFKC, smart quotes, dashes, whitespace, case and accents) that maps back to the original text and line; a near miss is rejected with a hint. `/annotate`, `/challenge`, `/scrutinize`, `/extract` proposals and the cross-read claims use it, so a quote that differs only in typography or accents is accepted, and the stored quote is the verbatim slice of the source.
+- Timeline and recency order by (iteration, event time `event_at`, index order), so a re-index no longer reorders them; an unchanged re-index keeps `event_at`, `valid_from` and the index order.
+- Every artifact and chunk carries `scope: {"client_id": null}` (one memory per project for now); LanceDB stores it in a nullable `client_id` column.
+
+### Fixed
+
+- KB-01: replaced and retired content was deleted from memory, so history and point-in-time questions could not be answered, and older versions sometimes came back as current.
+- KB-02: chunks are bounded. A long paragraph, a big table or a pretty-printed JSON file became one giant chunk; blocks longer than the size limit are now split on line boundaries (tables between rows, a very long line at whitespace, else by characters), and each chunk's `line_start`/`line_end` bound exactly its text, including the overlap carried from the previous chunk. Each later piece of a split table starts with the table's header and separator lines again; those repeated lines are not part of its `line_start`/`line_end`, which bound its data rows. JSON files note the chunking in their metadata.
+- KB-07: a file is indexed once. The `/sync` copy of a graph node under `07_changes/` and a copy of the same content in another folder were indexed twice; they are now left to the node pass or skipped (listed under `duplicates`), and stale duplicate rows are dropped. A copy of a retired source or of a deleted file is still indexed.
+- KB-08: `event_at` comes from the source registry's `registered_at` (else the first indexing time), not from the last re-index.
+- LanceDB index shape: writes are upserts keyed by `chunk_id` (`merge_insert`) instead of delete-and-add; scalar indexes on `status`, `artifact_type`, `domain`, `language` and `trace_ids`; a full-text index with ASCII folding and no stemming, stop-word removal or positions; one compaction per bulk pass; the `--trace-id` filter is pushed down to LanceDB. Index failures degrade into `lancedb_degraded_reason`; nothing crashes.
+
+### Added
+
+- `/doctor` check `workspace filesystem supports LanceDB`: a WARN when `workspaces/` sits on a FAT, FAT32 or exFAT volume (LanceDB commits need hard links). Use `SENTINEL_MEMORY_BACKEND=json` or move the workspace to NTFS or ext4.
+- KB golden eval: a synthetic procurement fixture (`tests/fixtures/kb_golden/compras/`) with 26 questions (English and Spanish, point-in-time, history and abstain items) and `tests/evals/run_kb_evals.py --backend json|lancedb|both`, which scores recall@5, recall@20, MRR, nDCG@10, stale@5 and duplicate@5. `tests/test_kb_golden_eval.py` holds per-backend floors and requires stale@5 = 0 and duplicate@5 = 0. Measured after this release (24 scored items): json recall@5 0.8958, MRR 0.8507, nDCG@10 0.8771; LanceDB recall@5 0.9375, MRR 0.8556, nDCG@10 0.8807; recall@20 1.0, stale@5 0 and duplicate@5 0 on both.
+
+### Not yet migrated to the grounding resolver
+
+These validators still use their own containment or equality check and keep their old matching rules:
+
+- `sentinel/prd.py:194`
+- `sentinel/backlog/refinement.py:244`
+- `sentinel/assumptions.py:126`
+- `sentinel/decisions.py:72` and `:140`
+- `sentinel/changes.py:898` (`by_baseline`; its message still says the comparison is case-sensitive)
+- `sentinel/anchor_review.py:95`, `:103`, `:109`
+- `sentinel/cross_review.py:101`, `:111`
+- `sentinel/prototype_trace.py:104` (equality, not containment)
+- `sentinel/sync_analysis.py:187`, `:195`, `:226`
+- `sentinel/agent_sweep.py:77`
+
+`sentinel/extraction/consolidation.py` has no verbatim-quote containment check, so there is nothing to migrate there.
+
+### Known limits
+
+- LanceDB compacts its table (`optimize()`) on an explicit `/reindex` and after a write pass that leaves at least 10% of the table (between 50 and 500 rows) outside the indexes; smaller passes skip it. Rows written since then are still found: LanceDB full-text and vector search also scan the rows not yet indexed.
+- On every lancedb version, the pinned 0.40.0 included, the full-text index is dropped and rebuilt around each `optimize()` to avoid a lance-index panic seen on lancedb 0.33. The plain-`optimize()` path stays in the code but is disabled until a run on the hash-pinned 0.40.0 proves it safe. A Rust panic (`PanicException`) in the drop, the optimize or the rebuild is caught: it is noted as the backend degradation reason and never aborts `/reindex` or `/sync`. An interrupted or failed rebuild is repaired the next time the table is opened.
+- `invalid_at` is the time the source registry recorded the retire or supersede (a `validity:retired` / `validity:superseded` event on the row), so it survives a rebuild from an empty `memory.json`. Only a source retired or superseded before 0.53.0 has no such event; its rows fall back to the time they were marked.
+- Editing a file in place (same path, new content) replaces its chunks: the previous content is not kept as history. `--as-of` and `--include-history` cover only sources retired or superseded in the registry. Versioned history of in-place edits is planned for R2.
+- The LanceDB schema round-trip (explicit schema in, stored schema out) was verified on lancedb 0.33 only, not on the pinned 0.40.
+- A file brought in with `/sync` gets the sync time as `event_at`, a moment before its registry row exists.
+- Follow-up: sweep extras (`validate_sweep_extras`, `ambiguities` / `assumptions` items) still ground quotes with the old normalizer, so their evidence follows a different rule than gap evidence (accents and smart quotes are not folded there).
+- Follow-up: `/sources` still reports the marked ids under `memory_removed`, though nothing is removed; retrieve re-reads `source_manifest.json` on every call; and the JSON full-scan fallback triggers in any workspace with a retired or superseded source, so the LanceDB ANN path is skipped more often than intended.
+
 ## [0.52.0] — 2026-12-06
 
 Six correctness fixes from the H29 independent review.

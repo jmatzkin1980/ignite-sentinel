@@ -161,6 +161,10 @@ def _retrieve(p: argparse.ArgumentParser) -> None:
     # IMP-126: recency-first ordering and a read-only episodic timeline.
     p.add_argument("--order", choices=["relevance", "recency"], default="relevance")
     p.add_argument("--timeline", action="store_true")
+    # 0.53.0 (D2): memory rows are marked, never deleted. By default only current rows
+    # (active, contradicted); these reach superseded and retired ones.
+    p.add_argument("--as-of", metavar="DATE", help="rows valid at this ISO date/time (a bare date = end of that day, UTC)")
+    p.add_argument("--include-history", action="store_true", help="also superseded and retired rows, with their status")
 
 
 def _sync(p: argparse.ArgumentParser) -> None:

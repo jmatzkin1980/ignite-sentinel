@@ -576,7 +576,7 @@
   "tests": 10
  },
  "test_retired_source_memory": {
-  "seconds": 24.9,
+  "seconds": 36.0,
   "tests": 5
  },
  "test_guide_scenarios_h28_validate": {
@@ -1862,5 +1862,29 @@
  "test_wheel_install": {
   "seconds": 0.0,
   "tests": 1
+ },
+ "test_memory_lifecycle": {
+  "seconds": 51.5,
+  "tests": 36
+ },
+ "test_memory_chunking_dedupe": {
+  "seconds": 38.0,
+  "tests": 17
+ },
+ "test_kb_golden_eval": {
+  "seconds": 7.7,
+  "tests": 21
+ },
+ "test_memory_lance_index": {
+  "seconds": 4.6,
+  "tests": 19
+ },
+ "test_core_grounding": {
+  "seconds": 0.9,
+  "tests": 10
+ },
+ "test_doctor_workspace_filesystem": {
+  "seconds": 0.0,
+  "tests": 6
  }
 }

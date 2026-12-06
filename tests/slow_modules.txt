@@ -78,6 +78,7 @@ test_h27_export_v2  # 54 s
 test_change_specs  # 53 s
 test_inc9a_refusals  # 52 s
 test_h27_change_enablers_plan  # 52 s
+test_memory_lifecycle  # 52 s
 test_change_brief  # 51 s
 test_h27_consolidated_export  # 51 s
 test_source_conflicts  # 49 s
@@ -102,7 +103,9 @@ test_h28_core_state  # 39 s
 test_change_requirements  # 39 s
 test_doctor_runtime_mode  # 38 s
 test_inc9c_language  # 38 s
+test_memory_chunking_dedupe  # 38 s
 test_h28_cache  # 38 s
+test_retired_source_memory  # 36 s
 test_change_view_export  # 36 s
 test_release_guide  # 35 s
 test_h26_cross_next  # 35 s
