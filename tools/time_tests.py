@@ -4,7 +4,8 @@ Usage: python tools/time_tests.py [--out timings.json] [MODULE ...]
 Runs every tests/test_*.py module (or only the named ones) on its own and records
 wall-clock seconds, sorted slowest first. Stdlib only; read-only apart from the output file.
 These are serial seconds: tests/module_timings.json holds seconds measured under the
-parallel run of tools/run_tests.py, roughly 3x the serial time.
+parallel run of tools/run_tests.py, which are higher than serial ones (measured 1.2-2.1x on 16 CPUs,
+median about 1.6x; the ratio depends on the module, the CPU count and the load).
 """
 
 from __future__ import annotations

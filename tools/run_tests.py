@@ -51,7 +51,7 @@ ROOT = Path(__file__).resolve().parents[1]
 TESTS = ROOT / "tests"
 SLOW_LIST = TESTS / "slow_modules.txt"
 TIMINGS = TESTS / "module_timings.json"
-SLOW_SECONDS = 30.0  # a module at or above this, measured under the parallel run (about 3x its serial time), goes in the slow list
+SLOW_SECONDS = 30.0  # a module at or above this, measured under the parallel run (higher than its serial time), goes in the slow list
 # Modules that spawn long subprocesses under a timeout (the zipapp /doctor scans the whole
 # repo): run alone, never next to N busy workers.
 ISOLATED_MODULES = ("test_build_pyz",)
