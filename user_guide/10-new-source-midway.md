@@ -338,7 +338,7 @@ Accept the change, give the new answer (`/resolve-gaps`) and regenerate in the o
 /backlog ALTA_PROV
 ```
 
-The reopened question closes with the new answer and the documents are rebuilt. The order is what `/next` or the refusal names, `/brief` first when it says so. `/quality` and `/refine-backlog` refuse in the same way until the backlog is regenerated ("Run /backlog, then /quality."). `/backlog`, `/quality` and `/refine-backlog` check the staleness markers of the documents even when the state file says clean, so nothing runs on specs older than the brief. One thing is not checked that way: a `Stale` story (see [step 4](#4-stale-stories)).
+The reopened question closes with the new answer and the documents are rebuilt. Because the question already had a rule in force, the answer also opens a `GAP-COV-...` question ("replace or complement?"): nothing earlier is replaced until you answer `Option: A` (see [scenario 9 of the project scenarios](11-scenarios-project.md#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)). The order is what `/next` or the refusal names, `/brief` first when it says so. `/quality` and `/refine-backlog` refuse in the same way until the backlog is regenerated ("Run /backlog, then /quality."). `/backlog`, `/quality` and `/refine-backlog` check the staleness markers of the documents even when the state file says clean, so nothing runs on specs older than the brief. One thing is not checked that way: a `Stale` story (see [step 4](#4-stale-stories)).
 
 ### 3. A change of meaning that nothing downstream shows
 

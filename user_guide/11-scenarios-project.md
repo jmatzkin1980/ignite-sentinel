@@ -980,7 +980,26 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 |---|---|
 | The answer file | `GAP-ACCEPTANCE` closed again (`"closed": ["GAP-ACCEPTANCE"]`), the brief rebuilt with the new rule, new `03_specs/`, `04_backlog/` and `05_quality/` files, and a change record under `07_changes/04_regeneration/` |
 
-The answer rebuilds the brief by itself, so `/brief` is not needed here. Real result: the specs now hold two units, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer). Because `GAP-ACCEPTANCE` was answered again, `SPEC-U-001` now says `replaced_by: SPEC-U-002` in its file. `/backlog` answers `"story_count": "2"` and (abridged):
+The answer rebuilds the brief by itself, so `/brief` is not needed here. Because `GAP-ACCEPTANCE` already had a rule in force, Sentinel does not decide for you whether the new rule replaces it: `/resolve-gaps` also answers `"coverage_questions": ["GAP-COV-2FA5D508"]`, a question in `gaps.md` that says (real text) "The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-002" and asks "Does the new answer replace or complement the earlier one?". Until you answer it, the specs hold two units in force, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and `/backlog` replaces nothing.
+
+**5. Say that the new rule replaces the old one.** The board's note replaces the route, so answer `A` under the question (`input/coverage-answer.md`):
+
+```markdown
+### GAP-COV-2FA5D508
+- Answer: Replace the earlier rules
+- Owner / source: Head of Purchasing
+- Evidence or reference: Purchasing workshop notes, 2026-11-29
+- Option: A
+- Decision status: confirmed
+```
+
+```text
+/resolve-gaps ALTA_PROV --source input/coverage-answer.md
+/specs ALTA_PROV
+/backlog ALTA_PROV
+```
+
+Real result: `"coverage": [{"id": "GAP-COV-2FA5D508", "option": "A", "replaced": {"REQ-EARS-001": "REQ-EARS-002"}, "kept": []}]`. `SPEC-U-001` now says `replaced_by: SPEC-U-002` in its file. `/backlog` answers `"story_count": "2"` and (abridged):
 
 ```json
 "replaced_stories": { "US-001": "US-002" }
@@ -992,7 +1011,7 @@ The answer rebuilds the brief by itself, so `/brief` is not needed here. Real re
 | US-001 | `AC-001-01` | REMOVED | replaced | Given `SPEC-U-001` is confirmed ..., the system shall send it to the approvals queue of the Head of Purchasing. ... | US-002 AC-002-01: Given `SPEC-U-002` is confirmed ..., the system shall send it to the approvals queue of the Compliance reviewer. ... |
 ```
 
-> **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**: the second answer to `GAP-ACCEPTANCE` replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. The mark is decided when the answer arrives: only an answer that comes **after the project's first backlog** replaces the one before it. Answers to the same question given before the first `/backlog` accumulate (each adds a rule and its story), and the stories of a change do not count as that first backlog. A workspace created before this rule keeps its earlier answers as they are. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
+> **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**, once you say so: the second answer to `GAP-ACCEPTANCE`, answered `A`, replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. Every new answer to a question that already has rules in force asks, before and after the project's first backlog (0.52.0): nothing is replaced until you answer `A`, and `B` keeps both rules (each with its story). Only an answer repeated word for word asks nothing. The stories of a change do not count as that first backlog. A workspace created before 0.52.0 keeps the replacements it already made. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
 
 **An answer with fewer rules is asked about, not paired.** Say the new answer to `GAP-ACCEPTANCE` carries one rule where the earlier one carried two (the first rule adjusted, the second not mentioned). Sentinel does not pair rules by position and does not assume the new answer replaces everything: it asks. This is the real result of `/resolve-gaps ALTA_PROV --source input/one-rule.md`, besides the usual keys:
 
@@ -1014,7 +1033,7 @@ Until it is answered the earlier rules stay in force: `/specs` and `/backlog` re
 {
   "key": "coverage_question",
   "title": "Answer the coverage question",
-  "text": "A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-F81A15E6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
+  "text": "A new answer revises rules already in force. Say whether it replaces or complements them (GAP-COV-F81A15E6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
   "command": "/resolve-gaps ALTA_PROV --source PATH",
   "skill": "sentinel-gap-response"
 }
@@ -1043,7 +1062,7 @@ question: Does the new answer replace or complement the earlier one? Options: (A
 rules are added and nothing is replaced.
 ```
 
-The question opens whenever the rules in force come from more than one answer (some rule was kept) or the new answer carries fewer rules, even when the count matches: nothing is paired by position. Its description names them as such: "the rules in force are 2 (REQ-EARS-002, REQ-EARS-003)". Until you answer, nothing is replaced; after `/specs` and `/backlog`, `/health` and `/status` say `CLEAN` and `/next` names the question (`coverage_question`, with `GAP-COV-173A28F3` in its text). Answer A (real result): `"coverage": [{"id": "GAP-COV-173A28F3", "option": "A", "replaced": {"REQ-EARS-002": "REQ-EARS-004"}, "kept": ["REQ-EARS-003"]}]`, and the next `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`; `REQ-EARS-003` stays in force. Answer B adds the rule and replaces nothing. Flipping works as above. If you answer the same question again while its coverage question is still open, Sentinel does not open a second one: it refreshes the open one so it asks about your newest answer. The answer it was holding was never decided, so your newest answer stands in for it: it is set aside (never matched against the new rules, never paired by position), and your A or B retires it. With the two-rule answer of `input/third-two.md` sent before you answer (`REQ-EARS-005` corrects `REQ-EARS-004`, `REQ-EARS-006` is new), answer A replaces `REQ-EARS-002` with `REQ-EARS-005`, keeps `REQ-EARS-003`, adds `REQ-EARS-006`, and the result lists `"retired": {"REQ-EARS-004": "REQ-EARS-005"}`; answer B replaces nothing in force and retires `REQ-EARS-004` the same way.
+The question opens whenever the gap has rules in force and the new answer is not a word-for-word repeat of them (fewer rules, the same count or more; before or after the first backlog): nothing is paired by position. Its description names them as such: "the rules in force are 2 (REQ-EARS-002, REQ-EARS-003)". Until you answer, nothing is replaced; after `/specs` and `/backlog`, `/health` and `/status` say `CLEAN` and `/next` names the question (`coverage_question`, with `GAP-COV-173A28F3` in its text). Answer A (real result): `"coverage": [{"id": "GAP-COV-173A28F3", "option": "A", "replaced": {"REQ-EARS-002": "REQ-EARS-004"}, "kept": ["REQ-EARS-003"]}]`, and the next `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`; `REQ-EARS-003` stays in force. Answer B adds the rule and replaces nothing. Flipping works as above. If you answer the same question again while its coverage question is still open, Sentinel does not open a second one: it refreshes the open one so it asks about your newest answer. The answer it was holding was never decided, so your newest answer stands in for it: it is set aside (never matched against the new rules, never paired by position), and your A or B retires it. With the two-rule answer of `input/third-two.md` sent before you answer (`REQ-EARS-005` corrects `REQ-EARS-004`, `REQ-EARS-006` is new), answer A replaces `REQ-EARS-002` with `REQ-EARS-005`, keeps `REQ-EARS-003`, adds `REQ-EARS-006`, and the result lists `"retired": {"REQ-EARS-004": "REQ-EARS-005"}`; answer B replaces nothing in force and retires `REQ-EARS-004` the same way.
 
 Answers given **before the first backlog** count too. They accumulate (each adds its rules), so after the first `/backlog` they are separate answers in force: the next re-answer of that question asks "replace or complement?", whatever its number of rules. Until 0.47.0 it was compared with the latest of those answers only.
 

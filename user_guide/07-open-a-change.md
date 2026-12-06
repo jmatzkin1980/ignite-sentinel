@@ -248,7 +248,7 @@ The question in `01_discovery/CHG-001/gaps.md` (medium, origin `coverage`):
 
 `/next ALTA_PROV --change CHG-001` asks for it once the blocking lens questions are closed (key `coverage_question`; it never hides `scope`, `baseline` or `lenses`):
 
-> Answer the coverage question: A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-A78EC2B6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps --change CHG-001. Until then nothing earlier is marked replaced.
+> Answer the coverage question: A new answer revises rules already in force. Say whether it replaces or complements them (GAP-COV-A78EC2B6): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps --change CHG-001. Until then nothing earlier is marked replaced.
 
 After `Option: A` the active rows are `REQ-EARS-002` and `REQ-EARS-003`, and `REQ-EARS-001` moves to "Superseded requirements". After `Option: B` all three stay active. You can flip the answer later (A then B, or B then A): the second letter undoes what the first did.
 
