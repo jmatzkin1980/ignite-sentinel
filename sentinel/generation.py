@@ -655,13 +655,16 @@ def build_backlog_generation_context(
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
     domain_snapshot = domain_context_snapshot(project_id)
+    ears_rows = load_ears_requirements(project_id)
     pack = {
         "project_id": project_id,
         "workflow": "backlog_generation",
         "retrieval_plan": {"workflow": plan["workflow"], "version": plan["version"]},
         "slicing_model": "vertical_value_slices_with_spidr_lawrence_invest",
         "domain_context_snapshot": domain_snapshot,
-        "ears_requirements": load_ears_requirements(project_id),
+        "ears_requirements": ears_rows,
+        # H29-04 fix round 1: the epics list and trace only the rules in force, read as `/specs` reads them
+        "ears_out_of_force": rules_out_of_force(project_id, ears_rows),
         "sections": sections,
         "disclosure_budget": disclosure_budget,
         "domain_context_coverage": [],

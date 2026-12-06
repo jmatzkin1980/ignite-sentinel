@@ -17,7 +17,6 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -173,7 +172,6 @@ class _RetiredBySupersededSource:
         self.assertNotIn(f"`{self.retired}` |", functional.split("###")[0], "a functional requirement still cites the rule")
         self.assertIn(self.retired, section_of(prd, TEXT[self.language]["heading"]), "prd.md does not say the rule was retired")
 
-    @expected_defect("H29-04")
     def test_backlog_epics_no_longer_list_the_rule_as_confirmed(self) -> None:
         """Fix round 1: the backlog is derived too; no epic lists the rule as confirmed or traces it."""
         epics = sorted((self.ws / "04_backlog").glob("EPIC-*.md"))
