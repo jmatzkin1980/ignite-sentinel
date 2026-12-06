@@ -79,15 +79,15 @@ class RetiredSyncedSourceHealthTests(unittest.TestCase):
         _json(["reindex", PID])
         self.assertEqual(self._not_indexed(), [])
 
-    def test_unretire_current_requires_reindex_still_works(self) -> None:
+    def test_unretire_current_needs_no_reindex(self) -> None:
+        # 0.53.0 (D2): retiring marks the rows (kept), so `--current` only marks them active again.
         self._retire()
         _json(["sources", PID, "--id", self.source, "--current", "--reason", "it was the right file after all"])
-        flagged = self._not_indexed()
-        self.assertTrue(flagged and flagged[0].startswith(self.event), flagged)
+        self.assertEqual(self._not_indexed(), [])
         _json(["reindex", PID])
         self.assertEqual(self._not_indexed(), [])
 
-    def test_memory_removed_reports_what_left(self) -> None:
+    def test_memory_removed_reports_what_was_marked(self) -> None:
         result = self._retire()
         self.assertIn(self.event, result["memory_removed"])
         self.assertTrue(any(item.startswith("CTX-") for item in result["memory_removed"]), result["memory_removed"])

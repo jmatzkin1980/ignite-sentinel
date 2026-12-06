@@ -21,7 +21,7 @@ from pathlib import Path
 from unittest import mock
 
 from sentinel.cli import main
-from sentinel.memory import ContextBroker, lancedb_where, memory_schema
+from sentinel.memory import LANCE_FTS_OPTIONS, ContextBroker, lance_schema_matches, lancedb_where, memory_schema
 
 HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
 
@@ -55,6 +55,82 @@ class SchemaFunctionTests(unittest.TestCase):
             self.assertTrue(schema.field(name).nullable, name)
         self.assertEqual(schema.field("vector").type.list_size, 8)
 
+
+    def test_large_types_match_their_plain_types(self) -> None:
+        """A lancedb that returns large_string / large_list must not rebuild the table on every connect."""
+        import pyarrow as pa
+
+        expected = memory_schema(8)
+        large = pa.schema(
+            [
+                pa.field(
+                    field.name,
+                    pa.large_string()
+                    if field.type == pa.string()
+                    else pa.large_list(pa.large_string())
+                    if pa.types.is_list(field.type)
+                    else field.type,
+                )
+                for field in expected
+            ]
+        )
+        self.assertTrue(lance_schema_matches(large, expected))
+        wrong_value = pa.schema([pa.field(f.name, pa.list_(pa.int64()) if f.name == "trace_ids" else f.type) for f in expected])
+        self.assertFalse(lance_schema_matches(wrong_value, expected))
+        wrong_kind = pa.schema([pa.field(f.name, pa.string() if f.name == "trace_ids" else f.type) for f in expected])
+        self.assertFalse(lance_schema_matches(wrong_kind, expected))
+
+
+class _FakeIndexTable:
+    """Records the index calls; `list_indices` may raise."""
+
+    def __init__(self, raise_on_list: bool = False) -> None:
+        self.raise_on_list = raise_on_list
+        self.fts_calls: list[tuple[tuple, dict]] = []
+        self.scalar_calls: list[tuple[tuple, dict]] = []
+
+    def list_indices(self):
+        if self.raise_on_list:
+            raise RuntimeError("list_indices unavailable")
+        return []
+
+    def create_fts_index(self, *args, **kwargs) -> None:
+        self.fts_calls.append((args, kwargs))
+
+    def create_scalar_index(self, *args, **kwargs) -> None:
+        self.scalar_calls.append((args, kwargs))
+
+
+class LanceIndexRecipeTests(unittest.TestCase):
+    """The index recipe and the ensure path, against a fake table (no LanceDB needed)."""
+
+    def _broker(self, table: _FakeIndexTable) -> ContextBroker:
+        broker = ContextBroker.__new__(ContextBroker)  # injects: a bare broker whose only state is the fake table
+        broker._table = table
+        broker.fts_ready = False
+        broker.lancedb_degraded_reason = ""
+        return broker
+
+    def test_fts_index_uses_the_bilingual_recipe(self) -> None:
+        table = _FakeIndexTable()
+        self._broker(table)._ensure_indexes(replace=True)
+        self.assertEqual(len(table.fts_calls), 1)
+        args, kwargs = table.fts_calls[0]
+        self.assertEqual(args, ("text",))
+        for key, value in LANCE_FTS_OPTIONS.items():
+            self.assertEqual(kwargs.get(key), value, key)
+        self.assertIs(kwargs["ascii_folding"], True)
+        self.assertIs(kwargs["stem"], False)
+        self.assertIs(kwargs["remove_stop_words"], False)
+        self.assertIs(kwargs["with_position"], True)
+
+    def test_unreadable_index_list_skips_index_creation(self) -> None:
+        table = _FakeIndexTable(raise_on_list=True)
+        broker = self._broker(table)
+        broker._ensure_indexes(replace=False)
+        self.assertEqual(table.fts_calls, [])
+        self.assertEqual(table.scalar_calls, [])
+        self.assertIn("list_indices", broker.lancedb_degraded_reason)
 
 class JsonScopeTests(unittest.TestCase):
     def setUp(self) -> None:

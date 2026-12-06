@@ -60,6 +60,9 @@ EPISODIC_ARTIFACT_TYPES = {
     "change_context",
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
+# 0.53.0 (D2): memory row statuses. Rows are marked, never deleted; "current" is what a
+# default retrieve serves. Nothing sets `contradicted` yet (reserved).
+CURRENT_STATUSES = ("active", "contradicted")
 # 0.53.0: the FTS recipe for bilingual (es/en) text: accents folded and lower-cased,
 # no stemming or stop-word list (both are per-language), positions for phrase queries.
 LANCE_FTS_OPTIONS = {
@@ -87,31 +90,77 @@ def memory_key(project_id: str, value: object) -> str:
     return key.casefold() if os.name == "nt" else key
 
 
-def retired_source_keys(project_id: str) -> set[str]:
-    """IMP-341: the files whose source row is retired, as `memory_key`s.
+def source_rows_by_file(project_id: str) -> dict[str, dict[str, Any]]:
+    """0.53.0: every file the source manifest knows, as a `memory_key`, mapped to its registry row.
 
     A file belongs to the row its latest manifest record points at: the original
     path, every alias and Sentinel's raw or change copy. A path whose content
-    changed later belongs to the newer row, so a retired old version never hides
-    the current file. The files stay on disk; memory just stops serving them.
+    changed later belongs to the newer row, so an old version never marks the
+    current file. The one registry -> file mapping (IMP-341 `retired_source_keys`,
+    the D2 marks and the row timestamps all read it).
     """
     manifest = read_json(source_manifest_path(project_id), {})
     if not isinstance(manifest, dict):
-        return set()
-    retired = {str(row.get("id")) for row in manifest.get("registry") or [] if row.get("validity") == "retired"}
-    if not retired:
-        return set()
+        return {}
+    rows = {str(row.get("id")): row for row in manifest.get("registry") or [] if isinstance(row, dict)}
+    if not rows:
+        return {}
     return {
-        memory_key(project_id, key)
+        memory_key(project_id, key): rows[str(record.get("source_id"))]
         for key, record in (manifest.get("sources") or {}).items()
-        if isinstance(record, dict) and str(record.get("source_id")) in retired
+        if isinstance(record, dict) and str(record.get("source_id")) in rows
     }
 
 
+def retired_source_keys(project_id: str) -> set[str]:
+    """IMP-341: the files whose source row is retired, as `memory_key`s.
+
+    Their memory rows are marked `retired` (0.53.0, D2), never removed; a default
+    retrieve does not serve them. The files stay on disk.
+    """
+    return {key for key, row in source_rows_by_file(project_id).items() if row.get("validity") == "retired"}
+
+
+def _validity_event_time(row: dict[str, Any], validity: str) -> str | None:
+    """The time the registry recorded for the row's latest change to `validity`, if any."""
+    for event in reversed(row.get("events") or []):
+        if isinstance(event, dict) and event.get("via") in {validity, f"validity:{validity}"} and event.get("at"):
+            return str(event["at"])
+    return None
+
+
+def source_status_marks(project_id: str) -> dict[str, dict[str, Any]]:
+    """0.53.0 (D2): the memory status every known source file should carry, by `memory_key`.
+
+    `retired` rows -> `retired`; `superseded` rows (or a row with `superseded_by`) ->
+    `superseded` with `superseded_by`; every other row -> `active` (which brings a
+    file back after `/sources --current`). `invalid_at` is the registry's event time
+    for the change when it records one, else None (the time of marking is used).
+    """
+    marks: dict[str, dict[str, Any]] = {}
+    for key, row in source_rows_by_file(project_id).items():
+        validity = str(row.get("validity") or "current")
+        if validity == "retired":
+            marks[key] = {"status": "retired", "invalid_at": _validity_event_time(row, "retired"), "superseded_by": None}
+        elif validity == "superseded" or row.get("superseded_by"):
+            marks[key] = {
+                "status": "superseded",
+                "invalid_at": _validity_event_time(row, "superseded"),
+                "superseded_by": row.get("superseded_by"),
+            }
+        else:
+            marks[key] = {"status": "active", "invalid_at": None, "superseded_by": None}
+    return marks
+
+
 def forget_retired_sources(project_id: str) -> list[str]:
-    """IMP-341: drop from memory every artifact read from a retired source's files."""
-    keys = retired_source_keys(project_id)
-    return ContextBroker(project_id).forget_sources(keys) if keys else []
+    """IMP-341 / 0.53.0 (D2): mark (never drop) the memory rows of retired and superseded sources.
+
+    Also brings a source back to `active` after `/sources --current`. Keeps its name
+    for the callers; returns the artifact ids whose marks changed.
+    """
+    marks = source_status_marks(project_id)
+    return ContextBroker(project_id).mark_sources(marks) if marks else []
 
 
 def tokenize(text: str) -> list[str]:
@@ -617,8 +666,13 @@ class ContextBroker:
             try:
                 for index in self._table.list_indices():
                     existing.update(str(column) for column in getattr(index, "columns", []) or [])
-            except Exception:
-                existing = set()
+            except Exception as exc:
+                # Cannot tell which indexes exist: leave them as they are rather than
+                # rebuilding every index on every connect. FTS is tried at query time
+                # (a failure there degrades to the JSON scan).
+                self.fts_ready = True
+                self.lancedb_degraded_reason = f"list_indices unavailable, indexes left as they are: {type(exc).__name__}: {exc}"
+                return
         if "text" in existing:
             self.fts_ready = True
         else:
@@ -710,6 +764,14 @@ class ContextBroker:
             # second of `indexed_at` is not), so recency ranks deterministically.
             "index_seq": 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0),
         }
+        # 0.53.0 (D2): re-reading a marked file keeps its mark (and its `invalid_at`);
+        # only `mark_sources` (from the source registry) brings a row back to current.
+        previous = next((a for a in self.data["artifacts"] if a["artifact_id"] == artifact_id), None)
+        status = "active"
+        if previous is not None and str(previous.get("status") or "active") not in CURRENT_STATUSES:
+            status = str(previous["status"])
+            artifact.update(invalid_at=previous.get("invalid_at"), superseded_by=previous.get("superseded_by"))
+        artifact["status"] = status
         self.data["artifacts"] = [
             current for current in self.data["artifacts"] if current["artifact_id"] != artifact_id
         ]
@@ -740,7 +802,7 @@ class ContextBroker:
                     "content": chunk_text,
                     "summary": chunk_text[:180],
                     "context_text": context_text,
-                    "status": "active",
+                    "status": status,
                     "embedding": self.embedder.embed(context_text),
                 }
             )
@@ -918,6 +980,9 @@ class ContextBroker:
         """IMP-341: remove every artifact whose file is one of `keys`, from JSON and LanceDB.
 
         Only memory rows go: the file, its graph node and its source row stay.
+        0.53.0 (D2): retired/superseded client sources no longer come here (they are
+        marked by `mark_sources`); the remaining caller (change_backlog's rerun) drops
+        derived rows that it regenerates right after.
         """
         removed = sorted(
             {str(artifact["artifact_id"]) for artifact in self.data.get("artifacts", []) if self._from_retired(artifact, keys)}
@@ -933,8 +998,65 @@ class ContextBroker:
             self._upsert_lancedb_chunks(artifact_id)  # no chunks left: deletes its rows
         return removed
 
+    def mark_sources(self, statuses: dict[str, dict[str, Any]]) -> list[str]:
+        """0.53.0 (D2): set status / `invalid_at` / `superseded_by` on the rows read from these files.
+
+        `statuses` maps a `memory_key` to `{"status", "invalid_at", "superseded_by"}`
+        (`source_status_marks`). Nothing is removed: a retired or superseded source keeps
+        its rows, marked, and a source back to current is marked `active` with
+        `invalid_at` cleared. A row already carrying the mark keeps its `invalid_at`; a
+        new mark without a registry time gets the time of marking. A current row stays as
+        it is when the mark is `active` (a `contradicted` row is not reset). JSON first,
+        then the LanceDB rows through the upsert. Returns the artifact ids it changed.
+        """
+        if not statuses:
+            return []
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        changed: set[str] = set()
+        keys: dict[object, str] = {}  # one path spelling per file, not per chunk
+        for item in (*self.data.get("artifacts", []), *self.data.get("chunks", [])):
+            path = item.get("source_path") or item.get("file_path")
+            if path not in keys:
+                keys[path] = memory_key(self.project_id, path)
+            mark = statuses.get(keys[path])
+            if mark is None:
+                continue
+            target = str(mark.get("status") or "active")
+            current = str(item.get("status") or "active")
+            if target == "active":
+                if current in CURRENT_STATUSES and not item.get("invalid_at") and not item.get("superseded_by"):
+                    continue
+                update = {"status": "active", "invalid_at": None, "superseded_by": None}
+            else:
+                kept = item.get("invalid_at") if current == target else None
+                update = {
+                    "status": target,
+                    "invalid_at": mark.get("invalid_at") or kept or now,
+                    "superseded_by": mark.get("superseded_by") if target == "superseded" else None,
+                }
+            if all(item.get(field) == value for field, value in update.items()):
+                continue
+            item.update(update)
+            changed.add(str(item.get("artifact_id")))
+        if not changed:
+            return []
+        self._save()
+        for artifact_id in sorted(changed):
+            self._upsert_lancedb_chunks(artifact_id)
+        return sorted(changed)
+
+    def marked_artifact_ids(self, statuses: tuple[str, ...] = ("superseded", "retired")) -> list[str]:
+        """The artifact ids with a row in one of these statuses (0.53.0: what /reindex reports)."""
+        return sorted({str(c.get("artifact_id")) for c in self.data.get("chunks", []) if c.get("status") in statuses})
+
     def forget_artifacts(self, artifact_ids: set[str]) -> list[str]:
-        """IMP-410: remove the artifacts with these ids, from JSON and LanceDB; returns the ids it removed."""
+        """IMP-410: remove the artifacts with these ids, from JSON and LanceDB; returns the ids it removed.
+
+        0.53.0 (D2) ruling: this is NOT how a client source leaves memory (that is
+        `mark_sources`: rows are marked, never deleted). The callers (decision_memory's
+        stale decision docs, change_backlog's rerun) drop Sentinel-derived rows that are
+        being regenerated from the JSON authority right after, so a real removal is right.
+        """
         gone = {str(i) for i in artifact_ids}
         removed = sorted(
             {str(a["artifact_id"]) for a in self.data.get("artifacts", []) if a.get("artifact_id") in gone}
@@ -967,10 +1089,14 @@ class ContextBroker:
         summary_only: bool = False,
         order: str = "relevance",
         recency_weight: float | None = None,
+        as_of: str | None = None,
+        include_history: bool = False,
     ) -> list[dict[str, Any]]:
-        lancedb_candidates = self._lancedb_candidates(
-            query,
-            limit=max(limit * 4, 20),
+        # 0.53.0 (D2): by default only current rows (active, contradicted); an explicit
+        # status, `include_history` or `as_of` reach the marked ones. One filter decides
+        # for both backends; a retired source's legacy unmarked rows count as retired.
+        filters = retrieve_filters(
+            self.project_id,
             artifact_type=artifact_type,
             domain=domain,
             trace_id=trace_id,
@@ -979,7 +1105,11 @@ class ContextBroker:
             language=language,
             sensitivity=sensitivity,
             section=section,
+            as_of=as_of,
+            include_history=include_history,
+            retired_keys=retired_source_keys(self.project_id),
         )
+        lancedb_candidates = self._lancedb_candidates(query, limit=max(limit * 4, 20), filters=filters)
         query_tokens = set(tokenize(query))
         query_vector = text_vector(query)
         query_embedding = self.embedder.embed(query)
@@ -999,27 +1129,9 @@ class ContextBroker:
             if ann_chunks:
                 candidate_chunks = ann_chunks
                 self.last_candidate_source = "lancedb-ann"
-        # IMP-341: a retired source never reaches an answer, even if old rows remain.
-        retired = retired_source_keys(self.project_id)
         scored = []
         for chunk in candidate_chunks:
-            if self._from_retired(chunk, retired):
-                continue
-            if artifact_type and chunk.get("artifact_type") != artifact_type:
-                continue
-            if domain and chunk.get("domain") != domain:
-                continue
-            if trace_id and trace_id not in chunk.get("trace_ids", []):
-                continue
-            if int(chunk.get("iteration", 1)) < iteration_min:
-                continue
-            if status and str(chunk.get("status", "")).lower() != status.lower():
-                continue
-            if language and str(chunk.get("language", "")).lower() != language.lower():
-                continue
-            if sensitivity and str(chunk.get("sensitivity", "")).lower() != sensitivity.lower():
-                continue
-            if section and section.lower() not in str(chunk.get("section_path", "")).lower():
+            if not chunk_passes_filters(chunk, filters):
                 continue
             # Score against the contextualized text (situational prefix + chunk) so the
             # prefix lifts lexical/FTS/semantic recall; the verbatim chunk text is still
@@ -1051,6 +1163,14 @@ class ContextBroker:
                     lancedb_signal.get("vector_rank"),
                     lancedb_signal.get("fts_rank"),
                 )
+                # 0.53.0 (D2): every hit says where it stands in time.
+                row["status"] = chunk_status(chunk, filters)
+                row["valid_from"] = chunk.get("valid_from") or chunk.get("indexed_at")
+                row["invalid_at"] = chunk.get("invalid_at")
+                row["superseded_by"] = chunk.get("superseded_by")
+                note = status_reason(chunk, row["status"])
+                if note:
+                    row["why_retrieved"] = f"{row['why_retrieved']}; {note}"
                 if summary_only:
                     row["text"] = row["summary"]
                     row["content"] = row["summary"]
@@ -1099,25 +1219,39 @@ class ContextBroker:
         sensitivity: str | None = None,
         section: str | None = None,
         trace_id: str | None = None,
+        filters: dict[str, Any] | None = None,
     ) -> dict[str, dict[str, float | int]]:
+        """ANN + FTS candidates under the prefilter; `filters` (retrieve_filters) wins over the loose kwargs.
+
+        Every candidate still goes through `chunk_passes_filters` in retrieve(): the
+        `where` clause only narrows the search, never more than the Python filter.
+        """
         if self._table is None:
             return {}
+        if filters is None:
+            filters = retrieve_filters(
+                self.project_id, artifact_type=artifact_type, domain=domain, trace_id=trace_id,
+                iteration_min=iteration_min, status=status, language=language, sensitivity=sensitivity, section=section,
+            )
         where = lancedb_where(
             self.project_id,
-            artifact_type=artifact_type,
-            domain=domain,
-            trace_id=trace_id,
-            iteration_min=iteration_min,
-            status=status,
-            language=language,
-            sensitivity=sensitivity,
-            section=section,
+            artifact_type=filters["artifact_type"],
+            domain=filters["domain"],
+            trace_id=filters["trace_id"],
+            iteration_min=filters["iteration_min"],
+            status=filters["status"],
+            language=filters["language"],
+            sensitivity=filters["sensitivity"],
+            section=filters["section"],
+            as_of=filters["as_of"],
+            include_history=filters["include_history"],
+            legacy_retired=bool(filters["retired_keys"]),
         )
         candidates: dict[str, dict[str, float | int]] = {}
         try:
             rows = self._table.search(self.embedder.embed(query)).where(where, prefilter=True).limit(limit).to_list()
             for rank, row in enumerate(rows, start=1):
-                if row.get("project_id") != self.project_id or row.get("status") != "active":
+                if row.get("project_id") != self.project_id or row.get("chunk_id") == "__bootstrap__":
                     continue
                 chunk_id = row["chunk_id"]
                 candidates.setdefault(chunk_id, {"score": 0.0})
@@ -1130,7 +1264,7 @@ class ContextBroker:
             try:
                 rows = self._table.search(query, query_type="fts").where(where, prefilter=True).limit(limit).to_list()
                 for rank, row in enumerate(rows, start=1):
-                    if row.get("project_id") != self.project_id or row.get("status") != "active":
+                    if row.get("project_id") != self.project_id or row.get("chunk_id") == "__bootstrap__":
                         continue
                     chunk_id = row["chunk_id"]
                     candidates.setdefault(chunk_id, {"score": 0.0})
@@ -1159,6 +1293,8 @@ class ContextBroker:
         max_chars: int | None = None,
         summary_only: bool = False,
         order: str = "relevance",
+        as_of: str | None = None,
+        include_history: bool = False,
     ) -> dict[str, Any]:
         results = self.retrieve(
             query,
@@ -1175,6 +1311,8 @@ class ContextBroker:
             max_chars,
             summary_only,
             order,
+            as_of=as_of,
+            include_history=include_history,
         )
         pack = {
             "project_id": self.project_id,
@@ -1201,6 +1339,8 @@ class ContextBroker:
                 "max_chars": max_chars,
                 "summary_only": summary_only,
                 "order": order,
+                "as_of": normalize_as_of(as_of),
+                "include_history": include_history,
             },
             "source_hashes": sorted({row.get("source_hash", "") for row in results if row.get("source_hash")}),
             "results": results,
@@ -1216,6 +1356,7 @@ class ContextBroker:
         limit: int | None = None,
         artifact_type: str | None = None,
         trace_id: str | None = None,
+        include_history: bool = False,
     ) -> dict[str, Any]:
         """IMP-126: read-only episodic timeline of "what changed and when".
 
@@ -1224,15 +1365,17 @@ class ContextBroker:
         deterministic recency key used by the re-score (iteration, then
         ``indexed_at``). It reuses ``iteration``/timestamps without persisting new
         state or duplicating the graph, and works identically in both backends
-        because it reads the JSON source of truth.
+        because it reads the JSON source of truth. 0.53.0 (D2): current rows only,
+        unless `include_history` (each event then carries its status).
         """
         episodic = {artifact_type} if artifact_type else EPISODIC_ARTIFACT_TYPES
         events_by_artifact: dict[str, dict[str, Any]] = {}
-        retired = retired_source_keys(self.project_id)  # IMP-341
+        filters = retrieve_filters(
+            self.project_id, trace_id=trace_id, include_history=include_history,
+            retired_keys=retired_source_keys(self.project_id),  # IMP-341
+        )
         for chunk in self.data.get("chunks", []):
-            if chunk.get("artifact_type") not in episodic or self._from_retired(chunk, retired):
-                continue
-            if trace_id and trace_id not in chunk.get("trace_ids", []):
+            if chunk.get("artifact_type") not in episodic or not chunk_passes_filters(chunk, filters):
                 continue
             artifact_id = str(chunk.get("artifact_id", ""))
             # One event per artifact; the first chunk carries the heading/title.
@@ -1250,6 +1393,7 @@ class ContextBroker:
                 "section_path": chunk.get("section_path", ""),
                 "source_path": chunk.get("source_path", chunk.get("file_path", "")),
                 "summary": chunk.get("summary", ""),
+                "status": chunk_status(chunk, filters),
             }
         events = sorted(
             events_by_artifact.values(),
@@ -1416,16 +1560,17 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
     migrate_paths(project_id)
     graph = load_graph(project_id)
     broker = ContextBroker(project_id)
-    # IMP-341: files of a retired source are not indexed, and rows left from before go.
-    retired = retired_source_keys(project_id)
+    # 0.53.0 (D2): every file is indexed, then the rows of retired and superseded
+    # sources are marked (never skipped nor removed), so `--full` from an empty
+    # memory reproduces the marks and `--current` brings a source back.
     with broker.deferred_saves():
-        forgotten = broker.forget_sources(retired) if retired else []
-        indexed, skipped, retired_skipped = _reindex_nodes(broker, project_id, graph, full, retired)
+        indexed, skipped = _reindex_nodes(broker, project_id, graph, full)
         from .decision_memory import index_change_decisions
 
         decisions = index_change_decisions(project_id, broker=broker, full=full)  # IMP-410
         indexed = [*indexed, *decisions["indexed"]]
         skipped = [*skipped, *decisions["skipped"]]
+        broker.mark_sources(source_status_marks(project_id))
     return {
         "project_id": project_id,
         "indexed": indexed,
@@ -1433,8 +1578,10 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
         "count": len(indexed),
         "embedded_count": len(indexed),
         "skipped_count": len(skipped),
-        "retired_skipped": retired_skipped,
-        "retired_removed": forgotten,
+        # Compatible keys (IMP-341): the ids of retired sources (marked, not served by
+        # default) and every id marked non-current (retired or superseded).
+        "retired_skipped": broker.marked_artifact_ids(("retired",)),
+        "retired_removed": broker.marked_artifact_ids(),
         "full": full,
     }
 
@@ -1469,14 +1616,11 @@ def index_unindexed_nodes(project_id: str) -> list[str]:
     ]
     if not missing:
         return []
-    retired = retired_source_keys(project_id)
     broker = ContextBroker(project_id)
     done: list[str] = []
     with broker.deferred_saves():
         for node in missing:
             path = Path(node["path"])
-            if retired and memory_key(project_id, path) in retired:
-                continue
             broker.index_artifact(
                 node["id"],
                 node.get("type", "artifact"),
@@ -1487,16 +1631,15 @@ def index_unindexed_nodes(project_id: str) -> list[str]:
                 client_source=node.get("type") in CLIENT_SOURCE_NODE_TYPES,
             )
             done.append(node["id"])
+        broker.mark_sources(source_status_marks(project_id))  # 0.53.0 (D2)
     return done
 
 
 def _reindex_nodes(
-    broker: ContextBroker, project_id: str, graph: dict[str, Any], full: bool, retired: set[str] | None = None
-) -> tuple[list[str], list[str], list[str]]:
+    broker: ContextBroker, project_id: str, graph: dict[str, Any], full: bool
+) -> tuple[list[str], list[str]]:
     indexed: list[str] = []
     skipped: list[str] = []
-    retired = retired or set()
-    retired_skipped: list[str] = []
     for node in graph.get("nodes", []):
         path_value = node.get("path")
         if not path_value:
@@ -1509,9 +1652,6 @@ def _reindex_nodes(
             continue
         path = Path(path_value)
         if not path.exists() or path.suffix.lower() not in INDEXABLE_SUFFIXES:
-            continue
-        if retired and memory_key(project_id, path) in retired:
-            retired_skipped.append(node["id"])
             continue
         changed = broker.index_artifact(
             node["id"],
@@ -1527,12 +1667,11 @@ def _reindex_nodes(
             indexed.append(node["id"])
         else:
             skipped.append(node["id"])
-    context_result = index_context_folders(project_id, broker, full=full, retired=retired)
+    context_result = index_context_folders(project_id, broker, full=full, mark=False)
     indexed.extend(context_result["indexed"])
     skipped.extend(context_result["skipped"])
-    retired_skipped.extend(context_result["retired"])
     broker.index_trace_edges(graph.get("edges", []))
-    return indexed, skipped, retired_skipped
+    return indexed, skipped
 
 
 # IMP-345: brokers shared inside shared_brokers(), one per memory index.
@@ -1631,13 +1770,15 @@ def get_multi_domain_context(query: str, project_id: str, iteration_min: int = 1
 
 
 def index_context_folders(
-    project_id: str, broker: ContextBroker | None = None, full: bool = False, retired: set[str] | None = None
+    project_id: str, broker: ContextBroker | None = None, full: bool = False, mark: bool = True
 ) -> dict[str, list[str]]:
+    """Index the context folders; then (unless the caller marks once itself) mark retired/superseded sources (D2)."""
     broker = broker or ContextBroker(project_id)
-    if retired is None:
-        retired = retired_source_keys(project_id)  # IMP-341
     with broker.deferred_saves():
-        return _index_context_folders(project_id, broker, full, retired)
+        result = _index_context_folders(project_id, broker, full)
+        if mark:
+            broker.mark_sources(source_status_marks(project_id))
+        return result
 
 
 def _sentinel_output_paths(project_id: str) -> set[str]:
@@ -1658,13 +1799,10 @@ def _sentinel_output_paths(project_id: str) -> set[str]:
     return paths
 
 
-def _index_context_folders(
-    project_id: str, broker: ContextBroker, full: bool, retired: set[str] | None = None
-) -> dict[str, list[str]]:
+def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -> dict[str, list[str]]:
     base = workspace_path(project_id)
     indexed: list[str] = []
     skipped: list[str] = []
-    retired_skipped: list[str] = []
     own_outputs = _sentinel_output_paths(project_id)
     for relative, (artifact_type, domain) in CONTEXT_FOLDERS.items():
         folder = base / relative
@@ -1674,9 +1812,6 @@ def _index_context_folders(
             if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
                 continue
             artifact_id = context_artifact_id(project_id, path)
-            if retired and memory_key(project_id, path) in retired:
-                retired_skipped.append(artifact_id)  # IMP-341: kept on disk, not served
-                continue
             changed = broker.index_artifact(
                 artifact_id,
                 artifact_type,
@@ -1691,7 +1826,7 @@ def _index_context_folders(
                 indexed.append(artifact_id)
             else:
                 skipped.append(artifact_id)
-    return {"indexed": indexed, "skipped": skipped, "retired": retired_skipped}
+    return {"indexed": indexed, "skipped": skipped}
 
 
 def context_artifact_id(project_id: str, path: Path) -> str:
@@ -1790,26 +1925,28 @@ def lance_schema_matches(actual: Any, expected: Any) -> bool:
     """True when a table schema has exactly the expected columns and types.
 
     List types are compared by kind, value type and size, not by the name of their
-    child field (lance may call it `item` or `element`).
+    child field (lance may call it `item` or `element`). `string` and `large_string`,
+    `list` and `large_list` (same value type) are the same: a lancedb that returns the
+    large types must not rebuild the table on every connect.
     """
     pa = _pyarrow()
 
+    def same(found: Any, wanted: Any) -> bool:
+        if pa.types.is_fixed_size_list(wanted):
+            return (
+                pa.types.is_fixed_size_list(found)
+                and found.list_size == wanted.list_size
+                and same(found.value_type, wanted.value_type)
+            )
+        if pa.types.is_list(wanted) or pa.types.is_large_list(wanted):
+            return (pa.types.is_list(found) or pa.types.is_large_list(found)) and same(found.value_type, wanted.value_type)
+        if pa.types.is_string(wanted) or pa.types.is_large_string(wanted):
+            return pa.types.is_string(found) or pa.types.is_large_string(found)
+        return found == wanted
+
     if sorted(actual.names) != sorted(expected.names):
         return False
-    for field in expected:
-        found = actual.field(field.name).type
-        wanted = field.type
-        if pa.types.is_fixed_size_list(wanted):
-            if not pa.types.is_fixed_size_list(found) or found.list_size != wanted.list_size:
-                return False
-            if found.value_type != wanted.value_type:
-                return False
-        elif pa.types.is_list(wanted):
-            if not pa.types.is_list(found) or found.value_type != wanted.value_type:
-                return False
-        elif found != wanted:
-            return False
-    return True
+    return all(same(actual.field(field.name).type, field.type) for field in expected)
 
 
 def lancedb_literal(value: str) -> str:
@@ -1826,26 +1963,169 @@ def lancedb_where(
     sensitivity: str | None = None,
     section: str | None = None,
     trace_id: str | None = None,
+    as_of: str | None = None,
+    include_history: bool = False,
+    legacy_retired: bool = False,
 ) -> str:
-    clauses = [
-        f"project_id = '{lancedb_literal(project_id)}'",
-        f"status = '{lancedb_literal(status or 'active')}'",
-        f"iteration >= {int(iteration_min)}",
-    ]
+    """The LanceDB prefilter: an accelerator, never stricter than `chunk_passes_filters`.
+
+    Status (0.53.0, D2): the default keeps the current rows, an explicit status keeps
+    that one; history and `as_of` add no status clause (the Python filter decides).
+    `legacy_retired` (unmarked rows of a retired source may exist) drops an explicit
+    `retired` clause, since those rows still store a current status.
+    """
+    clauses = [f"project_id = '{lancedb_literal(project_id)}'"]
+    if status:
+        if not (legacy_retired and status.lower() == "retired"):
+            clauses.append(f"status = '{lancedb_literal(status.lower())}'")
+    elif not include_history and not as_of:
+        clauses.append("status IN (" + ", ".join(f"'{value}'" for value in CURRENT_STATUSES) + ")")
+    clauses.append(f"iteration >= {int(iteration_min or 1)}")
     if artifact_type:
         clauses.append(f"artifact_type = '{lancedb_literal(artifact_type)}'")
     if domain:
         clauses.append(f"domain = '{lancedb_literal(domain)}'")
     if language:
-        clauses.append(f"language = '{lancedb_literal(language)}'")
+        clauses.append(f"lower(language) = '{lancedb_literal(language.lower())}'")
     if sensitivity:
-        clauses.append(f"sensitivity = '{lancedb_literal(sensitivity)}'")
+        clauses.append(f"lower(sensitivity) = '{lancedb_literal(sensitivity.lower())}'")
     if section:
-        clauses.append(f"section_path LIKE '%{lancedb_literal(section)}%'")
+        clauses.append(f"lower(section_path) LIKE '%{lancedb_literal(section.lower())}%'")
     if trace_id:
         # 0.53.0: `trace_ids` is a list column (LABEL_LIST index); same test as the JSON filter.
         clauses.append(f"array_has_any(trace_ids, ['{lancedb_literal(trace_id)}'])")
     return " AND ".join(clauses)
+
+
+def _parse_utc(value: object) -> datetime | None:
+    """An ISO-8601 time (or a bare date, at 00:00) as an aware UTC datetime; None when empty or unreadable."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00").replace("z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def normalize_as_of(value: object) -> str | None:
+    """`--as-of`: an ISO time in UTC; a bare date means the end of that day (`T23:59:59+00:00`)."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        text += "T23:59:59+00:00"
+    moment = _parse_utc(text)
+    if moment is None:
+        raise ValueError(f"--as-of needs an ISO date or time (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS), got {value!r}")
+    return moment.isoformat()
+
+
+def retrieve_filters(
+    project_id: str,
+    artifact_type: str | None = None,
+    domain: str | None = None,
+    trace_id: str | None = None,
+    iteration_min: int | None = 1,
+    status: str | None = None,
+    language: str | None = None,
+    sensitivity: str | None = None,
+    section: str | None = None,
+    as_of: str | None = None,
+    include_history: bool = False,
+    retired_keys: set[str] | None = None,
+    key: Callable[[object], str] | None = None,
+) -> dict[str, Any]:
+    """0.53.0: the retrieve filters, one value read by `chunk_passes_filters` (and `lancedb_where`).
+
+    `retired_keys` are the files of retired sources (`retired_source_keys`): a row of one
+    that still stores a current status (indexed before rows were marked) counts as retired.
+    """
+    normalized = normalize_as_of(as_of)
+    if key is None:
+        spelled: dict[object, str] = {}
+
+        def key(value: object) -> str:  # one path spelling per file, not per chunk
+            if value not in spelled:
+                spelled[value] = memory_key(project_id, value)
+            return spelled[value]
+
+    return {
+        "project_id": project_id,
+        "artifact_type": artifact_type or None,
+        "domain": domain or None,
+        "trace_id": trace_id or None,
+        "iteration_min": int(iteration_min or 1),
+        "status": (status or "").strip().lower() or None,
+        "language": (language or "").lower() or None,
+        "sensitivity": (sensitivity or "").lower() or None,
+        "section": (section or "").lower() or None,
+        "as_of": normalized,
+        "as_of_time": _parse_utc(normalized) if normalized else None,
+        "include_history": bool(include_history),
+        "retired_keys": set(retired_keys or ()),
+        "key": key,
+    }
+
+
+def chunk_status(chunk: dict[str, Any], filters: dict[str, Any] | None = None) -> str:
+    """The status a row is filtered and shown with (a legacy unmarked row of a retired source is `retired`)."""
+    status = str(chunk.get("status") or "active").lower()
+    retired = (filters or {}).get("retired_keys")
+    if retired and status in CURRENT_STATUSES:
+        if filters["key"](chunk.get("source_path") or chunk.get("file_path")) in retired:
+            return "retired"
+    return status
+
+
+def chunk_passes_filters(chunk: dict[str, Any], filters: dict[str, Any]) -> bool:
+    """0.53.0: the ONE decision whether a memory row passes the retrieve filters.
+
+    Used for the JSON full scan and for the LanceDB candidates alike (parity). Status
+    (D2): an explicit status keeps only that one; otherwise `include_history` keeps
+    every status, `as_of` keeps the rows valid at that time (`valid_from <= T` and
+    `invalid_at` empty or later, any status), and the default keeps the current rows.
+    """
+    if filters["artifact_type"] and chunk.get("artifact_type") != filters["artifact_type"]:
+        return False
+    if filters["domain"] and chunk.get("domain") != filters["domain"]:
+        return False
+    if filters["trace_id"] and filters["trace_id"] not in (chunk.get("trace_ids") or []):
+        return False
+    if int(chunk.get("iteration", 1) or 1) < filters["iteration_min"]:
+        return False
+    if filters["language"] and str(chunk.get("language", "")).lower() != filters["language"]:
+        return False
+    if filters["sensitivity"] and str(chunk.get("sensitivity", "")).lower() != filters["sensitivity"]:
+        return False
+    if filters["section"] and filters["section"] not in str(chunk.get("section_path", "")).lower():
+        return False
+    status = chunk_status(chunk, filters)
+    if filters["status"]:
+        if status != filters["status"]:
+            return False
+    elif not filters["include_history"] and filters["as_of_time"] is None and status not in CURRENT_STATUSES:
+        return False
+    moment = filters["as_of_time"]
+    if moment is not None:
+        valid_from = _parse_utc(chunk.get("valid_from") or chunk.get("indexed_at"))
+        if valid_from is not None and valid_from > moment:
+            return False
+        invalid_at = _parse_utc(chunk.get("invalid_at"))
+        if invalid_at is not None and invalid_at <= moment:
+            return False
+    return True
+
+
+def status_reason(chunk: dict[str, Any], status: str) -> str:
+    """The `why_retrieved` note of a non-current hit: "superseded by F-13", "retired"."""
+    if status == "superseded":
+        newer = chunk.get("superseded_by")
+        return f"superseded by {newer}" if newer else "superseded"
+    return "" if status == "active" else status
 
 
 def reciprocal_rank(rank: int, k: int = 60) -> float:
