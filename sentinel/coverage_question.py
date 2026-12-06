@@ -1,7 +1,9 @@
 """IMP-441 (0.44.0, D-43): when something new covers LESS than what was decided, Sentinel asks; it never pairs by position.
 
 Binding rule (Jose, 2026-11-29): a re-answer that covers fewer rules than the previous one opens a question
-`GAP-COV-<sha8>` ("does the new answer replace or complement the earlier one?"). Until it is answered nothing earlier is
+`GAP-COV-<sha8>` ("does the new answer replace or complement the earlier one?"). H29-02 (0.52.0, SC-02): any re-answer of
+a gap with rules in force asks (fewer, the same count or more), before and after the first backlog, unless it repeats them
+word for word (`needs_question`). Until it is answered nothing earlier is
 marked replaced. `Option: A` replaces the rules the new answer repeats or adjusts (matched by statement text) and keeps
 the others in force; `Option: B` adds the new rules and replaces nothing. The question never blocks: `/next` names it
 (key `coverage_question`) and `/health` stays CLEAN. A flipped answer (A to B, B to A) undoes what the other one did.
@@ -169,11 +171,22 @@ def in_force_rows(rows: list[dict[str, Any]], gap_id: str, exclude_record: str, 
     return [group for group in groups.values() if group]
 
 
-def needs_question(in_force: list[list[dict[str, str]]], new: list[dict[str, str]]) -> bool:
-    """P1 (2026-11-30): ask when the rules in force come from more than one record or the new answer covers fewer rules.
+def flat_statement(text: str) -> str:
+    """A rule statement compared as text: whitespace collapsed, lower case, no trailing period (an identical repeat)."""
+    return " ".join(str(text).split()).lower().rstrip(".;")
 
-    With one record in force this is the 0.44.0 rule (fewer rules ask, same or more pair by position)."""
-    return len(in_force) > 1 or len(new) < sum(len(group) for group in in_force)
+
+def needs_question(in_force: list[list[dict[str, str]]], new: list[dict[str, str]]) -> bool:
+    """H29-02 (0.52.0, SC-02): ask whenever rules are in force and the new answer is not an identical repeat of them.
+
+    Fewer rules, the same count or more: a re-answer is never paired by position, so the BA says whether it replaces (A, by
+    text: `match_by_text`) or complements (B). An identical repeat (the same statements, normalized) changes nothing; with no
+    rule in force there is nothing to ask. Replaces P1 (2026-11-30: more than one record or fewer rules) and the 0.44.0 rule
+    (same or more paired by position)."""
+    old = [item for group in in_force for item in group]
+    if not old:
+        return False
+    return sorted(flat_statement(i["statement"]) for i in new) != sorted(flat_statement(o["statement"]) for o in old)
 
 
 def coverage_note(language: str) -> str:
@@ -358,11 +371,11 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
     """Open a question for each gap the new rows do not simply follow; return the new ids to hold back.
 
     IMP-449 (H28-13): the new rows are compared with EVERY rule in force of the question (`rules_in_force`: the latest answer
-    plus the rules a coverage answer kept), not only with the previous record. P1: the question opens when those rules come
-    from more than one record or the new answer covers fewer. P3: a gap answered again while its question is open refreshes
-    that question (`_refresh_open`) instead of opening a second one. The rows held back are not stamped
-    (`ears_after_backlog`): they replace nothing until the answer says so. One record in force and the same or more rules
-    keep the 0.43.0 behavior (nothing asked here)."""
+    plus the rules a coverage answer kept), not only with the previous record. H29-02 (0.52.0): the question opens whenever
+    rules are in force and the new answer is not an identical repeat (`needs_question`), before and after the first project
+    backlog; nothing is paired by position. P3: a gap answered again while its question is open refreshes that question
+    (`_refresh_open`) instead of opening a second one. The rows held back are not stamped (`ears_after_backlog`): they
+    replace nothing until the answer says so."""
     from .gaps import open_project_gap
 
     held: set[str] = set()

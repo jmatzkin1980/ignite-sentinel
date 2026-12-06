@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.core.paths import workspace_path
-from tests.guide_paths import expected_defect
+from sentinel.generation import parse_ears_requirements
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, coverage_gaps, gap_rows, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
 
@@ -58,6 +58,12 @@ class TestReanswerAsks(unittest.TestCase):
         ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md")
         ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md")
 
+    def rule_id(self, words: str) -> str:
+        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        rows = [row for row in parse_ears_requirements(text) if words in row["statement"]]
+        self.assertEqual(len(rows), 1, f"expected one rule with {words!r}")
+        return str(rows[0]["id"])
+
     @property
     def units(self) -> dict[str, str]:
         folder = workspace_path(P) / "03_specs" / "units"
@@ -79,18 +85,18 @@ class TestReanswerAsks(unittest.TestCase):
         ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
         ok("specs", P)
 
-    @expected_defect("H29-02")
     def test_the_re_answer_opens_a_question_naming_both_rules(self) -> None:
         with workdir():
             self.start()
             found = coverage_gaps()
             self.assertEqual([status for _, status in found], ["OPEN"], "no GAP-COV question was opened")
             row = next(r for r in gap_rows() if r["id"] == found[0][0])
-            self.assertIn("3 working days", row["description"])
             self.assertIn("GAP-DESIGN-STATES", row["description"])
+            for words in ("3 working days", "5 working days"):
+                self.assertIn(self.rule_id(words), row["description"], f"the question does not name the {words} rule")
+            ok("specs", P)  # a /sync of answers leaves the brief stale (health DIRTY) until /specs runs
             self.assertEqual(ok("next", P).json["key"], "coverage_question")
 
-    @expected_defect("H29-02")
     def test_specs_never_keep_both_rules_in_force_silently(self) -> None:
         with workdir():
             self.start()
@@ -98,7 +104,6 @@ class TestReanswerAsks(unittest.TestCase):
             both = self.in_force("3 working days") and self.in_force("5 working days")
             self.assertFalse(both and not coverage_gaps(), "the 3-day and the 5-day rules are both in force and nothing asks")
 
-    @expected_defect("H29-02")
     def test_option_a_replaces_the_three_day_rule(self) -> None:
         with workdir():
             self.start()
@@ -108,7 +113,6 @@ class TestReanswerAsks(unittest.TestCase):
             self.assertIn(f"replaced_by: {five}", three)
             self.assertTrue(self.in_force("5 working days"))
 
-    @expected_defect("H29-02")
     def test_option_b_keeps_both(self) -> None:
         with workdir():
             self.start()

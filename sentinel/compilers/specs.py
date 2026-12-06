@@ -85,10 +85,12 @@ def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = No
                        asked: set[str] | None = None) -> dict[str, str]:
     """IMP-439 (D-15): which EARS row a later answer to the same question replaced: {old id: new id}.
 
-    A question answered again after it was reopened adds rows under the same gap id and a newer record id. When the new
-    record has the SAME NUMBER OF RULES OR MORE than the one before, its rows replace that one's paired by position (the
-    0.43.0 behavior). IMP-441 (D-43): when it has FEWER, nothing is paired by position, never: which rows it replaces is
-    the BA's answer to a `GAP-COV-*` question, carried in `explicit` ({old id: new id}, matched by statement text).
+    A question answered again after it was reopened adds rows under the same gap id and a newer record id. Which rows a new
+    answer replaces is the BA's answer to a `GAP-COV-*` question, carried in `explicit` ({old id: new id}, matched by
+    statement text): H29-02 (0.52.0, SC-02) asks for every re-answer of a gap with rules in force (fewer, the same count or
+    more), so a new answer is never paired by position. LEGACY ONLY: a stamped record written before 0.52.0 with the SAME
+    NUMBER OF RULES OR MORE than the one before still replaces that one's rows paired by position (the 0.43.0 behavior), so
+    old workspaces keep what they decided; IMP-441 (D-43): with FEWER, it never pairs.
 
     Final review I-2: the decision is made at answer time. With `stamped` (the row ids recorded after the first project
     backlog), only a record whose rows are stamped replaces the one before it; unstamped rows (answers before the first
@@ -319,8 +321,8 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
     units_dir = base / "03_specs" / "units"
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
-    # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
-    # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
+    # owner decision 1 + review I-2: stamping (`ears_after_backlog`) starts after the first project backlog; H29-02: a new
+    # re-answer is asked (`GAP-COV-*`) before and after it, and only legacy stamped records still pair by position
     from ..core.text import project_language
     from ..coverage_question import asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
 
