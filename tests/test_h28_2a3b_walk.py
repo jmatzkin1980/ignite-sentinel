@@ -76,11 +76,12 @@ class _Walk(_KeptRule):
                          "after a refresh, A kept the revised rule in force next to its revision")
         self.assertEqual(self.in_force_units(), ["SPEC-U-003", "SPEC-U-005", "SPEC-U-006"])
 
-    def test_refresh_then_b_adds_the_newest_answer_and_retires_the_draft(self) -> None:
+    def test_refresh_then_b_adds_the_newest_answer_and_keeps_the_draft(self) -> None:
+        """H29-02 fix round 1 (owner ruling): B keeps everything, the draft too (this test pinned that B retired it)."""
         self.refresh()
         self.answer_second("B")
-        self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-004"], "after a refresh, B left the draft in force")
-        self.assertEqual(self.in_force_units(), ["SPEC-U-002", "SPEC-U-003", "SPEC-U-005", "SPEC-U-006"])
+        self.assertEqual(self.replaced_units(), ["SPEC-U-001"], "after a refresh, B retired the draft")
+        self.assertEqual(self.in_force_units(), ["SPEC-U-002", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"])
 
 
 class TestWalkEnglish(_Walk, SnapshotWorkspaceCase):

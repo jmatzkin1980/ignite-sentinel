@@ -138,11 +138,16 @@ def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
                     **retires}
         replaces, uncovered = match_by_text(entry["old"], entry["new"])
         return {**entry, "status": "closed", "option": "A", "replaces": replaces, "kept": [o["id"] for o in uncovered], **retires}
-    return {**entry, "status": "closed", "option": "B", "replaces": {}, "kept": [o["id"] for o in entry["old"]], **retires}
+    # H29-02 fix round 1: B keeps everything, the drafts too (a flip from A drops the retirements A recorded)
+    kept = {key: value for key, value in entry.items() if key != "retires"}
+    return {**kept, "status": "closed", "option": "B", "replaces": {}, "kept": [o["id"] for o in entry["old"]]}
 
 
 def draft_retirements(entry: dict[str, Any]) -> dict[str, dict[str, str]]:
-    """IMP-449 (early review I-2): the drafts a P3 refresh set aside, retired by A or B alike: `{"retires": {draft: new}}`.
+    """IMP-449 (early review I-2): the drafts a P3 refresh set aside, retired by A; kept by B: `{"retires": {draft: new}}`.
+
+    H29-02 fix round 1 (owner ruling): B means "keep everything", so a BA who answers one rule at a time and then picks B
+    loses nothing; only `choose(entry, "A")` carries these retirements.
 
     A draft is the undecided answer the newest one stands in for; it never takes part in the A match. Each draft points at
     the newest rule it repeats or adjusts (by statement text), or at nothing (`""`) when the newest answer dropped it.
@@ -409,7 +414,7 @@ def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str
     Early review I-2 (option a): the draft was never decided and the newest answer stands in for it, so it is taken out of
     the match (A pairs the newest rules with the rules in force they revise, never with a near copy of themselves). It is
     not dropped in silence either: its ids stay in the entry (`drafts`), are never paired by position (`asked_rows`) and are
-    retired by the BA's A or B (`draft_retirements`). Same id, its row in gaps.md rewritten (the change side's
+    retired by A; kept by B (`draft_retirements`). Same id, its row in gaps.md rewritten (the change side's
     `refresh_pending` pattern)."""
     from .core.io import write_text
     from .gaps import parse_gap_rows, render_gaps
@@ -568,15 +573,14 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
 
 
 def explicit_replacements(project_id: str) -> dict[str, str]:
-    """{old row: new row} of every question answered `A`, plus the drafts any answered question retired (A or B): the only
-    replacements that are not a same-or-more pairing."""
+    """{old row: new row} of every question answered `A`, plus the drafts it retired (retired by A; kept by B): the only
+    replacements that are not a legacy same-or-more pairing."""
     replaced: dict[str, str] = {}
     for entry in questions(project_id).values():
         if entry.get("kind") not in RULE_KINDS:
             continue
         if entry.get("option") == "A":
             replaced.update({str(o): str(n) for o, n in (entry.get("replaces") or {}).items()})
-        if entry.get("option") in ("A", "B"):
             replaced.update({str(o): str(n) for o, n in (entry.get("retires") or {}).items()})
     return replaced
 

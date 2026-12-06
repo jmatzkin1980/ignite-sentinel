@@ -125,5 +125,78 @@ class TestReanswerAsksByResolveGaps(TestReanswerAsks):
     channel = "resolve-gaps"
 
 
+RULES = (
+    "When an analyst submits a supplier registration above the approval threshold, the system shall send it to the approvals "
+    "queue of the Head of Purchasing.",
+    "When the Head of Purchasing rejects a registration, the system shall return it to the analyst with the reason.",
+    "When an analyst saves an incomplete registration, the system shall keep the data entered for 30 days.",
+)
+
+
+def acceptance(rule: str) -> str:
+    return (f"### GAP-ACCEPTANCE\n- Answer: {rule}\n- Owner / source: Head of Purchasing (L. O.)\n"
+            "- Evidence or reference: Purchasing workshop\n- Decision status: confirmed\n")
+
+
+class TestDraftsOfARefreshedQuestion(unittest.TestCase):
+    """Fix round 1 (H29-02): GAP-ACCEPTANCE answered three times, one rule each, without answering the question in between.
+
+    The second answer opens the question; the third refreshes it, and the second becomes a draft. B ("complement") keeps
+    everything: the three rules stay in force down to specs and stories. A retires the draft, as before."""
+
+    def start(self) -> None:
+        stage(["request_alta_en.md"], FX)
+        Path("input/answers").mkdir()
+        users = (FX9D / "coverage_answers_en.md").read_text(encoding="utf-8").split("### GAP-ACCEPTANCE")[0]
+        Path("input/answers/users.md").write_text(users, encoding="utf-8")
+        ok("init", P)
+        ok("ingest", P, "--source", "input/request_alta_en.md")
+        ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+        ok("resolve-gaps", P, "--source", "input/answers/users.md")
+        for index, rule in enumerate(RULES, start=1):
+            Path(f"input/answers/rule-{index}.md").write_text(acceptance(rule), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", f"input/answers/rule-{index}.md")
+
+    def answer(self, option: str) -> dict:
+        (question, status), = coverage_gaps()
+        self.assertEqual(status, "OPEN")
+        Path("input/coverage-answer.md").write_text(coverage_answer("en", question, option), encoding="utf-8")
+        result = ok("resolve-gaps", P, "--source", "input/coverage-answer.md").json
+        ok("specs", P)
+        ok("backlog", P)
+        return result
+
+    def marked(self, folder: str, pattern: str) -> list[str]:
+        return sorted(path.stem for path in (workspace_path(P) / folder).glob(pattern)
+                      if any(mark in path.read_text(encoding="utf-8") for mark in ("replaced_by:", "retired_by:")))
+
+    def test_answer_b_keeps_the_draft_in_force(self) -> None:
+        with workdir():
+            self.start()
+            result = self.answer("B")
+            self.assertNotIn("retired", result["coverage"][0], "answer B retired the draft")
+            requirements = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+            specs = (workspace_path(P) / "03_specs" / "specs.md").read_text(encoding="utf-8")
+            for rule in RULES:
+                self.assertIn(rule, requirements)
+                self.assertIn(rule.rstrip("."), specs)
+            self.assertEqual(self.marked("03_specs/units", "SPEC-U-*.md"), [], "a unit was marked replaced or retired")
+            self.assertEqual(self.marked("04_backlog", "US-*.md"), [], "a story was marked replaced or retired")
+            stories = (workspace_path(P) / "04_backlog").glob("US-*.md")
+            backlog = " ".join(path.read_text(encoding="utf-8") for path in stories)
+            for rule in RULES:
+                self.assertIn(self.rule_id(rule), backlog, "a rule has no story")
+
+    def test_answer_a_retires_the_draft(self) -> None:
+        with workdir():
+            self.start()
+            result = self.answer("A")
+            self.assertEqual(result["coverage"][0].get("retired"), {self.rule_id(RULES[1]): ""})
+
+    def rule_id(self, statement: str) -> str:
+        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        return next(str(row["id"]) for row in parse_ears_requirements(text) if row["statement"].rstrip(".") == statement.rstrip("."))
+
+
 if __name__ == "__main__":
     unittest.main()
