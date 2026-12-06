@@ -441,18 +441,18 @@ def evaluate(project_id: str) -> dict[str, object]:
         trace_ids=["MATURITY-001"],
     )
     metrics = maturity_metrics(project_id, persist_development_readiness=True)
-    from .core.state import read_state
+    from .core.state import nothing_ingested, read_state
 
-    previous = read_state(project_id, {}).get("maturity_metrics") or {}  # IMP-300: derived half
+    current_state = read_state(project_id, {})
+    previous = current_state.get("maturity_metrics") or {}  # IMP-300: derived half
     if isinstance(previous, dict) and "maturity_score" in previous:
         metrics["trend_vs_previous_run"] = round(
             float(metrics["maturity_score"]) - float(previous["maturity_score"]), 3
         )
-    update_state(
-        project_id,
-        phase="maturity_evaluated",
-        maturity_metrics=metrics,
-    )
+    if nothing_ingested(project_id, current_state):
+        update_state(project_id, maturity_metrics=metrics)  # H29-11: the phase stays `initialized` before /ingest
+    else:
+        update_state(project_id, phase="maturity_evaluated", maturity_metrics=metrics)
     return {
         "readiness": readiness,
         "blocking_gaps": blocking_gaps,

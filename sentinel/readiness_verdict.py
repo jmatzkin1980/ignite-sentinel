@@ -19,7 +19,7 @@ from typing import Any
 from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from . import health_catalog as catalog
-from .core.state import read_state
+from .core.state import nothing_ingested, read_state
 from .core.text import project_language
 from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
@@ -561,7 +561,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     # IMP-448: `/next` and `/status` read the same result: DIRTY if and only if a line blocks (a transient line never does).
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
-    if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
+    if nothing_ingested(project_id, state):
         key = "ingest"
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"

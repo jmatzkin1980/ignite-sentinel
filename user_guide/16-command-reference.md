@@ -1184,7 +1184,7 @@ Both modes index every file, the files of retired and superseded sources include
 
 **Ask it like this.** Tell the assistant: "Is the request ready to move on to specs?"
 
-**What it does.** Evaluates whether the requirement is ready for specs. Readiness is `READY_FOR_SPECS` when no blocking gap is open and requirements exist, otherwise `BLOCKED`. When ready, it also compiles the project brief. It computes the maturity metrics and the development readiness matrix.
+**What it does.** Evaluates whether the requirement is ready for specs. Readiness is `READY_FOR_SPECS` when no blocking gap is open and requirements exist, otherwise `BLOCKED`. When ready, it also compiles the project brief. It computes the maturity metrics and the development readiness matrix. Run before `/ingest`, it records the metrics but does not move the phase: the workspace still reads as "nothing ingested", so `/specs` and `/backlog` point to `/ingest`.
 
 **Type.** Mutating.
 
