@@ -219,9 +219,116 @@ class FtsRebuildFailureTests(unittest.TestCase):
         self.assertEqual(table.calls[-1], "create_fts")
 
 
+class PanicException(BaseException):
+    """Stands in for pyo3's PanicException: a BaseException, not an Exception."""
+
+
+class _PanickingOptimizeTable(_FakeOptimizeTable):
+    """`panic_on` names the Lance calls that raise a Rust-style panic."""
+
+    def __init__(self, panic_on: tuple[str, ...]) -> None:
+        super().__init__()
+        self.fts_failures = 0
+        self.panic_on = panic_on
+
+    def drop_index(self, name: str) -> None:
+        if "drop" in self.panic_on:
+            self.calls.append(f"drop:{name}")
+            raise PanicException("index out of bounds")
+        super().drop_index(name)
+
+    def optimize(self) -> None:
+        super().optimize()
+        if "optimize" in self.panic_on:
+            raise PanicException("builder.rs:856 index out of bounds")
+
+    def create_fts_index(self, column: str, **kwargs) -> None:
+        if "create_fts" in self.panic_on:
+            self.calls.append("create_fts")
+            raise PanicException("fts build panicked")
+        super().create_fts_index(column, **kwargs)
+
+
+class OptimizePanicTests(unittest.TestCase):
+    """Final review I-1: a Rust panic (pyo3 PanicException, a BaseException) in the
+    drop / optimize / rebuild sequence never aborts the bulk pass."""
+
+    def setUp(self) -> None:
+        self.old_cwd = Path.cwd()
+        self.temp = Path(tempfile.mkdtemp())
+        os.chdir(self.temp)
+        self.env = mock.patch.dict(os.environ, {"SENTINEL_MEMORY_BACKEND": "json"})
+        self.env.start()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["init", "LPANIC", "--brief-version", "1"]), 0)
+        self.broker = ContextBroker("LPANIC")
+        self.broker.index_artifact("F1", "requirements", Path("F1.md"), "supplier onboarding checklist for buyers")
+
+    def tearDown(self) -> None:
+        self.env.stop()
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+    def _run_bulk_block(self, table: _FakeOptimizeTable) -> None:
+        self.broker._table = table
+        self.broker.fts_ready = True
+        self.broker.lancedb_degraded_reason = ""
+        with self.broker.deferred_saves(optimize=True):
+            self.broker._lance_writes_pending = True  # injects: the block wrote LanceDB rows
+
+    def test_optimize_panic_is_caught_and_fts_is_rebuilt(self) -> None:
+        table = _PanickingOptimizeTable(panic_on=("optimize",))
+        self._run_bulk_block(table)  # completes: the panic does not escape
+        self.assertEqual(table.calls, ["drop:text_idx", "optimize", "create_fts"])
+        self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
+        self.assertIn("optimize", self.broker.lancedb_degraded_reason)
+        self.assertTrue(self.broker.fts_ready)
+        self.assertIn("text_idx", table.indexes)
+        hits = self.broker.retrieve("supplier onboarding checklist", "specs", limit=5)
+        self.assertEqual([hit["artifact_id"] for hit in hits], ["F1"])
+
+    def test_drop_panic_is_caught_and_the_sequence_goes_on(self) -> None:
+        table = _PanickingOptimizeTable(panic_on=("drop",))
+        self._run_bulk_block(table)
+        self.assertEqual(table.calls, ["drop:text_idx", "optimize", "create_fts"])
+        self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
+        self.assertTrue(self.broker.fts_ready)
+
+    def test_rebuild_panic_degrades_fts_and_next_connect_heals(self) -> None:
+        table = _PanickingOptimizeTable(panic_on=("create_fts",))
+        self._run_bulk_block(table)
+        self.assertFalse(self.broker.fts_ready)
+        self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
+        hits = self.broker.retrieve("supplier onboarding checklist", "specs", limit=5)
+        self.assertEqual([hit["artifact_id"] for hit in hits], ["F1"])
+        table.panic_on = ()
+        self.broker._ensure_indexes(replace=False)  # what the next connect runs
+        self.assertTrue(self.broker.fts_ready)
+
+    def test_plain_optimize_path_also_survives_a_panic(self) -> None:
+        table = _PanickingOptimizeTable(panic_on=("optimize",))
+        with mock.patch.object(memory_module, "lancedb_needs_fts_rebuild", return_value=False):  # injects: the plain path
+            self._run_bulk_block(table)
+        self.assertEqual(table.calls, ["optimize"])
+        self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
+
+    def test_keyboard_interrupt_is_not_swallowed(self) -> None:
+        table = _FakeOptimizeTable()
+        table.fts_failures = 0
+        with mock.patch.object(table, "optimize", side_effect=KeyboardInterrupt):
+            with self.assertRaises(KeyboardInterrupt):
+                self._run_bulk_block(table)
+
+    def test_panic_detection(self) -> None:
+        self.assertTrue(memory_module.is_lance_panic(PanicException("x")))
+        self.assertFalse(memory_module.is_lance_panic(KeyboardInterrupt()))
+        self.assertFalse(memory_module.is_lance_panic(SystemExit(1)))
+        self.assertFalse(memory_module.is_lance_panic(GeneratorExit()))
+
+
 class OptimizePolicyTests(unittest.TestCase):
     """Final review: optimize only past a write threshold (or when forced); the FTS
-    drop/rebuild workaround only on lancedb < 0.40."""
+    drop/rebuild workaround on every lancedb version until 0.40 is proven safe (I-1)."""
 
     def test_threshold_is_a_share_of_the_table_capped_and_floored(self) -> None:
         self.assertEqual(lance_optimize_threshold(0), memory_module.LANCE_OPTIMIZE_FLOOR_ROWS)
@@ -229,12 +336,19 @@ class OptimizePolicyTests(unittest.TestCase):
         self.assertEqual(lance_optimize_threshold(2_000), 200)
         self.assertEqual(lance_optimize_threshold(100_000), memory_module.LANCE_OPTIMIZE_MIN_ROWS)
 
-    def test_fts_rebuild_workaround_is_gated_on_the_version(self) -> None:
-        self.assertTrue(lancedb_needs_fts_rebuild("0.33.0"))
-        self.assertTrue(lancedb_needs_fts_rebuild("0.39.9"))
-        self.assertFalse(lancedb_needs_fts_rebuild("0.40.0"))
-        self.assertFalse(lancedb_needs_fts_rebuild("1.2.0"))
-        self.assertTrue(lancedb_needs_fts_rebuild("not-a-version"))  # unknown: keep the safe path
+    def test_fts_rebuild_workaround_runs_on_every_version(self) -> None:
+        """I-1 owner's ruling: the plain-optimize path is disabled, including on the 0.40.0 pin."""
+        self.assertIsNone(memory_module.LANCE_PLAIN_OPTIMIZE_VERSION)
+        for version in ("0.33.0", "0.39.9", "0.40.0", "1.2.0", "not-a-version"):
+            self.assertTrue(lancedb_needs_fts_rebuild(version), version)
+
+    def test_version_gate_mechanism_still_works_when_enabled(self) -> None:
+        with mock.patch.object(memory_module, "LANCE_PLAIN_OPTIMIZE_VERSION", (0, 40)):
+            self.assertTrue(lancedb_needs_fts_rebuild("0.33.0"))
+            self.assertTrue(lancedb_needs_fts_rebuild("0.39.9"))
+            self.assertFalse(lancedb_needs_fts_rebuild("0.40.0"))
+            self.assertFalse(lancedb_needs_fts_rebuild("1.2.0"))
+            self.assertTrue(lancedb_needs_fts_rebuild("not-a-version"))  # unknown: keep the safe path
 
     def test_plain_optimize_on_lancedb_040(self) -> None:
         broker = ContextBroker.__new__(ContextBroker)  # injects: a bare broker whose only state is the fake table

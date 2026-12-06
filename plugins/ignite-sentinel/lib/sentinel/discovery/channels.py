@@ -8,7 +8,7 @@ from pathlib import Path
 from ..core.graph import add_edge, add_node, load_graph
 from ..core.grounding import resolve_quote
 from ..core.io import append_text, read_json, write_text
-from ..core.markdown import parse_table_rows
+from ..core.markdown import parse_table_rows, table_cell
 from ..domain_context import respondent_profile_from_domain_context
 from ..errors import GateRefusal, InputError
 from ..gaps import count_gaps, merge_gaps_by_topic, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
@@ -325,7 +325,7 @@ def render_annotation_log_entry(
     data: dict,
 ) -> str:
     gap_rows = "\n".join(
-        f"| `{gap['id']}` | `{gap['lens']}` | {gap['severity']} | {gap['question']} | {gap.get('evidence_mention', '')} |"
+        f"| `{gap['id']}` | `{gap['lens']}` | {gap['severity']} | {gap['question']} | {table_cell(gap.get('evidence_mention', ''))} |"
         for gap in merged
     ) or "| N/A | N/A | N/A | No new gaps merged (all duplicates). | N/A |"
     ambiguities = _string_list(data.get("ambiguities"))
@@ -598,7 +598,7 @@ def render_challenge_report(
     lens_blocks = []
     for lens in sorted(by_lens):
         rows = "\n".join(
-            f"| `{gap['id']}` | {gap['severity']} | {_technique_name(techniques.get(gap['id'], ''))} | {gap['question']} | {gap.get('evidence_mention', '')} |"
+            f"| `{gap['id']}` | {gap['severity']} | {_technique_name(techniques.get(gap['id'], ''))} | {gap['question']} | {table_cell(gap.get('evidence_mention', ''))} |"
             for gap in by_lens[lens]
         )
         lens_blocks.append(f"### Lens: `{lens}`\n\n| Gap ID | Severity | Technique | Question | Evidence Cited |\n| --- | --- | --- | --- | --- |\n{rows}")
@@ -944,7 +944,7 @@ def render_scrutiny_report(
     lens_blocks = []
     for lens in sorted(by_lens):
         rows = "\n".join(
-            f"| `{gap['id']}` | {gap['severity']} | {finding_types.get(gap['id'], 'n/a')} | {gap['question']} | {gap.get('evidence_mention', '')} |"
+            f"| `{gap['id']}` | {gap['severity']} | {finding_types.get(gap['id'], 'n/a')} | {gap['question']} | {table_cell(gap.get('evidence_mention', ''))} |"
             for gap in by_lens[lens]
         )
         lens_blocks.append(f"### Lens: `{lens}`\n\n| Gap ID | Severity | Finding Type | Question | Evidence Cited |\n| --- | --- | --- | --- | --- |\n{rows}")
@@ -996,7 +996,7 @@ def render_probe_report(
     unit_blocks = []
     for unit in sorted(by_unit):
         rows = "\n".join(
-            f"| `{gap['id']}` | {gap['lens']} | {gap['severity']} | {finding_types.get(gap['id'], 'n/a')} | {gap['question']} | {gap.get('evidence_mention', '')} |"
+            f"| `{gap['id']}` | {gap['lens']} | {gap['severity']} | {finding_types.get(gap['id'], 'n/a')} | {gap['question']} | {table_cell(gap.get('evidence_mention', ''))} |"
             for gap in by_unit[unit]
         )
         unit_blocks.append(

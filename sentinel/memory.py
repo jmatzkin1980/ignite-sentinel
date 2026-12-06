@@ -86,8 +86,10 @@ LANCE_OPTIMIZE_MIN_ROWS = 500
 LANCE_OPTIMIZE_TABLE_SHARE = 0.10
 LANCE_OPTIMIZE_FLOOR_ROWS = 50
 # The first lancedb release where a plain optimize() with the FTS index in place is
-# assumed safe (the release pin). Unverified here: only 0.33 was exercised.
-LANCE_PLAIN_OPTIMIZE_VERSION = (0, 40)
+# trusted; None means never. Final review I-1 (owner's ruling): disabled, so the FTS
+# drop / optimize / rebuild workaround runs on every version, the 0.40.0 pin included,
+# until a run on the hash-pinned 0.40.0 proves the plain path safe. Then set it to (0, 40).
+LANCE_PLAIN_OPTIMIZE_VERSION: tuple[int, int] | None = None
 
 
 def lance_optimize_threshold(table_rows: int) -> int:
@@ -97,7 +99,13 @@ def lance_optimize_threshold(table_rows: int) -> int:
 
 
 def lancedb_needs_fts_rebuild(version: str | None = None) -> bool:
-    """True when optimize() must run with the FTS index dropped (lancedb < 0.40, or unknown)."""
+    """True when optimize() must run with the FTS index dropped.
+
+    Always while LANCE_PLAIN_OPTIMIZE_VERSION is None; otherwise below that version, or
+    when the version is unknown.
+    """
+    if LANCE_PLAIN_OPTIMIZE_VERSION is None:
+        return True
     if version is None:
         try:
             from importlib.metadata import version as package_version
@@ -109,6 +117,19 @@ def lancedb_needs_fts_rebuild(version: str | None = None) -> bool:
     if len(parts) < 2:
         return True
     return (int(parts[0]), int(parts[1])) < LANCE_PLAIN_OPTIMIZE_VERSION
+
+
+def is_lance_panic(exc: BaseException) -> bool:
+    """True for a Rust panic surfaced by pyo3 (`PanicException`, a BaseException).
+
+    `except Exception` misses it. KeyboardInterrupt, SystemExit and GeneratorExit are
+    never treated as one. Matched by class name (pyo3 registers it as
+    `pyo3_runtime.PanicException`, a module that is not importable by name), which also
+    keeps this module free of a third-party import.
+    """
+    if isinstance(exc, (KeyboardInterrupt, SystemExit, GeneratorExit)):
+        return False
+    return any(cls.__name__ == "PanicException" for cls in type(exc).__mro__)
 
 
 # 0.53.0: scalar indexes of the `ba_memory` table (column, lance index type).
@@ -764,6 +785,13 @@ class ContextBroker:
                 return
             self.fts_ready = False
             self.lancedb_degraded_reason = f"FTS index unavailable: {type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            if not is_lance_panic(exc):
+                raise
+            # A Rust panic: no FTS for now (retrieve uses the vector and JSON paths);
+            # the next connect rebuilds it (`_ensure_indexes`).
+            self.fts_ready = False
+            self.lancedb_degraded_reason = f"FTS index unavailable (Rust panic caught): {type(exc).__name__}: {exc}"
 
     def index_artifact(
         self,
@@ -1096,39 +1124,51 @@ class ContextBroker:
             pass
         return pending >= lance_optimize_threshold(table_rows)
 
+    def _guarded_lance_call(self, label: str, call: Callable[[], Any]) -> bool:
+        """Run one Lance maintenance call; a failure or a Rust panic degrades, never raises.
+
+        Final review I-1: pyo3's PanicException derives from BaseException, so a plain
+        `except Exception` would let a panic abort /reindex or /sync after memory.json was
+        saved. KeyboardInterrupt and SystemExit still propagate.
+        """
+        try:
+            call()
+            return True
+        except Exception as exc:
+            self.lancedb_degraded_reason = f"{label}: {type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            if not is_lance_panic(exc):
+                raise
+            self.lancedb_degraded_reason = f"{label} (Rust panic caught): {type(exc).__name__}: {exc}"
+        return False
+
+    def _drop_fts_indexes(self) -> None:
+        for index in self._table.list_indices():
+            if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
+                self._table.drop_index(index.name)
+
     def _optimize_lancedb(self) -> None:
         """Compact the fragments and fold new rows into the indexes after a bulk pass.
 
-        On lancedb < 0.40 the FTS index is dropped first and rebuilt after: lance-index
-        7.0.0 (lancedb 0.33) panics in `optimize()` while merging rows updated in place
-        into the inverted index (`builder.rs:856 index out of bounds`, printed to
-        stderr even when caught), with or without positions. A full FTS rebuild avoids
-        that path; a run that stops in between gets the index back on the next connect
-        (`_ensure_indexes`). On 0.40+ a plain optimize() runs.
+        The FTS index is dropped first and rebuilt after: lance-index 7.0.0 (lancedb
+        0.33) panics in `optimize()` while merging rows updated in place into the
+        inverted index (`builder.rs:856 index out of bounds`, printed to stderr even when
+        caught), with or without positions. A full FTS rebuild avoids that path; a run
+        that stops in between gets the index back on the next connect (`_ensure_indexes`).
+        The plain optimize() path is kept but disabled (LANCE_PLAIN_OPTIMIZE_VERSION).
+        Each Lance call is guarded, Rust panics included: the JSON index is already
+        saved and the bulk pass always completes.
         """
         self._lance_writes_pending = False
         self._lance_rows_written = 0
         if self._table is None:
             return
         if not lancedb_needs_fts_rebuild():
-            # Assumed safe from lancedb 0.40 (the release pin); unverified here, where
-            # only 0.33 was exercised. If 0.40 still panics, raise LANCE_PLAIN_OPTIMIZE_VERSION.
-            try:
-                self._table.optimize()
-            except Exception as exc:
-                self.lancedb_degraded_reason = f"optimize unavailable: {type(exc).__name__}: {exc}"
+            self._guarded_lance_call("optimize unavailable", self._table.optimize)
             return
         # Workaround for a lance-index panic seen on lancedb 0.33 (lance-index 7.0.0).
-        try:
-            for index in self._table.list_indices():
-                if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
-                    self._table.drop_index(index.name)
-        except Exception as exc:
-            self.lancedb_degraded_reason = f"FTS index not dropped before optimize: {type(exc).__name__}: {exc}"
-        try:
-            self._table.optimize()
-        except Exception as exc:
-            self.lancedb_degraded_reason = f"optimize unavailable: {type(exc).__name__}: {exc}"
+        self._guarded_lance_call("FTS index not dropped before optimize", self._drop_fts_indexes)
+        self._guarded_lance_call("optimize unavailable", self._table.optimize)
         self._ensure_fts_index(replace=True)
 
     def index_trace_edges(self, edges: list[dict[str, Any]]) -> None:
@@ -2681,27 +2721,49 @@ def split_long_block(block: dict[str, Any], max_chars: int) -> list[dict[str, An
     workspace lines). A single line longer than `max_chars` is cut at whitespace when it
     can be, else by characters; its pieces all point at that line. A heading block's
     later pieces are prose; table pieces stay tables (cut between rows).
+
+    Final review M-6: a later piece of a table starts with the table's header and
+    separator lines again, so it keeps its column meaning. The repeated lines count
+    toward `max_chars` but not toward the anchors: `line_start`/`line_end` bound the
+    data rows of the piece. A header longer than half of `max_chars` is not repeated,
+    nor is it put above a row it would push past `max_chars`.
     """
     if max_chars <= 0 or len(block["text"]) <= max_chars:
         return [block]
     pieces: list[dict[str, Any]] = []
     lines: list[str] = []
     first = 0
+    all_lines = block["text"].split("\n")
+    header: list[str] = []
+    if block["kind"] == "table" and len(all_lines) > 2 and is_table_separator(all_lines[1]):
+        header = all_lines[:2]
+        if len("\n".join(header)) + 1 > max_chars // 2:
+            header = []
+    header_chars = len("\n".join(header)) + 1 if header else 0
 
     def kind() -> str:
         if block["kind"] == "heading":
             return "heading" if not pieces else "prose"
         return block["kind"]
 
-    def emit(texts: list[str], start: int, end: int) -> None:
+    def emit(texts: list[str], start: int, end: int, repeat_header: bool = False) -> None:
         text = "\n".join(texts).strip()
         if text:
+            if repeat_header:
+                text = "\n".join(header) + "\n" + text
             pieces.append({"text": text, "line_start": start, "line_end": end, "kind": kind()})
 
-    for offset, line in enumerate(block["text"].split("\n")):
+    def budget(row: str) -> int:
+        """Room this piece's rows have: a later table piece also carries the header."""
+        if header and pieces and header_chars + len(row) <= max_chars:
+            return max_chars - header_chars
+        return max_chars
+
+    piece_budget = max_chars
+    for offset, line in enumerate(all_lines):
         number = block["line_start"] + offset
-        if lines and len("\n".join(lines)) + 1 + len(line) > max_chars:
-            emit(lines, first, number - 1)
+        if lines and len("\n".join(lines)) + 1 + len(line) > piece_budget:
+            emit(lines, first, number - 1, repeat_header=piece_budget < max_chars)
             lines = []
         if len(line) > max_chars:
             for part in _split_line(line, max_chars):
@@ -2709,9 +2771,10 @@ def split_long_block(block: dict[str, Any], max_chars: int) -> list[dict[str, An
             continue
         if not lines:
             first = number
+            piece_budget = budget(line)
         lines.append(line)
     if lines:
-        emit(lines, first, block["line_start"] + block["text"].count("\n"))
+        emit(lines, first, block["line_start"] + block["text"].count("\n"), repeat_header=piece_budget < max_chars)
     return pieces or [block]
 
 
