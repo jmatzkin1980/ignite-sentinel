@@ -82,6 +82,7 @@ class _RetiredBySupersededSource:
     language = "en"
     request: tuple[str, Path] = ("request_alta_en.md", FX)
     retire = "id"  # "id": `Delta: REMOVED REQ-EARS-003`; "quote": `Delta: REMOVED "<quote of the rule>"`
+    backlog = True  # final review I-1: False walks the same answers with no /backlog at all
 
     @classmethod
     def build_workspace(cls) -> None:
@@ -97,7 +98,8 @@ class _RetiredBySupersededSource:
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
         ok("sync", P, "--source", "input/answers/workshop-v1.md")
         ok("specs", P)
-        ok("backlog", P)
+        if cls.backlog:
+            ok("backlog", P)
         text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
         retired = next(str(r["id"]) for r in parse_ears_requirements(text) if r["statement"] == t["rules"][2])
         marker = retired if cls.retire == "id" else t["quote"]
@@ -113,7 +115,8 @@ class _RetiredBySupersededSource:
                                                      encoding="utf-8")
         ok("brief", P)
         ok("specs", P)
-        ok("backlog", P)
+        if cls.backlog:
+            ok("backlog", P)
 
     # --- helpers -----------------------------------------------------------------------------------------------------
     @property
@@ -254,6 +257,15 @@ class TestRetiredEs(_RetiredBySupersededSource, SnapshotWorkspaceCase):
     language = "es"
     request = ("pedido_alta.md", FX_ES)
     retire = "quote"
+
+
+class TestRetiredBeforeTheBacklog(_RetiredBySupersededSource, SnapshotWorkspaceCase):
+    """Final review I-1: the same walk with no /backlog at all. A `Delta: REMOVED` retires the rule before the first backlog
+    too (`rules_retired`), and specs.md, the PRD and requirements.md mark it retired."""
+
+    backlog = False
+    test_backlog_epics_no_longer_list_the_rule_as_confirmed = None  # no backlog, no epic
+    test_specs_prd_and_epics_are_stable_on_a_second_run = None  # it runs /backlog
 
 
 class TestReplacedAndDrafts(unittest.TestCase):
