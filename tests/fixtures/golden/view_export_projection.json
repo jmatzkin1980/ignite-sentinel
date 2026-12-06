@@ -303,6 +303,14 @@
     "question": "Which environments, rollout strategy, release constraints, and rollback criterion must be confirmed in the PRD?",
     "response_needed": true,
     "statement": ""
+   },
+   {
+    "audience": "domain",
+    "expected_format": "A decision plus owner/source, evidence, and whether it is confirmed or pending.",
+    "id": "GAP-COV-2FA5D508",
+    "question": "Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001); (B) it complements: the new rules are added and nothing is replaced.",
+    "response_needed": true,
+    "statement": ""
    }
   ],
   "markers": [
@@ -588,46 +596,56 @@
    },
    {
     "id": "marker-57",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-17"
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-15"
    },
    {
     "id": "marker-58",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-17"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-15"
    },
    {
     "id": "marker-59",
-    "marker": "GAP-BACKLOG-ENABLERS",
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
     "section_id": "section-17"
    },
    {
     "id": "marker-60",
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
+    "section_id": "section-17"
+   },
+   {
+    "id": "marker-61",
+    "marker": "GAP-BACKLOG-ENABLERS",
+    "section_id": "section-17"
+   },
+   {
+    "id": "marker-62",
     "marker": "GAP-PRD-PERSONA-DETAIL",
     "section_id": "section-18"
    },
    {
-    "id": "marker-61",
+    "id": "marker-63",
     "marker": "GAP-PRD-FR-AC",
     "section_id": "section-18"
    },
    {
-    "id": "marker-62",
+    "id": "marker-64",
     "marker": "GAP-PRD-NFR-KPI",
     "section_id": "section-18"
    },
    {
-    "id": "marker-63",
+    "id": "marker-65",
     "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
     "section_id": "section-18"
    },
    {
-    "id": "marker-64",
+    "id": "marker-66",
     "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
     "section_id": "section-18"
    },
    {
-    "id": "marker-65",
+    "id": "marker-67",
     "marker": "[PENDING INPUT]",
     "section_id": "section-18"
    }
@@ -720,32 +738,32 @@
    },
    {
     "id": "section-15",
-    "line_end": 122,
+    "line_end": 123,
     "line_start": 94,
     "section_path": "Project Brief - [PROJECT_ID] > 8. Uncertainty Radar: GAPs"
    },
    {
     "id": "section-16",
-    "line_end": 132,
-    "line_start": 123,
+    "line_end": 133,
+    "line_start": 124,
     "section_path": "Project Brief - [PROJECT_ID] > 9. Readiness for PRD, Specs and Backlog"
    },
    {
     "id": "section-17",
-    "line_end": 141,
-    "line_start": 133,
+    "line_end": 142,
+    "line_start": 134,
     "section_path": "Project Brief - [PROJECT_ID] > 9. Readiness for PRD, Specs and Backlog > Backlog Readiness Signals"
    },
    {
     "id": "section-18",
-    "line_end": 154,
-    "line_start": 142,
+    "line_end": 155,
+    "line_start": 143,
     "section_path": "Project Brief - [PROJECT_ID] > 10. PRD Coverage Readiness"
    },
    {
     "id": "section-19",
-    "line_end": 163,
-    "line_start": 155,
+    "line_end": 164,
+    "line_start": 156,
     "section_path": "Project Brief - [PROJECT_ID] > 11. Domain Context Pack Requests"
    }
   ],
@@ -971,6 +989,14 @@
     "question": "What should Design prototype or validate, and which users, journey moments, states, and visual references should guide it?",
     "response_needed": true,
     "statement": ""
+   },
+   {
+    "audience": "domain",
+    "expected_format": "A decision plus owner/source, evidence, and whether it is confirmed or pending.",
+    "id": "GAP-COV-2FA5D508",
+    "question": "Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001); (B) it complements: the new rules are added and nothing is replaced.",
+    "response_needed": true,
+    "statement": ""
    }
   ],
   "markers": [
@@ -1111,138 +1137,158 @@
    },
    {
     "id": "marker-28",
-    "marker": "GAP-BUSINESS-RULES",
-    "section_id": "section-32"
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-31"
    },
    {
     "id": "marker-29",
-    "marker": "GAP-PRD-PERSONA-DETAIL",
-    "section_id": "section-32"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-31"
    },
    {
     "id": "marker-30",
-    "marker": "GAP-METRIC-SOURCE",
-    "section_id": "section-32"
+    "marker": "GAP-BUSINESS-RULES",
+    "section_id": "section-33"
    },
    {
     "id": "marker-31",
-    "marker": "GAP-METRIC-DEFINITION",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-PERSONA-DETAIL",
+    "section_id": "section-33"
    },
    {
     "id": "marker-32",
-    "marker": "GAP-CTP-EXCLUSION",
-    "section_id": "section-32"
+    "marker": "GAP-METRIC-SOURCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-33",
-    "marker": "GAP-PRODUCT-ASIS-TOBE",
-    "section_id": "section-32"
+    "marker": "GAP-METRIC-DEFINITION",
+    "section_id": "section-33"
    },
    {
     "id": "marker-34",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-32"
+    "marker": "GAP-CTP-EXCLUSION",
+    "section_id": "section-33"
    },
    {
     "id": "marker-35",
-    "marker": "GAP-PRD-FR-AC",
-    "section_id": "section-32"
+    "marker": "GAP-PRODUCT-ASIS-TOBE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-36",
-    "marker": "GAP-ACCEPTANCE",
-    "section_id": "section-32"
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-37",
-    "marker": "GAP-QUALITY",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-FR-AC",
+    "section_id": "section-33"
    },
    {
     "id": "marker-38",
-    "marker": "GAP-QUALITY-HANDOFF",
-    "section_id": "section-32"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-39",
-    "marker": "GAP-PRD-NFR-KPI",
-    "section_id": "section-32"
+    "marker": "GAP-QUALITY",
+    "section_id": "section-33"
    },
    {
     "id": "marker-40",
-    "marker": "GAP-TECH-DATA-SOURCE",
-    "section_id": "section-32"
+    "marker": "GAP-QUALITY-HANDOFF",
+    "section_id": "section-33"
    },
    {
     "id": "marker-41",
-    "marker": "GAP-TECH-NFR",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-NFR-KPI",
+    "section_id": "section-33"
    },
    {
     "id": "marker-42",
-    "marker": "GAP-BACKLOG-ENABLERS",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-DATA-SOURCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-43",
-    "marker": "GAP-FRONTEND-SURFACE",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-NFR",
+    "section_id": "section-33"
    },
    {
     "id": "marker-44",
-    "marker": "GAP-BACKEND-SURFACE",
-    "section_id": "section-32"
+    "marker": "GAP-BACKLOG-ENABLERS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-45",
-    "marker": "GAP-TECH-DEEP-DIVE-INPUT",
-    "section_id": "section-32"
+    "marker": "GAP-FRONTEND-SURFACE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-46",
-    "marker": "GAP-GOVERNANCE-CONSTRAINTS",
-    "section_id": "section-32"
+    "marker": "GAP-BACKEND-SURFACE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-47",
-    "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-DEEP-DIVE-INPUT",
+    "section_id": "section-33"
    },
    {
     "id": "marker-48",
-    "marker": "GAP-PRD-GOVERNANCE",
-    "section_id": "section-32"
+    "marker": "GAP-GOVERNANCE-CONSTRAINTS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-49",
-    "marker": "GAP-DELIVERY-READINESS",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-50",
-    "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-GOVERNANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-51",
-    "marker": "GAP-PRD-ROLLOUT-ENVIRONMENTS",
-    "section_id": "section-32"
+    "marker": "GAP-DELIVERY-READINESS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-52",
-    "marker": "GAP-DESIGN-FLOW",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
+    "section_id": "section-33"
    },
    {
     "id": "marker-53",
-    "marker": "GAP-DESIGN-STATES",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-ROLLOUT-ENVIRONMENTS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-54",
+    "marker": "GAP-DESIGN-FLOW",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-55",
+    "marker": "GAP-DESIGN-STATES",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-56",
     "marker": "GAP-DESIGN-PROTOTYPE-INPUT",
-    "section_id": "section-32"
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-57",
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-58",
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-33"
    }
   ],
   "project_id": "[PROJECT_ID]",
@@ -1429,20 +1475,26 @@
    },
    {
     "id": "section-31",
-    "line_end": 1026,
+    "line_end": 1066,
     "line_start": 1023,
-    "section_path": "Discovery Gaps - [PROJECT_ID] > Additional Notes"
+    "section_path": "Discovery Gaps - [PROJECT_ID] > Client Response Sections > GAP-COV-2FA5D508 - Information Needed"
    },
    {
     "id": "section-32",
-    "line_end": 1060,
-    "line_start": 1027,
-    "section_path": "Discovery Gaps - [PROJECT_ID] > Framework Trace Table"
+    "line_end": 1070,
+    "line_start": 1067,
+    "section_path": "Discovery Gaps - [PROJECT_ID] > Additional Notes"
    },
    {
     "id": "section-33",
-    "line_end": 1065,
-    "line_start": 1061,
+    "line_end": 1105,
+    "line_start": 1071,
+    "section_path": "Discovery Gaps - [PROJECT_ID] > Framework Trace Table"
+   },
+   {
+    "id": "section-34",
+    "line_end": 1110,
+    "line_start": 1106,
     "section_path": "Discovery Gaps - [PROJECT_ID] > Resolution Trace"
    }
   ],
@@ -2607,6 +2659,14 @@
     "question": "¿Qué ambientes, estrategia de rollout, restricciones de release y criterio de rollback deben quedar confirmados en el PRD?",
     "response_needed": true,
     "statement": ""
+   },
+   {
+    "audience": "domain",
+    "expected_format": "Una decisión más owner/fuente, evidencia y si está confirmada o pendiente.",
+    "id": "GAP-COV-2FA5D508",
+    "question": "¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.",
+    "response_needed": true,
+    "statement": ""
    }
   ],
   "markers": [
@@ -2892,46 +2952,56 @@
    },
    {
     "id": "marker-57",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-17"
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-15"
    },
    {
     "id": "marker-58",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-17"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-15"
    },
    {
     "id": "marker-59",
-    "marker": "GAP-BACKLOG-ENABLERS",
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
     "section_id": "section-17"
    },
    {
     "id": "marker-60",
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
+    "section_id": "section-17"
+   },
+   {
+    "id": "marker-61",
+    "marker": "GAP-BACKLOG-ENABLERS",
+    "section_id": "section-17"
+   },
+   {
+    "id": "marker-62",
     "marker": "GAP-PRD-PERSONA-DETAIL",
     "section_id": "section-18"
    },
    {
-    "id": "marker-61",
+    "id": "marker-63",
     "marker": "GAP-PRD-FR-AC",
     "section_id": "section-18"
    },
    {
-    "id": "marker-62",
+    "id": "marker-64",
     "marker": "GAP-PRD-NFR-KPI",
     "section_id": "section-18"
    },
    {
-    "id": "marker-63",
+    "id": "marker-65",
     "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
     "section_id": "section-18"
    },
    {
-    "id": "marker-64",
+    "id": "marker-66",
     "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
     "section_id": "section-18"
    },
    {
-    "id": "marker-65",
+    "id": "marker-67",
     "marker": "[PENDING INPUT]",
     "section_id": "section-18"
    }
@@ -3024,32 +3094,32 @@
    },
    {
     "id": "section-15",
-    "line_end": 121,
+    "line_end": 122,
     "line_start": 93,
     "section_path": "Project Brief - [PROJECT_ID] > 8. Radar de Incertidumbres: GAPs"
    },
    {
     "id": "section-16",
-    "line_end": 131,
-    "line_start": 122,
+    "line_end": 132,
+    "line_start": 123,
     "section_path": "Project Brief - [PROJECT_ID] > 9. Preparacion para PRD, Specs y Backlog"
    },
    {
     "id": "section-17",
-    "line_end": 140,
-    "line_start": 132,
+    "line_end": 141,
+    "line_start": 133,
     "section_path": "Project Brief - [PROJECT_ID] > 9. Preparacion para PRD, Specs y Backlog > Backlog Readiness Signals"
    },
    {
     "id": "section-18",
-    "line_end": 153,
-    "line_start": 141,
+    "line_end": 154,
+    "line_start": 142,
     "section_path": "Project Brief - [PROJECT_ID] > 10. PRD Coverage Readiness"
    },
    {
     "id": "section-19",
-    "line_end": 162,
-    "line_start": 154,
+    "line_end": 163,
+    "line_start": 155,
     "section_path": "Project Brief - [PROJECT_ID] > 11. Domain Context Pack Requests"
    }
   ],
@@ -3275,6 +3345,14 @@
     "question": "¿Qué debería prototipar o validar Diseño, y qué usuarios, momentos del journey, estados y referencias visuales deberían guiarlo?",
     "response_needed": true,
     "statement": ""
+   },
+   {
+    "audience": "domain",
+    "expected_format": "Una decisión más owner/fuente, evidencia y si está confirmada o pendiente.",
+    "id": "GAP-COV-2FA5D508",
+    "question": "¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.",
+    "response_needed": true,
+    "statement": ""
    }
   ],
   "markers": [
@@ -3415,138 +3493,158 @@
    },
    {
     "id": "marker-28",
-    "marker": "GAP-BUSINESS-RULES",
-    "section_id": "section-32"
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-31"
    },
    {
     "id": "marker-29",
-    "marker": "GAP-PRD-PERSONA-DETAIL",
-    "section_id": "section-32"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-31"
    },
    {
     "id": "marker-30",
-    "marker": "GAP-METRIC-SOURCE",
-    "section_id": "section-32"
+    "marker": "GAP-BUSINESS-RULES",
+    "section_id": "section-33"
    },
    {
     "id": "marker-31",
-    "marker": "GAP-METRIC-DEFINITION",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-PERSONA-DETAIL",
+    "section_id": "section-33"
    },
    {
     "id": "marker-32",
-    "marker": "GAP-CTP-EXCLUSION",
-    "section_id": "section-32"
+    "marker": "GAP-METRIC-SOURCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-33",
-    "marker": "GAP-PRODUCT-ASIS-TOBE",
-    "section_id": "section-32"
+    "marker": "GAP-METRIC-DEFINITION",
+    "section_id": "section-33"
    },
    {
     "id": "marker-34",
-    "marker": "GAP-BACKLOG-SLICING-READINESS",
-    "section_id": "section-32"
+    "marker": "GAP-CTP-EXCLUSION",
+    "section_id": "section-33"
    },
    {
     "id": "marker-35",
-    "marker": "GAP-PRD-FR-AC",
-    "section_id": "section-32"
+    "marker": "GAP-PRODUCT-ASIS-TOBE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-36",
-    "marker": "GAP-ACCEPTANCE",
-    "section_id": "section-32"
+    "marker": "GAP-BACKLOG-SLICING-READINESS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-37",
-    "marker": "GAP-QUALITY",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-FR-AC",
+    "section_id": "section-33"
    },
    {
     "id": "marker-38",
-    "marker": "GAP-QUALITY-HANDOFF",
-    "section_id": "section-32"
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-39",
-    "marker": "GAP-PRD-NFR-KPI",
-    "section_id": "section-32"
+    "marker": "GAP-QUALITY",
+    "section_id": "section-33"
    },
    {
     "id": "marker-40",
-    "marker": "GAP-TECH-DATA-SOURCE",
-    "section_id": "section-32"
+    "marker": "GAP-QUALITY-HANDOFF",
+    "section_id": "section-33"
    },
    {
     "id": "marker-41",
-    "marker": "GAP-TECH-NFR",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-NFR-KPI",
+    "section_id": "section-33"
    },
    {
     "id": "marker-42",
-    "marker": "GAP-BACKLOG-ENABLERS",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-DATA-SOURCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-43",
-    "marker": "GAP-FRONTEND-SURFACE",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-NFR",
+    "section_id": "section-33"
    },
    {
     "id": "marker-44",
-    "marker": "GAP-BACKEND-SURFACE",
-    "section_id": "section-32"
+    "marker": "GAP-BACKLOG-ENABLERS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-45",
-    "marker": "GAP-TECH-DEEP-DIVE-INPUT",
-    "section_id": "section-32"
+    "marker": "GAP-FRONTEND-SURFACE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-46",
-    "marker": "GAP-GOVERNANCE-CONSTRAINTS",
-    "section_id": "section-32"
+    "marker": "GAP-BACKEND-SURFACE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-47",
-    "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
-    "section_id": "section-32"
+    "marker": "GAP-TECH-DEEP-DIVE-INPUT",
+    "section_id": "section-33"
    },
    {
     "id": "marker-48",
-    "marker": "GAP-PRD-GOVERNANCE",
-    "section_id": "section-32"
+    "marker": "GAP-GOVERNANCE-CONSTRAINTS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-49",
-    "marker": "GAP-DELIVERY-READINESS",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-GLOSSARY-GOVERNANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-50",
-    "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-GOVERNANCE",
+    "section_id": "section-33"
    },
    {
     "id": "marker-51",
-    "marker": "GAP-PRD-ROLLOUT-ENVIRONMENTS",
-    "section_id": "section-32"
+    "marker": "GAP-DELIVERY-READINESS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-52",
-    "marker": "GAP-DESIGN-FLOW",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-DEPENDENCIES-ROADMAP",
+    "section_id": "section-33"
    },
    {
     "id": "marker-53",
-    "marker": "GAP-DESIGN-STATES",
-    "section_id": "section-32"
+    "marker": "GAP-PRD-ROLLOUT-ENVIRONMENTS",
+    "section_id": "section-33"
    },
    {
     "id": "marker-54",
+    "marker": "GAP-DESIGN-FLOW",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-55",
+    "marker": "GAP-DESIGN-STATES",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-56",
     "marker": "GAP-DESIGN-PROTOTYPE-INPUT",
-    "section_id": "section-32"
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-57",
+    "marker": "GAP-COV-2FA5D508",
+    "section_id": "section-33"
+   },
+   {
+    "id": "marker-58",
+    "marker": "GAP-ACCEPTANCE",
+    "section_id": "section-33"
    }
   ],
   "project_id": "[PROJECT_ID]",
@@ -3733,20 +3831,26 @@
    },
    {
     "id": "section-31",
-    "line_end": 994,
+    "line_end": 1034,
     "line_start": 991,
-    "section_path": "Gaps de Discovery - [PROJECT_ID] > Notas adicionales"
+    "section_path": "Gaps de Discovery - [PROJECT_ID] > Secciones para respuesta del cliente > GAP-COV-2FA5D508 - Información necesaria"
    },
    {
     "id": "section-32",
-    "line_end": 1028,
-    "line_start": 995,
-    "section_path": "Gaps de Discovery - [PROJECT_ID] > Tabla de trazabilidad del framework"
+    "line_end": 1038,
+    "line_start": 1035,
+    "section_path": "Gaps de Discovery - [PROJECT_ID] > Notas adicionales"
    },
    {
     "id": "section-33",
-    "line_end": 1033,
-    "line_start": 1029,
+    "line_end": 1073,
+    "line_start": 1039,
+    "section_path": "Gaps de Discovery - [PROJECT_ID] > Tabla de trazabilidad del framework"
+   },
+   {
+    "id": "section-34",
+    "line_end": 1078,
+    "line_start": 1074,
     "section_path": "Gaps de Discovery - [PROJECT_ID] > Trazabilidad de resolución"
    }
   ],

@@ -20,7 +20,7 @@ from sentinel.core.io import forget_read_snapshots
 from sentinel.core.paths import workspace_path
 from sentinel.prior_decisions import load_priors
 from sentinel.status import change_sources
-from tests.guide_paths import ROOT
+from tests.guide_paths import ROOT, expected_defect
 from tests.inc9d_support import P, JsonBackend, coverage_gaps, ok, workdir
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, coverage_answer
 
@@ -151,6 +151,8 @@ class _PriorWalk:
             entry = self.prior(cid, second)
             self.assertTrue(entry.get("complemented") and not entry.get("overridden"))
 
+    # H29-02 changed `needs_question` (ask unless an identical repeat); the change path's prior rule follows in Task 6 (H29-05)
+    @expected_defect("H29-05")
     def test_a_later_answer_that_covers_every_earlier_rule_makes_the_question_moot(self) -> None:
         with workdir():
             cid, first, second = self.start()
@@ -159,6 +161,8 @@ class _PriorWalk:
             self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["CLOSED"])
             self.assertEqual(res["prior_overridden"], [second])
 
+    # H29-02 changed `needs_question` (ask unless an identical repeat); the change path's prior rule follows in Task 6 (H29-05)
+    @expected_defect("H29-05")
     def test_same_or_more_rules_override_without_asking(self) -> None:
         """Control, green today: an answer with as many rules as the earlier decision overrides it, no question."""
         with workdir():

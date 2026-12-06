@@ -184,9 +184,18 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 **Quality and testing**
 
+### GAP-COV-2FA5D508
+
+**18.** Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001); (B) it complements: the new rules are added and nothing is replaced.
+
+- Answer:
+- Owner / source:
+- Evidence or reference:
+- Decision status:
+
 ### GAP-PRD-NFR-KPI
 
-**18.** Which quality targets and KPIs apply, with their target value, how each one is measured, and by when?
+**19.** Which quality targets and KPIs apply, with their target value, how each one is measured, and by when?
 
 - Answer:
 - Owner / source:
@@ -195,7 +204,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-QUALITY
 
-**19.** What quality, testability, risk, or compliance expectations apply?
+**20.** What quality, testability, risk, or compliance expectations apply?
 
 - Answer:
 - Owner / source:
@@ -204,7 +213,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-QUALITY-HANDOFF
 
-**20.** Which critical flows, edge cases, test data, regression risks, and evidence expectations should Quality use for deeper coverage?
+**21.** Which critical flows, edge cases, test data, regression risks, and evidence expectations should Quality use for deeper coverage?
 
 - Answer:
 - Owner / source:
@@ -215,7 +224,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-BACKEND-SURFACE
 
-**21.** Which backend capabilities, integrations, rules, persistence/source-of-truth needs, contracts, and failure behaviors are affected?
+**22.** Which backend capabilities, integrations, rules, persistence/source-of-truth needs, contracts, and failure behaviors are affected?
 
 - Answer:
 - Owner / source:
@@ -224,7 +233,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-BACKLOG-ENABLERS
 
-**22.** Which frontend/backend or architecture implementation enablers must be built in advance to support this functionality, what scope do they enable, and how are they different from a generic operational precondition?
+**23.** Which frontend/backend or architecture implementation enablers must be built in advance to support this functionality, what scope do they enable, and how are they different from a generic operational precondition?
 
 - Answer:
 - Owner / source:
@@ -233,7 +242,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-FRONTEND-SURFACE
 
-**23.** Which frontend surfaces, roles, states, validations, copy, analytics, and API binding needs are affected?
+**24.** Which frontend surfaces, roles, states, validations, copy, analytics, and API binding needs are affected?
 
 For "dashboard": who uses it, and what can each kind of user see or do there?
 
@@ -244,7 +253,7 @@ For "dashboard": who uses it, and what can each kind of user see or do there?
 
 ### GAP-TECH-DATA-SOURCE
 
-**24.** Which systems, endpoints, events, create/modify/reuse decisions, owners, source-of-truth data, and critical fields are involved?
+**25.** Which systems, endpoints, events, create/modify/reuse decisions, owners, source-of-truth data, and critical fields are involved?
 
 - Answer:
 - Owner / source:
@@ -253,7 +262,7 @@ For "dashboard": who uses it, and what can each kind of user see or do there?
 
 ### GAP-TECH-DEEP-DIVE-INPUT
 
-**25.** Which repositories/components, architecture questions, endpoint/event inventory, dependencies, and technical risks should Technology inspect?
+**26.** Which repositories/components, architecture questions, endpoint/event inventory, dependencies, and technical risks should Technology inspect?
 
 - Answer:
 - Owner / source:
@@ -262,7 +271,7 @@ For "dashboard": who uses it, and what can each kind of user see or do there?
 
 ### GAP-TECH-NFR
 
-**26.** What security, performance, observability, availability, or operational constraints apply?
+**27.** What security, performance, observability, availability, or operational constraints apply?
 
 - Answer:
 - Owner / source:

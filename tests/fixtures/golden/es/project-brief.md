@@ -118,6 +118,7 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 - `GAP-DESIGN-FLOW` (design, medium): El journey de usuario, flujo de pantallas o modelo de interacción no está explícito en el input o contexto de diseño.
 - `GAP-DESIGN-STATES` (design, medium): No están explícitos los estados requeridos de UI: loading, empty, error y recuperación.
 - `GAP-DESIGN-PROTOTYPE-INPUT` (design, medium): No queda claro qué debe prototipar o validar Diseño en los flujos de usuario.
+- `GAP-COV-2FA5D508` (quality, medium): GAP-ACCEPTANCE se respondió de nuevo con 1 regla(s) (REQ-EARS-006) y las reglas vigentes son 1 (REQ-EARS-001). La nueva repite o ajusta: ninguna. No cubre: REQ-EARS-001 «Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas.». Mientras no respondas, nada de lo anterior se marca reemplazado.
 
 ## 9. Preparacion para PRD, Specs y Backlog
 

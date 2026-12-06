@@ -148,16 +148,19 @@ class _ProjectCoverage:
         self.assertEqual([status for _, status in coverage_gaps()], ["ANSWERED"])
         self.assertEqual(self.replaced_units(), [])
 
-    def test_the_same_number_of_rules_replaces_as_in_0_43_0(self) -> None:
-        """Control, green today: two rules answered by two rules replace position by position and ask nothing."""
+    def test_the_same_number_of_rules_asks_and_answer_a_replaces_by_text(self) -> None:
+        """H29-02 (0.52.0, SC-02): two rules answered again by two rules (one adjusted) no longer replace position by position
+        with nothing asked (the 0.43.0 control this test pinned): the question opens, and answer A replaces by text."""
         t = LABELS[self.language]
         text = (f"### GAP-ACCEPTANCE\n- {t['answer']}: {self.same_count}\n- {t['owner']}: Head of Purchasing\n"
                 f"- {t['evidence']}: board note 2026-11-27\n- {t['status']}: {t['confirmed']}\n")
         Path("input/two-rules.md").write_text(text, encoding="utf-8")
         backlog = self.reanswer("input/two-rules.md")
-        self.assertEqual(coverage_gaps(), [])
+        self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"])
+        self.assertEqual(self.replaced_units(), [], "a same-count re-answer was paired by position")
+        self.assertEqual(backlog.get("replaced_stories", {}), {})
+        self.answer_question("A")
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002"])
-        self.assertEqual(len(backlog.get("replaced_stories", {})), 2)
 
 
 class TestCoverageQuestion(_ProjectCoverage, SnapshotWorkspaceCase):

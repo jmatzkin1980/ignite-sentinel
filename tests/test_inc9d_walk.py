@@ -54,6 +54,8 @@ class ProjectWalkEs(_ProjectWalk, SnapshotWorkspaceCase):
     request = ("pedido_alta.md", cov.FX_ES)
     first_answers = cov.FX9D / "coverage_answers_es.md"
     one_rule = cov.FX9D / "coverage_one_rule_es.md"
+    # H29-02: the Spanish rules, as the es scenario has them (the English ones only "replaced" by position, never by text)
+    same_count = cov.TestCoverageQuestionEs.same_count
 
 
 class SeriesWalk(unittest.TestCase):

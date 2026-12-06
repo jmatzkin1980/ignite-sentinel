@@ -110,7 +110,10 @@ class TestSeriesWithoutAKeptRule(unittest.TestCase):
 
 
 class TestAnswersBeforeTheFirstBacklog(unittest.TestCase):
-    """M-1 (declared in 0.48.0): two answers given before the first backlog are two records in force; a later re-answer asks."""
+    """M-1 (declared in 0.48.0): two answers given before the first backlog are two records in force; a later re-answer asks.
+
+    H29-02 (0.52.0, SC-02): the second answer before the backlog no longer only accumulates; it asks right away, and the
+    re-answer after the backlog refreshes that open question (P3) instead of opening a second one."""
 
     def test_a_re_answer_after_the_backlog_opens_a_question(self) -> None:
         fixtures = Path(_Walk.first_answers).parent
@@ -128,10 +131,10 @@ class TestAnswersBeforeTheFirstBacklog(unittest.TestCase):
             ok("resolve-gaps", P, "--source", "input/early.md")
             ok("specs", P)
             ok("backlog", P)
-            self.assertEqual(coverage_gaps(), [], "answers before the first backlog only accumulate")
-            opened = ok("resolve-gaps", P, "--source", "input/late.md").json
-            self.assertEqual(len(opened.get("coverage_questions", [])), 1)
-            self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"])
+            early = coverage_gaps()
+            self.assertEqual([status for _, status in early], ["OPEN"], "a re-answer before the first backlog asks too (H29-02)")
+            ok("resolve-gaps", P, "--source", "input/late.md")
+            self.assertEqual(coverage_gaps(), early, "the open question is refreshed, not doubled")
 
 
 class TestPurePieces(unittest.TestCase):

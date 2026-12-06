@@ -178,9 +178,18 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 **Calidad y pruebas**
 
+### GAP-COV-2FA5D508
+
+**18.** ¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.
+
+- Respuesta:
+- Owner / fuente:
+- Evidencia o referencia:
+- Estado de decisión:
+
 ### GAP-PRD-NFR-KPI
 
-**18.** ¿Qué objetivos de calidad y KPIs aplican, con su valor objetivo, cómo se mide cada uno y para cuándo?
+**19.** ¿Qué objetivos de calidad y KPIs aplican, con su valor objetivo, cómo se mide cada uno y para cuándo?
 
 - Respuesta:
 - Owner / fuente:
@@ -189,7 +198,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-QUALITY
 
-**19.** ¿Qué expectativas de calidad, testeabilidad, riesgo o compliance aplican?
+**20.** ¿Qué expectativas de calidad, testeabilidad, riesgo o compliance aplican?
 
 - Respuesta:
 - Owner / fuente:
@@ -198,7 +207,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-QUALITY-HANDOFF
 
-**20.** ¿Qué flujos críticos, casos borde, datos de prueba, riesgos de regresión y evidencia esperada debería usar Calidad para profundizar cobertura?
+**21.** ¿Qué flujos críticos, casos borde, datos de prueba, riesgos de regresión y evidencia esperada debería usar Calidad para profundizar cobertura?
 
 - Respuesta:
 - Owner / fuente:
@@ -209,7 +218,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-BACKEND-SURFACE
 
-**21.** ¿Qué capacidades backend, integraciones, reglas, persistencia/source of truth, contratos y comportamiento ante fallas se ven afectados?
+**22.** ¿Qué capacidades backend, integraciones, reglas, persistencia/source of truth, contratos y comportamiento ante fallas se ven afectados?
 
 - Respuesta:
 - Owner / fuente:
@@ -218,7 +227,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-BACKLOG-ENABLERS
 
-**22.** ¿Qué enablers transversales de implementación frontend/backend o arquitectura deben construirse antes para soportar esta funcionalidad, qué scope habilitan y cómo se distinguen de una precondición operacional genérica?
+**23.** ¿Qué enablers transversales de implementación frontend/backend o arquitectura deben construirse antes para soportar esta funcionalidad, qué scope habilitan y cómo se distinguen de una precondición operacional genérica?
 
 - Respuesta:
 - Owner / fuente:
@@ -227,7 +236,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-FRONTEND-SURFACE
 
-**23.** ¿Qué superficies frontend, roles, estados, validaciones, copy, analytics y bindings de API se ven afectados?
+**24.** ¿Qué superficies frontend, roles, estados, validaciones, copy, analytics y bindings de API se ven afectados?
 
 - Respuesta:
 - Owner / fuente:
@@ -236,7 +245,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-TECH-DATA-SOURCE
 
-**24.** ¿Qué sistemas, endpoints, eventos, decisiones de crear/modificar/reutilizar, owners, fuente de verdad y campos críticos están involucrados?
+**25.** ¿Qué sistemas, endpoints, eventos, decisiones de crear/modificar/reutilizar, owners, fuente de verdad y campos críticos están involucrados?
 
 - Respuesta:
 - Owner / fuente:
@@ -245,7 +254,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-TECH-DEEP-DIVE-INPUT
 
-**25.** ¿Qué repositorios/componentes, preguntas de arquitectura, inventario de endpoints/eventos, dependencias y riesgos debería inspeccionar Tecnología?
+**26.** ¿Qué repositorios/componentes, preguntas de arquitectura, inventario de endpoints/eventos, dependencias y riesgos debería inspeccionar Tecnología?
 
 - Respuesta:
 - Owner / fuente:
@@ -254,7 +263,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-TECH-NFR
 
-**26.** ¿Qué restricciones de seguridad, performance, observabilidad, disponibilidad u operación aplican?
+**27.** ¿Qué restricciones de seguridad, performance, observabilidad, disponibilidad u operación aplican?
 
 - Respuesta:
 - Owner / fuente:
