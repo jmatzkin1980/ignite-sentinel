@@ -77,6 +77,40 @@ LANCE_FTS_OPTIONS = {
     "lower_case": True,
     "with_position": False,
 }
+# Final review (0.53.0): a bulk block compacts the table (optimize) only when it leaves at
+# least this many rows outside the indexes: 10% of the table, capped at
+# LANCE_OPTIMIZE_MIN_ROWS and never below LANCE_OPTIMIZE_FLOOR_ROWS. An explicit /reindex
+# (and `deferred_saves(optimize=True)`) always optimizes. Skipping is safe for recall:
+# LanceDB FTS and vector search also scan the rows written after the last index build.
+LANCE_OPTIMIZE_MIN_ROWS = 500
+LANCE_OPTIMIZE_TABLE_SHARE = 0.10
+LANCE_OPTIMIZE_FLOOR_ROWS = 50
+# The first lancedb release where a plain optimize() with the FTS index in place is
+# assumed safe (the release pin). Unverified here: only 0.33 was exercised.
+LANCE_PLAIN_OPTIMIZE_VERSION = (0, 40)
+
+
+def lance_optimize_threshold(table_rows: int) -> int:
+    """The unindexed rows a bulk block must leave before it runs optimize()."""
+    share = math.ceil(max(int(table_rows), 0) * LANCE_OPTIMIZE_TABLE_SHARE)
+    return max(LANCE_OPTIMIZE_FLOOR_ROWS, min(LANCE_OPTIMIZE_MIN_ROWS, share))
+
+
+def lancedb_needs_fts_rebuild(version: str | None = None) -> bool:
+    """True when optimize() must run with the FTS index dropped (lancedb < 0.40, or unknown)."""
+    if version is None:
+        try:
+            from importlib.metadata import version as package_version
+
+            version = package_version("lancedb")
+        except Exception:
+            return True
+    parts = re.findall(r"\d+", str(version))[:2]
+    if len(parts) < 2:
+        return True
+    return (int(parts[0]), int(parts[1])) < LANCE_PLAIN_OPTIMIZE_VERSION
+
+
 # 0.53.0: scalar indexes of the `ba_memory` table (column, lance index type).
 LANCE_SCALAR_INDEXES = (
     ("status", "BITMAP"),
@@ -157,8 +191,11 @@ def source_status_marks(project_id: str) -> dict[str, dict[str, Any]]:
 
     `retired` rows -> `retired`; `superseded` rows (or a row with `superseded_by`) ->
     `superseded` with `superseded_by`; every other row -> `active` (which brings a
-    file back after `/sources --current`). `invalid_at` is the registry's event time
-    for the change when it records one, else None (the time of marking is used).
+    file back after `/sources --current`). `invalid_at` is the time of the registry's
+    latest `validity:retired` / `validity:superseded` event (written by
+    `source_registry._set_validity`), so a `--full` rebuild from an empty memory keeps
+    it; a row retired before 0.53.0 has no such event and gets None (`mark_sources`
+    then uses the time of marking).
     """
     marks: dict[str, dict[str, Any]] = {}
     for key, row in source_rows_by_file(project_id).items():
@@ -548,6 +585,10 @@ class ContextBroker:
         self._save_pending = False
         self._schema = None
         self._lance_writes_pending = False
+        # Final review: LanceDB rows written in the current deferred block, and whether
+        # its outermost exit must optimize whatever the count (an explicit /reindex).
+        self._lance_rows_written = 0
+        self._optimize_forced = False
         self.embedder = detect_embedder()
         self.embedder_status = self.embedder.status
         self._connect_lancedb()
@@ -891,21 +932,32 @@ class ContextBroker:
         self._disk_state = self._file_state()
 
     @contextmanager
-    def deferred_saves(self) -> Iterator[None]:
+    def deferred_saves(self, optimize: bool = False) -> Iterator[None]:
         """IMP-330: write the JSON index once at the end of a bulk pass, not per artifact.
 
         The index is rebuildable from the source files (/reindex), so a pass that
-        stops half-way loses nothing a rerun does not restore.
+        stops half-way loses nothing a rerun does not restore. On LanceDB the outermost
+        exit optimizes the table when the block wrote rows and either `optimize` was
+        asked for (by any nested block) or the rows left outside the indexes reach
+        `lance_optimize_threshold` (final review: optimize per block was the main
+        LanceDB cost of a small /sync).
         """
         self._defer_saves += 1
+        if optimize:
+            self._optimize_forced = True
         try:
             yield
         finally:
             self._defer_saves -= 1
             if not self._defer_saves and self._save_pending:
                 self._save()
-            if not self._defer_saves and self._lance_writes_pending:
-                self._optimize_lancedb()
+            if not self._defer_saves:
+                forced, self._optimize_forced = self._optimize_forced, False
+                if self._lance_writes_pending and (forced or self._lance_optimize_due()):
+                    self._optimize_lancedb()
+                else:
+                    self._lance_writes_pending = False
+                    self._lance_rows_written = 0
 
     def artifact_is_current(self, artifact_id: str, source_hash: str) -> bool:
         for artifact in self.data.get("artifacts", []):
@@ -1020,24 +1072,53 @@ class ContextBroker:
                     self._lance_artifact_ids.discard(artifact_id)
             if self._defer_saves:
                 self._lance_writes_pending = True
+                self._lance_rows_written += max(len(rows), 1)
         except Exception as exc:
             self._degrade_lancedb(exc)
+
+    def _lance_optimize_due(self) -> bool:
+        """True when the rows outside the indexes reach `lance_optimize_threshold`.
+
+        The FTS index statistics count the unindexed rows across commands (a run of
+        small /sync passes adds up); without them, the rows this block wrote count.
+        """
+        if self._table is None:
+            return False
+        pending = self._lance_rows_written
+        table_rows = 0
+        try:
+            table_rows = int(self._table.count_rows())
+            for index in self._table.list_indices():
+                if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
+                    stats = self._table.index_stats(index.name)
+                    pending = max(pending, int(getattr(stats, "num_unindexed_rows", 0) or 0))
+        except Exception:
+            pass
+        return pending >= lance_optimize_threshold(table_rows)
 
     def _optimize_lancedb(self) -> None:
         """Compact the fragments and fold new rows into the indexes after a bulk pass.
 
-        The FTS index is dropped first and rebuilt after: lance-index 7.0.0 (lancedb
-        0.33) panics in `optimize()` while merging rows updated in place into the
-        inverted index (`builder.rs:856 index out of bounds`, printed to stderr even
-        when caught), with or without positions. A full FTS rebuild per bulk pass
-        avoids that path; a run that stops in between gets the index back on the next
-        connect (`_ensure_indexes`).
+        On lancedb < 0.40 the FTS index is dropped first and rebuilt after: lance-index
+        7.0.0 (lancedb 0.33) panics in `optimize()` while merging rows updated in place
+        into the inverted index (`builder.rs:856 index out of bounds`, printed to
+        stderr even when caught), with or without positions. A full FTS rebuild avoids
+        that path; a run that stops in between gets the index back on the next connect
+        (`_ensure_indexes`). On 0.40+ a plain optimize() runs.
         """
         self._lance_writes_pending = False
+        self._lance_rows_written = 0
         if self._table is None:
             return
-        # Workaround for a lance-index panic seen on lancedb 0.33 (lance-index 7.0.0);
-        # recheck whether a plain optimize() is safe on lancedb 0.40 (the release pin).
+        if not lancedb_needs_fts_rebuild():
+            # Assumed safe from lancedb 0.40 (the release pin); unverified here, where
+            # only 0.33 was exercised. If 0.40 still panics, raise LANCE_PLAIN_OPTIMIZE_VERSION.
+            try:
+                self._table.optimize()
+            except Exception as exc:
+                self.lancedb_degraded_reason = f"optimize unavailable: {type(exc).__name__}: {exc}"
+            return
+        # Workaround for a lance-index panic seen on lancedb 0.33 (lance-index 7.0.0).
         try:
             for index in self._table.list_indices():
                 if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
@@ -1087,8 +1168,10 @@ class ContextBroker:
         `statuses` maps a `memory_key` to `{"status", "invalid_at", "superseded_by"}`
         (`source_status_marks`). Nothing is removed: a retired or superseded source keeps
         its rows, marked, and a source back to current is marked `active` with
-        `invalid_at` cleared. A row already carrying the mark keeps its `invalid_at`; a
-        new mark without a registry time gets the time of marking. A current row stays as
+        `invalid_at` cleared. `invalid_at` is the registry's event time when the mark
+        carries one (every retire/supersede since 0.53.0); otherwise a row already
+        carrying the mark keeps its `invalid_at`, and a new mark gets the time of
+        marking. A current row stays as
         it is when the mark is `active` (a `contradicted` row is not reset). JSON first,
         then the LanceDB rows through the upsert. Returns the artifact ids it changed.
         """
@@ -1650,7 +1733,13 @@ def with_memory_paths(data: dict[str, Any], convert: Callable[[object], str]) ->
     }
 
 
-def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
+def reindex_workspace(project_id: str, full: bool = False, optimize: bool = False) -> dict[str, Any]:
+    """Index every graph node, decision and context-folder file; mark retired/superseded rows.
+
+    `optimize` (the explicit /reindex command) or `full` compacts the LanceDB table
+    whatever was written; the implicit reindexes of other commands optimize only past
+    `lance_optimize_threshold`.
+    """
     from .core.state import migrate_paths
     from .core.graph import load_graph
 
@@ -1662,7 +1751,7 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
     # 0.53.0 (D2): every file is indexed, then the rows of retired and superseded
     # sources are marked (never skipped nor removed), so `--full` from an empty
     # memory reproduces the marks and `--current` brings a source back.
-    with broker.deferred_saves():
+    with broker.deferred_saves(optimize=optimize or full):
         indexed, skipped, duplicates = _reindex_nodes(broker, project_id, graph, full)
         from .decision_memory import index_change_decisions
 

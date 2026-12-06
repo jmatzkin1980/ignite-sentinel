@@ -909,7 +909,7 @@ def _run_project_command(args) -> int:
         elif args.command == "reindex":
             from .memory import reindex_workspace
 
-            result = reindex_workspace(args.project_id, full=args.full)
+            result = reindex_workspace(args.project_id, full=args.full, optimize=True)
             print_json(result)
         postflight_command(args.command, project_id, result)
         return EXIT_OK

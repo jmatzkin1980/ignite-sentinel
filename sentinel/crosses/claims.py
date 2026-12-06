@@ -190,21 +190,25 @@ def visible_text(text: str, suffix: str) -> str:
 
 
 def locate_quote(text: str, suffix: str, quote: str) -> dict | None:
-    """Where a quote sits: its start in the squashed visible text and, if the raw text has it, its line."""
+    """Where a quote sits: its `start`/`end` in the squashed visible text, the verbatim `quote` there,
+    how it matched (`exact` or `normalized`) and, if the raw text has it, its `line`.
+
+    `quote` is sliced from the same squashed visible text the offsets refer to (for an HTML file,
+    what a reader sees, never the markup), so a normalized match is stored as the source says it."""
     needle = _squash(quote)
     if not needle:
         return None
-    start = -1
     for variant in visible_variants(text, suffix):
-        found = resolve_quote(_squash(variant), needle, fuzzy=False)
+        flat = _squash(variant)
+        found = resolve_quote(flat, needle, fuzzy=False)
         if found.ok:
-            start = found.start
             break
-    if start < 0:
+    else:
         return None
     # the line the quote starts on in the raw text (None when only the visible text of an HTML has it)
     raw = resolve_quote(text, needle, fuzzy=False)
-    return {"line": raw.line if raw.ok else None, "start": start}
+    return {"line": raw.line if raw.ok else None, "start": found.start, "end": found.end,
+            "quote": flat[found.start:found.end], "match": found.match}
 
 
 def cross_sources(project_id: str, change_id: str | None) -> dict[str, dict[str, dict]]:
@@ -265,7 +269,7 @@ def validate_claims(project_id: str, change_id: str, kind: str, claims: list[dic
                 claim_ok = False
                 continue
             enriched.append(found["cite"])
-            places.append((cite["source_id"], found["start"], found["start"] + len(_squash(cite["quote"]))))
+            places.append((cite["source_id"], found["start"], found["end"]))
         if claim_ok and tag == "contradiccion" and len(places) == 2:
             (src_a, a0, a1), (src_b, b0, b1) = places
             if src_a == src_b and a0 < b1 and b0 < a1:
@@ -313,7 +317,7 @@ def rebase_claim(project_id: str, change_id: str, claim: dict, current: set[str]
             rebased.append(dict(cite))
             found = where(source_id, quote) if claim.get("tag") == "contradiccion" else None
             if found is not None:
-                places.append((source_id, found["start"], found["start"] + len(_squash(quote))))
+                places.append((source_id, found["start"], found["end"]))
             continue
         side = cite.get("side")
         if side not in sources:
@@ -331,7 +335,7 @@ def rebase_claim(project_id: str, change_id: str, claim: dict, current: set[str]
             return None
         candidate, found = hit
         moved = True
-        places.append((candidate, found["start"], found["start"] + len(_squash(quote))))
+        places.append((candidate, found["start"], found["end"]))
         rebased.append({**cite, "source_id": candidate, "path": _workspace_path(base, _row_path(registry[candidate])),
                         "line": found["line"]})
     if moved and claim.get("tag") == "contradiccion" and len(places) == 2:
@@ -408,4 +412,7 @@ def _check_citation(
             note = ", over the visible text of the HTML" if is_html else ""
             errors.append(head + f"the quote does not appear verbatim in {source_id} (`{path}`); accepted verbatim or normalized (case, accents, quotes, whitespace); a near match is rejected{note}")
         return None
-    return {"cite": {**cite, "path": _workspace_path(base, path), "line": where["line"]}, "start": where["start"]}
+    stored = dict(cite, path=_workspace_path(base, path), line=where["line"])
+    if where["match"] == "normalized":  # persist what the source literally says, not the agent's variant
+        stored["quote"] = where["quote"]
+    return {"cite": stored, "start": where["start"], "end": where["end"]}

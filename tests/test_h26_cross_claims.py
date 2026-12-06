@@ -115,6 +115,17 @@ class Parse(unittest.TestCase):
         self.assertEqual(found["line"], 2)
         self.assertIsNone(locate_quote(text, ".md", "la inscripcion a cursos cierra"))
 
+    def test_locate_returns_the_verbatim_slice_of_a_normalized_match(self):
+        text = "uno\nLa “inscripción” al\n   curso cierra hoy\n"
+        found = locate_quote(text, ".md", 'la "inscripcion" AL curso')
+        self.assertEqual(found["match"], "normalized")
+        self.assertEqual(found["quote"], "La “inscripción” al curso")
+        exact = locate_quote(text, ".md", "curso cierra hoy")
+        self.assertEqual(exact["match"], "exact")
+        self.assertEqual(exact["quote"], "curso cierra hoy")
+        html_found = locate_quote(HTML, ".html", "BANDEJA DE APROBACIONES")
+        self.assertEqual(html_found["quote"], "Bandeja de aprobaciones")
+
 
 class Validate(SnapshotWorkspaceCase):
     @classmethod
@@ -160,6 +171,20 @@ class Validate(SnapshotWorkspaceCase):
         result, errors = validate_claims(PID, CID, "contradicciones", self.claims("cruce_contradicciones.md"))
         self.assertEqual(errors, [])
         self.assertEqual(len(result[0]["citations"]), 2)
+
+    def test_normalized_quotes_are_stored_as_the_source_says_them(self):
+        """Final review: a case/accent/smart-quote variant is accepted and stored as the source's exact text."""
+        ids = self.ids()
+        text = (f"- [DIVERGENCIA] Algo.\n"
+                f'  - Pedido: {ids["pedido"]} "la jefa de compras no puede aprobar un alta que cargo ella misma."\n'
+                f'  - Diseño: {ids["diseno"]} "BANDEJA DE APROBACIONES"\n')
+        claims, errors = parse_claims(text)
+        self.assertEqual(errors, [])
+        result, errors = validate_claims(PID, CID, "diseno", claims)
+        self.assertEqual(errors, [])
+        pedido, design = result[0]["citations"]
+        self.assertEqual(pedido["quote"], "La jefa de Compras no puede aprobar un alta que cargó ella misma.")
+        self.assertEqual(design["quote"], "Bandeja de aprobaciones")
 
     def test_role_checks(self):
         ids = self.ids()

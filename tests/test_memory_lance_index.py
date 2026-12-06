@@ -28,7 +28,16 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import capture_stderr_fd  # noqa: E402
 
 from sentinel.cli import main  # noqa: E402
-from sentinel.memory import LANCE_FTS_OPTIONS, ContextBroker, lance_schema_matches, lancedb_where, memory_schema  # noqa: E402
+from sentinel import memory as memory_module  # noqa: E402
+from sentinel.memory import (  # noqa: E402
+    LANCE_FTS_OPTIONS,
+    ContextBroker,
+    lance_optimize_threshold,
+    lance_schema_matches,
+    lancedb_needs_fts_rebuild,
+    lancedb_where,
+    memory_schema,
+)
 
 HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
 
@@ -196,7 +205,8 @@ class FtsRebuildFailureTests(unittest.TestCase):
         broker._table = table
         broker.fts_ready = True
         broker.lancedb_degraded_reason = ""
-        broker._optimize_lancedb()
+        with mock.patch.object(memory_module, "lancedb_needs_fts_rebuild", return_value=True):  # injects: the < 0.40 path
+            broker._optimize_lancedb()
         self.assertEqual(table.calls, ["drop:text_idx", "optimize", "create_fts"])
         self.assertFalse(broker.fts_ready)
         self.assertIn("FTS index unavailable", broker.lancedb_degraded_reason)
@@ -207,6 +217,68 @@ class FtsRebuildFailureTests(unittest.TestCase):
         self.assertTrue(broker.fts_ready)
         self.assertIn("text_idx", table.indexes)
         self.assertEqual(table.calls[-1], "create_fts")
+
+
+class OptimizePolicyTests(unittest.TestCase):
+    """Final review: optimize only past a write threshold (or when forced); the FTS
+    drop/rebuild workaround only on lancedb < 0.40."""
+
+    def test_threshold_is_a_share_of_the_table_capped_and_floored(self) -> None:
+        self.assertEqual(lance_optimize_threshold(0), memory_module.LANCE_OPTIMIZE_FLOOR_ROWS)
+        self.assertEqual(lance_optimize_threshold(100), memory_module.LANCE_OPTIMIZE_FLOOR_ROWS)
+        self.assertEqual(lance_optimize_threshold(2_000), 200)
+        self.assertEqual(lance_optimize_threshold(100_000), memory_module.LANCE_OPTIMIZE_MIN_ROWS)
+
+    def test_fts_rebuild_workaround_is_gated_on_the_version(self) -> None:
+        self.assertTrue(lancedb_needs_fts_rebuild("0.33.0"))
+        self.assertTrue(lancedb_needs_fts_rebuild("0.39.9"))
+        self.assertFalse(lancedb_needs_fts_rebuild("0.40.0"))
+        self.assertFalse(lancedb_needs_fts_rebuild("1.2.0"))
+        self.assertTrue(lancedb_needs_fts_rebuild("not-a-version"))  # unknown: keep the safe path
+
+    def test_plain_optimize_on_lancedb_040(self) -> None:
+        broker = ContextBroker.__new__(ContextBroker)  # injects: a bare broker whose only state is the fake table
+        table = _FakeOptimizeTable()
+        table.fts_failures = 0
+        broker._table = table
+        broker.fts_ready = True
+        broker.lancedb_degraded_reason = ""
+        broker._lance_writes_pending = True
+        broker._lance_rows_written = 3
+        with mock.patch.object(memory_module, "lancedb_needs_fts_rebuild", return_value=False):  # injects: the >= 0.40 path
+            broker._optimize_lancedb()
+        self.assertEqual(table.calls, ["optimize"])
+        self.assertTrue(broker.fts_ready)
+        self.assertFalse(broker._lance_writes_pending)
+        self.assertEqual(broker._lance_rows_written, 0)
+
+
+class SmallWriteRecallJsonTests(unittest.TestCase):
+    """A small write (below the optimize threshold) is retrievable at once (JSON backend)."""
+
+    def setUp(self) -> None:
+        self.old_cwd = Path.cwd()
+        self.temp = Path(tempfile.mkdtemp())
+        os.chdir(self.temp)
+        self.env = mock.patch.dict(os.environ, {"SENTINEL_MEMORY_BACKEND": "json"})
+        self.env.start()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["init", "LSWJ", "--brief-version", "1"]), 0)
+
+    def tearDown(self) -> None:
+        self.env.stop()
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+    def test_small_write_is_found_by_its_only_term(self) -> None:
+        broker = ContextBroker("LSWJ")
+        with broker.deferred_saves():
+            for n in range(1, 6):
+                broker.index_artifact(f"B{n}", "requirements", Path(f"B{n}.md"), f"baseline approval note {n}")
+        with broker.deferred_saves():
+            broker.index_artifact("NEW", "requirements", Path("NEW.md"), "the zanzibarquux ledger rule")
+        hits = ContextBroker("LSWJ").retrieve("zanzibarquux", "specs", limit=3)
+        self.assertEqual(hits[0]["artifact_id"], "NEW")
 
 
 class JsonScopeTests(unittest.TestCase):
@@ -334,9 +406,9 @@ class LanceIndexTests(unittest.TestCase):
         self.assertEqual(lance, json_ids)
         self.assertEqual({cid.split("::")[0] for cid in lance}, {"T1", "T3"})
 
-    def test_optimize_once_per_bulk_block(self) -> None:
+    def test_optimize_once_per_forced_bulk_block(self) -> None:
         with mock.patch.object(self.broker._table, "optimize") as spy:
-            with self.broker.deferred_saves():
+            with self.broker.deferred_saves(optimize=True):
                 with self.broker.deferred_saves():
                     self._index("OPT1", "first bulk artifact")
                 self._index("OPT2", "second bulk artifact")
@@ -347,6 +419,32 @@ class LanceIndexTests(unittest.TestCase):
             with self.broker.deferred_saves():
                 pass  # no LanceDB rows written: no optimize
             self.assertEqual(spy.call_count, 1)
+
+    def test_small_block_skips_optimize_large_block_runs_it(self) -> None:
+        with mock.patch.object(self.broker._table, "optimize") as spy:
+            with self.broker.deferred_saves():
+                self._index("SMALL1", "a small write below the threshold")
+            spy.assert_not_called()
+            with mock.patch.object(memory_module, "LANCE_OPTIMIZE_FLOOR_ROWS", 2), \
+                    mock.patch.object(memory_module, "LANCE_OPTIMIZE_MIN_ROWS", 2):  # injects: a tiny threshold
+                with self.broker.deferred_saves():
+                    self._index("BIG1", "first write of a block past the threshold")
+                    self._index("BIG2", "second write of a block past the threshold")
+            self.assertEqual(spy.call_count, 1)
+
+    def test_small_write_without_optimize_is_found_by_fts(self) -> None:
+        """Recall: rows written after the last FTS build are still searched (lance flat-scans unindexed rows)."""
+        with mock.patch.object(self.broker._table, "optimize") as spy:
+            with self.broker.deferred_saves():
+                self._index("ZQX", "the quokkavelluto ledger rule for small writes")
+            spy.assert_not_called()
+        rows = self.broker._table.search("quokkavelluto", query_type="fts").limit(5).to_list()
+        self.assertEqual({row["artifact_id"] for row in rows}, {"ZQX"})
+        fresh = ContextBroker(self.project)
+        hits = fresh.retrieve("quokkavelluto", "specs", limit=3)
+        self.assertEqual(fresh.last_candidate_source, "lancedb-ann")
+        self.assertEqual(hits[0]["artifact_id"], "ZQX")
+        self.assertIn("fts", hits[0]["why_retrieved"].lower())
 
     def test_bulk_rewrites_do_not_panic_optimize(self) -> None:
         """0.53.0: in-place updates then a bulk-pass optimize must not print a Rust panic.
@@ -364,7 +462,7 @@ class LanceIndexTests(unittest.TestCase):
                 self._index(artifact_id, text, broker=broker)
 
         def rewrite() -> None:
-            with broker.deferred_saves():
+            with broker.deferred_saves(optimize=True):  # forced: a small block would skip optimize
                 for artifact_id in list(texts)[:5]:
                     self._index(artifact_id, texts[artifact_id] + " rewritten in place", broker=broker)
 
