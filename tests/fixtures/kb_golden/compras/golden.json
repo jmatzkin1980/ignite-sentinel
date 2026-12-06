@@ -126,17 +126,17 @@
  },
  {
   "id": "Q12",
-  "question": "What changed in the approval reminder rule between versions?",
+  "question": "Which approval reminder rule is in force now?",
   "query": "reminder approvals queue working days changed",
   "lang": "en",
   "expected_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md",
-   "07_changes/00_client_responses/workshop-answers-v2.md",
-   "07_changes/CHG-001/change-request-cr1.md"
+   "07_changes/00_client_responses/workshop-answers-v2.md"
   ],
   "stale_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md"
-  ]
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "07_changes/CHG-001/change-request-cr1.md"
+  ],
+  "note": "Default (current-only) query: the superseded versions (v1 F-10, CR-1 F-14) must not come back; the 'what changed between versions' question is Q12-hist (include_history)."
  },
  {
   "id": "Q13",
@@ -146,13 +146,15 @@
   "expected_sources": [
    "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
    "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
-   "07_changes/00_client_responses/workshop-answers-v1.md",
    "07_changes/00_client_responses/workshop-answers-v2.md",
-   "07_changes/CHG-001/change-request-cr1.md",
    "07_changes/CHG-002/change-request-cr2.md"
   ],
   "derived": true,
-  "note": "Derived question: the answer is a comparison across sources. Any source that holds one side of a contradiction counts as relevant; the 0.51.0 benchmark found no focused hit for it."
+  "note": "Derived question: the answer is a comparison across sources. Any current source that holds one side of a contradiction counts as relevant; superseded sides (v1 F-10, CR-1 F-14) are hidden from a default query by design and listed as stale. The 0.51.0 benchmark found no focused hit for it.",
+  "stale_sources": [
+   "07_changes/00_client_responses/workshop-answers-v1.md",
+   "07_changes/CHG-001/change-request-cr1.md"
+  ]
  },
  {
   "id": "Q14",
