@@ -243,6 +243,7 @@ def _translate_newlines(text: str, newline: str | None) -> str:
 
 # H29-06: Windows refuses `os.replace` with PermissionError while another program (antivirus, indexer, editor, sync client)
 # holds the destination for a moment. Bounded exponential backoff: 0.05 + 0.1 + 0.2 + 0.4 + 0.8 s = 1.55 s over 6 attempts.
+# A refusal that lasts may also be a read-only destination (final review M-1): the message names both causes.
 REPLACE_ATTEMPTS = 6
 REPLACE_BACKOFF_SECONDS = 0.05
 
@@ -256,7 +257,7 @@ def _replace_with_retry(temporary: str, destination: Path) -> None:
         except PermissionError:
             if attempt == REPLACE_ATTEMPTS:
                 raise WorkspaceBusy(
-                    f"cannot write {destination.as_posix()}: another program (antivirus, indexer, editor or sync client) holds it.",
+                    f"{destination.as_posix()} could not be replaced: another program holds it, or it is read-only.",
                     "Run the command again.",
                 ) from None
             time.sleep(delay)

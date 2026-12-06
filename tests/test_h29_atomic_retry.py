@@ -52,6 +52,8 @@ class TestAtomicWriteRetry(unittest.TestCase):
                 core_io.write_text(self.target, "hello\n", root=self.dir)
         self.assertEqual(exit_code_for(caught.exception), EXIT_BUSY)
         self.assertIn("note.md", str(caught.exception))
+        self.assertIn("could not be replaced: another program holds it, or it is read-only.", str(caught.exception),
+                      "final review M-1: a lasting refusal may be a read-only file, not only a held one")
         self.assertIn("Run the command again.", caught.exception.next_step)
         self.assertEqual(list(self.dir.iterdir()), [])
 
