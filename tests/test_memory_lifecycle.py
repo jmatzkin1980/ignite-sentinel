@@ -54,6 +54,24 @@ def _run(argv: list[str]) -> dict:
     return json.loads(out.getvalue())
 
 
+def _capture_stderr_fd(action) -> str:
+    """Run `action` with the process stderr (fd 2, where Rust writes a panic) sent to a temp file."""
+    import sys
+
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with tempfile.TemporaryFile() as sink:
+        os.dup2(sink.fileno(), 2)
+        try:
+            action()
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, 2)
+            os.close(saved)
+        sink.seek(0)
+        return sink.read().decode("utf-8", "replace")
+
+
 class LifecycleMixin:
     backend = "json"
 
@@ -226,6 +244,95 @@ class LifecycleMixin:
         result = reindex_workspace(PID, full=False)
         self.assertTrue(result["retired_skipped"])  # compatible key: the retired ids (marked, not served)
         self.assertEqual(self._stored_status("zebrafinch"), {"retired"})
+        self.assertEqual(self._words(self._hits()), {"kestrelwing"})
+
+    # --- 0.53.0 Task 5 follow-ups ----------------------------------------------------
+    def _edit_manifest(self, edit) -> None:
+        path = self.ws / "00_raw" / "source_manifest.json"
+        manifest = json.loads(path.read_text(encoding="utf-8"))
+        rows = {row["id"]: row for row in manifest["registry"]}
+        edit(rows)
+        path.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+
+    def test_superseded_row_keeps_its_window_through_full_reindex(self) -> None:
+        self._supersede()
+
+        def dates(rows: dict) -> None:
+            rows[self.old_id]["registered_at"] = "2026-11-01T00:00:00+00:00"
+            rows[self.old_id].setdefault("events", []).append({"via": "superseded", "at": "2026-11-20T00:00:00+00:00"})
+            rows[self.new_id]["registered_at"] = "2026-11-20T00:00:00+00:00"
+
+        self._edit_manifest(dates)
+        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        reindex_workspace(PID, full=True)
+        # The registry date changes again: an unchanged file keeps the window it was indexed with.
+        self._edit_manifest(lambda rows: rows[self.old_id].update(registered_at="2026-10-01T00:00:00+00:00"))
+        reindex_workspace(PID, full=True)
+        old = [chunk for chunk in self._stored() if "zebrafinch" in chunk["text"]]
+        self.assertTrue(old)
+        for chunk in old:
+            self.assertEqual(chunk["status"], "superseded")
+            self.assertEqual(chunk["valid_from"], "2026-11-01T00:00:00+00:00")
+            self.assertEqual(chunk["invalid_at"], "2026-11-20T00:00:00+00:00")
+            self.assertLess(chunk["valid_from"], chunk["invalid_at"])
+        broker = self._broker()
+        self.assertEqual(self._words(self._hits(broker, as_of="2026-11-10")), {"zebrafinch"})
+        self.assertEqual(self._words(self._hits(broker, as_of="2026-11-25")), {"kestrelwing"})
+
+    def test_expire_re_marks_memory(self) -> None:
+        self._supersede()
+        self.assertEqual(self._stored_status("zebrafinch"), {"superseded"})
+        result = _run(["sources", PID, "--id", self.old_id, "--expire", "2026-12-31", "--reason", "valid until year end"])
+        self.assertIn("memory_removed", result)
+        self.assertEqual(self._stored_status("zebrafinch"), {"active"})
+        self.assertEqual({c["superseded_by"] for c in self._stored()}, {None})
+        self.assertEqual(self._words(self._hits()), {"zebrafinch", "kestrelwing"})
+
+    def test_legacy_unmarked_rows_of_a_superseded_source_are_hidden(self) -> None:
+        # An upgraded workspace: the registry says superseded, the rows were never marked.
+        def supersede(rows: dict) -> None:
+            rows[self.old_id].update(validity="superseded", superseded_by=self.new_id)
+
+        self._edit_manifest(supersede)
+        self.assertEqual(self._stored_status("zebrafinch"), {"active"})
+        broker = self._broker()
+        self.assertEqual(self._words(self._hits(broker)), {"kestrelwing"})
+        superseded = self._hits(broker, status="superseded")
+        self.assertEqual(self._words(superseded), {"zebrafinch"})
+        self.assertEqual({hit["status"] for hit in superseded}, {"superseded"})
+        history = self._hits(broker, include_history=True)
+        self.assertEqual(self._words(history), {"zebrafinch", "kestrelwing"})
+        plain = ContextBroker(PID)
+        plain._table = None
+        for kwargs in ({}, {"status": "superseded"}, {"include_history": True}):
+            with self.subTest(**kwargs):
+                self.assertEqual([r["chunk_id"] for r in self._hits(broker, **kwargs)],
+                                 [r["chunk_id"] for r in self._hits(plain, **kwargs)])
+
+    def test_starved_lance_candidates_fall_back_to_the_full_scan(self) -> None:
+        self._set_window()
+        broker = self._broker()
+        current = [c["chunk_id"] for c in broker.data["chunks"] if "kestrelwing" in c["text"]]
+        # Every Lance candidate falls outside the as_of window (only the current version).
+        broker._table = broker._table if broker._table is not None else object()
+        broker._lancedb_candidates = lambda *a, **k: {cid: {"score": 0.5, "vector_rank": 1} for cid in current}
+        self.assertEqual(self._words(self._hits(broker, as_of="2026-11-10")), {"zebrafinch"})
+        self.assertEqual(broker.last_candidate_source, "json-fullscan")
+        self.assertEqual(self._words(self._hits(broker, status="superseded")), {"zebrafinch"})
+
+    def test_marking_and_full_reindex_print_no_panic(self) -> None:
+        """lancedb 0.33: optimize() after in-place updates printed a Rust panic to stderr."""
+        broker_reason: list[str] = []
+
+        def flow() -> None:
+            self._supersede()
+            for _ in range(2):
+                reindex_workspace(PID, full=True)
+            broker_reason.append(self._broker().lancedb_degraded_reason)
+
+        captured = _capture_stderr_fd(flow)
+        self.assertNotIn("panicked", captured)
+        self.assertNotIn("optimize unavailable", broker_reason[0])
         self.assertEqual(self._words(self._hits()), {"kestrelwing"})
 
     # --- CLI ----------------------------------------------------------------------

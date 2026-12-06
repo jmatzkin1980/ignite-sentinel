@@ -90,7 +90,8 @@ class RetiredSyncedSourceHealthTests(unittest.TestCase):
     def test_memory_removed_reports_what_was_marked(self) -> None:
         result = self._retire()
         self.assertIn(self.event, result["memory_removed"])
-        self.assertTrue(any(item.startswith("CTX-") for item in result["memory_removed"]), result["memory_removed"])
+        # 0.53.0 (KB-07): the synced copy is indexed once, as its change node; no CTX twin to mark.
+        self.assertFalse(any(item.startswith("CTX-07-CHANGES") for item in result["memory_removed"]), result["memory_removed"])
 
 
 if __name__ == "__main__":

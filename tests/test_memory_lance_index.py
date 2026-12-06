@@ -122,7 +122,8 @@ class LanceIndexRecipeTests(unittest.TestCase):
         self.assertIs(kwargs["ascii_folding"], True)
         self.assertIs(kwargs["stem"], False)
         self.assertIs(kwargs["remove_stop_words"], False)
-        self.assertIs(kwargs["with_position"], True)
+        # 0.53.0: no positions (no phrase queries; lancedb 0.33 optimize() panicked on updated rows with them).
+        self.assertFalse(kwargs.get("with_position", False))
 
     def test_unreadable_index_list_skips_index_creation(self) -> None:
         table = _FakeIndexTable(raise_on_list=True)
@@ -166,6 +167,24 @@ class JsonScopeTests(unittest.TestCase):
         broker.index_artifact("S2", "requirements", Path("S2.md"), "client scoped text", client_id="CL-1")
         chunk = next(c for c in broker.data["chunks"] if c["artifact_id"] == "S2")
         self.assertEqual(chunk["scope"], {"client_id": "CL-1"})
+
+
+def _capture_stderr_fd(action) -> str:
+    """Run `action` with the process stderr (fd 2, where Rust writes a panic) sent to a temp file."""
+    import sys
+
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with tempfile.TemporaryFile() as sink:
+        os.dup2(sink.fileno(), 2)
+        try:
+            action()
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, 2)
+            os.close(saved)
+        sink.seek(0)
+        return sink.read().decode("utf-8", "replace")
 
 
 @unittest.skipUnless(HAS_LANCEDB, "lancedb not installed")
@@ -269,6 +288,28 @@ class LanceIndexTests(unittest.TestCase):
             with self.broker.deferred_saves():
                 pass  # no LanceDB rows written: no optimize
             self.assertEqual(spy.call_count, 1)
+
+    def test_bulk_rewrites_do_not_panic_optimize(self) -> None:
+        """0.53.0: in-place updates then optimize() must not print a Rust panic (FTS without positions)."""
+        # A fresh table: on lancedb 0.33 with positions this flow panicked every time (lance-index 7.0.0).
+        self.assertEqual(main(["init", "LPAN", "--brief-version", "1"]), 0)
+        broker = ContextBroker("LPAN")
+        texts = {f"PAN{i}": f"panic check artifact {i} about supplier invoices and approvals" for i in range(1, 10)}
+        with broker.deferred_saves():
+            for artifact_id, text in texts.items():
+                self._index(artifact_id, text, broker=broker)
+
+        def rewrite() -> None:
+            with broker.deferred_saves():
+                for artifact_id in list(texts)[:5]:
+                    self._index(artifact_id, texts[artifact_id] + " rewritten in place", broker=broker)
+
+        broker.lancedb_degraded_reason = ""
+        captured = _capture_stderr_fd(rewrite)
+        self.assertNotIn("panicked", captured)
+        self.assertNotIn("optimize unavailable", broker.lancedb_degraded_reason)
+        hits = broker.retrieve("rewritten in place supplier invoices", "specs", limit=10)
+        self.assertTrue({h["artifact_id"] for h in hits} & set(list(texts)[:5]))
 
     def test_old_schema_table_is_migrated_from_json(self) -> None:
         import lancedb  # type: ignore
