@@ -83,6 +83,11 @@ class ChunkSizeTests(unittest.TestCase):
             for line in chunk["text"].splitlines():
                 if line.strip():
                     self.assertIn(line.strip(), window)
+            # The declared range exactly bounds the text: its first line opens the
+            # range and its last line closes it (overlap-led chunks included).
+            text_lines = [line.strip() for line in chunk["text"].splitlines() if line.strip()]
+            self.assertIn(text_lines[0], lines[chunk["line_start"] - 1], f"line_start of {chunk}")
+            self.assertIn(text_lines[-1], lines[chunk["line_end"] - 1], f"line_end of {chunk}")
         return chunks
 
     def test_chunking_version_is_v3(self) -> None:
@@ -118,6 +123,24 @@ class ChunkSizeTests(unittest.TestCase):
             for line in chunk["text"].splitlines():
                 if line.startswith("|"):
                     self.assertTrue(line.endswith("|"), line)
+
+    def test_overlap_led_chunk_starts_at_the_first_carried_line(self) -> None:
+        # Multi-line paragraphs: the overlap carries only the tail of the previous
+        # paragraph, so the next chunk must start at that tail's line, not the paragraph's.
+        paragraphs = [
+            "\n".join(f"Paragraph {para} line {index}: the buyer approves the order." for index in range(6))
+            for para in range(8)
+        ]
+        text = "# Rules\n\n" + "\n\n".join(paragraphs) + "\n"
+        chunks = self.assertBounded(text, max_chars=600)
+        led = [chunk for chunk in chunks[1:] if not chunk["text"].startswith("#")]
+        self.assertTrue(led)
+        lines = text.splitlines()
+        for chunk in led:
+            first = chunk["text"].splitlines()[0].strip()
+            self.assertIn(first, lines[chunk["line_start"] - 1])
+            # Only the previous paragraph's tail is carried, never its first line.
+            self.assertNotIn("line 0:", lines[chunk["line_start"] - 1])
 
     def test_200kb_pretty_json_is_bounded(self) -> None:
         self.assertBounded(_big_json())

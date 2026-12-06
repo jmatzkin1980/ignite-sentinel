@@ -2666,11 +2666,15 @@ def prose_overlap_block(blocks: list[dict[str, Any]], max_chars: int) -> dict[st
         if block.get("kind") != "prose":
             continue
         text = block["text"]
+        line_start = block["line_start"]
         if len(text) > max_chars:
-            text = text[-max_chars:].lstrip()
+            carried = text[-max_chars:].lstrip()
+            # Only the tail is carried: anchor it at the line where the carried text starts.
+            line_start += text[: len(text) - len(carried)].count("\n")
+            text = carried
         return {
             "text": text,
-            "line_start": block["line_start"],
+            "line_start": line_start,
             "line_end": block["line_end"],
             "kind": "overlap",
             "section_path": block.get("section_path", ""),
