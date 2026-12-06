@@ -40,6 +40,10 @@ EXPIRY_60 = "When a draft is older than 60 days, the system shall delete it auto
 CHECK_DIGIT = "If the tax id fails the check-digit validation on submission, then the system shall block the registration."
 BY_AMOUNT = ("When the estimated annual purchase amount is above the approval threshold, the system shall send the registration "
              "to the approvals queue of the Head of Purchasing.")
+CHECK_DIGIT_V2 = ("If the tax id fails the check-digit validation on submission, then the system shall block the registration "
+                  "and show the reason.")
+BY_AMOUNT_V2 = ("When the estimated annual purchase amount is above the approval threshold, the system shall send the "
+                "registration to the approvals queue of the Head of Purchasing for review.")
 STATES_PROSE = "Reminders are no longer needed for drafts; keep the usual approval states."
 
 
@@ -126,6 +130,22 @@ class TestChangeOnChange(unittest.TestCase):
             cid = self.chg002()
             res = self.answer(cid, "cr2-states", block("GAP-DESIGN-STATES", STATES_PROSE, ref="CR-2"))
             self.asks(cid, res, "GAP-DESIGN-STATES", "CHG-001", ["REQ-EARS-004"])
+
+    def test_a_newer_answer_refreshes_the_open_question_in_gaps_md(self) -> None:
+        """Fix round 1 (I-1): one quality rule, then two reworded ones: the open question follows the newest rows in gaps.md
+        (the superseded row is no longer named) and the result lists it."""
+        with workdir():
+            cid = self.chg002()
+            first = self.answer(cid, "cr2-quality", block("GAP-QUALITY", CHECK_DIGIT, "UNCHANGED", "Tax id validation", "CR-2"))
+            question = self.asks(cid, first, "GAP-QUALITY", "CHG-001", ["REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-005"])
+            res = self.answer(cid, "cr2-quality-v2", block("GAP-QUALITY", f"{CHECK_DIGIT_V2} {BY_AMOUNT_V2}", "UNCHANGED",
+                                                            "Tax id validation", "CR-2"))
+            self.assertEqual(res["superseded_rows"], ["REQ-EARS-005"])
+            self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")], "the question was closed or duplicated")
+            self.assertIn(question, res.get("coverage_questions", []), "the result does not list the refreshed question")
+            description = self.question_rows(cid)[question]["description"]
+            self.assertIn("REQ-EARS-006, REQ-EARS-007", description, "the gaps.md row does not name the newest rows")
+            self.assertNotIn("REQ-EARS-005", description, "the gaps.md row still names the superseded row")
 
     def test_an_identical_answer_asks_nothing(self) -> None:
         """Control: the same statement CHG-001 decided changes nothing and asks nothing."""

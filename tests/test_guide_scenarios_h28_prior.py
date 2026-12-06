@@ -167,7 +167,12 @@ class _PriorWalk:
             forget_read_snapshots()
             from sentinel.coverage_question import change_questions
 
-            self.assertEqual(len(change_questions(P, cid)[question]["new"]), 2, "the open question does not follow the newest answer")
+            newest = [str(n["id"]) for n in change_questions(P, cid)[question]["new"]]
+            self.assertEqual(newest, ["REQ-EARS-003", "REQ-EARS-004"], "the open question does not follow the newest answer")
+            # fix round 1 (I-1): the row in gaps.md says what the stored question asks, and the result lists it
+            row = next(r for r in self.change_gap_rows(cid) if r["id"] == question)
+            self.assertIn("REQ-EARS-003, REQ-EARS-004", row["description"], "the gaps.md row still describes the earlier answer")
+            self.assertIn(question, res.get("coverage_questions", []), "the result does not list the refreshed question")
             res = self.answer(cid, second, self.two, "B")
             self.assertEqual(coverage_gaps(P, cid), [(question, "CLOSED")])
             self.assertEqual(res["prior_overridden"], [second])
