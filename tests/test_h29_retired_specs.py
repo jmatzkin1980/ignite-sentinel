@@ -203,6 +203,19 @@ class _RetiredBySupersededSource:
         ok("specs", P)  # idempotent: a second /specs writes the same section
         self.assertEqual(self.read("02_requirements/requirements.md"), text)
 
+    def test_the_section_is_not_read_as_requirement_text(self) -> None:
+        """Release review m-6: text-wide readers of requirements.md read it without the regenerated section. Its heading
+        says "replaced" ("reemplazadas"), a migration cue: the brief settings proposal must not turn MIG / brownfield."""
+        from sentinel.brief_schema import brief_settings_proposal, propose_brief_settings
+        from sentinel.compilers.specs import strip_out_of_force_section
+        from sentinel.validation import requirement_quality_validation
+
+        text = self.read("02_requirements/requirements.md")
+        self.assertIn(f"## {TEXT[self.language]['heading']}", text)
+        self.assertEqual(brief_settings_proposal(P), propose_brief_settings(strip_out_of_force_section(text)))
+        report, _ = requirement_quality_validation(workspace_path(P))
+        self.assertFalse([s for s in report["statements"] if TEXT[self.language]["heading"] in str(s["statement"])])
+
     def test_traceability_matrix_no_longer_calls_the_rule_confirmed(self) -> None:
         """Fix round 2 (I-1): the graph node of the retired rule says `retired`, so the matrix no longer calls it confirmed."""
         ok("trace", P)
