@@ -43,10 +43,12 @@ from .compilers.specs import (
     delta_value,
     read_spec_units,
     record_spec_unit_delta,
+    refresh_out_of_force_section,
     render_backlog_seed_rows,
     render_spec_unit,
     render_spec_units_index,
     render_specs,
+    rules_out_of_force,
     spec_unit_delta_entry,
     spec_unit_pattern,
     spec_unit_relative_path,
@@ -262,6 +264,12 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     config = load_config(project_id)
     # IMP-151: soft gate — warn when the foundation drifted since last generation.
     enforce_foundation_drift_gate(project_id, "specs", config)
+    # H29-04 (SC-07): which rules an answer replaced or retired, read once; requirements.md names them in a regenerated
+    # section (before its text is read below, and before the drift baseline is recorded), the PRD and specs.md drop them
+    # from "Confirmed EARS Requirements" and the units are marked from the same map
+    ears_rows = load_ears_requirements(project_id)
+    out_of_force = rules_out_of_force(project_id, ears_rows)
+    refresh_out_of_force_section(project_id, out_of_force)
     req_path = base / "02_requirements" / "requirements.md"
     brief_path = base / "02_requirements" / "project-brief.md"
     source_path = brief_path if brief_path.exists() else req_path
@@ -276,7 +284,8 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     context = get_multi_domain_context(req_text, project_id)
     generation_context = build_specs_generation_context(project_id, req_text)
     context["prd_sections"] = generation_context["sections"]
-    context["ears_requirements"] = load_ears_requirements(project_id)
+    context["ears_requirements"] = ears_rows
+    context["ears_out_of_force"] = out_of_force
     seed_text = read_artifact_text(base / "01_discovery" / "identity_seeds.md")
     decision_text = read_artifact_text(base / "01_discovery" / "decisions.md")
     context["gap_answers"] = parse_gap_answers(seed_text + "\n" + decision_text)

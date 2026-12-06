@@ -17,7 +17,6 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -146,7 +145,6 @@ class _RetiredBySupersededSource:
         self.assertIn("retired_by: GAP-COV-", unit)
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H29-04")
     def test_specs_no_longer_list_the_rule_as_confirmed(self) -> None:
         specs = self.read("03_specs/specs.md")
         confirmed = section_of(specs, "## Confirmed EARS Requirements")
@@ -166,7 +164,6 @@ class _RetiredBySupersededSource:
         trace = next(line for line in specs.splitlines() if line.startswith("- EARS requirements:"))
         self.assertNotIn(self.retired, trace, "the trace ids of in-force rows still cite the retired rule")
 
-    @expected_defect("H29-04")
     def test_prd_no_longer_lists_the_rule_as_confirmed(self) -> None:
         prd = self.read("03_specs/prd.md")
         heading = "Confirmed EARS Requirements" if self.language == "en" else "Requerimientos EARS confirmados"
@@ -175,7 +172,6 @@ class _RetiredBySupersededSource:
         self.assertNotIn(f"`{self.retired}` |", functional.split("###")[0], "a functional requirement still cites the rule")
         self.assertIn(self.retired, section_of(prd, TEXT[self.language]["heading"]), "prd.md does not say the rule was retired")
 
-    @expected_defect("H29-04")
     def test_requirements_keep_the_row_and_name_it_retired(self) -> None:
         text = self.read("02_requirements/requirements.md")
         ids = [str(r["id"]) for r in parse_ears_requirements(text)]
@@ -230,7 +226,6 @@ class TestReplacedAndDrafts(unittest.TestCase):
     def confirmed(self, rel: str, heading: str) -> str:
         return section_of((workspace_path(P) / rel).read_text(encoding="utf-8"), heading)
 
-    @expected_defect("H29-04")
     def test_a_replaced_rule_is_not_confirmed(self) -> None:
         with workdir():
             self.begin()
@@ -257,7 +252,6 @@ class TestReplacedAndDrafts(unittest.TestCase):
             self.assertIn("GAP-COV-", section)
             self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
-    @expected_defect("H29-04")
     def test_a_draft_retired_by_a_is_not_confirmed(self) -> None:
         with workdir():
             self.begin()

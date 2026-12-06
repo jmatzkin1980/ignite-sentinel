@@ -1073,7 +1073,10 @@ def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str
 
 
 def _count_existing_ears(text: str) -> int:
-    return len(re.findall(r"REQ-EARS-\d+", text))
+    from .compilers.specs import strip_out_of_force_section
+
+    # H29-04: the "Retired or replaced EARS rules" section names rows of the table again; it never counts twice
+    return len(re.findall(r"REQ-EARS-\d+", strip_out_of_force_section(text)))
 
 
 _EARS_SENTENCE_BREAK = re.compile(

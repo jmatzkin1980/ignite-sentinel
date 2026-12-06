@@ -589,29 +589,36 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
     return applied
 
 
+def answered_rules(project_id: str) -> dict[str, dict[str, str]]:
+    """H29-04: {old row: {"by": new row or "", "question": GAP-COV id, "cause", "cause_ref", "explicit"}} of every rule a
+    question answered `A` replaced or retired (its `replaces`, plus the drafts it retired: retired by A; kept by B).
+
+    The one reading of the answers both `explicit_replacements` and `retired_rules` derive from; `/specs` also uses it to
+    name, in specs.md, the PRD and requirements.md, the question that took a rule out of force."""
+    answered: dict[str, dict[str, str]] = {}
+    for gap_id, entry in questions(project_id).items():
+        if entry.get("kind") not in RULE_KINDS or entry.get("option") != "A":
+            continue
+        why = {"question": gap_id, "cause": str(entry.get("cause", "")), "cause_ref": str(entry.get("cause_ref", "")),
+               "explicit": "yes" if entry.get("explicit") else ""}  # `retire_explicitly`: `Delta: REMOVED` in cause_ref
+        for old, new in [*(entry.get("replaces") or {}).items(), *(entry.get("retires") or {}).items()]:
+            answered[str(old)] = {"by": str(new), **why}
+    return answered
+
+
 def explicit_replacements(project_id: str) -> dict[str, str]:
     """{old row: new row} of every question answered `A`, plus the drafts it retired (retired by A; kept by B): the only
     replacements that are not a legacy same-or-more pairing."""
-    replaced: dict[str, str] = {}
-    for entry in questions(project_id).values():
-        if entry.get("kind") not in RULE_KINDS:
-            continue
-        if entry.get("option") == "A":
-            replaced.update({str(o): str(n) for o, n in (entry.get("replaces") or {}).items()})
-            replaced.update({str(o): str(n) for o, n in (entry.get("retires") or {}).items()})
-    return replaced
+    return {old: found["by"] for old, found in answered_rules(project_id).items()}
 
 
 def retired_rules(project_id: str) -> dict[str, str]:
     """IMP-450: {rule: question id} of every rule an answer A retired with no successor (`replaces {rule: ""}`).
 
     The new answer had no rule at all (a prose re-answer, a document or version that no longer mentions it) or the document
-    retired it explicitly. `/specs` marks the rule's unit `retired_by` and `/backlog` moves its story to Stale."""
-    retired: dict[str, str] = {}
-    for gap_id, entry in questions(project_id).items():
-        if entry.get("kind") in RULE_KINDS and entry.get("option") == "A":
-            retired.update({str(o): gap_id for o, n in (entry.get("replaces") or {}).items() if not str(n)})
-    return retired
+    retired it explicitly. H29-04: a draft an answer A retired with nothing in its place counts too (it is out of force for
+    `in_force_rows` already). `/specs` marks the rule's unit `retired_by` and `/backlog` moves its story to Stale."""
+    return {old: found["question"] for old, found in answered_rules(project_id).items() if not found["by"]}
 
 
 def _record_groups(rows: list[dict[str, Any]]) -> dict[str, list[list[dict[str, str]]]]:
