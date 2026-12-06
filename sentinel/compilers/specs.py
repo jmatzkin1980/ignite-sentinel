@@ -316,20 +316,22 @@ def update_implementation_readiness_stale_units(project_id: str, changed: list[d
     write_json(path, pack)
 
 
-def rules_out_of_force(project_id: str, rows: list[dict[str, Any]]) -> dict[str, dict[str, str]]:
+def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: bool = True) -> dict[str, dict[str, str]]:
     """H29-04 (0.52.0, SC-07): {rule: why} of the EARS rows of `rows` an answer replaced or retired, read once per `/specs`.
 
     `why` is `{"replaced_by": new rule, "question": GAP-COV id or ""}` (replaced: `replaced_ears_rows` with the stamped
     rows, the answers A and the asked rows; a legacy position pairing has no question) or `{"retired_by": GAP-COV id,
     "question", "cause", "cause_ref", "explicit"}` (retired with nothing in its place: `coverage_question.retired_rules`).
     Replaced wins over retired, as on the unit files. `write_spec_units` marks the units from it; specs.md, the PRD and
-    requirements.md list the rules from it, so the four never disagree."""
+    requirements.md list the rules from it, so the four never disagree. `reconcile=False` (the backlog context) only reads:
+    `reconcile_legacy_pairs` writes, and runs at `/specs` alone."""
     # owner decision 1 + review I-2: stamping (`ears_after_backlog`) starts after the first project backlog; H29-02: a new
     # re-answer is asked (`GAP-COV-*`) before and after it, and only legacy stamped records still pair by position
     from ..core.text import project_language
     from ..coverage_question import answered_rules, asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
 
-    reconcile_legacy_pairs(project_id, rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
+    if reconcile:
+        reconcile_legacy_pairs(project_id, rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
     stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
     answered = answered_rules(project_id)
     explicit = explicit_replacements(project_id)
@@ -565,7 +567,8 @@ def render_backlog_seed_rows(spec_units: list[dict[str, object]] | None) -> str:
         rows.append(
             f"| `{unit['id']}` | Slice the behavior described by this unit into the smallest meaningful value story. | User Story Candidate | {ears} |"
         )
-    return "\n".join(rows) or render_backlog_seed_rows(None)
+    # M-5: every unit is out of force: say so, not "no unit exists yet"
+    return "\n".join(rows) or "| `N/A` | Every spec unit is retired or replaced; nothing to seed. | Follow-up | `N/A` |"
 
 
 def render_specs(project_id: str, req_text: str, context: dict[str, object], source_name: str, spec_units: list[dict[str, object]] | None = None) -> str:

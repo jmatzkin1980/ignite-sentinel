@@ -364,7 +364,7 @@ def _generate_specs(project_id: str) -> dict[str, object]:
                     "ears_requirement",
                     req_path_for_units,
                     f"{ears_id} normalized EARS requirement",
-                    status="confirmed",
+                    status=ears_node_status(ears_id, out_of_force),  # H29-04 fix round 2: not confirmed once out of force
                     domain="product",
                 )
                 add_edge(project_id, unit_node, ears_node, "traces_to")
@@ -664,7 +664,7 @@ def build_backlog_generation_context(
         "domain_context_snapshot": domain_snapshot,
         "ears_requirements": ears_rows,
         # H29-04 fix round 1: the epics list and trace only the rules in force, read as `/specs` reads them
-        "ears_out_of_force": rules_out_of_force(project_id, ears_rows),
+        "ears_out_of_force": rules_out_of_force(project_id, ears_rows, reconcile=False),  # only /specs reconciles
         "sections": sections,
         "disclosure_budget": disclosure_budget,
         "domain_context_coverage": [],
@@ -933,6 +933,13 @@ def pending_execution_fields(execution: dict[str, Any]) -> list[str]:
     if isinstance(design_signal, dict) and design_signal.get("status") == "Pending":
         pending.append("design_match")
     return pending
+
+
+def ears_node_status(ears_id: str, out_of_force: dict[str, dict[str, str]]) -> str:
+    """H29-04 (fix round 2): the graph status of an EARS node: `replaced` or `retired` once an answer took the rule out of
+    force (`rules_out_of_force`), else `confirmed`; the traceability matrix shows it."""
+    why = out_of_force.get(ears_id) or {}
+    return "replaced" if why.get("replaced_by") else "retired" if why.get("retired_by") else "confirmed"
 
 
 def load_ears_requirements(project_id: str) -> list[dict[str, str]]:

@@ -17,7 +17,6 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
-from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -201,7 +200,6 @@ class _RetiredBySupersededSource:
         ok("specs", P)  # idempotent: a second /specs writes the same section
         self.assertEqual(self.read("02_requirements/requirements.md"), text)
 
-    @expected_defect("H29-04")
     def test_traceability_matrix_no_longer_calls_the_rule_confirmed(self) -> None:
         """Fix round 2 (I-1): the graph node of the retired rule says `retired`, so the matrix no longer calls it confirmed."""
         ok("trace", P)
