@@ -21,7 +21,7 @@ from sentinel.core.io import forget_read_snapshots
 from sentinel.core.paths import workspace_path
 from sentinel.coverage_question import change_questions
 from sentinel.prior_decisions import load_priors
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, P, JsonBackend, coverage_gaps, gap_rows, ok, workdir
 
 _BACKEND = JsonBackend()
@@ -113,7 +113,6 @@ class TestChangeOnChange(unittest.TestCase):
             res = self.answer(cid, "cr2-answers", block("GAP-BUSINESS-RULES", EXPIRY_60, "MODIFIED", "Draft expiry after 30 days", "CR-2"))
             self.asks(cid, res, "GAP-BUSINESS-RULES", "CHG-001", ["REQ-EARS-001"])
 
-    @expected_defect("H29-05")
     def test_fewer_rules_ask(self) -> None:
         """Log 130: one quality rule for the two CHG-001 decided asks (the gap is not one `is_ears_eligible_gap` lists)."""
         with workdir():
@@ -121,7 +120,6 @@ class TestChangeOnChange(unittest.TestCase):
             res = self.answer(cid, "cr2-quality", block("GAP-QUALITY", CHECK_DIGIT, "UNCHANGED", "Tax id validation", "CR-2"))
             self.asks(cid, res, "GAP-QUALITY", "CHG-001", ["REQ-EARS-002", "REQ-EARS-003"])
 
-    @expected_defect("H29-05")
     def test_a_prose_reanswer_asks(self) -> None:
         """Log 131: a prose answer to the reminder CHG-001 decided with an EARS rule asks; nothing is retired meanwhile."""
         with workdir():
@@ -140,7 +138,6 @@ class TestChangeOnChange(unittest.TestCase):
 
     # --- a Delta: MODIFIED row reaches the project rule it modifies (review CHG-001) -----------------------------------------
 
-    @expected_defect("H29-05")
     def test_a_modified_row_names_the_project_rule_of_its_gap(self) -> None:
         """The project decided the reminder at 3 days; CR-1 modifies it to 5: CHG-001 asks, and A replaces the project rule."""
         with workdir():
@@ -158,7 +155,6 @@ class TestChangeOnChange(unittest.TestCase):
             self.assertEqual(entry["replaces"], {"REQ-EARS-001": "REQ-EARS-005"}, "A does not record the project rule it replaces")
             self.assertTrue(load_priors(workspace_path(P), cid)["GAP-DESIGN-STATES"].get("overridden"))
 
-    @expected_defect("H29-05")
     def test_a_modified_row_finds_the_one_project_rule_it_modifies_under_another_question(self) -> None:
         """No earlier rule of GAP-DESIGN-STATES: the one project rule the row adjusts (by text) is the one the question names."""
         with workdir():
@@ -167,7 +163,6 @@ class TestChangeOnChange(unittest.TestCase):
             self.asks(cid, res, "GAP-DESIGN-STATES", "project", ["REQ-EARS-001"])
             self.assertNotIn("modified_unlinked", res)
 
-    @expected_defect("H29-05")
     def test_a_modified_row_that_reaches_no_project_rule_is_listed(self) -> None:
         """No project rule to modify: nothing is asked and the result names the row, so the BA sees it."""
         with workdir():
@@ -176,7 +171,6 @@ class TestChangeOnChange(unittest.TestCase):
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(res.get("modified_unlinked"), ["REQ-EARS-004"])
 
-    @expected_defect("H29-05")
     def test_a_modified_row_that_fits_several_project_rules_is_listed_not_guessed(self) -> None:
         """Two project rules the row could adjust: no guess, no question; the row is listed unlinked."""
         with workdir():

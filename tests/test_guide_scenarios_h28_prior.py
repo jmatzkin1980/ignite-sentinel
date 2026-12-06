@@ -1,5 +1,8 @@
 """IMP-450 (H28 2c, H28-20): an answer that overrides an earlier decision with FEWER rules asks "replace or complement?".
 
+H29-05 (0.52.0, owner rule 5): any answer that differs from the earlier decision asks (the same count or more too); only
+an answer identical to the earlier decision's rules asks nothing or makes an open question moot.
+
 Jose's rule (P4, 2026-12-04): a question of a change already decided by an earlier decision ("Already decided in ...",
 IMP-410) and answered with fewer rules than that decision opens the change's coverage question; with B the earlier rules
 stay in the change. Today the answer only marks the earlier decision `overridden`, in silence.
@@ -20,7 +23,7 @@ from sentinel.core.io import forget_read_snapshots
 from sentinel.core.paths import workspace_path
 from sentinel.prior_decisions import load_priors
 from sentinel.status import change_sources
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.inc9d_support import P, JsonBackend, coverage_gaps, ok, workdir
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, coverage_answer
 
@@ -151,25 +154,41 @@ class _PriorWalk:
             entry = self.prior(cid, second)
             self.assertTrue(entry.get("complemented") and not entry.get("overridden"))
 
-    # H29-02 changed `needs_question` (ask unless an identical repeat); the change path's prior rule follows in Task 6 (H29-05)
-    @expected_defect("H29-05")
-    def test_a_later_answer_that_covers_every_earlier_rule_makes_the_question_moot(self) -> None:
+    def test_a_later_different_answer_refreshes_the_question_and_only_the_earlier_rules_make_it_moot(self) -> None:
+        """H29-05 (owner rule 5): while the question is open a newer answer that still differs (here: as many rules as the
+        earlier decision, reworded) refreshes it; only an answer identical to the earlier decision's rules makes it moot."""
         with workdir():
             cid, first, second = self.start()
             self.answer(cid, second, self.one, "B")
+            question = coverage_gaps(P, cid)[0][0]
             res = self.answer(cid, second, self.two_reworded, "B")
-            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["CLOSED"])
+            self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")], "a different answer closed or duplicated the question")
+            self.assertEqual(res["prior_overridden"], [])
+            forget_read_snapshots()
+            from sentinel.coverage_question import change_questions
+
+            self.assertEqual(len(change_questions(P, cid)[question]["new"]), 2, "the open question does not follow the newest answer")
+            res = self.answer(cid, second, self.two, "B")
+            self.assertEqual(coverage_gaps(P, cid), [(question, "CLOSED")])
             self.assertEqual(res["prior_overridden"], [second])
 
-    # H29-02 changed `needs_question` (ask unless an identical repeat); the change path's prior rule follows in Task 6 (H29-05)
-    @expected_defect("H29-05")
-    def test_same_or_more_rules_override_without_asking(self) -> None:
-        """Control, green today: an answer with as many rules as the earlier decision overrides it, no question."""
+    def test_the_same_or_more_rules_ask_too(self) -> None:
+        """H29-05 (owner rule 5): an answer with as many rules as the earlier decision, reworded, is not an identical repeat:
+        it asks replace or complement, and the earlier decision is not overridden in silence (it was before 0.52.0)."""
         with workdir():
             cid, first, second = self.start()
             res = self.answer(cid, second, self.two_reworded, "B")
-            self.assertEqual(res["prior_overridden"], [second])
+            self.assertEqual(res["prior_overridden"], [])
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+            self.assertEqual(res.get("coverage_questions"), [coverage_gaps(P, cid)[0][0]])
+
+    def test_the_earlier_answer_given_again_asks_nothing(self) -> None:
+        """Control (H29-05): the earlier decision's own words change nothing and ask nothing."""
+        with workdir():
+            cid, first, second = self.start()
+            res = self.answer(cid, second, self.two, "B")
             self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertEqual(res["prior_overridden"], [])
 
     def test_export_final_still_passes_with_the_question_open(self) -> None:
         """Control (as D-47): the open question is a warning of the verdict, never something that holds back the build."""

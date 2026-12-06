@@ -529,7 +529,7 @@ def _finish_change_resolution(
 
     prior_marks = mark_overridden(project_id, change_id, decisions, language)
     prior_overridden = prior_marks["overridden"]
-    # IMP-450 (H28-20): the question a fewer-rules answer to an earlier decision opened is listed with the others
+    # IMP-450 (H28-20), H29-05: the question an answer that differs from an earlier decision opened is listed with the others
     asked_questions = [*reconciled.get("questions", []), *[q for q in prior_marks.get("questions", []) if q not in reconciled.get("questions", [])]]
     from .prior_decisions import reconcile_priors
 
@@ -582,6 +582,8 @@ def _finish_change_resolution(
         "decision_conflicts": conflicts["opened"],
         **({"coverage_questions": asked_questions} if asked_questions else {}),
         **({"coverage": coverage_choices} if coverage_choices else {}),
+        # H29-05: the `Delta: MODIFIED` rows that reach no project rule (none, or several: never guessed), for the BA to see
+        **({"modified_unlinked": prior_marks["modified_unlinked"]} if prior_marks.get("modified_unlinked") else {}),
         **({"superseded": replaced} if replaced else {}),
         **({"restored": restored} if restored else {}),
         **({"conflicts_retired": conflicts["retired"]} if conflicts["retired"] else {}),

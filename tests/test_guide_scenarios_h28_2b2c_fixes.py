@@ -11,8 +11,8 @@ that reproduced one finding of the review (it failed before the fix):
   retired without the question naming it. The open question now keeps asking about what it named.
 - I-1: a prose re-answer and `/sources --superseded-by` opened two questions about the same rule. Both orders ask one.
 - I-2 (P4: "ya decidida por un cambio anterior o por el proyecto"): a change's rule question that the project or an
-  earlier change decided with EARS rules, answered with fewer rules that revise them, asks (a rule about something else
-  does not).
+  earlier change decided with EARS rules, answered with fewer rules that revise them, asks. H29-05 (0.52.0): any answer
+  that differs asks, with no text link (a rule about something else too); only the same statements ask nothing.
 - M-1: `--replace` asks before the first backlog too (the safe direction); the guide and MCP text say so.
 - M-2: an omission question closes as no longer needed when the element comes back or the gap is answered again with
   rules that cover it.
@@ -328,10 +328,21 @@ class _EarlierScopes:
 
         self.assertEqual(load_priors(workspace_path(P), cid)["GAP-ACCEPTANCE"]["scope"], scope, "the earlier decision is not recorded")
 
-    def assert_quiet(self, cid: str) -> None:
-        """Control: an answer about something else (no rule of it repeats or adjusts an earlier one) asks nothing."""
+    def assert_asks_without_a_text_link(self, cid: str) -> None:
+        """H29-05 (owner rule 5): the same question already decided is enough; no rule of the answer has to repeat or adjust
+        an earlier one (prose has no text to link). Before 0.52.0 a rule that matched no earlier one by text asked nothing."""
         res = self.answer(cid, self.other, "input/other.md")
-        self.assertEqual(coverage_gaps(P, cid), [], "a rule about something else was taken for the earlier decision")
+        self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"], "the project's decision was overridden in silence")
+        self.assertEqual(res["prior_overridden"], [])
+        forget_read_snapshots()
+        from sentinel.prior_decisions import load_priors
+
+        self.assertEqual(load_priors(workspace_path(P), cid)["GAP-ACCEPTANCE"]["scope"], "project")
+
+    def assert_quiet(self, cid: str) -> None:
+        """Control: the project's own statements given again ask nothing."""
+        res = self.answer(cid, self.two, "input/same.md")
+        self.assertEqual(coverage_gaps(P, cid), [], "an identical answer asked")
         self.assertEqual(res["prior_overridden"], [])
 
     def stage(self) -> None:
@@ -350,15 +361,22 @@ class _EarlierScopes:
             cid = self.open_change("pedido.md")
             self.assert_asks(cid, "project")
 
-    def test_a_project_rule_about_something_else_asks_nothing(self) -> None:
+    def project_then_change(self) -> str:
+        self.stage()
+        shutil.copy(self.request[1] / self.request[0], "input/request.md")
+        shutil.copy(self.project_answers, "input/answers.md")
+        ok("init", P)
+        ok("ingest", P, "--source", "input/request.md")
+        ok("resolve-gaps", P, "--source", "input/answers.md")
+        return self.open_change("pedido.md")
+
+    def test_a_different_rule_for_a_question_the_project_decided_asks_too(self) -> None:
         with workdir():
-            self.stage()
-            shutil.copy(self.request[1] / self.request[0], "input/request.md")
-            shutil.copy(self.project_answers, "input/answers.md")
-            ok("init", P)
-            ok("ingest", P, "--source", "input/request.md")
-            ok("resolve-gaps", P, "--source", "input/answers.md")
-            self.assert_quiet(self.open_change("pedido.md"))
+            self.assert_asks_without_a_text_link(self.project_then_change())
+
+    def test_the_project_rules_given_again_ask_nothing(self) -> None:
+        with workdir():
+            self.assert_quiet(self.project_then_change())
 
     def test_an_earlier_change_then_a_later_change_with_fewer_rules_asks(self) -> None:
         with workdir():
