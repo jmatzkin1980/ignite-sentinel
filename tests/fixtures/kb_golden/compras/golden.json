@@ -173,7 +173,8 @@
   "lang": "en",
   "expected_sources": [
    "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
+   "00_raw/08_new_design/prototype-supplier-onboarding.html"
   ]
  },
  {
@@ -229,7 +230,8 @@
   "lang": "es",
   "expected_sources": [
    "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
+   "00_raw/08_new_design/prototype-supplier-onboarding.html"
   ]
  },
  {

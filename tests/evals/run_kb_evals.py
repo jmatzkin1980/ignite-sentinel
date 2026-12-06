@@ -52,7 +52,11 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "kb_golden" / "compras"
-CURRENT_STATUSES = {"", "current", "active"}  # a hit that says nothing about being replaced
+from sentinel.memory import CURRENT_STATUSES as RUNTIME_CURRENT_STATUSES  # noqa: E402
+
+# What a default retrieve serves as current (the runtime set, `contradicted` included),
+# plus a missing status and the legacy "current": a hit that says nothing about being replaced.
+CURRENT_STATUSES = {"", "current", *RUNTIME_CURRENT_STATUSES}
 METRICS = ("recall@5", "recall@20", "mrr", "ndcg@10")
 
 

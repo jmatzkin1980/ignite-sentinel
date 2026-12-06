@@ -68,7 +68,10 @@ def _big_json() -> str:
 class ChunkSizeTests(unittest.TestCase):
     """KB-02 on `chunk_records` directly."""
 
-    def assertBounded(self, text: str, max_chars: int = 900) -> list[dict]:
+    def assertBounded(self, text: str, max_chars: int = 900, repeated_header: tuple[str, ...] = ()) -> list[dict]:
+        """`repeated_header`: the header + separator lines of a split table (M-6). A later
+        table piece repeats them at its top, but they are not part of its line range: those
+        copies are left out of the anchor checks, which then bound the data rows only."""
         chunks = chunk_records(text, max_chars=max_chars)
         self.assertTrue(chunks)
         longest = max(len(chunk["text"]) for chunk in chunks)
@@ -78,14 +81,20 @@ class ChunkSizeTests(unittest.TestCase):
             self.assertGreaterEqual(chunk["line_start"], 1)
             self.assertLessEqual(chunk["line_start"], chunk["line_end"])
             self.assertLessEqual(chunk["line_end"], len(lines))
+            window_lines = lines[chunk["line_start"] - 1 : chunk["line_end"]]
+            window = "\n".join(window_lines)
+            stripped_window = {line.strip() for line in window_lines}
+            # A repeated header copy: a header line the declared range does not contain.
+            text_lines = [
+                line.strip()
+                for line in chunk["text"].splitlines()
+                if line.strip() and not (line.strip() in repeated_header and line.strip() not in stripped_window)
+            ]
             # Every line of the chunk lives inside its declared line range.
-            window = "\n".join(lines[chunk["line_start"] - 1 : chunk["line_end"]])
-            for line in chunk["text"].splitlines():
-                if line.strip():
-                    self.assertIn(line.strip(), window)
+            for line in text_lines:
+                self.assertIn(line, window)
             # The declared range exactly bounds the text: its first line opens the
             # range and its last line closes it (overlap-led chunks included).
-            text_lines = [line.strip() for line in chunk["text"].splitlines() if line.strip()]
             self.assertIn(text_lines[0], lines[chunk["line_start"] - 1], f"line_start of {chunk}")
             self.assertIn(text_lines[-1], lines[chunk["line_end"] - 1], f"line_end of {chunk}")
         return chunks
@@ -118,11 +127,41 @@ class ChunkSizeTests(unittest.TestCase):
 
     def test_big_table_is_split_on_row_boundaries(self) -> None:
         rows = "\n".join(f"| R{index} | value {index} |" for index in range(200))
-        chunks = self.assertBounded(f"# Table\n\n| Key | Value |\n| --- | --- |\n{rows}\n")
+        header = ("| Key | Value |", "| --- | --- |")
+        chunks = self.assertBounded(f"# Table\n\n| Key | Value |\n| --- | --- |\n{rows}\n", repeated_header=header)
         for chunk in chunks:
             for line in chunk["text"].splitlines():
                 if line.startswith("|"):
                     self.assertTrue(line.endswith("|"), line)
+
+    def test_split_table_pieces_repeat_the_header(self) -> None:
+        """Final review M-6: every table piece starts with the header and separator lines;
+        the anchors of a later piece bound its data rows, not the repeated header."""
+        rows = [f"| R{index} | value {index} for the supplier |" for index in range(200)]
+        text = "# Table\n\n| Key | Value |\n| --- | --- |\n" + "\n".join(rows) + "\n"
+        header = ("| Key | Value |", "| --- | --- |")
+        chunks = self.assertBounded(text, repeated_header=header)
+        table_chunks = [chunk for chunk in chunks if "| R" in chunk["text"]]
+        self.assertGreater(len(table_chunks), 3)
+        lines = text.splitlines()
+        seen_rows: list[str] = []
+        for number, chunk in enumerate(table_chunks):
+            body = [line for line in chunk["text"].splitlines() if line.startswith("| ")]
+            self.assertEqual(tuple(body[:2]), header, chunk["text"][:80])
+            data = body[2:]
+            self.assertTrue(data)
+            seen_rows.extend(data)
+            if number:  # a later piece: its range is exactly its data rows
+                self.assertEqual(lines[chunk["line_start"] - 1], data[0])
+                self.assertEqual(lines[chunk["line_end"] - 1], data[-1])
+                self.assertEqual(chunk["line_end"] - chunk["line_start"] + 1, len(data))
+        self.assertEqual(seen_rows, rows)  # every row once, in order, none lost to the header
+
+    def test_wide_table_header_is_not_repeated_when_it_does_not_fit(self) -> None:
+        wide = "| " + " | ".join(f"Column heading number {index}" for index in range(20)) + " |"
+        separator = "|" + "---|" * 20
+        rows = "\n".join("| " + " | ".join(f"v{r}" for _ in range(20)) + " |" for r in range(60))
+        self.assertBounded(f"{wide}\n{separator}\n{rows}\n", max_chars=600, repeated_header=(wide, separator))
 
     def test_overlap_led_chunk_starts_at_the_first_carried_line(self) -> None:
         # Multi-line paragraphs: the overlap carries only the tail of the previous

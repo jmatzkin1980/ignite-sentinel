@@ -17,10 +17,12 @@ import run_kb_evals as kb  # noqa: E402
 
 HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
 RATIO_METRICS = ("recall@5", "recall@20", "mrr", "ndcg@10")
-# AFTER (REL-053 R1, 24 scored items): json .8958 / 1.0 / .8507 / .8771; lancedb .9375 / 1.0 / .8556 / .8807.
+# AFTER (REL-053 R1, 24 scored items, final review: Q15/Q15-es also expect the prototype
+# that states the rule, M-1; table pieces repeat their header, M-6):
+# json .8958 / 1.0 / .8924 / .9026; lancedb .9375 / 1.0 / .8972 / .9062.
 FLOORS = {
-    "json": {"recall@5": 0.8458, "recall@20": 0.95, "mrr": 0.8007, "ndcg@10": 0.8271},
-    "lancedb": {"recall@5": 0.8875, "recall@20": 0.95, "mrr": 0.8056, "ndcg@10": 0.8307},
+    "json": {"recall@5": 0.8458, "recall@20": 0.95, "mrr": 0.8424, "ndcg@10": 0.8526},
+    "lancedb": {"recall@5": 0.8875, "recall@20": 0.95, "mrr": 0.8472, "ndcg@10": 0.8562},
 }
 
 
