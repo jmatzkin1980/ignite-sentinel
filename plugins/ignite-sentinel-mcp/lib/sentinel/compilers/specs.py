@@ -12,8 +12,8 @@ from ..deltas import DeltaStatus, delta_marker
 from ..memory import shared_broker
 from ..workspace import read_json, state_path, update_state, workspace_path, write_json
 from .prd import (
-    EARS_REQUIREMENT_ID_RE, SPECS_TRACE_TYPES, ears_trace_ids, graph_trace_ids, render_ears_requirements_table,
-    render_prd_section_context,
+    EARS_REQUIREMENT_ID_RE, OUT_OF_FORCE_HEADING, SPECS_TRACE_TYPES, ears_trace_ids, graph_trace_ids, out_of_force_lines,
+    render_ears_requirements_table, render_out_of_force_note, render_prd_section_context,
 )
 from ..core.io import remove, write_text
 
@@ -85,10 +85,12 @@ def replaced_ears_rows(rows: list[dict[str, Any]], stamped: set[str] | None = No
                        asked: set[str] | None = None) -> dict[str, str]:
     """IMP-439 (D-15): which EARS row a later answer to the same question replaced: {old id: new id}.
 
-    A question answered again after it was reopened adds rows under the same gap id and a newer record id. When the new
-    record has the SAME NUMBER OF RULES OR MORE than the one before, its rows replace that one's paired by position (the
-    0.43.0 behavior). IMP-441 (D-43): when it has FEWER, nothing is paired by position, never: which rows it replaces is
-    the BA's answer to a `GAP-COV-*` question, carried in `explicit` ({old id: new id}, matched by statement text).
+    A question answered again after it was reopened adds rows under the same gap id and a newer record id. Which rows a new
+    answer replaces is the BA's answer to a `GAP-COV-*` question, carried in `explicit` ({old id: new id}, matched by
+    statement text): H29-02 (0.52.0, SC-02) asks for every re-answer of a gap with rules in force (fewer, the same count or
+    more), so a new answer is never paired by position. LEGACY ONLY: a stamped record written before 0.52.0 with the SAME
+    NUMBER OF RULES OR MORE than the one before still replaces that one's rows paired by position (the 0.43.0 behavior), so
+    old workspaces keep what they decided; IMP-441 (D-43): with FEWER, it never pairs.
 
     Final review I-2: the decision is made at answer time. With `stamped` (the row ids recorded after the first project
     backlog), only a record whose rows are stamped replaces the one before it; unstamped rows (answers before the first
@@ -314,28 +316,55 @@ def update_implementation_readiness_stale_units(project_id: str, changed: list[d
     write_json(path, pack)
 
 
+def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: bool = True) -> dict[str, dict[str, str]]:
+    """H29-04 (0.52.0, SC-07): {rule: why} of the EARS rows of `rows` an answer replaced or retired, read once per `/specs`.
+
+    `why` is `{"replaced_by": new rule, "question": GAP-COV id or ""}` (replaced: `replaced_ears_rows` with the stamped
+    rows, the answers A and the asked rows; a legacy position pairing has no question) or `{"retired_by": GAP-COV id,
+    "question", "cause", "cause_ref", "explicit"}` (retired with nothing in its place: `coverage_question.retired_rules`).
+    Replaced wins over retired, as on the unit files. `write_spec_units` marks the units from it; specs.md, the PRD and
+    requirements.md list the rules from it, so the four never disagree. `reconcile=False` (the backlog context) only reads:
+    `reconcile_legacy_pairs` writes, and runs at `/specs` alone."""
+    # owner decision 1 + review I-2: stamping (`ears_after_backlog`) starts after the first project backlog; H29-02: a new
+    # re-answer is asked (`GAP-COV-*`) before and after it, and only legacy stamped records still pair by position
+    from ..core.text import project_language
+    from ..coverage_question import answered_rules, asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
+
+    if reconcile:
+        reconcile_legacy_pairs(project_id, rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
+    stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
+    answered = answered_rules(project_id)
+    explicit = explicit_replacements(project_id)
+    known = {str(row.get("id", "")) for row in rows if isinstance(row, dict)}
+    out: dict[str, dict[str, str]] = {}
+    for old, new in replaced_ears_rows(rows, stamped, explicit, asked_rows(project_id)).items():
+        question = answered[old]["question"] if answered.get(old, {}).get("by") == new else ""
+        out[old] = {"replaced_by": new, "question": question}
+    for rule, question in retired_rules(project_id).items():
+        if rule in known and rule not in out:
+            found = answered.get(rule, {})
+            out[rule] = {"retired_by": question, "question": question, "cause": found.get("cause", ""),
+                         "cause_ref": found.get("cause_ref", ""), "explicit": found.get("explicit", "")}
+    return out
+
+
 def write_spec_units(project_id: str, context: dict[str, object], source_name: str) -> list[dict[str, object]]:
     base = workspace_path(project_id)
     units_dir = base / "03_specs" / "units"
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
-    # owner decision 1 + review I-2: the rule starts after the first project backlog, and it is decided when the answer
-    # arrives (`ears_after_backlog` stamps those rows); before that, answers to a question only accumulate
     from ..core.text import project_language
-    from ..coverage_question import asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
 
-    ears_rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
-    reconcile_legacy_pairs(project_id, ears_rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
-    stamped = {str(item) for item in read_json(state_path(project_id), {}).get("ears_after_backlog", [])}
-
-    replaced = replaced_ears_rows(context.get("ears_requirements", []) if isinstance(context, dict) else [], stamped,
-                                  explicit_replacements(project_id), asked_rows(project_id))
+    out = context.get("ears_out_of_force") if isinstance(context, dict) else None
+    if not isinstance(out, dict):  # a caller that did not set it on the context (`/specs` does, before the PRD)
+        out = rules_out_of_force(project_id, context.get("ears_requirements", []) if isinstance(context, dict) else [])
+    replaced = {rule: why["replaced_by"] for rule, why in out.items() if why.get("replaced_by")}
     unit_of = {str(ears): str(unit["id"]) for unit in units for ears in unit.get("ears", [])}
     for unit in units:  # a rule answered again: the old unit points at the one that replaced it
         newer = next((unit_of[replaced[str(e)]] for e in unit.get("ears", []) if str(e) in replaced and replaced[str(e)] in unit_of), "")
         if newer and newer != unit["id"]:
             unit["replaced_by"] = newer
-    retired = retired_rules(project_id)
+    retired = {rule: why["retired_by"] for rule, why in out.items() if why.get("retired_by")}
     for unit in units:  # IMP-450: a rule an answer A retired with no successor: the unit says which question retired it
         ears = [str(e) for e in unit.get("ears", [])]
         if ears and not unit.get("replaced_by") and all(e in retired for e in ears):
@@ -505,6 +534,15 @@ sources:
 """
 
 
+def unit_mark(unit: dict[str, object]) -> str:
+    """H29-04: the prefix the spec-units index gives a unit an answer replaced or retired ('' for a unit in force)."""
+    if unit.get("replaced_by"):
+        return f"**Replaced by `{unit['replaced_by']}`; do not build from this unit.** "
+    if unit.get("retired_by"):
+        return f"**Retired by `{unit['retired_by']}`; do not build from this unit.** "
+    return ""
+
+
 def render_spec_units_index(spec_units: list[dict[str, object]] | None) -> str:
     if not spec_units:
         return "`[PENDING INPUT]` - no evidence-backed spec units exist yet. Confirm EARS rows or source-backed functional statements before treating specs as decomposed."
@@ -514,7 +552,7 @@ def render_spec_units_index(spec_units: list[dict[str, object]] | None) -> str:
         path = Path(str(unit.get("path", ""))).as_posix()
         if "03_specs/" in path:
             path = path[path.index("03_specs/") :]
-        rows.append(f"| `{unit['id']}` | {table_cell(str(unit.get('statement', '')), 180)} | {ears} | `{path}` |")
+        rows.append(f"| `{unit['id']}` | {unit_mark(unit)}{table_cell(str(unit.get('statement', '')), 180)} | {ears} | `{path}` |")
     return "| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n" + "\n".join(rows)
 
 
@@ -523,11 +561,14 @@ def render_backlog_seed_rows(spec_units: list[dict[str, object]] | None) -> str:
         return "| `[PENDING INPUT]` | No evidence-backed unit exists yet. Resolve functional/acceptance evidence before deriving backlog items. | Follow-up | `GAP-PRD-FR-AC` |"
     rows = []
     for unit in spec_units:
+        if unit_mark(unit):  # H29-04: a replaced or retired unit seeds nothing
+            continue
         ears = ", ".join(f"`{item}`" for item in unit.get("ears", [])) or "`N/A`"
         rows.append(
             f"| `{unit['id']}` | Slice the behavior described by this unit into the smallest meaningful value story. | User Story Candidate | {ears} |"
         )
-    return "\n".join(rows)
+    # M-5: every unit is out of force: say so, not "no unit exists yet"
+    return "\n".join(rows) or "| `N/A` | Every spec unit is retired or replaced; nothing to seed. | Follow-up | `N/A` |"
 
 
 def render_specs(project_id: str, req_text: str, context: dict[str, object], source_name: str, spec_units: list[dict[str, object]] | None = None) -> str:
@@ -535,6 +576,8 @@ def render_specs(project_id: str, req_text: str, context: dict[str, object], sou
     ears_ids = ears_trace_ids(context)
     ears_trace = ", ".join(f"`{item}`" for item in ears_ids) or "`N/A`"
     unit_index = render_spec_units_index(spec_units)
+    out_of_force = render_out_of_force_note(context, "en", "##")  # H29-04: specs.md is in English; a section of its own
+    out_of_force = f"\n{out_of_force}" if out_of_force else ""
     return f"""# Specs - {project_id}
 
 ## Spec Contract
@@ -574,7 +617,7 @@ The mature requirement remains authoritative in `02_requirements/{source_name}`.
 These rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
 
 {ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
-
+{out_of_force}
 ## Progressive Disclosure Context Map
 
 {render_prd_section_context(context, graph_trace_ids(project_id, SPECS_TRACE_TYPES))}
@@ -616,6 +659,51 @@ Backlog seeds are derived from evidence-backed spec units. If no unit exists, ba
 - Context pack: `08_context_packs/specs_generation.json`
 - Downstream artifacts: epics, user stories, acceptance criteria, tests, and traceability matrix.
 """
+
+
+_OUT_OF_FORCE_SECTIONS = {f"## {heading}" for heading in OUT_OF_FORCE_HEADING.values()}
+_EARS_HEADING = "## Normalized Requirements (EARS)"
+
+
+def strip_out_of_force_section(text: str) -> str:
+    """`requirements.md` without its "Retired or replaced EARS rules" section (either language), as it was before /specs."""
+    lines = text.split("\n")
+    start = next((n for n, line in enumerate(lines) if line.strip() in _OUT_OF_FORCE_SECTIONS), None)
+    if start is None:
+        return text
+    end = next((n for n in range(start + 1, len(lines)) if lines[n].startswith("## ")), len(lines))
+    return "\n".join(lines[:start] + lines[end:])
+
+
+def refresh_out_of_force_section(project_id: str, out_of_force: dict[str, dict[str, str]]) -> bool:
+    """H29-04: regenerate the section of `02_requirements/requirements.md` that names the rules an answer took out of force.
+
+    The EARS table stays the source of truth and is never rewritten: the section is a list (which
+    `generation.parse_ears_requirements` never reads as rows) placed right BEFORE "## Normalized Requirements (EARS)", so
+    the rows `/resolve-gaps` and `/sync` append at the end of the file stay inside the table. Run by `/specs` before it
+    records the drift baseline of requirements.md, so the change is never seen as drift or a hand edit. Removed when no
+    rule is out of force; returns whether the file changed."""
+    from ..core.text import project_language
+
+    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    if not path.is_file():
+        return False
+    text = path.read_text(encoding="utf-8")
+    parts = strip_out_of_force_section(text).split("\n")
+    language = project_language(project_id)
+    lines = out_of_force_lines(out_of_force, language)
+    if lines and _EARS_HEADING in parts:
+        intro = ("Estas filas siguen en la tabla EARS de abajo (fuente de verdad) pero ya no están vigentes. Sección "
+                 "regenerada por `/specs`." if language == "es" else
+                 "These rows stay in the EARS table below (the source of truth) but are no longer in force. Section "
+                 "regenerated by `/specs`.")
+        at = parts.index(_EARS_HEADING)
+        parts[at:at] = [f"## {OUT_OF_FORCE_HEADING.get(language, OUT_OF_FORCE_HEADING['en'])}", "", intro, "", *lines, ""]
+    updated = "\n".join(parts)
+    if updated == text:
+        return False
+    write_text(path, updated)
+    return True
 
 
 def bounded_text(text: str, limit: int, at_line: bool = False) -> str:

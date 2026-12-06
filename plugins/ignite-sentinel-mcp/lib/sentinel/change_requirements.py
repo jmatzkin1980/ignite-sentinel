@@ -249,12 +249,19 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
     Superficie in place; a statement no longer produced moves to the Superseded table (its id is never
     reused); a new one takes the next id. An empty group supersedes every row of its key.
 
-    IMP-441 (D-47): with `ask`, a group that produces FEWER statements than its key has rows (and none declares `REMOVED`)
-    supersedes nothing: the rows it leaves out stay active and a `GAP-COV-*` question (replace or complement) is opened.
-    Only the re-answer of a gap sets `ask` (`reconcile_change_ears`). A group with NO statement covers less than anything: it asks
-    too, unless its key is in `retire` (the input explicitly declares it `REMOVED`).
+    IMP-441 (D-47): with `ask`, a group that differs from its key's rows (and none declares `REMOVED`) supersedes nothing: the
+    rows stay active and a `GAP-COV-*` question (replace or complement) is opened. Only the re-answer of a gap sets `ask`
+    (`reconcile_change_ears`). A group with NO statement asks too, unless its key is in `retire` (the input explicitly
+    declares it `REMOVED`). 0.52.0 (final review I-2, owner rule 1): "differs" is `needs_question`, the comparer of the
+    project and change-on-change paths: the same count, more, fewer or prose asks; only an identical answer does not. Never by
+    count. While the question is open, an answer identical to the rules it holds makes it moot; any other answer refreshes it
+    (`refresh_pending`: the earlier pending rows become named drafts, kept active until A retires them or B keeps them); a
+    prose answer refreshes nothing. The pending rows of an open change-on-change question (`pending_rows`) are an undecided
+    answer, not rules in force: they are not asked about here (`prior_decisions.mark_overridden` refreshes that question).
     """
-    from .coverage_question import hold_for_key, open_change_question, refresh_pending, release_moot
+    from .coverage_question import (
+        held_rules, needs_question, open_change_question, pending_rows, refresh_pending, release_moot,
+    )
 
     base = workspace_path(project_id)
     path = change_requirements_path(base, change_id)
@@ -272,26 +279,30 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
         for entry in statements:
             produced.setdefault(_cell(entry[0]), entry)
         held: set[str] = set()
-        ask_now = False
+        ask_now = keep = False
         if ask and (produced or key_id not in retire):
-            held = hold_for_key(project_id, change_id, key_id)
-            # what the new answer is compared with: the rows of the latest answer, not the ones a question holds in force
-            current = [c for c in (_padded(_row_cells(line)) for line in active if _row_gap(line) == key_id) if c[0] not in held]
-            if held and len(produced) >= len(held):
-                release_moot(project_id, change_id, key_id, language)  # the new answer covers what the old one did
+            answer = [{"id": "", "statement": entry[0]} for entry in produced.values()]
+            holding = held_rules(project_id, change_id, key_id)
+            held = {item["id"] for item in holding}
+            if held and not needs_question([holding], answer):
+                release_moot(project_id, change_id, key_id, language)  # the rules the question held, given again word for word
                 held = set()
-            ask_now = len(produced) < len(current) and not any(e[2] == "REMOVED" for e in produced.values())
-            if ask_now:
-                asked.append((key_id, [{"id": c[0], "statement": c[3].replace(_ESCAPED_PIPE, "|")} for c in current], list(produced)))
             elif held:
-                pending.append((key_id, list(produced)))
+                keep = True  # the question stays open: no row of the key is superseded until it is answered
+                if produced:  # a prose answer has no rule to stand in for the pending one: nothing to refresh
+                    pending.append((key_id, list(produced)))
+            else:
+                undecided = pending_rows(project_id, change_id, key_id)
+                current = [c for c in (_padded(_row_cells(line)) for line in active if _row_gap(line) == key_id) if c[0] not in undecided]
+                before = [{"id": c[0], "statement": c[3].replace(_ESCAPED_PIPE, "|")} for c in current]
+                ask_now = needs_question([before], answer) and not any(e[2] == "REMOVED" for e in produced.values())
+                if ask_now:
+                    asked.append((key_id, before, list(produced)))
         matched: set[str] = set()
         for position, line in enumerate(active):
             if _row_gap(line) != key_id:
                 continue
             cells = _padded(_row_cells(line))
-            if cells[0] in held:
-                continue  # a question about it is open: it stays in force until the BA answers
             key = _cell(cells[3].replace(_ESCAPED_PIPE, "|"))
             if key in produced and key not in matched:
                 matched.add(key)
@@ -306,8 +317,8 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
                         cells[4] = cells[4] + A_CONFIRMAR_TAIL if want_tail else cells[4][: -len(A_CONFIRMAR_TAIL)]
                     active[position] = "| " + " | ".join(cells) + " |"
                     result["delta_updated"].append(cells[0])
-            elif ask_now:
-                continue  # fewer rows than before: nothing is superseded until the question is answered
+            elif ask_now or keep:
+                continue  # a question about the key is open: nothing is superseded until the BA answers it
             else:
                 active[position] = ""
                 old.append(line)
@@ -334,8 +345,10 @@ def _reconcile_groups(project_id: str, change_id: str, groups: list[Group], lang
         for key_id, before, keys in asked:
             result.setdefault("questions", []).append(open_change_question(
                 project_id, change_id, key_id, before, items(key_id, keys), language, (lenses or {}).get(key_id, "product")))
-        for key_id, keys in pending:
-            refresh_pending(project_id, change_id, key_id, items(key_id, keys))
+        for key_id, keys in pending:  # final review I-3: the refreshed question is re-rendered in gaps.md and listed
+            for question in refresh_pending(project_id, change_id, key_id, items(key_id, keys), language):
+                if question not in result.setdefault("questions", []):
+                    result["questions"].append(question)
         return result
 
     if not (new_rows or result["delta_updated"] or result["superseded"]):

@@ -405,9 +405,9 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
     "resolve_gaps": ("Resolve pending gaps",
                      "No blocking gap is open. Close the remaining ones if you can, or move on: run /brief, then /specs.",
                      "/resolve-gaps {pid} --source PATH"),
-    # IMP-441 (D-43): a new answer that covers fewer rules than the one before; it never blocks and nothing earlier is replaced
+    # IMP-441 (D-43) + H29-02: a new answer revises rules already in force; it never blocks and nothing earlier is replaced
     "coverage_question": ("Answer the coverage question",
-                          "A new answer covers fewer rules than the one before. Say whether it replaces or complements it "
+                          "A new answer revises rules already in force. Say whether it replaces or complements them "
                           "({ids}): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap "
                           "in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
                           "/resolve-gaps {pid} --source PATH"),
@@ -444,7 +444,7 @@ CHANGE_CONFIRMATION_STEP = (
 COVERAGE_TEXT = {
     "en": (NEXT_STEPS["coverage_question"][0], NEXT_STEPS["coverage_question"][1]),
     "es": ("Responder la pregunta de cobertura",
-           "Una respuesta nueva cubre menos reglas que la anterior. Decí si la reemplaza o la complementa ({ids}): escribí "
+           "Una respuesta nueva revisa reglas ya vigentes. Decí si las reemplaza o las complementa ({ids}): escribí "
            "`Opción: A` (reemplaza lo que cubre) u `Opción: B` (complementa) bajo ese gap en un archivo de respuestas y "
            "corré /resolve-gaps. Hasta entonces nada de lo anterior se marca reemplazado."),
 }
