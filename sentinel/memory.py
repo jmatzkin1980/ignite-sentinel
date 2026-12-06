@@ -21,7 +21,9 @@ RU_ID_RE = re.compile(r"RU-\d{3}")
 VECTOR_DIMENSIONS = 128
 # v2 (IMP-122): chunks carry a deterministic situational context prefix used only for
 # embedding/FTS indexing; the cited content and read_plan anchors are unchanged.
-CHUNKING_VERSION = "heading-table:v2"
+# v3 (0.53.0, KB-02): a block longer than max_chars is split on line boundaries (a
+# longer line at whitespace), so no chunk outgrows max_chars (pretty JSON included).
+CHUNKING_VERSION = "heading-table:v3"
 # IMP-123: deterministic, network-free second-stage re-score over the merged
 # shortlist. Weights recency (iteration, then indexed_at) and domain coverage so
 # fresh, on-domain context outranks stale context with equivalent vocabulary.
@@ -64,13 +66,16 @@ RETRIEVE_ORDERS = ("relevance", "recency")
 # default retrieve serves. Nothing sets `contradicted` yet (reserved).
 CURRENT_STATUSES = ("active", "contradicted")
 # 0.53.0: the FTS recipe for bilingual (es/en) text: accents folded and lower-cased,
-# no stemming or stop-word list (both are per-language), positions for phrase queries.
+# no stemming or stop-word list (both are per-language). No positions: no phrase query
+# is used, and on lancedb 0.33 `optimize()` panicked (lance-index 7.0.0, printed to
+# stderr) after in-place updates of rows indexed with positions. A table whose index
+# was built with positions keeps it until the next rebuild; nothing forces one.
 LANCE_FTS_OPTIONS = {
     "ascii_folding": True,
     "stem": False,
     "remove_stop_words": False,
     "lower_case": True,
-    "with_position": True,
+    "with_position": False,
 }
 # 0.53.0: scalar indexes of the `ba_memory` table (column, lance index type).
 LANCE_SCALAR_INDEXES = (
@@ -79,6 +84,11 @@ LANCE_SCALAR_INDEXES = (
     ("domain", "BITMAP"),
     ("language", "BITMAP"),
     ("trace_ids", "LABEL_LIST"),
+)
+# KB-02: the `chunking_note` in a JSON artifact's metadata.
+JSON_CHUNKING_NOTE = (
+    "json: indexed as text; pretty JSON has no blank lines, so its blocks are split on "
+    "line boundaries into chunks of at most max_chars"
 )
 # IMP-301: stored relative to the workspace, resolved against its current folder on load.
 MEMORY_PATH_KEYS = ("source_path", "file_path")
@@ -119,6 +129,19 @@ def retired_source_keys(project_id: str) -> set[str]:
     retrieve does not serve them. The files stay on disk.
     """
     return {key for key, row in source_rows_by_file(project_id).items() if row.get("validity") == "retired"}
+
+
+def legacy_mark_keys(project_id: str) -> dict[str, set[str]]:
+    """0.53.0: `retired_keys` / `superseded_keys` for `retrieve_filters`, from one registry read.
+
+    The files whose source is retired or superseded: their rows count as such even
+    while they still store a current status (indexed before rows were marked).
+    """
+    keys: dict[str, set[str]] = {"retired_keys": set(), "superseded_keys": set()}
+    for key, mark in source_status_marks(project_id).items():
+        if mark["status"] in ("retired", "superseded"):
+            keys[f"{mark['status']}_keys"].add(key)
+    return keys
 
 
 def _validity_event_time(row: dict[str, Any], validity: str) -> str | None:
@@ -690,7 +713,7 @@ class ContextBroker:
             return
         try:
             # Bilingual recipe: fold accents and lower-case, no stemming and no stop-word
-            # list (both are per-language), positions kept for phrase queries.
+            # list (both are per-language), no positions (see LANCE_FTS_OPTIONS).
             self._table.create_fts_index("text", replace=replace, **LANCE_FTS_OPTIONS)
             self.fts_ready = True
         except Exception as exc:
@@ -717,21 +740,36 @@ class ContextBroker:
         client_id: str | None = None,
     ) -> bool:
         trace_ids = trace_ids or [artifact_id]
-        metadata = metadata or {}
+        metadata = dict(metadata or {})
+        if Path(str(source_path)).suffix.lower() == ".json":
+            # KB-02: a JSON artifact stays findable, chunked by the same rule as prose.
+            metadata.setdefault("chunking_note", JSON_CHUNKING_NOTE)
         language = metadata.get("language", "unknown")
         confidence = metadata.get("confidence", "unknown")
         sensitivity = metadata.get("sensitivity", "internal")
-        # IMP-285: memory never stores a secret, whatever path the text came from.
-        text = redact_for_memory(self.project_id, text)
-        if client_source:
-            # IMP-336: client text read back from the workspace (a raw or change copy)
-            # gets the same injection shield /ingest and /sync apply, so a flagged
-            # line is never served by /retrieve. Idempotent on already-shielded text.
-            text = shield_for_memory(text)
+        text = memory_text(self.project_id, text, client_source)
         source_hash = content_hash(text)
         if skip_unchanged and self.artifact_is_current(artifact_id, source_hash):
             return False
         indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        previous = next((a for a in self.data["artifacts"] if a["artifact_id"] == artifact_id), None)
+        # KB-08: `event_at` is when the content entered the workspace. Unchanged content
+        # keeps its event time, its place in the indexing order and its validity start
+        # (a `--full` reindex no longer renumbers); new content takes the source
+        # registry's `registered_at` for the file, else now. `valid_from` = `event_at`.
+        # A row indexed before `event_at` existed keeps its first indexing time.
+        unchanged = previous is not None and previous.get("source_hash") == source_hash
+        if unchanged and previous.get("event_at"):
+            event_at = str(previous["event_at"])
+            valid_from = str(previous.get("valid_from") or event_at)
+        else:
+            event_at = (
+                self._registered_at(source_path)
+                or (str(previous.get("indexed_at") or "") if unchanged else "")
+                or indexed_at
+            )
+            valid_from = event_at
+        index_seq = (int(previous.get("index_seq", 0) or 0) if unchanged else 0) or self._next_index_seq()
         artifact = {
             "project_id": self.project_id,
             "artifact_id": artifact_id,
@@ -757,20 +795,23 @@ class ContextBroker:
             "scope": {"client_id": client_id},
             # 0.53.0 (D2): validity window. Rows are marked, never deleted; while a row
             # is current `invalid_at` and `superseded_by` stay null.
-            "valid_from": indexed_at,
+            "event_at": event_at,
+            "valid_from": valid_from,
             "invalid_at": None,
             "superseded_by": None,
             # IMP-295: the order of indexing, the same on every run (the wall-clock
             # second of `indexed_at` is not), so recency ranks deterministically.
-            "index_seq": 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0),
+            "index_seq": index_seq,
         }
         # 0.53.0 (D2): re-reading a marked file keeps its mark (and its `invalid_at`);
         # only `mark_sources` (from the source registry) brings a row back to current.
-        previous = next((a for a in self.data["artifacts"] if a["artifact_id"] == artifact_id), None)
         status = "active"
         if previous is not None and str(previous.get("status") or "active") not in CURRENT_STATUSES:
             status = str(previous["status"])
             artifact.update(invalid_at=previous.get("invalid_at"), superseded_by=previous.get("superseded_by"))
+            ended, started = _parse_utc(artifact["invalid_at"]), _parse_utc(valid_from)
+            if ended is not None and started is not None and started > ended:
+                artifact["valid_from"] = ended.isoformat()  # a window never ends before it starts
         artifact["status"] = status
         self.data["artifacts"] = [
             current for current in self.data["artifacts"] if current["artifact_id"] != artifact_id
@@ -812,6 +853,28 @@ class ContextBroker:
 
     def _relative(self, value: object) -> str:
         return workspace_relative(self.project_id, value)
+
+    def _next_index_seq(self) -> int:
+        return 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0)
+
+    def _registered_at(self, source_path: object) -> str | None:
+        """KB-08: the `registered_at` (UTC ISO) of the source registry row this file belongs to, if any.
+
+        Reads the manifest through `source_rows_by_file` (the one registry -> file
+        mapping), cached until the manifest file changes.
+        """
+        try:
+            stat = source_manifest_path(self.project_id).stat()
+        except OSError:
+            return None
+        state = (stat.st_mtime_ns, stat.st_size)
+        cache = getattr(self, "_registry_cache", None)
+        if cache is None or cache[0] != state:
+            cache = (state, source_rows_by_file(self.project_id))
+            self._registry_cache = cache
+        row = cache[1].get(memory_key(self.project_id, source_path))
+        moment = _parse_utc((row or {}).get("registered_at"))
+        return moment.isoformat() if moment is not None else None
 
     def _save(self) -> None:
         """IMP-301: persist with paths relative to the workspace (in memory they stay absolute)."""
@@ -958,14 +1021,29 @@ class ContextBroker:
             self._degrade_lancedb(exc)
 
     def _optimize_lancedb(self) -> None:
-        """Compact the fragments and fold new rows into the indexes after a bulk pass."""
+        """Compact the fragments and fold new rows into the indexes after a bulk pass.
+
+        The FTS index is dropped first and rebuilt after: lance-index 7.0.0 (lancedb
+        0.33) panics in `optimize()` while merging rows updated in place into the
+        inverted index (`builder.rs:856 index out of bounds`, printed to stderr even
+        when caught), with or without positions. A full FTS rebuild per bulk pass
+        avoids that path; a run that stops in between gets the index back on the next
+        connect (`_ensure_indexes`).
+        """
         self._lance_writes_pending = False
         if self._table is None:
             return
         try:
+            for index in self._table.list_indices():
+                if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
+                    self._table.drop_index(index.name)
+        except Exception as exc:
+            self.lancedb_degraded_reason = f"FTS index not dropped before optimize: {type(exc).__name__}: {exc}"
+        try:
             self._table.optimize()
         except Exception as exc:
             self.lancedb_degraded_reason = f"optimize unavailable: {type(exc).__name__}: {exc}"
+        self._ensure_fts_index(replace=True)
 
     def index_trace_edges(self, edges: list[dict[str, Any]]) -> None:
         if self.data.get("trace_edges") == edges and self.path.exists():
@@ -1107,7 +1185,7 @@ class ContextBroker:
             section=section,
             as_of=as_of,
             include_history=include_history,
-            retired_keys=retired_source_keys(self.project_id),
+            **legacy_mark_keys(self.project_id),
         )
         lancedb_candidates = self._lancedb_candidates(query, limit=max(limit * 4, 20), filters=filters)
         query_tokens = set(tokenize(query))
@@ -1126,6 +1204,16 @@ class ContextBroker:
         self.last_candidate_source = "json-fullscan"
         if self._table is not None and lancedb_candidates:
             ann_chunks = [chunks_by_id[cid] for cid in sorted(lancedb_candidates) if cid in chunks_by_id]
+            # 0.53.0: a query that reaches marked rows (as_of, history, a non-current
+            # status) has no status clause in the prefilter, so the candidates may all
+            # fall outside its window. Fewer passing candidates than `limit`: scan JSON.
+            reaches_marked = (
+                filters["as_of_time"] is not None
+                or filters["include_history"]
+                or (filters["status"] is not None and filters["status"] not in CURRENT_STATUSES)
+            )
+            if reaches_marked and sum(1 for chunk in ann_chunks if chunk_passes_filters(chunk, filters)) < limit:
+                ann_chunks = []
             if ann_chunks:
                 candidate_chunks = ann_chunks
                 self.last_candidate_source = "lancedb-ann"
@@ -1246,6 +1334,7 @@ class ContextBroker:
             as_of=filters["as_of"],
             include_history=filters["include_history"],
             legacy_retired=bool(filters["retired_keys"]),
+            legacy_superseded=bool(filters.get("superseded_keys")),
         )
         candidates: dict[str, dict[str, float | int]] = {}
         try:
@@ -1363,7 +1452,7 @@ class ContextBroker:
         Derives a chronological view from the chunks already indexed for changes,
         their impact/metabolism trail, and interactions — newest first by the same
         deterministic recency key used by the re-score (iteration, then
-        ``indexed_at``). It reuses ``iteration``/timestamps without persisting new
+        ``event_at``, then ``index_seq``; KB-08). It reuses ``iteration``/timestamps without persisting new
         state or duplicating the graph, and works identically in both backends
         because it reads the JSON source of truth. 0.53.0 (D2): current rows only,
         unless `include_history` (each event then carries its status).
@@ -1372,7 +1461,7 @@ class ContextBroker:
         events_by_artifact: dict[str, dict[str, Any]] = {}
         filters = retrieve_filters(
             self.project_id, trace_id=trace_id, include_history=include_history,
-            retired_keys=retired_source_keys(self.project_id),  # IMP-341
+            **legacy_mark_keys(self.project_id),  # IMP-341 / 0.53.0
         )
         for chunk in self.data.get("chunks", []):
             if chunk.get("artifact_type") not in episodic or not chunk_passes_filters(chunk, filters):
@@ -1386,6 +1475,7 @@ class ContextBroker:
                 "artifact_type": chunk.get("artifact_type", ""),
                 "title": chunk.get("title", ""),
                 "indexed_at": chunk.get("indexed_at", ""),
+                "event_at": chunk.get("event_at") or chunk.get("valid_from") or chunk.get("indexed_at", ""),
                 "index_seq": int(chunk.get("index_seq", 0) or 0),
                 "iteration": int(chunk.get("iteration", 1) or 1),
                 "trace_ids": list(chunk.get("trace_ids", []) or []),
@@ -1564,7 +1654,7 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
     # sources are marked (never skipped nor removed), so `--full` from an empty
     # memory reproduces the marks and `--current` brings a source back.
     with broker.deferred_saves():
-        indexed, skipped = _reindex_nodes(broker, project_id, graph, full)
+        indexed, skipped, duplicates = _reindex_nodes(broker, project_id, graph, full)
         from .decision_memory import index_change_decisions
 
         decisions = index_change_decisions(project_id, broker=broker, full=full)  # IMP-410
@@ -1578,6 +1668,9 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
         "count": len(indexed),
         "embedded_count": len(indexed),
         "skipped_count": len(skipped),
+        # KB-07: context-folder files left out because a graph node or an earlier
+        # file already indexes the same content (their CTX ids).
+        "duplicates": duplicates,
         # Compatible keys (IMP-341): the ids of retired sources (marked, not served by
         # default) and every id marked non-current (retired or superseded).
         "retired_skipped": broker.marked_artifact_ids(("retired",)),
@@ -1637,7 +1730,7 @@ def index_unindexed_nodes(project_id: str) -> list[str]:
 
 def _reindex_nodes(
     broker: ContextBroker, project_id: str, graph: dict[str, Any], full: bool
-) -> tuple[list[str], list[str]]:
+) -> tuple[list[str], list[str], list[str]]:
     indexed: list[str] = []
     skipped: list[str] = []
     for node in graph.get("nodes", []):
@@ -1671,7 +1764,7 @@ def _reindex_nodes(
     indexed.extend(context_result["indexed"])
     skipped.extend(context_result["skipped"])
     broker.index_trace_edges(graph.get("edges", []))
-    return indexed, skipped
+    return indexed, skipped, context_result["duplicates"]
 
 
 # IMP-345: brokers shared inside shared_brokers(), one per memory index.
@@ -1781,16 +1874,19 @@ def index_context_folders(
         return result
 
 
-def _sentinel_output_paths(project_id: str) -> set[str]:
+def _sentinel_output_paths(project_id: str, nodes: list[dict[str, Any]] | None = None) -> set[str]:
     """IMP-336: files in the context folders that Sentinel wrote itself (impact reports, digests…).
 
     Every other file there is client material (a raw or change copy, or a file the
-    BA dropped in) and is indexed behind the injection shield.
+    BA dropped in) and is indexed behind the injection shield. `nodes`: the graph
+    nodes when the caller already read them.
     """
-    from .core.graph import load_graph
+    if nodes is None:
+        from .core.graph import load_graph
 
+        nodes = load_graph(project_id).get("nodes", [])
     paths: set[str] = set()
-    for node in load_graph(project_id).get("nodes", []):
+    for node in nodes:
         if node.get("path") and node.get("type") not in CLIENT_SOURCE_NODE_TYPES:
             try:
                 paths.add(str(Path(node["path"]).resolve()))
@@ -1800,10 +1896,35 @@ def _sentinel_output_paths(project_id: str) -> set[str]:
 
 
 def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -> dict[str, list[str]]:
+    """Index the context-folder files as CTX artifacts, each file and each content once (KB-07).
+
+    A file that is a graph node already in memory is left to the node pass (its node
+    id/type: /sync's copy in 07_changes is a `change` node). A file whose stored
+    (redacted, shielded) content equals an artifact a command indexed with its own id
+    (a node, /sync's METABOLISM-LOG) or an earlier file of this pass is a copy of the
+    same content: skipped and reported under `duplicates`. A CTX row such a file left
+    from before is a derived index row, so it is dropped (`forget_artifacts`).
+    """
+    from .core.graph import load_graph
+
     base = workspace_path(project_id)
     indexed: list[str] = []
     skipped: list[str] = []
-    own_outputs = _sentinel_output_paths(project_id)
+    duplicates: list[str] = []
+    nodes = [node for node in load_graph(project_id).get("nodes", []) if node.get("path")]
+    own_outputs = _sentinel_output_paths(project_id, nodes)
+    node_by_key = {memory_key(project_id, node["path"]): str(node["id"]) for node in nodes}
+    in_memory = {str(artifact.get("artifact_id")) for artifact in broker.data.get("artifacts", [])}
+    # Seeded with the artifacts indexed under their own id, never with this pass's CTX rows
+    # (an old CTX row may name a file that is gone).
+    context_types = {artifact_type for artifact_type, _ in CONTEXT_FOLDERS.values()}
+    by_hash: dict[str, str] = {}
+    for artifact in broker.data.get("artifacts", []):
+        artifact_id = str(artifact.get("artifact_id") or "")
+        if artifact_id.startswith("CTX-") and artifact.get("artifact_type") in context_types:
+            continue
+        if artifact.get("source_hash"):
+            by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     for relative, (artifact_type, domain) in CONTEXT_FOLDERS.items():
         folder = base / relative
         if not folder.exists():
@@ -1812,21 +1933,37 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
                 continue
             artifact_id = context_artifact_id(project_id, path)
+            node_id = node_by_key.get(memory_key(project_id, path))
+            if node_id and node_id != artifact_id and node_id in in_memory:
+                duplicates.append(artifact_id)
+                continue
+            client_source = str(path.resolve()) not in own_outputs
+            text = path.read_text(encoding="utf-8")
+            stored = memory_text(project_id, text, client_source)
+            digest = content_hash(stored)
+            first = by_hash.get(digest) if stored.strip() else None
+            if first and first != artifact_id:
+                duplicates.append(artifact_id)
+                continue
             changed = broker.index_artifact(
                 artifact_id,
                 artifact_type,
                 path,
-                path.read_text(encoding="utf-8"),
+                text,
                 domain=domain,
                 trace_ids=[artifact_id],
                 skip_unchanged=not full,
-                client_source=str(path.resolve()) not in own_outputs,
+                client_source=client_source,
             )
+            by_hash.setdefault(digest, artifact_id)
             if changed:
                 indexed.append(artifact_id)
             else:
                 skipped.append(artifact_id)
-    return {"indexed": indexed, "skipped": skipped}
+    stale = set(duplicates) & in_memory
+    if stale:
+        broker.forget_artifacts(stale)
+    return {"indexed": indexed, "skipped": skipped, "duplicates": duplicates}
 
 
 def context_artifact_id(project_id: str, path: Path) -> str:
@@ -1837,6 +1974,18 @@ def context_artifact_id(project_id: str, path: Path) -> str:
         relative = path.as_posix()
     slug = re.sub(r"[^A-Za-z0-9]+", "-", relative).strip("-").upper()
     return f"CTX-{slug[:80]}"
+
+
+def memory_text(project_id: str, text: str, client_source: bool = False) -> str:
+    """The text memory stores for a file; its `content_hash` is the artifact's `source_hash`.
+
+    IMP-285: memory never stores a secret, whatever path the text came from. IMP-336:
+    client text read back from the workspace (a raw or change copy) gets the same
+    injection shield /ingest and /sync apply, so a flagged line is never served by
+    /retrieve. Idempotent on already-shielded text.
+    """
+    text = redact_for_memory(project_id, text)
+    return shield_for_memory(text) if client_source else text
 
 
 def content_hash(text: str) -> str:
@@ -1966,17 +2115,22 @@ def lancedb_where(
     as_of: str | None = None,
     include_history: bool = False,
     legacy_retired: bool = False,
+    legacy_superseded: bool = False,
 ) -> str:
     """The LanceDB prefilter: an accelerator, never stricter than `chunk_passes_filters`.
 
     Status (0.53.0, D2): the default keeps the current rows, an explicit status keeps
     that one; history and `as_of` add no status clause (the Python filter decides).
     `legacy_retired` (unmarked rows of a retired source may exist) drops an explicit
-    `retired` clause, since those rows still store a current status.
+    `retired` clause, since those rows still store a current status; `legacy_superseded`
+    does the same for an explicit `superseded` clause.
     """
     clauses = [f"project_id = '{lancedb_literal(project_id)}'"]
+    legacy = {"retired"} if legacy_retired else set()
+    if legacy_superseded:
+        legacy.add("superseded")
     if status:
-        if not (legacy_retired and status.lower() == "retired"):
+        if status.lower() not in legacy:
             clauses.append(f"status = '{lancedb_literal(status.lower())}'")
     elif not include_history and not as_of:
         clauses.append("status IN (" + ", ".join(f"'{value}'" for value in CURRENT_STATUSES) + ")")
@@ -2038,11 +2192,14 @@ def retrieve_filters(
     include_history: bool = False,
     retired_keys: set[str] | None = None,
     key: Callable[[object], str] | None = None,
+    superseded_keys: set[str] | None = None,
 ) -> dict[str, Any]:
     """0.53.0: the retrieve filters, one value read by `chunk_passes_filters` (and `lancedb_where`).
 
-    `retired_keys` are the files of retired sources (`retired_source_keys`): a row of one
-    that still stores a current status (indexed before rows were marked) counts as retired.
+    `retired_keys` / `superseded_keys` are the files of retired / superseded sources
+    (`legacy_mark_keys`): a row of one that still stores a current status (indexed
+    before rows were marked, e.g. an upgraded workspace before /reindex) counts as
+    retired / superseded.
     """
     normalized = normalize_as_of(as_of)
     if key is None:
@@ -2067,17 +2224,27 @@ def retrieve_filters(
         "as_of_time": _parse_utc(normalized) if normalized else None,
         "include_history": bool(include_history),
         "retired_keys": set(retired_keys or ()),
+        "superseded_keys": set(superseded_keys or ()),
         "key": key,
     }
 
 
 def chunk_status(chunk: dict[str, Any], filters: dict[str, Any] | None = None) -> str:
-    """The status a row is filtered and shown with (a legacy unmarked row of a retired source is `retired`)."""
+    """The status a row is filtered and shown with.
+
+    A legacy unmarked row (current status) of a retired source is `retired`, of a
+    superseded source `superseded`.
+    """
     status = str(chunk.get("status") or "active").lower()
-    retired = (filters or {}).get("retired_keys")
-    if retired and status in CURRENT_STATUSES:
-        if filters["key"](chunk.get("source_path") or chunk.get("file_path")) in retired:
+    if not filters or status not in CURRENT_STATUSES:
+        return status
+    retired, superseded = filters.get("retired_keys"), filters.get("superseded_keys")
+    if retired or superseded:
+        key = filters["key"](chunk.get("source_path") or chunk.get("file_path"))
+        if retired and key in retired:
             return "retired"
+        if superseded and key in superseded:
+            return "superseded"
     return status
 
 
@@ -2173,13 +2340,15 @@ def why_retrieved(
     return "; ".join(reasons) or "retrieved by local ranking"
 
 
-def _recency_key(chunk: dict[str, Any]) -> tuple[int, int, str]:
-    """Deterministic recency ordering key: higher iteration first, then a later
-    ``index_seq`` (IMP-295: the order of indexing, identical across runs), then a
-    later ``indexed_at`` only for chunks indexed before ``index_seq`` existed.
-    ``indexed_at`` is an ISO-8601 string, so lexical order matches chronology."""
-    seq = int(chunk.get("index_seq", 0) or 0)
-    return (int(chunk.get("iteration", 1) or 1), seq, "" if seq else str(chunk.get("indexed_at", "")))
+def _recency_key(chunk: dict[str, Any]) -> tuple[int, str, int]:
+    """Deterministic recency ordering key: (iteration, event time, ``index_seq``).
+
+    KB-08: the event time is ``event_at`` (when the content entered the workspace),
+    else ``valid_from`` / ``indexed_at`` for rows indexed before it existed; all are
+    UTC ISO-8601 strings, so lexical order matches chronology. ``index_seq`` (IMP-295:
+    the order of indexing, identical across runs) breaks ties within one second."""
+    event = str(chunk.get("event_at") or chunk.get("valid_from") or chunk.get("indexed_at") or "")
+    return (int(chunk.get("iteration", 1) or 1), event, int(chunk.get("index_seq", 0) or 0))
 
 
 def domain_coverage(chunk: dict[str, Any], query_tokens: set[str]) -> float:
@@ -2239,7 +2408,7 @@ def apply_recency_coverage_rescore(
         rows,
         key=lambda row: (
             row["score"],
-            _recency_key(row) if recency_active else (0, 0, ""),
+            _recency_key(row) if recency_active else (0, "", 0),
             row["chunk_id"],
         ),
         reverse=True,
@@ -2311,7 +2480,13 @@ def contextualize_chunk_text(prefix: str, text: str) -> str:
 
 
 def chunk_records(text: str, max_chars: int = 900, overlap_ratio: float = 0.12) -> list[dict[str, Any]]:
-    blocks = markdown_blocks(text)
+    """Structural chunks of at most `max_chars` (KB-02): headings open a chunk, blocks pack.
+
+    A block longer than `max_chars` is split first (`split_long_block`), so a long
+    paragraph, a big table or a pretty JSON never becomes one giant chunk. The prose
+    overlap carried into the next chunk is dropped when it would not fit.
+    """
+    blocks = [piece for block in markdown_blocks(text) for piece in split_long_block(block, max_chars)]
     chunks: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
     current_chars = 0
@@ -2352,12 +2527,11 @@ def chunk_records(text: str, max_chars: int = 900, overlap_ratio: float = 0.12) 
         separator = 2 if current else 0
         if current and current_chars + separator + len(block["text"]) > max_chars:
             flush()
+            if current and current_chars + 2 + len(block["text"]) > max_chars:
+                current, current_chars = [], 0  # the overlap does not fit next to this block
+        separator = 2 if current else 0
         current.append(block)
         current_chars += separator + len(block["text"])
-        if block["kind"] == "table" and len(block["text"]) > max_chars:
-            flush()
-            current = []
-            current_chars = 0
 
     if current:
         flush()
@@ -2389,6 +2563,62 @@ def markdown_blocks(text: str) -> list[dict[str, Any]]:
         if block_text:
             blocks.append({"text": block_text, "line_start": start + 1, "line_end": index, "kind": kind})
     return blocks
+
+
+def split_long_block(block: dict[str, Any], max_chars: int) -> list[dict[str, Any]]:
+    """KB-02: a block longer than `max_chars`, as pieces of at most `max_chars` on line boundaries.
+
+    Each piece keeps its own `line_start`/`line_end` (a block's lines are consecutive
+    workspace lines). A single line longer than `max_chars` is cut at whitespace when it
+    can be, else by characters; its pieces all point at that line. A heading block's
+    later pieces are prose; table pieces stay tables (cut between rows).
+    """
+    if max_chars <= 0 or len(block["text"]) <= max_chars:
+        return [block]
+    pieces: list[dict[str, Any]] = []
+    lines: list[str] = []
+    first = 0
+
+    def kind() -> str:
+        if block["kind"] == "heading":
+            return "heading" if not pieces else "prose"
+        return block["kind"]
+
+    def emit(texts: list[str], start: int, end: int) -> None:
+        text = "\n".join(texts).strip()
+        if text:
+            pieces.append({"text": text, "line_start": start, "line_end": end, "kind": kind()})
+
+    for offset, line in enumerate(block["text"].split("\n")):
+        number = block["line_start"] + offset
+        if lines and len("\n".join(lines)) + 1 + len(line) > max_chars:
+            emit(lines, first, number - 1)
+            lines = []
+        if len(line) > max_chars:
+            for part in _split_line(line, max_chars):
+                emit([part], number, number)
+            continue
+        if not lines:
+            first = number
+        lines.append(line)
+    if lines:
+        emit(lines, first, block["line_start"] + block["text"].count("\n"))
+    return pieces or [block]
+
+
+def _split_line(line: str, max_chars: int) -> list[str]:
+    """One long line as parts of at most `max_chars`, cut at whitespace when there is one in the back half."""
+    parts: list[str] = []
+    rest = line.strip()
+    while len(rest) > max_chars:
+        cut = rest.rfind(" ", 0, max_chars + 1)
+        if cut < max_chars // 2:
+            cut = max_chars
+        parts.append(rest[:cut].rstrip())
+        rest = rest[cut:].lstrip()
+    if rest:
+        parts.append(rest)
+    return [part for part in parts if part]
 
 
 def markdown_heading(text: str) -> tuple[int, str] | None:

@@ -26,9 +26,9 @@ FIXTURE = ROOT / "fixtures" / "evals" / "support-dashboard" / "requirement.md"
 
 
 class ContextPrefixUnitTests(unittest.TestCase):
-    def test_chunking_version_bumped_to_v2(self) -> None:
+    def test_chunking_version_bumped_to_v3(self) -> None:
         # Guards the intentional bump so /reindex re-chunks existing workspaces.
-        self.assertEqual(CHUNKING_VERSION, "heading-table:v2")
+        self.assertEqual(CHUNKING_VERSION, "heading-table:v3")  # 0.53.0 KB-02 re-chunk
 
     def test_prefix_is_deterministic_and_includes_situational_metadata(self) -> None:
         kwargs = dict(
