@@ -15,8 +15,13 @@ contains one of them; a source counts once, at its first relevant hit):
 - nDCG@10: binary gain, ideal = one relevant hit per expected source.
 - stale@5: hits in the top 5 from a `stale_sources` file whose status is current
   (or missing). Total over the items, lower is better.
-- duplicate@5: hits in the top 5 that repeat a passage already returned (same
-  source path and overlapping lines). Total over the items, lower is better.
+- duplicate@5: hits in the top 5 that repeat a passage already returned: same
+  source path and overlapping lines, served by a different index artifact (the
+  same file indexed twice, e.g. graph node + context-folder copy: KB-07) or by
+  the very same chunk again. Two different chunks of one artifact that share
+  only the chunker's prose overlap window are neighbours, not duplicates. Hits
+  without artifact/chunk ids fall back to the plain line-overlap rule. Total
+  over the items, lower is better.
 - abstain items: top-1 score, informational only.
 
 `as_of` / `include_history` are passed to `retrieve` only when its signature
@@ -161,19 +166,27 @@ def _hit_view(project_id: str, row: dict[str, Any]) -> dict[str, Any]:
         "line_end": int(plan.get("line_end") or 0),
         "status": str(row.get("status") or ""),
         "score": float(row.get("score") or 0.0),
+        "artifact_id": str(row.get("artifact_id") or ""),
+        "chunk_id": str(row.get("chunk_id") or ""),
     }
+
+
+def _same_passage(prev: dict[str, Any], hit: dict[str, Any]) -> bool:
+    """Same file, overlapping lines, and not two neighbouring chunks of one artifact."""
+    if prev["source"] != hit["source"]:
+        return False
+    if not (hit["line_start"] <= prev["line_end"] and prev["line_start"] <= hit["line_end"]):
+        return False
+    same_artifact = prev.get("artifact_id", "") == hit.get("artifact_id", "")
+    same_chunk = prev.get("chunk_id", "") == hit.get("chunk_id", "")
+    return not same_artifact or same_chunk
 
 
 def _duplicates(hits: list[dict[str, Any]]) -> int:
     seen: list[dict[str, Any]] = []
     count = 0
     for hit in hits:
-        if any(
-            prev["source"] == hit["source"]
-            and hit["line_start"] <= prev["line_end"]
-            and prev["line_start"] <= hit["line_end"]
-            for prev in seen
-        ):
+        if any(_same_passage(prev, hit) for prev in seen):
             count += 1
         seen.append(hit)
     return count

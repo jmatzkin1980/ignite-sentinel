@@ -327,6 +327,10 @@
   "seconds": 51.5,
   "tests": 13
  },
+ "test_memory_lifecycle": {
+  "seconds": 51.5,
+  "tests": 36
+ },
  "test_h27_decision_log": {
   "seconds": 51.1,
   "tests": 7
@@ -562,6 +566,10 @@
  "test_h27_version_confirm": {
   "seconds": 29.7,
   "tests": 6
+ },
+ "test_memory_chunking_dedupe": {
+  "seconds": 28.8,
+  "tests": 16
  },
  "test_portable_paths": {
   "seconds": 28.7,
@@ -935,6 +943,10 @@
   "seconds": 13.8,
   "tests": 14
  },
+ "test_h28_2d_legacy": {
+  "seconds": 13.7,
+  "tests": 9
+ },
  "test_h27_coherence_view": {
   "seconds": 13.6,
   "tests": 6
@@ -1063,6 +1075,10 @@
   "seconds": 10.1,
   "tests": 7
  },
+ "test_h28_2d_last_event_scope": {
+  "seconds": 10.0,
+  "tests": 3
+ },
  "test_harvest_blocks": {
   "seconds": 9.7,
   "tests": 3
@@ -1167,6 +1183,10 @@
   "seconds": 7.7,
   "tests": 7
  },
+ "test_kb_golden_eval": {
+  "seconds": 7.7,
+  "tests": 21
+ },
  "test_promotion_event": {
   "seconds": 7.4,
   "tests": 7
@@ -1266,6 +1286,10 @@
  "test_exit_code_matrix": {
   "seconds": 4.7,
   "tests": 4
+ },
+ "test_memory_lance_index": {
+  "seconds": 4.6,
+  "tests": 19
  },
  "test_unvalidated_declaration": {
   "seconds": 4.6,
@@ -1367,6 +1391,10 @@
   "seconds": 2.6,
   "tests": 2
  },
+ "test_h28_2d_change_keys": {
+  "seconds": 2.5,
+  "tests": 2
+ },
  "test_command_metadata_guards": {
   "seconds": 2.4,
   "tests": 15
@@ -1442,6 +1470,10 @@
  "test_clone_hook_launcher": {
   "seconds": 0.9,
   "tests": 3
+ },
+ "test_core_grounding": {
+  "seconds": 0.9,
+  "tests": 10
  },
  "test_gaps_contract": {
   "seconds": 0.9,
@@ -1571,6 +1603,10 @@
   "seconds": 0.1,
   "tests": 12
  },
+ "test_h28_2d_evt_citations": {
+  "seconds": 0.1,
+  "tests": 4
+ },
  "test_h28_health_release_surface": {
   "seconds": 0.1,
   "tests": 5
@@ -1655,6 +1691,10 @@
   "seconds": 0.0,
   "tests": 2
  },
+ "test_doctor_workspace_filesystem": {
+  "seconds": 0.0,
+  "tests": 6
+ },
  "test_domain_context": {
   "seconds": 0.0,
   "tests": 3
@@ -1694,6 +1734,10 @@
  "test_h27_change_slices": {
   "seconds": 0.0,
   "tests": 8
+ },
+ "test_h28_2d_event_prefix": {
+  "seconds": 0.0,
+  "tests": 5
  },
  "test_handoff_contracts": {
   "seconds": 0.0,

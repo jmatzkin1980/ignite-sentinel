@@ -1,8 +1,10 @@
 """Measure test duration per module (IMP-246): picks the slow set for the fast CI tier.
 
-Usage: python tools/time_tests.py [--out timings.json]
-Runs every tests/test_*.py module on its own and records wall-clock seconds, sorted
-slowest first. Stdlib only; read-only apart from the output file.
+Usage: python tools/time_tests.py [--out timings.json] [MODULE ...]
+Runs every tests/test_*.py module (or only the named ones) on its own and records
+wall-clock seconds, sorted slowest first. Stdlib only; read-only apart from the output file.
+These are serial seconds: tests/module_timings.json holds seconds measured under the
+parallel run of tools/run_tests.py, roughly 3x the serial time.
 """
 
 from __future__ import annotations
@@ -20,11 +22,15 @@ ROOT = Path(__file__).resolve().parents[1]
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", default="")
+    parser.add_argument("modules", nargs="*", help="module names (test_x) to time; default: every tests/test_*.py")
     args = parser.parse_args(argv)
+    wanted = {name.removesuffix(".py") for name in args.modules}
     sys.path.insert(0, str(ROOT / "tests"))
     sys.path.insert(0, str(ROOT))
     timings = []
     for path in sorted((ROOT / "tests").glob("test_*.py")):
+        if wanted and path.stem not in wanted:
+            continue
         suite = unittest.defaultTestLoader.loadTestsFromName(path.stem)
         start = time.perf_counter()
         result = unittest.TextTestRunner(stream=_Null(), verbosity=0).run(suite)
