@@ -118,7 +118,7 @@ By default `/retrieve`, context packs and the timeline return **current** rows o
 /retrieve ALTA_PROV --query "approval reminder" --workflow discovery --as-of 2026-11-01
 ```
 
-Every hit carries `status`, `valid_from`, `invalid_at` and `superseded_by`. `valid_from` is the event time of the content: when it entered the workspace (the `registered_at` of its row in the source registry, else the time it was first indexed). `invalid_at` is the time the row was marked superseded or retired, not a date written in the registry; it stays empty while the row is current. Timeline events also carry `status` and their event time `event_at`.
+Every hit carries `status`, `valid_from`, `invalid_at` and `superseded_by`. `valid_from` is the event time of the content: when it entered the workspace (the `registered_at` of its row in the source registry, else the time it was first indexed). `invalid_at` is the time the source registry recorded the retire or supersede (`/sources --retire` or `--superseded-by`), so a rebuild from an empty memory keeps it; a source retired before 0.53.0 has no such record and its rows carry the time they were marked. It stays empty while the row is current. Timeline events also carry `status` and their event time `event_at`.
 
 ## Give an agent a focused bundle
 
@@ -250,6 +250,8 @@ When you retire a source with `/sources PROJECT_ID --id F-NN --retire`, or repla
 - Nothing is deleted: the files, their graph nodes, their memory rows and Sentinel's own reports about the source (the impact report, for example) stay.
 
 A source brought back with `/sources PROJECT_ID --id F-NN --current` (or `--expire`) is current again at once, with no `/reindex`.
+
+Editing a file in place (same path, new content) is different: its chunks are replaced, and the previous content is not kept as history. `--as-of` and `--include-history` cover only sources retired or superseded in the registry. Versioned history of in-place edits is planned for a later release (R2).
 
 ## You moved or cloned a project
 

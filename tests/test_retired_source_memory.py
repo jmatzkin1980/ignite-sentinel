@@ -20,7 +20,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker, reindex_workspace
-from sentinel.sources import load_source_manifest
+from sentinel.sources import load_source_manifest, save_source_manifest
 
 RAW = (
     "# Reporting Portal\n\n"
@@ -109,6 +109,23 @@ class RetiredSourceMemoryTests(unittest.TestCase):
         self.assertFalse([row for row in rows if MARKER in str(row.get("text", ""))])
         pack = broker.build_context_pack(MARKER, "imp341", limit=20)
         self.assertFalse([row for row in pack["results"] if MARKER in str(row.get("text", ""))])
+
+    def test_invalid_at_is_the_registry_event_time_and_survives_a_full_rebuild(self) -> None:
+        """Final review: `/sources --retire` records when; `invalid_at` comes from it, not from the rebuild."""
+        _run(["sources", "RET", "--id", self.source_id, "--retire", "--reason", "wrong file loaded by mistake"])
+        manifest = load_source_manifest("RET")
+        row = next(row for row in manifest["registry"] if row["id"] == self.source_id)
+        events = [event for event in row["events"] if event.get("via") == "validity:retired"]
+        self.assertEqual(len(events), 1)
+        self.assertTrue(events[0]["at"])
+        self.assertEqual({chunk["invalid_at"] for chunk in self._stored()}, {events[0]["at"]})
+        # Move the recorded time far from now, so a rebuild time could not match it.
+        events[0]["at"] = "2020-01-02T03:04:05+00:00"
+        save_source_manifest("RET", manifest)
+        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        _run(["reindex", "RET", "--full"])
+        self.assertEqual(self._stored_statuses(), {"retired"})
+        self.assertEqual({chunk["invalid_at"] for chunk in self._stored()}, {"2020-01-02T03:04:05+00:00"})
 
     def test_current_brings_it_back_at_once(self) -> None:
         _run(["sources", "RET", "--id", self.source_id, "--retire", "--reason", "wrong file loaded by mistake"])

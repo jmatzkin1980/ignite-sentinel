@@ -21,7 +21,7 @@ Knowledge base R1: the search memory keeps replaced and retired content instead 
 
 ### Changed
 
-- **Retired and superseded sources are marked, not deleted.** `/sources --retire` marks the memory rows of the source's files `retired`; `--superseded-by` marks them `superseded` (with `superseded_by`). `--current` and `--expire` make them current again at once, with no `/reindex`. `/reindex` (with or without `--full`) and `/ingest` index those files like any other and keep the mark. Each row carries `status`, `valid_from` (event time: when the content entered the workspace), `invalid_at` (when it was marked; empty while current) and `superseded_by`.
+- **Retired and superseded sources are marked, not deleted.** `/sources --retire` marks the memory rows of the source's files `retired`; `--superseded-by` marks them `superseded` (with `superseded_by`). `--current` and `--expire` make them current again at once, with no `/reindex`. `/reindex` (with or without `--full`) and `/ingest` index those files like any other and keep the mark. Each row carries `status`, `valid_from` (event time: when the content entered the workspace), `invalid_at` (when the source registry recorded the retire or supersede; empty while current) and `superseded_by`.
 - **Current-only retrieve by default.** `/retrieve`, context packs and the timeline return only current rows (`active`, `contradicted`). Statuses are `active`, `contradicted` (reserved: nothing sets it yet), `superseded` and `retired`.
 - **New `/retrieve` options:** `--as-of DATE` (rows valid at that moment; a bare date is the end of that day, UTC) and `--include-history` (every row, each with its status; also for `--timeline`). `--status` keeps only one status. Every hit carries `status`, `valid_from`, `invalid_at` and `superseded_by`, and `why_retrieved` ends with `; superseded by F-NN` or `; retired`. MCP `sentinel_retrieve` takes `as_of` and `include_history`.
 - `/reindex` result keys keep their names: `retired_skipped` is now the ids marked `retired` (indexed, not served by default) and `retired_removed` every id marked non-current. `/sources` keeps `memory_removed`, now the ids it marked. A new `duplicates` key lists the context-folder files left out because their content is already indexed.
@@ -62,8 +62,10 @@ These validators still use their own containment or equality check and keep thei
 
 ### Known limits
 
-- The full-text index is dropped and rebuilt around each `optimize()` to avoid a lance-index panic seen on lancedb 0.33. Whether plain `optimize()` is safe on the pinned 0.40 is not verified. An interrupted rebuild is repaired the next time the table is opened.
-- `invalid_at` is the time the row was marked, not a date recorded in the source registry (the registry records none). A `--full` reindex keeps it; a rebuild from an empty `memory.json` stamps a new one.
+- LanceDB compacts its table (`optimize()`) on an explicit `/reindex` and after a write pass that leaves at least 10% of the table (between 50 and 500 rows) outside the indexes; smaller passes skip it. Rows written since then are still found: LanceDB full-text and vector search also scan the rows not yet indexed.
+- On lancedb older than 0.40, the full-text index is dropped and rebuilt around each `optimize()` to avoid a lance-index panic seen on lancedb 0.33. From 0.40 a plain `optimize()` runs; that it is safe on the pinned 0.40 is not verified. An interrupted rebuild is repaired the next time the table is opened.
+- `invalid_at` is the time the source registry recorded the retire or supersede (a `validity:retired` / `validity:superseded` event on the row), so it survives a rebuild from an empty `memory.json`. Only a source retired or superseded before 0.53.0 has no such event; its rows fall back to the time they were marked.
+- Editing a file in place (same path, new content) replaces its chunks: the previous content is not kept as history. `--as-of` and `--include-history` cover only sources retired or superseded in the registry. Versioned history of in-place edits is planned for R2.
 - The LanceDB schema round-trip (explicit schema in, stored schema out) was verified on lancedb 0.33 only, not on the pinned 0.40.
 - A file brought in with `/sync` gets the sync time as `event_at`, a moment before its registry row exists.
 
