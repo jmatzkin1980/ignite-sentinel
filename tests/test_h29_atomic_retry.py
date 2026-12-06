@@ -14,7 +14,7 @@ from unittest import mock
 
 from sentinel.core import io as core_io
 from sentinel.errors import EXIT_BUSY, WorkspaceBusy, exit_code_for
-from tests.inc9d_support import JsonBackend, P, cli, workdir
+from tests.inc9d_support import FX, JsonBackend, P, cli, ok, stage, workdir
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -70,6 +70,26 @@ class TestAtomicWriteRetry(unittest.TestCase):
         self.assertEqual(got.code, EXIT_BUSY)
         self.assertNotIn("Traceback", got.err)
         self.assertIn("next step: Run the command again.", got.err)
+
+    def test_a_held_file_after_the_command_succeeded_says_check_before_running_again(self) -> None:
+        """Release review m-4: the replace fails in `postflight_command`, after the command's own work and its JSON. The advice
+        is not "Run the command again." (a second /ingest --change would open a second change): check first."""
+        from sentinel import traceability
+
+        held = WorkspaceBusy("06_traceability/traceability.md could not be replaced: another program holds it, or it is read-only.",
+                             "Run the command again.")
+        with workdir():
+            stage(["request_alta_en.md"], FX)
+            ok("init", P)
+            with mock.patch.object(traceability, "write_traceability_matrix", side_effect=held):
+                got = cli("ingest", P, "--source", "input/request_alta_en.md")
+            self.assertTrue((Path("workspaces") / P / "01_discovery" / "gaps.md").is_file(), "the ingest itself did not land")
+        self.assertEqual(got.code, EXIT_BUSY)
+        self.assertIn('"raw_id"', got.out, "the command's own result was not printed")
+        self.assertNotIn("Run the command again.", got.err)
+        self.assertIn("already succeeded", got.err)
+        self.assertIn(f"/status {P}", got.err)
+        self.assertNotIn("Traceback", got.err)
 
 
 if __name__ == "__main__":

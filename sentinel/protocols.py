@@ -284,6 +284,25 @@ def refuse_dirty_health(command: str, ws: Any) -> None:
 
 
 def postflight_command(command: str, project_id: str | None, result: Any) -> None:
+    """The bookkeeping after a command's own work (matrix, graph, series, index, checksums).
+
+    0.52.0 release review m-4: a file held by another program here (`WorkspaceBusy`) comes after the command's work was
+    saved and its result printed, so "Run the command again." could repeat it (a second /ingest --change opens a second
+    change). The advice says to check first."""
+    from .errors import WorkspaceBusy
+
+    try:
+        _postflight(command, project_id, result)
+    except WorkspaceBusy as exc:
+        raise WorkspaceBusy(
+            str(exc),
+            f"The command's own work was saved and its result printed above; check whether it already succeeded "
+            f"(/status {project_id} or /health {project_id}) before running it again; if it did, /trace {project_id} "
+            "rebuilds the traceability matrix once the file is free.",
+        ) from exc
+
+
+def _postflight(command: str, project_id: str | None, result: Any) -> None:
     if command not in PROJECT_COMMANDS or not project_id:
         return
 
