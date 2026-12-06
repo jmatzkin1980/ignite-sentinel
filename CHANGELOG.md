@@ -6,32 +6,6 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
-## [0.52.0] — 2026-12-06
-
-Six correctness fixes from the H29 independent review.
-
-### Fixed
-
-- **A number in client evidence no longer makes the project DIRTY for good (SC-01).** `/health` no longer flags a `%` or `$` in synced client evidence (`00_raw/` and the `07_changes/` copies) once every `GAP-METRIC-SOURCE*` gap is closed, and it skips the files of a retired source. Generated artifacts are still checked. A change request with a figure now asks `GAP-METRIC-SOURCE` in the change's own `gaps.md`; once it is closed (`/resolve-gaps --change`), `/health` stops flagging that request.
-- **A re-answered rule no longer keeps both versions in force (SC-02).** Answering a gap again while it has rules in force, through `/sync` or `/resolve-gaps`, before or after the first backlog, opens the "replace or complement?" question (`GAP-COV-*`). While it is open, neither rule shows as confirmed: `specs.md`, `prd.md` and the backlog epics list both as "Pending decision (`GAP-COV-*`)", their spec units carry `pending_decision`, `/backlog` flags the stories built from them with `blocked_by` (result key `blocked_stories`), and `/health` reports the open question, so it is DIRTY and `/quality` and `/refine-backlog` wait for the answer. A new answer is never paired with an old one by position. When the question is refreshed, it names the earlier pending answers: Option A retires them and Option B keeps them. `/sync` now returns `coverage_questions` when it opens one, and `/sync` and `/resolve-gaps` also list a question they refresh.
-- **The answer form's own fields are not business statements (SC-03).** Labels such as "Evidence or reference:" and "Owner / source:" no longer open false blocking contradictions when `/sync` or `/resolve-gaps` compares sources.
-- **A retired or replaced rule leaves every derived artifact (SC-07).** After `Delta: REMOVED`, or an Option A replacement, the rule is no longer listed as confirmed in `specs.md`, `prd.md`, the spec-units index, the backlog epics, their trace ids, or the traceability graph and matrix (status `retired` or `replaced`). `requirements.md` keeps the EARS table and gains a section, "Retired or replaced EARS rules", that `/specs` regenerates. A `Delta: REMOVED` in a new version of a source (`/sources --superseded-by`) now applies before the first backlog too (`rules_retired`); until now it was ignored there.
-- **A change on a change asks (SC-08).** A change answer that differs from what an earlier change or the project decided now opens the question, whether it has the same number of rules, more, fewer, or is in prose. Only an identical answer asks nothing, or EARS rows declared `Delta: REMOVED` that name the earlier rule's id or quote its text; a `Delta: REMOVED` row that names no earlier rule asks like any other difference. A change's `Delta: MODIFIED` row links to the project rule it modifies. When no single rule matches, it is listed in the new `/resolve-gaps` key `modified_unlinked`. A refreshed question rewrites its text in `gaps.md`. Inside one change, a gap answered again is no longer judged by its number of rules: any difference (same count, more, fewer or prose) asks, R1, R2 answered again as R1, R3 no longer drops R2 in silence, and an open question becomes moot only when the new answer is identical to the rules it holds. Answered again while it is open, the question names the newest rows in `gaps.md`, is listed in `coverage_questions`, and names the earlier pending answer as a draft (Option A retires it, Option B keeps it). The same holds for a change-on-change question refreshed by a newer answer.
-- **Windows: a file briefly held by another process no longer crashes a command (SC-11).** Atomic writes retry `os.replace` a few times with backoff. If the file stays held, the command stops with exit code 6 (`WorkspaceBusy`) and the message "<file> could not be replaced: another program holds it, or it is read-only." and "Run the command again.", with no traceback. When the held file is one of the bookkeeping files written after the command's own work (the traceability matrix, for example), the advice is to check whether the command already succeeded (`/status` or `/health`) before running it again.
-- **The "Retired or replaced EARS rules" section is not read as requirement text.** The brief settings, `/validate` requirement quality and `/maturity` no longer read its heading as a brownfield replacement signal.
-
-### Changed
-
-- Re-answers that used to pair silently with the earlier rules now ask "replace or complement?", so the open-gap count can grow by one `GAP-COV-*` per re-answered gap, and `/health` is DIRTY while such a question holds rules. Answer it with `/resolve-gaps`.
-
-### Not in this release
-
-- When a change replaces a project rule, the replacement is recorded in the change. Carrying it back into the project's specs and backlog is planned for `/change --close`.
-
-### Documentation
-
-- The `/dashboard` HTML embeds the same status data as `/status --full`, so `last_change_id` is gone there too since 0.51.0; read `last_event_id`. A script that indexes a removed key fails with `KeyError`; one that reads it with a default gets `None`/`null`.
-
 ## [0.53.0] — 2026-12-06
 
 Knowledge base R1: the search memory keeps replaced and retired content instead of deleting it, answers with current content by default, cites exact lines and indexes each file once.
@@ -92,6 +66,32 @@ These validators still use their own containment or equality check and keep thei
 - A file brought in with `/sync` gets the sync time as `event_at`, a moment before its registry row exists.
 - Follow-up: sweep extras (`validate_sweep_extras`, `ambiguities` / `assumptions` items) still ground quotes with the old normalizer, so their evidence follows a different rule than gap evidence (accents and smart quotes are not folded there).
 - Follow-up: `/sources` still reports the marked ids under `memory_removed`, though nothing is removed; retrieve re-reads `source_manifest.json` on every call; and the JSON full-scan fallback triggers in any workspace with a retired or superseded source, so the LanceDB ANN path is skipped more often than intended.
+
+## [0.52.0] — 2026-12-06
+
+Six correctness fixes from the H29 independent review.
+
+### Fixed
+
+- **A number in client evidence no longer makes the project DIRTY for good (SC-01).** `/health` no longer flags a `%` or `$` in synced client evidence (`00_raw/` and the `07_changes/` copies) once every `GAP-METRIC-SOURCE*` gap is closed, and it skips the files of a retired source. Generated artifacts are still checked. A change request with a figure now asks `GAP-METRIC-SOURCE` in the change's own `gaps.md`; once it is closed (`/resolve-gaps --change`), `/health` stops flagging that request.
+- **A re-answered rule no longer keeps both versions in force (SC-02).** Answering a gap again while it has rules in force, through `/sync` or `/resolve-gaps`, before or after the first backlog, opens the "replace or complement?" question (`GAP-COV-*`). While it is open, neither rule shows as confirmed: `specs.md`, `prd.md` and the backlog epics list both as "Pending decision (`GAP-COV-*`)", their spec units carry `pending_decision`, `/backlog` flags the stories built from them with `blocked_by` (result key `blocked_stories`), and `/health` reports the open question, so it is DIRTY and `/quality` and `/refine-backlog` wait for the answer. A new answer is never paired with an old one by position. When the question is refreshed, it names the earlier pending answers: Option A retires them and Option B keeps them. `/sync` now returns `coverage_questions` when it opens one, and `/sync` and `/resolve-gaps` also list a question they refresh.
+- **The answer form's own fields are not business statements (SC-03).** Labels such as "Evidence or reference:" and "Owner / source:" no longer open false blocking contradictions when `/sync` or `/resolve-gaps` compares sources.
+- **A retired or replaced rule leaves every derived artifact (SC-07).** After `Delta: REMOVED`, or an Option A replacement, the rule is no longer listed as confirmed in `specs.md`, `prd.md`, the spec-units index, the backlog epics, their trace ids, or the traceability graph and matrix (status `retired` or `replaced`). `requirements.md` keeps the EARS table and gains a section, "Retired or replaced EARS rules", that `/specs` regenerates. A `Delta: REMOVED` in a new version of a source (`/sources --superseded-by`) now applies before the first backlog too (`rules_retired`); until now it was ignored there.
+- **A change on a change asks (SC-08).** A change answer that differs from what an earlier change or the project decided now opens the question, whether it has the same number of rules, more, fewer, or is in prose. Only an identical answer asks nothing, or EARS rows declared `Delta: REMOVED` that name the earlier rule's id or quote its text; a `Delta: REMOVED` row that names no earlier rule asks like any other difference. A change's `Delta: MODIFIED` row links to the project rule it modifies. When no single rule matches, it is listed in the new `/resolve-gaps` key `modified_unlinked`. A refreshed question rewrites its text in `gaps.md`. Inside one change, a gap answered again is no longer judged by its number of rules: any difference (same count, more, fewer or prose) asks, R1, R2 answered again as R1, R3 no longer drops R2 in silence, and an open question becomes moot only when the new answer is identical to the rules it holds. Answered again while it is open, the question names the newest rows in `gaps.md`, is listed in `coverage_questions`, and names the earlier pending answer as a draft (Option A retires it, Option B keeps it). The same holds for a change-on-change question refreshed by a newer answer.
+- **Windows: a file briefly held by another process no longer crashes a command (SC-11).** Atomic writes retry `os.replace` a few times with backoff. If the file stays held, the command stops with exit code 6 (`WorkspaceBusy`) and the message "<file> could not be replaced: another program holds it, or it is read-only." and "Run the command again.", with no traceback. When the held file is one of the bookkeeping files written after the command's own work (the traceability matrix, for example), the advice is to check whether the command already succeeded (`/status` or `/health`) before running it again.
+- **The "Retired or replaced EARS rules" section is not read as requirement text.** The brief settings, `/validate` requirement quality and `/maturity` no longer read its heading as a brownfield replacement signal.
+
+### Changed
+
+- Re-answers that used to pair silently with the earlier rules now ask "replace or complement?", so the open-gap count can grow by one `GAP-COV-*` per re-answered gap, and `/health` is DIRTY while such a question holds rules. Answer it with `/resolve-gaps`.
+
+### Not in this release
+
+- When a change replaces a project rule, the replacement is recorded in the change. Carrying it back into the project's specs and backlog is planned for `/change --close`.
+
+### Documentation
+
+- The `/dashboard` HTML embeds the same status data as `/status --full`, so `last_change_id` is gone there too since 0.51.0; read `last_event_id`. A script that indexes a removed key fails with `KeyError`; one that reads it with a default gets `None`/`null`.
 
 ## [0.51.0] — 2026-12-05
 
