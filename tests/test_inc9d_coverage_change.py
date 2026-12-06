@@ -182,10 +182,23 @@ class _ChangeMore(_ChangeCoverage):
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
 
-    def test_an_input_that_declares_the_rows_removed_applies_without_asking(self) -> None:
+    def test_a_removed_row_asks_about_the_rule_it_does_not_name(self) -> None:
+        """Re-pinned (0.52.0 release review I-2, owner rule): the REMOVED row quotes the first rule only. The second one is
+        not named, so it is not retired in silence: the question asks about it and nothing is superseded."""
         with workdir():
             cid = self.start()
             res = self.reply(cid, self.one, delta="REMOVED")
+            self.assertEqual(res["superseded_rows"], [])
+            self.assertEqual(len(res.get("coverage_questions", [])), 1)
+            row = self.question_row(cid)
+            self.assertIn("REQ-EARS-002", row["description"])
+            self.assertNotIn("REQ-EARS-001", row["description"], "the rule the REMOVED row quotes was asked about")
+
+    def test_an_input_that_names_every_rule_removed_applies_without_asking(self) -> None:
+        """Release review I-2: a prose `Delta: REMOVED` answer that names both rules by id retires them without asking."""
+        with workdir():
+            cid = self.start()
+            res = self.reply(cid, "REQ-EARS-001 and REQ-EARS-002 no longer apply to this change.", delta="REMOVED")
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
 
@@ -212,12 +225,15 @@ class _ChangeMore(_ChangeCoverage):
             self.assertEqual(self.superseded_ids(cid), [])
             self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
 
-    def test_with_no_row_an_input_that_declares_removed_applies_without_asking(self) -> None:
+    def test_with_no_row_a_removed_input_that_names_no_rule_asks(self) -> None:
+        """Re-pinned (0.52.0 release review I-2, owner rule): `Delta: REMOVED` on prose that names no rule is no explicit
+        retirement: it asks like any prose re-answer and supersedes nothing."""
         with workdir():
             cid = self.start()
             res = self.reply(cid, self.prose, delta="REMOVED")
-            self.assertEqual(coverage_gaps(P, cid), [])
-            self.assertEqual(res["superseded_rows"], ["REQ-EARS-001", "REQ-EARS-002"])
+            self.assertEqual([status for _, status in coverage_gaps(P, cid)], ["OPEN"])
+            self.assertEqual(res["superseded_rows"], [])
+            self.assertEqual(self.active_ids(cid), ["REQ-EARS-001", "REQ-EARS-002"])
 
     def test_next_of_the_change_names_the_question_and_it_does_not_block(self) -> None:
         with workdir():

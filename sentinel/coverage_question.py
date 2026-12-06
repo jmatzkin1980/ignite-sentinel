@@ -211,6 +211,43 @@ def needs_question(in_force: list[list[dict[str, str]]], new: list[dict[str, str
     return sorted(flat_statement(i["statement"]) for i in new) != sorted(flat_statement(o["statement"]) for o in old)
 
 
+def removal_targets(text: str, rules: list[dict[str, str]]) -> set[str]:
+    """0.52.0 release review I-2 (owner rule): the ids of `rules` that a `Delta: REMOVED` row (its statement) or a prose
+    `Delta: REMOVED` answer (its text) names; pure.
+
+    `Delta: REMOVED` skips the "replace or complement?" question only for the earlier rules it names: by id (whole id,
+    `REQ-EARS-001` never matches `REQ-EARS-0011`) or by quoting the rule's text (the same statement, normalized, or a text
+    of at least `RETIRE_QUOTE_MIN` characters that contains, or is contained in, exactly one rule's statement). A REMOVED
+    row that names nothing is compared like any other row (`needs_question`), so it asks."""
+    found = {str(r["id"]) for r in rules if re.search(rf"(?<![\w-]){re.escape(str(r['id']))}(?![\w-])", str(text))}
+    quote = flat_statement(text)
+    same = [str(r["id"]) for r in rules if flat_statement(r.get("statement", "")) == quote]
+    if same:
+        return found | set(same)
+    if len(quote) >= RETIRE_QUOTE_MIN:
+        fits = [str(r["id"]) for r in rules
+                if (stated := flat_statement(r.get("statement", ""))) and (quote in stated or stated in quote)]
+        if len(fits) == 1:
+            found.add(fits[0])
+    return found
+
+
+def split_removals(rules: list[dict[str, str]], removed: list[str]) -> tuple[list[dict[str, str]], set[str], set[int]]:
+    """0.52.0 release review I-2: `(rules left to compare, ids the REMOVED texts name, indexes of the texts that name one)`.
+
+    `removed` are the statements of the `Delta: REMOVED` rows (or the text of a prose REMOVED answer). A text that names an
+    earlier rule takes that rule out of the comparison and is not compared itself; the rest is compared with
+    `needs_question` as usual."""
+    named: set[str] = set()
+    linked: set[int] = set()
+    for index, text in enumerate(removed):
+        targets = removal_targets(text, rules)
+        if targets:
+            named |= targets
+            linked.add(index)
+    return [r for r in rules if str(r["id"]) not in named], named, linked
+
+
 def coverage_note(language: str) -> str:
     """The finding for a `GAP-COV-` confirmed without a valid letter (the rule of `GAP-CHQ-`: it stays ANSWERED)."""
     if language == "es":
@@ -799,6 +836,18 @@ def refresh_change_row(project_id: str, change_id: str, gap_id: str, entry: dict
         _save_change_gaps(project_id, change_id, path, rows)
 
 
+def refreshed_entry(entry: dict[str, Any], new: list[dict[str, str]]) -> dict[str, Any]:
+    """An open change question that now asks about `new`; pure. The earlier pending rows the newest answer no longer has
+    become `drafts` (named in the question, retired by A, kept by B: `draft_retirements`); a row the question holds in force
+    (`old`) is never a draft. Shared by `refresh_pending` and (0.52.0 release review m-3) the change-on-change refresh of
+    `prior_decisions.mark_overridden`."""
+    kept = {str(o["id"]) for o in entry.get("old", [])} | {str(item["id"]) for item in new}
+    seen = {str(d["id"]) for d in entry.get("drafts", [])}
+    drafts = [d for d in [*entry.get("drafts", []), *[i for i in entry.get("new", []) if str(i["id"]) not in seen]]
+              if str(d["id"]) not in kept]
+    return {**{k: v for k, v in entry.items() if k != "drafts"}, "new": new, **({"drafts": drafts} if drafts else {})}
+
+
 def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[str, str]], language: str) -> list[str]:
     """The answer was given again while the question was open: it now applies to the rows of the latest answer.
 
@@ -807,16 +856,11 @@ def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[st
     force (`old`) is never a draft. Each refreshed question's gaps.md row is re-rendered (`refresh_change_row`). Returns the
     ids of the questions refreshed."""
     found = change_questions(project_id, change_id)
-    fresh = {str(item["id"]) for item in new}
     changed: list[str] = []
     for gap_id, entry in found.items():
         if entry.get("kind") != KIND_CHANGE_RULES or entry.get("key") != key or entry.get("status") != "open" or entry.get("new") == new:
             continue
-        kept = {str(o["id"]) for o in entry.get("old", [])} | fresh
-        seen = {str(d["id"]) for d in entry.get("drafts", [])}
-        drafts = [d for d in [*entry.get("drafts", []), *[i for i in entry.get("new", []) if str(i["id"]) not in seen]]
-                  if str(d["id"]) not in kept]
-        found[gap_id] = {**{k: v for k, v in entry.items() if k != "drafts"}, "new": new, **({"drafts": drafts} if drafts else {})}
+        found[gap_id] = refreshed_entry(entry, new)
         changed.append(gap_id)
     if changed:
         _save_change(project_id, change_id, found)

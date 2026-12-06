@@ -19,7 +19,7 @@ from pathlib import Path
 
 from sentinel.core.io import forget_read_snapshots
 from sentinel.core.paths import workspace_path
-from sentinel.coverage_question import change_questions
+from sentinel.coverage_question import change_questions, removal_targets
 from sentinel.prior_decisions import load_priors
 from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, P, JsonBackend, coverage_gaps, gap_rows, ok, workdir
@@ -37,6 +37,7 @@ REMINDER_10 = ("When a registration waits more than 10 working days in the appro
                "reminder to the Purchasing management.")
 EXPIRY_30 = "When a draft is older than 30 days, the system shall delete it automatically."
 EXPIRY_60 = "When a draft is older than 60 days, the system shall delete it automatically."
+EXPIRY_90 = "When a draft is older than 90 days, the system shall delete it automatically."
 CHECK_DIGIT = "If the tax id fails the check-digit validation on submission, then the system shall block the registration."
 BY_AMOUNT = ("When the estimated annual purchase amount is above the approval threshold, the system shall send the registration "
              "to the approvals queue of the Head of Purchasing.")
@@ -133,19 +134,21 @@ class TestChangeOnChange(unittest.TestCase):
 
     def test_a_newer_answer_refreshes_the_open_question_in_gaps_md(self) -> None:
         """Fix round 1 (I-1): one quality rule, then two reworded ones: the open question follows the newest rows in gaps.md
-        (the superseded row is no longer named) and the result lists it."""
+        and the result lists it. Re-pinned (release review m-3): the earlier pending row is not superseded in silence; the
+        question names it as an earlier pending answer (a draft: A retires it, B keeps it)."""
         with workdir():
             cid = self.chg002()
             first = self.answer(cid, "cr2-quality", block("GAP-QUALITY", CHECK_DIGIT, "UNCHANGED", "Tax id validation", "CR-2"))
             question = self.asks(cid, first, "GAP-QUALITY", "CHG-001", ["REQ-EARS-002", "REQ-EARS-003", "REQ-EARS-005"])
             res = self.answer(cid, "cr2-quality-v2", block("GAP-QUALITY", f"{CHECK_DIGIT_V2} {BY_AMOUNT_V2}", "UNCHANGED",
                                                             "Tax id validation", "CR-2"))
-            self.assertEqual(res["superseded_rows"], ["REQ-EARS-005"])
+            self.assertEqual(res["superseded_rows"], [])
             self.assertEqual(coverage_gaps(P, cid), [(question, "OPEN")], "the question was closed or duplicated")
             self.assertIn(question, res.get("coverage_questions", []), "the result does not list the refreshed question")
             description = self.question_rows(cid)[question]["description"]
             self.assertIn("REQ-EARS-006, REQ-EARS-007", description, "the gaps.md row does not name the newest rows")
-            self.assertNotIn("REQ-EARS-005", description, "the gaps.md row still names the superseded row")
+            self.assertIn("Earlier pending answers the newest one stands in for: REQ-EARS-005", description,
+                          "the gaps.md row does not name the earlier pending answer as a draft")
 
     def test_a_reanswer_inside_one_change_refreshes_its_question_in_gaps_md(self) -> None:
         """0.52.0 final review I-3 (probe P1): inside CHG-001, GAP-QUALITY (two rules) answered again with one, then again with
@@ -220,6 +223,96 @@ class TestChangeOnChange(unittest.TestCase):
             cid, res = self.chg001()
             self.assertEqual(coverage_gaps(P, cid), [])
             self.assertEqual(res.get("modified_unlinked"), ["REQ-EARS-006"])
+
+    # --- Delta: REMOVED skips the question only for the earlier rule it names (0.52.0 release review I-2) -------------------
+
+    def test_a_removed_row_that_names_no_earlier_rule_asks(self) -> None:
+        """Release review I-2 (the review's walk): CHG-001 decides 30 days; CHG-002 answers 60 days with `Delta: REMOVED`. The
+        row neither names REQ-EARS-001 nor quotes it, so it is no explicit retirement: it asks like any other answer."""
+        with workdir():
+            cid = self.chg002()
+            res = self.answer(cid, "cr2-removed", block("GAP-BUSINESS-RULES", EXPIRY_60, "REMOVED", "Draft expiry after 30 days", "CR-2"))
+            self.asks(cid, res, "GAP-BUSINESS-RULES", "CHG-001", ["REQ-EARS-001"])
+
+    def test_a_removed_row_that_quotes_the_earlier_rule_asks_nothing(self) -> None:
+        """Control (owner rule): the REMOVED row quotes the 30-day rule CHG-001 decided: explicit input, nothing is asked."""
+        with workdir():
+            cid = self.chg002()
+            res = self.answer(cid, "cr2-removed", block("GAP-BUSINESS-RULES", EXPIRY_30, "REMOVED", "Draft expiry after 30 days", "CR-2"))
+            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertNotIn("coverage_questions", res)
+
+    def test_inside_one_change_a_removed_row_that_names_no_earlier_row_asks(self) -> None:
+        """Release review I-2 inside one change: CHG-001 answers 30 days, then the same gap again with 60 days and `Delta:
+        REMOVED`. Nothing names REQ-EARS-001, so the question opens and nothing is superseded; quoting it asks nothing."""
+        with workdir():
+            self.project()
+            cid, _ = self.chg001()
+            res = self.answer(cid, "cr1-expiry-60", block("GAP-BUSINESS-RULES", EXPIRY_60, "REMOVED", "Draft expiry after 30 days"))
+            self.assertEqual(res["superseded_rows"], [], "the 30-day rule was superseded in silence")
+            (question, status), = coverage_gaps(P, cid)
+            self.assertEqual(status, "OPEN")
+            self.assertIn(question, res.get("coverage_questions", []))
+            self.assertIn("REQ-EARS-001", self.question_rows(cid)[question]["description"])
+
+    def test_inside_one_change_a_removed_row_that_quotes_the_earlier_row_asks_nothing(self) -> None:
+        with workdir():
+            self.project()
+            cid, _ = self.chg001()
+            res = self.answer(cid, "cr1-expiry-removed", block("GAP-BUSINESS-RULES", EXPIRY_30, "REMOVED", "Draft expiry after 30 days"))
+            self.assertEqual(coverage_gaps(P, cid), [])
+            self.assertNotIn("coverage_questions", res)
+            self.assertEqual(res["delta_updated"], ["REQ-EARS-001"], "the quoted row does not take the REMOVED Delta")
+
+    # --- a refreshed change-on-change question keeps the earlier pending answer as a draft (release review m-3) -------------
+
+    def option(self, cid: str, question: str, letter: str, name: str) -> None:
+        Path(f"input/{name}.md").write_text(f"### {question}\n- Answer: Decided with Purchasing.\n- Option: {letter}\n"
+                                            "- Owner / source: Head of Purchasing (L.O.)\n- Evidence or reference: change request CR-2\n"
+                                            "- Decision status: confirmed\n", encoding="utf-8")
+        ok("resolve-gaps", P, "--source", f"input/{name}.md", "--change", cid)
+
+    def rule(self, cid: str, statement: str) -> tuple[str, bool]:
+        """(id, active) of the change row with `statement` (active or superseded)."""
+        from sentinel.change_requirements import change_requirements_path
+
+        forget_read_snapshots()
+        text = change_requirements_path(workspace_path(P), cid).read_text(encoding="utf-8")
+        head, _, old = text.partition("## Superseded")
+        for part, active in ((head, True), (old, False)):
+            for line in part.splitlines():
+                if line.startswith("| REQ-EARS-") and statement.rstrip(".") in line:
+                    return line.split("|")[1].strip(), active
+        self.fail(f"no row with {statement!r}")
+
+    def test_a_refreshed_question_keeps_the_earlier_pending_answer_as_a_draft(self) -> None:
+        """Release review m-3: CHG-002 answers 60 days (the question opens), then 90 days while it is open. The 60-day row is
+        not superseded in silence: the question names it as a draft, B keeps it, A retires it (the project side's rule)."""
+        with workdir():
+            cid = self.chg002()
+            first = self.answer(cid, "cr2-60", block("GAP-BUSINESS-RULES", EXPIRY_60, "MODIFIED", "Draft expiry after 30 days", "CR-2"))
+            question = self.asks(cid, first, "GAP-BUSINESS-RULES", "CHG-001", ["REQ-EARS-001"])
+            res = self.answer(cid, "cr2-90", block("GAP-BUSINESS-RULES", EXPIRY_90, "MODIFIED", "Draft expiry after 30 days", "CR-2"))
+            sixty, active = self.rule(cid, EXPIRY_60)
+            self.assertTrue(active, "the earlier pending answer was superseded in silence")
+            self.assertEqual(res["superseded_rows"], [])
+            forget_read_snapshots()
+            self.assertEqual([d["id"] for d in change_questions(P, cid)[question].get("drafts", [])], [sixty])
+            self.assertIn(sixty, self.question_rows(cid)[question]["description"], "the question does not name the draft")
+            self.option(cid, question, "B", "b")
+            self.assertTrue(self.rule(cid, EXPIRY_60)[1], "B retired the draft")
+            self.option(cid, question, "A", "a")
+            self.assertFalse(self.rule(cid, EXPIRY_60)[1], "A kept the draft the question named")
+            self.assertTrue(self.rule(cid, EXPIRY_90)[1])
+
+    def test_removal_targets_need_the_id_or_the_quoted_text(self) -> None:
+        """Pure: an id (whole), the same statement or a long quote of exactly one rule names it; a reworded rule does not."""
+        rules = [{"id": "REQ-EARS-001", "statement": EXPIRY_30}, {"id": "REQ-EARS-0011", "statement": CHECK_DIGIT}]
+        self.assertEqual(removal_targets(EXPIRY_60, rules), set())
+        self.assertEqual(removal_targets(EXPIRY_30.upper(), rules), {"REQ-EARS-001"})
+        self.assertEqual(removal_targets(f"{EXPIRY_60} It ends REQ-EARS-001.", rules), {"REQ-EARS-001"})
+        self.assertEqual(removal_targets("the tax id fails the check-digit validation", rules), {"REQ-EARS-0011"})
+        self.assertEqual(removal_targets("short", rules), set())
 
 
 if __name__ == "__main__":
