@@ -86,11 +86,39 @@ Each result has `why_retrieved` and a **`read_plan`**: `source_path`, `section_p
 | `--limit N` | Number of results (default 5). |
 | `--domain`, `--trace-id`, `--artifact-type` | Filter by domain, trace id or artifact type. |
 | `--iteration-min N` | Only chunks from iteration N on (default 1). |
-| `--status`, `--language`, `--sensitivity`, `--section` | Progressive-disclosure filters. |
+| `--status STATUS` | Only rows with that status: `active`, `contradicted`, `superseded` or `retired`. Without it, only current rows are returned (see below). |
+| `--as-of DATE` | The rows that were valid at that moment, whatever their status today. An ISO date or date-time; a bare date means the end of that day, UTC. |
+| `--include-history` | Also return superseded and retired rows, each with its status. |
+| `--language`, `--sensitivity`, `--section` | Progressive-disclosure filters. |
 | `--max-chars N`, `--summary-only` | Keep the answer short. |
 | `--order relevance` (default) or `recency` | Rank by relevance, or reorder newest-first. |
 | `--timeline` | A newest-first list of what changed and when (changes, impact reports, gap resolutions, interactions). Needs no `--query`. |
 | `--write-pack` | Also save the result as `08_context_packs/<workflow>.json`. |
+
+### Current rows, history and a point in time
+
+Every memory row has a status:
+
+| Status | Meaning | Returned by default |
+|---|---|---|
+| `active` | Current content. | Yes |
+| `contradicted` | Current, but contradicted by other content. Reserved: nothing sets it yet. | Yes |
+| `superseded` | The source was replaced by a newer version (`/sources ... --superseded-by F-NN`). The row names the newer source in `superseded_by`. | No |
+| `retired` | The source was retired (`/sources ... --retire`). | No |
+
+By default `/retrieve`, context packs and the timeline return **current** rows only (`active` and `contradicted`), so an old version of an answer never comes back as if it were in force. Two options look further:
+
+- `--include-history` returns every row, current or not. Each hit carries its `status`, and `why_retrieved` ends with `; superseded by F-NN` or `; retired`.
+- `--as-of DATE` returns what was valid at that moment: rows that had become current by then (`valid_from`) and had not yet been replaced or retired (`invalid_at` empty or later). Use it to answer "what did we know on 1 November?".
+
+`--status` narrows to one status (for example `--status superseded` lists only the replaced passages); it wins over the other two.
+
+```text
+/retrieve ALTA_PROV --query "approval reminder" --workflow discovery --include-history
+/retrieve ALTA_PROV --query "approval reminder" --workflow discovery --as-of 2026-11-01
+```
+
+Every hit carries `status`, `valid_from`, `invalid_at` and `superseded_by`. `valid_from` is the event time of the content: when it entered the workspace (the `registered_at` of its row in the source registry, else the time it was first indexed). `invalid_at` is the time the source registry recorded the retire or supersede (`/sources --retire` or `--superseded-by`), so a rebuild from an empty memory keeps it; a source retired before 0.53.0 has no such record and its rows carry the time they were marked. It stays empty while the row is current. Timeline events also carry `status` and their event time `event_at`.
 
 ## Give an agent a focused bundle
 
@@ -179,6 +207,7 @@ A real result (abridged: the second and third events and long fields are cut, an
   "count": 37,
   "embedded_count": 37,
   "skipped_count": 0,
+  "duplicates": [],
   "retired_skipped": [],
   "retired_removed": [],
   "full": true
@@ -186,6 +215,10 @@ A real result (abridged: the second and third events and long fields are cut, an
 ```
 
 (Abridged: the list of 37 `indexed` ids at the start is cut. A plain `/reindex` on an unchanged project lists most ids under `skipped` and only re-embeds a few.)
+
+- `duplicates`: context-folder files left out because the same content is already indexed (for example the copy `/sync` keeps under `07_changes/`, which is indexed once through its graph node).
+- `retired_skipped`: the ids of retired sources. Their rows are indexed and marked `retired`: not skipped, but not served by default.
+- `retired_removed`: every id marked non-current (retired or superseded). The rows stay in the index; the key keeps its old name for scripts.
 
 Run it after a clone, after adding files to the context folders, and when `/health` reports a freshness warning.
 
@@ -207,16 +240,18 @@ These context folders are inputs owned by the relevant domains. Sentinel retriev
 
 Memory tags each chunk with the domain of its folder: `01_business_context` is `business`, `02_technology_context` `technical`, `03_design_context` `design`, `04_quality_context` `quality`, and `07_changes` `product`. A file brought in with `/sync --source PATH` is stored under `07_changes/`, so it is indexed as `product`, and gap detection does not read it as domain context. To have a file count as technology, design or quality context, put it in the matching `00_raw/` folder and run `/sync PROJECT_ID` without `--source`. More on bringing in a source in [A new source midway](10-new-source-midway.md).
 
-### Retired sources leave memory
+### Retired and superseded sources stay in memory, marked
 
-When you retire a source with `/sources PROJECT_ID --id F-NN --retire`, its files leave the index: the path it came in under and Sentinel's copy under `00_raw/` or `07_changes/`. A file belongs to the source row its latest record in `00_raw/source_manifest.json` points at, so a file whose content later changed belongs to the newer row and stays indexed.
+When you retire a source with `/sources PROJECT_ID --id F-NN --retire`, or replace it with `--superseded-by F-NN`, its memory rows are **marked**, not removed: the rows of the path it came in under and of Sentinel's copy under `00_raw/` or `07_changes/` get the status `retired` or `superseded`. A file belongs to the source row its latest record in `00_raw/source_manifest.json` points at, so a file whose content later changed belongs to the newer row and stays current.
 
-- Retiring removes those memory rows at once.
-- `/reindex`, with or without `--full`, skips those files and removes any rows still left from them. `/ingest` skips them too when it indexes the context folders.
-- `/retrieve`, context packs and the timeline also filter them out when they answer. A retired source is never returned, by design.
-- Nothing is deleted: the files, their graph nodes and Sentinel's own reports about the source (the impact report, for example) stay.
+- The mark is applied at once, with no `/reindex` needed.
+- `/reindex`, with or without `--full`, and `/ingest` index those files like any other and keep the mark (and its `invalid_at`).
+- `/retrieve`, context packs and the timeline leave them out by default. `--include-history` and `--as-of` reach them, each hit with its status.
+- Nothing is deleted: the files, their graph nodes, their memory rows and Sentinel's own reports about the source (the impact report, for example) stay.
 
-A source brought back with `/sources PROJECT_ID --id F-NN --current` is indexed again on the next `/reindex`.
+A source brought back with `/sources PROJECT_ID --id F-NN --current` (or `--expire`) is current again at once, with no `/reindex`.
+
+Editing a file in place (same path, new content) is different: its chunks are replaced, and the previous content is not kept as history. `--as-of` and `--include-history` cover only sources retired or superseded in the registry. Versioned history of in-place edits is planned for a later release (R2).
 
 ## You moved or cloned a project
 
@@ -351,6 +386,7 @@ Many locked-down machines cannot install native packages such as LanceDB. This i
 - The whole lifecycle, from `/init` to `/validate`, works.
 - Retrieval runs in `json-hybrid` mode: lexical search over a local JSON index with a deterministic hash embedding.
 - `/doctor` reports `memory dependency: lancedb (optional)`, `LanceDB local open/create` and `memory backend mode` as `WARN`, marks them as a healthy state, and the verdict stays `PASS`. The other optional pieces you did not install (the semantic embedder, `sentence_transformers`, `mcp`) are `WARN` too.
+- When LanceDB is installed and not disabled, `/doctor` also runs `workspace filesystem supports LanceDB`: it warns if the `workspaces/` folder sits on a FAT, FAT32 or exFAT volume (LanceDB commits use hard links, which those filesystems lack). Use the JSON backend (`SENTINEL_MEMORY_BACKEND=json`) or move the workspace to an NTFS or ext4 volume. If the filesystem cannot be detected, nothing is reported.
 - `/health` records `memory_backend` and the reason in `health_report.json`; this alone does not make a project `DIRTY`.
 - You lose vector-similarity ranking in `/retrieve`. Traceability is untouched.
 
@@ -413,7 +449,7 @@ Start with [When something went wrong](13-when-something-went-wrong.md). The one
 |---|---|
 | `sentinel error: /retrieve requires --workflow unless --timeline is used` (exit 3) | A search needs to know what the context is for. Add `--workflow discovery` (or another), or use `--timeline`. |
 | Search looks empty or out of date after a clone, or many changes | Rebuild with `/reindex PROJECT_ID`. |
-| `/retrieve` never returns a passage you expect | The source may be retired (`/sources ... --retire`); bring it back with `--current` and re-index. |
+| `/retrieve` never returns a passage you expect | The source may be retired or superseded (`/sources ... --retire` or `--superseded-by`). Add `--include-history` to see it with its status, or bring the source back with `--current`. |
 | `/setup` refused (exit 2, 3 or 4) | See [Search by meaning](#search-by-meaning-semantic-memory). Nothing was installed. |
 | `/doctor` warns that LanceDB is not the pinned version | Search still works. Install the pinned version it names if you want the same ranking as the team. |
 
@@ -437,7 +473,9 @@ LanceDB is a Python dependency installed with `.[memory]`; no database server is
 
 ### Chunks
 
-Chunks are heading-aware. Each carries `section_path` and approximate `line_start` and `line_end`. Markdown tables are never split across chunks. Before indexing, a deterministic local prefix (document title, artifact type, section path, domain, iteration, requirement units) is prepended to the text that is embedded and full-text indexed; the returned `content` and the `read_plan` anchors stay verbatim. The chunking version is `heading-table:v2`; an older workspace re-chunks on its next `/reindex`.
+Chunks are heading-aware and bounded: no chunk is longer than its size limit (900 characters by default). A long paragraph, a big table or a pretty-printed JSON file is split on line boundaries (a table between rows; a single very long line at whitespace, else by characters). Each chunk carries `section_path` and the `line_start` and `line_end` that bound its text, including the prose overlap carried from the previous chunk. A JSON file is chunked as text and says so in its metadata (`chunking_note`). Before indexing, a deterministic local prefix (document title, artifact type, section path, domain, iteration, requirement units) is prepended to the text that is embedded and full-text indexed; the returned `content` and the `read_plan` anchors stay verbatim. The chunking version is `heading-table:v3`. After upgrading to 0.53.0, run `/reindex PROJECT_ID --full` once per project so every file is re-chunked.
+
+Each file is indexed once. A context-folder file that is already a graph node (the `/sync` copy under `07_changes/`, for example) is left to the node pass, and a copy of the same content in another folder is skipped and reported under `duplicates`. A copy of a retired source, or of a file that no longer exists, is still indexed.
 
 Rows carry these fields:
 
@@ -445,12 +483,17 @@ Rows carry these fields:
 project_id, id, chunk_id, type, title, content, domain, iteration, status,
 file_path, trace_ids, source_hash, chunking_version, section_path,
 line_start, line_end, language, confidence, sensitivity, metadata,
-indexed_at, embedder, embedding_version, vector
+indexed_at, event_at, index_seq, valid_from, invalid_at, superseded_by,
+scope, embedder, embedding_version, vector
 ```
+
+`status` is `active`, `contradicted`, `superseded` or `retired` ([above](#current-rows-history-and-a-point-in-time)). `scope` is `{"client_id": null}` for now (one memory per project); the LanceDB table carries it as the nullable `client_id` column. `event_at` and `index_seq` are kept in the JSON rows only; LanceDB carries `valid_from`.
+
+The LanceDB table has a full-text index on `text` (ASCII folding, no stemming, no stop-word removal, no positions) and scalar indexes on `status`, `artifact_type`, `domain`, `language` (bitmap) and `trace_ids` (label list). Writes are upserts keyed by `chunk_id`. An explicit `/reindex` compacts the table; other bulk passes do so once the rows outside the indexes reach 10% of the table (between 50 and 500 rows). Each compaction drops the full-text index, compacts and rebuilds it, on every lancedb version including the pinned 0.40.0 (a plain compaction is not yet proven safe there); a failure or a Rust panic in those steps is recorded as the backend degradation reason and never stops the command, and a missing full-text index is rebuilt the next time the table is opened. One Python filter decides which rows pass the retrieve filters, for the JSON scan and the LanceDB candidates alike; the LanceDB `where` clause only narrows candidates and is never stricter. A table with an older schema is rebuilt from `memory.json` the next time it is opened.
 
 ### Ranking
 
-After lexical, semantic and vector signals are merged, a bounded second stage re-scores the shortlist by recency (later iteration, then later `indexed_at`) and domain coverage. Each result exposes `base_score`, `recency_score`, `coverage_score` and the final `score`. An optional neural reranker stays off.
+After lexical, semantic and vector signals are merged, a bounded second stage re-scores the shortlist by recency (later iteration, then later event time `event_at`, then index order) and domain coverage. The timeline orders by the same key, so a re-index does not reorder it. Each result exposes `base_score`, `recency_score`, `coverage_score` and the final `score`. An optional neural reranker stays off.
 
 ### Embedders
 

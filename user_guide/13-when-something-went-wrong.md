@@ -520,7 +520,7 @@ mentions are retired (REQ-EARS-001); (B) it complements: they stay in force.
 /sources ALTA_PROV --id F-05 --retire --reason "wrong file, loaded by mistake"
 ```
 
-**You'll see:** The row with `"validity": "retired"` and your reason, and the list of what left the search memory:
+**You'll see:** The row with `"validity": "retired"` and your reason, and the list of what the search memory marked `retired` (kept, but out of the default search):
 
 ```json
 "memory_removed": [
@@ -531,11 +531,11 @@ mentions are retired (REQ-EARS-001); (B) it complements: they stay in force.
 
 Use `--replacement F-NN` when another row takes its place. Retiring does not delete any file:
 
-- The copy under `00_raw/` or `07_changes/` stays on disk for audit, but its text leaves the local memory. `/retrieve` and context packs stop returning it, and `/reindex` (with or without `--full`) skips it. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back, then run `/reindex ALTA_PROV`.
+- The copy under `00_raw/` or `07_changes/` stays on disk for audit, and its text stays in the local memory marked `retired`. `/retrieve` and context packs stop returning it by default (`--include-history` or `--as-of` still reach it), and `/reindex` (with or without `--full`) keeps the mark. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back at once; no `/reindex` is needed.
 - Sentinel's own reports about the file (its impact report, for example) stay in memory: they record what happened.
 - A retired source reaches every document: its row gets a `pending` impact cell for each one. Review each cell and close it with `/sources ALTA_PROV --id F-05 --cell DOCUMENT/SECTION --mark reviewed --reason "..."` (or `updated` after you regenerated it).
 - A note that used words of meaning change also left a semantic review. Retiring the file does not clear it: record `/trace ALTA_PROV --reviewed EVT-001 --reason "..."` (see [the semantic change](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)).
-- A file that came in through `/sync` has its own change record (an event, `EVT-001` here); it leaves the memory with the file, and `/health` does not ask for its index while the source stays retired. Real result right after the retire and the review: `/health` is `CLEAN` and `/backlog` runs. `/reindex` has nothing to clear and nothing sends you to it.
+- A file that came in through `/sync` has its own change record (an event, `EVT-001` here); it is marked `retired` in memory with the file, and `/health` does not ask for its index while the source stays retired. Real result right after the retire and the review: `/health` is `CLEAN` and `/backlog` runs. `/reindex` has nothing to clear and nothing sends you to it.
 - Gaps the wrong file opened stay in `gaps.md` until you close them. Close each one with an answer file whose decision status is `not applicable`, and say why in the answer (`tests/fixtures/inc9b/close_retired_gap_en.md` is a working example):
 
   ```markdown

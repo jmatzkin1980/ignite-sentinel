@@ -65,6 +65,15 @@ class AnnotateValidationTests(unittest.TestCase):
         with self.assertRaises(AnnotationError):
             validate_agent_gaps({"gaps": [_gap(evidence="a quote that is not in the input")]}, RAW)
 
+    def test_normalized_evidence_accepted_and_near_miss_hinted(self):
+        raw = "El alumno debe realizar la inscripción al curso antes del cierre.\n"
+        gaps = validate_agent_gaps({"gaps": [_gap(evidence="REALIZAR LA INSCRIPCION al curso")]}, raw)
+        self.assertEqual(gaps[0]["id"], "GAP-DATA-RETENTION")
+        self.assertEqual(gaps[0]["evidence_mention"], "realizar la inscripción al curso")
+        with self.assertRaises(AnnotationError) as ctx:
+            validate_agent_gaps({"gaps": [_gap(evidence="realizar la inscripcion a cursos antes del cierre")]}, raw)
+        self.assertIn("closest passage", str(ctx.exception))
+
     def test_unknown_lens_rejected(self):
         with self.assertRaises(AnnotationError):
             validate_agent_gaps({"gaps": [_gap(lens="marketing")]}, RAW)
@@ -76,6 +85,58 @@ class AnnotateValidationTests(unittest.TestCase):
     def test_malformed_id_rejected(self):
         with self.assertRaises(AnnotationError):
             validate_agent_gaps({"gaps": [_gap(id="DATA-RETENTION")]}, RAW)
+
+
+class AnnotationLogLineBreakTests(unittest.TestCase):
+    """Final review M-2: a quote whose source slice spans a line break stays one log row."""
+
+    def setUp(self):
+        self.old_cwd = Path.cwd()
+        self.temp = Path(tempfile.mkdtemp())
+        os.chdir(self.temp)
+        src = self.temp / "raw.md"
+        src.write_bytes(
+            b"# Supplier Portal\r\n\r\nThe supplier must upload the\r\ntax certificate before the review starts.\r\n"
+        )
+        self.assertEqual(main(["init", "ANNLB", "--brief-version", "1"]), 0)
+        self.assertEqual(main(["ingest", "ANNLB", "--source", str(src)]), 0)
+        self.ws = self.temp / "workspaces" / "ANNLB"
+
+    def tearDown(self):
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+    def test_wrapped_quote_is_one_table_row(self):
+        path = self.temp / "annotation.json"
+        gap = _gap(id="GAP-TAX-CERT", evidence="The supplier must upload the tax certificate")
+        path.write_text(json.dumps({"gaps": [gap]}), encoding="utf-8")
+        apply_annotation("ANNLB", path)
+        log = (self.ws / "01_discovery" / "agent_annotation_log.md").read_text(encoding="utf-8")
+        rows = [line for line in log.splitlines() if line.startswith("| `GAP-TAX-CERT`")]
+        self.assertEqual(len(rows), 1, log)
+        self.assertTrue(rows[0].rstrip().endswith("|"), rows[0])
+        self.assertIn("upload the", rows[0])
+        self.assertIn("tax certificate", rows[0])
+        self.assertEqual(rows[0].count(" | "), 4, rows[0])  # five cells, none cut
+
+    def test_log_renderers_escape_the_evidence_cell(self):
+        from sentinel.discovery.channels import (
+            render_annotation_log_entry,
+            render_challenge_report,
+            render_probe_report,
+            render_scrutiny_report,
+        )
+
+        gap = {"id": "GAP-X", "lens": "technical", "severity": "high", "question": "Q?",
+               "evidence_mention": "upload the\r\ntax | certificate", "unit": "RU-001"}
+        for text in (
+            render_annotation_log_entry("label", [gap], [], {}),
+            render_challenge_report("P", "label", [gap], [], {}),
+            render_scrutiny_report("P", "label", [gap], [], {}),
+            render_probe_report("P", "label", [gap], [], {}),
+        ):
+            row = next(line for line in text.splitlines() if line.startswith("| `GAP-X`"))
+            self.assertIn("upload the tax \\| certificate |", row)
 
 
 class AnnotateLifecycleTests(unittest.TestCase):

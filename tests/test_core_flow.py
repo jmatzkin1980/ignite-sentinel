@@ -496,20 +496,39 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
     def test_lancedb_upsert_is_incremental_without_table_overwrite(self) -> None:
         import sentinel.memory as memory_module
 
+        class FakeMerge:
+            def __init__(self, table, on: str) -> None:
+                self.table = table
+                table.merges.append({"on": on})
+
+            def when_matched_update_all(self):
+                self.table.merges[-1]["update"] = True
+                return self
+
+            def when_not_matched_insert_all(self):
+                self.table.merges[-1]["insert"] = True
+                return self
+
+            def when_not_matched_by_source_delete(self, condition=None):
+                self.table.merges[-1]["delete_by_source"] = condition
+                return self
+
+            def execute(self, rows):
+                self.table.merges[-1]["rows"] = rows
+
         class FakeTable:
             def __init__(self) -> None:
                 self.deleted: list[str] = []
-                self.added: list[list[dict]] = []
-                self.indexed = False
+                self.merges: list[dict] = []
 
             def delete(self, where: str):
                 self.deleted.append(where)
 
             def add(self, rows):
-                self.added.append(rows)
+                raise AssertionError("upsert goes through merge_insert")
 
-            def create_fts_index(self, *args, **kwargs):
-                self.indexed = True
+            def merge_insert(self, on: str):
+                return FakeMerge(self, on)
 
         class NoOverwriteDb:
             def create_table(self, *args, **kwargs):
@@ -566,12 +585,22 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
 
         broker._upsert_lancedb_chunks("ART-1")
 
+        self.assertEqual(broker._table.deleted, [])
+        self.assertEqual(len(broker._table.merges), 1)
+        merge = broker._table.merges[0]
+        self.assertEqual(merge["on"], "chunk_id")
+        self.assertTrue(merge["update"] and merge["insert"])
+        self.assertIn("artifact_id = 'ART-1'", merge["delete_by_source"])
+        self.assertIn("project_id = 'UPS'", merge["delete_by_source"])
+        self.assertEqual([row["chunk_id"] for row in merge["rows"]], ["ART-1::chunk-001"])
+        self.assertEqual(merge["rows"][0]["trace_ids"], ["ART-1"])
+        self.assertEqual(broker.backend, "lancedb-hybrid")
+
+        # An artifact with no chunks left gets a scoped delete instead.
+        broker.data["chunks"] = []
+        broker._upsert_lancedb_chunks("ART-1")
         self.assertEqual(len(broker._table.deleted), 1)
         self.assertIn("artifact_id = 'ART-1'", broker._table.deleted[0])
-        self.assertEqual(len(broker._table.added), 1)
-        self.assertEqual(broker._table.added[0][0]["chunk_id"], "ART-1::chunk-001")
-        self.assertTrue(broker._table.indexed)
-        self.assertEqual(broker.backend, "lancedb-hybrid")
 
     def test_health_reports_memory_backend_degradation_without_dirty_finding(self) -> None:
         from unittest import mock

@@ -573,13 +573,16 @@ def build_server():
         section: str = "",
         max_chars: int = 0,
         summary_only: bool = False,
+        as_of: str = "",
+        include_history: bool = False,
     ) -> dict:
         # IMP-333: the CLI defaults hold (no pack unless write_pack; workflow is required unless timeline).
         return run_cli(["retrieve", project_id, *option_arguments(
             "retrieve", query=query, workflow=workflow, order="" if order == "relevance" else order,
             timeline=timeline, write_pack=write_pack, limit=limit, artifact_type=artifact_type, domain=domain,
             trace_id=trace_id, iteration_min=iteration_min, status=status, language=language,
-            sensitivity=sensitivity, section=section, max_chars=max_chars, summary_only=summary_only)])
+            sensitivity=sensitivity, section=section, max_chars=max_chars, summary_only=summary_only,
+            as_of=as_of, include_history=include_history)])
 
     @tool(name="sentinel_specs", description=TOOL_DESCRIPTIONS["specs"])
     def sentinel_specs(project_id: str, release: str = "", change: str = "") -> dict:

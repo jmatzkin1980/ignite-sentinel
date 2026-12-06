@@ -618,9 +618,11 @@ def update_source(
 
         # IMP-400: a fixed role can make a request cite another version; ask now, not at the next load.
         extra["version_gaps"] = check_versions_for(project_id, None)
-    if changes.get("retire"):
-        # IMP-341: a retired source stops feeding memory. Its files stay on disk for
-        # audit; `--current` brings them back on the next /reindex.
+    if changes.get("retire") or changes.get("superseded_by") or changes.get("current") or changes.get("expire"):
+        # IMP-341 / 0.53.0 (D2): a retired or superseded source stops feeding the default
+        # /retrieve: its memory rows are marked (kept, queryable with --include-history or
+        # --as-of), its files stay on disk; `--current` marks them active again, and so
+        # does `--expire` (it clears the validity and `superseded_by` too).
         from .memory import forget_retired_sources
 
         extra["memory_removed"] = forget_retired_sources(project_id)

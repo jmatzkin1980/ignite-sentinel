@@ -363,8 +363,14 @@ def _supersedes_chain(manifest: dict[str, Any], start: dict[str, Any], target_id
 
 
 def _set_validity(row: dict[str, Any], validity: str, **fields: Any) -> None:
+    """Set the row's validity and record when, as a `validity:<value>` event.
+
+    0.53.0: memory reads that event as the `invalid_at` of a retired or superseded
+    source (`memory.source_status_marks`), so the time survives a `--full` rebuild.
+    """
     row.update(validity=validity, superseded_by=None, replacement=None, cutoff=None, topic=None)
     row.update({key: value for key, value in fields.items() if value is not None})
+    row.setdefault("events", []).append({"via": f"validity:{validity}", "at": utc_now()})
 
 
 def _clear_pending_versions(manifest: dict[str, Any], source_id: str) -> None:

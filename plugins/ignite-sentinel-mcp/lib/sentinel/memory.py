@@ -21,7 +21,9 @@ RU_ID_RE = re.compile(r"RU-\d{3}")
 VECTOR_DIMENSIONS = 128
 # v2 (IMP-122): chunks carry a deterministic situational context prefix used only for
 # embedding/FTS indexing; the cited content and read_plan anchors are unchanged.
-CHUNKING_VERSION = "heading-table:v2"
+# v3 (0.53.0, KB-02): a block longer than max_chars is split on line boundaries (a
+# longer line at whitespace), so no chunk outgrows max_chars (pretty JSON included).
+CHUNKING_VERSION = "heading-table:v3"
 # IMP-123: deterministic, network-free second-stage re-score over the merged
 # shortlist. Weights recency (iteration, then indexed_at) and domain coverage so
 # fresh, on-domain context outranks stale context with equivalent vocabulary.
@@ -60,6 +62,89 @@ EPISODIC_ARTIFACT_TYPES = {
     "change_context",
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
+# 0.53.0 (D2): memory row statuses. Rows are marked, never deleted; "current" is what a
+# default retrieve serves. Nothing sets `contradicted` yet (reserved).
+CURRENT_STATUSES = ("active", "contradicted")
+# 0.53.0: the FTS recipe for bilingual (es/en) text: accents folded and lower-cased,
+# no stemming or stop-word list (both are per-language). No positions: no phrase query
+# is used, and on lancedb 0.33 `optimize()` panicked (lance-index 7.0.0, printed to
+# stderr) after in-place updates of rows indexed with positions. A table whose index
+# was built with positions keeps it until the next rebuild; nothing forces one.
+LANCE_FTS_OPTIONS = {
+    "ascii_folding": True,
+    "stem": False,
+    "remove_stop_words": False,
+    "lower_case": True,
+    "with_position": False,
+}
+# Final review (0.53.0): a bulk block compacts the table (optimize) only when it leaves at
+# least this many rows outside the indexes: 10% of the table, capped at
+# LANCE_OPTIMIZE_MIN_ROWS and never below LANCE_OPTIMIZE_FLOOR_ROWS. An explicit /reindex
+# (and `deferred_saves(optimize=True)`) always optimizes. Skipping is safe for recall:
+# LanceDB FTS and vector search also scan the rows written after the last index build.
+LANCE_OPTIMIZE_MIN_ROWS = 500
+LANCE_OPTIMIZE_TABLE_SHARE = 0.10
+LANCE_OPTIMIZE_FLOOR_ROWS = 50
+# The first lancedb release where a plain optimize() with the FTS index in place is
+# trusted; None means never. Final review I-1 (owner's ruling): disabled, so the FTS
+# drop / optimize / rebuild workaround runs on every version, the 0.40.0 pin included,
+# until a run on the hash-pinned 0.40.0 proves the plain path safe. Then set it to (0, 40).
+LANCE_PLAIN_OPTIMIZE_VERSION: tuple[int, int] | None = None
+
+
+def lance_optimize_threshold(table_rows: int) -> int:
+    """The unindexed rows a bulk block must leave before it runs optimize()."""
+    share = math.ceil(max(int(table_rows), 0) * LANCE_OPTIMIZE_TABLE_SHARE)
+    return max(LANCE_OPTIMIZE_FLOOR_ROWS, min(LANCE_OPTIMIZE_MIN_ROWS, share))
+
+
+def lancedb_needs_fts_rebuild(version: str | None = None) -> bool:
+    """True when optimize() must run with the FTS index dropped.
+
+    Always while LANCE_PLAIN_OPTIMIZE_VERSION is None; otherwise below that version, or
+    when the version is unknown.
+    """
+    if LANCE_PLAIN_OPTIMIZE_VERSION is None:
+        return True
+    if version is None:
+        try:
+            from importlib.metadata import version as package_version
+
+            version = package_version("lancedb")
+        except Exception:
+            return True
+    parts = re.findall(r"\d+", str(version))[:2]
+    if len(parts) < 2:
+        return True
+    return (int(parts[0]), int(parts[1])) < LANCE_PLAIN_OPTIMIZE_VERSION
+
+
+def is_lance_panic(exc: BaseException) -> bool:
+    """True for a Rust panic surfaced by pyo3 (`PanicException`, a BaseException).
+
+    `except Exception` misses it. KeyboardInterrupt, SystemExit and GeneratorExit are
+    never treated as one. Matched by class name (pyo3 registers it as
+    `pyo3_runtime.PanicException`, a module that is not importable by name), which also
+    keeps this module free of a third-party import.
+    """
+    if isinstance(exc, (KeyboardInterrupt, SystemExit, GeneratorExit)):
+        return False
+    return any(cls.__name__ == "PanicException" for cls in type(exc).__mro__)
+
+
+# 0.53.0: scalar indexes of the `ba_memory` table (column, lance index type).
+LANCE_SCALAR_INDEXES = (
+    ("status", "BITMAP"),
+    ("artifact_type", "BITMAP"),
+    ("domain", "BITMAP"),
+    ("language", "BITMAP"),
+    ("trace_ids", "LABEL_LIST"),
+)
+# KB-02: the `chunking_note` in a JSON artifact's metadata.
+JSON_CHUNKING_NOTE = (
+    "json: indexed as text; pretty JSON has no blank lines, so its blocks are split on "
+    "line boundaries into chunks of at most max_chars"
+)
 # IMP-301: stored relative to the workspace, resolved against its current folder on load.
 MEMORY_PATH_KEYS = ("source_path", "file_path")
 
@@ -70,31 +155,93 @@ def memory_key(project_id: str, value: object) -> str:
     return key.casefold() if os.name == "nt" else key
 
 
-def retired_source_keys(project_id: str) -> set[str]:
-    """IMP-341: the files whose source row is retired, as `memory_key`s.
+def source_rows_by_file(project_id: str) -> dict[str, dict[str, Any]]:
+    """0.53.0: every file the source manifest knows, as a `memory_key`, mapped to its registry row.
 
     A file belongs to the row its latest manifest record points at: the original
     path, every alias and Sentinel's raw or change copy. A path whose content
-    changed later belongs to the newer row, so a retired old version never hides
-    the current file. The files stay on disk; memory just stops serving them.
+    changed later belongs to the newer row, so an old version never marks the
+    current file. The one registry -> file mapping (IMP-341 `retired_source_keys`,
+    the D2 marks and the row timestamps all read it).
     """
     manifest = read_json(source_manifest_path(project_id), {})
     if not isinstance(manifest, dict):
-        return set()
-    retired = {str(row.get("id")) for row in manifest.get("registry") or [] if row.get("validity") == "retired"}
-    if not retired:
-        return set()
+        return {}
+    rows = {str(row.get("id")): row for row in manifest.get("registry") or [] if isinstance(row, dict)}
+    if not rows:
+        return {}
     return {
-        memory_key(project_id, key)
+        memory_key(project_id, key): rows[str(record.get("source_id"))]
         for key, record in (manifest.get("sources") or {}).items()
-        if isinstance(record, dict) and str(record.get("source_id")) in retired
+        if isinstance(record, dict) and str(record.get("source_id")) in rows
     }
 
 
+def retired_source_keys(project_id: str) -> set[str]:
+    """IMP-341: the files whose source row is retired, as `memory_key`s.
+
+    Their memory rows are marked `retired` (0.53.0, D2), never removed; a default
+    retrieve does not serve them. The files stay on disk.
+    """
+    return {key for key, row in source_rows_by_file(project_id).items() if row.get("validity") == "retired"}
+
+
+def legacy_mark_keys(project_id: str) -> dict[str, set[str]]:
+    """0.53.0: `retired_keys` / `superseded_keys` for `retrieve_filters`, from one registry read.
+
+    The files whose source is retired or superseded: their rows count as such even
+    while they still store a current status (indexed before rows were marked).
+    """
+    keys: dict[str, set[str]] = {"retired_keys": set(), "superseded_keys": set()}
+    for key, mark in source_status_marks(project_id).items():
+        if mark["status"] in ("retired", "superseded"):
+            keys[f"{mark['status']}_keys"].add(key)
+    return keys
+
+
+def _validity_event_time(row: dict[str, Any], validity: str) -> str | None:
+    """The time the registry recorded for the row's latest change to `validity`, if any."""
+    for event in reversed(row.get("events") or []):
+        if isinstance(event, dict) and event.get("via") in {validity, f"validity:{validity}"} and event.get("at"):
+            return str(event["at"])
+    return None
+
+
+def source_status_marks(project_id: str) -> dict[str, dict[str, Any]]:
+    """0.53.0 (D2): the memory status every known source file should carry, by `memory_key`.
+
+    `retired` rows -> `retired`; `superseded` rows (or a row with `superseded_by`) ->
+    `superseded` with `superseded_by`; every other row -> `active` (which brings a
+    file back after `/sources --current`). `invalid_at` is the time of the registry's
+    latest `validity:retired` / `validity:superseded` event (written by
+    `source_registry._set_validity`), so a `--full` rebuild from an empty memory keeps
+    it; a row retired before 0.53.0 has no such event and gets None (`mark_sources`
+    then uses the time of marking).
+    """
+    marks: dict[str, dict[str, Any]] = {}
+    for key, row in source_rows_by_file(project_id).items():
+        validity = str(row.get("validity") or "current")
+        if validity == "retired":
+            marks[key] = {"status": "retired", "invalid_at": _validity_event_time(row, "retired"), "superseded_by": None}
+        elif validity == "superseded" or row.get("superseded_by"):
+            marks[key] = {
+                "status": "superseded",
+                "invalid_at": _validity_event_time(row, "superseded"),
+                "superseded_by": row.get("superseded_by"),
+            }
+        else:
+            marks[key] = {"status": "active", "invalid_at": None, "superseded_by": None}
+    return marks
+
+
 def forget_retired_sources(project_id: str) -> list[str]:
-    """IMP-341: drop from memory every artifact read from a retired source's files."""
-    keys = retired_source_keys(project_id)
-    return ContextBroker(project_id).forget_sources(keys) if keys else []
+    """IMP-341 / 0.53.0 (D2): mark (never drop) the memory rows of retired and superseded sources.
+
+    Also brings a source back to `active` after `/sources --current`. Keeps its name
+    for the callers; returns the artifact ids whose marks changed.
+    """
+    marks = source_status_marks(project_id)
+    return ContextBroker(project_id).mark_sources(marks) if marks else []
 
 
 def tokenize(text: str) -> list[str]:
@@ -433,6 +580,9 @@ class ContextBroker:
     _defer_saves = 0
     _save_pending = False
     _disk_state: tuple[int, int] | None = None
+    # 0.53.0: the explicit table schema (memory_schema()); LanceDB rows written in a bulk block.
+    _schema: Any = None
+    _lance_writes_pending = False
 
     def __init__(self, project_id: str):
         self.project_id = project_id
@@ -454,6 +604,12 @@ class ContextBroker:
         # IMP-330: >0 while saves are deferred (see deferred_saves()).
         self._defer_saves = 0
         self._save_pending = False
+        self._schema = None
+        self._lance_writes_pending = False
+        # Final review: LanceDB rows written in the current deferred block, and whether
+        # its outermost exit must optimize whatever the count (an explicit /reindex).
+        self._lance_rows_written = 0
+        self._optimize_forced = False
         self.embedder = detect_embedder()
         self.embedder_status = self.embedder.status
         self._connect_lancedb()
@@ -499,6 +655,8 @@ class ContextBroker:
 
             self.lance_dir.mkdir(parents=True, exist_ok=True)
             self._lancedb = lancedb.connect(str(self.lance_dir))
+            bootstrap = self._bootstrap_row()
+            self._schema = memory_schema(len(bootstrap["vector"]))
             # IMP-330: open the existing table; overwriting it on every broker lost
             # the rows of every earlier command (lancedb 0.33 list_tables() returns
             # a response object, so the old `name in list_tables()` was always False).
@@ -511,44 +669,13 @@ class ContextBroker:
                 except Exception:
                     self._table = None
             if self._table is None:
-                self._table = self._lancedb.create_table(
-                    self.table_name,
-                    data=[
-                        {
-                            "project_id": self.project_id,
-                            "chunk_id": "__bootstrap__",
-                            "artifact_id": "__bootstrap__",
-                            "artifact_type": "bootstrap",
-                            "id": "__bootstrap__",
-                            "type": "bootstrap",
-                            "title": "bootstrap",
-                            "source_path": "",
-                            "file_path": "",
-                            "domain": "system",
-                            "trace_ids": "",
-                            "iteration": 1,
-                            "metadata": "{}",
-                            "source_hash": content_hash("bootstrap"),
-                            "chunking_version": CHUNKING_VERSION,
-                            "section_path": "",
-                            "line_start": 1,
-                            "line_end": 1,
-                            "language": "unknown",
-                            "confidence": "unknown",
-                            "sensitivity": "internal",
-                            "indexed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                            "summary": "bootstrap",
-                            "text": "bootstrap",
-                            "content": "bootstrap",
-                            "status": "inactive",
-                            "embedder": self.embedder_status.name,
-                            "embedding_version": self.embedder_status.version,
-                            "vector": self.embedder.embed("bootstrap"),
-                        }
-                    ],
-                    mode="overwrite",
-                )
-            self._ensure_fts_index()
+                self._create_lance_table([bootstrap])
+            elif not lance_schema_matches(self._table.schema, self._schema):
+                # 0.53.0: an older table shape (comma-string trace_ids, a missing column,
+                # another vector size) is rebuilt from the JSON chunks, the authority.
+                self._create_lance_table([bootstrap, *self._lance_rows(self.data.get("chunks", []))])
+            else:
+                self._ensure_indexes(replace=False)
             self.backend = "lancedb-hybrid"
         except Exception as exc:
             self._lancedb = None
@@ -556,16 +683,100 @@ class ContextBroker:
             self.backend = "json-hybrid"
             self.lancedb_degraded_reason = f"{type(exc).__name__}: {exc}"
 
+    def _bootstrap_row(self) -> dict[str, Any]:
+        indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        return {
+            "project_id": self.project_id,
+            "chunk_id": "__bootstrap__",
+            "artifact_id": "__bootstrap__",
+            "artifact_type": "bootstrap",
+            "id": "__bootstrap__",
+            "type": "bootstrap",
+            "title": "bootstrap",
+            "source_path": "",
+            "file_path": "",
+            "domain": "system",
+            "trace_ids": [],
+            "iteration": 1,
+            "metadata": "{}",
+            "source_hash": content_hash("bootstrap"),
+            "chunking_version": CHUNKING_VERSION,
+            "section_path": "",
+            "line_start": 1,
+            "line_end": 1,
+            "language": "unknown",
+            "confidence": "unknown",
+            "sensitivity": "internal",
+            "indexed_at": indexed_at,
+            "summary": "bootstrap",
+            "text": "bootstrap",
+            "content": "bootstrap",
+            "status": "inactive",
+            "embedder": self.embedder_status.name,
+            "embedding_version": self.embedder_status.version,
+            "client_id": None,
+            "valid_from": indexed_at,
+            "invalid_at": None,
+            "superseded_by": None,
+            "vector": self.embedder.embed("bootstrap"),
+        }
+
+    def _create_lance_table(self, rows: list[dict[str, Any]]) -> None:
+        """Create (or overwrite) the table with the explicit schema, then build its indexes."""
+        pa = _pyarrow()
+
+        self._table = self._lancedb.create_table(
+            self.table_name,
+            data=pa.Table.from_pylist(rows, schema=self._schema),
+            schema=self._schema,
+            mode="overwrite",
+        )
+        self._lance_artifact_ids = None
+        self._ensure_indexes(replace=True)
+
     def _degrade_lancedb(self, exc: Exception) -> None:
         self._table = None
         self.backend = "json-hybrid"
         self.lancedb_degraded_reason = f"{type(exc).__name__}: {exc}"
 
-    def _ensure_fts_index(self) -> None:
+    def _ensure_indexes(self, replace: bool) -> None:
+        """FTS on `text` plus the scalar indexes; created when missing, rebuilt on create.
+
+        A failure degrades (it is noted in `lancedb_degraded_reason`), never raises.
+        """
+        if self._table is None:
+            return
+        existing: set[str] = set()
+        if not replace:
+            try:
+                for index in self._table.list_indices():
+                    existing.update(str(column) for column in getattr(index, "columns", []) or [])
+            except Exception as exc:
+                # Cannot tell which indexes exist: leave them as they are rather than
+                # rebuilding every index on every connect. FTS is tried at query time
+                # (a failure there degrades to the JSON scan).
+                self.fts_ready = True
+                self.lancedb_degraded_reason = f"list_indices unavailable, indexes left as they are: {type(exc).__name__}: {exc}"
+                return
+        if "text" in existing:
+            self.fts_ready = True
+        else:
+            self._ensure_fts_index(replace=replace)
+        for column, index_type in LANCE_SCALAR_INDEXES:
+            if column in existing:
+                continue
+            try:
+                self._table.create_scalar_index(column, index_type=index_type, replace=True)
+            except Exception as exc:
+                self.lancedb_degraded_reason = f"{index_type} index on {column} unavailable: {type(exc).__name__}: {exc}"
+
+    def _ensure_fts_index(self, replace: bool = False) -> None:
         if self._table is None:
             return
         try:
-            self._table.create_fts_index("text", replace=False)
+            # Bilingual recipe: fold accents and lower-case, no stemming and no stop-word
+            # list (both are per-language), no positions (see LANCE_FTS_OPTIONS).
+            self._table.create_fts_index("text", replace=replace, **LANCE_FTS_OPTIONS)
             self.fts_ready = True
         except Exception as exc:
             message = str(exc).lower()
@@ -574,6 +785,13 @@ class ContextBroker:
                 return
             self.fts_ready = False
             self.lancedb_degraded_reason = f"FTS index unavailable: {type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            if not is_lance_panic(exc):
+                raise
+            # A Rust panic: no FTS for now (retrieve uses the vector and JSON paths);
+            # the next connect rebuilds it (`_ensure_indexes`).
+            self.fts_ready = False
+            self.lancedb_degraded_reason = f"FTS index unavailable (Rust panic caught): {type(exc).__name__}: {exc}"
 
     def index_artifact(
         self,
@@ -588,22 +806,41 @@ class ContextBroker:
         metadata: dict[str, Any] | None = None,
         skip_unchanged: bool = False,
         client_source: bool = False,
+        client_id: str | None = None,
     ) -> bool:
         trace_ids = trace_ids or [artifact_id]
-        metadata = metadata or {}
+        metadata = dict(metadata or {})
+        if Path(str(source_path)).suffix.lower() == ".json":
+            # KB-02: a JSON artifact stays findable, chunked by the same rule as prose.
+            metadata.setdefault("chunking_note", JSON_CHUNKING_NOTE)
         language = metadata.get("language", "unknown")
         confidence = metadata.get("confidence", "unknown")
         sensitivity = metadata.get("sensitivity", "internal")
-        # IMP-285: memory never stores a secret, whatever path the text came from.
-        text = redact_for_memory(self.project_id, text)
-        if client_source:
-            # IMP-336: client text read back from the workspace (a raw or change copy)
-            # gets the same injection shield /ingest and /sync apply, so a flagged
-            # line is never served by /retrieve. Idempotent on already-shielded text.
-            text = shield_for_memory(text)
+        text = memory_text(self.project_id, text, client_source)
         source_hash = content_hash(text)
         if skip_unchanged and self.artifact_is_current(artifact_id, source_hash):
             return False
+        indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        previous = next((a for a in self.data["artifacts"] if a["artifact_id"] == artifact_id), None)
+        # KB-08: `event_at` is when the content entered the workspace. Unchanged content
+        # keeps its event time, its place in the indexing order and its validity start
+        # (a `--full` reindex no longer renumbers); new content takes the source
+        # registry's `registered_at` for the file, else now. `valid_from` = `event_at`.
+        # A row indexed before `event_at` existed keeps its first indexing time.
+        unchanged = previous is not None and previous.get("source_hash") == source_hash
+        if unchanged and previous.get("event_at"):
+            event_at = str(previous["event_at"])
+            valid_from = str(previous.get("valid_from") or event_at)
+        else:
+            # A file changed in place keeps its row's `registered_at` until the registry
+            # gives the new content a row of its own.
+            event_at = (
+                self._registered_at(source_path)
+                or (str(previous.get("indexed_at") or "") if unchanged else "")
+                or indexed_at
+            )
+            valid_from = event_at
+        index_seq = (int(previous.get("index_seq", 0) or 0) if unchanged else 0) or self._next_index_seq()
         artifact = {
             "project_id": self.project_id,
             "artifact_id": artifact_id,
@@ -624,11 +861,30 @@ class ContextBroker:
             "confidence": confidence,
             "sensitivity": sensitivity,
             "source_hash": source_hash,
-            "indexed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "indexed_at": indexed_at,
+            # 0.53.0 (D1): per-project base; the client scope is null until it is set.
+            "scope": {"client_id": client_id},
+            # 0.53.0 (D2): validity window. Rows are marked, never deleted; while a row
+            # is current `invalid_at` and `superseded_by` stay null.
+            # KB-08: JSON-only (the Lance table has no column for it; nothing filters on it there).
+            "event_at": event_at,
+            "valid_from": valid_from,
+            "invalid_at": None,
+            "superseded_by": None,
             # IMP-295: the order of indexing, the same on every run (the wall-clock
             # second of `indexed_at` is not), so recency ranks deterministically.
-            "index_seq": 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0),
+            "index_seq": index_seq,
         }
+        # 0.53.0 (D2): re-reading a marked file keeps its mark (and its `invalid_at`);
+        # only `mark_sources` (from the source registry) brings a row back to current.
+        status = "active"
+        if previous is not None and str(previous.get("status") or "active") not in CURRENT_STATUSES:
+            status = str(previous["status"])
+            artifact.update(invalid_at=previous.get("invalid_at"), superseded_by=previous.get("superseded_by"))
+            ended, started = _parse_utc(artifact["invalid_at"]), _parse_utc(valid_from)
+            if ended is not None and started is not None and started > ended:
+                artifact["valid_from"] = ended.isoformat()  # a window never ends before it starts
+        artifact["status"] = status
         self.data["artifacts"] = [
             current for current in self.data["artifacts"] if current["artifact_id"] != artifact_id
         ]
@@ -650,6 +906,7 @@ class ContextBroker:
             self.data["chunks"].append(
                 {
                     **artifact,
+                    "scope": dict(artifact["scope"]),
                     "chunk_id": f"{artifact_id}::chunk-{index + 1:03d}",
                     "section_path": chunk["section_path"],
                     "line_start": chunk["line_start"],
@@ -658,7 +915,7 @@ class ContextBroker:
                     "content": chunk_text,
                     "summary": chunk_text[:180],
                     "context_text": context_text,
-                    "status": "active",
+                    "status": status,
                     "embedding": self.embedder.embed(context_text),
                 }
             )
@@ -668,6 +925,28 @@ class ContextBroker:
 
     def _relative(self, value: object) -> str:
         return workspace_relative(self.project_id, value)
+
+    def _next_index_seq(self) -> int:
+        return 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0)
+
+    def _registered_at(self, source_path: object) -> str | None:
+        """KB-08: the `registered_at` (UTC ISO) of the source registry row this file belongs to, if any.
+
+        Reads the manifest through `source_rows_by_file` (the one registry -> file
+        mapping), cached until the manifest file changes.
+        """
+        try:
+            stat = source_manifest_path(self.project_id).stat()
+        except OSError:
+            return None
+        state = (stat.st_mtime_ns, stat.st_size)
+        cache = getattr(self, "_registry_cache", None)
+        if cache is None or cache[0] != state:
+            cache = (state, source_rows_by_file(self.project_id))
+            self._registry_cache = cache
+        row = cache[1].get(memory_key(self.project_id, source_path))
+        moment = _parse_utc((row or {}).get("registered_at"))
+        return moment.isoformat() if moment is not None else None
 
     def _save(self) -> None:
         """IMP-301: persist with paths relative to the workspace (in memory they stay absolute)."""
@@ -681,19 +960,32 @@ class ContextBroker:
         self._disk_state = self._file_state()
 
     @contextmanager
-    def deferred_saves(self) -> Iterator[None]:
+    def deferred_saves(self, optimize: bool = False) -> Iterator[None]:
         """IMP-330: write the JSON index once at the end of a bulk pass, not per artifact.
 
         The index is rebuildable from the source files (/reindex), so a pass that
-        stops half-way loses nothing a rerun does not restore.
+        stops half-way loses nothing a rerun does not restore. On LanceDB the outermost
+        exit optimizes the table when the block wrote rows and either `optimize` was
+        asked for (by any nested block) or the rows left outside the indexes reach
+        `lance_optimize_threshold` (final review: optimize per block was the main
+        LanceDB cost of a small /sync).
         """
         self._defer_saves += 1
+        if optimize:
+            self._optimize_forced = True
         try:
             yield
         finally:
             self._defer_saves -= 1
             if not self._defer_saves and self._save_pending:
                 self._save()
+            if not self._defer_saves:
+                forced, self._optimize_forced = self._optimize_forced, False
+                if self._lance_writes_pending and (forced or self._lance_optimize_due()):
+                    self._optimize_lancedb()
+                else:
+                    self._lance_writes_pending = False
+                    self._lance_rows_written = 0
 
     def artifact_is_current(self, artifact_id: str, source_hash: str) -> bool:
         for artifact in self.data.get("artifacts", []):
@@ -722,63 +1014,166 @@ class ContextBroker:
                 return True
         return artifact_id in self._lance_artifact_ids
 
+    def _lance_rows(self, chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The LanceDB rows of these JSON chunks, one per chunk_id (the last one wins)."""
+        dimensions = self._schema.field("vector").type.list_size if self._schema is not None else None
+        by_id: dict[str, dict[str, Any]] = {}
+        for chunk in chunks:
+            vector = chunk.get("embedding") or []
+            if not vector or (dimensions and len(vector) != dimensions):
+                # A chunk embedded by another embedder: embed it again for this table.
+                vector = self.embedder.embed(chunk.get("context_text") or chunk["text"])
+            indexed_at = chunk.get("indexed_at", "")
+            by_id[str(chunk["chunk_id"])] = {
+                "project_id": chunk["project_id"],
+                "chunk_id": chunk["chunk_id"],
+                "artifact_id": chunk["artifact_id"],
+                "artifact_type": chunk["artifact_type"],
+                "id": chunk["id"],
+                "type": chunk["type"],
+                "title": chunk["title"],
+                "source_path": self._relative(chunk["source_path"]),
+                "file_path": self._relative(chunk["file_path"]),
+                "domain": chunk["domain"],
+                "trace_ids": [str(trace_id) for trace_id in chunk.get("trace_ids", []) or []],
+                "iteration": int(chunk.get("iteration", 1)),
+                "metadata": json.dumps(chunk.get("metadata", {}), ensure_ascii=False),
+                "source_hash": chunk.get("source_hash", ""),
+                "chunking_version": chunk.get("chunking_version", CHUNKING_VERSION),
+                "section_path": chunk.get("section_path", ""),
+                "line_start": int(chunk.get("line_start", 0)),
+                "line_end": int(chunk.get("line_end", 0)),
+                "language": chunk.get("language", "unknown"),
+                "confidence": chunk.get("confidence", "unknown"),
+                "sensitivity": chunk.get("sensitivity", "internal"),
+                "indexed_at": indexed_at,
+                "summary": chunk["summary"],
+                # FTS indexes the `text` column: feed the contextualized text so the
+                # situational prefix improves full-text recall. The cited content stays
+                # in `content`; retrieve() returns rows from JSON, never this column.
+                "text": chunk.get("context_text") or chunk["text"],
+                "content": chunk["content"],
+                "status": chunk["status"],
+                "embedder": chunk.get("embedder", self.embedder_status.name),
+                "embedding_version": chunk.get("embedding_version", self.embedder_status.version),
+                "client_id": (chunk.get("scope") or {}).get("client_id"),
+                "valid_from": chunk.get("valid_from") or indexed_at,
+                "invalid_at": chunk.get("invalid_at"),
+                "superseded_by": chunk.get("superseded_by"),
+                "vector": vector,
+            }
+        return list(by_id.values())
+
+    def _lance_data(self, rows: list[dict[str, Any]]) -> Any:
+        """Rows typed by the table schema (an all-null column must not be inferred as null)."""
+        if self._schema is None:
+            return rows
+        pa = _pyarrow()
+
+        return pa.Table.from_pylist(rows, schema=self._schema)
+
     def _upsert_lancedb_chunks(self, artifact_id: str) -> None:
+        """Make the table rows of `artifact_id` match its JSON chunks in one merge_insert.
+
+        Rows whose chunk_id is gone from JSON (an artifact re-indexed with fewer chunks)
+        are deleted by source, scoped to this artifact; an artifact with no chunks left
+        gets a scoped delete.
+        """
         if self._table is None:
             return
-        rows = []
-        for chunk in self.data.get("chunks", []):
-            if chunk.get("artifact_id") != artifact_id:
-                continue
-            rows.append(
-                {
-                    "project_id": chunk["project_id"],
-                    "chunk_id": chunk["chunk_id"],
-                    "artifact_id": chunk["artifact_id"],
-                    "artifact_type": chunk["artifact_type"],
-                    "id": chunk["id"],
-                    "type": chunk["type"],
-                    "title": chunk["title"],
-                    "source_path": self._relative(chunk["source_path"]),
-                    "file_path": self._relative(chunk["file_path"]),
-                    "domain": chunk["domain"],
-                    "trace_ids": ",".join(chunk.get("trace_ids", [])),
-                    "iteration": int(chunk.get("iteration", 1)),
-                    "metadata": json.dumps(chunk.get("metadata", {}), ensure_ascii=False),
-                    "source_hash": chunk.get("source_hash", ""),
-                    "chunking_version": chunk.get("chunking_version", CHUNKING_VERSION),
-                    "section_path": chunk.get("section_path", ""),
-                    "line_start": int(chunk.get("line_start", 0)),
-                    "line_end": int(chunk.get("line_end", 0)),
-                    "language": chunk.get("language", "unknown"),
-                    "confidence": chunk.get("confidence", "unknown"),
-                    "sensitivity": chunk.get("sensitivity", "internal"),
-                    "indexed_at": chunk["indexed_at"],
-                    "summary": chunk["summary"],
-                    # FTS indexes the `text` column: feed the contextualized text so the
-                    # situational prefix improves full-text recall. The cited content stays
-                    # in `content`; retrieve() returns rows from JSON, never this column.
-                    "text": chunk.get("context_text") or chunk["text"],
-                    "content": chunk["content"],
-                    "status": chunk["status"],
-                    "embedder": chunk.get("embedder", self.embedder_status.name),
-                    "embedding_version": chunk.get("embedding_version", self.embedder_status.version),
-                    "vector": chunk.get("embedding") or self.embedder.embed(chunk.get("context_text") or chunk["text"]),
-                }
-            )
+        rows = self._lance_rows([chunk for chunk in self.data.get("chunks", []) if chunk.get("artifact_id") == artifact_id])
+        scope = f"artifact_id = '{lancedb_literal(artifact_id)}' AND project_id = '{lancedb_literal(self.project_id)}'"
         try:
-            self._table.delete(
-                f"project_id = '{lancedb_literal(self.project_id)}' "
-                f"AND artifact_id = '{lancedb_literal(artifact_id)}'"
-            )
-            if self._lance_artifact_ids is not None:
-                self._lance_artifact_ids.discard(artifact_id)
             if rows:
-                self._table.add(rows)
-                self._ensure_fts_index()
+                (
+                    self._table.merge_insert("chunk_id")
+                    .when_matched_update_all()
+                    .when_not_matched_insert_all()
+                    .when_not_matched_by_source_delete(scope)
+                    .execute(self._lance_data(rows))
+                )
                 if self._lance_artifact_ids is not None:
                     self._lance_artifact_ids.add(artifact_id)
+            else:
+                self._table.delete(scope)
+                if self._lance_artifact_ids is not None:
+                    self._lance_artifact_ids.discard(artifact_id)
+            if self._defer_saves:
+                self._lance_writes_pending = True
+                self._lance_rows_written += max(len(rows), 1)
         except Exception as exc:
             self._degrade_lancedb(exc)
+
+    def _lance_optimize_due(self) -> bool:
+        """True when the rows outside the indexes reach `lance_optimize_threshold`.
+
+        The FTS index statistics count the unindexed rows across commands (a run of
+        small /sync passes adds up); without them, the rows this block wrote count.
+        """
+        if self._table is None:
+            return False
+        pending = self._lance_rows_written
+        table_rows = 0
+        try:
+            table_rows = int(self._table.count_rows())
+            for index in self._table.list_indices():
+                if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
+                    stats = self._table.index_stats(index.name)
+                    pending = max(pending, int(getattr(stats, "num_unindexed_rows", 0) or 0))
+        except Exception:
+            pass
+        except BaseException as exc:  # a Rust panic in the stats read must not abort the pass
+            if not is_lance_panic(exc):
+                raise
+            self.lancedb_degraded_reason = f"index stats (Rust panic caught): {type(exc).__name__}: {exc}"
+        return pending >= lance_optimize_threshold(table_rows)
+
+    def _guarded_lance_call(self, label: str, call: Callable[[], Any]) -> bool:
+        """Run one Lance maintenance call; a failure or a Rust panic degrades, never raises.
+
+        Final review I-1: pyo3's PanicException derives from BaseException, so a plain
+        `except Exception` would let a panic abort /reindex or /sync after memory.json was
+        saved. KeyboardInterrupt and SystemExit still propagate.
+        """
+        try:
+            call()
+            return True
+        except Exception as exc:
+            self.lancedb_degraded_reason = f"{label}: {type(exc).__name__}: {exc}"
+        except BaseException as exc:
+            if not is_lance_panic(exc):
+                raise
+            self.lancedb_degraded_reason = f"{label} (Rust panic caught): {type(exc).__name__}: {exc}"
+        return False
+
+    def _drop_fts_indexes(self) -> None:
+        for index in self._table.list_indices():
+            if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
+                self._table.drop_index(index.name)
+
+    def _optimize_lancedb(self) -> None:
+        """Compact the fragments and fold new rows into the indexes after a bulk pass.
+
+        The FTS index is dropped first and rebuilt after: lance-index 7.0.0 (lancedb
+        0.33) panics in `optimize()` while merging rows updated in place into the
+        inverted index (`builder.rs:856 index out of bounds`, printed to stderr even when
+        caught), with or without positions. A full FTS rebuild avoids that path; a run
+        that stops in between gets the index back on the next connect (`_ensure_indexes`).
+        The plain optimize() path is kept but disabled (LANCE_PLAIN_OPTIMIZE_VERSION).
+        Each Lance call is guarded, Rust panics included: the JSON index is already
+        saved and the bulk pass always completes.
+        """
+        self._lance_writes_pending = False
+        self._lance_rows_written = 0
+        if self._table is None:
+            return
+        if not lancedb_needs_fts_rebuild():
+            self._guarded_lance_call("optimize unavailable", self._table.optimize)
+            return
+        # Workaround for a lance-index panic seen on lancedb 0.33 (lance-index 7.0.0).
+        self._guarded_lance_call("FTS index not dropped before optimize", self._drop_fts_indexes)
+        self._guarded_lance_call("optimize unavailable", self._table.optimize)
+        self._ensure_fts_index(replace=True)
 
     def index_trace_edges(self, edges: list[dict[str, Any]]) -> None:
         if self.data.get("trace_edges") == edges and self.path.exists():
@@ -793,6 +1188,9 @@ class ContextBroker:
         """IMP-341: remove every artifact whose file is one of `keys`, from JSON and LanceDB.
 
         Only memory rows go: the file, its graph node and its source row stay.
+        0.53.0 (D2): retired/superseded client sources no longer come here (they are
+        marked by `mark_sources`); the remaining caller (change_backlog's rerun) drops
+        derived rows that it regenerates right after.
         """
         removed = sorted(
             {str(artifact["artifact_id"]) for artifact in self.data.get("artifacts", []) if self._from_retired(artifact, keys)}
@@ -808,8 +1206,67 @@ class ContextBroker:
             self._upsert_lancedb_chunks(artifact_id)  # no chunks left: deletes its rows
         return removed
 
+    def mark_sources(self, statuses: dict[str, dict[str, Any]]) -> list[str]:
+        """0.53.0 (D2): set status / `invalid_at` / `superseded_by` on the rows read from these files.
+
+        `statuses` maps a `memory_key` to `{"status", "invalid_at", "superseded_by"}`
+        (`source_status_marks`). Nothing is removed: a retired or superseded source keeps
+        its rows, marked, and a source back to current is marked `active` with
+        `invalid_at` cleared. `invalid_at` is the registry's event time when the mark
+        carries one (every retire/supersede since 0.53.0); otherwise a row already
+        carrying the mark keeps its `invalid_at`, and a new mark gets the time of
+        marking. A current row stays as
+        it is when the mark is `active` (a `contradicted` row is not reset). JSON first,
+        then the LanceDB rows through the upsert. Returns the artifact ids it changed.
+        """
+        if not statuses:
+            return []
+        now = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        changed: set[str] = set()
+        keys: dict[object, str] = {}  # one path spelling per file, not per chunk
+        for item in (*self.data.get("artifacts", []), *self.data.get("chunks", [])):
+            path = item.get("source_path") or item.get("file_path")
+            if path not in keys:
+                keys[path] = memory_key(self.project_id, path)
+            mark = statuses.get(keys[path])
+            if mark is None:
+                continue
+            target = str(mark.get("status") or "active")
+            current = str(item.get("status") or "active")
+            if target == "active":
+                if current in CURRENT_STATUSES and not item.get("invalid_at") and not item.get("superseded_by"):
+                    continue
+                update = {"status": "active", "invalid_at": None, "superseded_by": None}
+            else:
+                kept = item.get("invalid_at") if current == target else None
+                update = {
+                    "status": target,
+                    "invalid_at": mark.get("invalid_at") or kept or now,
+                    "superseded_by": mark.get("superseded_by") if target == "superseded" else None,
+                }
+            if all(item.get(field) == value for field, value in update.items()):
+                continue
+            item.update(update)
+            changed.add(str(item.get("artifact_id")))
+        if not changed:
+            return []
+        self._save()
+        for artifact_id in sorted(changed):
+            self._upsert_lancedb_chunks(artifact_id)
+        return sorted(changed)
+
+    def marked_artifact_ids(self, statuses: tuple[str, ...] = ("superseded", "retired")) -> list[str]:
+        """The artifact ids with a row in one of these statuses (0.53.0: what /reindex reports)."""
+        return sorted({str(c.get("artifact_id")) for c in self.data.get("chunks", []) if c.get("status") in statuses})
+
     def forget_artifacts(self, artifact_ids: set[str]) -> list[str]:
-        """IMP-410: remove the artifacts with these ids, from JSON and LanceDB; returns the ids it removed."""
+        """IMP-410: remove the artifacts with these ids, from JSON and LanceDB; returns the ids it removed.
+
+        0.53.0 (D2) ruling: this is NOT how a client source leaves memory (that is
+        `mark_sources`: rows are marked, never deleted). The callers (decision_memory's
+        stale decision docs, change_backlog's rerun) drop Sentinel-derived rows that are
+        being regenerated from the JSON authority right after, so a real removal is right.
+        """
         gone = {str(i) for i in artifact_ids}
         removed = sorted(
             {str(a["artifact_id"]) for a in self.data.get("artifacts", []) if a.get("artifact_id") in gone}
@@ -842,18 +1299,27 @@ class ContextBroker:
         summary_only: bool = False,
         order: str = "relevance",
         recency_weight: float | None = None,
+        as_of: str | None = None,
+        include_history: bool = False,
     ) -> list[dict[str, Any]]:
-        lancedb_candidates = self._lancedb_candidates(
-            query,
-            limit=max(limit * 4, 20),
+        # 0.53.0 (D2): by default only current rows (active, contradicted); an explicit
+        # status, `include_history` or `as_of` reach the marked ones. One filter decides
+        # for both backends; a retired source's legacy unmarked rows count as retired.
+        filters = retrieve_filters(
+            self.project_id,
             artifact_type=artifact_type,
             domain=domain,
+            trace_id=trace_id,
             iteration_min=iteration_min,
             status=status,
             language=language,
             sensitivity=sensitivity,
             section=section,
+            as_of=as_of,
+            include_history=include_history,
+            **legacy_mark_keys(self.project_id),
         )
+        lancedb_candidates = self._lancedb_candidates(query, limit=max(limit * 4, 20), filters=filters)
         query_tokens = set(tokenize(query))
         query_vector = text_vector(query)
         query_embedding = self.embedder.embed(query)
@@ -870,30 +1336,26 @@ class ContextBroker:
         self.last_candidate_source = "json-fullscan"
         if self._table is not None and lancedb_candidates:
             ann_chunks = [chunks_by_id[cid] for cid in sorted(lancedb_candidates) if cid in chunks_by_id]
+            # 0.53.0: a query that reaches marked rows (as_of, history, a non-current
+            # status) has no status clause in the prefilter, so the candidates may all
+            # fall outside its window; legacy unmarked rows of retired/superseded sources
+            # pass the prefilter as current and are dropped only in Python. Fewer passing
+            # candidates than `limit` in either case: scan JSON.
+            reaches_marked = (
+                filters["as_of_time"] is not None
+                or filters["include_history"]
+                or (filters["status"] is not None and filters["status"] not in CURRENT_STATUSES)
+                or bool(filters["retired_keys"])
+                or bool(filters["superseded_keys"])
+            )
+            if reaches_marked and sum(1 for chunk in ann_chunks if chunk_passes_filters(chunk, filters)) < limit:
+                ann_chunks = []
             if ann_chunks:
                 candidate_chunks = ann_chunks
                 self.last_candidate_source = "lancedb-ann"
-        # IMP-341: a retired source never reaches an answer, even if old rows remain.
-        retired = retired_source_keys(self.project_id)
         scored = []
         for chunk in candidate_chunks:
-            if self._from_retired(chunk, retired):
-                continue
-            if artifact_type and chunk.get("artifact_type") != artifact_type:
-                continue
-            if domain and chunk.get("domain") != domain:
-                continue
-            if trace_id and trace_id not in chunk.get("trace_ids", []):
-                continue
-            if int(chunk.get("iteration", 1)) < iteration_min:
-                continue
-            if status and str(chunk.get("status", "")).lower() != status.lower():
-                continue
-            if language and str(chunk.get("language", "")).lower() != language.lower():
-                continue
-            if sensitivity and str(chunk.get("sensitivity", "")).lower() != sensitivity.lower():
-                continue
-            if section and section.lower() not in str(chunk.get("section_path", "")).lower():
+            if not chunk_passes_filters(chunk, filters):
                 continue
             # Score against the contextualized text (situational prefix + chunk) so the
             # prefix lifts lexical/FTS/semantic recall; the verbatim chunk text is still
@@ -925,6 +1387,14 @@ class ContextBroker:
                     lancedb_signal.get("vector_rank"),
                     lancedb_signal.get("fts_rank"),
                 )
+                # 0.53.0 (D2): every hit says where it stands in time.
+                row["status"] = chunk_status(chunk, filters)
+                row["valid_from"] = chunk.get("valid_from") or chunk.get("indexed_at")
+                row["invalid_at"] = chunk.get("invalid_at")
+                row["superseded_by"] = chunk.get("superseded_by")
+                note = status_reason(chunk, row["status"])
+                if note:
+                    row["why_retrieved"] = f"{row['why_retrieved']}; {note}"
                 if summary_only:
                     row["text"] = row["summary"]
                     row["content"] = row["summary"]
@@ -972,24 +1442,41 @@ class ContextBroker:
         language: str | None = None,
         sensitivity: str | None = None,
         section: str | None = None,
+        trace_id: str | None = None,
+        filters: dict[str, Any] | None = None,
     ) -> dict[str, dict[str, float | int]]:
+        """ANN + FTS candidates under the prefilter; `filters` (retrieve_filters) wins over the loose kwargs.
+
+        Every candidate still goes through `chunk_passes_filters` in retrieve(): the
+        `where` clause only narrows the search, never more than the Python filter.
+        """
         if self._table is None:
             return {}
+        if filters is None:
+            filters = retrieve_filters(
+                self.project_id, artifact_type=artifact_type, domain=domain, trace_id=trace_id,
+                iteration_min=iteration_min, status=status, language=language, sensitivity=sensitivity, section=section,
+            )
         where = lancedb_where(
             self.project_id,
-            artifact_type=artifact_type,
-            domain=domain,
-            iteration_min=iteration_min,
-            status=status,
-            language=language,
-            sensitivity=sensitivity,
-            section=section,
+            artifact_type=filters["artifact_type"],
+            domain=filters["domain"],
+            trace_id=filters["trace_id"],
+            iteration_min=filters["iteration_min"],
+            status=filters["status"],
+            language=filters["language"],
+            sensitivity=filters["sensitivity"],
+            section=filters["section"],
+            as_of=filters["as_of"],
+            include_history=filters["include_history"],
+            legacy_retired=bool(filters["retired_keys"]),
+            legacy_superseded=bool(filters.get("superseded_keys")),
         )
         candidates: dict[str, dict[str, float | int]] = {}
         try:
             rows = self._table.search(self.embedder.embed(query)).where(where, prefilter=True).limit(limit).to_list()
             for rank, row in enumerate(rows, start=1):
-                if row.get("project_id") != self.project_id or row.get("status") != "active":
+                if row.get("project_id") != self.project_id or row.get("chunk_id") == "__bootstrap__":
                     continue
                 chunk_id = row["chunk_id"]
                 candidates.setdefault(chunk_id, {"score": 0.0})
@@ -1002,7 +1489,7 @@ class ContextBroker:
             try:
                 rows = self._table.search(query, query_type="fts").where(where, prefilter=True).limit(limit).to_list()
                 for rank, row in enumerate(rows, start=1):
-                    if row.get("project_id") != self.project_id or row.get("status") != "active":
+                    if row.get("project_id") != self.project_id or row.get("chunk_id") == "__bootstrap__":
                         continue
                     chunk_id = row["chunk_id"]
                     candidates.setdefault(chunk_id, {"score": 0.0})
@@ -1031,6 +1518,8 @@ class ContextBroker:
         max_chars: int | None = None,
         summary_only: bool = False,
         order: str = "relevance",
+        as_of: str | None = None,
+        include_history: bool = False,
     ) -> dict[str, Any]:
         results = self.retrieve(
             query,
@@ -1047,6 +1536,8 @@ class ContextBroker:
             max_chars,
             summary_only,
             order,
+            as_of=as_of,
+            include_history=include_history,
         )
         pack = {
             "project_id": self.project_id,
@@ -1073,6 +1564,8 @@ class ContextBroker:
                 "max_chars": max_chars,
                 "summary_only": summary_only,
                 "order": order,
+                "as_of": normalize_as_of(as_of),
+                "include_history": include_history,
             },
             "source_hashes": sorted({row.get("source_hash", "") for row in results if row.get("source_hash")}),
             "results": results,
@@ -1088,23 +1581,26 @@ class ContextBroker:
         limit: int | None = None,
         artifact_type: str | None = None,
         trace_id: str | None = None,
+        include_history: bool = False,
     ) -> dict[str, Any]:
         """IMP-126: read-only episodic timeline of "what changed and when".
 
         Derives a chronological view from the chunks already indexed for changes,
         their impact/metabolism trail, and interactions — newest first by the same
         deterministic recency key used by the re-score (iteration, then
-        ``indexed_at``). It reuses ``iteration``/timestamps without persisting new
+        ``event_at``, then ``index_seq``; KB-08). It reuses ``iteration``/timestamps without persisting new
         state or duplicating the graph, and works identically in both backends
-        because it reads the JSON source of truth.
+        because it reads the JSON source of truth. 0.53.0 (D2): current rows only,
+        unless `include_history` (each event then carries its status).
         """
         episodic = {artifact_type} if artifact_type else EPISODIC_ARTIFACT_TYPES
         events_by_artifact: dict[str, dict[str, Any]] = {}
-        retired = retired_source_keys(self.project_id)  # IMP-341
+        filters = retrieve_filters(
+            self.project_id, trace_id=trace_id, include_history=include_history,
+            **legacy_mark_keys(self.project_id),  # IMP-341 / 0.53.0
+        )
         for chunk in self.data.get("chunks", []):
-            if chunk.get("artifact_type") not in episodic or self._from_retired(chunk, retired):
-                continue
-            if trace_id and trace_id not in chunk.get("trace_ids", []):
+            if chunk.get("artifact_type") not in episodic or not chunk_passes_filters(chunk, filters):
                 continue
             artifact_id = str(chunk.get("artifact_id", ""))
             # One event per artifact; the first chunk carries the heading/title.
@@ -1115,6 +1611,7 @@ class ContextBroker:
                 "artifact_type": chunk.get("artifact_type", ""),
                 "title": chunk.get("title", ""),
                 "indexed_at": chunk.get("indexed_at", ""),
+                "event_at": chunk.get("event_at") or chunk.get("valid_from") or chunk.get("indexed_at", ""),
                 "index_seq": int(chunk.get("index_seq", 0) or 0),
                 "iteration": int(chunk.get("iteration", 1) or 1),
                 "trace_ids": list(chunk.get("trace_ids", []) or []),
@@ -1122,6 +1619,7 @@ class ContextBroker:
                 "section_path": chunk.get("section_path", ""),
                 "source_path": chunk.get("source_path", chunk.get("file_path", "")),
                 "summary": chunk.get("summary", ""),
+                "status": chunk_status(chunk, filters),
             }
         events = sorted(
             events_by_artifact.values(),
@@ -1279,7 +1777,13 @@ def with_memory_paths(data: dict[str, Any], convert: Callable[[object], str]) ->
     }
 
 
-def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
+def reindex_workspace(project_id: str, full: bool = False, optimize: bool = False) -> dict[str, Any]:
+    """Index every graph node, decision and context-folder file; mark retired/superseded rows.
+
+    `optimize` (the explicit /reindex command) or `full` compacts the LanceDB table
+    whatever was written; the implicit reindexes of other commands optimize only past
+    `lance_optimize_threshold`.
+    """
     from .core.state import migrate_paths
     from .core.graph import load_graph
 
@@ -1288,16 +1792,17 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
     migrate_paths(project_id)
     graph = load_graph(project_id)
     broker = ContextBroker(project_id)
-    # IMP-341: files of a retired source are not indexed, and rows left from before go.
-    retired = retired_source_keys(project_id)
-    with broker.deferred_saves():
-        forgotten = broker.forget_sources(retired) if retired else []
-        indexed, skipped, retired_skipped = _reindex_nodes(broker, project_id, graph, full, retired)
+    # 0.53.0 (D2): every file is indexed, then the rows of retired and superseded
+    # sources are marked (never skipped nor removed), so `--full` from an empty
+    # memory reproduces the marks and `--current` brings a source back.
+    with broker.deferred_saves(optimize=optimize or full):
+        indexed, skipped, duplicates = _reindex_nodes(broker, project_id, graph, full)
         from .decision_memory import index_change_decisions
 
         decisions = index_change_decisions(project_id, broker=broker, full=full)  # IMP-410
         indexed = [*indexed, *decisions["indexed"]]
         skipped = [*skipped, *decisions["skipped"]]
+        broker.mark_sources(source_status_marks(project_id))
     return {
         "project_id": project_id,
         "indexed": indexed,
@@ -1305,8 +1810,13 @@ def reindex_workspace(project_id: str, full: bool = False) -> dict[str, Any]:
         "count": len(indexed),
         "embedded_count": len(indexed),
         "skipped_count": len(skipped),
-        "retired_skipped": retired_skipped,
-        "retired_removed": forgotten,
+        # KB-07: context-folder files left out because a graph node or an earlier
+        # file already indexes the same content (their CTX ids).
+        "duplicates": duplicates,
+        # Compatible keys (IMP-341): the ids of retired sources (marked, not served by
+        # default) and every id marked non-current (retired or superseded).
+        "retired_skipped": broker.marked_artifact_ids(("retired",)),
+        "retired_removed": broker.marked_artifact_ids(),
         "full": full,
     }
 
@@ -1341,14 +1851,11 @@ def index_unindexed_nodes(project_id: str) -> list[str]:
     ]
     if not missing:
         return []
-    retired = retired_source_keys(project_id)
     broker = ContextBroker(project_id)
     done: list[str] = []
     with broker.deferred_saves():
         for node in missing:
             path = Path(node["path"])
-            if retired and memory_key(project_id, path) in retired:
-                continue
             broker.index_artifact(
                 node["id"],
                 node.get("type", "artifact"),
@@ -1359,16 +1866,15 @@ def index_unindexed_nodes(project_id: str) -> list[str]:
                 client_source=node.get("type") in CLIENT_SOURCE_NODE_TYPES,
             )
             done.append(node["id"])
+        broker.mark_sources(source_status_marks(project_id))  # 0.53.0 (D2)
     return done
 
 
 def _reindex_nodes(
-    broker: ContextBroker, project_id: str, graph: dict[str, Any], full: bool, retired: set[str] | None = None
+    broker: ContextBroker, project_id: str, graph: dict[str, Any], full: bool
 ) -> tuple[list[str], list[str], list[str]]:
     indexed: list[str] = []
     skipped: list[str] = []
-    retired = retired or set()
-    retired_skipped: list[str] = []
     for node in graph.get("nodes", []):
         path_value = node.get("path")
         if not path_value:
@@ -1381,9 +1887,6 @@ def _reindex_nodes(
             continue
         path = Path(path_value)
         if not path.exists() or path.suffix.lower() not in INDEXABLE_SUFFIXES:
-            continue
-        if retired and memory_key(project_id, path) in retired:
-            retired_skipped.append(node["id"])
             continue
         changed = broker.index_artifact(
             node["id"],
@@ -1399,12 +1902,11 @@ def _reindex_nodes(
             indexed.append(node["id"])
         else:
             skipped.append(node["id"])
-    context_result = index_context_folders(project_id, broker, full=full, retired=retired)
+    context_result = index_context_folders(project_id, broker, full=full, mark=False)
     indexed.extend(context_result["indexed"])
     skipped.extend(context_result["skipped"])
-    retired_skipped.extend(context_result["retired"])
     broker.index_trace_edges(graph.get("edges", []))
-    return indexed, skipped, retired_skipped
+    return indexed, skipped, context_result["duplicates"]
 
 
 # IMP-345: brokers shared inside shared_brokers(), one per memory index.
@@ -1503,25 +2005,30 @@ def get_multi_domain_context(query: str, project_id: str, iteration_min: int = 1
 
 
 def index_context_folders(
-    project_id: str, broker: ContextBroker | None = None, full: bool = False, retired: set[str] | None = None
+    project_id: str, broker: ContextBroker | None = None, full: bool = False, mark: bool = True
 ) -> dict[str, list[str]]:
+    """Index the context folders; then (unless the caller marks once itself) mark retired/superseded sources (D2)."""
     broker = broker or ContextBroker(project_id)
-    if retired is None:
-        retired = retired_source_keys(project_id)  # IMP-341
     with broker.deferred_saves():
-        return _index_context_folders(project_id, broker, full, retired)
+        result = _index_context_folders(project_id, broker, full)
+        if mark:
+            broker.mark_sources(source_status_marks(project_id))
+        return result
 
 
-def _sentinel_output_paths(project_id: str) -> set[str]:
+def _sentinel_output_paths(project_id: str, nodes: list[dict[str, Any]] | None = None) -> set[str]:
     """IMP-336: files in the context folders that Sentinel wrote itself (impact reports, digests…).
 
     Every other file there is client material (a raw or change copy, or a file the
-    BA dropped in) and is indexed behind the injection shield.
+    BA dropped in) and is indexed behind the injection shield. `nodes`: the graph
+    nodes when the caller already read them.
     """
-    from .core.graph import load_graph
+    if nodes is None:
+        from .core.graph import load_graph
 
+        nodes = load_graph(project_id).get("nodes", [])
     paths: set[str] = set()
-    for node in load_graph(project_id).get("nodes", []):
+    for node in nodes:
         if node.get("path") and node.get("type") not in CLIENT_SOURCE_NODE_TYPES:
             try:
                 paths.add(str(Path(node["path"]).resolve()))
@@ -1530,14 +2037,47 @@ def _sentinel_output_paths(project_id: str) -> set[str]:
     return paths
 
 
-def _index_context_folders(
-    project_id: str, broker: ContextBroker, full: bool, retired: set[str] | None = None
-) -> dict[str, list[str]]:
+def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -> dict[str, list[str]]:
+    """Index the context-folder files as CTX artifacts, each file and each content once (KB-07).
+
+    A file that is a graph node already in memory is left to the node pass (its node
+    id/type: /sync's copy in 07_changes is a `change` node). A file whose stored
+    (redacted, shielded) content equals an artifact a command indexed with its own id
+    (a node, /sync's METABOLISM-LOG) or an earlier file of this pass is a copy of the
+    same content: skipped and reported under `duplicates`. A CTX row such a file left
+    from before is a derived index row, so it is dropped (`forget_artifacts`).
+    """
+    from .core.graph import load_graph
+
     base = workspace_path(project_id)
     indexed: list[str] = []
     skipped: list[str] = []
-    retired_skipped: list[str] = []
-    own_outputs = _sentinel_output_paths(project_id)
+    duplicates: list[str] = []
+    nodes = [node for node in load_graph(project_id).get("nodes", []) if node.get("path")]
+    own_outputs = _sentinel_output_paths(project_id, nodes)
+    node_by_key = {memory_key(project_id, node["path"]): str(node["id"]) for node in nodes}
+    in_memory = {str(artifact.get("artifact_id")) for artifact in broker.data.get("artifacts", [])}
+    # Seeded only with live rows indexed under their own id, never with this pass's CTX rows
+    # (an old CTX row may name a file that is gone). A copy is only redundant next to a row
+    # a default retrieve serves: a retired/superseded row (legacy marks included, as in
+    # `chunk_status`) or a ghost row (its file deleted, or its path now another node's)
+    # would leave the copy's content reachable only as non-current or broken.
+    context_types = {artifact_type for artifact_type, _ in CONTEXT_FOLDERS.values()}
+    status_filters = retrieve_filters(project_id, **legacy_mark_keys(project_id))
+    by_hash: dict[str, str] = {}
+    for artifact in broker.data.get("artifacts", []):
+        artifact_id = str(artifact.get("artifact_id") or "")
+        if artifact_id.startswith("CTX-") and artifact.get("artifact_type") in context_types:
+            continue
+        if not artifact.get("source_hash") or chunk_status(artifact, status_filters) not in CURRENT_STATUSES:
+            continue
+        path = artifact.get("source_path") or artifact.get("file_path")
+        if not path or not Path(workspace_absolute(project_id, path)).is_file():
+            continue
+        owner = node_by_key.get(memory_key(project_id, path))
+        if owner is not None and owner != artifact_id:
+            continue
+        by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     for relative, (artifact_type, domain) in CONTEXT_FOLDERS.items():
         folder = base / relative
         if not folder.exists():
@@ -1546,24 +2086,37 @@ def _index_context_folders(
             if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
                 continue
             artifact_id = context_artifact_id(project_id, path)
-            if retired and memory_key(project_id, path) in retired:
-                retired_skipped.append(artifact_id)  # IMP-341: kept on disk, not served
+            node_id = node_by_key.get(memory_key(project_id, path))
+            if node_id and node_id != artifact_id and node_id in in_memory:
+                duplicates.append(artifact_id)
+                continue
+            client_source = str(path.resolve()) not in own_outputs
+            text = path.read_text(encoding="utf-8")
+            stored = memory_text(project_id, text, client_source)
+            digest = content_hash(stored)
+            first = by_hash.get(digest) if stored.strip() else None
+            if first and first != artifact_id:
+                duplicates.append(artifact_id)
                 continue
             changed = broker.index_artifact(
                 artifact_id,
                 artifact_type,
                 path,
-                path.read_text(encoding="utf-8"),
+                text,
                 domain=domain,
                 trace_ids=[artifact_id],
                 skip_unchanged=not full,
-                client_source=str(path.resolve()) not in own_outputs,
+                client_source=client_source,
             )
+            by_hash.setdefault(digest, artifact_id)
             if changed:
                 indexed.append(artifact_id)
             else:
                 skipped.append(artifact_id)
-    return {"indexed": indexed, "skipped": skipped, "retired": retired_skipped}
+    stale = set(duplicates) & in_memory
+    if stale:
+        broker.forget_artifacts(stale)
+    return {"indexed": indexed, "skipped": skipped, "duplicates": duplicates}
 
 
 def context_artifact_id(project_id: str, path: Path) -> str:
@@ -1574,6 +2127,18 @@ def context_artifact_id(project_id: str, path: Path) -> str:
         relative = path.as_posix()
     slug = re.sub(r"[^A-Za-z0-9]+", "-", relative).strip("-").upper()
     return f"CTX-{slug[:80]}"
+
+
+def memory_text(project_id: str, text: str, client_source: bool = False) -> str:
+    """The text memory stores for a file; its `content_hash` is the artifact's `source_hash`.
+
+    IMP-285: memory never stores a secret, whatever path the text came from. IMP-336:
+    client text read back from the workspace (a raw or change copy) gets the same
+    injection shield /ingest and /sync apply, so a flagged line is never served by
+    /retrieve. Idempotent on already-shielded text.
+    """
+    text = redact_for_memory(project_id, text)
+    return shield_for_memory(text) if client_source else text
 
 
 def content_hash(text: str) -> str:
@@ -1601,6 +2166,91 @@ def lancedb_table_names(db: Any) -> set[str]:
     return names
 
 
+def _pyarrow() -> Any:
+    """pyarrow ships with lancedb (the optional [memory] extra); only LanceDB paths call this."""
+    try:
+        import pyarrow  # type: ignore
+    except ImportError as exc:  # pragma: no cover - lancedb always brings it
+        raise RuntimeError(f"pyarrow unavailable: {exc}") from exc
+    return pyarrow
+
+
+def memory_schema(dimensions: int) -> Any:
+    """0.53.0: the one definition of the `ba_memory` LanceDB table; a new column is one edit here.
+
+    `trace_ids` is a list (LABEL_LIST index), `client_id` the D1 scope (null for now),
+    `valid_from` / `invalid_at` / `superseded_by` the D2 validity window (null while current).
+    """
+    pa = _pyarrow()
+
+    text = pa.string()
+    return pa.schema(
+        [
+            ("project_id", text),
+            ("chunk_id", text),
+            ("artifact_id", text),
+            ("artifact_type", text),
+            ("id", text),
+            ("type", text),
+            ("title", text),
+            ("source_path", text),
+            ("file_path", text),
+            ("domain", text),
+            ("trace_ids", pa.list_(text)),
+            ("iteration", pa.int64()),
+            ("metadata", text),
+            ("source_hash", text),
+            ("chunking_version", text),
+            ("section_path", text),
+            ("line_start", pa.int64()),
+            ("line_end", pa.int64()),
+            ("language", text),
+            ("confidence", text),
+            ("sensitivity", text),
+            ("indexed_at", text),
+            ("summary", text),
+            ("text", text),
+            ("content", text),
+            ("status", text),
+            ("embedder", text),
+            ("embedding_version", text),
+            ("client_id", text),
+            ("valid_from", text),
+            ("invalid_at", text),
+            ("superseded_by", text),
+            ("vector", pa.list_(pa.float32(), int(dimensions))),
+        ]
+    )
+
+
+def lance_schema_matches(actual: Any, expected: Any) -> bool:
+    """True when a table schema has exactly the expected columns and types.
+
+    List types are compared by kind, value type and size, not by the name of their
+    child field (lance may call it `item` or `element`). `string` and `large_string`,
+    `list` and `large_list` (same value type) are the same: a lancedb that returns the
+    large types must not rebuild the table on every connect.
+    """
+    pa = _pyarrow()
+
+    def same(found: Any, wanted: Any) -> bool:
+        if pa.types.is_fixed_size_list(wanted):
+            return (
+                pa.types.is_fixed_size_list(found)
+                and found.list_size == wanted.list_size
+                and same(found.value_type, wanted.value_type)
+            )
+        if pa.types.is_list(wanted) or pa.types.is_large_list(wanted):
+            return (pa.types.is_list(found) or pa.types.is_large_list(found)) and same(found.value_type, wanted.value_type)
+        if pa.types.is_string(wanted) or pa.types.is_large_string(wanted):
+            return pa.types.is_string(found) or pa.types.is_large_string(found)
+        return found == wanted
+
+    if sorted(actual.names) != sorted(expected.names):
+        return False
+    return all(same(actual.field(field.name).type, field.type) for field in expected)
+
+
 def lancedb_literal(value: str) -> str:
     return value.replace("'", "''")
 
@@ -1614,23 +2264,188 @@ def lancedb_where(
     language: str | None = None,
     sensitivity: str | None = None,
     section: str | None = None,
+    trace_id: str | None = None,
+    as_of: str | None = None,
+    include_history: bool = False,
+    legacy_retired: bool = False,
+    legacy_superseded: bool = False,
 ) -> str:
-    clauses = [
-        f"project_id = '{lancedb_literal(project_id)}'",
-        f"status = '{lancedb_literal(status or 'active')}'",
-        f"iteration >= {int(iteration_min)}",
-    ]
+    """The LanceDB prefilter: an accelerator, never stricter than `chunk_passes_filters`.
+
+    Status (0.53.0, D2): the default keeps the current rows, an explicit status keeps
+    that one; history and `as_of` add no status clause (the Python filter decides).
+    `legacy_retired` (unmarked rows of a retired source may exist) drops an explicit
+    `retired` clause, since those rows still store a current status; `legacy_superseded`
+    does the same for an explicit `superseded` clause.
+    """
+    clauses = [f"project_id = '{lancedb_literal(project_id)}'"]
+    legacy = {"retired"} if legacy_retired else set()
+    if legacy_superseded:
+        legacy.add("superseded")
+    if status:
+        if status.lower() not in legacy:
+            clauses.append(f"status = '{lancedb_literal(status.lower())}'")
+    elif not include_history and not as_of:
+        clauses.append("status IN (" + ", ".join(f"'{value}'" for value in CURRENT_STATUSES) + ")")
+    clauses.append(f"iteration >= {int(iteration_min or 1)}")
     if artifact_type:
         clauses.append(f"artifact_type = '{lancedb_literal(artifact_type)}'")
     if domain:
         clauses.append(f"domain = '{lancedb_literal(domain)}'")
     if language:
-        clauses.append(f"language = '{lancedb_literal(language)}'")
+        clauses.append(f"lower(language) = '{lancedb_literal(language.lower())}'")
     if sensitivity:
-        clauses.append(f"sensitivity = '{lancedb_literal(sensitivity)}'")
+        clauses.append(f"lower(sensitivity) = '{lancedb_literal(sensitivity.lower())}'")
     if section:
-        clauses.append(f"section_path LIKE '%{lancedb_literal(section)}%'")
+        clauses.append(f"lower(section_path) LIKE '%{lancedb_literal(section.lower())}%'")
+    if trace_id:
+        # 0.53.0: `trace_ids` is a list column (LABEL_LIST index); same test as the JSON filter.
+        clauses.append(f"array_has_any(trace_ids, ['{lancedb_literal(trace_id)}'])")
     return " AND ".join(clauses)
+
+
+def _parse_utc(value: object) -> datetime | None:
+    """An ISO-8601 time (or a bare date, at 00:00) as an aware UTC datetime; None when empty or unreadable."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    try:
+        moment = datetime.fromisoformat(text.replace("Z", "+00:00").replace("z", "+00:00"))
+    except ValueError:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.astimezone(timezone.utc)
+
+
+def normalize_as_of(value: object) -> str | None:
+    """`--as-of`: an ISO time in UTC; a bare date means the end of that day (`T23:59:59+00:00`)."""
+    text = str(value or "").strip()
+    if not text:
+        return None
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        text += "T23:59:59+00:00"
+    moment = _parse_utc(text)
+    if moment is None:
+        raise ValueError(f"--as-of needs an ISO date or time (YYYY-MM-DD or YYYY-MM-DDTHH:MM:SS), got {value!r}")
+    return moment.isoformat()
+
+
+def retrieve_filters(
+    project_id: str,
+    artifact_type: str | None = None,
+    domain: str | None = None,
+    trace_id: str | None = None,
+    iteration_min: int | None = 1,
+    status: str | None = None,
+    language: str | None = None,
+    sensitivity: str | None = None,
+    section: str | None = None,
+    as_of: str | None = None,
+    include_history: bool = False,
+    retired_keys: set[str] | None = None,
+    key: Callable[[object], str] | None = None,
+    superseded_keys: set[str] | None = None,
+) -> dict[str, Any]:
+    """0.53.0: the retrieve filters, one value read by `chunk_passes_filters` (and `lancedb_where`).
+
+    `retired_keys` / `superseded_keys` are the files of retired / superseded sources
+    (`legacy_mark_keys`): a row of one that still stores a current status (indexed
+    before rows were marked, e.g. an upgraded workspace before /reindex) counts as
+    retired / superseded.
+    """
+    normalized = normalize_as_of(as_of)
+    if key is None:
+        spelled: dict[object, str] = {}
+
+        def key(value: object) -> str:  # one path spelling per file, not per chunk
+            if value not in spelled:
+                spelled[value] = memory_key(project_id, value)
+            return spelled[value]
+
+    return {
+        "project_id": project_id,
+        "artifact_type": artifact_type or None,
+        "domain": domain or None,
+        "trace_id": trace_id or None,
+        "iteration_min": int(iteration_min or 1),
+        "status": (status or "").strip().lower() or None,
+        "language": (language or "").lower() or None,
+        "sensitivity": (sensitivity or "").lower() or None,
+        "section": (section or "").lower() or None,
+        "as_of": normalized,
+        "as_of_time": _parse_utc(normalized) if normalized else None,
+        "include_history": bool(include_history),
+        "retired_keys": set(retired_keys or ()),
+        "superseded_keys": set(superseded_keys or ()),
+        "key": key,
+    }
+
+
+def chunk_status(chunk: dict[str, Any], filters: dict[str, Any] | None = None) -> str:
+    """The status a row is filtered and shown with.
+
+    A legacy unmarked row (current status) of a retired source is `retired`, of a
+    superseded source `superseded`.
+    """
+    status = str(chunk.get("status") or "active").lower()
+    if not filters or status not in CURRENT_STATUSES:
+        return status
+    retired, superseded = filters.get("retired_keys"), filters.get("superseded_keys")
+    if retired or superseded:
+        key = filters["key"](chunk.get("source_path") or chunk.get("file_path"))
+        if retired and key in retired:
+            return "retired"
+        if superseded and key in superseded:
+            return "superseded"
+    return status
+
+
+def chunk_passes_filters(chunk: dict[str, Any], filters: dict[str, Any]) -> bool:
+    """0.53.0: the ONE decision whether a memory row passes the retrieve filters.
+
+    Used for the JSON full scan and for the LanceDB candidates alike (parity). Status
+    (D2): an explicit status keeps only that one; otherwise `include_history` keeps
+    every status, `as_of` keeps the rows valid at that time (`valid_from <= T` and
+    `invalid_at` empty or later, any status), and the default keeps the current rows.
+    """
+    if filters["artifact_type"] and chunk.get("artifact_type") != filters["artifact_type"]:
+        return False
+    if filters["domain"] and chunk.get("domain") != filters["domain"]:
+        return False
+    if filters["trace_id"] and filters["trace_id"] not in (chunk.get("trace_ids") or []):
+        return False
+    if int(chunk.get("iteration", 1) or 1) < filters["iteration_min"]:
+        return False
+    if filters["language"] and str(chunk.get("language", "")).lower() != filters["language"]:
+        return False
+    if filters["sensitivity"] and str(chunk.get("sensitivity", "")).lower() != filters["sensitivity"]:
+        return False
+    if filters["section"] and filters["section"] not in str(chunk.get("section_path", "")).lower():
+        return False
+    status = chunk_status(chunk, filters)
+    if filters["status"]:
+        if status != filters["status"]:
+            return False
+    elif not filters["include_history"] and filters["as_of_time"] is None and status not in CURRENT_STATUSES:
+        return False
+    moment = filters["as_of_time"]
+    if moment is not None:
+        valid_from = _parse_utc(chunk.get("valid_from") or chunk.get("indexed_at"))
+        if valid_from is not None and valid_from > moment:
+            return False
+        invalid_at = _parse_utc(chunk.get("invalid_at"))
+        if invalid_at is not None and invalid_at <= moment:
+            return False
+    return True
+
+
+def status_reason(chunk: dict[str, Any], status: str) -> str:
+    """The `why_retrieved` note of a non-current hit: "superseded by F-13", "retired"."""
+    if status == "superseded":
+        newer = chunk.get("superseded_by")
+        return f"superseded by {newer}" if newer else "superseded"
+    return "" if status == "active" else status
 
 
 def reciprocal_rank(rank: int, k: int = 60) -> float:
@@ -1678,13 +2493,15 @@ def why_retrieved(
     return "; ".join(reasons) or "retrieved by local ranking"
 
 
-def _recency_key(chunk: dict[str, Any]) -> tuple[int, int, str]:
-    """Deterministic recency ordering key: higher iteration first, then a later
-    ``index_seq`` (IMP-295: the order of indexing, identical across runs), then a
-    later ``indexed_at`` only for chunks indexed before ``index_seq`` existed.
-    ``indexed_at`` is an ISO-8601 string, so lexical order matches chronology."""
-    seq = int(chunk.get("index_seq", 0) or 0)
-    return (int(chunk.get("iteration", 1) or 1), seq, "" if seq else str(chunk.get("indexed_at", "")))
+def _recency_key(chunk: dict[str, Any]) -> tuple[int, str, int]:
+    """Deterministic recency ordering key: (iteration, event time, ``index_seq``).
+
+    KB-08: the event time is ``event_at`` (when the content entered the workspace),
+    else ``valid_from`` / ``indexed_at`` for rows indexed before it existed; all are
+    UTC ISO-8601 strings, so lexical order matches chronology. ``index_seq`` (IMP-295:
+    the order of indexing, identical across runs) breaks ties within one second."""
+    event = str(chunk.get("event_at") or chunk.get("valid_from") or chunk.get("indexed_at") or "")
+    return (int(chunk.get("iteration", 1) or 1), event, int(chunk.get("index_seq", 0) or 0))
 
 
 def domain_coverage(chunk: dict[str, Any], query_tokens: set[str]) -> float:
@@ -1744,7 +2561,7 @@ def apply_recency_coverage_rescore(
         rows,
         key=lambda row: (
             row["score"],
-            _recency_key(row) if recency_active else (0, 0, ""),
+            _recency_key(row) if recency_active else (0, "", 0),
             row["chunk_id"],
         ),
         reverse=True,
@@ -1816,7 +2633,13 @@ def contextualize_chunk_text(prefix: str, text: str) -> str:
 
 
 def chunk_records(text: str, max_chars: int = 900, overlap_ratio: float = 0.12) -> list[dict[str, Any]]:
-    blocks = markdown_blocks(text)
+    """Structural chunks of at most `max_chars` (KB-02): headings open a chunk, blocks pack.
+
+    A block longer than `max_chars` is split first (`split_long_block`), so a long
+    paragraph, a big table or a pretty JSON never becomes one giant chunk. The prose
+    overlap carried into the next chunk is dropped when it would not fit.
+    """
+    blocks = [piece for block in markdown_blocks(text) for piece in split_long_block(block, max_chars)]
     chunks: list[dict[str, Any]] = []
     current: list[dict[str, Any]] = []
     current_chars = 0
@@ -1857,12 +2680,11 @@ def chunk_records(text: str, max_chars: int = 900, overlap_ratio: float = 0.12) 
         separator = 2 if current else 0
         if current and current_chars + separator + len(block["text"]) > max_chars:
             flush()
+            if current and current_chars + 2 + len(block["text"]) > max_chars:
+                current, current_chars = [], 0  # the overlap does not fit next to this block
+        separator = 2 if current else 0
         current.append(block)
         current_chars += separator + len(block["text"])
-        if block["kind"] == "table" and len(block["text"]) > max_chars:
-            flush()
-            current = []
-            current_chars = 0
 
     if current:
         flush()
@@ -1896,6 +2718,85 @@ def markdown_blocks(text: str) -> list[dict[str, Any]]:
     return blocks
 
 
+def split_long_block(block: dict[str, Any], max_chars: int) -> list[dict[str, Any]]:
+    """KB-02: a block longer than `max_chars`, as pieces of at most `max_chars` on line boundaries.
+
+    Each piece keeps its own `line_start`/`line_end` (a block's lines are consecutive
+    workspace lines). A single line longer than `max_chars` is cut at whitespace when it
+    can be, else by characters; its pieces all point at that line. A heading block's
+    later pieces are prose; table pieces stay tables (cut between rows).
+
+    Final review M-6: a later piece of a table starts with the table's header and
+    separator lines again, so it keeps its column meaning. The repeated lines count
+    toward `max_chars` but not toward the anchors: `line_start`/`line_end` bound the
+    data rows of the piece. A header longer than half of `max_chars` is not repeated,
+    nor is it put above a row it would push past `max_chars`.
+    """
+    if max_chars <= 0 or len(block["text"]) <= max_chars:
+        return [block]
+    pieces: list[dict[str, Any]] = []
+    lines: list[str] = []
+    first = 0
+    all_lines = block["text"].split("\n")
+    header: list[str] = []
+    if block["kind"] == "table" and len(all_lines) > 2 and is_table_separator(all_lines[1]):
+        header = all_lines[:2]
+        if len("\n".join(header)) + 1 > max_chars // 2:
+            header = []
+    header_chars = len("\n".join(header)) + 1 if header else 0
+
+    def kind() -> str:
+        if block["kind"] == "heading":
+            return "heading" if not pieces else "prose"
+        return block["kind"]
+
+    def emit(texts: list[str], start: int, end: int, repeat_header: bool = False) -> None:
+        text = "\n".join(texts).strip()
+        if text:
+            if repeat_header:
+                text = "\n".join(header) + "\n" + text
+            pieces.append({"text": text, "line_start": start, "line_end": end, "kind": kind()})
+
+    def budget(row: str) -> int:
+        """Room this piece's rows have: a later table piece also carries the header."""
+        if header and pieces and header_chars + len(row) <= max_chars:
+            return max_chars - header_chars
+        return max_chars
+
+    piece_budget = max_chars
+    for offset, line in enumerate(all_lines):
+        number = block["line_start"] + offset
+        if lines and len("\n".join(lines)) + 1 + len(line) > piece_budget:
+            emit(lines, first, number - 1, repeat_header=piece_budget < max_chars)
+            lines = []
+        if len(line) > max_chars:
+            for part in _split_line(line, max_chars):
+                emit([part], number, number)
+            continue
+        if not lines:
+            first = number
+            piece_budget = budget(line)
+        lines.append(line)
+    if lines:
+        emit(lines, first, block["line_start"] + block["text"].count("\n"), repeat_header=piece_budget < max_chars)
+    return pieces or [block]
+
+
+def _split_line(line: str, max_chars: int) -> list[str]:
+    """One long line as parts of at most `max_chars`, cut at whitespace when there is one in the back half."""
+    parts: list[str] = []
+    rest = line.strip()
+    while len(rest) > max_chars:
+        cut = rest.rfind(" ", 0, max_chars + 1)
+        if cut < max_chars // 2:
+            cut = max_chars
+        parts.append(rest[:cut].rstrip())
+        rest = rest[cut:].lstrip()
+    if rest:
+        parts.append(rest)
+    return [part for part in parts if part]
+
+
 def markdown_heading(text: str) -> tuple[int, str] | None:
     first = text.splitlines()[0].strip() if text.strip() else ""
     match = re.match(r"^(#{1,6})\s+(.+)$", first)
@@ -1921,11 +2822,15 @@ def prose_overlap_block(blocks: list[dict[str, Any]], max_chars: int) -> dict[st
         if block.get("kind") != "prose":
             continue
         text = block["text"]
+        line_start = block["line_start"]
         if len(text) > max_chars:
-            text = text[-max_chars:].lstrip()
+            carried = text[-max_chars:].lstrip()
+            # Only the tail is carried: anchor it at the line where the carried text starts.
+            line_start += text[: len(text) - len(carried)].count("\n")
+            text = carried
         return {
             "text": text,
-            "line_start": block["line_start"],
+            "line_start": line_start,
             "line_end": block["line_end"],
             "kind": "overlap",
             "section_path": block.get("section_path", ""),

@@ -84,6 +84,7 @@ test_inc9a_change_final  # 55 s
 test_h27_inc7d_walk  # 54 s
 test_source_registry  # 52 s
 test_change_surfaces  # 52 s
+test_memory_lifecycle  # 52 s
 test_h27_decision_log  # 51 s
 test_h27_project_next  # 51 s
 test_portable_citations  # 51 s
@@ -118,10 +119,12 @@ test_h26_extract_walk  # 39 s
 test_evals_retrieval  # 39 s
 test_backlog_hooks  # 39 s
 test_h27_review_views  # 39 s
+test_memory_chunking_dedupe  # 38 s
 test_backlog_staleness_unblock  # 38 s
 test_backlog_refinement  # 37 s
 test_release_guide  # 36 s
 test_h27_change_sync  # 36 s
+test_retired_source_memory  # 36 s
 test_h27_change_review  # 36 s
 test_inc9c_story_text  # 36 s
 test_id_registry  # 35 s

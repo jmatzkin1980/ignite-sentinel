@@ -1,6 +1,7 @@
 """Shared test helpers (IMP-305).
 
 - `run_cli` runs one command in-process and returns its exit code and output.
+- `capture_stderr_fd` captures what native code writes to fd 2 (a Rust panic).
 - `SnapshotWorkspaceCase` builds a workspace once per class and gives every test a
   fresh copy of it, at the same path, so a test can mutate it freely.
 - `build_matured_workspace` is the chain most backlog tests start from:
@@ -25,6 +26,24 @@ def run_cli(argv: list[str]) -> tuple[int, str]:
     with redirect_stdout(out), redirect_stderr(io.StringIO()):
         code = main(list(argv))
     return code, out.getvalue()
+
+
+def capture_stderr_fd(action) -> str:
+    """Run `action` with the process stderr (fd 2, where native code such as a Rust panic writes) sent to a temp file."""
+    import sys
+
+    sys.stderr.flush()
+    saved = os.dup(2)
+    with tempfile.TemporaryFile() as sink:
+        os.dup2(sink.fileno(), 2)
+        try:
+            action()
+        finally:
+            sys.stderr.flush()
+            os.dup2(saved, 2)
+            os.close(saved)
+        sink.seek(0)
+        return sink.read().decode("utf-8", "replace")
 
 
 def run_ok(argv: list[str]) -> str:

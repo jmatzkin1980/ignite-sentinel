@@ -1,0 +1,235 @@
+{
+ "project_id": "COMPRAS_PROV",
+ "language": "en",
+ "next_source_number": 16,
+ "note": "F-12 is intentionally unused (the counter never restarts). F-10 is superseded by F-13; F-14 (CR-1) by F-15 (CR-2) for draft retention; F-11 (obsolete interim note) is retired.",
+ "sources": [
+  {
+   "file": "sources/request/request_prov.md",
+   "dest": "00_raw/00_client_requirement/request_prov.md",
+   "node": {
+    "id": "RAW-001",
+    "type": "raw_input",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-01",
+    "kind": "client_requirement",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-02T00:00:00+00:00",
+    "role": "pedido"
+   }
+  },
+  {
+   "file": "sources/meetings/workshop-minutes-2026-11-10.md",
+   "dest": "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
+   "node": {
+    "id": "EVT-001",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-02",
+    "kind": "meeting",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-10T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/mail/slack-thread-treasury-2026-11-12.md",
+   "dest": "07_changes/02_mail_slack/slack-thread-treasury-2026-11-12.md",
+   "node": {
+    "id": "EVT-002",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-03",
+    "kind": "mail_slack",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-12T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/design/api-contract-suppliers.md",
+   "dest": "07_changes/03_domain_updates/api-contract-suppliers.md",
+   "node": {
+    "id": "EVT-003",
+    "type": "change",
+    "domain": "technical"
+   },
+   "registry": {
+    "id": "F-04",
+    "kind": "domain_update",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-14T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/asis/technical-survey-as-is.md",
+   "dest": "00_raw/06_baseline/technical-survey-as-is.md",
+   "node": null,
+   "registry": {
+    "id": "F-05",
+    "kind": "baseline",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-13T00:00:00+00:00",
+    "role": "linea_de_base"
+   }
+  },
+  {
+   "file": "sources/regulation/resolution-r77-supplier-records.md",
+   "dest": "07_changes/03_domain_updates/resolution-r77-supplier-records.md",
+   "node": {
+    "id": "EVT-004",
+    "type": "change",
+    "domain": "business"
+   },
+   "registry": {
+    "id": "F-06",
+    "kind": "domain_update",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-15T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/design/prototype-supplier-onboarding.html",
+   "dest": "00_raw/08_new_design/prototype-supplier-onboarding.html",
+   "node": null,
+   "registry": {
+    "id": "F-07",
+    "kind": "new_design",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-16T00:00:00+00:00",
+    "role": "diseno_nuevo"
+   }
+  },
+  {
+   "file": "sources/client/threshold-reply-2026-11-20.md",
+   "dest": "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "node": {
+    "id": "EVT-005",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-08",
+    "kind": "client_response",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-20T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/answers/answers-round1.md",
+   "dest": "07_changes/00_client_responses/answers-round1.md",
+   "node": {
+    "id": "EVT-006",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-09",
+    "kind": "client_response",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-21T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/answers/workshop-answers-v1.md",
+   "dest": "07_changes/00_client_responses/workshop-answers-v1.md",
+   "node": {
+    "id": "EVT-007",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-10",
+    "kind": "client_response",
+    "validity": "superseded",
+    "superseded_by": "F-13",
+    "registered_at": "2026-11-22T00:00:00+00:00",
+    "reason": "version 2 of the workshop answers"
+   }
+  },
+  {
+   "file": "sources/interactions/interim-note-2026-11-23.md",
+   "dest": "00_raw/05_interactions/interim-note-2026-11-23.md",
+   "node": null,
+   "registry": {
+    "id": "F-11",
+    "kind": "interaction",
+    "validity": "retired",
+    "superseded_by": null,
+    "registered_at": "2026-11-23T00:00:00+00:00",
+    "reason": "withdrawn by its author, never confirmed",
+    "replacement": "F-08"
+   }
+  },
+  {
+   "file": "sources/answers/workshop-answers-v2.md",
+   "dest": "07_changes/00_client_responses/workshop-answers-v2.md",
+   "node": {
+    "id": "EVT-008",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-13",
+    "kind": "client_response",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-11-29T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/change/change-request-cr1.md",
+   "dest": "07_changes/CHG-001/change-request-cr1.md",
+   "node": {
+    "id": "CHG-001",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-14",
+    "kind": "client_requirement",
+    "validity": "superseded",
+    "superseded_by": "F-15",
+    "registered_at": "2026-12-01T00:00:00+00:00",
+    "topic": "draft retention (BR-11)",
+    "reason": "CR-2 (F-15) replaces the 30 days of BR-11 with 60 days; the reminder rule BR-12 stays in force"
+   }
+  },
+  {
+   "file": "sources/change/change-request-cr2.md",
+   "dest": "07_changes/CHG-002/change-request-cr2.md",
+   "node": {
+    "id": "CHG-002",
+    "type": "change",
+    "domain": "product"
+   },
+   "registry": {
+    "id": "F-15",
+    "kind": "client_requirement",
+    "validity": "current",
+    "superseded_by": null,
+    "registered_at": "2026-12-03T00:00:00+00:00"
+   }
+  },
+  {
+   "file": "sources/discovery/cross_contradictions.md",
+   "dest": "01_discovery/cross_contradictions.md",
+   "node": null,
+   "indexed": false,
+   "note": "Sentinel output of /cross (nothing found); not a graph node and outside the indexed folders, as in the 0.51.0 benchmark"
+  }
+ ]
+}

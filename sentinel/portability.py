@@ -10,6 +10,7 @@ OPTIONAL_THIRD_PARTY_IMPORTS = {
     "lancedb",
     "mcp",
     "model2vec",
+    "pyarrow",  # a lancedb dependency: the LanceDB table schema (sentinel/memory.py)
     "sentence_transformers",
 }
 
