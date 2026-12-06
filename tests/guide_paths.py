@@ -83,5 +83,5 @@ INC9C_LEDGER = {
     # H29-10 SC-10 English words, H29-11 CD-01 /maturity before /ingest, H29-12 CD-05 v2 brief readiness, H29-13 CD-06 --describe required,
     # H29-14 CD-08 unknown change language.
     "H29-07": "open", "H29-08": "open", "H29-09": "open", "H29-10": "open", "H29-11": "open", "H29-12": "open",
-    "H29-13": "open", "H29-14": "open",
+    "H29-13": "fixed", "H29-14": "fixed",
 }

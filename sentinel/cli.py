@@ -191,12 +191,16 @@ def _warn_incomplete_brief_settings(project_id: str) -> None:
 def run_command(args, argv: list[str]) -> int:
     if args.command in {"validate", "next", "status", "quality"} and getattr(args, "release", None) and getattr(args, "change", None):
         from .changes import change_language, get_change
+        from .core.text import project_language
         from .errors import InputError
 
         try:
             language = change_language(args.project_id, get_change(args.project_id, args.change))
-        except Exception:  # an unknown change or workspace is reported by the command itself
-            language = "es"
+        except Exception:  # an unknown change: the refusal follows the workspace language (H29-14)
+            try:
+                language = project_language(args.project_id)
+            except Exception:  # an unreadable workspace is reported by the command itself
+                language = "en"
         again = f"/{args.command} {args.project_id} --change {args.change}"
         if language == "en":
             message = f"--release with --change exists for /specs and /backlog; for the rest run {again}"
