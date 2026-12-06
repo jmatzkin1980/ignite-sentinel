@@ -4,6 +4,7 @@ import json
 import os
 import stat
 import tempfile
+import time
 from copy import deepcopy
 from hashlib import sha256
 from pathlib import Path
@@ -240,6 +241,29 @@ def _translate_newlines(text: str, newline: str | None) -> str:
     return text if newline in ("", "\n") else text.replace("\n", newline)
 
 
+# H29-06: Windows refuses `os.replace` with PermissionError while another program (antivirus, indexer, editor, sync client)
+# holds the destination for a moment. Bounded exponential backoff: 0.05 + 0.1 + 0.2 + 0.4 + 0.8 s = 1.55 s over 6 attempts.
+# A refusal that lasts may also be a read-only destination (final review M-1): the message names both causes.
+REPLACE_ATTEMPTS = 6
+REPLACE_BACKOFF_SECONDS = 0.05
+
+
+def _replace_with_retry(temporary: str, destination: Path) -> None:
+    delay = REPLACE_BACKOFF_SECONDS
+    for attempt in range(1, REPLACE_ATTEMPTS + 1):
+        try:
+            os.replace(temporary, destination)
+            return
+        except PermissionError:
+            if attempt == REPLACE_ATTEMPTS:
+                raise WorkspaceBusy(
+                    f"{destination.as_posix()} could not be replaced: another program holds it, or it is read-only.",
+                    "Run the command again.",
+                ) from None
+            time.sleep(delay)
+            delay *= 2
+
+
 def _atomic_write(destination: Path, data: "bytes | Iterable[bytes]") -> None:
     destination.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -255,7 +279,7 @@ def _atomic_write(destination: Path, data: "bytes | Iterable[bytes]") -> None:
             os.fsync(handle.fileno())
         if os.name != "nt":
             os.chmod(temporary, mode)
-        os.replace(temporary, destination)
+        _replace_with_retry(temporary, destination)
     except BaseException:
         try:
             os.unlink(temporary)

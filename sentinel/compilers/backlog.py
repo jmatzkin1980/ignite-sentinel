@@ -8,7 +8,7 @@ from ..core.markdown import frontmatter_list
 from ..slicing_model import load_slicing_model
 from .prd import (
     BACKLOG_TRACE_TYPES, EARS_REQUIREMENT_ID_RE, context_trace_cell, ears_trace_ids, graph_trace_ids, plan_lenses_cell,
-    render_ears_requirements_table,
+    render_ears_requirements_table, render_out_of_force_note,
 )
 
 BACKLOG_CONTEXT_PACK = "08_context_packs/backlog_generation.json"
@@ -288,6 +288,8 @@ def render_epic(project_id: str, stories: list[dict[str, Any]], backlog_context:
     domain_coverage = stories[0].get("domain_coverage", build_domain_context_coverage(backlog_context)) if stories else build_domain_context_coverage(backlog_context)
     readiness = backlog_context.get("implementation_readiness", {})
     ears_block = render_ears_requirements_table(backlog_context)
+    out_of_force = render_out_of_force_note(backlog_context, "en", "##")  # H29-04: '' when every rule is in force
+    out_of_force = f"\n{out_of_force}" if out_of_force else ""
     trace_frontmatter = frontmatter_list(["REQ-001", *ears_trace_ids(backlog_context), "PRD-001", "SPEC-001"])
     slicing_model = load_slicing_model()
     return f"""---
@@ -323,7 +325,7 @@ Deliver the first ordered set of vertical slices derived from evidence-backed Sp
 These normalized statements come from `02_requirements/requirements.md`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs when planning or testing the backlog.
 
 {ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
-
+{out_of_force}
 ## Domain Context Coverage
 
 Backlog generation consumes living domain context when Technology, Design, Quality, Delivery or other roles add files to the workspace and those files are ingested or synced. The backlog cites retrieved evidence when available and leaves `[PENDING DOMAIN CONTEXT]` when a domain contract is still missing.
@@ -406,6 +408,8 @@ def render_enabler_epic(
     value_rows = "\n".join(f"| `{story['id']}` | {story['title']} |" for story in value_stories)
     domain_coverage = enablers[0].get("domain_coverage", build_domain_context_coverage(backlog_context)) if enablers else build_domain_context_coverage(backlog_context)
     ears_block = render_ears_requirements_table(backlog_context)
+    out_of_force = render_out_of_force_note(backlog_context, "en", "##")  # H29-04: '' when every rule is in force
+    out_of_force = f"\n{out_of_force}" if out_of_force else ""
     trace_frontmatter = frontmatter_list(["REQ-001", *ears_trace_ids(backlog_context), "PRD-001", "SPEC-001"])
     return f"""---
 id: EPIC-002
@@ -431,7 +435,7 @@ This epic exists only for implementation enablers that must be built in advance 
 ## Confirmed EARS Requirements
 
 {ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
-
+{out_of_force}
 ## Accepted Enabler Test
 
 An item belongs here only when all checks pass:

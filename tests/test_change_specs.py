@@ -168,10 +168,16 @@ class ChangeSpecs(SnapshotWorkspaceCase):
     def test_superseded_row_loses_its_unit_on_rerun(self):
         first = json.loads(run_ok(["specs", "BORR", "--change", self.cid]))
         reworded = ACCEPTANCE.replace("conservar los datos cargados", "conservar los datos ingresados")
-        res = answer("BORR", self.cid, "r.md", reworded)
-        self.assertEqual(len(res["superseded_rows"]), 1)
+        asked = answer("BORR", self.cid, "r.md", reworded)
+        self.assertEqual(asked["superseded_rows"], [], "0.52.0 (final review I-2): a rewording asks before it supersedes")
+        from sentinel.coverage_question import change_questions
+        from test_guide_scenarios_inc9d_coverage import coverage_answer
+
+        (question,) = change_questions("BORR", self.cid)
+        res = answer("BORR", self.cid, "q.md", coverage_answer("es", question, "A"))
+        self.assertEqual(len(res["coverage"][0]["replaced"]), 1)
         rows = workspace_path("BORR") / "02_requirements" / self.cid / "requirements.md"
-        old_id = res["superseded_rows"][0]
+        old_id = res["coverage"][0]["replaced"][0]
         old_unit = json.loads(registry_path("BORR").read_text(encoding="utf-8"))["families"]["SPEC-U"]["issued"][old_id]
         self.assertIn(old_unit, first["units"])
         second = json.loads(run_ok(["specs", "BORR", "--change", self.cid]))

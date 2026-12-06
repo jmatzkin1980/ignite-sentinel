@@ -5,8 +5,9 @@
 longer answers with any EARS row, the omission question opens (`coverage_question.open_omission`, cause
 `superseded_source`). The exception (P2, 2026-12-04): F-NEW's copy retires a rule explicitly (`Delta: REMOVED` next to its
 id or a quote of it), and that rule is retired without asking (`retire_explicitly`). A gap F-NEW answered again already went
-through `screen_rows` in its own `/sync` (2a), so it is never asked twice. Before the first backlog nothing changes (rules are
-not replaced before it, 0.43.0). The change side keeps running its touched set (`sources._touched_set_after_confirm`).
+through `screen_rows` in its own `/sync` (2a), so it is never asked twice. Before the first backlog too (0.52.0, final review
+I-1, the H29-02 ruling that re-answers are screened before the backlog): an explicit `Delta: REMOVED` retires its rule and an
+omission asks, the same as after it. The change side keeps running its touched set (`sources._touched_set_after_confirm`).
 """
 from __future__ import annotations
 
@@ -43,8 +44,7 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
     """Ask for (or retire, when explicit) the rules in force of `old_id` that `new_id` no longer answers.
 
     Returns `{"questions_opened": [GAP-COV ids], "rules_retired": [REQ-EARS ids]}` (both empty when nothing applies: a row
-    with no /sync event, no rules in force, no backlog yet, or a workspace with no project gaps.md / requirements.md)."""
-    from .compilers.specs import project_backlog_exists
+    with no /sync event, no rules in force, or a workspace with no project gaps.md / requirements.md)."""
     from .core.paths import workspace_path
     from .coverage_question import (
         explicit_retirements, open_omission, open_question_naming, retire_explicitly, rules_by_record, rules_in_force,
@@ -56,7 +56,7 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
     settled: dict[str, list[str]] = {"questions_opened": [], "rules_retired": []}
     base = workspace_path(project_id)
     requirements, gaps = base / "02_requirements" / "requirements.md", base / "01_discovery" / "gaps.md"
-    if not (requirements.is_file() and gaps.is_file() and project_backlog_exists(base)):
+    if not (requirements.is_file() and gaps.is_file()):
         return settled
     manifest = load_source_manifest(project_id)
     old_records = records_of_source(manifest, old_id)

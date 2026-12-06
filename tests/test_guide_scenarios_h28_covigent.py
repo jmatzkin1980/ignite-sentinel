@@ -163,16 +163,24 @@ class TestKeptRuleEs(_KeptRule, SnapshotWorkspaceCase):
 
 
 class TestWithoutAKeptRule(_ProjectCoverage, SnapshotWorkspaceCase):
-    """Control, green today: with one record in force (same-count answers) nothing extra is asked."""
+    """Control: with one record in force (same-count answers) each re-answer asks once and answer A replaces by text.
 
-    def test_without_a_kept_rule_nothing_changes(self) -> None:
+    H29-02 (0.52.0, SC-02): this control pinned "nothing is asked, the same count pairs by position" (0.43.0); a same-count
+    re-answer now asks too. What it still pins: one record in force at a time, one question per re-answer, A chains."""
+
+    def test_without_a_kept_rule_each_re_answer_asks_once(self) -> None:
         t = {"answer": "Answer", "owner": "Owner / source", "evidence": "Evidence or reference", "status": "Decision status"}
         for index, extra in enumerate(("", " and the date")):
             text = (f"### GAP-ACCEPTANCE\n- {t['answer']}: {self.same_count[:-1]}{extra}.\n- {t['owner']}: Head of Purchasing\n"
                     f"- {t['evidence']}: board note 2026-11-2{index + 7}\n- {t['status']}: confirmed\n")
             Path(f"input/same-{index}.md").write_text(text, encoding="utf-8")
             self.reanswer(f"input/same-{index}.md")
-        self.assertEqual(coverage_gaps(), [])
+            pending = [gap_id for gap_id, status in coverage_gaps() if status == "OPEN"]
+            self.assertEqual(len(pending), 1, f"expected one open GAP-COV question, found {coverage_gaps()}")
+            Path(f"input/cov-{index}.md").write_text(coverage_answer("en", pending[0], "A"), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", f"input/cov-{index}.md")
+            self.regenerate()
+        self.assertEqual([status for _, status in coverage_gaps()], ["CLOSED", "CLOSED"])
         self.assertEqual(self.replaced_units(), ["SPEC-U-001", "SPEC-U-002", "SPEC-U-003", "SPEC-U-004"])
 
 

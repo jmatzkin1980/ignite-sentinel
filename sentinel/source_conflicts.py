@@ -35,6 +35,7 @@ from pathlib import Path
 from typing import Any
 
 from .gaps import count_gaps, merge_gaps_by_topic, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
+from .gaps.model import RESPONSE_FORM_LABELS
 from .core.markdown import table_cell
 from .core.io import write_text
 from .source_routing import SCOPES, resolve_precedence, routing_data, row_authority
@@ -110,6 +111,9 @@ def _accept(subject_tokens: list[str], value: str, kv: bool) -> bool:
     return has_digit or short
 
 
+_FORM_LABELS = frozenset(_fold(label) for label in RESPONSE_FORM_LABELS)  # H29-03: the answer form's own fields
+
+
 def extract_statements(text: str) -> list[dict[str, Any]]:
     """Short assertions with their line, one per subject and line."""
     found: list[dict[str, Any]] = []
@@ -125,6 +129,8 @@ def extract_statements(text: str) -> list[dict[str, Any]]:
         if match is None:
             continue
         subject = match.group("subject").strip()
+        if kv and subject in _FORM_LABELS:  # "Evidence or reference: workshop ..." is form, not a business statement
+            continue
         value = match.group("value").strip().strip("*").strip()
         subject_tokens = _tokens(subject)
         if not _accept(subject_tokens, value, kv):

@@ -49,9 +49,7 @@ def compile_prd_sections(
     personas = extract_personas(evidence_source)
     functionals = extract_functional_signals(evidence_source)
     metrics = extract_metric_signals(evidence_source)
-    ears_rows = context.get("ears_requirements", [])
-    if not isinstance(ears_rows, list):
-        ears_rows = []
+    ears_rows = ears_rows_in_force(context)  # H29-04: a replaced or retired rule is no functional requirement
 
     def source_ref(source: str = source_path) -> str:
         label = "source" if english else "fuente"
@@ -229,6 +227,7 @@ def render_prd_full(
     fr_evidence_title = "Evidence-Backed Functional Statements" if english else "Declaraciones funcionales con evidencia del input"
     ears_title = "Confirmed EARS Requirements" if english else "Requerimientos EARS confirmados"
     ears_block = render_ears_requirements_table(context)
+    out_of_force_block = ("\n" + render_out_of_force_note(context, language, "###")) if ears_out_of_force(context) else ""
     glossary_block = render_prd_glossary(project_id, language).replace("[PENDING INPUT]", pending)
     compiled = compile_prd_sections(project_id, req_text, context, language, evidence_text, pending=pending, source_path=source_path,
                                     named_gaps=not change)
@@ -357,7 +356,7 @@ Items not backed by the brief, confirmed seeds, decisions, or retrieved domain c
 ### {ears_title}
 
 {ears_block or "No confirmed EARS rows are present yet; functional requirements above remain sourced from confirmed discovery evidence."}
-
+{out_of_force_block}
 ### FR-01 Acceptance Criteria
 
 Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers, or functional evidence above. Criteria that are still missing remain visible in discovery gaps and must not be invented in this PRD.
@@ -503,12 +502,68 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 """
 
 
+# H29-04 (0.52.0, SC-07): the heading under which specs.md, the PRD and requirements.md name the rules no longer in force.
+OUT_OF_FORCE_HEADING = {"en": "Retired or replaced EARS rules", "es": "Reglas EARS retiradas o reemplazadas"}
+
+
+def ears_out_of_force(context: dict[str, object]) -> dict[str, dict[str, str]]:
+    """H29-04: {rule: why} of the EARS rows an answer replaced or retired (`compilers.specs.rules_out_of_force`, set on
+    the context by `/specs`); empty for a context without it (the change path, the backlog pack)."""
+    found = context.get("ears_out_of_force", {}) if isinstance(context, dict) else {}
+    return found if isinstance(found, dict) else {}
+
+
+def ears_rows_in_force(context: dict[str, object]) -> list[dict[str, Any]]:
+    """The context's EARS rows minus the ones an answer replaced or retired (`ears_out_of_force`)."""
+    rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
+    if not isinstance(rows, list):
+        return []
+    gone = ears_out_of_force(context)
+    return [row for row in rows if isinstance(row, dict) and str(row.get("id", "")).strip() not in gone]
+
+
+def out_of_force_lines(out_of_force: dict[str, dict[str, str]], language: str = "en") -> list[str]:
+    """H29-04: one Markdown list line per rule no longer in force, naming what took it out (sorted by rule id).
+
+    A list, never a table row: `generation.parse_ears_requirements` reads table rows only, so a rule named here is never
+    read back as a confirmed EARS row."""
+    es = language == "es"
+    lines: list[str] = []
+    for rule in sorted(out_of_force):
+        why = out_of_force[rule]
+        question = why.get("question", "")
+        if why.get("replaced_by"):
+            how = (f"respuesta A a `{question}`" if es else f"answer A to `{question}`") if question else (
+                "una respuesta posterior a la misma pregunta" if es else "a later answer to the same question")
+            lines.append(f"- `{rule}`: {'reemplazada por' if es else 'replaced by'} `{why['replaced_by']}` ({how}).")
+        elif why.get("explicit") and why.get("cause_ref"):
+            lines.append(f"- `{rule}`: {'retirada por' if es else 'retired by'} `{why.get('retired_by', question)}` "
+                         f"(`Delta: REMOVED` {'en' if es else 'in'} `{why['cause_ref']}`).")
+        else:
+            lines.append(f"- `{rule}`: {'retirada por' if es else 'retired by'} `{why.get('retired_by', question)}` "
+                         f"({'respuesta A, sin regla en su lugar' if es else 'answer A, with no rule in its place'}).")
+    return lines
+
+
+def render_out_of_force_note(context: dict[str, object], language: str = "en", level: str = "###") -> str:
+    """The "Retired or replaced EARS rules" block of specs.md and the PRD ('' when every rule is in force)."""
+    lines = out_of_force_lines(ears_out_of_force(context), language)
+    if not lines:
+        return ""
+    intro = ("Estas reglas siguen en `02_requirements/requirements.md` (fuente de verdad) pero ya no están vigentes; no "
+             "construyas desde ellas." if language == "es" else
+             "These rules stay in `02_requirements/requirements.md` (the source of truth) but are no longer in force; do "
+             "not build from them.")
+    heading = OUT_OF_FORCE_HEADING.get(language, OUT_OF_FORCE_HEADING["en"])
+    return f"{level} {heading}\n\n{intro}\n\n" + "\n".join(lines) + "\n"
+
+
 def render_ears_requirements_table(
     context: dict[str, object],
     empty_text: str = "",
 ) -> str:
-    rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
-    if not isinstance(rows, list) or not rows:
+    rows = ears_rows_in_force(context)
+    if not rows:
         return empty_text
     rendered_rows: list[str] = []
     for row in rows:
@@ -531,10 +586,8 @@ def render_ears_requirements_table(
 
 
 def ears_trace_ids(context: dict[str, object]) -> list[str]:
-    """The valid `REQ-EARS-NNN` ids of the context's normalized EARS rows."""
-    rows = context.get("ears_requirements", []) if isinstance(context, dict) else []
-    if not isinstance(rows, list):
-        return []
+    """The valid `REQ-EARS-NNN` ids of the context's normalized EARS rows in force (H29-04: not replaced or retired)."""
+    rows = ears_rows_in_force(context)
     ids: list[str] = []
     for row in rows:
         if isinstance(row, dict):

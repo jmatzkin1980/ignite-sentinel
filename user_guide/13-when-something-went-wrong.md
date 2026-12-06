@@ -590,7 +590,7 @@ When you answer a rule question again and the earlier rules come from more than 
 {
   "key": "coverage_question",
   "title": "Answer the coverage question",
-  "text": "A new answer covers fewer rules than the one before. Say whether it replaces or complements it (GAP-COV-173A28F3): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
+  "text": "A new answer revises rules already in force. Say whether it replaces or complements them (GAP-COV-173A28F3): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
   "command": "/resolve-gaps ALTA_PROV --source PATH",
   "skill": "sentinel-gap-response"
 }

@@ -209,6 +209,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         # IMP-370: was `reopened_gaps`, but /sync never reopens a gap; these stay CLOSED.
         "closed_gaps_detected_again": reopened,
         "sync_closed_gaps": sync_resolution["closed"],
+        **({"coverage_questions": sync_resolution["coverage_questions"]} if sync_resolution.get("coverage_questions") else {}),
         "source_conflicts": conflicts,
         "answered_context_requests": answered_ctx,
         "knowledge_metabolism": metabolism,
@@ -559,7 +560,8 @@ def apply_structured_gap_responses(
     apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
     before_questions = snapshot(project_id)
     ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id)  # type: ignore[arg-type]
-    if opened_since(project_id, before_questions):
+    opened = opened_since(project_id, before_questions)
+    if opened:
         recount(project_id, result)
     for node_id in seed_ids + decision_ids:
         add_edge(project_id, change_id, node_id, "confirms")
@@ -572,6 +574,7 @@ def apply_structured_gap_responses(
         "answered": [item["id"] for item in result["answered"]],  # type: ignore[index]
         "partially_closed": [item["id"] for item in result["partially_closed"]],  # type: ignore[index]
         "open": [item["id"] for item in result["open"]],  # type: ignore[index]
+        **({"coverage_questions": opened} if opened else {}),  # H29-02: the GAP-COV questions this /sync opened
     }
 
 

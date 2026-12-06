@@ -18,6 +18,7 @@ from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
 RELEASE_MEMORY_NOTE = "not opened in a release: the memory index is the project's (run /health without --release)"
+CLIENT_EVIDENCE_DIRS = ("00_raw", "07_changes")
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
@@ -96,10 +97,15 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
 
     # IMP-332: a raw source is immutable, so its unsourced metric is governed by
     # GAP-METRIC-SOURCE; once every such gap is closed the finding clears.
-    raw_metrics_governed = metric_source_gaps_closed(gaps_text)
+    # H29-01 (0.52.0): client evidence is `00_raw/` and `07_changes/` (a `/sync` copy, a client response, their reports):
+    # both folders are exempt the same way, and a file of a retired source is never scanned.
+    metrics_governed = metric_source_gaps_closed(gaps_text)
+    retired_files = retired_source_keys(project_id)
     for path in base.rglob("*.md"):
         parts = path.relative_to(base).parts
-        if parts[0] == ".sentinel" or (parts[0] == "00_raw" and raw_metrics_governed):
+        if parts[0] == ".sentinel" or (parts[0] in CLIENT_EVIDENCE_DIRS and metrics_governed):
+            continue
+        if retired_files and memory_key(project_id, path) in retired_files:
             continue
         text = path.read_text(encoding="utf-8", errors="replace")  # a stray non-UTF-8 file must not stop every command (IMP-448: each one computes this)
         if METRIC_RE.search(text) and not re.search(r"(source|fuente|baseline|measured|medido)", text, re.I):
