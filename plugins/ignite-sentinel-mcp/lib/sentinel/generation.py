@@ -596,6 +596,8 @@ def _generate_backlog(
         **({"replaced_stories": replacements["marked"]} if replacements["marked"] else {}),
         **({"replacement_review": replacements["review"]} if replacements["review"] else {}),
         **({"retired_stories": replacements["retired"]} if replacements["retired"] else {}),
+        # 0.52.0 release review I-1: the stories of rules an open GAP-COV question holds, {story: question}
+        **({"blocked_stories": blocked} if (blocked := {str(s["id"]): str(s["blocked_by"]) for s in story_specs if s.get("blocked_by")}) else {}),
     }
 
 
@@ -764,6 +766,8 @@ def implementation_readiness_for_story(story: dict[str, Any]) -> dict[str, Any]:
     pending_contract = pending_execution_fields(execution)
     blockers = [f"Pending domain context: {domain}" for domain in pending_domains]
     blockers.extend(f"Pending execution field: {field}" for field in pending_contract)
+    if story.get("blocked_by"):  # 0.52.0 release review I-1: an open GAP-COV question holds the story's rule
+        blockers.insert(0, f"Pending decision: {story['blocked_by']}")
     status = "ready" if not blockers else "needs-context"
     score_basis = len(required_domains_for_story(story)) + 3  # domains + execution contract fields
     readiness_score = round(max(0.0, 1.0 - len(blockers) / score_basis), 3)
@@ -937,8 +941,11 @@ def pending_execution_fields(execution: dict[str, Any]) -> list[str]:
 
 def ears_node_status(ears_id: str, out_of_force: dict[str, dict[str, str]]) -> str:
     """H29-04 (fix round 2): the graph status of an EARS node: `replaced` or `retired` once an answer took the rule out of
-    force (`rules_out_of_force`), else `confirmed`; the traceability matrix shows it."""
+    force (`rules_out_of_force`), `pending_decision` while an open question holds it (release review I-1), else
+    `confirmed`; the traceability matrix shows it."""
     why = out_of_force.get(ears_id) or {}
+    if why.get("pending"):  # release review I-1: an open GAP-COV question holds it
+        return "pending_decision"
     return "replaced" if why.get("replaced_by") else "retired" if why.get("retired_by") else "confirmed"
 
 

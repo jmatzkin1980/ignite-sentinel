@@ -322,8 +322,11 @@ def brief_settings_proposal(project_id: str) -> dict[str, Any]:
     """IMP-435 (A-09): the one proposal of the brief settings, from the requirement register the brief is built from.
 
     `/next`, `/brief` and the gap question all read it, so they never propose different values for the same request."""
+    from .compilers.specs import strip_out_of_force_section
+
     path = workspace_path(project_id) / "02_requirements" / "requirements.md"
-    return propose_brief_settings(path.read_text(encoding="utf-8") if path.exists() else "")
+    # release review m-6: without the regenerated "Retired or replaced EARS rules" section ("replaced" is a migration cue)
+    return propose_brief_settings(strip_out_of_force_section(path.read_text(encoding="utf-8")) if path.exists() else "")
 
 
 def settings_status(project_id: str) -> dict[str, Any]:

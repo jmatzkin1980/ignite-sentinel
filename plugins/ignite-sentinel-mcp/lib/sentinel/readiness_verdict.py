@@ -548,6 +548,12 @@ def next_step(
     return step
 
 
+def _only_coverage_blocks(ws: WorkspaceState) -> bool:
+    """0.52.0 release review I-1: every blocker is an open coverage question (`coverage_question_open`): `/next` names the
+    question with its own key, as before it blocked health."""
+    return bool(ws.blockers) and not ws.refresh_pending and all(line.code == "coverage_question_open" for line in ws.blockers)
+
+
 def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any], ws: WorkspaceState, *, has_stories: bool,
                  has_brief: bool, assumed_blocking: list[str] | None) -> dict[str, Any]:
     counts = verdict["counts"]
@@ -567,7 +573,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         key = "fix_brief"
     elif stage in POST_BRIEF_STAGES and not has_brief:
         key = "brief_missing"  # IMP-325: a deleted brief used to be ignored past /brief
-    elif (dirty or ws.refresh_pending) and ws.fixes:
+    elif (dirty or ws.refresh_pending) and ws.fixes and not _only_coverage_blocks(ws):
         # IMP-369: the same classification as the DIRTY gate of /backlog, so /next names the
         # concrete command ("Run /specs, then /backlog.") instead of "fix what is unhealthy".
         return health_fix_step(project_id, list(ws.fixes), only_backlog=ws.only_backlog)

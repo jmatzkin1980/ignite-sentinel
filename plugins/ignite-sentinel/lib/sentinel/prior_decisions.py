@@ -164,15 +164,17 @@ def _earlier_scope_priors(project_id: str, change_id: str, closed: list[dict[str
     changes (newest first) and then in the project (`earlier_rules`). Every answer that is not an identical repeat of them
     (`needs_question`, the one comparer: the same count, more, fewer, or a prose answer with no rule) gets an entry: the
     caller opens the change's question for it (`scope`, so the note reads "already decided in GAP-X (project)" / "(CHG-nnn)").
-    No text link is required: prose has no text to link, and it is the same question. An answer with a `Delta: REMOVED` row
-    is explicit input and asks nothing (the rule of a re-answer inside a change).
+    No text link is required: prose has no text to link, and it is the same question. 0.52.0 release review I-2 (owner
+    rule): a `Delta: REMOVED` row asks nothing only for the earlier rule it names by id or quotes (`split_removals`); a
+    REMOVED row that names no earlier rule is compared like any other row, so it asks (the rule of a re-answer inside a
+    change, `_reconcile_groups`).
 
     A question with no earlier rules whose new rows say `Delta: MODIFIED` must reach the project rule they modify: each such
     row is matched (`match_by_text`, its threshold) against every project rule in force (`project_rules_in_force`). Exactly
     one match links it (the entry names it in `rules`, scope project); none or several (never guessed) leave the row in the
     second list (`modified_unlinked` of the /resolve-gaps result)."""
     from .change_requirements import load_change_ears
-    from .coverage_question import match_by_text, needs_question
+    from .coverage_question import match_by_text, needs_question, split_removals
     from .workspace import workspace_path
 
     priors = load_priors(workspace_path(project_id), change_id)
@@ -186,10 +188,18 @@ def _earlier_scope_priors(project_id: str, change_id: str, closed: list[dict[str
             continue
         rows = load_change_ears(project_id, change_id) if rows is None else rows
         mine = _rows_of(rows, key)
-        if any(r["delta"].strip("`").upper() == "REMOVED" for r in mine):
-            continue  # explicit input (`Delta: REMOVED`) applies without asking, as inside a change (`_reconcile_groups`)
         new = [{"id": r["id"], "statement": r["statement"]} for r in mine]
         earlier = earlier_rules(project_id, change_id, key)
+        removed = [r for r in mine if r["delta"].strip("`").upper() == "REMOVED"]
+        if removed and earlier is not None:
+            # release review I-2 (owner rule): a `Delta: REMOVED` row asks nothing only for the earlier rule it names (id or
+            # quoted text); what it does not name, and every row that names nothing, is compared as usual
+            left, _named, linked = split_removals(earlier[1], [r["statement"] for r in removed])
+            linked_ids = {removed[i]["id"] for i in linked}
+            new = [item for item in new if item["id"] not in linked_ids]
+            earlier = (earlier[0], left) if left else None
+            if earlier is None:
+                continue  # every earlier rule is named by a REMOVED row: explicit input, it applies without asking
         named: list[str] = []
         if earlier is None:
             modified = [r for r in mine if r["delta"].strip("`").upper() == "MODIFIED"]
@@ -226,7 +236,9 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
     newest rows (its row in gaps.md re-rendered, `refresh_change_row`; listed in `questions`); identical to the earlier
     decision's rules, it is moot (the `release_moot` note) and the entry is overridden. An entry answered B (`complemented`) is never overridden here."""
     from .change_requirements import load_change_ears
-    from .coverage_question import _save_change, change_questions, needs_question, open_change_question, refresh_change_row
+    from .coverage_question import (
+        _save_change, change_questions, needs_question, open_change_question, refresh_change_row, refreshed_entry,
+    )
     from .workspace import workspace_path
 
     base = workspace_path(project_id)
@@ -249,12 +261,19 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
             continue
         rows = load_change_ears(project_id, change_id) if rows is None else rows
         new = [{"id": r["id"], "statement": r["statement"]} for r in _rows_of(rows, key)]
+        if pending:  # release review m-3: the pending rows the question keeps active are not this answer unless it says them
+            from .coverage_question import flat_statement
+            from .gap_resolution import ears_statements
+
+            held = {str(i["id"]) for _, q in pending for i in [*q.get("new", []), *q.get("drafts", [])] if isinstance(i, dict)}
+            said = {flat_statement(text) for text, _ in ears_statements(str(gap.get("answer", "")))}
+            new = [n for n in new if n["id"] not in held or flat_statement(n["statement"]) in said]
         old = pending[0][1]["old"] if pending else prior_rules(project_id, change_id, entry)
         if needs_question([[{"id": o["id"], "statement": o["statement"]} for o in old]], new):
             if pending:  # still different: the open question now asks about the newest rows, in the store and in gaps.md
                 found = change_questions(project_id, change_id)
-                for gap_id, question in pending:
-                    found[gap_id] = {**question, "new": new}
+                for gap_id, question in pending:  # release review m-3: the earlier pending answer stays, as a named draft
+                    found[gap_id] = refreshed_entry(question, new)
                 _save_change(project_id, change_id, found)
                 for gap_id, _ in pending:
                     refresh_change_row(project_id, change_id, gap_id, found[gap_id], language)
@@ -264,22 +283,33 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
                                                    str(gap.get("lens", "")).strip("`") or "product", kind=KIND_PRIOR))
             continue
         if pending:  # the newest answer repeats the earlier decision's rules: nothing is left to ask
-            _release_prior(project_id, change_id, [i for i, _ in pending], language)
+            _release_prior(project_id, change_id, [i for i, _ in pending], language, {n["id"] for n in new})
         overridden.append(key)
     if overridden:
         save_priors(base, change_id, {**priors, **{i: {**priors[i], "overridden": True} for i in overridden}})
     return {"overridden": overridden, "questions": opened, "coverage": [], "modified_unlinked": unlinked}
 
 
-def _release_prior(project_id: str, change_id: str, moot: list[str], language: str) -> None:
-    """A new answer covers every earlier rule the question held: it closes with the note of `release_moot`."""
+def _release_prior(project_id: str, change_id: str, moot: list[str], language: str, newest: set[str] | None = None) -> None:
+    """A new answer covers every earlier rule the question held: it closes with the note of `release_moot`.
+
+    Release review m-3: the pending answers it held (its `new` rows and drafts) are kept active while it is open; once it is
+    moot the newest answer stands, so the ones the newest answer no longer has move to the superseded table."""
+    from .change_requirements import load_change_ears, move_rows
     from .coverage_question import _save_change, change_questions
     from .crosses.record import retire_change_gaps
 
     found = change_questions(project_id, change_id)
+    stale: list[str] = []
     for gap_id in moot:
-        found[gap_id] = {**found[gap_id], "status": "moot"}
+        entry = found[gap_id]
+        stale += [str(i["id"]) for i in [*entry.get("new", []), *entry.get("drafts", [])]
+                  if isinstance(i, dict) and str(i["id"]) not in (newest or set()) and str(i["id"]) not in stale]
+        found[gap_id] = {**entry, "status": "moot"}
     _save_change(project_id, change_id, found)
+    if stale:
+        active = {str(r["id"]) for r in load_change_ears(project_id, change_id)}
+        move_rows(project_id, change_id, [i for i in stale if i in active], [], language)
     retire_change_gaps(project_id, change_id, moot, "ya no hace falta: la respuesta nueva cubre las reglas anteriores" if language == "es"
                        else "no longer needed: the new answer covers the earlier rules")
 
@@ -307,13 +337,14 @@ def apply_prior_answers(project_id: str, change_id: str, closed: list[dict], lan
         if entry is None or entry.get("kind") != KIND_PRIOR or option not in ("A", "B") or entry.get("option") == option:
             continue
         key = str(entry["key"])
-        before = dict(entry.get("replaces") or {})
+        before = {**(entry.get("replaces") or {}), **(entry.get("retires") or {})}  # m-3: a flip to B restores the drafts too
         carried: dict[str, str] = dict(entry.get("carried") or {})
         decided = choose(entry, option)
         decided["replaces"] = {o: n for o, n in decided["replaces"].items() if o != n}
         active = {r["id"] for r in load_change_ears(project_id, change_id)}
-        if option == "A":
-            moved = move_rows(project_id, change_id, [i for i in [*decided["replaces"], *carried.values()] if i in active], [], language)
+        if option == "A":  # release review m-3: A also retires the drafts the refreshed question names (`retires`)
+            moved = move_rows(project_id, change_id, [i for i in [*decided["replaces"], *(decided.get("retires") or {}),
+                                                                  *carried.values()] if i in active], [], language)
         else:
             moved = move_rows(project_id, change_id, [], [*before, *carried.values()], language)
         added: list[str] = []

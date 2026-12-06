@@ -384,6 +384,9 @@ def ingest_change(project_id: str, source: Path) -> dict:
     # GAP-SCOPE carries the border: it is always asked, whether or not its token check fires.
     found.setdefault("GAP-SCOPE", _scope_gap())
     gaps = [found[gap_id] for gap_id in SCOPE_ROUND_IDS if gap_id in found]
+    # 0.52.0 release review I-3: a figure with no source in the request is asked in the change's own gaps.md (the project
+    # check of the lens checklist); once it is closed, /health no longer scans the request (`change_metric_governed_files`)
+    gaps += [gap for gap in detect_gaps(text, context) if gap["id"] == "GAP-METRIC-SOURCE"]
     gaps_path = change_gaps_path(base, change_id)
     write_text(gaps_path, render_gaps(project_id, gaps, change_id, language, gaps_path.with_name("gap_elicitation.json")))
 

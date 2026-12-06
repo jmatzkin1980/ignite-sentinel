@@ -62,6 +62,7 @@ def read_spec_units(project_id: str) -> list[dict[str, Any]]:
                 "pattern": spec_unit_pattern(text),
                 "replaced_by": str(frontmatter.get("replaced_by", "")).strip(),
                 "retired_by": str(frontmatter.get("retired_by", "")).strip(),
+                "pending_decision": str(frontmatter.get("pending_decision", "")).strip(),
             }
         )
     return units
@@ -319,7 +320,9 @@ def update_implementation_readiness_stale_units(project_id: str, changed: list[d
 def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: bool = True) -> dict[str, dict[str, str]]:
     """H29-04 (0.52.0, SC-07): {rule: why} of the EARS rows of `rows` an answer replaced or retired, read once per `/specs`.
 
-    `why` is `{"replaced_by": new rule, "question": GAP-COV id or ""}` (replaced: `replaced_ears_rows` with the stamped
+    `why` is `{"pending": GAP-COV id, "question"}` (0.52.0 release review I-1: a rule an open replace-or-complement
+    question holds, `coverage_question.pending_rules`: neither confirmed nor out of force for good), or
+    `{"replaced_by": new rule, "question": GAP-COV id or ""}` (replaced: `replaced_ears_rows` with the stamped
     rows, the answers A and the asked rows; a legacy position pairing has no question) or `{"retired_by": GAP-COV id,
     "question", "cause", "cause_ref", "explicit"}` (retired with nothing in its place: `coverage_question.retired_rules`).
     Replaced wins over retired, as on the unit files. `write_spec_units` marks the units from it; specs.md, the PRD and
@@ -328,7 +331,7 @@ def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: b
     # owner decision 1 + review I-2: stamping (`ears_after_backlog`) starts after the first project backlog; H29-02: a new
     # re-answer is asked (`GAP-COV-*`) before and after it, and only legacy stamped records still pair by position
     from ..core.text import project_language
-    from ..coverage_question import answered_rules, asked_rows, explicit_replacements, reconcile_legacy_pairs, retired_rules
+    from ..coverage_question import answered_rules, asked_rows, explicit_replacements, pending_rules, reconcile_legacy_pairs, retired_rules
 
     if reconcile:
         reconcile_legacy_pairs(project_id, rows, project_language(project_id))  # final review I-1: 0.43.0 paired by position
@@ -345,6 +348,9 @@ def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: b
             found = answered.get(rule, {})
             out[rule] = {"retired_by": question, "question": question, "cause": found.get("cause", ""),
                          "cause_ref": found.get("cause_ref", ""), "explicit": found.get("explicit", "")}
+    for rule, question in pending_rules(project_id).items():  # release review I-1: held by an open question, not confirmed
+        if rule in known and rule not in out:
+            out[rule] = {"pending": question, "question": question}
     return out
 
 
@@ -369,6 +375,11 @@ def write_spec_units(project_id: str, context: dict[str, object], source_name: s
         ears = [str(e) for e in unit.get("ears", [])]
         if ears and not unit.get("replaced_by") and all(e in retired for e in ears):
             unit["retired_by"] = retired[ears[0]]
+    pending = {rule: why["pending"] for rule, why in out.items() if why.get("pending")}
+    for unit in units:  # release review I-1: an open question holds the rule; no story is built from it until it is answered
+        ears = [str(e) for e in unit.get("ears", [])]
+        if ears and not unit.get("replaced_by") and not unit.get("retired_by") and all(e in pending for e in ears):
+            unit["pending_decision"] = pending[ears[0]]
     active_paths: set[Path] = set()
     language = project_language(project_id)  # IMP-450 (final review M-4): in the project language, like a change unit
     for unit in units:
@@ -461,6 +472,7 @@ UNIT_LABELS = {
         "execution": "Execution Pointer", "project": "Project", "pattern": "Pattern", "answer": "Source answer",
         "replaced": "Replaced by {unit}: a later answer to the same question changed this rule; do not build from this unit.",
         "retired": "Retired by {gap}: the answer to that question retired this rule with nothing in its place; do not build from this unit.",
+        "pending": "Pending decision ({gap}): the question asks whether a re-answer replaces or complements this rule; do not build from this unit until it is answered.",
         "bounded": ("Use this unit as the bounded execution context for backlog slicing. Retrieve domain context only for "
                     "the surfaces, risks, and validation evidence needed by this statement."),
         "missing": ("Missing implementation detail remains a `GAP-*` or `[PENDING DOMAIN CONTEXT]`; do not infer "
@@ -473,6 +485,7 @@ UNIT_LABELS = {
         "execution": "Puntero de ejecución", "project": "Proyecto", "pattern": "Patrón", "answer": "Respuesta de origen",
         "replaced": "Reemplazada por {unit}: una respuesta posterior a la misma pregunta cambió esta regla; no construyas desde esta unidad.",
         "retired": "Retirada por {gap}: la respuesta a esa pregunta retiró esta regla sin nada en su lugar; no construyas desde esta unidad.",
+        "pending": "Pendiente de decisión ({gap}): la pregunta pide decidir si una nueva respuesta reemplaza o complementa esta regla; no construyas desde esta unidad hasta responderla.",
         "bounded": ("Usá esta unidad como el contexto de ejecución acotado para cortar el backlog. Recuperá contexto de "
                     "dominio sólo para las superficies, riesgos y evidencia de validación que pide este enunciado."),
         "missing": ("El detalle de implementación que falte sigue siendo un `GAP-*` o `[PENDING DOMAIN CONTEXT]`; no "
@@ -499,6 +512,9 @@ def render_spec_unit(project_id: str, unit: dict[str, object], language: str = "
     if unit.get("retired_by"):  # IMP-450: retired with no successor
         replaced_line += f"retired_by: {unit['retired_by']}\n"
         replaced_body += f"- {lab['retired'].format(gap=unit['retired_by'])}\n"
+    if unit.get("pending_decision"):  # release review I-1: an open GAP-COV question holds the rule
+        replaced_line += f"pending_decision: {unit['pending_decision']}\n"
+        replaced_body += f"- {lab['pending'].format(gap=unit['pending_decision'])}\n"
     return f"""---
 id: {unit['id']}
 status: {unit['status']}
@@ -535,11 +551,14 @@ sources:
 
 
 def unit_mark(unit: dict[str, object]) -> str:
-    """H29-04: the prefix the spec-units index gives a unit an answer replaced or retired ('' for a unit in force)."""
+    """H29-04: the prefix the spec-units index gives a unit an answer replaced or retired, or an open question holds
+    (release review I-1); '' for a unit in force."""
     if unit.get("replaced_by"):
         return f"**Replaced by `{unit['replaced_by']}`; do not build from this unit.** "
     if unit.get("retired_by"):
         return f"**Retired by `{unit['retired_by']}`; do not build from this unit.** "
+    if unit.get("pending_decision"):  # release review I-1
+        return f"**Pending decision (`{unit['pending_decision']}`); do not build from this unit until it is answered.** "
     return ""
 
 
@@ -568,7 +587,7 @@ def render_backlog_seed_rows(spec_units: list[dict[str, object]] | None) -> str:
             f"| `{unit['id']}` | Slice the behavior described by this unit into the smallest meaningful value story. | User Story Candidate | {ears} |"
         )
     # M-5: every unit is out of force: say so, not "no unit exists yet"
-    return "\n".join(rows) or "| `N/A` | Every spec unit is retired or replaced; nothing to seed. | Follow-up | `N/A` |"
+    return "\n".join(rows) or "| `N/A` | Every spec unit is retired, replaced or pending a decision; nothing to seed. | Follow-up | `N/A` |"
 
 
 def render_specs(project_id: str, req_text: str, context: dict[str, object], source_name: str, spec_units: list[dict[str, object]] | None = None) -> str:

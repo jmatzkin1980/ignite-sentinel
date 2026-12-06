@@ -529,6 +529,14 @@ def _story_statement(story: dict[str, Any], inline: bool) -> str:
     return ", ".join(parts) if inline else ",\n".join(parts)
 
 
+def blocked_note(story: dict[str, Any]) -> str:
+    """0.52.0 release review I-1: the line a story built from a rule an open GAP-COV question holds carries ('' otherwise)."""
+    if not story.get("blocked_by"):
+        return ""
+    return (f"\n**Blocked by `{story['blocked_by']}`:** an open \"replace or complement?\" question holds this story's rule; "
+            "it is not confirmed, so do not build this story until the question is answered (/resolve-gaps).\n")
+
+
 def render_story_section(story: dict[str, Any], story_format: str = "user") -> str:
     dependencies = ", ".join(story["dependencies"]) or "None"
     acceptance = "\n\n".join(render_gherkin_criterion(item) for item in story["acceptance"])
@@ -536,7 +544,7 @@ def render_story_section(story: dict[str, Any], story_format: str = "user") -> s
     dor = story.get("dor", {})
     dod = story.get("dod", {})
     return f"""### {story['id']} - {story['title']} [Label: {story['label']}]
-
+{blocked_note(story)}
 **Description:** {story['description']}
 
 **Lifecycle:** {story.get('status', 'Draft')} / {owner}
@@ -783,6 +791,8 @@ def render_story(project_id: str, epic_id: str, story: dict[str, Any], story_for
     replaced_front = f"replaced_by: {story['replaced_by']}\n" if story.get("replaced_by") else ""
     if story.get("retired_by"):  # IMP-450: retired by an answer, with nothing in its place
         replaced_front += f"retired_by: {story['retired_by']}\n"
+    if story.get("blocked_by"):  # 0.52.0 release review I-1: an open GAP-COV question holds its rule
+        replaced_front += f"blocked_by: {story['blocked_by']}\n"
     return f"""---
 id: {story['id']}
 project: {project_id}
@@ -798,7 +808,7 @@ type: {story['type']}
 # {story['id']} - {story['title']}
 
 This file mirrors the story embedded in its parent epic so quality and traceability tooling can address the story as an individual node.
-
+{blocked_note(story)}
 ## {"Job Story" if story_format == "job" else "User Story"}
 
 {render_story_narrative(story, story_format, inline=True)}
