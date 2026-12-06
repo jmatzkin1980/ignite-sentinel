@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
+from tests.guide_paths import expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
@@ -171,6 +172,23 @@ class _RetiredBySupersededSource:
         functional = section_of(prd, "## 4.")
         self.assertNotIn(f"`{self.retired}` |", functional.split("###")[0], "a functional requirement still cites the rule")
         self.assertIn(self.retired, section_of(prd, TEXT[self.language]["heading"]), "prd.md does not say the rule was retired")
+
+    @expected_defect("H29-04")
+    def test_backlog_epics_no_longer_list_the_rule_as_confirmed(self) -> None:
+        """Fix round 1: the backlog is derived too; no epic lists the rule as confirmed or traces it."""
+        epics = sorted((self.ws / "04_backlog").glob("EPIC-*.md"))
+        self.assertTrue(epics, "no epic was generated")
+        for path in epics:
+            text = path.read_text(encoding="utf-8")
+            confirmed = section_of(text, "## Confirmed EARS Requirements")
+            self.assertNotIn(self.retired, confirmed, f"{path.name} lists the retired rule as confirmed")
+            trace = text.split("\n---", 1)[0]  # the frontmatter
+            trace_ids = [line.strip()[2:] for line in trace.split("trace:", 1)[-1].splitlines() if line.strip().startswith("- ")]
+            self.assertNotIn(self.retired, trace_ids, f"{path.name} traces the retired rule")
+        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        for rule in self.in_force_ids():
+            self.assertIn(rule, section_of(epic, "## Confirmed EARS Requirements"), f"{rule} is in force and missing")
+        self.assertIn(self.retired, section_of(epic, "Retired or replaced EARS rules"), "EPIC-001 does not say the rule was retired")
 
     def test_requirements_keep_the_row_and_name_it_retired(self) -> None:
         text = self.read("02_requirements/requirements.md")
