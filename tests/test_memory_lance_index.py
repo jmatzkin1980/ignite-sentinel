@@ -312,6 +312,17 @@ class OptimizePanicTests(unittest.TestCase):
         self.assertEqual(table.calls, ["optimize"])
         self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
 
+    def test_index_stats_panic_does_not_abort_the_pass(self) -> None:
+        table = _FakeOptimizeTable()
+        self.broker._table = table
+        self.broker.lancedb_degraded_reason = ""
+        with mock.patch.object(table, "count_rows", side_effect=PanicException("stats panicked"), create=True):
+            with self.broker.deferred_saves():  # not forced: the due check reads the stats
+                self.broker._lance_writes_pending = True  # injects: the block wrote LanceDB rows
+        self.assertIn("PanicException", self.broker.lancedb_degraded_reason)
+        hits = self.broker.retrieve("supplier onboarding checklist", "specs", limit=5)
+        self.assertEqual([hit["artifact_id"] for hit in hits], ["F1"])
+
     def test_keyboard_interrupt_is_not_swallowed(self) -> None:
         table = _FakeOptimizeTable()
         table.fts_failures = 0
