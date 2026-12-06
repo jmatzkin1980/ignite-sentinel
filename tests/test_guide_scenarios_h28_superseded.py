@@ -21,7 +21,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.guide_paths import ROOT, expected_defect
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, FX_ES, P, JsonBackend, cli, coverage_gaps, gap_rows, ok, stage
+from tests.inc9d_support import FX, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, ok, question_verdict, stage
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
 
 FXS = ROOT / "tests" / "fixtures" / "h28_2b_sources"
@@ -116,7 +116,7 @@ class _Superseded:
         self.regenerate()
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
 
     def test_the_gap_the_new_version_answers_again_is_not_asked_twice(self) -> None:
@@ -133,7 +133,7 @@ class _Superseded:
         self.assertEqual(result.get("rules_retired"), ["REQ-EARS-001"])
         self.assertFalse(self.in_force("REQ-EARS-001"), "the explicitly retired rule is still in force")
         self.regenerate()
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
 
     def test_answer_a_retires_b_keeps(self) -> None:

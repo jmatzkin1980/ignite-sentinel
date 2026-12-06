@@ -232,6 +232,20 @@ def downstream_refresh_pending(project_id: str) -> bool:
     return bool(pending_stale_artifacts(project_id)) or pending_suspicious_links(project_id) is not None
 
 
+COVERAGE_BLOCKER = "coverage_question_open"
+
+
+def backlog_passes_open_questions(ws: Any) -> bool:
+    """0.52.0 release review I-1: `/backlog` runs while open replace-or-complement questions are the only blockers (with
+    at most what `/backlog` clears by itself): it builds the stories of the rules they hold flagged `blocked_by` the
+    question, and health stays DIRTY, so `/quality` and `/refine-backlog` (the handoff) wait for the answer."""
+    coverage = [line for line in ws.blockers if line.code == COVERAGE_BLOCKER]
+    if not coverage:
+        return False
+    remediated = set(ws.collected.get("remediated_by_backlog", []))
+    return all(line.code == COVERAGE_BLOCKER or line.key in remediated for line in ws.blockers)
+
+
 def refuse_dirty_health(command: str, ws: Any) -> None:
     """IMP-360/IMP-448: the DIRTY gate of /backlog, /quality and /refine-backlog, over the live workspace state `ws`.
 
@@ -244,7 +258,7 @@ def refuse_dirty_health(command: str, ws: Any) -> None:
 
     text = GATE_TEXT[ws.language]
     prefix = text["head"].format(command=command)
-    if command == "backlog" and ws.only_backlog:
+    if command == "backlog" and (ws.only_backlog or backlog_passes_open_questions(ws)):
         return
     fixes = list(ws.fixes)
     steps = list(dict.fromkeys(step for fix in fixes for step in fix["steps"]))

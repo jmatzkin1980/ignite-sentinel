@@ -382,6 +382,23 @@ def _open_rules(found: dict[str, dict[str, Any]], gap_id: str | None = None, *, 
             and (gap_id is None or e.get("key") == gap_id) and not (refreshable and e.get("legacy"))]
 
 
+def pending_rules(project_id: str) -> dict[str, str]:
+    """0.52.0 release review I-1 (owner ruling): {rule: GAP-COV id} of the rules an open replace-or-complement question holds.
+
+    Its `old` rows (the rules in force the re-answer revises), its `new` rows (the re-answer) and its `drafts`: none of them
+    is confirmed until the BA answers A or B. `/specs` lists them as "Pending decision (GAP-COV-x)" in specs.md, the PRD and
+    the epics, marks their units `pending_decision`, and `/health` names the question (`coverage_question_findings`), so the
+    DIRTY gate stops `/backlog` from building stories from them. A rule two open questions hold takes the first id."""
+    found = questions(project_id)
+    held: dict[str, str] = {}
+    for gap_id in sorted(_open_rules(found)):
+        entry = found[gap_id]
+        for item in [*entry.get("old", []), *entry.get("new", []), *entry.get("drafts", [])]:
+            if isinstance(item, dict) and "id" in item:
+                held.setdefault(str(item["id"]), gap_id)
+    return held
+
+
 def rules_in_force(project_id: str, gap_id: str, rows: list[dict[str, Any]], exclude_record: str) -> list[list[dict[str, str]]]:
     """IMP-449 (H28-13): `in_force_rows` with the project's state (stamped rows, answers A, asked rows, open questions)."""
     from .workspace import read_state

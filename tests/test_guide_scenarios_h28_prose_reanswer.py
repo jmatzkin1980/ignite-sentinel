@@ -18,7 +18,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
+from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
 
 FX2C = ROOT / "tests" / "fixtures" / "h28_2c"
@@ -88,7 +88,7 @@ class _ProseReanswer:
             self.assertIn(rule, self.question_text(opened[0]), f"{rule} is not named in the question")
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_resolve_gaps_prose_reanswer_opens_the_same_question(self) -> None:
         before = self.replaced_units()

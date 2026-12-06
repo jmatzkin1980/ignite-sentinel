@@ -55,6 +55,20 @@ def coverage_gaps(project_id: str = P, change_id: str | None = None) -> list[tup
     return [(r["id"], str(r["status"]).strip("`").upper()) for r in gap_rows(project_id, change_id) if str(r["id"]).startswith("GAP-COV-")]
 
 
+def question_verdict(project_id: str = P) -> str:
+    """0.52.0 release review I-1 (owner ruling): `/health` while open "replace or complement?" questions hold rules.
+
+    `QUESTION_DIRTY` when the verdict is DIRTY and every finding names a `GAP-COV-*` question (nothing else blocks);
+    otherwise the plain verdict, so a test that expects the question to be the only blocker fails on anything else."""
+    found = ok("health", project_id).json
+    if found["verdict"] == "DIRTY" and found["findings"] and all("GAP-COV-" in line for line in found["findings"]):
+        return QUESTION_DIRTY
+    return found["verdict"]
+
+
+QUESTION_DIRTY = "DIRTY (only open GAP-COV questions)"
+
+
 def next_step(err: str) -> str:
     """The text of the `next step:` line of a refusal ('' when it has none)."""
     found = re.search(r"^next step:\s*(.+)$", err, re.MULTILINE)

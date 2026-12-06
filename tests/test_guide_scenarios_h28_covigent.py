@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, ok
+from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.guide_paths import ROOT
 from tests.test_guide_scenarios_inc9d_coverage import _ChangeCoverage, _ProjectCoverage, coverage_answer
 
@@ -74,7 +74,7 @@ class _KeptRule(_ProjectCoverage):
         self.assertEqual(self.replaced_units(), before, "a rule was marked replaced before anybody answered")
         self.assertEqual(list(self.statuses().values()).count("Stale"), 1, "a story went Stale before anybody answered")
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_the_same_count_still_asks_when_a_rule_is_kept(self) -> None:
         """P1: rules in force from two records; the two-rule answer covers as many rules and is still asked, not paired."""

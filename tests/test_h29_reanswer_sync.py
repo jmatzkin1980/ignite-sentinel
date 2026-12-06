@@ -14,7 +14,7 @@ from pathlib import Path
 
 from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
-from tests.inc9d_support import FX, FX9D, JsonBackend, P, coverage_gaps, gap_rows, ok, stage, workdir
+from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, coverage_gaps, gap_rows, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
 
 _BACKEND = JsonBackend()
@@ -76,7 +76,7 @@ class TestReanswerAsks(unittest.TestCase):
 
     def in_force(self, words: str) -> bool:
         _, text = self.unit_with(words)
-        return "replaced_by:" not in text and "retired_by:" not in text
+        return "replaced_by:" not in text and "retired_by:" not in text and "pending_decision:" not in text
 
     def answer(self, option: str) -> None:
         found = coverage_gaps()
@@ -99,16 +99,57 @@ class TestReanswerAsks(unittest.TestCase):
             self.assertEqual(ok("next", P).json["key"], "coverage_question")
 
     def test_specs_never_keep_both_rules_in_force_silently(self) -> None:
+        """Re-pinned (0.52.0 release review I-1): while the question is open neither rule is in force; both units say which
+        question holds them (the earlier pin accepted both in force while the question was open)."""
         with workdir():
             self.start()
             ok("specs", P)
-            if self.in_force("3 working days") and self.in_force("5 working days"):  # both in force only while it asks about them
-                (question, status), = coverage_gaps()
-                row = next(r for r in gap_rows() if r["id"] == question)
-                self.assertEqual(status, "OPEN")
-                self.assertIn("GAP-DESIGN-STATES", row["description"])
-                for words in ("3 working days", "5 working days"):
-                    self.assertIn(self.rule_id(words), row["description"])
+            (question, status), = coverage_gaps()
+            self.assertEqual(status, "OPEN")
+            for words in ("3 working days", "5 working days"):
+                self.assertFalse(self.in_force(words), f"the {words} rule is in force while {question} is open")
+                self.assertIn(f"pending_decision: {question}", self.unit_with(words)[1])
+
+    def test_an_open_question_keeps_both_rules_out_of_confirmed_and_blocks_their_stories(self) -> None:
+        """0.52.0 release review I-1 (owner ruling): the review's walk, /sync v1 then v2, then /specs and /backlog without
+        answering. specs.md, prd.md and the units mark both rules "Pending decision (GAP-COV-x)", /health is not CLEAN and
+        names the question. /backlog runs but flags the two stories `blocked_by` the question (so /quality, the handoff,
+        waits while health is DIRTY). Answer B puts both back and unblocks them."""
+        with workdir():
+            self.start()
+            (question, _status), = coverage_gaps()
+            ok("specs", P)
+            three, five = self.rule_id("3 working days"), self.rule_id("5 working days")
+            base = workspace_path(P) / "03_specs"
+            specs = (base / "specs.md").read_text(encoding="utf-8")
+            prd = (base / "prd.md").read_text(encoding="utf-8")
+            confirmed = specs.split("## Confirmed EARS Requirements", 1)[1].split("\n## ", 1)[0]
+            for rule in (three, five):
+                self.assertNotIn(rule, confirmed, f"{rule} is listed as confirmed while {question} is open")
+                for name, text in (("specs.md", specs), ("prd.md", prd)):
+                    self.assertIn(f"`{rule}`: Pending decision (`{question}`)", text, f"{name} does not mark {rule} pending")
+            health = cli("health", P).json
+            self.assertEqual(health["verdict"], "DIRTY")
+            self.assertTrue(any(question in line for line in health["findings"]), health["findings"])
+            built = ok("backlog", P).json
+            stories = {path.stem: path.read_text(encoding="utf-8") for path in (workspace_path(P) / "04_backlog").glob("US-*.md")}
+            held = sorted(story for story, text in stories.items() if three in text or five in text)
+            self.assertEqual(len(held), 2, f"expected one story per held rule, got {held}")
+            for story in held:
+                self.assertIn(f"blocked_by: {question}", stories[story], f"{story} is not flagged blocked by {question}")
+            self.assertEqual(built.get("blocked_stories"), {story: question for story in held})
+            epic = (workspace_path(P) / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+            for rule in (three, five):
+                self.assertIn(f"`{rule}`: Pending decision (`{question}`)", epic, f"the epic does not mark {rule} pending")
+            self.assertNotEqual(cli("quality", P).code, 0, "/quality ran while the question holds two stories")
+            self.answer("B")
+            confirmed = (base / "specs.md").read_text(encoding="utf-8").split("## Confirmed EARS Requirements", 1)[1].split("\n## ", 1)[0]
+            for rule in (three, five):
+                self.assertIn(rule, confirmed)
+            self.assertFalse(any(question in line for line in cli("health", P).json["findings"]))
+            self.assertNotIn("blocked_stories", ok("backlog", P).json)
+            stories = [path.read_text(encoding="utf-8") for path in (workspace_path(P) / "04_backlog").glob("US-*.md")]
+            self.assertFalse([text for text in stories if "blocked_by:" in text], "a story is still blocked after answer B")
 
     def test_option_a_replaces_the_three_day_rule(self) -> None:
         with workdir():

@@ -94,6 +94,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     gaps_text = gaps_path.read_text(encoding="utf-8", errors="replace") if gaps_path.exists() else ""  # IMP-448 (M-1): a BA edit in cp1252
     if gaps_text and has_blocking_open_gap(gaps_text, blocking_severities(load_config(project_id))):
         findings.append("Blocking gaps remain open.")
+    findings.extend(coverage_question_findings(project_id))  # 0.52.0 release review I-1
 
     # IMP-332: a raw source is immutable, so its unsourced metric is governed by
     # GAP-METRIC-SOURCE; once every such gap is closed the finding clears.
@@ -186,6 +187,20 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
         "broker": broker,
         "needs_context_gate": needs_context,
     }
+
+
+def coverage_question_findings(project_id: str) -> list[str]:
+    """0.52.0 release review I-1 (owner ruling): one finding per open replace-or-complement question that holds rules.
+
+    While it is open, neither the re-answer nor the rules it revises is confirmed (`coverage_question.pending_rules`), so
+    health is not CLEAN and the DIRTY gate stops `/backlog` from building stories from them. Answering A or B clears it."""
+    from .coverage_question import pending_rules
+
+    held: dict[str, list[str]] = {}
+    for rule, question in pending_rules(project_id).items():
+        held.setdefault(question, []).append(rule)
+    return [f"Coverage question {question} is open: rules {', '.join(sorted(rules))} are pending its decision."
+            for question, rules in sorted(held.items())]
 
 
 def graph_path_findings(project_id: str, graph: dict) -> list[str]:
@@ -600,6 +615,7 @@ def implementation_feedback_findings(project_id: str) -> list[str]:
 
 _NOT_INDEXED_RE = re.compile(r"^(\S+) is not indexed in memory\.$")
 _STALE_STORIES_PREFIX = "Backlog contains Stale stories after source changes: "
+_COVERAGE_RE = re.compile(r"^Coverage question (?P<id>GAP-COV-\S+) is open: ")
 # the two drift lines of `drift.derived_drift_warnings` (blockers only under drift_gate.strict)
 _DRIFT_RE = re.compile(r"^Derived artifact `(?P<id>[^`]+)` (may have DRIFTED|cannot be verified): ")
 
@@ -609,6 +625,7 @@ FIX_TEXT = {
         "reindex": "Run /reindex {pid}.",
         "late_one": "Decide the late change: run {steps}.",
         "late_many": "Decide the late changes: run {steps}.",
+        "coverage": "Answer {question} (Option: A replaces, Option: B complements): run /resolve-gaps {pid} --source ANSWERS.",
         "feedback": "Record the decision on each finding with /implementation-feedback {pid} --source FILE (same id, status resolved).",
         "stale": "Review each story against the change, then move it back: run {steps}.",
         "other": "Fix it with the command that owns that artifact (never by hand); /health {pid} lists it.",
@@ -628,6 +645,7 @@ FIX_TEXT = {
         "reindex": "Corré /reindex {pid}.",
         "late_one": "Decidí el cambio tardío: corré {steps}.",
         "late_many": "Decidí los cambios tardíos: corré {steps}.",
+        "coverage": "Respondé {question} (Opción: A reemplaza, Opción: B complementa): corré /resolve-gaps {pid} --source ANSWERS.",
         "feedback": "Registrá la decisión sobre cada hallazgo con /implementation-feedback {pid} --source FILE (mismo id, estado resolved).",
         "stale": "Revisá cada historia contra el cambio y devolvela a Draft: corré {steps}.",
         "other": "Arreglalo con el comando dueño de ese artefacto (nunca a mano); /health {pid} lo lista.",
@@ -683,6 +701,9 @@ def health_fixes(project_id: str, collected: dict | None = None) -> list[dict]:
             else:
                 fix, steps = blocking_gap_fix(project_id)
                 add("gaps", 1, finding, fix, steps)
+        elif (coverage := _COVERAGE_RE.match(finding)):  # release review I-1: answered with /resolve-gaps, Option A or B
+            add("gaps-coverage", 1, finding, text["coverage"].format(pid=pid, question=coverage.group("id")),
+                [f"/resolve-gaps {pid} --source ANSWERS"])
         elif finding.startswith("Open implementation feedback blocks DoD"):
             add("feedback", 2, finding, text["feedback"].format(pid=pid), [f"/implementation-feedback {pid} --source FILE"])
         elif finding.startswith(_STALE_STORIES_PREFIX):

@@ -16,7 +16,7 @@ import unittest
 from sentinel.backlog.status import append_status_log
 from sentinel.gaps import parse_gap_rows, render_gaps
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import JsonBackend, P, coverage_gaps, ok
+from tests.inc9d_support import QUESTION_DIRTY, JsonBackend, P, coverage_gaps, ok, question_verdict
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage
 
 _BACKEND = JsonBackend()
@@ -64,7 +64,7 @@ class UpgradeFrom043(_ProjectCoverage, SnapshotWorkspaceCase):
         self.assertEqual(self.state().get("story_replacements", {}), {})
         self.assertEqual(backlog.get("replaced_stories", {}), {})
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_answer_a_replaces_by_text(self) -> None:
         self.forge_043()

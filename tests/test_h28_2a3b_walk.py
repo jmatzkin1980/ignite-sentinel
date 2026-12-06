@@ -2,7 +2,8 @@
 
 Compras / supplier-registration project, in English and in Spanish, by real commands only: the first coverage question is
 answered A (one rule replaced, one kept in force), a third answer revises the kept rule, and the screens agree at every step:
-`/next` names the question (`coverage_question`), `/status` and `/health` stay CLEAN, nothing is replaced until the BA answers.
+`/next` names the question (`coverage_question`), `/status` and `/health` are DIRTY only by it (0.52.0 release review I-1),
+nothing is replaced until the BA answers.
 Answer A and answer B close the question. A confirmed release series with no kept rule opens no question (control).
 Fields, keys and ids only.
 
@@ -21,7 +22,7 @@ from sentinel.compilers.specs import replaced_ears_rows
 from sentinel.coverage_question import _open_rules
 from tests.h28_support import JsonBackend, P, ok, payload, workdir
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, coverage_gaps
+from tests.inc9d_support import FX, QUESTION_DIRTY, coverage_gaps, question_verdict
 from tests.test_guide_scenarios_h28_covigent import FX2A, FX9D, FX_ES, _KeptRule
 from tests.test_inc9c_series_decisions import confirmed_series
 
@@ -38,7 +39,8 @@ class _Walk(_KeptRule):
         self.reanswer("input/third.md")
         self.regenerate()
         self.assertEqual(sorted(status for _, status in coverage_gaps()), ["CLOSED", "OPEN"])
-        self.assertEqual(self.screens(), ("coverage_question", "CLEAN", "CLEAN"))
+        self.assertEqual(self.screens(), ("coverage_question", "DIRTY", "DIRTY"))  # release review I-1
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)
 
     def test_the_screens_agree_while_the_question_is_open_and_after_answer_a(self) -> None:
         self.open_second_question()

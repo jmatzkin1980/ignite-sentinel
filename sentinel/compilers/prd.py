@@ -532,6 +532,8 @@ def out_of_force_lines(out_of_force: dict[str, dict[str, str]], language: str = 
     for rule in sorted(out_of_force):
         why = out_of_force[rule]
         question = why.get("question", "")
+        if why.get("pending"):  # release review I-1: not out of force for good; `pending_decision_lines` lists it
+            continue
         if why.get("replaced_by"):
             how = (f"respuesta A a `{question}`" if es else f"answer A to `{question}`") if question else (
                 "una respuesta posterior a la misma pregunta" if es else "a later answer to the same question")
@@ -545,17 +547,49 @@ def out_of_force_lines(out_of_force: dict[str, dict[str, str]], language: str = 
     return lines
 
 
+PENDING_HEADING = {"en": "EARS rules pending a decision", "es": "Reglas EARS pendientes de decisión"}
+
+
+def pending_decision_lines(out_of_force: dict[str, dict[str, str]], language: str = "en") -> list[str]:
+    """0.52.0 release review I-1: one list line per rule an open replace-or-complement question holds (sorted by rule id).
+
+    `- `REQ-EARS-003`: Pending decision (`GAP-COV-x`): ...`. A list, never a table row, like `out_of_force_lines`."""
+    es = language == "es"
+    lines: list[str] = []
+    for rule in sorted(out_of_force):
+        question = out_of_force[rule].get("pending", "")
+        if not question:
+            continue
+        if es:
+            lines.append(f"- `{rule}`: Pendiente de decisión (`{question}`): respondé si la nueva respuesta reemplaza o complementa "
+                         "(/resolve-gaps); no construyas desde esta regla hasta entonces.")
+        else:
+            lines.append(f"- `{rule}`: Pending decision (`{question}`): answer whether the new answer replaces or complements "
+                         "(/resolve-gaps); do not build from this rule until then.")
+    return lines
+
+
 def render_out_of_force_note(context: dict[str, object], language: str = "en", level: str = "###") -> str:
-    """The "Retired or replaced EARS rules" block of specs.md and the PRD ('' when every rule is in force)."""
-    lines = out_of_force_lines(ears_out_of_force(context), language)
-    if not lines:
-        return ""
-    intro = ("Estas reglas siguen en `02_requirements/requirements.md` (fuente de verdad) pero ya no están vigentes; no "
-             "construyas desde ellas." if language == "es" else
-             "These rules stay in `02_requirements/requirements.md` (the source of truth) but are no longer in force; do "
-             "not build from them.")
-    heading = OUT_OF_FORCE_HEADING.get(language, OUT_OF_FORCE_HEADING["en"])
-    return f"{level} {heading}\n\n{intro}\n\n" + "\n".join(lines) + "\n"
+    """The "Retired or replaced EARS rules" block of specs.md, the PRD and the epics, then (release review I-1) the "EARS
+    rules pending a decision" block ('' when every rule is in force)."""
+    found = ears_out_of_force(context)
+    blocks: list[str] = []
+    lines = out_of_force_lines(found, language)
+    if lines:
+        intro = ("Estas reglas siguen en `02_requirements/requirements.md` (fuente de verdad) pero ya no están vigentes; no "
+                 "construyas desde ellas." if language == "es" else
+                 "These rules stay in `02_requirements/requirements.md` (the source of truth) but are no longer in force; do "
+                 "not build from them.")
+        heading = OUT_OF_FORCE_HEADING.get(language, OUT_OF_FORCE_HEADING["en"])
+        blocks.append(f"{level} {heading}\n\n{intro}\n\n" + "\n".join(lines) + "\n")
+    pending = pending_decision_lines(found, language)
+    if pending:
+        intro = ("Una pregunta «¿reemplaza o complementa?» abierta retiene estas reglas: ninguna está confirmada hasta que la "
+                 "respondas." if language == "es" else
+                 "An open \"replace or complement?\" question holds these rules: none of them is confirmed until it is answered.")
+        heading = PENDING_HEADING.get(language, PENDING_HEADING["en"])
+        blocks.append(f"{level} {heading}\n\n{intro}\n\n" + "\n".join(pending) + "\n")
+    return "\n".join(blocks)
 
 
 def render_ears_requirements_table(

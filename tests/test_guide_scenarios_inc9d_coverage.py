@@ -3,7 +3,8 @@
 Jose, 2026-11-29 (binding): a re-answer that leaves out rules opens a question `GAP-COV-...` ("does the new answer replace or
 complement the earlier one?"); until it is answered nothing earlier is marked replaced and nothing is paired by position.
 Answer A replaces the rules the new answer covers and keeps the ones it does not; B adds and replaces nothing. The question is
-not blocking: `/next` names it (key `coverage_question`) and `/health` stays CLEAN.
+not blocking: `/next` names it (key `coverage_question`); 0.52.0 release review I-1: `/health` is DIRTY only by the question
+(`coverage_question_open`), `/backlog` still runs and flags the stories of the rules it holds `blocked_by` it.
 
 - `TestCoverageQuestion` / `TestCoverageQuestionEs`: the project, a rule answered after the first backlog (Task 9, D-43).
 - `TestCoverageQuestionChange` (Task 9b, D-47): the same for a change that is answered again with fewer rows.
@@ -20,7 +21,9 @@ from pathlib import Path
 from sentinel.change_requirements import load_change_ears
 from sentinel.core.paths import workspace_path
 from tests.helpers import SnapshotWorkspaceCase
-from tests.inc9d_support import FX, FX9D, FX_ES, P, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, stage, workdir
+from tests.inc9d_support import (
+    FX, FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, question_verdict, stage, workdir,
+)
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -126,7 +129,7 @@ class _ProjectCoverage:
     def test_the_question_does_not_block_and_next_names_it(self) -> None:
         self.reanswer()
         self.assertEqual(ok("next", P).json["key"], "coverage_question")
-        self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
+        self.assertEqual(question_verdict(), QUESTION_DIRTY)  # release review I-1: the open question holds rules
 
     def test_answer_a_replaces_the_covered_rule_and_keeps_the_other(self) -> None:
         self.reanswer()
