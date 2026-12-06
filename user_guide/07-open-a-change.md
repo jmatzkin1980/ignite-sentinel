@@ -232,7 +232,7 @@ A question closes by the baseline only inside a change, only when you confirmed 
 
 Nothing is blocking now, but `/next --change` does not go on to the extraction yet: it asks for the cross-reads.
 
-**An answer given again with fewer rules is no longer replaced in silence.** If you answer a rule question of the change a second time and the new answer has fewer rules than the earlier one (or only prose, with no rule at all), Sentinel adds the new rows, keeps the earlier ones active and opens a question `GAP-COV-...`. It does not block. Answer it with `Option: A` (the new answer replaces what it covers; the rest stays in force) or `Option: B` (it complements: nothing is replaced). Only an input that declares `Delta: REMOVED` retires rules without asking. Real output, after answering `GAP-ACCEPTANCE` again with one rule where the first answer had two:
+**An answer given again with fewer rules is no longer replaced in silence.** If you answer a rule question of the change a second time and the new answer has fewer rules than the earlier one (or only prose, with no rule at all), Sentinel adds the new rows, keeps the earlier ones active and opens a question `GAP-COV-...`. It does not block. Answer it with `Option: A` (the new answer replaces what it covers; the rest stays in force) or `Option: B` (it complements: nothing is replaced). Only an input that declares `Delta: REMOVED` and names the earlier rule (its id, or a quote of its text of at least 20 characters) retires it without asking; a `Delta: REMOVED` row that names no earlier rule asks like any other difference (since 0.52.0). Real output, after answering `GAP-ACCEPTANCE` again with one rule where the first answer had two:
 
 ```text
 /resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001
