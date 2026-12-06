@@ -223,10 +223,10 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
     earlier decision's rules in force (`prior_rules`, `needs_question`: the same count, more, fewer or prose; an identical
     answer asks nothing), the change's coverage question opens (`KIND_PRIOR`) and the entry is not marked overridden until it
     is answered (`apply_prior_answers`). Answered again while it is open: still different, the question now applies to the
-    newest rows (the `refresh_pending` pattern); identical to the earlier decision's rules, it is moot (the `release_moot`
-    note) and the entry is overridden. An entry answered B (`complemented`) is never overridden here."""
+    newest rows (its row in gaps.md re-rendered, `refresh_change_row`; listed in `questions`); identical to the earlier
+    decision's rules, it is moot (the `release_moot` note) and the entry is overridden. An entry answered B (`complemented`) is never overridden here."""
     from .change_requirements import load_change_ears
-    from .coverage_question import _save_change, change_questions, needs_question, open_change_question
+    from .coverage_question import _save_change, change_questions, needs_question, open_change_question, refresh_change_row
     from .workspace import workspace_path
 
     base = workspace_path(project_id)
@@ -251,11 +251,14 @@ def mark_overridden(project_id: str, change_id: str, closed: list[dict[str, str]
         new = [{"id": r["id"], "statement": r["statement"]} for r in _rows_of(rows, key)]
         old = pending[0][1]["old"] if pending else prior_rules(project_id, change_id, entry)
         if needs_question([[{"id": o["id"], "statement": o["statement"]} for o in old]], new):
-            if pending:
+            if pending:  # still different: the open question now asks about the newest rows, in the store and in gaps.md
                 found = change_questions(project_id, change_id)
                 for gap_id, question in pending:
                     found[gap_id] = {**question, "new": new}
                 _save_change(project_id, change_id, found)
+                for gap_id, _ in pending:
+                    refresh_change_row(project_id, change_id, gap_id, found[gap_id], language)
+                    opened.append(gap_id)  # fix round 1 (I-1): the result lists the refreshed question too
             else:
                 opened.append(open_change_question(project_id, change_id, key, old, new, language,
                                                    str(gap.get("lens", "")).strip("`") or "product", kind=KIND_PRIOR))

@@ -445,13 +445,21 @@ def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str
         seen = {str(item["id"]) for item in entry.get("drafts", [])} | fresh_ids
         drafts = [*entry.get("drafts", []), *[item for item in entry["new"] if str(item["id"]) not in seen]]
         found[gap] = {**entry, "new": new, "drafts": [d for d in drafts if str(d["id"]) not in fresh_ids]}
-        fresh = coverage_gap(KIND_RULES, gap_id, entry["old"], new, language, lens, found[gap]["drafts"])
-        for row in rows:
-            if str(row.get("id", "")).strip("`") == gap:
-                row.update(description=fresh["description"], question=fresh["question"], evidence_mention=fresh["evidence_mention"])
+        rewrite_row(rows, gap, coverage_gap(KIND_RULES, gap_id, entry["old"], new, language, lens, found[gap]["drafts"]))
     if rows:
         req_id = rows[0].get("parent", "REQ-001").strip("`")
         write_text(path, render_gaps(project_id, rows, req_id, language))
+
+
+def rewrite_row(rows: list[dict[str, Any]], gap_id: str, fresh: dict[str, str]) -> bool:
+    """The row `gap_id` of a gaps table takes the text of a re-rendered question (`coverage_gap`); its id, status and lens
+    stay. The one place a refreshed question's row is rewritten, project side (`_refresh_open`) and change side
+    (`refresh_change_row`). True when the row was there."""
+    for row in rows:
+        if str(row.get("id", "")).strip("`") == gap_id:
+            row.update(description=fresh["description"], question=fresh["question"], evidence_mention=fresh["evidence_mention"])
+            return True
+    return False
 
 
 def _save(project_id: str, found: dict[str, dict[str, Any]]) -> None:
@@ -739,6 +747,24 @@ def open_change_question(project_id: str, change_id: str, key: str, old: list[di
         found[row["id"]] = new_entry(kind, key, old, new)
         _save_change(project_id, change_id, found)
     return row["id"]
+
+
+def refresh_change_row(project_id: str, change_id: str, gap_id: str, entry: dict[str, Any], language: str) -> None:
+    """H29-05 fix round 1 (I-1): the change's gaps.md row of an open question refreshed with a newer answer says what the
+    stored entry now asks (its `old` and newest `new`), same id, through `coverage_gap` and `rewrite_row`."""
+    from .changes import change_gaps_path
+    from .crosses.record import _save_change_gaps
+    from .gaps import parse_gap_rows
+    from .workspace import workspace_path
+
+    path = change_gaps_path(workspace_path(project_id), change_id)
+    if not path.exists():
+        return
+    rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8-sig")) if r.get("id") != "NONE"]
+    lens = next((str(r.get("lens", "")).strip("`") for r in rows if str(r.get("id", "")).strip("`") == gap_id), "")
+    fresh = coverage_gap(str(entry.get("kind", KIND_CHANGE_RULES)), str(entry["key"]), entry["old"], entry["new"], language, lens or "product")
+    if rewrite_row(rows, gap_id, fresh):
+        _save_change_gaps(project_id, change_id, path, rows)
 
 
 def refresh_pending(project_id: str, change_id: str, key: str, new: list[dict[str, str]]) -> None:
