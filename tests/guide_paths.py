@@ -79,4 +79,9 @@ INC9C_LEDGER = {
     # H29-01 SC-01 metric in synced evidence, H29-02 SC-02 re-answer keeps both versions, H29-03 SC-03 answer-form fields,
     # H29-04 SC-07 retired rule still in specs, H29-05 SC-08 change on change does not ask, H29-06 SC-11 replace on Windows.
     "H29-01": "fixed", "H29-02": "fixed", "H29-03": "fixed", "H29-04": "fixed", "H29-05": "fixed", "H29-06": "fixed",
+    # 0.54.0 (H29 correction 2): H29-07 SC-04 gap answers vs extraction rows, H29-08 SC-06 decided values, H29-09 SC-10 /next placeholders,
+    # H29-10 SC-10 English words, H29-11 CD-01 /maturity before /ingest, H29-12 CD-05 v2 brief readiness, H29-13 CD-06 --describe required,
+    # H29-14 CD-08 unknown change language.
+    "H29-07": "open", "H29-08": "open", "H29-09": "open", "H29-10": "open", "H29-11": "open", "H29-12": "open",
+    "H29-13": "open", "H29-14": "open",
 }
