@@ -351,6 +351,7 @@ Many locked-down machines cannot install native packages such as LanceDB. This i
 - The whole lifecycle, from `/init` to `/validate`, works.
 - Retrieval runs in `json-hybrid` mode: lexical search over a local JSON index with a deterministic hash embedding.
 - `/doctor` reports `memory dependency: lancedb (optional)`, `LanceDB local open/create` and `memory backend mode` as `WARN`, marks them as a healthy state, and the verdict stays `PASS`. The other optional pieces you did not install (the semantic embedder, `sentence_transformers`, `mcp`) are `WARN` too.
+- When LanceDB is installed and not disabled, `/doctor` also runs `workspace filesystem supports LanceDB`: it warns if the `workspaces/` folder sits on a FAT, FAT32 or exFAT volume (LanceDB commits use hard links, which those filesystems lack). Use the JSON backend (`SENTINEL_MEMORY_BACKEND=json`) or move the workspace to an NTFS or ext4 volume. If the filesystem cannot be detected, nothing is reported.
 - `/health` records `memory_backend` and the reason in `health_report.json`; this alone does not make a project `DIRTY`.
 - You lose vector-similarity ranking in `/retrieve`. Traceability is untouched.
 

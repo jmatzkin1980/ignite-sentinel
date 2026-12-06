@@ -121,6 +121,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         lancedb_smoke_check(),
         lancedb_pin_check(),
         memory_backend_mode_check(),
+        workspace_filesystem_check(root),
         optional_dependency_check("sentence_transformers"),
         mcp_dependency_check(),
         brief_schema_check(),
@@ -198,6 +199,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         lancedb_smoke_check(),
         lancedb_pin_check(),
         memory_backend_mode_check(),
+        workspace_filesystem_check(root),
         optional_dependency_check("sentence_transformers"),
         mcp_dependency_check(),
         brief_schema_check(),
@@ -2040,6 +2042,75 @@ def memory_backend_mode_check() -> dict[str, str]:
             return {"name": "memory backend mode", "status": "WARN", "detail": str(exc)}
         finally:
             os.chdir(old_cwd)
+
+
+# LanceDB commits use hard links, which FAT-family filesystems lack.
+FAT_FILESYSTEMS = frozenset({"fat", "fat12", "fat16", "fat32", "exfat", "vfat", "msdos"})
+
+
+def detect_filesystem_type(path: Path) -> str:
+    """Filesystem type of the volume holding `path`, lowercase; "" when it cannot be told.
+
+    Windows: GetVolumeInformationW on the drive root. POSIX: longest matching mount point in
+    /proc/mounts. No subprocess, no network."""
+    try:
+        resolved = Path(path).resolve()
+        if os.name == "nt":
+            import ctypes
+
+            drive = resolved.anchor
+            if not drive:
+                return ""
+            fs_name = ctypes.create_unicode_buffer(64)
+            ok = ctypes.windll.kernel32.GetVolumeInformationW(  # type: ignore[attr-defined]
+                ctypes.c_wchar_p(drive), None, 0, None, None, None, fs_name, len(fs_name)
+            )
+            return fs_name.value.strip().lower() if ok else ""
+        best, best_type = "", ""
+        target = resolved.as_posix()
+        with open("/proc/mounts", encoding="utf-8") as handle:
+            for line in handle:
+                parts = line.split()
+                if len(parts) < 3:
+                    continue
+                mount = parts[1].replace("\\040", " ")
+                if (target == mount or target.startswith(mount.rstrip("/") + "/")) and len(mount) >= len(best):
+                    best, best_type = mount, parts[2].lower()
+        return best_type
+    except Exception:  # noqa: BLE001 - detection is best effort; unknown is not a finding
+        return ""
+
+
+def workspace_filesystem_check(
+    root: Path,
+    fs_type: str | None = None,
+    lancedb_active: bool | None = None,
+) -> dict[str, str]:
+    """FAT/exFAT workspaces break LanceDB commits (hard links). `fs_type` and `lancedb_active` are injectable for tests."""
+    name = "workspace filesystem supports LanceDB"
+    if lancedb_active is None:
+        lancedb_active = (
+            importlib.util.find_spec("lancedb") is not None
+            and os.environ.get("SENTINEL_MEMORY_BACKEND", "").strip().lower() != "json"
+        )
+    if not lancedb_active:
+        return {"name": name, "status": "PASS", "detail": "skipped: LanceDB is not installed or is disabled (SENTINEL_MEMORY_BACKEND=json)"}
+    if fs_type is None:
+        workspaces = root / "workspaces"
+        fs_type = detect_filesystem_type(workspaces if workspaces.is_dir() else root)
+    fs = fs_type.strip().lower()
+    if not fs:
+        return {"name": name, "status": "PASS", "detail": "filesystem not detected; not checked"}
+    if fs in FAT_FILESYSTEMS:
+        return {
+            "name": name,
+            "status": "WARN",
+            "detail": (
+                f"the workspaces folder is on a {fs} volume; LanceDB commits use hard links, which FAT/exFAT lack, "
+                "so memory writes can fail. Use the JSON backend (set SENTINEL_MEMORY_BACKEND=json) or move the workspace to an NTFS/ext4 volume."
+            ),
+        }
+    return {"name": name, "status": "PASS", "detail": f"{fs} supports hard links"}
 
 
 def package_detail(module_name: str) -> str:
