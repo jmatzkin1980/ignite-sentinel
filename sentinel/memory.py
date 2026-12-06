@@ -60,6 +60,23 @@ EPISODIC_ARTIFACT_TYPES = {
     "change_context",
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
+# 0.53.0: the FTS recipe for bilingual (es/en) text: accents folded and lower-cased,
+# no stemming or stop-word list (both are per-language), positions for phrase queries.
+LANCE_FTS_OPTIONS = {
+    "ascii_folding": True,
+    "stem": False,
+    "remove_stop_words": False,
+    "lower_case": True,
+    "with_position": True,
+}
+# 0.53.0: scalar indexes of the `ba_memory` table (column, lance index type).
+LANCE_SCALAR_INDEXES = (
+    ("status", "BITMAP"),
+    ("artifact_type", "BITMAP"),
+    ("domain", "BITMAP"),
+    ("language", "BITMAP"),
+    ("trace_ids", "LABEL_LIST"),
+)
 # IMP-301: stored relative to the workspace, resolved against its current folder on load.
 MEMORY_PATH_KEYS = ("source_path", "file_path")
 
@@ -433,6 +450,9 @@ class ContextBroker:
     _defer_saves = 0
     _save_pending = False
     _disk_state: tuple[int, int] | None = None
+    # 0.53.0: the explicit table schema (memory_schema()); LanceDB rows written in a bulk block.
+    _schema: Any = None
+    _lance_writes_pending = False
 
     def __init__(self, project_id: str):
         self.project_id = project_id
@@ -454,6 +474,8 @@ class ContextBroker:
         # IMP-330: >0 while saves are deferred (see deferred_saves()).
         self._defer_saves = 0
         self._save_pending = False
+        self._schema = None
+        self._lance_writes_pending = False
         self.embedder = detect_embedder()
         self.embedder_status = self.embedder.status
         self._connect_lancedb()
@@ -499,6 +521,8 @@ class ContextBroker:
 
             self.lance_dir.mkdir(parents=True, exist_ok=True)
             self._lancedb = lancedb.connect(str(self.lance_dir))
+            bootstrap = self._bootstrap_row()
+            self._schema = memory_schema(len(bootstrap["vector"]))
             # IMP-330: open the existing table; overwriting it on every broker lost
             # the rows of every earlier command (lancedb 0.33 list_tables() returns
             # a response object, so the old `name in list_tables()` was always False).
@@ -511,44 +535,13 @@ class ContextBroker:
                 except Exception:
                     self._table = None
             if self._table is None:
-                self._table = self._lancedb.create_table(
-                    self.table_name,
-                    data=[
-                        {
-                            "project_id": self.project_id,
-                            "chunk_id": "__bootstrap__",
-                            "artifact_id": "__bootstrap__",
-                            "artifact_type": "bootstrap",
-                            "id": "__bootstrap__",
-                            "type": "bootstrap",
-                            "title": "bootstrap",
-                            "source_path": "",
-                            "file_path": "",
-                            "domain": "system",
-                            "trace_ids": "",
-                            "iteration": 1,
-                            "metadata": "{}",
-                            "source_hash": content_hash("bootstrap"),
-                            "chunking_version": CHUNKING_VERSION,
-                            "section_path": "",
-                            "line_start": 1,
-                            "line_end": 1,
-                            "language": "unknown",
-                            "confidence": "unknown",
-                            "sensitivity": "internal",
-                            "indexed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
-                            "summary": "bootstrap",
-                            "text": "bootstrap",
-                            "content": "bootstrap",
-                            "status": "inactive",
-                            "embedder": self.embedder_status.name,
-                            "embedding_version": self.embedder_status.version,
-                            "vector": self.embedder.embed("bootstrap"),
-                        }
-                    ],
-                    mode="overwrite",
-                )
-            self._ensure_fts_index()
+                self._create_lance_table([bootstrap])
+            elif not lance_schema_matches(self._table.schema, self._schema):
+                # 0.53.0: an older table shape (comma-string trace_ids, a missing column,
+                # another vector size) is rebuilt from the JSON chunks, the authority.
+                self._create_lance_table([bootstrap, *self._lance_rows(self.data.get("chunks", []))])
+            else:
+                self._ensure_indexes(replace=False)
             self.backend = "lancedb-hybrid"
         except Exception as exc:
             self._lancedb = None
@@ -556,16 +549,95 @@ class ContextBroker:
             self.backend = "json-hybrid"
             self.lancedb_degraded_reason = f"{type(exc).__name__}: {exc}"
 
+    def _bootstrap_row(self) -> dict[str, Any]:
+        indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
+        return {
+            "project_id": self.project_id,
+            "chunk_id": "__bootstrap__",
+            "artifact_id": "__bootstrap__",
+            "artifact_type": "bootstrap",
+            "id": "__bootstrap__",
+            "type": "bootstrap",
+            "title": "bootstrap",
+            "source_path": "",
+            "file_path": "",
+            "domain": "system",
+            "trace_ids": [],
+            "iteration": 1,
+            "metadata": "{}",
+            "source_hash": content_hash("bootstrap"),
+            "chunking_version": CHUNKING_VERSION,
+            "section_path": "",
+            "line_start": 1,
+            "line_end": 1,
+            "language": "unknown",
+            "confidence": "unknown",
+            "sensitivity": "internal",
+            "indexed_at": indexed_at,
+            "summary": "bootstrap",
+            "text": "bootstrap",
+            "content": "bootstrap",
+            "status": "inactive",
+            "embedder": self.embedder_status.name,
+            "embedding_version": self.embedder_status.version,
+            "client_id": None,
+            "valid_from": indexed_at,
+            "invalid_at": None,
+            "superseded_by": None,
+            "vector": self.embedder.embed("bootstrap"),
+        }
+
+    def _create_lance_table(self, rows: list[dict[str, Any]]) -> None:
+        """Create (or overwrite) the table with the explicit schema, then build its indexes."""
+        pa = _pyarrow()
+
+        self._table = self._lancedb.create_table(
+            self.table_name,
+            data=pa.Table.from_pylist(rows, schema=self._schema),
+            schema=self._schema,
+            mode="overwrite",
+        )
+        self._lance_artifact_ids = None
+        self._ensure_indexes(replace=True)
+
     def _degrade_lancedb(self, exc: Exception) -> None:
         self._table = None
         self.backend = "json-hybrid"
         self.lancedb_degraded_reason = f"{type(exc).__name__}: {exc}"
 
-    def _ensure_fts_index(self) -> None:
+    def _ensure_indexes(self, replace: bool) -> None:
+        """FTS on `text` plus the scalar indexes; created when missing, rebuilt on create.
+
+        A failure degrades (it is noted in `lancedb_degraded_reason`), never raises.
+        """
+        if self._table is None:
+            return
+        existing: set[str] = set()
+        if not replace:
+            try:
+                for index in self._table.list_indices():
+                    existing.update(str(column) for column in getattr(index, "columns", []) or [])
+            except Exception:
+                existing = set()
+        if "text" in existing:
+            self.fts_ready = True
+        else:
+            self._ensure_fts_index(replace=replace)
+        for column, index_type in LANCE_SCALAR_INDEXES:
+            if column in existing:
+                continue
+            try:
+                self._table.create_scalar_index(column, index_type=index_type, replace=True)
+            except Exception as exc:
+                self.lancedb_degraded_reason = f"{index_type} index on {column} unavailable: {type(exc).__name__}: {exc}"
+
+    def _ensure_fts_index(self, replace: bool = False) -> None:
         if self._table is None:
             return
         try:
-            self._table.create_fts_index("text", replace=False)
+            # Bilingual recipe: fold accents and lower-case, no stemming and no stop-word
+            # list (both are per-language), positions kept for phrase queries.
+            self._table.create_fts_index("text", replace=replace, **LANCE_FTS_OPTIONS)
             self.fts_ready = True
         except Exception as exc:
             message = str(exc).lower()
@@ -588,6 +660,7 @@ class ContextBroker:
         metadata: dict[str, Any] | None = None,
         skip_unchanged: bool = False,
         client_source: bool = False,
+        client_id: str | None = None,
     ) -> bool:
         trace_ids = trace_ids or [artifact_id]
         metadata = metadata or {}
@@ -604,6 +677,7 @@ class ContextBroker:
         source_hash = content_hash(text)
         if skip_unchanged and self.artifact_is_current(artifact_id, source_hash):
             return False
+        indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         artifact = {
             "project_id": self.project_id,
             "artifact_id": artifact_id,
@@ -624,7 +698,14 @@ class ContextBroker:
             "confidence": confidence,
             "sensitivity": sensitivity,
             "source_hash": source_hash,
-            "indexed_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "indexed_at": indexed_at,
+            # 0.53.0 (D1): per-project base; the client scope is null until it is set.
+            "scope": {"client_id": client_id},
+            # 0.53.0 (D2): validity window. Rows are marked, never deleted; while a row
+            # is current `invalid_at` and `superseded_by` stay null.
+            "valid_from": indexed_at,
+            "invalid_at": None,
+            "superseded_by": None,
             # IMP-295: the order of indexing, the same on every run (the wall-clock
             # second of `indexed_at` is not), so recency ranks deterministically.
             "index_seq": 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0),
@@ -650,6 +731,7 @@ class ContextBroker:
             self.data["chunks"].append(
                 {
                     **artifact,
+                    "scope": dict(artifact["scope"]),
                     "chunk_id": f"{artifact_id}::chunk-{index + 1:03d}",
                     "section_path": chunk["section_path"],
                     "line_start": chunk["line_start"],
@@ -694,6 +776,8 @@ class ContextBroker:
             self._defer_saves -= 1
             if not self._defer_saves and self._save_pending:
                 self._save()
+            if not self._defer_saves and self._lance_writes_pending:
+                self._optimize_lancedb()
 
     def artifact_is_current(self, artifact_id: str, source_hash: str) -> bool:
         for artifact in self.data.get("artifacts", []):
@@ -722,63 +806,104 @@ class ContextBroker:
                 return True
         return artifact_id in self._lance_artifact_ids
 
+    def _lance_rows(self, chunks: list[dict[str, Any]]) -> list[dict[str, Any]]:
+        """The LanceDB rows of these JSON chunks, one per chunk_id (the last one wins)."""
+        dimensions = self._schema.field("vector").type.list_size if self._schema is not None else None
+        by_id: dict[str, dict[str, Any]] = {}
+        for chunk in chunks:
+            vector = chunk.get("embedding") or []
+            if not vector or (dimensions and len(vector) != dimensions):
+                # A chunk embedded by another embedder: embed it again for this table.
+                vector = self.embedder.embed(chunk.get("context_text") or chunk["text"])
+            indexed_at = chunk.get("indexed_at", "")
+            by_id[str(chunk["chunk_id"])] = {
+                "project_id": chunk["project_id"],
+                "chunk_id": chunk["chunk_id"],
+                "artifact_id": chunk["artifact_id"],
+                "artifact_type": chunk["artifact_type"],
+                "id": chunk["id"],
+                "type": chunk["type"],
+                "title": chunk["title"],
+                "source_path": self._relative(chunk["source_path"]),
+                "file_path": self._relative(chunk["file_path"]),
+                "domain": chunk["domain"],
+                "trace_ids": [str(trace_id) for trace_id in chunk.get("trace_ids", []) or []],
+                "iteration": int(chunk.get("iteration", 1)),
+                "metadata": json.dumps(chunk.get("metadata", {}), ensure_ascii=False),
+                "source_hash": chunk.get("source_hash", ""),
+                "chunking_version": chunk.get("chunking_version", CHUNKING_VERSION),
+                "section_path": chunk.get("section_path", ""),
+                "line_start": int(chunk.get("line_start", 0)),
+                "line_end": int(chunk.get("line_end", 0)),
+                "language": chunk.get("language", "unknown"),
+                "confidence": chunk.get("confidence", "unknown"),
+                "sensitivity": chunk.get("sensitivity", "internal"),
+                "indexed_at": indexed_at,
+                "summary": chunk["summary"],
+                # FTS indexes the `text` column: feed the contextualized text so the
+                # situational prefix improves full-text recall. The cited content stays
+                # in `content`; retrieve() returns rows from JSON, never this column.
+                "text": chunk.get("context_text") or chunk["text"],
+                "content": chunk["content"],
+                "status": chunk["status"],
+                "embedder": chunk.get("embedder", self.embedder_status.name),
+                "embedding_version": chunk.get("embedding_version", self.embedder_status.version),
+                "client_id": (chunk.get("scope") or {}).get("client_id"),
+                "valid_from": chunk.get("valid_from") or indexed_at,
+                "invalid_at": chunk.get("invalid_at"),
+                "superseded_by": chunk.get("superseded_by"),
+                "vector": vector,
+            }
+        return list(by_id.values())
+
+    def _lance_data(self, rows: list[dict[str, Any]]) -> Any:
+        """Rows typed by the table schema (an all-null column must not be inferred as null)."""
+        if self._schema is None:
+            return rows
+        pa = _pyarrow()
+
+        return pa.Table.from_pylist(rows, schema=self._schema)
+
     def _upsert_lancedb_chunks(self, artifact_id: str) -> None:
+        """Make the table rows of `artifact_id` match its JSON chunks in one merge_insert.
+
+        Rows whose chunk_id is gone from JSON (an artifact re-indexed with fewer chunks)
+        are deleted by source, scoped to this artifact; an artifact with no chunks left
+        gets a scoped delete.
+        """
         if self._table is None:
             return
-        rows = []
-        for chunk in self.data.get("chunks", []):
-            if chunk.get("artifact_id") != artifact_id:
-                continue
-            rows.append(
-                {
-                    "project_id": chunk["project_id"],
-                    "chunk_id": chunk["chunk_id"],
-                    "artifact_id": chunk["artifact_id"],
-                    "artifact_type": chunk["artifact_type"],
-                    "id": chunk["id"],
-                    "type": chunk["type"],
-                    "title": chunk["title"],
-                    "source_path": self._relative(chunk["source_path"]),
-                    "file_path": self._relative(chunk["file_path"]),
-                    "domain": chunk["domain"],
-                    "trace_ids": ",".join(chunk.get("trace_ids", [])),
-                    "iteration": int(chunk.get("iteration", 1)),
-                    "metadata": json.dumps(chunk.get("metadata", {}), ensure_ascii=False),
-                    "source_hash": chunk.get("source_hash", ""),
-                    "chunking_version": chunk.get("chunking_version", CHUNKING_VERSION),
-                    "section_path": chunk.get("section_path", ""),
-                    "line_start": int(chunk.get("line_start", 0)),
-                    "line_end": int(chunk.get("line_end", 0)),
-                    "language": chunk.get("language", "unknown"),
-                    "confidence": chunk.get("confidence", "unknown"),
-                    "sensitivity": chunk.get("sensitivity", "internal"),
-                    "indexed_at": chunk["indexed_at"],
-                    "summary": chunk["summary"],
-                    # FTS indexes the `text` column: feed the contextualized text so the
-                    # situational prefix improves full-text recall. The cited content stays
-                    # in `content`; retrieve() returns rows from JSON, never this column.
-                    "text": chunk.get("context_text") or chunk["text"],
-                    "content": chunk["content"],
-                    "status": chunk["status"],
-                    "embedder": chunk.get("embedder", self.embedder_status.name),
-                    "embedding_version": chunk.get("embedding_version", self.embedder_status.version),
-                    "vector": chunk.get("embedding") or self.embedder.embed(chunk.get("context_text") or chunk["text"]),
-                }
-            )
+        rows = self._lance_rows([chunk for chunk in self.data.get("chunks", []) if chunk.get("artifact_id") == artifact_id])
+        scope = f"artifact_id = '{lancedb_literal(artifact_id)}' AND project_id = '{lancedb_literal(self.project_id)}'"
         try:
-            self._table.delete(
-                f"project_id = '{lancedb_literal(self.project_id)}' "
-                f"AND artifact_id = '{lancedb_literal(artifact_id)}'"
-            )
-            if self._lance_artifact_ids is not None:
-                self._lance_artifact_ids.discard(artifact_id)
             if rows:
-                self._table.add(rows)
-                self._ensure_fts_index()
+                (
+                    self._table.merge_insert("chunk_id")
+                    .when_matched_update_all()
+                    .when_not_matched_insert_all()
+                    .when_not_matched_by_source_delete(scope)
+                    .execute(self._lance_data(rows))
+                )
                 if self._lance_artifact_ids is not None:
                     self._lance_artifact_ids.add(artifact_id)
+            else:
+                self._table.delete(scope)
+                if self._lance_artifact_ids is not None:
+                    self._lance_artifact_ids.discard(artifact_id)
+            if self._defer_saves:
+                self._lance_writes_pending = True
         except Exception as exc:
             self._degrade_lancedb(exc)
+
+    def _optimize_lancedb(self) -> None:
+        """Compact the fragments and fold new rows into the indexes after a bulk pass."""
+        self._lance_writes_pending = False
+        if self._table is None:
+            return
+        try:
+            self._table.optimize()
+        except Exception as exc:
+            self.lancedb_degraded_reason = f"optimize unavailable: {type(exc).__name__}: {exc}"
 
     def index_trace_edges(self, edges: list[dict[str, Any]]) -> None:
         if self.data.get("trace_edges") == edges and self.path.exists():
@@ -848,6 +973,7 @@ class ContextBroker:
             limit=max(limit * 4, 20),
             artifact_type=artifact_type,
             domain=domain,
+            trace_id=trace_id,
             iteration_min=iteration_min,
             status=status,
             language=language,
@@ -972,6 +1098,7 @@ class ContextBroker:
         language: str | None = None,
         sensitivity: str | None = None,
         section: str | None = None,
+        trace_id: str | None = None,
     ) -> dict[str, dict[str, float | int]]:
         if self._table is None:
             return {}
@@ -979,6 +1106,7 @@ class ContextBroker:
             self.project_id,
             artifact_type=artifact_type,
             domain=domain,
+            trace_id=trace_id,
             iteration_min=iteration_min,
             status=status,
             language=language,
@@ -1601,6 +1729,89 @@ def lancedb_table_names(db: Any) -> set[str]:
     return names
 
 
+def _pyarrow() -> Any:
+    """pyarrow ships with lancedb (the optional [memory] extra); only LanceDB paths call this."""
+    try:
+        import pyarrow  # type: ignore
+    except ImportError as exc:  # pragma: no cover - lancedb always brings it
+        raise RuntimeError(f"pyarrow unavailable: {exc}") from exc
+    return pyarrow
+
+
+def memory_schema(dimensions: int) -> Any:
+    """0.53.0: the one definition of the `ba_memory` LanceDB table; a new column is one edit here.
+
+    `trace_ids` is a list (LABEL_LIST index), `client_id` the D1 scope (null for now),
+    `valid_from` / `invalid_at` / `superseded_by` the D2 validity window (null while current).
+    """
+    pa = _pyarrow()
+
+    text = pa.string()
+    return pa.schema(
+        [
+            ("project_id", text),
+            ("chunk_id", text),
+            ("artifact_id", text),
+            ("artifact_type", text),
+            ("id", text),
+            ("type", text),
+            ("title", text),
+            ("source_path", text),
+            ("file_path", text),
+            ("domain", text),
+            ("trace_ids", pa.list_(text)),
+            ("iteration", pa.int64()),
+            ("metadata", text),
+            ("source_hash", text),
+            ("chunking_version", text),
+            ("section_path", text),
+            ("line_start", pa.int64()),
+            ("line_end", pa.int64()),
+            ("language", text),
+            ("confidence", text),
+            ("sensitivity", text),
+            ("indexed_at", text),
+            ("summary", text),
+            ("text", text),
+            ("content", text),
+            ("status", text),
+            ("embedder", text),
+            ("embedding_version", text),
+            ("client_id", text),
+            ("valid_from", text),
+            ("invalid_at", text),
+            ("superseded_by", text),
+            ("vector", pa.list_(pa.float32(), int(dimensions))),
+        ]
+    )
+
+
+def lance_schema_matches(actual: Any, expected: Any) -> bool:
+    """True when a table schema has exactly the expected columns and types.
+
+    List types are compared by kind, value type and size, not by the name of their
+    child field (lance may call it `item` or `element`).
+    """
+    pa = _pyarrow()
+
+    if sorted(actual.names) != sorted(expected.names):
+        return False
+    for field in expected:
+        found = actual.field(field.name).type
+        wanted = field.type
+        if pa.types.is_fixed_size_list(wanted):
+            if not pa.types.is_fixed_size_list(found) or found.list_size != wanted.list_size:
+                return False
+            if found.value_type != wanted.value_type:
+                return False
+        elif pa.types.is_list(wanted):
+            if not pa.types.is_list(found) or found.value_type != wanted.value_type:
+                return False
+        elif found != wanted:
+            return False
+    return True
+
+
 def lancedb_literal(value: str) -> str:
     return value.replace("'", "''")
 
@@ -1614,6 +1825,7 @@ def lancedb_where(
     language: str | None = None,
     sensitivity: str | None = None,
     section: str | None = None,
+    trace_id: str | None = None,
 ) -> str:
     clauses = [
         f"project_id = '{lancedb_literal(project_id)}'",
@@ -1630,6 +1842,9 @@ def lancedb_where(
         clauses.append(f"sensitivity = '{lancedb_literal(sensitivity)}'")
     if section:
         clauses.append(f"section_path LIKE '%{lancedb_literal(section)}%'")
+    if trace_id:
+        # 0.53.0: `trace_ids` is a list column (LABEL_LIST index); same test as the JSON filter.
+        clauses.append(f"array_has_any(trace_ids, ['{lancedb_literal(trace_id)}'])")
     return " AND ".join(clauses)
 
 

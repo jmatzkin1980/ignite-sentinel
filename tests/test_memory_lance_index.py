@@ -1,0 +1,228 @@
+"""0.53.0 Task 3 - the shape of the LanceDB index behind the per-workspace memory.
+
+JSON (`memory.json`) is the authority; the LanceDB table is a rebuildable accelerator
+with an explicit schema (list `trace_ids`, `client_id`, `valid_from`, `invalid_at`,
+`superseded_by`), merge_insert upserts that leave no orphan rows, BITMAP / LABEL_LIST
+scalar indexes, an accent-folded FTS index, one optimize() per bulk block, and a
+rebuild from JSON when an existing table has an older schema.
+
+LanceDB tables are slow to create on Windows: the LanceDB class shares one workspace
+and creates two tables in all (one per project).
+"""
+
+from __future__ import annotations
+
+import importlib.util
+import os
+import shutil
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from sentinel.cli import main
+from sentinel.memory import ContextBroker, lancedb_where, memory_schema
+
+HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
+
+LONG_TEXT = "\n\n".join(
+    f"## Section {n}\n\n" + " ".join(f"paragraph{n} word{k} enrollment rules" for k in range(60)) for n in range(1, 5)
+)
+
+
+class LanceWhereTests(unittest.TestCase):
+    def test_trace_id_filters_in_lance_too(self) -> None:
+        where = lancedb_where("P", trace_id="RU-001")
+        self.assertIn("array_has_any(trace_ids, ['RU-001'])", where)
+
+    def test_trace_id_literal_is_escaped(self) -> None:
+        self.assertIn("['O''Neil']", lancedb_where("P", trace_id="O'Neil"))
+
+    def test_no_trace_clause_without_trace_id(self) -> None:
+        self.assertNotIn("trace_ids", lancedb_where("P"))
+
+
+@unittest.skipUnless(importlib.util.find_spec("pyarrow"), "pyarrow not installed")
+class SchemaFunctionTests(unittest.TestCase):
+    def test_schema_columns_and_types(self) -> None:
+        import pyarrow as pa
+
+        schema = memory_schema(8)
+        self.assertTrue(pa.types.is_list(schema.field("trace_ids").type))
+        self.assertEqual(schema.field("trace_ids").type.value_type, pa.string())
+        for name in ("client_id", "valid_from", "invalid_at", "superseded_by"):
+            self.assertEqual(schema.field(name).type, pa.string(), name)
+            self.assertTrue(schema.field(name).nullable, name)
+        self.assertEqual(schema.field("vector").type.list_size, 8)
+
+
+class JsonScopeTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.old_cwd = Path.cwd()
+        self.temp = Path(tempfile.mkdtemp())
+        os.chdir(self.temp)
+        self.env = mock.patch.dict(os.environ, {"SENTINEL_MEMORY_BACKEND": "json"})
+        self.env.start()
+        self.assertEqual(main(["init", "LSCOPE", "--brief-version", "1"]), 0)
+
+    def tearDown(self) -> None:
+        self.env.stop()
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+    def test_records_carry_scope_and_validity(self) -> None:
+        broker = ContextBroker("LSCOPE")
+        broker.index_artifact("S1", "requirements", Path("S1.md"), "scope check text for the memory")
+        artifact = next(a for a in broker.data["artifacts"] if a["artifact_id"] == "S1")
+        chunks = [c for c in broker.data["chunks"] if c["artifact_id"] == "S1"]
+        self.assertTrue(chunks)
+        for record in (artifact, *chunks):
+            self.assertEqual(record["scope"], {"client_id": None})
+            self.assertEqual(record["valid_from"], record["indexed_at"])
+            self.assertIsNone(record["invalid_at"])
+            self.assertIsNone(record["superseded_by"])
+        # Persisted, not only in memory.
+        stored = ContextBroker("LSCOPE")
+        self.assertEqual(stored.data["chunks"][-1]["scope"], {"client_id": None})
+
+    def test_client_id_is_stored_when_given(self) -> None:
+        broker = ContextBroker("LSCOPE")
+        broker.index_artifact("S2", "requirements", Path("S2.md"), "client scoped text", client_id="CL-1")
+        chunk = next(c for c in broker.data["chunks"] if c["artifact_id"] == "S2")
+        self.assertEqual(chunk["scope"], {"client_id": "CL-1"})
+
+
+@unittest.skipUnless(HAS_LANCEDB, "lancedb not installed")
+class LanceIndexTests(unittest.TestCase):
+    project = "LIX"
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.old_cwd = Path.cwd()
+        cls.temp = Path(tempfile.mkdtemp())
+        os.chdir(cls.temp)
+        cls.env = mock.patch.dict(os.environ, {"SENTINEL_MEMORY_BACKEND": "lancedb"})
+        cls.env.start()
+        assert main(["init", cls.project, "--brief-version", "1"]) == 0
+        cls.broker = ContextBroker(cls.project)
+        assert cls.broker.backend == "lancedb-hybrid", cls.broker.lancedb_degraded_reason
+        with cls.broker.deferred_saves():
+            cls._index("ACC", "La Inscripción del alumno se confirma por correo.", trace_ids=["ACC", "RU-010"])
+            cls._index("T1", "approval workflow for invoices", trace_ids=["T1", "RU-001"])
+            cls._index("T2", "approval workflow for refunds", trace_ids=["T2", "RU-002"])
+            cls._index("T3", "approval workflow for payments", trace_ids=["T3", "RU-001", "RU-002"])
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.env.stop()
+        os.chdir(cls.old_cwd)
+        shutil.rmtree(cls.temp, ignore_errors=True)
+
+    @classmethod
+    def _index(cls, artifact_id: str, text: str, broker: ContextBroker | None = None, **kwargs) -> bool:
+        return (broker or cls.broker).index_artifact(
+            artifact_id=artifact_id,
+            artifact_type="requirements",
+            source_path=Path(f"{artifact_id}.md"),
+            text=text,
+            **kwargs,
+        )
+
+    def _lance_chunk_ids(self, broker: ContextBroker, artifact_id: str) -> list[str]:
+        rows = broker._table.search().where(f"artifact_id = '{artifact_id}'").select(["chunk_id"]).limit(None).to_list()
+        return sorted(row["chunk_id"] for row in rows)
+
+    def test_schema_has_list_trace_ids_and_new_columns(self) -> None:
+        import pyarrow as pa
+
+        schema = self.broker._table.schema
+        self.assertTrue(pa.types.is_list(schema.field("trace_ids").type))
+        for name in ("client_id", "valid_from", "invalid_at", "superseded_by"):
+            self.assertIn(name, schema.names)
+
+    def test_current_schema_table_is_opened_not_rebuilt(self) -> None:
+        with mock.patch.object(ContextBroker, "_create_lance_table") as rebuild:  # injects: spy, no state; asserts no rebuild
+            again = ContextBroker(self.project)
+        rebuild.assert_not_called()
+        self.assertEqual(again.backend, "lancedb-hybrid")
+        self.assertTrue(again.fts_ready)
+
+    def test_reindex_with_fewer_chunks_leaves_no_orphans(self) -> None:
+        self._index("SHRINK", LONG_TEXT)
+        self.assertGreater(len(self._lance_chunk_ids(self.broker, "SHRINK")), 1)
+        self._index("SHRINK", "now a single short chunk")
+        json_ids = sorted(c["chunk_id"] for c in self.broker.data["chunks"] if c["artifact_id"] == "SHRINK")
+        self.assertEqual(len(json_ids), 1)
+        self.assertEqual(self._lance_chunk_ids(self.broker, "SHRINK"), json_ids)
+
+    def test_indexes_exist(self) -> None:
+        kinds = {}
+        for index in self.broker._table.list_indices():
+            for column in index.columns:
+                kinds[column] = str(index.index_type).lower()
+        self.assertIn("fts", kinds.get("text", ""))
+        for column in ("status", "artifact_type", "domain", "language"):
+            self.assertIn("bitmap", kinds.get(column, ""), column)
+        self.assertIn("label", kinds.get("trace_ids", ""))
+
+    def test_accent_folded_fts(self) -> None:
+        rows = self.broker._table.search("inscripcion", query_type="fts").limit(5).to_list()
+        self.assertIn("ACC", {row["artifact_id"] for row in rows})
+
+    def test_trace_id_filter_parity_json_and_lance(self) -> None:
+        lance = sorted(r["chunk_id"] for r in self.broker.retrieve("approval workflow", "specs", limit=10, trace_id="RU-001"))
+        self.assertEqual(self.broker.last_candidate_source, "lancedb-ann")
+        candidates = self.broker._lancedb_candidates("approval workflow", limit=20, trace_id="RU-001")
+        self.assertEqual({cid.split("::")[0] for cid in candidates}, {"T1", "T3"})
+        json_broker = ContextBroker(self.project)
+        json_broker._table = None
+        json_ids = sorted(r["chunk_id"] for r in json_broker.retrieve("approval workflow", "specs", limit=10, trace_id="RU-001"))
+        self.assertEqual(lance, json_ids)
+        self.assertEqual({cid.split("::")[0] for cid in lance}, {"T1", "T3"})
+
+    def test_optimize_once_per_bulk_block(self) -> None:
+        with mock.patch.object(self.broker._table, "optimize") as spy:
+            with self.broker.deferred_saves():
+                with self.broker.deferred_saves():
+                    self._index("OPT1", "first bulk artifact")
+                self._index("OPT2", "second bulk artifact")
+                spy.assert_not_called()
+            self.assertEqual(spy.call_count, 1)
+            self._index("OPT3", "single write outside a bulk block")
+            self.assertEqual(spy.call_count, 1)
+            with self.broker.deferred_saves():
+                pass  # no LanceDB rows written: no optimize
+            self.assertEqual(spy.call_count, 1)
+
+    def test_old_schema_table_is_migrated_from_json(self) -> None:
+        import lancedb  # type: ignore
+
+        project = "LMIG"
+        self.assertEqual(main(["init", project, "--brief-version", "1"]), 0)
+        first = ContextBroker(project)
+        self._index("M1", "legacy widget catalogue for the migration check", broker=first, trace_ids=["M1", "RU-007"])
+        # Rewrite the table with the 0.52 shape: comma-string trace_ids, none of the new columns.
+        old_rows = []
+        for row in first._table.search().limit(None).to_list():
+            row = {k: v for k, v in row.items() if k not in {"client_id", "valid_from", "invalid_at", "superseded_by", "_distance"}}
+            row["trace_ids"] = ",".join(row["trace_ids"] or [])
+            old_rows.append(row)
+        db = lancedb.connect(str(first.lance_dir))
+        db.create_table(first.table_name, data=old_rows, mode="overwrite")
+        self.assertEqual(str(db.open_table(first.table_name).schema.field("trace_ids").type), "string")
+
+        migrated = ContextBroker(project)
+        self.assertEqual(migrated.backend, "lancedb-hybrid", migrated.lancedb_degraded_reason)
+        import pyarrow as pa
+
+        self.assertTrue(pa.types.is_list(migrated._table.schema.field("trace_ids").type))
+        json_ids = sorted(c["chunk_id"] for c in migrated.data["chunks"] if c["artifact_id"] == "M1")
+        self.assertEqual(self._lance_chunk_ids(migrated, "M1"), json_ids)
+        hits = migrated.retrieve("widget catalogue", "specs", trace_id="RU-007")
+        self.assertTrue(hits)
+        self.assertEqual(migrated.last_candidate_source, "lancedb-ann")
+        self.assertEqual(hits[0]["artifact_id"], "M1")
+
+
+if __name__ == "__main__":
+    unittest.main()
