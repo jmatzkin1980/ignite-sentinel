@@ -13,15 +13,22 @@ and creates two tables in all (one per project).
 from __future__ import annotations
 
 import importlib.util
+import io
 import os
 import shutil
+import sys
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
+from types import SimpleNamespace
 from unittest import mock
 
-from sentinel.cli import main
-from sentinel.memory import LANCE_FTS_OPTIONS, ContextBroker, lance_schema_matches, lancedb_where, memory_schema
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from helpers import capture_stderr_fd  # noqa: E402
+
+from sentinel.cli import main  # noqa: E402
+from sentinel.memory import LANCE_FTS_OPTIONS, ContextBroker, lance_schema_matches, lancedb_where, memory_schema  # noqa: E402
 
 HAS_LANCEDB = importlib.util.find_spec("lancedb") is not None
 
@@ -133,6 +140,75 @@ class LanceIndexRecipeTests(unittest.TestCase):
         self.assertEqual(table.scalar_calls, [])
         self.assertIn("list_indices", broker.lancedb_degraded_reason)
 
+class _FakeOptimizeTable:
+    """A table with an FTS index on `text` whose first rebuild fails; records drop/optimize/create."""
+
+    def __init__(self) -> None:
+        self.indexes = {"text_idx": ["text"]}
+        self.calls: list[str] = []
+        self.fts_failures = 1
+
+    def list_indices(self):
+        return [SimpleNamespace(name=name, columns=columns) for name, columns in self.indexes.items()]
+
+    def drop_index(self, name: str) -> None:
+        self.calls.append(f"drop:{name}")
+        self.indexes.pop(name)
+
+    def optimize(self) -> None:
+        self.calls.append("optimize")
+
+    def create_fts_index(self, column: str, **kwargs) -> None:
+        self.calls.append("create_fts")
+        if self.fts_failures:
+            self.fts_failures -= 1
+            raise RuntimeError("fts build failed")
+        self.indexes["text_idx"] = [column]
+
+    def create_scalar_index(self, column: str, **kwargs) -> None:
+        self.indexes[f"{column}_idx"] = [column]
+
+    def search(self, *args, **kwargs):
+        raise RuntimeError("no search on the fake table")
+
+
+class FtsRebuildFailureTests(unittest.TestCase):
+    """0.53.0: the FTS rebuild after optimize() fails -> degraded, JSON still serves, next connect heals."""
+
+    def setUp(self) -> None:
+        self.old_cwd = Path.cwd()
+        self.temp = Path(tempfile.mkdtemp())
+        os.chdir(self.temp)
+        self.env = mock.patch.dict(os.environ, {"SENTINEL_MEMORY_BACKEND": "json"})
+        self.env.start()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(main(["init", "LFTS", "--brief-version", "1"]), 0)
+
+    def tearDown(self) -> None:
+        self.env.stop()
+        os.chdir(self.old_cwd)
+        shutil.rmtree(self.temp, ignore_errors=True)
+
+    def test_failed_fts_rebuild_degrades_and_heals(self) -> None:
+        broker = ContextBroker("LFTS")
+        broker.index_artifact("F1", "requirements", Path("F1.md"), "supplier onboarding checklist for buyers")
+        table = _FakeOptimizeTable()
+        broker._table = table
+        broker.fts_ready = True
+        broker.lancedb_degraded_reason = ""
+        broker._optimize_lancedb()
+        self.assertEqual(table.calls, ["drop:text_idx", "optimize", "create_fts"])
+        self.assertFalse(broker.fts_ready)
+        self.assertIn("FTS index unavailable", broker.lancedb_degraded_reason)
+        hits = broker.retrieve("supplier onboarding checklist", "specs", limit=5)
+        self.assertEqual([hit["artifact_id"] for hit in hits], ["F1"])
+        self.assertEqual(broker.last_candidate_source, "json-fullscan")
+        broker._ensure_indexes(replace=False)  # what the next connect runs
+        self.assertTrue(broker.fts_ready)
+        self.assertIn("text_idx", table.indexes)
+        self.assertEqual(table.calls[-1], "create_fts")
+
+
 class JsonScopeTests(unittest.TestCase):
     def setUp(self) -> None:
         self.old_cwd = Path.cwd()
@@ -168,23 +244,6 @@ class JsonScopeTests(unittest.TestCase):
         chunk = next(c for c in broker.data["chunks"] if c["artifact_id"] == "S2")
         self.assertEqual(chunk["scope"], {"client_id": "CL-1"})
 
-
-def _capture_stderr_fd(action) -> str:
-    """Run `action` with the process stderr (fd 2, where Rust writes a panic) sent to a temp file."""
-    import sys
-
-    sys.stderr.flush()
-    saved = os.dup(2)
-    with tempfile.TemporaryFile() as sink:
-        os.dup2(sink.fileno(), 2)
-        try:
-            action()
-        finally:
-            sys.stderr.flush()
-            os.dup2(saved, 2)
-            os.close(saved)
-        sink.seek(0)
-        return sink.read().decode("utf-8", "replace")
 
 
 @unittest.skipUnless(HAS_LANCEDB, "lancedb not installed")
@@ -290,7 +349,12 @@ class LanceIndexTests(unittest.TestCase):
             self.assertEqual(spy.call_count, 1)
 
     def test_bulk_rewrites_do_not_panic_optimize(self) -> None:
-        """0.53.0: in-place updates then optimize() must not print a Rust panic (FTS without positions)."""
+        """0.53.0: in-place updates then a bulk-pass optimize must not print a Rust panic.
+
+        What prevents it is `_optimize_lancedb` dropping the FTS index, running optimize()
+        and rebuilding FTS (lance-index 7.0.0 panics merging updated rows into the inverted
+        index, with or without positions); FTS without positions is part of the recipe.
+        """
         # A fresh table: on lancedb 0.33 with positions this flow panicked every time (lance-index 7.0.0).
         self.assertEqual(main(["init", "LPAN", "--brief-version", "1"]), 0)
         broker = ContextBroker("LPAN")
@@ -305,7 +369,7 @@ class LanceIndexTests(unittest.TestCase):
                     self._index(artifact_id, texts[artifact_id] + " rewritten in place", broker=broker)
 
         broker.lancedb_degraded_reason = ""
-        captured = _capture_stderr_fd(rewrite)
+        captured = capture_stderr_fd(rewrite)
         self.assertNotIn("panicked", captured)
         self.assertNotIn("optimize unavailable", broker.lancedb_degraded_reason)
         hits = broker.retrieve("rewritten in place supplier invoices", "specs", limit=10)

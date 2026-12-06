@@ -179,7 +179,7 @@ class DedupeTests(BrokerCase):
         (self.temp / "minutes.md").write_text(MINUTES, encoding="utf-8")
         _run(["init", self.project_id, "--brief-version", "1"])
         _run(["ingest", self.project_id, "--source", str(self.temp / "raw.md")])
-        _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md")])
+        self.source_id = _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md")])["source_id"]
         self.ws = workspace_path(self.project_id)
         self.copy = next((self.ws / "07_changes").rglob("minutes*.md"))
 
@@ -231,6 +231,34 @@ class DedupeTests(BrokerCase):
         broker = ContextBroker(self.project_id)
         self.assertEqual(self._artifacts_for(broker, baseline), [])
         self.assertEqual(self._top5_duplicates(broker), [])
+
+
+    def _baseline_copy(self) -> Path:
+        baseline = self.ws / "00_raw" / "06_baseline" / "minutes-copy.md"
+        baseline.parent.mkdir(parents=True, exist_ok=True)
+        baseline.write_text(self.copy.read_text(encoding="utf-8"), encoding="utf-8")
+        return baseline
+
+    def _served_from(self, path: Path) -> bool:
+        hits = ContextBroker(self.project_id).retrieve("purchase approval threshold pelicanquill", "kb", limit=5)
+        return any(Path(hit["source_path"]).resolve() == path.resolve() for hit in hits)
+
+    def test_copy_of_a_retired_source_is_still_indexed(self) -> None:
+        _run(["sources", self.project_id, "--id", self.source_id, "--retire", "--reason", "loaded by mistake"])
+        baseline = self._baseline_copy()
+        result = index_context_folders(self.project_id)
+        duplicate = context_artifact_id(self.project_id, baseline)
+        self.assertNotIn(duplicate, result["duplicates"])
+        self.assertEqual(self._artifacts_for(ContextBroker(self.project_id), baseline), [duplicate])
+        self.assertTrue(self._served_from(baseline))
+
+    def test_copy_of_a_deleted_file_is_still_indexed(self) -> None:
+        baseline = self._baseline_copy()
+        self.copy.unlink()  # the node's row is now a ghost: its file is gone
+        result = index_context_folders(self.project_id)
+        duplicate = context_artifact_id(self.project_id, baseline)
+        self.assertNotIn(duplicate, result["duplicates"])
+        self.assertTrue(self._served_from(baseline))
 
 
 class EventTimeTests(BrokerCase):

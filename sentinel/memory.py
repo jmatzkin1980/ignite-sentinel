@@ -763,6 +763,8 @@ class ContextBroker:
             event_at = str(previous["event_at"])
             valid_from = str(previous.get("valid_from") or event_at)
         else:
+            # A file changed in place keeps its row's `registered_at` until the registry
+            # gives the new content a row of its own.
             event_at = (
                 self._registered_at(source_path)
                 or (str(previous.get("indexed_at") or "") if unchanged else "")
@@ -795,6 +797,7 @@ class ContextBroker:
             "scope": {"client_id": client_id},
             # 0.53.0 (D2): validity window. Rows are marked, never deleted; while a row
             # is current `invalid_at` and `superseded_by` stay null.
+            # KB-08: JSON-only (the Lance table has no column for it; nothing filters on it there).
             "event_at": event_at,
             "valid_from": valid_from,
             "invalid_at": None,
@@ -1033,6 +1036,8 @@ class ContextBroker:
         self._lance_writes_pending = False
         if self._table is None:
             return
+        # Workaround for a lance-index panic seen on lancedb 0.33 (lance-index 7.0.0);
+        # recheck whether a plain optimize() is safe on lancedb 0.40 (the release pin).
         try:
             for index in self._table.list_indices():
                 if [str(column) for column in getattr(index, "columns", []) or []] == ["text"]:
@@ -1206,11 +1211,15 @@ class ContextBroker:
             ann_chunks = [chunks_by_id[cid] for cid in sorted(lancedb_candidates) if cid in chunks_by_id]
             # 0.53.0: a query that reaches marked rows (as_of, history, a non-current
             # status) has no status clause in the prefilter, so the candidates may all
-            # fall outside its window. Fewer passing candidates than `limit`: scan JSON.
+            # fall outside its window; legacy unmarked rows of retired/superseded sources
+            # pass the prefilter as current and are dropped only in Python. Fewer passing
+            # candidates than `limit` in either case: scan JSON.
             reaches_marked = (
                 filters["as_of_time"] is not None
                 or filters["include_history"]
                 or (filters["status"] is not None and filters["status"] not in CURRENT_STATUSES)
+                or bool(filters["retired_keys"])
+                or bool(filters["superseded_keys"])
             )
             if reaches_marked and sum(1 for chunk in ann_chunks if chunk_passes_filters(chunk, filters)) < limit:
                 ann_chunks = []
@@ -1915,16 +1924,27 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
     own_outputs = _sentinel_output_paths(project_id, nodes)
     node_by_key = {memory_key(project_id, node["path"]): str(node["id"]) for node in nodes}
     in_memory = {str(artifact.get("artifact_id")) for artifact in broker.data.get("artifacts", [])}
-    # Seeded with the artifacts indexed under their own id, never with this pass's CTX rows
-    # (an old CTX row may name a file that is gone).
+    # Seeded only with live rows indexed under their own id, never with this pass's CTX rows
+    # (an old CTX row may name a file that is gone). A copy is only redundant next to a row
+    # a default retrieve serves: a retired/superseded row (legacy marks included, as in
+    # `chunk_status`) or a ghost row (its file deleted, or its path now another node's)
+    # would leave the copy's content reachable only as non-current or broken.
     context_types = {artifact_type for artifact_type, _ in CONTEXT_FOLDERS.values()}
+    status_filters = retrieve_filters(project_id, **legacy_mark_keys(project_id))
     by_hash: dict[str, str] = {}
     for artifact in broker.data.get("artifacts", []):
         artifact_id = str(artifact.get("artifact_id") or "")
         if artifact_id.startswith("CTX-") and artifact.get("artifact_type") in context_types:
             continue
-        if artifact.get("source_hash"):
-            by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
+        if not artifact.get("source_hash") or chunk_status(artifact, status_filters) not in CURRENT_STATUSES:
+            continue
+        path = artifact.get("source_path") or artifact.get("file_path")
+        if not path or not Path(workspace_absolute(project_id, path)).is_file():
+            continue
+        owner = node_by_key.get(memory_key(project_id, path))
+        if owner is not None and owner != artifact_id:
+            continue
+        by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     for relative, (artifact_type, domain) in CONTEXT_FOLDERS.items():
         folder = base / relative
         if not folder.exists():
