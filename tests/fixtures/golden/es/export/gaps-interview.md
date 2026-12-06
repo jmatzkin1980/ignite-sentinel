@@ -180,7 +180,7 @@ El texto menciona "30 por ciento": ¿de dónde sale ese valor, cuál es el valor
 
 ### GAP-COV-2FA5D508
 
-**18.** ¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.
+**18.** ¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre (ninguna) y lo que no cubre sigue vigente (REQ-EARS-001), y además retira las respuestas pendientes anteriores REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (las reemplaza la respuesta más nueva); (B) complementa: las reglas nuevas se suman y no se reemplaza nada. Las respuestas pendientes anteriores (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) también siguen vigentes.
 
 - Respuesta:
 - Owner / fuente:

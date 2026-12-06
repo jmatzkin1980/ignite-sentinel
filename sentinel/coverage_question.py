@@ -84,8 +84,12 @@ def _cite(item: dict[str, str]) -> str:
     return f"{item['id']} «{item['statement'][:160]}»"
 
 
-def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]], language: str, lens: str = "product") -> dict[str, str]:
-    """The question as a gap row (the shape of `conflict_gap`): the rules in force and what the new answer leaves out."""
+def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]], language: str, lens: str = "product",
+                 drafts: list[dict[str, str]] | None = None) -> dict[str, str]:
+    """The question as a gap row (the shape of `conflict_gap`): the rules in force and what the new answer leaves out.
+
+    H29-02 fix round 2: `drafts` (the pending earlier answers a P3 refresh set aside) are named too, by id and text: answer A
+    retires them (`draft_retirements`), answer B keeps them in force. Nothing is retired that the question does not name."""
     replaces, uncovered = match_by_text(old, new)
     covered = [f"{o['id']} -> {replaces[o['id']]}" for o in old if o["id"] in replaces]
     old_ids = ", ".join(o["id"] for o in old)
@@ -109,11 +113,24 @@ def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[
                        f"La nueva repite o ajusta: {shown}. No cubre: {left_out}. Mientras no respondas, nada de lo anterior se marca reemplazado.")
         question = (f"¿La nueva respuesta reemplaza o complementa la anterior? Opciones: (A) reemplaza lo que cubre ({shown}) y lo que no cubre "
                     f"sigue vigente ({kept}); (B) complementa: las reglas nuevas se suman y no se reemplaza nada.")
+        if drafts:
+            pending = ", ".join(d["id"] for d in drafts)
+            description += (f" Respuestas pendientes anteriores, a las que la más nueva reemplaza: "
+                            f"{'; '.join(_cite(d) for d in drafts)}.")
+            question = question.replace("; (B)", f", y además retira las respuestas pendientes anteriores {pending} (las reemplaza la "
+                                                  "respuesta más nueva); (B)", 1)
+            question += f" Las respuestas pendientes anteriores ({pending}) también siguen vigentes."
     else:
         description = (f"{key} was answered again with {len(new)} rule(s) ({new_ids}) and the rules in force are {len(old)} ({old_ids}). "
                        f"The new one repeats or adjusts: {shown}. It does not cover: {left_out}. Until you answer, nothing earlier is marked replaced.")
         question = (f"Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers ({shown}) and what it "
                     f"does not cover stays in force ({kept}); (B) it complements: the new rules are added and nothing is replaced.")
+        if drafts:
+            pending = ", ".join(d["id"] for d in drafts)
+            description += f" Earlier pending answers the newest one stands in for: {'; '.join(_cite(d) for d in drafts)}."
+            question = question.replace("; (B)", f", and it also retires the earlier pending answers {pending} (each replaced by the "
+                                                  "newest answer); (B)", 1)
+            question += f" The earlier pending answers ({pending}) stay in force too."
     return {
         "id": coverage_gap_id(kind, key, old, new), "lens": lens or "product", "severity": "medium", "status": "OPEN",
         "description": description, "question": question, "evidence_mention": f"{old_ids} // {new_ids}",
@@ -428,7 +445,7 @@ def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str
         seen = {str(item["id"]) for item in entry.get("drafts", [])} | fresh_ids
         drafts = [*entry.get("drafts", []), *[item for item in entry["new"] if str(item["id"]) not in seen]]
         found[gap] = {**entry, "new": new, "drafts": [d for d in drafts if str(d["id"]) not in fresh_ids]}
-        fresh = coverage_gap(KIND_RULES, gap_id, entry["old"], new, language, lens)
+        fresh = coverage_gap(KIND_RULES, gap_id, entry["old"], new, language, lens, found[gap]["drafts"])
         for row in rows:
             if str(row.get("id", "")).strip("`") == gap:
                 row.update(description=fresh["description"], question=fresh["question"], evidence_mention=fresh["evidence_mention"])

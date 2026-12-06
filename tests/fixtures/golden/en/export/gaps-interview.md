@@ -186,7 +186,7 @@ For "dashboard": what should people see while it loads, when there is nothing to
 
 ### GAP-COV-2FA5D508
 
-**18.** Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001); (B) it complements: the new rules are added and nothing is replaced.
+**18.** Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (none) and what it does not cover stays in force (REQ-EARS-001), and it also retires the earlier pending answers REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005 (each replaced by the newest answer); (B) it complements: the new rules are added and nothing is replaced. The earlier pending answers (REQ-EARS-002, REQ-EARS-003, REQ-EARS-004, REQ-EARS-005) stay in force too.
 
 - Answer:
 - Owner / source:

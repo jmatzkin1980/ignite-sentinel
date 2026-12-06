@@ -56,7 +56,7 @@ class TestReanswerAsks(unittest.TestCase):
         shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")  # GAP-USERS, GAP-ACCEPTANCE: /specs may run
         ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
         ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md")
-        ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md")
+        self.v2 = ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md").json
 
     def rule_id(self, words: str) -> str:
         text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
@@ -90,6 +90,7 @@ class TestReanswerAsks(unittest.TestCase):
             self.start()
             found = coverage_gaps()
             self.assertEqual([status for _, status in found], ["OPEN"], "no GAP-COV question was opened")
+            self.assertEqual(self.v2.get("coverage_questions"), [found[0][0]], f"/{self.channel} does not name the question")
             row = next(r for r in gap_rows() if r["id"] == found[0][0])
             self.assertIn("GAP-DESIGN-STATES", row["description"])
             for words in ("3 working days", "5 working days"):
@@ -101,8 +102,13 @@ class TestReanswerAsks(unittest.TestCase):
         with workdir():
             self.start()
             ok("specs", P)
-            both = self.in_force("3 working days") and self.in_force("5 working days")
-            self.assertFalse(both and not coverage_gaps(), "the 3-day and the 5-day rules are both in force and nothing asks")
+            if self.in_force("3 working days") and self.in_force("5 working days"):  # both in force only while it asks about them
+                (question, status), = coverage_gaps()
+                row = next(r for r in gap_rows() if r["id"] == question)
+                self.assertEqual(status, "OPEN")
+                self.assertIn("GAP-DESIGN-STATES", row["description"])
+                for words in ("3 working days", "5 working days"):
+                    self.assertIn(self.rule_id(words), row["description"])
 
     def test_option_a_replaces_the_three_day_rule(self) -> None:
         with workdir():
@@ -186,6 +192,19 @@ class TestDraftsOfARefreshedQuestion(unittest.TestCase):
             backlog = " ".join(path.read_text(encoding="utf-8") for path in stories)
             for rule in RULES:
                 self.assertIn(self.rule_id(rule), backlog, "a rule has no story")
+
+    def test_the_refreshed_question_names_the_draft_it_retires_under_a(self) -> None:
+        """Fix round 2 (review Important 1): A retires the draft, so the question in gaps.md names it (B keeps it)."""
+        with workdir():
+            self.start()
+            (question, _status), = coverage_gaps()
+            row = next(r for r in gap_rows() if r["id"] == question)
+            draft = self.rule_id(RULES[1])
+            option_a, option_b = row["question"].split("(B)", 1)
+            self.assertIn(draft, row["description"], "the description does not name the pending earlier answer")
+            self.assertIn(RULES[1][:40], row["description"], "the description does not quote the pending earlier answer")
+            self.assertIn(draft, option_a.split("(A)", 1)[1], "option A does not say it retires the pending earlier answer")
+            self.assertIn(draft, option_b, "option B does not say the pending earlier answer stays in force")
 
     def test_answer_a_retires_the_draft(self) -> None:
         with workdir():
