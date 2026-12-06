@@ -10,7 +10,7 @@ import unittest
 
 from sentinel.core.paths import state_path
 from sentinel.core.state import nothing_ingested
-from tests.inc9d_support import JsonBackend, cli, ok, next_step, workdir
+from tests.inc9d_support import FX, stage, JsonBackend, cli, ok, next_step, workdir
 from tests.test_h28_2d_legacy import unpack_legacy
 
 _BACKEND = JsonBackend()
@@ -59,6 +59,19 @@ class TestMaturityBeforeIngest(unittest.TestCase):
         self.assertIn("before /ingest", res.err)
 
 
+class TestChangeOnlyWorkspace(unittest.TestCase):
+    def test_a_workspace_holding_a_change_is_not_nothing_ingested(self) -> None:
+        with workdir():
+            ok("init", ZZ)
+            stage(["request_alta_en.md"], FX)
+            ok("ingest", ZZ, "--source", "input/request_alta_en.md", "--change")
+            self.assertFalse(nothing_ingested(ZZ))
+            status = json.dumps(ok("status", ZZ).json)
+            self.assertNotIn("Nothing has been ingested", status)
+            res = cli("validate", ZZ)  # a change-only workspace refuses with the change's command, never "nothing"
+            self.assertNotIn("nothing_generated_yet", res.out + res.err)
+
+
 class TestLegacyFixtureUnchanged(unittest.TestCase):
     def test_specs_on_the_047_workspace_is_not_a_before_ingest_refusal(self) -> None:
         with workdir() as folder:
@@ -66,6 +79,8 @@ class TestLegacyFixtureUnchanged(unittest.TestCase):
             self.assertFalse(nothing_ingested("ALTA_PROV"))
             res = cli("specs", "ALTA_PROV")
             self.assertNotIn("before /ingest", res.err)
+            self.assertNotIn("/resolve-gaps", res.err)  # no maturity-BLOCKED refusal either
+            self.assertEqual(res.code, 0, res.err)  # /specs runs on the matured 0.47.0 workspace as it did before
 
 
 if __name__ == "__main__":
