@@ -136,12 +136,20 @@ class ChangeRequirements(SnapshotWorkspaceCase):
         self.assertEqual(res["superseded_rows"], [])
 
     def test_rewording_supersedes_the_old_row_and_never_reuses_its_id(self):
+        """0.52.0 (final review I-2): a same-count rewording asks first (never paired by count); answer A supersedes the
+        reworded row by text, and its id is never reused."""
+        from sentinel.coverage_question import change_questions
+        from test_guide_scenarios_inc9d_coverage import coverage_answer
+
         self.resolve("a.md", acceptance(EARS_TWO, "ADDED"))
         first, second = load_change_ears("BORR", self.cid)
         reworded = EARS_TWO.replace("conservar los datos cargados", "conservar los datos ingresados")
-        res = self.resolve("b.md", acceptance(reworded, "ADDED"))
-        self.assertEqual(res["superseded_rows"], [first["id"]])
-        self.assertEqual(res["ears_rows"], ["REQ-EARS-003"])
+        asked = self.resolve("b.md", acceptance(reworded, "ADDED"))
+        self.assertEqual(asked["superseded_rows"], [])
+        self.assertEqual(asked["ears_rows"], ["REQ-EARS-003"])
+        (question,) = change_questions("BORR", self.cid)
+        res = self.resolve("c.md", coverage_answer("es", question, "A"))
+        self.assertEqual(res["coverage"][0]["replaced"], [first["id"]])
         rows = load_change_ears("BORR", self.cid)
         self.assertEqual([r["id"] for r in rows], [second["id"], "REQ-EARS-003"])
         text = self.rows_path().read_text(encoding="utf-8")
