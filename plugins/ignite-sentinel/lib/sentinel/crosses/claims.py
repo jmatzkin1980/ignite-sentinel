@@ -9,6 +9,7 @@ import html
 import re
 from pathlib import Path
 
+from ..core.grounding import resolve_quote
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
 from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows
 from ..source_registry import row_role
@@ -91,8 +92,6 @@ SIDE_ROLES = {"pedido": "pedido", "diseno": "diseno_nuevo"}
 
 MIN_REQUEST_QUOTE = MIN_BASELINE_QUOTE
 MIN_DESIGN_QUOTE = 8
-CONTEXT_LINES = 10
-
 _CLAIM_RE = re.compile(r"^ ?[-*]\s*(?:\*\*)?\[(?P<tag>[^\]]+)\](?:\*\*)?\s*(?P<text>.+?)\s*$")
 # a line that opens like a claim (bullet or number, then a bracket) but did not match the format above
 _CLAIMISH_RE = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s*(?:\*\*)?\s*\[")
@@ -197,24 +196,15 @@ def locate_quote(text: str, suffix: str, quote: str) -> dict | None:
         return None
     start = -1
     for variant in visible_variants(text, suffix):
-        start = _squash(variant).find(needle)
-        if start >= 0:
+        found = resolve_quote(_squash(variant), needle, fuzzy=False)
+        if found.ok:
+            start = found.start
             break
     if start < 0:
         return None
-    lines = text.replace("\r\n", "\n").replace("\r", "\n").split("\n")
-
-
-    def window(first: int, size: int) -> str:
-        return _squash(" ".join(lines[first : first + size]))
-
-    line: int | None = None
-    for index in range(len(lines)):
-        # the line the quote starts on: the window from here has it, the shorter one from the next line does not
-        if needle in window(index, CONTEXT_LINES + 1) and needle not in window(index + 1, CONTEXT_LINES):
-            line = index + 1
-            break
-    return {"line": line, "start": start}
+    # the line the quote starts on in the raw text (None when only the visible text of an HTML has it)
+    raw = resolve_quote(text, needle, fuzzy=False)
+    return {"line": raw.line if raw.ok else None, "start": start}
 
 
 def cross_sources(project_id: str, change_id: str | None) -> dict[str, dict[str, dict]]:
@@ -413,9 +403,9 @@ def _check_citation(
         is_html = suffix.lower() in (".html", ".htm")
         if es:
             note = ", sobre el texto visible del HTML" if is_html else ""
-            errors.append(head + f"la cita no aparece literal en {source_id} (`{path}`); se compara sin diferencias de espacios, respetando mayúsculas{note}")
+            errors.append(head + f"la cita no aparece literal en {source_id} (`{path}`); se acepta literal o normalizada (mayúsculas, tildes, comillas y espacios); una cita parecida se rechaza{note}")
         else:
             note = ", over the visible text of the HTML" if is_html else ""
-            errors.append(head + f"the quote does not appear verbatim in {source_id} (`{path}`); compared ignoring whitespace differences, case-sensitive{note}")
+            errors.append(head + f"the quote does not appear verbatim in {source_id} (`{path}`); accepted verbatim or normalized (case, accents, quotes, whitespace); a near match is rejected{note}")
         return None
     return {"cite": {**cite, "path": _workspace_path(base, path), "line": where["line"]}, "start": where["start"]}
