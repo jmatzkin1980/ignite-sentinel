@@ -12,6 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
+from .core import layout
 from .core.paths import source_manifest_path, workspace_absolute, workspace_citation, workspace_relative
 from .workspace import memory_path, read_json, write_json, workspace_path
 
@@ -34,17 +35,17 @@ COVERAGE_WEIGHT = 0.05
 DEFAULT_MODEL2VEC_MODEL = "minishlab/potion-multilingual-128M"
 DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
 CONTEXT_FOLDERS = {
-    "00_raw/00_client_requirement": ("raw_context", "product"),
-    "00_raw/01_business_context": ("business_context", "business"),
-    "00_raw/02_technology_context": ("technology_context", "technical"),
-    "00_raw/03_design_context": ("design_context", "design"),
-    "00_raw/04_quality_context": ("quality_context", "quality"),
-    "00_raw/05_interactions": ("interaction_context", "product"),
-    "00_raw/06_baseline": ("baseline_context", "technical"),
-    "00_raw/07_prior_plan": ("prior_plan_context", "product"),
-    "00_raw/08_new_design": ("design_context", "design"),
-    "00_raw/09_request": ("raw_context", "product"),
-    "07_changes": ("change_context", "product"),
+    layout.rel("raw_client_requirement"): ("raw_context", "product"),
+    layout.rel("raw_business_context"): ("business_context", "business"),
+    layout.rel("raw_technology_context"): ("technology_context", "technical"),
+    layout.rel("raw_design_context"): ("design_context", "design"),
+    layout.rel("raw_quality_context"): ("quality_context", "quality"),
+    layout.rel("raw_interactions"): ("interaction_context", "product"),
+    layout.rel("raw_baseline"): ("baseline_context", "technical"),
+    layout.rel("raw_prior_plan"): ("prior_plan_context", "product"),
+    layout.rel("raw_new_design"): ("design_context", "design"),
+    layout.rel("raw_change_request"): ("raw_context", "product"),
+    layout.rel("changes_root"): ("change_context", "product"),
 }
 INDEXABLE_SUFFIXES = {".md", ".txt", ".html", ".htm"}
 # IMP-336: graph nodes whose file is a copy of client material (the /ingest raw copy,
@@ -1571,7 +1572,7 @@ class ContextBroker:
             "results": results,
         }
         safe_workflow = re.sub(r"[^A-Za-z0-9_-]+", "-", workflow).strip("-") or "context"
-        pack_path = workspace_path(self.project_id) / "08_context_packs" / f"{safe_workflow}.json"
+        pack_path = layout.artifact_path(workspace_path(self.project_id), "packs_dir") / f"{safe_workflow}.json"
         write_json(pack_path, pack)
         pack["path"] = str(pack_path.as_posix())
         return pack
@@ -1700,7 +1701,7 @@ class ContextBroker:
         # not `sync_focus_focus.json`. An older doubled-name pack is left as is (the only reader,
         # the retrieval gate in protocols.py, matches any `*_focus.json`).
         stem = safe_workflow if safe_workflow.endswith("_focus") else f"{safe_workflow}_focus"
-        pack_path = workspace_path(self.project_id) / "08_context_packs" / f"{stem}.json"
+        pack_path = layout.artifact_path(workspace_path(self.project_id), "packs_dir") / f"{stem}.json"
         write_json(pack_path, pack)
         pack["path"] = str(pack_path.as_posix())
         return pack
@@ -2041,7 +2042,7 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
     """Index the context-folder files as CTX artifacts, each file and each content once (KB-07).
 
     A file that is a graph node already in memory is left to the node pass (its node
-    id/type: /sync's copy in 07_changes is a `change` node). A file whose stored
+    id/type: /sync's copy in the change-inputs folder is a `change` node). A file whose stored
     (redacted, shielded) content equals an artifact a command indexed with its own id
     (a node, /sync's METABOLISM-LOG) or an earlier file of this pass is a copy of the
     same content: skipped and reported under `duplicates`. A CTX row such a file left

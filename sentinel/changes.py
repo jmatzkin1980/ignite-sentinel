@@ -1,7 +1,7 @@
 """IMP-382: a change on an existing system (CHG-nnn) matures apart from the project.
 
 A change opens with its own scope round (a subset of the lens checks, scoped to the
-change work kind) and keeps its gaps under `01_discovery/<CHG-nnn>/`. The project's
+change work kind) and keeps its gaps under its own change folder (`layout.rel("gaps", change=...)`). The project's
 requirement, gaps and artifacts are never touched by it.
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from .core import layout
 from .core.graph import add_node
 from .core.io import write_text
 from .core.time import utc_now
@@ -32,8 +33,8 @@ SCOPE_ROUND_IDS: tuple[str, ...] = ("GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE", "
 def change_gaps_path(base: Path, change_id: str | None) -> Path:
     """The gaps file of a change; with no change, the project's own (H27 inc 6b)."""
     if change_id is None:
-        return base / "01_discovery" / "gaps.md"
-    return base / "01_discovery" / change_id / "gaps.md"
+        return layout.artifact_path(base, "gaps")
+    return layout.artifact_path(base, "gaps", change=change_id)
 
 
 def list_changes(project_id: str) -> dict[str, dict]:
@@ -76,7 +77,7 @@ def check_change_deliverable(project_id: str, command: str, artifact: str, chang
 
 def is_change_only(project_id: str) -> bool:
     """IMP-406: the workspace holds at least one change and no project requirements."""
-    if (workspace_path(project_id) / "02_requirements" / "requirements.md").exists():
+    if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return False
     return bool(list_changes(project_id))
 
@@ -102,14 +103,14 @@ def refuse_change_only_deliverable(project_id: str, command: str, artifact: str)
 
 def refuse_change_only_specs(project_id: str, command: str = "specs") -> None:
     """IMP-388/393: a workspace that only holds changes has no project requirements to derive specs or a backlog from."""
-    if (workspace_path(project_id) / "02_requirements" / "requirements.md").exists():
+    if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return
     open_changes = sorted(list_changes(project_id))
     if open_changes:
         es = refusal_language(project_id, open_changes[0]) == "es"
         raise GateRefusal(
-            f"{project_id} sólo tiene cambios: no hay 02_requirements/requirements.md del proyecto para /{command}" if es
-            else f"{project_id} only has changes: there is no project 02_requirements/requirements.md for /{command}",
+            f"{project_id} sólo tiene cambios: no hay {layout.rel('requirements')} del proyecto para /{command}" if es
+            else f"{project_id} only has changes: there is no project {layout.rel('requirements')} for /{command}",
             next_step=f"/{command} {project_id} --change {open_changes[0]}",
         )
 
@@ -263,7 +264,7 @@ def project_extraction_offered(project_id: str) -> bool:
     base = workspace_path(project_id)
     if inventory_path(base, None).exists() or any(cross_path(base, None, kind).exists() for kind in CROSS_KINDS):
         return True
-    if int(brief_settings(project_id).get("brief_version", 1) or 1) != 2 or (base / "03_specs" / "specs.md").exists():
+    if int(brief_settings(project_id).get("brief_version", 1) or 1) != 2 or layout.artifact_path(base, "specs").exists():
         return False
     for row in project_request_rows(project_id):
         text = row_text(base, row)
@@ -355,7 +356,7 @@ def ingest_change(project_id: str, source: Path) -> dict:
     # The id comes from the source path (add_node dedups on it): a second --change with the
     # same file would overwrite the open change's answers, border and gaps. Refuse before writing.
     for open_id, entry in list_changes(project_id).items():
-        if (entry.get("source") in (f"00_raw/{natural.name}", f"00_raw/09_request/{natural.name}")
+        if (entry.get("source") in (layout.rel("raw_input", name=natural.name), f'{layout.rel("raw_change_request")}/{natural.name}')
                 or entry.get("origin") == source.name):
             raise GateRefusal(
                 f"{source.name} ya está abierto como {open_id} en {project_id}",
@@ -841,12 +842,13 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
 def validate_baseline_citation(base: Path, project_id: str, change_id: str, evidence: str) -> str | None:
     """None when the evidence cites a baseline file and quotes it literally; else the finding, in the change's language.
 
-    The baseline is what sits under `00_raw/`; the notes of any change are not baseline. Nothing outside
+    The baseline is what sits under the raw-sources folder; the notes of any change are not baseline. Nothing outside
     the workspace is read, and an unreadable file is a finding, never an exception.
     """
     changes = list_changes(project_id)
     change = changes.get(change_id)
     es = change_language(project_id, change) == "es" if change else True
+    raw_folder = layout.rel("sources_root")
 
     def msg(spanish: str, english: str) -> str:
         return spanish if es else english
@@ -855,21 +857,21 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
     quote_match = _CITE_QUOTE.search(evidence or "")
     if not path_match or not quote_match:
         return msg(
-            "by_baseline pide en la evidencia una ruta bajo 00_raw/ entre acentos graves y una frase literal entre comillas.",
-            "by_baseline needs, in the evidence, a path under 00_raw/ in backticks and a literal quote in quotation marks.",
+            f"by_baseline pide en la evidencia una ruta bajo {raw_folder}/ entre acentos graves y una frase literal entre comillas.",
+            f"by_baseline needs, in the evidence, a path under {raw_folder}/ in backticks and a literal quote in quotation marks.",
         )
     rel = path_match.group(1).strip()
     quote = _squash(quote_match.group(1) if quote_match.group(1) is not None else quote_match.group(2))
     try:
-        raw_root = (base / "00_raw").resolve()
+        raw_root = layout.artifact_path(base, "sources_root").resolve()
         target = (base / rel).resolve()
         inside = target.is_relative_to(raw_root) and target != raw_root
     except (OSError, ValueError):
         inside = False
     if not inside:
         return msg(
-            f"by_baseline: la ruta {rel!r} no está bajo 00_raw/ del workspace.",
-            f"by_baseline: the path {rel!r} is not under the workspace 00_raw/.",
+            f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace.",
+            f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/.",
         )
     notes = set()
     for entry in changes.values():

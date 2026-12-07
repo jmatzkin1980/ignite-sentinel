@@ -558,5 +558,13 @@ class TestProjectAudit(unittest.TestCase):
             self.assertFalse(self._has("workspaces/PROV_ALTA/4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md"))
 
 
+class TestFolderName(unittest.TestCase):
+    def test_last_segment_of_the_active_form(self) -> None:
+        self.assertEqual(layout.folder_name("raw_baseline"), "06_baseline")
+        self.assertEqual(layout.folder_name("meetings_dir"), "01_meetings")
+        with layout.active("v2"):
+            self.assertEqual(layout.folder_name("meetings_dir"), "meetings")
+
+
 if __name__ == "__main__":
     unittest.main()

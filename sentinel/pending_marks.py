@@ -11,7 +11,7 @@ The rule:
   or `⏳ PENDING DOMAIN (GAP-X)` / `⏳ PENDIENTE DOMINIO (GAP-X)` (domain context
   owes it: it is *deferred*) or `⏳ PENDING EXTRACTION` / `⏳ PENDIENTE DE EXTRACCIÓN`
   (IMP-398: the request covers the topic and a later extraction owes it: *deferred* too). When the compile report
-  (`02_requirements/brief_compile_report.json`) is available its `fill_sites` are
+  (key `brief_compile_report`) is available its `fill_sites` are
   the count, one per place, by class: that is the number the brief's own
   "Ready to build" line states. Without the report the body is read, leaving out
   what names or indexes the marks rather than being one: the §0.1 legend, table
@@ -28,6 +28,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+from .core import layout
 
 V1_MARK_RE = re.compile(r"⏳\s*(?:PENDING|PENDIENTE)|\[PENDING[^\]]*\]|\[POR COMPLETAR\]")
 REPORT_NAME = "brief_compile_report.json"
@@ -95,6 +97,6 @@ def change_extraction_pending(base: Path, change_id: str) -> list[str]:
     """IMP-398: the sections of the change brief the request covers and the brief does not hold yet."""
     from .core.io import read_json
 
-    report = read_json(base / "02_requirements" / change_id / "change_brief_report.json", None)
+    report = read_json(layout.artifact_path(base, "change_brief_report", change=change_id), None)
     pending = report.get("extraction_pending") if isinstance(report, dict) else None
     return [str(item) for item in pending] if isinstance(pending, list) else []

@@ -2,15 +2,16 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .core import layout
 from .core.markdown import parse_frontmatter
 from .technique_registry import normalize_respondent_profile
 
 DOMAIN_CONTEXT_FOLDERS = {
-    "business": "00_raw/01_business_context",
-    "technical": "00_raw/02_technology_context",
-    "design": "00_raw/03_design_context",
-    "quality": "00_raw/04_quality_context",
-    "interactions": "00_raw/05_interactions",
+    "business": layout.rel("raw_business_context"),
+    "technical": layout.rel("raw_technology_context"),
+    "design": layout.rel("raw_design_context"),
+    "quality": layout.rel("raw_quality_context"),
+    "interactions": layout.rel("raw_interactions"),
 }
 DOMAIN_CONTEXT_PATTERNS = ("*.md", "*.txt", "*.html", "*.htm")
 

@@ -18,6 +18,7 @@ from .memory import ContextBroker, reindex_workspace
 from .secrets_scan import sanitize_text
 from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unvalidated_trigger
 from .sources import mark_source_processed, open_source_row, settle_answer_rerun, source_row
+from .core import layout
 from .core.graph import add_edge, add_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
 from .core.markdown import split_table_row, table_cell
@@ -68,10 +69,10 @@ def saved_response_files(base: Path) -> list[str]:
 
     D-31: only the project's answers. Sentinel's own reports (`*_gap_resolution_report.md`) and the responses a
     change keeps (`state.changes[*].responses`) share the folder but are not answers to re-apply to the project."""
-    folder = base / "07_changes" / "00_client_responses"
+    folder = layout.artifact_path(base, "answers_dir")
     if not folder.is_dir():
         return []
-    changes = read_json(base / "state.json", {}).get("changes", {})
+    changes = read_json(layout.artifact_path(base, "state"), {}).get("changes", {})
     of_changes = {str(item) for entry in changes.values() if isinstance(entry, dict) for item in entry.get("responses", [])}
     return sorted(path.as_posix() for path in folder.iterdir()
                   if path.is_file() and not path.name.endswith("_gap_resolution_report.md")
@@ -108,9 +109,9 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         if not gaps_path.exists():
             raise GateRefusal(f"{change_id} has no gaps file yet.", next_step=f"Run /gaps {project_id} --change {change_id}.")
     else:
-        gaps_path = base / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(base, "gaps")
         if not gaps_path.exists():
-            raise GateRefusal("Cannot resolve gaps before /ingest creates 01_discovery/gaps.md.")
+            raise GateRefusal(f"Cannot resolve gaps before /ingest creates {layout.rel('gaps')}.")
 
     # IMP-322: utf-8-sig, so a file saved with a BOM keeps its first `### GAP-` answer.
     # IMP-323: read before anything is written, so an unreadable file leaves no copy behind.
@@ -131,7 +132,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
             gaps_path, text, baseline_errors, change_language(project_id, get_change(project_id, change_id), text)
         )
     source_id = open_source_row(project_id, source, "gap_resolved")  # IMP-250a
-    target_dir = base / "07_changes" / "00_client_responses"
+    target_dir = layout.artifact_path(base, "answers_dir")
     target_dir.mkdir(parents=True, exist_ok=True)
     target = unique_path(target_dir / f"{source.stem}.md")
     # IMP-336: the same redaction as /ingest and /sync before the answers are stored or parsed.
@@ -283,7 +284,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # IMP-253b: in a v2 project the answers rewrite their places in the brief now
     from .compilers.brief_v2 import rewrite_after_gap_close
 
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     brief_before = brief_path.read_bytes() if brief_path.exists() else b""
     brief_v2 = None if series_only else rewrite_after_gap_close(project_id, closed_ids)
     if brief_v2 and brief_path.exists() and brief_path.read_bytes() != brief_before:
@@ -356,7 +357,7 @@ def _flag_delta(responses: dict[str, dict[str, str]], language: str) -> list[dic
 def _flag_affects(project_id: str, change_id: str, responses: dict[str, dict[str, str]], language: str) -> list[dict[str, object]]:
     """IMP-393: a confirmed MODIFIED/REMOVED EARS answer of a change names the stories it affects.
 
-    Without stories in 04_backlog (a project not yet backlogged) the field is optional. With stories, a missing or
+    Without stories in the backlog folder (a project not yet backlogged) the field is optional. With stories, a missing or
     unknown id keeps the answer unconfirmed; on ADDED/UNCHANGED the field is ignored with a note.
     """
     from .change_requirements import _AFFECTING_DELTAS, parse_affects, parse_delta, story_candidates, story_files
@@ -392,8 +393,8 @@ def _flag_affects(project_id: str, change_id: str, responses: dict[str, dict[str
         candidates = story_candidates(project_id, change_id, str(response.get("evidence", "")))
         listed = ", ".join(candidates) or ("ninguna" if language == "es" else "none")
         if unknown:
-            note = (f"Afecta nombra historias que no existen en 04_backlog: {', '.join(unknown)}; candidatas: {listed}" if language == "es"
-                    else f"Affects names stories missing from 04_backlog: {', '.join(unknown)}; candidates: {listed}")
+            note = (f"Afecta nombra historias que no existen en {layout.rel('backlog_dir')}: {', '.join(unknown)}; candidatas: {listed}" if language == "es"
+                    else f"Affects names stories missing from {layout.rel('backlog_dir')}: {', '.join(unknown)}; candidates: {listed}")
         else:
             note = (f"falta Afecta (historias US-nnn o `ninguna`) para un Delta {delta}; candidatas: {listed}" if language == "es"
                     else f"Affects is missing (US-nnn stories or `none`) for a {delta} Delta; candidates: {listed}")
@@ -632,7 +633,7 @@ def mark_downstream_of_rewritten_brief(project_id: str, change_id: str) -> None:
     from .knowledge.metabolism import downstream_stale_artifacts
 
     base = workspace_path(project_id)
-    brief = (base / "02_requirements" / "project-brief.md").as_posix()
+    brief = (layout.artifact_path(base, "brief")).as_posix()
     state = read_json(state_path(project_id), {})
     marker = state.get("knowledge_staleness", {})
     marker = marker if isinstance(marker, dict) else {}
@@ -1049,7 +1050,7 @@ def normalize_status(value: str) -> str:
 def materialize_resolution_seeds(project_id: str, closed: list[dict[str, str]], change_id: str) -> list[str]:
     if not closed:
         return []
-    path = workspace_path(project_id) / "01_discovery" / "identity_seeds.md"
+    path = layout.artifact_path(workspace_path(project_id), "identity_seeds")
     if not path.exists():
         write_text(path, "# Identity Seeds\n\n")
     rows = [
@@ -1100,7 +1101,7 @@ def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str
     decisions = [gap for gap in closed if normalize_status(gap.get("decision_status", "")) in CONFIRMED_STATUSES]
     if not decisions:
         return []
-    path = workspace_path(project_id) / "01_discovery" / "decisions.md"
+    path = layout.artifact_path(workspace_path(project_id), "decisions")
     if not path.exists():
         write_text(path, "# Decision Log\n\n")
     rows = []
@@ -1179,7 +1180,7 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
             prose.append(gap)
     if not candidates and not prose:
         return []
-    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(workspace_path(project_id), "requirements")
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
@@ -1400,7 +1401,7 @@ def render_resolution_rows(gaps: object) -> str:
 
 
 def append_gap_resolution_log(project_id: str, event_id: str, report_id: str, result: dict[str, object]) -> Path:
-    path = workspace_path(project_id) / "01_discovery" / "gap_resolution_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "gap_resolution_log")
     if not path.exists():
         write_text(path, f"""# Gap Resolution Log - {project_id}
 

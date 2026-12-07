@@ -24,7 +24,7 @@ from .governed_artifacts import GOVERNED_ARTIFACTS, LANGUAGE_SENSITIVE_DIRS, WOR
 # ``ignite-sentinel/`` substring that silently died on the -vnext rename (A3).
 _WORKSPACE_LAYOUT_SEGMENT = re.compile(r"(?:^|/)\d{2}_[^/]+/")
 _DATA_SUFFIXES = (".md", ".txt", ".json")
-# no sentinel.core import here: the deny hook loads this module on every Write/Edit (fast, fails open on ImportError)
+# no sentinel.core import here: the deny hook loads this module on every Write/Edit (fast; the hook fails closed when it cannot load)
 _LANGUAGE_SENSITIVE_SEGMENTS = tuple(f"/{folder}/" for folder in LANGUAGE_SENSITIVE_DIRS)
 
 # Governed artifacts: regenerated ONLY through their owning Sentinel command

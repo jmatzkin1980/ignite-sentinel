@@ -1,12 +1,13 @@
 """IMP-404 (H26 inc 4): registered cross-reads of a change request against the baseline and the new design.
 
-Everything lives under `01_discovery/CHG-NNN/crosses/` of the project workspace. A cross-read is a
+Everything lives under the crosses folder (`layout.rel("crosses_dir", change=...)`) of the project workspace. A cross-read is a
 claims file the BA writes: every claim carries verbatim quotes, checked against the registered sources.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
+from ..core import layout
 from ..core.words import KIND_ALIASES, display_kind, localize_words  # noqa: F401  (H29-10: one table of words)
 from ..errors import InputError
 
@@ -24,9 +25,7 @@ def normalize_kind(value: str, language: str) -> str:
 
 def crosses_dir(base: Path, change_id: str | None) -> Path:
     """The folder that holds a change's registered cross-reads (the project's with None)."""
-    if change_id is None:
-        return base / "01_discovery" / "crosses"
-    return base / "01_discovery" / change_id / "crosses"
+    return layout.artifact_path(base, "crosses_dir", change=change_id)
 
 
 def cross_path(base: Path, change_id: str | None, kind: str) -> Path:

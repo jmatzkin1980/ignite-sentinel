@@ -1,4 +1,4 @@
-"""IMP-250a: governed source registry, F-NN rows inside `00_raw/source_manifest.json`.
+"""IMP-250a: governed source registry, F-NN rows inside the source manifest (`layout.rel("source_manifest")`).
 
 The manifest already kept one record per path with its sha256. This module adds a
 row per *source content* on top of it, so the same document delivered under two
@@ -18,7 +18,7 @@ paths is one source:
 - **Validity.** current / superseded ("corrects F-NN") / retired (a dead source,
   with its replacement) / expired by a cut-off date, optionally only for one topic.
 
-`07_changes/source_log.md` is the human render of the rows. It is regenerated on
+The source log (`layout.rel("source_log")`) is the human render of the rows. It is regenerated on
 every write and is never edited by hand.
 """
 from __future__ import annotations
@@ -28,6 +28,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Collection
 
+from .core import layout
 from .core.io import write_text
 from .core.time import utc_now
 from .core.words import display_role, normalize_role  # noqa: F401  (H29-10)
@@ -41,20 +42,20 @@ VALIDITY_VALUES = ("current", "superseded", "retired", "expired")
 LIFECYCLE_VALUES = ("open", "closed")
 # Folder name -> source kind. The repo `input/` folders use the same names without the number.
 KIND_BY_FOLDER = {
-    "00_client_requirement": "client_requirement",
-    "01_business_context": "business_context",
-    "02_technology_context": "technology_context",
-    "03_design_context": "design_context",
-    "04_quality_context": "quality_context",
-    "05_interactions": "interaction",
-    "06_baseline": "baseline",
-    "07_prior_plan": "prior_plan",
-    "08_new_design": "new_design",
-    "09_request": "client_requirement",
-    "00_client_responses": "client_response",
-    "01_meetings": "meeting",
-    "02_mail_slack": "mail_slack",
-    "03_domain_updates": "domain_update",
+    layout.folder_name("raw_client_requirement"): "client_requirement",
+    layout.folder_name("raw_business_context"): "business_context",
+    layout.folder_name("raw_technology_context"): "technology_context",
+    layout.folder_name("raw_design_context"): "design_context",
+    layout.folder_name("raw_quality_context"): "quality_context",
+    layout.folder_name("raw_interactions"): "interaction",
+    layout.folder_name("raw_baseline"): "baseline",
+    layout.folder_name("raw_prior_plan"): "prior_plan",
+    layout.folder_name("raw_new_design"): "new_design",
+    layout.folder_name("raw_change_request"): "client_requirement",
+    layout.folder_name("answers_dir"): "client_response",
+    layout.folder_name("meetings_dir"): "meeting",
+    layout.folder_name("mail_slack_dir"): "mail_slack",
+    layout.folder_name("domain_updates_dir"): "domain_update",
     "client_requirement": "client_requirement",
     "business_context": "business_context",
     "technology_context": "technology_context",
@@ -66,10 +67,10 @@ KIND_BY_FOLDER = {
 # never carry one; the harvest is Sentinel's reading and has no role.
 SOURCE_ROLES = ("pedido", "linea_de_base", "plan_previo", "diseno_nuevo")
 ROLE_FOLDERS = {
-    "pedido": "00_raw/09_request",
-    "linea_de_base": "00_raw/06_baseline",
-    "plan_previo": "00_raw/07_prior_plan",
-    "diseno_nuevo": "00_raw/08_new_design",
+    "pedido": layout.rel("raw_change_request"),
+    "linea_de_base": layout.rel("raw_baseline"),
+    "plan_previo": layout.rel("raw_prior_plan"),
+    "diseno_nuevo": layout.rel("raw_new_design"),
 }
 _ROLE_BY_KIND = {
     "baseline": "linea_de_base",
@@ -449,7 +450,7 @@ _COPY = {
     "en": {
         "title": "# Source log - {project}",
         "intro": (
-            "GENERATED artifact: the human render of the F-NN rows in `00_raw/source_manifest.json`. "
+            "GENERATED artifact: the human render of the F-NN rows in `" + layout.rel("source_manifest") + "`. "
             "Change rows only through `/sources`, never by hand. A row opens when its command starts "
             "and closes when the cross finishes; novelty is decided by content hash, never by date."
         ),
@@ -474,7 +475,7 @@ _COPY = {
     "es": {
         "title": "# Registro de fuentes - {project}",
         "intro": (
-            "Artefacto GENERADO: render humano de las filas F-NN de `00_raw/source_manifest.json`. "
+            "Artefacto GENERADO: render humano de las filas F-NN de `" + layout.rel("source_manifest") + "`. "
             "Las filas se cambian solo con `/sources`, nunca a mano. Una fila se abre cuando arranca su "
             "comando y se cierra cuando termina el cruce; la novedad se decide por hash del contenido, nunca por fecha."
         ),

@@ -33,6 +33,7 @@ from pathlib import Path
 from typing import Any
 
 from .gaps import BLOCKING_GAP_STATUSES, parse_gap_rows
+from .core import layout
 from .workspace import read_json, workspace_path
 from .core.io import write_text
 from .core.text import project_language, unique_path
@@ -200,8 +201,8 @@ def closed_gap_answers(base: Path) -> dict[str, list[str]]:
     from .core.markdown import parse_table_rows
 
     answers: dict[str, list[str]] = {}
-    for name in ("identity_seeds.md", "decisions.md"):
-        path = base / "01_discovery" / name
+    for key in ("identity_seeds", "decisions"):
+        path = layout.artifact_path(base, key)
         if not path.exists():
             continue
         for row in parse_table_rows(path.read_text(encoding="utf-8"), skip_separator_rows=True):
@@ -213,7 +214,7 @@ def closed_gap_answers(base: Path) -> dict[str, list[str]]:
 
 
 def load_closed_gaps(base: Path) -> list[dict[str, Any]]:
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return []
     answers = closed_gap_answers(base)
@@ -260,7 +261,7 @@ def asm_contradiction_signals(metabolism: dict[str, Any] | None) -> dict[str, An
 
 
 def load_open_gaps(base: Path) -> list[dict[str, str]]:
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return []
     rows = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))

@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from ..core import layout
 from ..core.graph import add_edge, add_node, upsert_node
 from ..core.io import read_json, write_text
 from ..core.markdown import parse_table_rows
@@ -30,7 +31,7 @@ _GAP_STATUS_RE = re.compile(r"^- Status: `([A-Z_]+)`", re.M)
 
 def _answered_gap_count(base: Path) -> int:
     """Gaps in gaps.md that are no longer OPEN (answered, partially or fully closed)."""
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.is_file():
         return 0
     statuses = _GAP_STATUS_RE.findall(gaps_path.read_text(encoding="utf-8"))
@@ -116,7 +117,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
                 else "No saved answers to re-apply; send the client a new interview script (/export --artifact gaps --format interview)."
             ),
         }
-    raw_target = base / "00_raw" / f"{source.stem}{target_suffix(source)}"
+    raw_target = layout.artifact_path(base, "raw_input", name=f"{source.stem}{target_suffix(source)}")
     extracted = read_source(source, media_stem=raw_target.stem)  # IMP-270: typed error before the row opens
     source_id = open_source_row(project_id, source, "initial_ingested")  # IMP-250a
     # IMP-150: snapshot the previous Requirement Units before this ingest
@@ -133,14 +134,14 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     mark_source_processed(project_id, source, "initial_ingested", source_id=source_id)
     mark_source_processed(project_id, raw_target, "raw_copy", source_id=source_id)
     raw_id = add_node(project_id, "RAW", "raw_input", raw_target, source.stem, domain="product")
-    source_synthesis_path = base / "01_discovery" / "source_synthesis.md"
+    source_synthesis_path = layout.artifact_path(base, "source_synthesis")
     write_text(source_synthesis_path, render_source_synthesis(project_id, base))
     requirement_units = extract_requirement_units(text, raw_id, raw_target)
-    units_path = base / "01_discovery" / "requirement_units.md"
+    units_path = layout.artifact_path(base, "requirement_units")
     write_text(units_path, render_requirement_units(project_id, requirement_units))
 
     req_text = extract_requirement(text)
-    req_path = base / "02_requirements" / "requirements.md"
+    req_path = layout.artifact_path(base, "requirements")
     write_text(req_path, render_requirement(project_id, req_text, raw_id))
     req_id = add_node(project_id, "REQ", "requirement", req_path, "Primary requirement", domain="product")
     add_edge(project_id, raw_id, req_id, "extracts")
@@ -158,7 +159,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     )
 
     gaps = detect_unit_anchored_gaps(text, context, requirement_units)
-    gap_path = base / "01_discovery" / "gaps.md"
+    gap_path = layout.artifact_path(base, "gaps")
     write_text(gap_path, render_gaps(project_id, gaps, req_id, language))
     gap_id = add_node(
         project_id,
@@ -176,27 +177,27 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     source_conflicts = scan_source_conflicts(project_id, source_id, text, language)
     governed_gaps = gaps + source_conflicts.pop("new_gaps")
 
-    dec_path = base / "01_discovery" / "decisions.md"
+    dec_path = layout.artifact_path(base, "decisions")
     write_text(dec_path, render_decisions(project_id, text, req_id))
     dec_id = add_node(project_id, "DEC", "decision_log", dec_path, "Pending decisions", status="pending")
     add_edge(project_id, req_id, dec_id, "requires_decision")
 
-    digest_path = base / "01_discovery" / "raw_input_digest.md"
+    digest_path = layout.artifact_path(base, "raw_input_digest")
     write_text(digest_path, render_digest(project_id, text, raw_id, req_id, gap_id))
 
-    seeds_path = base / "01_discovery" / "identity_seeds.md"
+    seeds_path = layout.artifact_path(base, "identity_seeds")
     write_text(seeds_path, render_identity_seeds(project_id, text, raw_id, gaps))
     seed_id = add_node(project_id, "SEED", "identity_seed_bank", seeds_path, "Identity seeds", domain="product")
     add_edge(project_id, raw_id, seed_id, "produces_seed")
     add_edge(project_id, seed_id, req_id, "grounds")
 
-    discovery_log_path = base / "01_discovery" / "discovery_log.md"
+    discovery_log_path = layout.artifact_path(base, "discovery_log")
     write_text(discovery_log_path, render_discovery_log(project_id, text, raw_id, req_id, gaps, context))
     discovery_log_id = add_node(project_id, "DISC", "discovery_log", discovery_log_path, "Discovery log", domain="product")
     add_edge(project_id, raw_id, discovery_log_id, "analyzed_by")
     add_edge(project_id, discovery_log_id, gap_id, "identifies")
 
-    lens_review_path = base / "01_discovery" / "lens_review.md"
+    lens_review_path = layout.artifact_path(base, "lens_review")
     write_text(lens_review_path, render_lens_review(project_id, text, raw_id, req_id, gaps, context))
     lens_review_id = add_node(project_id, "DISC", "lens_review", lens_review_path, "Multi-lens critical review", domain="product")
     add_edge(project_id, raw_id, lens_review_id, "scrutinized_by")
@@ -458,7 +459,7 @@ def requirement_unit_snapshot(base: Path) -> dict[str, dict[str, str]]:
     Keyed by the RU label (the named capability), not the positional RU id, so a
     re-ingest that renumbers units still diffs by *what capability* changed.
     """
-    units_path = base / "01_discovery" / "requirement_units.md"
+    units_path = layout.artifact_path(base, "requirement_units")
     if not units_path.exists():
         return {}
     snapshot: dict[str, dict[str, str]] = {}
@@ -559,28 +560,28 @@ def write_requirement_unit_delta(
     if not previous:
         return None
     entries = requirement_unit_delta_entries(previous, units)
-    path = base / "01_discovery" / "requirement_unit_deltas.md"
+    path = layout.artifact_path(base, "requirement_unit_deltas")
     write_text(path, render_requirement_unit_delta(project_id, entries))
     return path
 
 
 def regenerate_gaps(project_id: str) -> dict[str, object]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         from ..changes import list_changes
 
         open_changes = sorted(list_changes(project_id))
         if open_changes:
             raise GateRefusal(
-                f"{project_id} sólo tiene cambios: no hay 01_discovery/gaps.md del proyecto",
+                f"{project_id} sólo tiene cambios: no hay {layout.rel('gaps')} del proyecto",
                 next_step=f"/gaps {project_id} --change {open_changes[0]}",
             )
-        raise GateRefusal("Cannot regenerate gaps before /ingest creates 01_discovery/gaps.md.")
+        raise GateRefusal(f"Cannot regenerate gaps before /ingest creates {layout.rel('gaps')}.")
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     req_id = existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001"
     state_language = load_config(project_id).get("project_language", "auto")
-    state_path = base / "state.json"
+    state_path = layout.artifact_path(base, "state")
     if state_path.exists():
         try:
             state = read_json(state_path, {})
@@ -710,7 +711,7 @@ def markdown_cell(value: str) -> str:
 
 
 def raw_sources_for_synthesis(base: Path) -> list[Path]:
-    raw_dir = base / "00_raw"
+    raw_dir = layout.artifact_path(base, "sources_root")
     if not raw_dir.exists():
         return []
     return [
@@ -747,7 +748,7 @@ def source_synthesis_entries(base: Path) -> list[dict[str, str]]:
     entries: list[dict[str, str]] = []
     for path in raw_sources_for_synthesis(base):
         text = path.read_text(encoding="utf-8")
-        source_ref = f"00_raw/{path.name}"
+        source_ref = layout.rel("raw_input", name=path.name)
         units = extract_requirement_units(text, raw_id=source_ref, source=path)
         if units:
             for unit in units:
@@ -1100,11 +1101,11 @@ def extract_seed_candidates(text: str, gaps: list[dict[str, str]]) -> list[dict[
 
 def load_domain_context(base: Path) -> dict[str, str]:
     folders = {
-        "business": base / "00_raw" / "01_business_context",
-        "technical": base / "00_raw" / "02_technology_context",
-        "design": base / "00_raw" / "03_design_context",
-        "quality": base / "00_raw" / "04_quality_context",
-        "interactions": base / "00_raw" / "05_interactions",
+        "business": layout.artifact_path(base, "raw_business_context"),
+        "technical": layout.artifact_path(base, "raw_technology_context"),
+        "design": layout.artifact_path(base, "raw_design_context"),
+        "quality": layout.artifact_path(base, "raw_quality_context"),
+        "interactions": layout.artifact_path(base, "raw_interactions"),
     }
     context: dict[str, str] = {}
     for domain, folder in folders.items():

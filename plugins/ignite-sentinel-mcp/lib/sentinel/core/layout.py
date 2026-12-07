@@ -479,6 +479,13 @@ def artifact_path(base: Path, key: str, **kw: Any) -> Path:
     return Path(base) / rel(key, **kw)
 
 
+def folder_name(key: str, **kw: Any) -> str:
+    """The last segment of ``rel(key)``: the folder's own name (``06_baseline`` in the 0.5x layout).
+
+    For the tables that name a source folder by its bare segment (``KIND_BY_FOLDER``, ``CONTEXT_FOLDERS``)."""
+    return rel(key, **kw).rstrip("/").rsplit("/", 1)[-1]
+
+
 def init_dirs() -> list[str]:
     """The folders ``/init`` creates (``INIT_DIR_KEYS``) in the active layout, each once, in order."""
     return list(dict.fromkeys(rel(key) for key in INIT_DIR_KEYS))

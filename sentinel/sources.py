@@ -34,6 +34,7 @@ from .source_registry import (
     update_row,
     write_source_log,
 )
+from .core import layout
 from .core.io import write_text
 from .source_routing import (
     cascade_impact,
@@ -47,11 +48,11 @@ from .source_routing import (
     seed_impact,
     set_authority,
 )
-from .workspace import load_config, read_json, utc_now, workspace_path, write_json
+from .workspace import load_config, read_json, state_path, utc_now, workspace_path, write_json
 
 
 TRACKED_SUFFIXES = {".md", ".txt", ".html", ".htm", ".docx"}  # IMP-270: .docx too
-# IMP-293: files Sentinel writes into the scanned 07_changes buckets. They are
+# IMP-293: files Sentinel writes into the scanned change-input buckets. They are
 # never client input, even after a person edits them: a PROPOSED gap response
 # is applied only through an explicit `/resolve-gaps --source`.
 SENTINEL_OUTPUT_SUFFIXES: tuple[str, ...] = (
@@ -69,25 +70,19 @@ REPO_INPUT_DIRS = [
     "input/interactions",
 ]
 WORKSPACE_INPUT_DIRS = [
-    "00_raw/00_client_requirement",
-    "00_raw/01_business_context",
-    "00_raw/02_technology_context",
-    "00_raw/03_design_context",
-    "00_raw/04_quality_context",
-    "00_raw/05_interactions",
-    "07_changes/00_client_responses",
-    "07_changes/01_meetings",
-    "07_changes/02_mail_slack",
-    "07_changes/03_domain_updates",
+    layout.rel(key) for key in (
+        "raw_client_requirement", "raw_business_context", "raw_technology_context", "raw_design_context",
+        "raw_quality_context", "raw_interactions", "answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir",
+    )
 ]
 
 
 def source_manifest_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "00_raw" / "source_manifest.json"
+    return layout.artifact_path(workspace_path(project_id), "source_manifest")
 
 
 def source_log_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "07_changes" / "source_log.md"
+    return layout.artifact_path(workspace_path(project_id), "source_log")
 
 
 def load_source_manifest(project_id: str) -> dict[str, Any]:
@@ -101,7 +96,7 @@ def save_source_manifest(project_id: str, manifest: dict[str, Any]) -> None:
 
 
 def _language(project_id: str) -> str:
-    language = read_json(workspace_path(project_id) / "state.json", {}).get("project_language", "en")
+    language = read_json(state_path(project_id), {}).get("project_language", "en")
     return str(language if language in {"es", "en"} else "en")
 
 
@@ -201,8 +196,8 @@ def load_source(
 ) -> dict[str, Any]:
     """IMP-400: register `source` with the role it plays in a change.
 
-    A file outside 00_raw gets a redacted copy in the role's folder; a context file already
-    inside 00_raw is registered in place. The same content reuses its F-NN row.
+    A file outside the raw-sources folder gets a redacted copy in the role's folder; a context file already
+    inside it is registered in place. The same content reuses its F-NN row.
     """
     from .changes import get_change, list_changes
     from .core.text import unique_path
@@ -244,19 +239,19 @@ def load_source(
 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
-    raw = base / "00_raw"
+    raw = layout.artifact_path(base, "sources_root")
     key = source_key(source)
     resolved = source.resolve()
     own = {str(Path(item).resolve()) for item in _sentinel_output_paths(project_id)}
     if (
-        _inside(source, base / "00_raw" / "02_technology_context" / "harvest")
+        _inside(source, layout.artifact_path(base, "raw_harvest_dir"))
         or str(resolved) in own
         or default_authority(source_kind(key), key) == "own_artifact"
         or source.name.endswith(SENTINEL_OUTPUT_SUFFIXES)
     ):
         raise _harvest_refusal(source.name, language)
 
-    in_place = any(_inside(source, base / folder) for folder in CONTEXT_FOLDERS if folder.startswith("00_raw/"))
+    in_place = any(_inside(source, base / folder) for folder in CONTEXT_FOLDERS if folder.startswith(layout.rel("sources_root") + "/"))
     if in_place:
         read_source(source)  # a file Sentinel cannot read is refused before any row exists (SourceFormatError)
     manifest = load_source_manifest(project_id)
@@ -669,7 +664,7 @@ def source_registry_summary(project_id: str) -> dict[str, Any]:
 
 
 def closing_report_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "07_changes" / "closing_report.md"
+    return layout.artifact_path(workspace_path(project_id), "closing_report")
 
 
 def write_closing_report(project_id: str) -> dict[str, Any]:

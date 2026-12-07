@@ -347,7 +347,7 @@ def rebase_claim(project_id: str, change_id: str, claim: dict, current: set[str]
 
 
 def _workspace_path(base: Path, relative: str) -> str:
-    """The path as the workspace cites it (`00_raw/...`), when the file lives inside it."""
+    """The path as the workspace cites it (a workspace-relative path), when the file lives inside it."""
     found = _resolve(base, relative)
     if found is None:
         return relative

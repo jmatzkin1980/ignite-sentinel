@@ -25,12 +25,13 @@ from .secrets_scan import ingest_source, pii_report_enabled
 from .source_formats import read_source, target_suffix
 from .source_conflicts import closing_block_note, scan_source_conflicts
 from .sources import already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, record_duplicate_source, source_row
+from .core import layout
 from .core.graph import add_edge, add_node, children_of, count_by_type, load_graph, save_graph
 from .core.io import append_text, write_text
 from .core.text import project_language, unique_path
 from .core.time import utc_now_ns
 from .ids import EVENT_PREFIX
-from .workspace import load_config, read_json, update_state, utc_now, workspace_path
+from .workspace import load_config, read_json, state_path, update_state, utc_now, workspace_path
 
 
 def sync_change(project_id: str, source: Path, note: str = "", digest: bool = False, reload: bool = False) -> dict[str, object]:
@@ -417,7 +418,7 @@ def mark_suspicious_trace_links(
 
 
 def suspicious_links_state(project_id: str, change_id: str, links: list[dict[str, object]]) -> dict[str, object]:
-    """IMP-369: the semantic-change marker this /sync leaves in state.json.
+    """IMP-369: the semantic-change marker this /sync leaves in the state.
 
     It records when the change happened and which downstream artifacts it
     feeds, so regenerating them afterwards (or `/trace --reviewed`) clears the
@@ -441,9 +442,9 @@ def suspicious_links_state(project_id: str, change_id: str, links: list[dict[str
     }
     if links and waiting:
         # D-37: an older review is still pending; this one queues behind it, so the id /health names stays the oldest
-        state = read_json(workspace_path(project_id) / "state.json", {})
+        state = read_json(state_path(project_id), {})
         return {SEMANTIC_QUEUE_KEY: [*(state.get(SEMANTIC_QUEUE_KEY) or []), marker]}
-    queued = read_json(workspace_path(project_id) / "state.json", {}).get(SEMANTIC_QUEUE_KEY)
+    queued = read_json(state_path(project_id), {}).get(SEMANTIC_QUEUE_KEY)
     return {"suspicious_trace_links": marker, **({SEMANTIC_QUEUE_KEY: []} if queued else {})}
 
 
@@ -457,13 +458,13 @@ def focus_query_for_change(note: str, change_text: str, limit: int = 600) -> str
 def sync_detection_text(base: Path, change_text: str) -> str:
     """Evaluate a change against accumulated knowledge, not as an isolated note."""
     context_paths = [
-        base / "01_discovery" / "gaps.md",
-        base / "01_discovery" / "identity_seeds.md",
-        base / "01_discovery" / "decisions.md",
-        base / "02_requirements" / "requirements.md",
-        base / "02_requirements" / "project-brief.md",
-        base / "03_specs" / "prd.md",
-        base / "03_specs" / "specs.md",
+        layout.artifact_path(base, "gaps"),
+        layout.artifact_path(base, "identity_seeds"),
+        layout.artifact_path(base, "decisions"),
+        layout.artifact_path(base, "requirements"),
+        layout.artifact_path(base, "brief"),
+        layout.artifact_path(base, "prd"),
+        layout.artifact_path(base, "specs"),
     ]
     chunks = [change_text]
     for path in context_paths:
@@ -502,7 +503,7 @@ def detect_sync_gaps(base: Path, change_text: str) -> list[dict[str, str]]:
 
 def materialize_sync_gaps(project_id: str, detected: list[dict[str, str]], change_id: str) -> dict[str, list[str]]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists() or not detected:
         return {"merged": [], "skipped_existing": []}
 
@@ -544,7 +545,7 @@ def apply_structured_gap_responses(
     if not responses:
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
@@ -596,7 +597,7 @@ def summarize_impact(project_id: str, affected: list[str]) -> dict[str, object]:
 
 
 def reopened_closed_gap_ids(base: Path, detected_gaps: list[dict[str, str]]) -> list[str]:
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists() or not detected_gaps:
         return []
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
@@ -605,26 +606,32 @@ def reopened_closed_gap_ids(base: Path, detected_gaps: list[dict[str, str]]) -> 
     return sorted(closed & detected)
 
 
-def change_route(source: Path) -> tuple[str, bool]:
-    """The 07_changes sub-folder a change goes to, and whether its path named it.
+def _change_route_key(source: Path) -> tuple[str, bool]:
+    """The layout key of the folder a change goes to, and whether its path named it.
 
     False means no keyword matched and the change fell into the domain-updates
     folder by default, which says nothing about what kind of source it is.
     """
     normalized = source.as_posix().lower()
     if "technology_context" in normalized or "design_context" in normalized or "quality_context" in normalized:
-        return "03_domain_updates", True
+        return "domain_updates_dir", True
     if "meeting" in normalized or "minuta" in normalized or "minutes" in normalized:
-        return "01_meetings", True
+        return "meetings_dir", True
     if "mail" in normalized or "slack" in normalized:
-        return "02_mail_slack", True
+        return "mail_slack_dir", True
     if "interaction" in normalized or "client" in normalized or "response" in normalized:
-        return "00_client_responses", True
-    return "03_domain_updates", False
+        return "answers_dir", True
+    return "domain_updates_dir", False
+
+
+def change_route(source: Path) -> tuple[str, bool]:
+    """The folder name a change goes to (the bare segment, as `KIND_BY_FOLDER` names it), and whether its path named it."""
+    key, matched = _change_route_key(source)
+    return layout.folder_name(key), matched
 
 
 def change_target_dir(base: Path, source: Path) -> Path:
-    target = base / "07_changes" / change_route(source)[0]
+    target = layout.artifact_path(base, _change_route_key(source)[0])
     target.mkdir(parents=True, exist_ok=True)
     return target
 
@@ -671,7 +678,7 @@ def append_metabolism_log(
     reopened: list[str] | None = None,
     knowledge_metabolism: dict[str, object] | None = None,
 ) -> Path:
-    path = workspace_path(project_id) / "07_changes" / "metabolism_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "metabolism_log")
     if not path.exists():
         write_text(path, f"""# Metabolism Log - {project_id}
 

@@ -2,9 +2,9 @@
 
 `/ingest`, `/sync`, `/resolve-gaps` and `/harvest` (IMP-336) run every incoming
 source through `sanitize_text` before anything is extracted. The user's original file is never touched; what enters
-the workspace (the `00_raw/` copy and every artifact derived from it) carries
+the workspace (the raw-sources copy and every artifact derived from it) carries
 `<SECRETO:type>` instead of the secret, and each redaction opens an alert in
-`01_discovery/secret_alerts.md` that records the type, the line and a SHA-256
+the secret-alerts report (key `secret_alerts`) that records the type, the line and a SHA-256
 fingerprint — never the value. A confirmed false positive is allowlisted by that
 fingerprint in `secrets_allowlist.txt` at the workspace root. The commands that
 take an agent or BA payload apply the same redaction through `payload_hygiene` (IMP-342).
@@ -23,12 +23,13 @@ from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
+from .core import layout
 from .core.io import append_text, copy_file, write_bytes, write_text
 from .source_formats import SourceText, media_dir_name, read_source
 
 ALLOWLIST_FILE = "secrets_allowlist.txt"
-ALERTS_FILE = "01_discovery/secret_alerts.md"
-PII_REPORT_FILE = "01_discovery/pii_report.md"
+ALERTS_FILE = layout.rel("secret_alerts")
+PII_REPORT_FILE = layout.rel("pii_report")
 
 # Ordered: a span claimed by an earlier type is not reported again by a later one.
 SECRET_PATTERNS: tuple[tuple[str, re.Pattern[str]], ...] = (

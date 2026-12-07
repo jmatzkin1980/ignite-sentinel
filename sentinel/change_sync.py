@@ -4,9 +4,9 @@ A new source (a version of the request, a prototype, a baseline) does not send t
 every cross-read. The claims whose quotes are still verbatim in the sources now current are carried
 (their `source_id` moves, their question and its answer stay); the ones whose quote no longer fits, and
 the elements of the request that are new or changed, are marked in a `pending_delta` of the cross-read
-record, and `01_discovery/<CHG>/sync_report.md` lists both with the commands for just that part.
+record, and the change sync report (`layout.rel("change_sync_report")`) lists both with the commands for just that part.
 
-This module is not `sync.py`, which is the project's `/sync` event in `07_changes`.
+This module is not `sync.py`, which is the project's `/sync` event (its notes live in the change-inputs folder).
 """
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from pathlib import Path
 from typing import Any
 
 from .changes import _squash, change_language, resolve_scope
+from .core import layout
 from .core.io import write_json, write_text
 from .core.time import utc_now
 from .crosses import cross_path, display_kind
@@ -253,7 +254,7 @@ def apply_touched_set(project_id: str, change_id: str, *, previous_id: str | Non
 
 
 def write_sync_report(project_id: str, change_id: str, result: dict[str, Any], language: str) -> Path:
-    """`01_discovery/<CHG>/sync_report.md`: what stays, what to re-read, what changed and what to run next."""
+    """The change sync report (key `change_sync_report`): what stays, what to re-read, what changed and what to run next."""
     lang = "es" if language == "es" else "en"
     words = HEADINGS[lang]
     base = workspace_path(project_id)
@@ -292,7 +293,7 @@ def write_sync_report(project_id: str, change_id: str, result: dict[str, Any], l
     for heading, body in ((words["carried"], carried), (words["reread"], reread),
                           (words["elements"], elements), (words["commands"], commands)):
         lines += ["", heading, "", *(body or [empty])]
-    path = base / "01_discovery" / change_id / "sync_report.md"
+    path = layout.artifact_path(base, "change_sync_report", change=change_id)
     write_text(path, "\n".join(lines).rstrip() + "\n")
     return path
 
@@ -326,8 +327,14 @@ def _belongs_elsewhere(project_id: str, change_id: str, key: str) -> bool:
     return False
 
 
+def _in_folder(path: str, folder: str) -> bool:
+    """True when the folder's path segments appear, in order and adjacent, among the parts of ``path``."""
+    parts, wanted = Path(path).parts, Path(folder).parts
+    return any(parts[i:i + len(wanted)] == wanted for i in range(len(parts) - len(wanted) + 1))
+
+
 def _refuse_event_id(project_id: str, change_id: str) -> None:
-    """A CHG id that is a project /sync event in 07_changes is not an open change (decision 14)."""
+    """A CHG id that is a project /sync event in the change-inputs folder is not an open change (decision 14)."""
     from .changes import list_changes
     from .core.graph import load_graph
 
@@ -335,7 +342,7 @@ def _refuse_event_id(project_id: str, change_id: str) -> None:
     if change_id in changes:
         return
     for node in load_graph(project_id).get("nodes", []):
-        if node.get("id") == change_id and "07_changes" in Path(str(node.get("path") or "")).parts:
+        if node.get("id") == change_id and _in_folder(str(node.get("path") or ""), layout.rel("changes_root")):
             first = next(iter(changes.values()), None)
             es = (change_language(project_id, first) if first else "es") == "es"
             known = ", ".join(sorted(changes))
@@ -345,8 +352,8 @@ def _refuse_event_id(project_id: str, change_id: str) -> None:
                 next_step = (f"Abrí uno con /ingest {project_id} --source NOTA --change." if es
                              else f"Open one with /ingest {project_id} --source NOTE --change.")
             raise InputError(
-                f"{change_id} es un evento de /sync del proyecto (07_changes), no un cambio abierto" if es
-                else f"{change_id} is a project /sync event (07_changes), not an open change",
+                f"{change_id} es un evento de /sync del proyecto ({layout.rel('changes_root')}), no un cambio abierto" if es
+                else f"{change_id} is a project /sync event ({layout.rel('changes_root')}), not an open change",
                 next_step=next_step,
             )
     resolve_scope(project_id, change_id).entry  # raises the usual refusal
