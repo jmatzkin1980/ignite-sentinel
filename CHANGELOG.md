@@ -23,6 +23,7 @@ Correction 2 after the guide walk: duplicate rules, decided values, `/next` plac
 - SC-04 (undo): when an answered replacement is undone (A/B changed to C), the written-back twin that is again identical to its survivor is taken out as a twin of the older row, its restored question closes as moot, and no second story is built. A clashing re-answer keeps the previous valid answer in force and rejects only the new letter.
 - SC-06 (reopen): a decision whose gap is open again (or `reopened_false_premise`) is no longer listed under Decided values.
 - SC-10: `--impact` also accepts `construction` and `operational` (stored as `construccion` and `operativo`; English workspaces are shown the English words). `needs_input` and the placeholder refusal also cover the bare words `PATH`, `FILE`, `ARCHIVO`, `ID`, `GAP`, `TEXT`, `TEXTO` and choices such as `accepted|rejected`.
+- Tests: `test_memory_chunking_dedupe` picked the synced copy with `rglob("minutes*.md")`, which also matches the impact report; Linux returns directory entries in no fixed order, so two tests failed intermittently there. The pattern names the file. The product side is deterministic (the dedupe reads the JSON store in index order), so nothing changed in `memory.py`.
 - MCP tool descriptions of `backlog`, `resolve_gaps` and `extract` describe the overlap questions (`rules_already_decided`, `twins_retired`, `coverage_questions`).
 - Citations: with two sections of the same title (older `decisions.md` files), the one holding the cited id is used.
 
