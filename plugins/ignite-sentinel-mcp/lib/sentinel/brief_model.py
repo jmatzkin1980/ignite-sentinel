@@ -375,3 +375,31 @@ def _fold(value: str) -> str:
 
     decomposed = unicodedata.normalize("NFKD", value)
     return " ".join("".join(ch for ch in decomposed if not unicodedata.combining(ch)).lower().split())
+
+
+# H29-12: the numbered sections §1..§6 of a v2 brief, read as the brief shows them.
+V2_READINESS_SECTIONS = ("1", "2", "3", "4", "5", "6")
+_TITLE_NUMBER_RE = re.compile(r"^§?\s*\d+(?:\.\d+)*\.?\s*")
+
+
+def v2_section_title(model: BriefModel, sid: str) -> str:
+    """The heading text of v2 section `sid` as the brief writes it, without its number ('' when the brief has none)."""
+    section = model.sections.get(sid)
+    return _TITLE_NUMBER_RE.sub("", section.title).strip() if section else ""
+
+
+def v2_section_units(model: BriefModel, number: str) -> list[tuple[str, str]]:
+    """`[(id, body)]` of the `### N.x` subsections of v2 section `number`; the section itself, as one unit, when it has none."""
+    lines = model.text.splitlines()
+    pattern = re.compile(rf"^{re.escape(number)}\.\d+$")
+    subs = sorted((s for sid, s in model.sections.items() if pattern.match(sid)), key=lambda s: s.start)
+    if subs:
+        return [(s.id, "\n".join(lines[s.start + 1:s.end])) for s in subs]
+    section = model.sections.get(number)
+    return [(number, "\n".join(lines[section.start + 1:section.end]) if section else "")]
+
+
+def v2_unit_filled(body: str) -> bool:
+    """A unit is filled when it has text besides headings and no pending mark."""
+    text = "\n".join(line for line in body.splitlines() if line.strip() and not line.lstrip().startswith("#"))
+    return bool(text.strip()) and V2_PENDING_RE.search(text) is None

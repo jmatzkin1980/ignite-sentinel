@@ -16,7 +16,7 @@ from typing import Any
 from .changes import _squash, change_language, resolve_scope
 from .core.io import write_json, write_text
 from .core.time import utc_now
-from .crosses import cross_path
+from .crosses import cross_path, display_kind
 from .crosses.claims import TAG_NAMES, rebase_claim
 from .crosses.record import claims_hash, load_cross, source_basis
 from .crosses.state import KIND_LABELS, _baseline_state, write_cross_report
@@ -25,7 +25,7 @@ from .core.hashing import hash_matches
 from .extraction.inventory import (
     _resolve, _row_path, build_inventory, inventory_path, parse_request_elements, row_text,
 )
-from .source_registry import row_role
+from .source_registry import display_role, row_role
 from .sources import load_source_manifest
 from .workspace import workspace_path
 
@@ -229,7 +229,8 @@ def apply_touched_set(project_id: str, change_id: str, *, previous_id: str | Non
         if updated != record:
             write_json(cross_path(base, change_id, kind), updated)
         has_delta = "pending_delta" in updated
-        command = f"/cross {project_id} --change {change_id} --kind {kind} --claims {file_word} --delta" if has_delta else None
+        command = (f"/cross {project_id} --change {change_id} --kind {display_kind(kind, language)} --claims {file_word} --delta"
+                   if has_delta else None)
         if command:
             commands.append(command)
         crosses[kind] = {"carried": carried, "touched": touched, "delta": has_delta, "command": command}
@@ -362,16 +363,18 @@ def sync_change_scope(
     """`/sync --change`: load the new source of a change by role, confirm its version and re-cross what it touched."""
     from .core.io import forget_read_snapshots
     from .readiness_verdict import change_next_step
-    from .source_registry import ROLE_FOLDERS, mark_pending_version
+    from .source_registry import ROLE_FOLDERS, mark_pending_version, normalize_role
     from .sources import discover_source_novelty, iter_source_files, load_source, save_source_manifest, update_source
 
     _refuse_event_id(project_id, change_id)
     change = resolve_scope(project_id, change_id).entry
     es = change_language(project_id, change) == "es"
+    if role:
+        role = normalize_role(role)  # H29-10: `request|baseline|prior_plan|new_design` are accepted
     if source is not None and not role:
         raise InputError(
             "/sync --change con --source necesita --role pedido|linea_de_base|plan_previo|diseno_nuevo" if es
-            else "/sync --change with --source needs --role pedido|linea_de_base|plan_previo|diseno_nuevo")
+            else "/sync --change with --source needs --role request|baseline|prior_plan|new_design")
     if source is None and (role or supersedes):
         raise InputError("--role y --supersedes van con --source" if es else "--role and --supersedes go with --source")
     if supersedes:
@@ -379,7 +382,7 @@ def sync_change_scope(
         if old is None or supersedes not in {str(i) for i in change.get("sources") or []} or row_role(old) != role:
             raise InputError(
                 f"{supersedes} no es una fuente de rol {role} de {change_id}" if es
-                else f"{supersedes} is not a source with role {role} in {change_id}")
+                else f"{supersedes} is not a source with role {display_role(role, 'en')} in {change_id}")
 
     base = workspace_path(project_id)
     targets: list[tuple[Path, str]] = []

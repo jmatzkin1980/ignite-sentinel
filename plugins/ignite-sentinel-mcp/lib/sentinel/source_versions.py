@@ -15,6 +15,7 @@ from pathlib import Path
 from typing import Any
 
 from .core.hashing import content_sha256
+from .core.words import display_role
 from .source_registry import SOURCE_ROLES, row_role
 
 NAME_RE = re.compile(r"(?<![\w.-])([\w.-]+\.(?:md|txt|html|htm|docx|pdf|xlsx|pptx))(?!\w)", re.I)
@@ -120,7 +121,7 @@ def _gap(change_id: str, language: str, cited: str, sha: str | None, loaded: str
                        "Which version was the request written on?")
         question = ("Which version was the request written on? Options: "
                     "(A) the loaded one governs (the request's citation is out of date); "
-                    f"(B) load the cited version (/sources … --load … --role {role}); "
+                    f"(B) load the cited version (/sources … --load … --role {display_role(role, 'en')}); "
                     "(C) the request was written on another version: review whatever depends on it.")
         if own_name:
             description += f" The cited name belongs to the same family as the request itself (`{own_name}`)."

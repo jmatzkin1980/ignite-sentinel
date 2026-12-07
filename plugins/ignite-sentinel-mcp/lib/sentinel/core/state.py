@@ -181,6 +181,18 @@ def _relative_paths(project_id: str, key: str, value: Any, root: Path | None) ->
     return value
 
 
+def nothing_ingested(project_id: str, state: dict[str, Any] | None = None) -> bool:
+    """H29-11: nothing was ingested yet: the phase is still `initialized` or `01_discovery/gaps.md` does not exist
+    (a `/maturity` run before `/ingest` used to move the phase and hide it). A workspace that holds any change is not
+    "nothing ingested" (owner ruling): its content lives in the change."""
+    current = state if state is not None else read_state(project_id, {})
+    if (current or {}).get("changes"):
+        return False  # a workspace that holds a change (change-only: /ingest --change, /sync --change) has content
+    if str((current or {}).get("phase", "")) == "initialized":
+        return True
+    return not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists()
+
+
 def update_state(project_id: str, **changes: Any) -> dict[str, Any]:
     state = read_state(project_id, {})
     state.update(changes)

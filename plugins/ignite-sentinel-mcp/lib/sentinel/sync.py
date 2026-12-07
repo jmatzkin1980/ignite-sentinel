@@ -553,13 +553,18 @@ def apply_structured_gap_responses(
     annotate_resolution_source_types(result, source)
     language = project_language(project_id)
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))
+    from . import rule_twins
+    from .coverage_question import apply_answers, move_conflicts, opened_since, recount, screen_overlap, snapshot  # IMP-441 (D-43)
+
+    before_questions = snapshot(project_id)
+    twins_before = len(rule_twins.retired_log(project_id))
+    # final fix wave (M-1): a clashing coverage answer is moved out of `closed` before the decisions are written
+    move_conflicts(result, apply_answers(project_id, result["closed"]), project_id)  # type: ignore[arg-type]
     seed_ids = materialize_resolution_seeds(project_id, result["closed"], change_id)  # type: ignore[arg-type]
     decision_ids = materialize_resolution_decisions(project_id, result["closed"], change_id)  # type: ignore[arg-type]
-    from .coverage_question import apply_answers, opened_since, recount, snapshot  # IMP-441 (D-43)
-
-    apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
-    before_questions = snapshot(project_id)
-    ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    same_rules: list[dict[str, str]] = []
+    ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id, same_rules)  # type: ignore[arg-type]
+    screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
     opened = opened_since(project_id, before_questions)
     if opened:
         recount(project_id, result)
@@ -575,6 +580,8 @@ def apply_structured_gap_responses(
         "partially_closed": [item["id"] for item in result["partially_closed"]],  # type: ignore[index]
         "open": [item["id"] for item in result["open"]],  # type: ignore[index]
         **({"coverage_questions": opened} if opened else {}),  # H29-02: the GAP-COV questions this /sync opened
+        **({"twins_retired": rule_twins.retired_since(project_id, twins_before)} if rule_twins.retired_since(project_id, twins_before) else {}),
+        **({"rules_already_decided": same_rules} if same_rules else {}),  # H29-07: the same rule as an extraction row, not written twice
     }
 
 

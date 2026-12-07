@@ -188,15 +188,43 @@ def _warn_incomplete_brief_settings(project_id: str) -> None:
     print("sentinel warning: " + text["settings_warning"].format(what=what, again=again), file=sys.stderr)
 
 
+def _placeholder_refusal(args):
+    """H29-09: a free-text flag holding only a placeholder (`"..."`, `<reason>`) is never the BA's words."""
+    from .core.text import is_placeholder
+
+    for name in ("reason", "ba", "tech", "evidence"):
+        value = getattr(args, name, None)
+        if isinstance(value, str) and value.strip() and is_placeholder(value):  # empty = flag absent (some defaults are "")
+            from .errors import InputError
+
+            flag = f"--{name}"
+            try:
+                from .core.text import project_language
+
+                language = project_language(args.project_id)
+            except Exception:  # no project (or unreadable): the refusal is in English
+                language = "en"
+            if language == "es":
+                return InputError(f"{flag} lleva las palabras del BA, no un marcador ({value!r}).",
+                                  next_step=f"Escribí {flag} con el texto real del BA y volvé a correr el comando.")
+            return InputError(f"{flag} takes the BA's own words, not a placeholder ({value!r}).",
+                              next_step=f"Write {flag} with the BA's real text and run the command again.")
+    return None
+
+
 def run_command(args, argv: list[str]) -> int:
     if args.command in {"validate", "next", "status", "quality"} and getattr(args, "release", None) and getattr(args, "change", None):
         from .changes import change_language, get_change
+        from .core.text import project_language
         from .errors import InputError
 
         try:
             language = change_language(args.project_id, get_change(args.project_id, args.change))
-        except Exception:  # an unknown change or workspace is reported by the command itself
-            language = "es"
+        except Exception:  # an unknown change: the refusal follows the workspace language (H29-14)
+            try:
+                language = project_language(args.project_id)
+            except Exception:  # an unreadable workspace is reported by the command itself
+                language = "en"
         again = f"/{args.command} {args.project_id} --change {args.change}"
         if language == "en":
             message = f"--release with --change exists for /specs and /backlog; for the rest run {again}"
@@ -205,6 +233,9 @@ def run_command(args, argv: list[str]) -> int:
             message = f"--release con --change existe para /specs y /backlog; para el resto corré {again}"
             next_step = f"Corré {again}."
         return report_error(InputError(message, next_step=next_step))
+    refusal = _placeholder_refusal(args)
+    if refusal is not None:
+        return report_error(refusal)
     if getattr(args, "release", None) and not (args.command in {"specs", "backlog"} and getattr(args, "change", None)):
         try:
             from .core.paths import validate_project_id
@@ -761,10 +792,13 @@ def _run_project_command(args) -> int:
                 "mark": args.mark,
             }
             role_option = args.role  # IMP-400: --id F-NN --role ROLE
+            from .core.text import project_language
+            from .core.words import localize_words
+
             if args.derived_from and not args.load:
-                raise ValueError("/sources --derived-from goes with --load PATH --role diseno_nuevo")
+                raise ValueError(localize_words("/sources --derived-from goes with --load PATH --role diseno_nuevo", project_language(args.project_id)))
             if args.reliability and not args.load:
-                raise ValueError("/sources --reliability goes with --load PATH --role linea_de_base")
+                raise ValueError(localize_words("/sources --reliability goes with --load PATH --role linea_de_base", project_language(args.project_id)))
             if args.no_baseline:
                 # IMP-400: --change CHG --no-baseline --reason TEXT waives the change's baseline step.
                 if not args.change:
@@ -794,7 +828,8 @@ def _run_project_command(args) -> int:
                 if not args.load:
                     raise ValueError("/sources --change goes with --load PATH --role ROLE")
                 if not args.role:
-                    raise ValueError("/sources --load needs --role pedido|linea_de_base|plan_previo|diseno_nuevo")
+                    raise ValueError("/sources --load needs --role pedido|linea_de_base|plan_previo|diseno_nuevo" if project_language(args.project_id) == "es"
+                                     else "/sources --load needs --role request|baseline|prior_plan|new_design (pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
                 result = load_source(args.project_id, Path(args.load), args.role, args.change,
                                      derived_from=args.derived_from or None, reliability=args.reliability or None)
                 result = {**result, "message": load_message(args.project_id, result)}

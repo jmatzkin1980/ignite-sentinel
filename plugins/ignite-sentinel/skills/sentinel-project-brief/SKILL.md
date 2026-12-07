@@ -76,7 +76,7 @@ When the project has an extraction (IMP-420: `/extract PROJECT_ID` without `--ch
 
 ## Per-Section Readiness and the Action per Pending Section
 
-`/brief` returns `brief_section_readiness`: a `coverage_score` plus each of the six lenses (`1` Identidad y Valor … `6` Gobernanza y Restricciones) classified `populated` or `pending`, with its evidence citations. A v2 brief maps onto the same lenses (§5.11 and §6 feed lens 6) and adds `brief_version: 2`. Every pending lens comes with its `feeding_gaps`:
+`/brief` returns `brief_section_readiness`: a `coverage_score` (filled subsections over all subsections of §1-§6) plus each section the brief has. A v1 brief reports its six lenses (`1` Identidad y Valor … `6` Gobernanza y Restricciones) as `populated` or `pending`. A v2 brief (`brief_version: 2`) reports §1-§6 with the title the brief itself shows, `subsections_filled` / `subsections_total` and `pending_subsections`, and a status `populated`, `partial` or `pending`. Every section that is not populated comes with its `feeding_gaps`:
 
 - Feeding `GAP-*` ids → chase them with the client via `/resolve-gaps` (`sentinel-gap-response`).
 - No feeding gap, or a `⏳ PENDING DOMAIN` mark → raise the matching domain context request (`sentinel-domain-request`).

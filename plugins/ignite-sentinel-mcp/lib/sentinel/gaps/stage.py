@@ -37,7 +37,7 @@ def readiness_stage_after_gap_change(project_id: str, counts: dict[str, int]) ->
     return next_readiness_stage(read_state(project_id, {}).get("readiness_stage"), counts)
 
 
-def open_project_gap(project_id: str, row: dict[str, str], language: str) -> None:
+def open_project_gap(project_id: str, row: dict[str, str], language: str, note: str = "") -> None:
     """Open a gap row in the PROJECT's gaps.md once; reopen it if it was closed. A workspace without gaps.md is left alone.
 
     IMP-441: extracted from `release_split.open_split_gap` so the series' client question and the coverage question
@@ -56,7 +56,7 @@ def open_project_gap(project_id: str, row: dict[str, str], language: str) -> Non
     if current is not None and str(current.get("status", "")).upper() != "CLOSED":
         return
     if current is not None:
-        current.update(status="OPEN", resolution_note="")
+        current.update(status="OPEN", resolution_note=note)
     else:
         rows.append(row)
     req_id = rows[0].get("parent", "REQ-001").strip("`") if rows else "REQ-001"

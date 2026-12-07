@@ -32,7 +32,8 @@ from typing import Any
 PREFIX = "GAP-COV-"
 KIND_RULES = "rules"
 KIND_DOCUMENT = "document_rules"  # IMP-450 (2b): a replacing document or a new version of a source left out rules in force
-RULE_KINDS = frozenset({KIND_RULES, KIND_DOCUMENT})
+KIND_OVERLAP = "overlap"  # H29-07 (0.54.0, SC-04): a gap-answer rule and an extraction row that look like the same rule
+RULE_KINDS = frozenset({KIND_RULES, KIND_DOCUMENT, KIND_OVERLAP})
 SURVIVING_PREFIXES = (PREFIX, "GAP-SPLIT-")  # rows `open_project_gap` opens: no detection produces them again
 STATE_KEY = "coverage_questions"
 MATCH_THRESHOLD = 0.5  # share of words two statements must have in common to be the same rule, repeated or adjusted
@@ -138,6 +139,59 @@ def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[
     }
 
 
+def overlap_gap(key: str, old: dict[str, str], new: dict[str, str], element: str, language: str, lens: str = "product",
+                restored: bool = False) -> dict[str, str]:
+    """H29-07 (0.54.0, SC-04): the question when a gap-answer rule and an extraction row look like the same rule.
+
+    `old` is the rule of the gap answer `key`, `new` the row extracted from the request element `element` (one each: the pair is
+    found by text, `match_by_text`, and decided by the BA, never by the score). A keeps the gap answer's wording, B the
+    extraction row's, C keeps both as two different rules. High severity: it blocks `/specs` and `/backlog` like any blocking gap;
+    the id depends on the two rules only, never on the language."""
+    old_id, new_id = old["id"], new["id"]
+    if restored:  # final fix wave: a decision written back after the rule standing for it was replaced, next to the rule that replaced it
+        return _restored_gap(key, old, new, language, lens)
+    if language == "es":
+        description = (f"{old_id} (respuesta a {key}) y {new_id} (fila extraída de {element}) parecen la misma regla. "
+                       f"{_cite(old)}; {_cite(new)}. Mientras no respondas, las dos reglas quedan pendientes y ninguna arma historias.")
+        question = (f"¿{old_id} (respuesta del gap) y {new_id} (fila extraída de {element}) son la misma regla? Opciones: (A) una sola regla, "
+                    f"rige la redacción de {old_id} ({new_id} queda reemplazada); (B) una sola regla, rige la redacción de {new_id} "
+                    f"({element}; {old_id} queda reemplazada); (C) dos reglas distintas, se conservan las dos.")
+    else:
+        description = (f"{old_id} (the answer to {key}) and {new_id} (the row extracted from {element}) look like the same rule. "
+                       f"{_cite(old)}; {_cite(new)}. Until you answer, both rules are held pending and neither builds a story.")
+        question = (f"Are {old_id} (gap answer) and {new_id} (the extraction row {element}) the same rule? Options: (A) one rule, keep "
+                    f"{old_id}'s wording ({new_id} is replaced); (B) one rule, keep {new_id}'s wording ({element}; {old_id} is "
+                    f"replaced); (C) two different rules, keep both.")
+    return {
+        "id": coverage_gap_id(KIND_OVERLAP, key, [old], [new]), "lens": lens or "product", "severity": "high", "status": "OPEN",
+        "description": description, "question": question, "evidence_mention": f"{old_id} // {new_id}",
+        "origin": "coverage", "resolution_note": "",
+    }
+
+
+def _restored_gap(key: str, old: dict[str, str], new: dict[str, str], language: str, lens: str) -> dict[str, str]:
+    old_id, new_id = old["id"], new["id"]
+    if language == "es":
+        description = (f"{old_id} se escribió de nuevo: decía lo mismo, palabra por palabra, que la regla que tu respuesta reemplazó, y no debe "
+                       f"perderse. Ahora convive con {new_id}, que la reemplazó. {_cite(old)}; {_cite(new)}. Mientras no respondas, las dos "
+                       f"reglas quedan pendientes y ninguna arma historias.")
+        question = (f"¿{old_id} (decisión reescrita) y {new_id} (la regla que reemplazó a su gemela) son la misma regla? Opciones: (A) una sola "
+                    f"regla, rige la redacción de {old_id} ({new_id} queda reemplazada); (B) una sola regla, rige la redacción de {new_id} "
+                    f"({old_id} queda reemplazada); (C) dos reglas distintas, se conservan las dos.")
+    else:
+        description = (f"{old_id} was written back: it said the same, word for word, as the rule your answer replaced, and must not be lost. "
+                       f"It now sits next to {new_id}, which replaced that rule. {_cite(old)}; {_cite(new)}. Until you answer, both rules "
+                       f"are held pending and neither builds a story.")
+        question = (f"Are {old_id} (the decision written back) and {new_id} (the rule that replaced its twin) the same rule? Options: (A) one "
+                    f"rule, keep {old_id}'s wording ({new_id} is replaced); (B) one rule, keep {new_id}'s wording ({old_id} is replaced); "
+                    f"(C) two different rules, keep both.")
+    return {
+        "id": coverage_gap_id(KIND_OVERLAP, key, [old], [new]), "lens": lens or "product", "severity": "high", "status": "OPEN",
+        "description": description, "question": question, "evidence_mention": f"{old_id} // {new_id}",
+        "origin": "coverage", "resolution_note": "",
+    }
+
+
 def new_entry(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str, str]]) -> dict[str, Any]:
     """What the sink stores for an open question, so the answer can be applied (and undone) later."""
     return {"kind": kind, "key": key, "old": old, "new": new, "status": "open", "option": "", "replaces": {}, "kept": []}
@@ -146,6 +200,8 @@ def new_entry(kind: str, key: str, old: list[dict[str, str]], new: list[dict[str
 def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
     """The entry after answer `A` (replace what the new one covers) or `B` (complement, replace nothing)."""
     option = option.strip().upper()
+    if entry.get("kind") == KIND_OVERLAP:
+        return _choose_overlap(entry, option)
     if option not in ("A", "B"):
         return entry
     retires = draft_retirements(entry)
@@ -158,6 +214,19 @@ def choose(entry: dict[str, Any], option: str) -> dict[str, Any]:
     # H29-02 fix round 1: B keeps everything, the drafts too (a flip from A drops the retirements A recorded)
     kept = {key: value for key, value in entry.items() if key != "retires"}
     return {**kept, "status": "closed", "option": "B", "replaces": {}, "kept": [o["id"] for o in entry["old"]]}
+
+
+def _choose_overlap(entry: dict[str, Any], option: str) -> dict[str, Any]:
+    """H29-07: the answer to an overlap question. `old` is the gap-answer rule, `new` the extraction row (one each).
+
+    A: one rule, the gap answer's wording stays and the extraction row is replaced by it; B: one rule, the extraction row's
+    wording stays and the gap rule is replaced by it; C: two different rules, both stay in force."""
+    if option not in ("A", "B", "C") or len(entry.get("old", [])) != 1 or len(entry.get("new", [])) != 1:
+        return entry
+    gap_rule, extraction = entry["old"][0]["id"], entry["new"][0]["id"]
+    replaces = {"A": {extraction: gap_rule}, "B": {gap_rule: extraction}, "C": {}}[option]
+    kept = {"A": [gap_rule], "B": [extraction], "C": [gap_rule, extraction]}[option]
+    return {**entry, "status": "closed", "option": option, "replaces": replaces, "kept": kept}
 
 
 def draft_retirements(entry: dict[str, Any]) -> dict[str, dict[str, str]]:
@@ -248,8 +317,14 @@ def split_removals(rules: list[dict[str, str]], removed: list[str]) -> tuple[lis
     return [r for r in rules if str(r["id"]) not in named], named, linked
 
 
-def coverage_note(language: str) -> str:
+def coverage_note(language: str, letters: tuple[str, ...] = ("A", "B")) -> str:
     """The finding for a `GAP-COV-` confirmed without a valid letter (the rule of `GAP-CHQ-`: it stays ANSWERED)."""
+    if "C" in letters:  # H29-07: an overlap question
+        if language == "es":
+            return ("elegí «Opción: A» (una regla, rige la redacción del gap), «Opción: B» (una regla, rige la de la extracción) "
+                    "u «Opción: C» (dos reglas distintas, se conservan las dos)")
+        return ("say \"Option: A\" (one rule, the gap answer's wording), \"Option: B\" (one rule, the extraction row's wording) "
+                "or \"Option: C\" (two different rules, keep both)")
     if language == "es":
         return "elegí «Opción: A» (reemplaza lo que cubre) o «Opción: B» (complementa)"
     return "say \"Option: A\" (it replaces what it covers) or \"Option: B\" (it complements)"
@@ -433,6 +508,10 @@ def pending_rules(project_id: str) -> dict[str, str]:
         for item in [*entry.get("old", []), *entry.get("new", []), *entry.get("drafts", [])]:
             if isinstance(item, dict) and "id" in item:
                 held.setdefault(str(item["id"]), gap_id)
+    for gap_id in sorted(i for i, e in found.items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open"):
+        for item in [*found[gap_id].get("old", []), *found[gap_id].get("new", [])]:  # H29-07: both rules of an open overlap pair
+            if isinstance(item, dict) and "id" in item:
+                held.setdefault(str(item["id"]), gap_id)
     return held
 
 
@@ -480,6 +559,147 @@ def screen_rows(project_id: str, rows_before: list[dict[str, str]], per_gap: dic
     for gap_id, info in per_gap.items():  # final review M-2: an omission question the new rules cover has nothing left to ask
         release_project_moot(project_id, covered_omissions(project_id, gap_id, info["new"]), "covered", language)
     return held
+
+
+_EXT_SOURCE = re.compile(r"^`?EXT:([^`\s/]+)`?")
+_SPECULATIVE_TAIL = re.compile(r"/\s*`?a_confirmar`?\s*$")  # IMP-412: the request left the element to confirm
+
+
+def _rules_by_origin(project_id: str, rows: list[dict[str, Any]]) -> tuple[list[dict[str, str]], list[dict[str, str]]]:
+    """H29-07: `(gap-answer rules, extraction rows)` of `rows` still in force (not replaced, retired or held by a question).
+
+    A gap-answer rule has the source `GAP-X / EVT-n`; an extraction row `EXT:<element> / <cite>`."""
+    from .compilers.specs import _EARS_SOURCE_RE, rules_out_of_force
+
+    out = rules_out_of_force(project_id, rows, reconcile=False)
+    overlaps = {i for i, e in questions(project_id).items() if e.get("kind") == KIND_OVERLAP}
+    out = {rule: why for rule, why in out.items() if not (why.get("pending") and why["pending"] in overlaps)}  # pairs ask on their own
+    from_gap: list[dict[str, str]] = []
+    from_extraction: list[dict[str, str]] = []
+    for row in rows:
+        rule_id = str(row.get("id", ""))
+        if rule_id in out or not str(row.get("statement", "")).strip():
+            continue
+        item = {"id": rule_id, "statement": str(row.get("statement", ""))}
+        source = str(row.get("source", "")).strip()
+        by_gap, by_element = _EARS_SOURCE_RE.match(source), _EXT_SOURCE.match(source)
+        if by_gap:
+            from_gap.append({**item, "gap": by_gap.group(1)})
+        elif by_element:
+            from_extraction.append({**item, "element": by_element.group(1), "speculative": bool(_SPECULATIVE_TAIL.search(source))})
+    return from_gap, from_extraction
+
+
+def _requirement_rows(project_id: str) -> list[dict[str, Any]]:
+    from .core.paths import workspace_path
+    from .generation import parse_ears_requirements
+
+    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    return parse_ears_requirements(path.read_text(encoding="utf-8")) if path.exists() else []
+
+
+def already_extracted(project_id: str, candidates: list[tuple[dict[str, str], str, str]],
+                      rows: list[dict[str, Any]] | None = None, record_id: str = "") -> tuple[list[tuple[dict[str, str], str, str]], list[dict[str, str]]]:
+    """H29-07: the gap-answer candidates `(gap, statement, pattern)` minus those word for word (normalized) an extraction row in
+    force: the same rule is not written twice. Returns `(kept, [{"rule": extraction row id, "gap": gap id}])`.
+
+    Final fix wave: the dropped answer is remembered (`rule_twins`) and written back if the surviving row leaves the table or
+    goes out of force. A row the request left to confirm (`a_confirmar`) never stands for a confirmed answer: the answer is written."""
+    from . import rule_twins
+
+    _gap_rules, extracted = _rules_by_origin(project_id, rows if rows is not None else _requirement_rows(project_id))
+    by_text = {flat_statement(r["statement"]): r["id"] for r in extracted if not r.get("speculative")}
+    kept, decided = [], []
+    for gap, statement, pattern in candidates:
+        same = by_text.get(flat_statement(statement))
+        if same:
+            gap_id = str(gap["id"]).strip("`")
+            decided.append({"rule": same, "gap": gap_id})
+            rule_twins.record(project_id, {"kind": rule_twins.GAP_TWIN, "survivor": same, "gap": gap_id, "record": record_id,
+                                           "statement": statement, "pattern": pattern})
+        else:
+            kept.append((gap, statement, pattern))
+    return kept, decided
+
+
+def already_answered(project_id: str, statements: list[dict[str, Any]], element: str, cite: str = "",
+                     speculative: bool = False) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+    """H29-07: the extraction `statements` (dicts with `text`) of `element` minus those word for word (normalized) a gap-answer rule
+    in force: the same rule is not written twice. Returns `(kept, [{"element": ..., "rule": gap-answer rule id}])`.
+
+    Final fix wave: the dropped statement is remembered (`rule_twins`) for write-back when the gap rule leaves force. An
+    extraction the request left to confirm (`speculative`) is never dropped: it is written and the overlap screen asks."""
+    from . import rule_twins
+
+    if speculative:
+        return list(statements), []
+    answered, _extracted = _rules_by_origin(project_id, _requirement_rows(project_id))
+    by_text = {flat_statement(r["statement"]): r["id"] for r in answered}
+    kept, decided = [], []
+    for entry in statements:
+        same = by_text.get(flat_statement(entry["text"]))
+        if same:
+            decided.append({"element": element, "rule": same})
+            rule_twins.record(project_id, {"kind": rule_twins.EXTRACTION_TWIN, "survivor": same, "element": element,
+                                           "statement": entry["text"], "cite": cite})
+        else:
+            kept.append(entry)
+    return kept, decided
+
+
+def screen_overlap(project_id: str, language: str) -> list[str]:
+    """H29-07 (0.54.0, SC-04): open one `GAP-COV-*` question (`kind: overlap`) per gap-answer rule and extraction row that look
+    like the same rule; returns the ids opened.
+
+    Text similarity only FINDS the candidate (`match_by_text`, one to one, best first, never by position); the BA decides with
+    A, B or C. A rule already in a pair (any state) is never paired again, so running this twice opens nothing new. Both
+    rules of an open pair are held pending (`pending_rules`). A rule out of force, held by another question or word for word
+    the same as the other (the same rule: nothing to ask) is left alone. An open pair whose rule left the table (a rejected
+    or corrected extraction row) closes as moot."""
+    from .gaps import open_project_gap
+
+    from . import rule_twins
+
+    written_back = rule_twins.restore(project_id)  # final fix wave: a twin whose survivor left the table or went out of force comes back first
+    rows = _requirement_rows(project_id)
+    found = questions(project_id)
+    known = {str(r.get("id", "")) for r in rows}
+    gone = [i for i, e in found.items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open"
+            and any(str(item.get("id")) not in known for item in [*e.get("old", []), *e.get("new", [])])]
+    from_gap, from_extraction = _rules_by_origin(project_id, rows)
+    opened: list[str] = []
+    # owner rule: every pair above the threshold is asked (no silent keep-both for a second similar row), each with its own
+    # deterministic id; a pair already asked (any state) is skipped, so a re-run opens nothing
+    pairs = sorted(((old, new) for old in from_gap for new in from_extraction
+                    if _similarity(old["statement"], new["statement"]) >= MATCH_THRESHOLD),
+                   key=lambda pair: (pair[0]["id"], pair[1]["id"]))
+    for old, new in pairs:
+        if flat_statement(old["statement"]) == flat_statement(new["statement"]) and not new.get("speculative"):
+            continue  # the same rule: nothing to ask (a row the request left to confirm is asked even then)
+        pair_old, pair_new = {"id": old["id"], "statement": old["statement"]}, {"id": new["id"], "statement": new["statement"]}
+        row = overlap_gap(old["gap"], pair_old, pair_new, new["element"], language)
+        if found.get(row["id"], {}).get("status") not in (None, "moot"):
+            continue
+        found[row["id"]] = {**new_entry(KIND_OVERLAP, old["gap"], [pair_old], [pair_new]), "element": new["element"]}
+        opened.append(row["id"])
+    by_id = {str(r.get("id", "")): r for r in _requirement_rows(project_id)}
+    for item in written_back:  # a twin written back after its survivor was replaced is asked against the rule that replaced it
+        twin, replacer = by_id.get(item["twin"]), by_id.get(item["replacer"])
+        if not twin or not replacer or not str(twin.get("statement", "")).strip():
+            continue
+        pair_old, pair_new = ({"id": str(r["id"]), "statement": str(r["statement"])} for r in (twin, replacer))
+        row = overlap_gap(item["key"], pair_old, pair_new, "", language, restored=True)
+        if found.get(row["id"], {}).get("status") not in (None, "moot"):
+            continue
+        found[row["id"]] = {**new_entry(KIND_OVERLAP, item["key"], [pair_old], [pair_new]), "element": "", "restored": True}
+        opened.append(row["id"])
+    _save(project_id, found)
+    for gap_id in opened:
+        open_project_gap(project_id, overlap_gap(found[gap_id]["key"], found[gap_id]["old"][0], found[gap_id]["new"][0],
+                                                 found[gap_id]["element"], language, restored=bool(found[gap_id].get("restored"))), language)
+    if gone:
+        release_project_moot(project_id, gone, "row_gone", language)
+    return opened
 
 
 def _refresh_open(project_id: str, found: dict[str, dict[str, Any]], gap_id: str, new: list[dict[str, str]], language: str,
@@ -553,6 +773,7 @@ MOOT_WHY = {
     "element_back": {"es": "el documento vuelve a mencionar lo que decidieron sus reglas",
                      "en": "the document mentions again what its rules decided"},
     "covered": {"es": "la respuesta nueva cubre las reglas anteriores", "en": "the new answer covers the earlier rules"},
+    "row_gone": {"es": "una de las dos reglas ya no está en los requisitos", "en": "one of the two rules is no longer in the requirements"},
 }
 
 
@@ -624,11 +845,61 @@ def close_retired(project_id: str, retired: set[str]) -> list[str]:
     return closed
 
 
+def _overlap_conflicts(found: dict[str, dict[str, Any]], gap_id: str, replaces: dict[str, str]) -> list[str]:
+    """Final fix wave M-1: the other overlap questions (answered A or B) that `replaces` would clash with, by id.
+
+    One rule can sit in several pairs. Two answers clash when a rule is replaced twice (two B on the same gap rule) or when a
+    rule one answer replaces is the survivor, or a replaced rule, of another (A on one pair with B on another): the chain could
+    leave a pair with no rule in force. The later answer is the one that stays open."""
+    if not replaces:
+        return []
+    keys, values = set(replaces), set(replaces.values())
+    clash: list[str] = []
+    for other_id, other in found.items():
+        if other_id == gap_id or other.get("kind") != KIND_OVERLAP or other.get("option") not in ("A", "B"):
+            continue
+        other_keys, other_values = set(other.get("replaces") or {}), set((other.get("replaces") or {}).values())
+        if keys & (other_keys | other_values) or values & other_keys:
+            clash.append(other_id)
+    return sorted(clash)
+
+
+def _conflict_note(option: str, clash: list[str], language: str) -> str:
+    ids = ", ".join(clash)
+    if language == "es":
+        return (f"la opción {option} choca con la respuesta a {ids}: una regla no puede reemplazarse dos veces ni reemplazar a una "
+                f"que ya fue reemplazada. Sigue abierta y no se retiró ninguna regla; respondé de nuevo de modo coherente con {ids}")
+    return (f"option {option} clashes with the answer to {ids}: a rule cannot be replaced twice or replace one that was already "
+            f"replaced. It stays open and no rule was retired; answer again so that it agrees with {ids}")
+
+
+def reopen_gap(project_id: str, entry: dict[str, Any], note: str) -> None:
+    """Reopen the gaps.md row of an overlap question, with `note` as its resolution note."""
+    from .core.text import project_language
+    from .gaps import open_project_gap
+
+    language = project_language(project_id)
+    open_project_gap(project_id, overlap_gap(entry["key"], entry["old"][0], entry["new"][0], entry.get("element", ""), language,
+                                             restored=bool(entry.get("restored"))), language, note)
+
+
+def move_conflicts(result: dict[str, Any], effects: list[dict[str, Any]], project_id: str) -> None:
+    """The gaps `apply_answers` reopened (a conflicting answer) are no longer closed in the run's `result`; counts are retaken."""
+    ids = {str(e["id"]) for e in effects if e.get("conflict")}
+    if not ids:
+        return
+    moved = [g for g in result["closed"] if str(g["id"]).strip("`") in ids]
+    result["closed"] = [g for g in result["closed"] if g not in moved]
+    result["open"] = [*result["open"], *moved]
+    recount(project_id, result)
+
+
 def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[str, Any]]:
     """Apply the answers `A` / `B` given to `GAP-COV-*` questions; returns what each did (empty when none was given).
 
     A stamps the new rows (so they replace by the text match, recorded in `replaces`); B leaves them unstamped (nothing is
     replaced); a flipped answer takes the other path again, which undoes the first. Idempotent for an answer already applied."""
+    from .core.text import project_language
     from .workspace import read_state, update_state
 
     found = questions(project_id)
@@ -637,6 +908,20 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
     for gap in closed:
         entry = found.get(str(gap.get("id", "")).strip("`"))
         option = str(gap.get("option", "")).strip().upper()
+        if entry is not None and entry.get("kind") == KIND_OVERLAP:  # H29-07: A, B or C; nothing is stamped (no positional pairing)
+            if option in ("A", "B", "C") and entry.get("option") != option:
+                gap_id = str(gap["id"]).strip("`")
+                decided = choose(entry, option)
+                clash = _overlap_conflicts(found, gap_id, decided["replaces"])
+                if clash:  # final fix wave M-1: this answer would chain or double a replacement; it stays open, nothing is retired
+                    found[gap_id] = {**entry, "status": "open", "option": "", "replaces": {}, "kept": []}
+                    note = _conflict_note(option, clash, project_language(project_id))
+                    reopen_gap(project_id, entry, note)
+                    applied.append({"id": gap_id, "option": option, "conflict": clash, "note": note})
+                    continue
+                found[gap_id] = decided
+                applied.append({"id": gap_id, "option": option, "replaced": decided["replaces"], "kept": decided["kept"]})
+            continue
         if entry is None or entry.get("kind") not in RULE_KINDS or option not in ("A", "B") or entry.get("option") == option:
             continue
         new_ids = [item["id"] for item in entry["new"]]
@@ -663,7 +948,7 @@ def answered_rules(project_id: str) -> dict[str, dict[str, str]]:
     name, in specs.md, the PRD and requirements.md, the question that took a rule out of force."""
     answered: dict[str, dict[str, str]] = {}
     for gap_id, entry in questions(project_id).items():
-        if entry.get("kind") not in RULE_KINDS or entry.get("option") != "A":
+        if entry.get("kind") not in RULE_KINDS or entry.get("option") not in (("A", "B") if entry.get("kind") == KIND_OVERLAP else ("A",)):
             continue
         why = {"question": gap_id, "cause": str(entry.get("cause", "")), "cause_ref": str(entry.get("cause_ref", "")),
                "explicit": "yes" if entry.get("explicit") else ""}  # `retire_explicitly`: `Delta: REMOVED` in cause_ref
@@ -741,6 +1026,11 @@ def recount(project_id: str, result: dict[str, Any]) -> None:
     path = series_scope(project_id).gaps_path
     if path.exists():
         result["counts"] = count_gaps([r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"])
+
+
+def open_overlap_question_ids(project_id: str) -> list[str]:
+    """H29-07: the overlap questions (a gap-answer rule and an extraction row: one rule or two?) still open, by id."""
+    return sorted(i for i, e in questions(project_id).items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open")
 
 
 def open_question_ids(project_id: str) -> list[str]:

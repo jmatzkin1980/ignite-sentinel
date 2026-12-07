@@ -8,6 +8,7 @@ from typing import Any
 from ..core.markdown import table_cell
 from ..core.graph import add_edge, add_node
 from ..core.markdown import frontmatter_list, parse_frontmatter, parse_table_rows
+from ..decided_values import render_decided_values
 from ..deltas import DeltaStatus, delta_marker
 from ..memory import shared_broker
 from ..workspace import read_json, state_path, update_state, workspace_path, write_json
@@ -597,6 +598,10 @@ def render_specs(project_id: str, req_text: str, context: dict[str, object], sou
     unit_index = render_spec_units_index(spec_units)
     out_of_force = render_out_of_force_note(context, "en", "##")  # H29-04: specs.md is in English; a section of its own
     out_of_force = f"\n{out_of_force}" if out_of_force else ""
+    # H29-08: the values a confirmed decision settled; specs.md is in English, and nothing is written when there is none
+    decided = context.get("decided_values", []) if isinstance(context, dict) else []
+    decided_block = "\n".join(render_decided_values(decided if isinstance(decided, list) else [], "en", "##"))
+    decided_block = f"\n{decided_block}" if decided_block else ""
     return f"""# Specs - {project_id}
 
 ## Spec Contract
@@ -636,7 +641,7 @@ The mature requirement remains authoritative in `02_requirements/{source_name}`.
 These rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
 
 {ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
-{out_of_force}
+{out_of_force}{decided_block}
 ## Progressive Disclosure Context Map
 
 {render_prd_section_context(context, graph_trace_ids(project_id, SPECS_TRACE_TYPES))}

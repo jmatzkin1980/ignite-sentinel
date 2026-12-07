@@ -6,6 +6,38 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.54.0] — 2026-12-07
+
+Correction 2 after the guide walk: duplicate rules, decided values, `/next` placeholders, English words, `/maturity` before `/ingest`, v2 brief readiness, `--describe` and one language slip.
+
+### Fixed
+
+- SC-04: a rule answered as a gap and extracted again (or the reverse) no longer builds duplicate stories. Identical statements are kept once and linked: if the kept row is rejected or reworded, the other copy comes back (asked again if something replaced it); if the BA retires it explicitly (`Delta: REMOVED` or an answer naming it) both go. A similar but different pair opens a blocking `GAP-COV` question "one rule or two?" with options A (keep the gap answer's wording), B (keep the extraction row's wording) and C (keep both); every similar pair is asked on its own. A speculative (to-confirm) extraction row is never treated as the same as a confirmed answer. Contradictory answers across pairs stay open with a reason; nothing is retired by them. `/next` names an open overlap question under its own key, `overlap_question`. The `/extract --confirm` result carries `coverage_questions` and `rules_already_decided`, and results may carry `twins_retired`.
+- SC-06: the "Gap Resolution Decisions" table in `decisions.md` has a `Decided by` column (taken from the answer's Owner or source); the section header is written once, and existing files gain the column on the next resolution. Decided values (contradiction decisions, or any decision holding a number; the latest per gap) are listed with who decided and the decision id under brief section 6 (before 6.1, cited) and in a "Decided values" section of the PRD and specs. Rule text is never rewritten.
+- SC-10: `/next` (and `/status` `next_action`, and MCP `sentinel_next`) carry `needs_input`: the flags whose value is a placeholder. Sentinel refuses a `--reason`, `--ba`, `--tech` or `--evidence` value that is only a placeholder (`...`, `…`, `<x>`) with exit 3.
+- SC-10: an English workspace is shown and accepts English words: cross kinds `baseline`, `design`, `contradictions` and roles `request`, `baseline`, `new_design`. Stored keys stay the Spanish canonical ones; Spanish workspaces are unchanged.
+- CD-01: `/maturity` before `/ingest` no longer moves the phase; `/specs` and `/backlog` say `/ingest`, and `/validate` keeps `nothing_generated_yet`. A workspace holding a change is never "nothing ingested". Workspaces already moved by 0.53 read right.
+- CD-05: `/brief` readiness for a v2 brief reports the brief's own sections 1 to 6 with the brief's own titles, counts filled subsections (populated, partial, pending) and computes coverage as filled subsections over total. Warnings name up to 8 pending subsections, then "+N more", and follow the project language. v1 briefs are unchanged.
+- CD-06: `python -m sentinel.mcp --describe` lists the parameters each tool really requires (`sentinel_status`, `sentinel_story_status` and `sentinel_retrieve` fixed; retrieve needs `query` and `workflow` unless it is a timeline).
+- CD-08: the `--release` with `--change` refusal for an unknown change follows the workspace language.
+- Citations: with two sections of the same title (older `decisions.md` files), the one holding the cited id is used.
+
+### Changed
+
+- The new overlap questions can block `/specs` and `/backlog` on a project that answered rules as gaps and extracted them again. Answer them (A, B or C) and the block lifts.
+- The brief readiness JSON for a v2 brief has a new shape: new fields, and its keys now mean the v2 sections.
+- The `/next` payload has a new key (`overlap_question`) and `needs_input`.
+- `decisions.md` has a new column (`Decided by`).
+
+### Known limits
+
+- The `--change` path is out of scope for SC-04 and SC-06.
+- The Spanish brief compiler still writes some v2 headings in English, so readiness titles follow it.
+- The "Decided values" heading in `specs.md` is English in Spanish projects (`specs.md` is English).
+- The decided-values block is not counted in section 6 readiness or the 6.3 cascade.
+- "Any number" can list decisions that are not values.
+- If an answered replacement is later undone, an identical twin and its survivor may both be in force.
+
 ## [0.53.0] — 2026-12-06
 
 Knowledge base R1: the search memory keeps replaced and retired content instead of deleting it, answers with current content by default, cites exact lines and indexes each file once.

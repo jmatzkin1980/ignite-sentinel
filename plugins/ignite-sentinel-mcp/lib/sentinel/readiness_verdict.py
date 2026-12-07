@@ -19,9 +19,12 @@ from typing import Any
 from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from . import health_catalog as catalog
-from .core.state import read_state
-from .core.text import project_language
-from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
+from .core.state import nothing_ingested, read_state
+from .core.text import placeholder_flags, project_language
+from .core.words import display_kind, localize_words
+from .coverage_question import (
+    open_change_question_ids as open_change_coverage_questions, open_overlap_question_ids, open_question_ids as open_coverage_questions,
+)
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .source_registry import registry_warnings
 from .sources import source_registry_summary
@@ -411,6 +414,13 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                           "({ids}): write `Option: A` (replaces what it covers) or `Option: B` (complements) under that gap "
                           "in an answers file and run /resolve-gaps. Until then nothing earlier is marked replaced.",
                           "/resolve-gaps {pid} --source PATH"),
+    # H29-07: a gap-answer rule and an extraction row look like the same rule; both are held pending until the BA decides
+    "overlap_question": ("Answer the overlap question",
+                         "A rule answered as a gap and a row extracted from the request look like the same rule ({ids}). Write "
+                         "`Option: A` (one rule, keep the gap answer's wording), `Option: B` (one rule, keep the extraction "
+                         "row's wording) or `Option: C` (two different rules, keep both) under each question in an answers "
+                         "file and run /resolve-gaps. Until then both rules are held pending and build no story.",
+                         "/resolve-gaps {pid} --source PATH"),
     "brief": ("Generate the Project Brief", "Run /brief PROJECT_ID.", "/brief {pid}"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
@@ -447,6 +457,14 @@ COVERAGE_TEXT = {
            "Una respuesta nueva revisa reglas ya vigentes. Decí si las reemplaza o las complementa ({ids}): escribí "
            "`Opción: A` (reemplaza lo que cubre) u `Opción: B` (complementa) bajo ese gap en un archivo de respuestas y "
            "corré /resolve-gaps. Hasta entonces nada de lo anterior se marca reemplazado."),
+}
+OVERLAP_TEXT = {
+    "en": (NEXT_STEPS["overlap_question"][0], NEXT_STEPS["overlap_question"][1]),
+    "es": ("Responder la pregunta de solapamiento",
+           "Una regla respondida como gap y una fila extraída del pedido parecen la misma regla ({ids}). Escribí "
+           "`Opción: A` (una sola regla, rige la redacción del gap), `Opción: B` (una sola regla, rige la de la fila "
+           "extraída) u `Opción: C` (dos reglas distintas, se conservan las dos) bajo cada pregunta en un archivo de "
+           "respuestas y corré /resolve-gaps. Hasta entonces las dos reglas quedan pendientes y no arman historias."),
 }
 POST_BRIEF_STAGES = {"READY_FOR_SPECS", "SPECS_BELOW_THRESHOLD", "READY_FOR_BACKLOG"}
 
@@ -561,10 +579,12 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     # IMP-448: `/next` and `/status` read the same result: DIRTY if and only if a line blocks (a transient line never does).
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
-    if state.get("phase") == "initialized" or not counts.get("total") and not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists():
+    if nothing_ingested(project_id, state):
         key = "ingest"
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"
+    elif (overlap_ids := open_overlap_question_ids(project_id)):
+        key = "overlap_question"  # H29-07: its own door, before the blocking gaps it would otherwise hide behind
     elif verdict["blocking_open"]:
         key = "resolve_blocking"
     elif (scope_key := _project_scope_key(project_id, has_brief)):
@@ -603,6 +623,9 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     if key == "coverage_question":
         title, text = COVERAGE_TEXT[project_language(project_id)]
         text = text.format(ids=", ".join(coverage_ids))
+    if key == "overlap_question":
+        title, text = OVERLAP_TEXT[project_language(project_id)]
+        text = text.format(ids=", ".join(overlap_ids))
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
@@ -628,7 +651,9 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     text = text.replace("PROJECT_ID", project_id)  # IMP-435 (A-36): the real id, never the placeholder
     if (notice := (state.get("prose_notice") or {}).get("notice")) and key != "ingest":
         text += " " + str(notice)  # IMP-435 (A-01): what the last note changed nothing of, said again where the BA looks
-    return {"key": key, "title": title, "text": text, "command": command, "skill": skill_for_command(command)}
+    language = project_language(project_id)
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
+    return {"key": key, "title": title, "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 
 
 CHANGE_TEXT = {
@@ -1129,7 +1154,7 @@ CROSS_MISSING = {
            "delta": " — releer sólo: {what}", "claims": "afirmaciones {items}", "elements": "elementos {items}",
            "source": "la fuente nueva {items}"},
     "en": {"linea_de_base": "baseline", "diseno": "new design", "contradicciones": "internal contradictions of the request",
-           "no_design": " — there is no current prototype any more: if it does not apply, waive it with /cross {pid} --change {cid} --kind diseno --skip --reason \"…\"",
+           "no_design": " — there is no current prototype any more: if it does not apply, waive it with /cross {pid} --change {cid} --kind design --skip --reason \"…\"",
            "stale": " — the cited sources changed: {sources}",
            "new": " — current sources the cross-read did not read: {sources}",
            "delta": " — re-read only: {what}", "claims": "claims {items}", "elements": "elements {items}",
@@ -1145,10 +1170,11 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
     status = cross_status(project_id, change_id)
     pid, cid = project_id, change_id
     file_word = "ARCHIVO" if language == "es" else "FILE"  # IMP-439 (D-11)
+    word = {kind: display_kind(kind, language) for kind in ("diseno", "contradicciones")}  # H29-10: the workspace's own word
     commands = {
         "linea_de_base": f"/harvest {pid} --source {file_word} --change {cid}",
-        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims {file_word}",
-        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims {file_word}",
+        "diseno": f"/cross {pid} --change {cid} --kind {word['diseno']} --claims {file_word}",
+        "contradicciones": f"/cross {pid} --change {cid} --kind {word['contradicciones']} --claims {file_word}",
     }
     parts: list[str] = []
     first = ""
@@ -1177,7 +1203,7 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
                 part += labels["delta"].format(what="; ".join(what))
         parts.append(part)
         if not first:
-            first = (f"/cross {pid} --change {cid} --kind diseno --skip --reason \"…\"" if no_design
+            first = (f"/cross {pid} --change {cid} --kind {word['diseno']} --skip --reason \"…\"" if no_design
                      else command.replace(file_word, "PATH"))
     return {"missing": "; ".join(parts), "n_missing": str(len(parts)), "cross_command": first}
 
@@ -1334,8 +1360,10 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         decided_next = decided_value_next_step(project_id, change_id)
         if decided_next:
             command, text = CHANGE_COMMANDS["extract_proposals"].format(**ctx), decided_next
+    language = change_language(project_id, change)
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     step = {"change_id": change_id, "key": key, "title": title, "text": text,
-            "command": command, "skill": skill_for_command(command)}
+            "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
     if versions:
         step["versions"] = versions
     from .prior_decisions import pre_decided_gaps  # IMP-410
@@ -1505,8 +1533,9 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
     frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
     text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
     titles = HEALTH_FIX_TITLES[language]
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     return {"key": "health", "title": titles.get(first["kind"], titles["other"]),
-            "text": text, "command": command, "skill": skill_for_command(command)}
+            "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 
 
 def unconfirmed_brief_settings(project_id: str) -> dict[str, Any] | None:
