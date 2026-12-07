@@ -661,6 +661,11 @@ def screen_overlap(project_id: str, language: str) -> list[str]:
     from . import rule_twins
 
     written_back = rule_twins.restore(project_id)  # final fix wave: a twin whose survivor left the table or went out of force comes back first
+    replacers = {str(v["by"]) for v in answered_rules(project_id).values() if v["by"]}
+    stale = [i for i, e in questions(project_id).items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open" and e.get("restored")
+             and str(next((n.get("id") for n in e.get("new", []) if isinstance(n, dict)), "")) not in replacers]
+    if stale:  # review I-1: an answer was undone, so its survivor is back in force and the restored question asks about nothing
+        release_project_moot(project_id, stale, "survivor_back", language)
     rows = _requirement_rows(project_id)
     found = questions(project_id)
     known = {str(r.get("id", "")) for r in rows}
@@ -668,16 +673,25 @@ def screen_overlap(project_id: str, language: str) -> list[str]:
             and any(str(item.get("id")) not in known for item in [*e.get("old", []), *e.get("new", [])])]
     from_gap, from_extraction = _rules_by_origin(project_id, rows)
     opened: list[str] = []
+    absorbed: set[str] = set()
     # owner rule: every pair above the threshold is asked (no silent keep-both for a second similar row), each with its own
     # deterministic id; a pair already asked (any state) is skipped, so a re-run opens nothing
     pairs = sorted(((old, new) for old in from_gap for new in from_extraction
                     if _similarity(old["statement"], new["statement"]) >= MATCH_THRESHOLD),
                    key=lambda pair: (pair[0]["id"], pair[1]["id"]))
     for old, new in pairs:
-        if flat_statement(old["statement"]) == flat_statement(new["statement"]) and not new.get("speculative"):
-            continue  # the same rule: nothing to ask (a row the request left to confirm is asked even then)
         pair_old, pair_new = {"id": old["id"], "statement": old["statement"]}, {"id": new["id"], "statement": new["statement"]}
         row = overlap_gap(old["gap"], pair_old, pair_new, new["element"], language)
+        if flat_statement(old["statement"]) == flat_statement(new["statement"]) and not new.get("speculative"):
+            # the same rule: nothing to ask (a row the request left to confirm is asked even then). Review I-1: but two rows of
+            # it in force are never left side by side: the newer is taken out as a twin of the older, like at write time
+            if found.get(row["id"], {}).get("status") not in (None, "moot") or old["id"] in absorbed or new["id"] in absorbed:
+                continue  # the BA already decided this very pair (C), or a row of it is gone
+            by_id = {str(r.get("id", "")): r for r in rows}
+            older, newer = sorted((old["id"], new["id"]), key=lambda rid: int(re.sub(r"\D", "", rid) or 0))
+            if rule_twins.absorb(project_id, by_id[older], by_id[newer]):
+                absorbed.add(newer)
+            continue
         if found.get(row["id"], {}).get("status") not in (None, "moot"):
             continue
         found[row["id"]] = {**new_entry(KIND_OVERLAP, old["gap"], [pair_old], [pair_new]), "element": new["element"]}
@@ -773,6 +787,8 @@ MOOT_WHY = {
     "element_back": {"es": "el documento vuelve a mencionar lo que decidieron sus reglas",
                      "en": "the document mentions again what its rules decided"},
     "covered": {"es": "la respuesta nueva cubre las reglas anteriores", "en": "the new answer covers the earlier rules"},
+    "survivor_back": {"es": "la regla que la reemplazaba volvió a estar vigente junto a la original",
+                      "en": "the rule it was asked against no longer replaces its twin: the original is back in force"},
     "row_gone": {"es": "una de las dos reglas ya no está en los requisitos", "en": "one of the two rules is no longer in the requirements"},
 }
 

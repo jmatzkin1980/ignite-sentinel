@@ -55,6 +55,23 @@ def walk_to_contradiction_closed() -> str:
 
 class TestDecidedValuesReachDeliverables(unittest.TestCase):
 
+    def test_a_decision_reopened_for_a_false_premise_is_no_longer_a_decided_value(self) -> None:
+        with workdir():
+            gap = walk_to_contradiction_closed()
+            ok("brief", P)
+            self.assertIn("#### Decided values", read("02_requirements/project-brief.md"))
+            reopen = "".join([f"### {gap}\n", "- Answer: The 80,000 figure came from a withdrawn draft.\n",
+                              "- Owner / source: Head of Purchasing\n", "- Evidence or reference: Purchasing workshop notes, 2026-12-09\n",
+                              "- Decision status: confirmed\n", "- Closure reason: reopened_false_premise\n"])
+            Path("input/answers/reopen.md").write_text(reopen, encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/answers/reopen.md")
+            row = next(r for r in gap_rows() if r["id"] == gap)
+            self.assertEqual(str(row["status"]).upper(), "OPEN")
+            ok("brief", P)
+            brief = read("02_requirements/project-brief.md")
+            self.assertNotIn("#### Decided values", brief)
+            self.assertEqual([v for v in decided_values(P) if v.gap_id == gap], [])
+
     def test_the_closed_threshold_is_in_decisions_brief_prd_and_specs_with_who_decided(self) -> None:
         with workdir():
             gap = walk_to_contradiction_closed()
@@ -179,10 +196,10 @@ class TestLegacyDecisionsLog(unittest.TestCase):
             by_gap = {value.gap_id: value for value in found}
             self.assertEqual(by_gap["GAP-CTR-2DBC01"].text, "The approval threshold is 80,000 USD.")  # the latest of the gap
             self.assertEqual(by_gap["GAP-CTR-2DBC01"].event_id, "EVT-004")
-            self.assertIn("GAP-ACCEPTANCE", by_gap)  # holds a number
+            self.assertNotIn("GAP-ACCEPTANCE", by_gap)  # review I-2: holds a number but its row in gaps.md is still OPEN
             self.assertNotIn("GAP-USERS", by_gap)  # no number, not a contradiction
             self.assertNotIn("GAP-PRODUCT-ASIS-TOBE", by_gap)  # a non-goal is not a decided value
-            self.assertEqual([v.gap_id for v in found], ["GAP-ACCEPTANCE", "GAP-CTR-2DBC01"])  # newest first
+            self.assertEqual([v.gap_id for v in found], ["GAP-CTR-2DBC01"])  # GAP-ACCEPTANCE (a number) is still OPEN in gaps.md
 
 
     def test_the_citation_resolves_for_a_decision_in_the_second_of_two_legacy_sections(self) -> None:

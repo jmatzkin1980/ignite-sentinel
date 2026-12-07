@@ -595,6 +595,31 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
                              "the identical extraction twin came back in force")
             self.assertEqual(len([r for r in rules() if r["statement"] == statement]), 1)
 
+    def test_undoing_a_replacement_never_leaves_two_identical_rules_in_force(self) -> None:
+        # review I-1: A (B replaces the gap rule, the identical twin comes back), then the first answer becomes C
+        with workdir():
+            statement = self.gap_first()
+            similar = proposal("BR-05", *BR05, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the supplier and its status.")
+            Path("input/p_sim.md").write_text(similar, encoding="utf-8")
+            self.extract("input/p_sim.md")
+            gap_rule = next(r["id"] for r in rules() if r["statement"] == statement)
+            first = self.question_of(gap_rule)
+            Path("input/b.md").write_text(overlap_answer("en", {first: "B"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/b.md")
+            twin = next(r["id"] for r in self.rows_with(statement) if r["id"] != gap_rule)
+            restored = self.question_of(twin)
+            Path("input/c1.md").write_text(overlap_answer("en", {first: "C"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/c1.md")
+            Path("input/c2.md").write_text(overlap_answer("en", {restored: "C"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/c2.md")
+            ok("specs", P)
+            ok("backlog", P)
+            stories = [p for p in (workspace_path(P) / "04_backlog").glob("US-*.md")
+                       if statement in p.read_text(encoding="utf-8") and "Stale" not in p.read_text(encoding="utf-8")]
+            self.assertLessEqual(len(stories), 1, "the same statement built two stories: " + ", ".join(p.name for p in stories))
+            open_now = [q for q, status in self.questions() if status == "OPEN" and q in (first, restored)]
+            self.assertEqual(open_now, [], "a question about the same rule stays open")
+
     def test_a_clashing_answer_gets_no_decision_row_and_is_not_listed_closed(self) -> None:
         with workdir():
             _gap_rule, one, two = self.two_pairs()
