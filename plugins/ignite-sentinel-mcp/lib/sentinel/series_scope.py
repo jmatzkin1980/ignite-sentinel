@@ -13,9 +13,8 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
+from .core import layout
 from .workspace import workspace_path
-
-PROJECT_BRIEF_LABEL = "02_requirements/project-brief.md"
 
 
 @dataclass(frozen=True)
@@ -33,28 +32,44 @@ class SeriesScope:
     compile_report: dict | None = None  # the compile report paired with the text (a change only); None: read the project's
 
     def release_brief(self, rid: str) -> Path:
-        return self.series_dir.parent / rid / "project-brief.md"
+        return layout.artifact_path(self.base, "brief", change=self.change_id, release=rid)
+
+    def file(self, key: str) -> Path:
+        """One file of the series (`series_partition`, `series_proposal`, `series_map`...) or of its assessment."""
+        return series_file(self.base, key, self.change_id)
 
 
 def series_dir(base: Path, change_id: str | None = None) -> Path:
-    """The folder of the series files (and the parent of each release folder) without reading any brief."""
-    return base / "02_requirements" / change_id / "series" if change_id else base / "02_requirements" / "series"
+    """The folder of the series working files, without reading any brief.
+
+    Only a folder to create or to list: the files of the series live in different places by kind, so each one is
+    resolved with `series_file` and its own key."""
+    return layout.artifact_path(base, "series_dir", change=change_id)
+
+
+def series_file(base: Path, key: str, change_id: str | None = None) -> Path:
+    """One file of the series of the project or of a change, from its own `layout` key (`series_partition`, `series_map`...)."""
+    return layout.artifact_path(base, key, change=change_id)
+
+
+def project_brief_label() -> str:
+    return layout.rel("brief")
 
 
 def _project_scope(project_id: str, base: Path) -> SeriesScope:
     from .core.text import project_language
     from .split import brief_hash
 
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     found = brief_path.is_file()
     return SeriesScope(
         project_id=project_id, change_id=None, base=base,
         brief_text=brief_path.read_text(encoding="utf-8") if found else "",
         brief_sha256=brief_hash(brief_path) if found else "",
-        brief_label=PROJECT_BRIEF_LABEL,
+        brief_label=project_brief_label(),
         series_dir=series_dir(base),
-        assessment_dir=base / "01_discovery",
-        gaps_path=base / "01_discovery" / "gaps.md",
+        assessment_dir=layout.artifact_path(base, "discovery_dir"),
+        gaps_path=layout.artifact_path(base, "gaps"),
         language=project_language(project_id),
     )
 
@@ -87,7 +102,7 @@ def _change_brief(project_id: str, change_id: str, base: Path, entry: dict) -> t
             text = path.read_text(encoding="utf-8")
             return text, _digest(text), str(recorded["path"]), compile_report_for(path) or {}
     text, report = render_change_deliverable_parts(project_id, change_id, final=False, skip_gaps=("GAP-SPLIT-",))
-    return text, _digest(text), f"02_requirements/{change_id}/project-brief.md", report or {}
+    return text, _digest(text), layout.rel("brief", change=change_id), report or {}
 
 
 def series_scope(project_id: str, change_id: str | None = None) -> SeriesScope:
@@ -104,7 +119,7 @@ def series_scope(project_id: str, change_id: str | None = None) -> SeriesScope:
     return SeriesScope(
         project_id=project_id, change_id=change_id, base=base, brief_text=text, brief_sha256=sha, brief_label=label,
         series_dir=series_dir(base, change_id),
-        assessment_dir=base / "01_discovery" / change_id,
+        assessment_dir=layout.artifact_path(base, "discovery_dir", change=change_id),
         gaps_path=change_gaps_path(base, change_id),
         language=scope.language,
         compile_report=report,

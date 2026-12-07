@@ -3,10 +3,10 @@
 The whole brief v2 stays the source. After `/split --confirm` the series is compiled
 from it and from the confirmed partition:
 
-* `02_requirements/series/index.md`: the project in one page, the series table, the
+* the series index (`layout` key `series_index`): the project in one page, the series table, the
   waves, the frozen contracts, the id map, the sketches outside the horizon and the
   sync findings.
-* `02_requirements/r<N>/project-brief.md`: one self-contained brief per release. It is
+* the brief of each release (`layout` key `brief` with `release=rN`): one self-contained brief per release. It is
   the whole brief, where every unit another release owns becomes a tombstone
   ("➡ lives in rN" / "➡ vive en rN"), in every section where it appears. Shared lines
   (no release owns them) stay in every release. §0.1 declares the release in the
@@ -21,7 +21,7 @@ from it and from the confirmed partition:
 The SAD and the prototype are not split: each release reads them whole. Releases
 sort in natural order (`r2` < `r2.1` < `r10`). A series does not mix v1 and v2
 [A43]. Integrity (IMP-255: marks and forbidden values) and anchors (IMP-258) run on
-each release brief, and their findings go to the index and `series_report.json`.
+each release brief, and their findings go to the index and the series report (`series_report`).
 
 Recompiling is the synchronization: any mutating command that changes the brief
 recompiles an existing series (`refresh_series_if_stale`). A workspace without a
@@ -32,18 +32,16 @@ from __future__ import annotations
 import json
 import re
 
+from .core import layout
 from .core.markdown import split_table_row
 from pathlib import Path
 from typing import Any
 
 from .brief_model import parse_brief
 from .gaps import parse_gap_rows
-from .release_split import CLIENT_GAP_ID, PARTITION_FILE, ReleaseSplitError, _dicts, _s
-from .split_proposal import PROPOSAL_FILE, _norm, release_order
+from .release_split import CLIENT_GAP_ID, ReleaseSplitError, _dicts, _s
+from .split_proposal import _norm, release_order
 
-INDEX_FILE = "index.md"
-MAP_FILE = "series_map.json"
-REPORT_FILE = "series_report.json"
 TOMBSTONE = "➡"
 _CITE_RE = re.compile(r"\[\[[^\]]+\]\]")
 _C_RE = re.compile(r"`(C-\d{2,})`")
@@ -192,8 +190,9 @@ def _type_rows(release: dict[str, Any], nothing: str) -> list[tuple[str, str]]:
 
 
 def _series_block(payload: dict[str, Any], release: dict[str, Any], tombstones: int, copy: dict[str, str],
-                  index_path: str = "02_requirements/series/index.md") -> list[str]:
+                  index_path: str | None = None) -> list[str]:
     rid = _s(release.get("id"))
+    index_path = index_path or layout.rel("series_index")
     nothing = copy["nothing"]
     contracts = _dicts(payload.get("contracts"))
     built = [f"{_s(k.get('id'))} {_s(k.get('name'))} ({_s(k.get('kind'))})" for k in contracts if _s(k.get("created_by")) == rid]
@@ -288,7 +287,7 @@ def compile_release_brief(brief_text: str, payload: dict[str, Any], release_id: 
         out[title] = f"{out[title]} · {release_id} {_s(release.get('name'))}".rstrip()
     model = parse_brief("\n".join(out))
     legend = model.sections.get("0.1")
-    index_path = f"02_requirements/{change_id}/series/index.md" if change_id else "02_requirements/series/index.md"
+    index_path = layout.rel("series_index", change=change_id)
     block = _series_block(payload, release, tombstones, copy, index_path)
     if legend is not None:
         at = legend.start + 1
@@ -331,7 +330,7 @@ def render_index(project_id: str, payload: dict[str, Any], partition: dict[str, 
     who = partition.get("confirmed_by") or {}
     out = [f"# {copy['index_title'].format(project=project_id)}", "",
            copy["status"].format(ba=who.get("ba", ""), tech=who.get("technical_team", ""), gap=CLIENT_GAP_ID), "",
-           copy["source"].format(brief=brief_label or "`02_requirements/project-brief.md`", sha=brief_sha[:12]), ""]
+           copy["source"].format(brief=brief_label or f"`{layout.rel('brief')}`", sha=brief_sha[:12]), ""]
     if partition.get("brief_sha256") and partition.get("brief_sha256") != brief_sha:
         out += [copy["stale"], ""]
     core = payload.get("core") if isinstance(payload.get("core"), dict) else {}
@@ -347,7 +346,7 @@ def render_index(project_id: str, payload: dict[str, Any], partition: dict[str, 
     for r in releases:
         rid = _s(r.get("id"))
         deps = ", ".join(_s(e.get("release")) for e in _dicts(r.get("depends_on"))) or copy["nothing"]
-        out.append(f"| {rid} | {_s(r.get('name'))} | {_s(r.get('type'))} | {int(r.get('wave', 0) or 0)} | {_s(r.get('goal'))} | {deps} | `02_requirements/{rid}/project-brief.md` |")
+        out.append(f"| {rid} | {_s(r.get('name'))} | {_s(r.get('type'))} | {int(r.get('wave', 0) or 0)} | {_s(r.get('goal'))} | {deps} | `{layout.rel('brief', release=rid)}` |")
     out += ["", f"## {copy['waves']}", ""]
     for wave, ids in (partition.get("waves") or {}).items():
         out.append(f"- {copy['wave'].format(n=wave)}: {', '.join(ids)}")
@@ -372,8 +371,7 @@ def render_index(project_id: str, payload: dict[str, Any], partition: dict[str, 
     rows = [copy["unresolved"].format(**u) for u in sync["unresolved"]]
     rows += [copy["unrouted"].format(**u) for u in sync["unrouted"]]
     rows += [copy["release_finding"].format(rid=rid, finding=f) for rid, found in sync["integrity"].items() for f in found]
-    folder = f"02_requirements/{change_id}/" if change_id else "02_requirements/"
-    rows += [copy["retired"].format(rid=rid, path=f"{folder}{rid}/project-brief.md") for rid in sync.get("retired", [])]
+    rows += [copy["retired"].format(rid=rid, path=layout.rel("brief", change=change_id, release=rid)) for rid in sync.get("retired", [])]
     out += rows or [copy["no_findings"]]
     return "\n".join(out).rstrip() + "\n"
 
@@ -381,7 +379,7 @@ def render_index(project_id: str, payload: dict[str, Any], partition: dict[str, 
 def _brief_ref(scope: Any, language: str) -> str:
     """How the index names the text it compiled from: the project's brief file, or the deliverable of the change."""
     if not scope.change_id:
-        return "`02_requirements/project-brief.md`"
+        return f"`{layout.rel('brief')}`"
     return f"el entregable de {scope.change_id}" if language == "es" else f"the deliverable of {scope.change_id}"
 
 
@@ -393,11 +391,10 @@ def compile_series(project_id: str, change_id: str | None = None) -> dict[str, A
 
     scope = series_scope(project_id, change_id)
     base = scope.base
-    series = scope.series_dir
-    partition = read_json(series / PARTITION_FILE, None)
+    partition = read_json(scope.file("series_partition"), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         raise ReleaseSplitError("the series compiles only from a confirmed partition; run /split --confirm", gate=True)
-    stored = read_json(series / PROPOSAL_FILE, None)
+    stored = read_json(scope.file("series_proposal"), None)
     payload = stored.get("proposal") if isinstance(stored, dict) else None
     if not isinstance(payload, dict) or stored.get("proposal_sha256") != partition.get("proposal_sha256"):
         raise ReleaseSplitError("the stored proposal is not the one confirmed; run /split --confirm again", gate=True)
@@ -408,7 +405,7 @@ def compile_series(project_id: str, change_id: str | None = None) -> dict[str, A
     sha = scope.brief_sha256
     assignment = assign_owners(text, payload)
     lines = text.splitlines()
-    previous = read_json(series / MAP_FILE, None)
+    previous = read_json(scope.file("series_map"), None)
     previous = previous if isinstance(previous, dict) else {}
     old_owner = previous.get("owners") or {}
     owners_by_key = {_key(lines[i]): sorted(h, key=release_order) for i, h in assignment["owners"].items()}
@@ -425,7 +422,7 @@ def compile_series(project_id: str, change_id: str | None = None) -> dict[str, A
                 if scope.gaps_path.is_file() else {})
     else:
         gaps = _gap_rows(base)
-    manifest = read_json(base / "00_raw" / "source_manifest.json", {}) or {}
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
     registry = manifest.get("registry", []) if isinstance(manifest, dict) else []
     releases = sorted((_s(r.get("id")) for r in _dicts(payload.get("releases"))), key=release_order)
     id_maps: dict[str, dict[str, str]] = {}
@@ -444,17 +441,17 @@ def compile_series(project_id: str, change_id: str | None = None) -> dict[str, A
     retired = sorted(set(previous.get("releases") or []) - set(releases), key=release_order)
     sync = {"unresolved": assignment["unresolved"], "unrouted": [{k: v for k, v in u.items() if k != "line"} for u in assignment["unrouted"]],
             "integrity": integrity, "retired": retired}
-    write_text(series / INDEX_FILE, render_index(project_id, payload, partition, sha, id_maps, reattributions, sync, language,
+    write_text(scope.file("series_index"), render_index(project_id, payload, partition, sha, id_maps, reattributions, sync, language,
                                             _brief_ref(scope, language), change_id))
-    write_text(series / MAP_FILE, json.dumps({"brief_sha256": sha, "proposal_sha256": partition.get("proposal_sha256"),
+    write_text(scope.file("series_map"), json.dumps({"brief_sha256": sha, "proposal_sha256": partition.get("proposal_sha256"),
                                               "releases": releases, "id_map": id_maps, "owners": dict(sorted(owners_by_key.items()))},
                                              ensure_ascii=False, indent=2) + "\n")
     report = {"status": "compiled", "brief_sha256": sha, "releases": releases, "reattributions": reattributions, **sync}
-    write_text(series / REPORT_FILE, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    write_text(scope.file("series_report"), json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     from .release_guide import write_release_guide  # IMP-269: the guide recompiles with the series
 
     write_release_guide(project_id, change_id)
-    return {"status": "compiled", "index": (series / INDEX_FILE).as_posix(), "releases": paths,
+    return {"status": "compiled", "index": scope.file("series_index").as_posix(), "releases": paths,
             "findings": len(sync["unresolved"]) + len(sync["unrouted"]) + sum(len(v) for v in integrity.values()),
             "reattributions": len(reattributions)}
 
@@ -462,9 +459,9 @@ def compile_series(project_id: str, change_id: str | None = None) -> dict[str, A
 def series_validation_findings(base: Path, change_id: str | None = None) -> list[str]:
     """What /validate reports for a compiled series: a block, units out of sync, release integrity."""
     from .core.io import read_json
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
-    report = read_json(series_dir(base, change_id) / REPORT_FILE, None)
+    report = read_json(series_file(base, "series_report", change_id), None)
     if not isinstance(report, dict):
         return []
     if report.get("status") == "blocked":
@@ -481,21 +478,21 @@ def series_validation_findings(base: Path, change_id: str | None = None) -> list
 def refresh_series_if_stale(project_id: str, change_id: str | None = None) -> dict[str, Any] | None:
     """Recompile an existing series when the brief changed. No confirmed partition, nothing happens."""
     from .core.io import read_json, write_text
-    from .series_scope import series_dir, series_scope
+    from .series_scope import series_file, series_scope
     from .workspace import workspace_path
 
-    series = series_dir(workspace_path(project_id), change_id)
-    partition = read_json(series / PARTITION_FILE, None)
+    base = workspace_path(project_id)
+    partition = read_json(series_file(base, "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         return None  # no confirmed series: nothing to refresh, and no brief is read
     scope = series_scope(project_id, change_id)
     if not scope.brief_text:
         return None
-    current = read_json(series / MAP_FILE, None)
+    current = read_json(series_file(base, "series_map", change_id), None)
     if isinstance(current, dict) and current.get("brief_sha256") == scope.brief_sha256:
         return None
     try:
         return compile_series(project_id, change_id)
     except ReleaseSplitError as exc:
-        write_text(series / REPORT_FILE, json.dumps({"status": "blocked", "reason": str(exc)}, ensure_ascii=False, indent=2) + "\n")
+        write_text(series_file(base, "series_report", change_id), json.dumps({"status": "blocked", "reason": str(exc)}, ensure_ascii=False, indent=2) + "\n")
         return {"status": "blocked", "reason": str(exc)}

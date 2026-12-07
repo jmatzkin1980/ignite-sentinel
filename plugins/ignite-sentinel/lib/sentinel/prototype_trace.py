@@ -30,10 +30,9 @@ from typing import Any
 
 from .gaps import parse_gap_rows
 from .core.markdown import table_cell
-from .prototype import PrototypeError, load_inventory, prototype_dir, scope_title
+from .core import layout
+from .prototype import PrototypeError, load_inventory, scope_title
 
-TRACE_DIR = "trace"
-TRACE_MD = "trace.md"
 LEVELS = ("established", "inferred", "unsupported", "demo")
 STATES = ("ideal", "empty", "loading", "error")
 STATE_STATUS = ("shown", "unreachable", "not_built")
@@ -199,7 +198,7 @@ def apply_trace(project_id: str, source: Path, change_id: str | None = None) -> 
     inventory = load_inventory(project_id, change_id)
     payload = read_json(Path(source), None)
     if change_id is None:
-        brief = base / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(base, "brief")
         if not brief.is_file():
             raise PrototypeError("/prototype --trace needs the compiled brief v2 to check the anchors", gate=True)
         anchors = brief.read_text(encoding="utf-8")
@@ -217,10 +216,10 @@ def apply_trace(project_id: str, source: Path, change_id: str | None = None) -> 
         reasons = "; ".join(f"[{f['code']}] {f['where']}: {f['reason']}" for f in result["findings"])
         raise PrototypeError(f"the trace was refused ({len(result['findings'])} finding(s)); nothing was stored: {reasons}")
     summary = result["summary"]
-    folder = prototype_dir(base, change_id) / TRACE_DIR
+    folder = layout.artifact_path(base, "prototype_trace_dir", change=change_id)
     target = folder / f"{summary['prototype']}-{summary['screen']}.json"
     write_text(target, json.dumps({"summary": summary, "payload": payload}, ensure_ascii=False, indent=2) + "\n")
     traces = [read_json(p, {}) for p in sorted(folder.glob("*.json"))]
-    view = prototype_dir(base, change_id) / TRACE_MD
+    view = layout.artifact_path(base, "prototype_trace_md", change=change_id)
     write_text(view, _render_trace_md(scope_title(project_id, change_id), [t for t in traces if t.get("summary")], inventory))
     return {"status": "traced", "path": target.as_posix(), "view": view.as_posix(), **summary}

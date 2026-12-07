@@ -13,7 +13,7 @@ change of the partition, never as an edit:
   (REATRIBUIDO) and the index. The derivations of the touched releases are not
   regenerated: their mirror's drift shows them stale until the BA runs them again;
 * every move is recorded, dated, with its reason and the finding that motivated it,
-  in `02_requirements/series/scope_changes.md` and its JSON;
+  in the scope-changes report (`layout` key `scope_changes_md`) and its JSON;
 * "excluded is not resolved": moving a unit to a sketch closes none of its gaps;
 * a round trip (A→B→A) of the same unit is the finding "cut criterion not written"
   [A42]: the move is refused and `GAP-SPLIT-CRITERION` opens, until the move names
@@ -28,13 +28,12 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .gaps import parse_gap_rows
 from .core.markdown import table_cell
-from .release_split import PARTITION_FILE, ReleaseSplitError, _dicts, _s, open_split_gap, validate_partition
-from .split_proposal import PROPOSAL_DIR, PROPOSAL_FILE, _norm, _summary
+from .release_split import ReleaseSplitError, _dicts, _s, open_split_gap, validate_partition
+from .split_proposal import _norm, _summary
 
-CHANGES_JSON = "scope_changes.json"
-CHANGES_MD = "scope_changes.md"
 CRITERION_GAP_ID = "GAP-SPLIT-CRITERION"
 SKETCH_PREFIX = "sketch:"
 
@@ -112,7 +111,7 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
               change_id: str | None = None) -> dict[str, Any]:
     """Move one unit of the confirmed series and confirm the new partition. Every refusal leaves nothing changed.
 
-    With `change_id` (IMP-429) the series is the change's (`02_requirements/CHG-nnn/series/`): the same move, the same
+    With `change_id` (IMP-429) the series is the change's (`layout` keys with `change=`): the same move, the same
     partition validation, a closed release is not touched, and the derivations of the releases it touches go stale."""
     from .core.io import read_json, write_text
     from .core.paths import workspace_path
@@ -126,17 +125,16 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
     if not _s(ba) or not _s(tech):
         raise ReleaseSplitError("/split --move changes the partition: --ba NAME and --tech NAME confirm it, as in --confirm")
     base = workspace_path(project_id)
-    from .series_scope import series_dir, series_scope
+    from .series_scope import series_file, series_scope
 
-    series = series_dir(base, change_id) if change_id else base.joinpath(*PROPOSAL_DIR)
     scope = series_scope(project_id, change_id) if change_id else None
-    partition = read_json(series / PARTITION_FILE, None)
+    partition = read_json(series_file(base, "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         raise ReleaseSplitError("/split --move needs a confirmed series; run /split --confirm first", gate=True)
-    stored = read_json(series / PROPOSAL_FILE, None)
+    stored = read_json(series_file(base, "series_proposal", change_id), None)
     if not isinstance(stored, dict) or stored.get("proposal_sha256") != partition.get("proposal_sha256"):
         raise ReleaseSplitError("the stored proposal is not the confirmed one; confirm it before moving units", gate=True)
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     brief_text = scope.brief_text if scope else (brief_path.read_text(encoding="utf-8") if brief_path.is_file() else "")
     if change_id and _is_unit_id(spec):
         pass  # B-04: a unit that landed on a closed release arrives with the answer that changed the brief
@@ -157,7 +155,7 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
                 else f"{names} is closed in the series of {change_id}: what was delivered does not move", gate=True)
     payload = stored["proposal"]
     moved, unit = plan_move(payload, spec, source, target)
-    history = read_json(series / CHANGES_JSON, None)
+    history = read_json(series_file(base, "scope_changes_json", change_id), None)
     history = list(history.get("changes", [])) if isinstance(history, dict) else []
     key = unit_key(unit)
     language = scope.language if scope else project_language(project_id)
@@ -172,15 +170,14 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
                 "description": f"{unit_label(unit)} went {target} → {source} ({previous.get('date', '')}) and is asked back to {target}: "
                                "a cut criterion is not written [A42].",
                 "question": f"Which cut criterion decides where {unit_label(unit)} lives? Write it in the proposal and name it with --criterion.",
-                "evidence_mention": (f"02_requirements/{change_id}/series/scope_changes.md" if change_id
-                                     else "02_requirements/series/scope_changes.md"),
+                "evidence_mention": layout.rel("scope_changes_md", change=change_id),
                 "origin": "split", "resolution_note": "",
             }, language)
             raise ReleaseSplitError(
                 f"round trip: {unit_label(unit)} already went {target} → {source}; a cut criterion is not written [A42]. "
                 f"{CRITERION_GAP_ID} is open: name the written criterion that decides it with --criterion Cn "
                 f"(written in the proposal{'' if target.startswith(SKETCH_PREFIX) else f' and used by {target}'})")
-    gaps_path = scope.gaps_path if scope else base / "01_discovery" / "gaps.md"
+    gaps_path = scope.gaps_path if scope else layout.artifact_path(base, "gaps")
     rows = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.is_file() else []
     open_gaps = {_s(g.get("id")).strip("`") for g in rows if _s(g.get("status")).upper() != "CLOSED"}
     result = validate_partition(brief_text, moved, open_gaps, partition.get("contracts_frozen") or {})
@@ -191,20 +188,21 @@ def move_unit(project_id: str, spec: str, source: str, target: str, reason: str,
     new_stored = {**stored, "proposal": moved,
                   "proposal_sha256": hashlib.sha256(json.dumps(moved, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest(),
                   "summary": _summary(moved)}
-    write_text(series / PROPOSAL_FILE, json.dumps(new_stored, ensure_ascii=False, indent=2) + "\n")
+    write_text(series_file(base, "series_proposal", change_id), json.dumps(new_stored, ensure_ascii=False, indent=2) + "\n")
     confirmed = confirm_partition(project_id, ba, tech, change_id)
     change = {"date": today or utc_now()[:10], "unit": unit_label(unit), "unit_key": key, "from": source, "to": target,
               "reason": _s(reason), "finding": _s(finding), "criterion": _s(criterion) if previous is not None else "",
               "confirmed_by": {"ba": _s(ba), "technical_team": _s(tech)}}
     history.append(change)
-    write_text(series / CHANGES_JSON, json.dumps({"changes": history}, ensure_ascii=False, indent=2) + "\n")
-    write_text(series / CHANGES_MD, _render_changes(project_id, history))
+    write_text(series_file(base, "scope_changes_json", change_id), json.dumps({"changes": history}, ensure_ascii=False, indent=2) + "\n")
+    write_text(series_file(base, "scope_changes_md", change_id), _render_changes(project_id, history))
     touched = sorted(rid for rid in confirmed["releases"] if _brief_digest(base, rid, change_id) != briefs_before.get(rid))
     if change_id:
         return _moved_in_change(project_id, change_id, change, touched, confirmed, source, target)
     return {"status": "moved", "change": change, "releases_changed": touched,
             "stale_derivations": [rid for rid in touched if rid not in (partition.get("closed") or {})  # a closed release is not derived again
-                                  and ((base / "03_specs" / rid).is_dir() or (base / "04_backlog" / rid).is_dir())],
+                                  and (layout.artifact_path(base, "specs_dir", release=rid).is_dir()
+                                       or layout.artifact_path(base, "backlog_dir", release=rid).is_dir())],
             "confirmed_by": confirmed["confirmed_by"], "series": confirmed["series"],
             "next": "run /specs, /backlog and /quality with --release for each release in stale_derivations"}
 
@@ -222,10 +220,10 @@ def _route_closed_unit(project_id: str, change_id: str, spec: str, source: str, 
 
     The partition does not change (the unit's surface stays in its release); the unit is routed in `unit_routes.json`,
     the move is recorded with the others, and the derivation of the target goes stale."""
-    from .change_release import ROUTES_FILE, closed_owner_units, route_unit, unit_routes
+    from .change_release import closed_owner_units, route_unit, unit_routes
     from .core.io import write_text
     from .core.time import utc_now
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
     unit = _s(spec)
     es = scope.language == "es"
@@ -233,7 +231,7 @@ def _route_closed_unit(project_id: str, change_id: str, spec: str, source: str, 
     closed = partition.get("closed") or {}
     routed = unit_routes(project_id, change_id).get(unit)
     if unit not in (late.get(source) or []) and routed:  # M-6: a second `--move --unit` of a unit already routed
-        where = f"02_requirements/{change_id}/series/{ROUTES_FILE}"
+        where = layout.rel("unit_routes", change=change_id)
         raise ReleaseSplitError(
             f"{unit} ya se enrutó a {routed} ({where}); /split --move --unit no lo vuelve a enrutar" if es
             else f"{unit} was already routed to {routed} ({where}); /split --move --unit does not route it again", gate=True)
@@ -245,17 +243,17 @@ def _route_closed_unit(project_id: str, change_id: str, spec: str, source: str, 
         raise ReleaseSplitError(
             f"--to {target} tiene que ser una release abierta de la serie de {change_id}" if es
             else f"--to {target} must be an open release of the series of {change_id}", gate=True)
-    series = series_dir(scope.base, change_id)
     from .core.io import read_json
 
-    history = read_json(series / CHANGES_JSON, None)
+    history = read_json(series_file(scope.base, "scope_changes_json", change_id), None)
     history = list(history.get("changes", [])) if isinstance(history, dict) else []
     change = {"date": today or utc_now()[:10], "unit": unit, "unit_key": unit, "from": source, "to": target,
               "reason": _s(reason), "finding": "", "criterion": "", "confirmed_by": {"ba": _s(ba), "technical_team": _s(tech)}}
     route_unit(project_id, change_id, unit, target)
     history.append(change)
-    write_text(series / CHANGES_JSON, json.dumps({"changes": history}, ensure_ascii=False, indent=2) + "\n")
-    write_text(series / CHANGES_MD, _render_changes(project_id, history))
+    write_text(series_file(scope.base, "scope_changes_json", change_id),
+               json.dumps({"changes": history}, ensure_ascii=False, indent=2) + "\n")
+    write_text(series_file(scope.base, "scope_changes_md", change_id), _render_changes(project_id, history))
     return _moved_in_change(project_id, change_id, change, [target],
                             {"confirmed_by": {"ba": _s(ba), "technical_team": _s(tech)},
                              "series": {"releases": partition.get("releases") or []}}, source, target)
@@ -282,8 +280,9 @@ def _open_criterion_gap(project_id: str, change_id: str | None, row: dict[str, s
 
 def _moved_in_change(project_id: str, change_id: str, change: dict[str, Any], touched: list[str],
                      confirmed: dict[str, Any], source: str, target: str) -> dict[str, Any]:
-    """The result of a move inside a change's series: which derivations of `03_specs/CHG/rN/` and `04_backlog/CHG/rN/` are old now."""
-    from .change_release import ChangeReleaseError, release_dir, release_units
+    """The result of a move inside a change's series: which derivations of the specs and the backlog of each release of the change are old now."""
+    from .change_release import LAYERS, ChangeReleaseError, release_dir, release_units
+    from .core.paths import workspace_path
 
     try:
         owned: dict[str, list[str]] | None = release_units(project_id, change_id)
@@ -293,9 +292,9 @@ def _moved_in_change(project_id: str, change_id: str, change: dict[str, Any], to
     for rid in (source, target):
         if rid.startswith(SKETCH_PREFIX) or rid in stale:
             continue
-        if not any(release_dir(project_id, change_id, rid, layer).is_dir() for layer in ("03_specs", "04_backlog")):
+        if not any(release_dir(project_id, change_id, rid, layer).is_dir() for layer in LAYERS):
             continue
-        derived = release_dir(project_id, change_id, rid, "03_specs") / "units"
+        derived = layout.artifact_path(workspace_path(project_id), "units_dir", change=change_id, release=rid)
         held = sorted(p.stem for p in derived.glob("SPEC-U-*.md")) if derived.is_dir() else []
         if owned is None or held != sorted(owned.get(rid, [])):
             stale.append(rid)
@@ -315,5 +314,5 @@ def _language(project_id: str, change_id: str) -> str:
 
 
 def _brief_digest(base: Path, rid: str, change_id: str | None = None) -> str:
-    path = (base / "02_requirements" / change_id / rid if change_id else base / "02_requirements" / rid) / "project-brief.md"
+    path = layout.artifact_path(base, "brief", change=change_id, release=rid)
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""

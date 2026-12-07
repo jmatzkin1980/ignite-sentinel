@@ -1,7 +1,7 @@
 """IMP-274 (H17b): extraction of HTML prototypes, `/prototype --inventory`.
 
 An HTML prototype is ingested like any source (F-NN, secrets redacted by IMP-285,
-injection shielded by IMP-286) and its copy lives in `00_raw/`. Read as plain text,
+injection shielded by IMP-286) and its copy lives with the sources. Read as plain text,
 it is one blob: screens, controls and the copy that lives in JavaScript literals
 are mixed with markup and code.
 
@@ -20,9 +20,8 @@ stdlib only:
 
 Each element gets a stable id (`S1-E01`) and each literal its own (`JS-01`): the
 audit (IMP-275) and the manual (IMP-276) cite them, and an element that is not in
-the inventory does not exist. The inventory is written to
-`02_requirements/prototype/inventory.json` and `inventory.md`
-(`/view --artifact prototype`).
+the inventory does not exist. The inventory is written as `prototype_inventory_json` and
+`prototype_inventory_md` of the layout (`/view --artifact prototype`).
 """
 from __future__ import annotations
 
@@ -34,9 +33,8 @@ from html.parser import HTMLParser
 from pathlib import Path
 from typing import Any
 
-INVENTORY_DIR = ("02_requirements", "prototype")
-INVENTORY_JSON = "inventory.json"
-INVENTORY_MD = "inventory.md"
+from .core import layout
+
 HTML_SUFFIXES = (".html", ".htm")
 _VOID = {"area", "base", "br", "col", "embed", "hr", "img", "input", "link", "meta", "source", "track", "wbr"}
 _TEXT_KINDS = {"h1": "heading", "h2": "heading", "h3": "heading", "h4": "heading", "h5": "heading", "h6": "heading",
@@ -189,13 +187,6 @@ def extract_inventory(html_text: str) -> dict[str, Any]:
     return {"screens": screens, "js_literals": literals}
 
 
-def prototype_dir(base: Path, change_id: str | None) -> Path:
-    """Where the inventory, manual and traces live: the project's folder, or the change's own (H27 inc 7a)."""
-    if change_id is None:
-        return base.joinpath(*INVENTORY_DIR)
-    return base / "02_requirements" / change_id / "prototype"
-
-
 def _html_sources(project_id: str, only: str = "", change_id: str | None = None) -> list[dict[str, Any]]:
     from .core.io import read_json
     from .core.paths import workspace_path
@@ -206,7 +197,7 @@ def _html_sources(project_id: str, only: str = "", change_id: str | None = None)
         from .changes import resolve_scope
 
         held = {str(i) for i in resolve_scope(project_id, change_id).entry.get("sources") or []}
-    manifest = read_json(workspace_path(project_id) / "00_raw" / "source_manifest.json", {}) or {}
+    manifest = read_json(layout.artifact_path(workspace_path(project_id), "source_manifest"), {}) or {}
     rows = []
     for row in manifest.get("registry", []) if isinstance(manifest, dict) else []:
         if not isinstance(row, dict) or (only and row.get("id") != only):
@@ -271,13 +262,14 @@ def build_inventory(project_id: str, source: str = "", change_id: str | None = N
         inventory = extract_inventory(path.read_text(encoding="utf-8", errors="replace"))
         relative = path.resolve().relative_to(base.resolve()).as_posix() if path.resolve().is_relative_to(base.resolve()) else row["copy"]
         prototypes.append({"source": row["id"], "path": relative, **inventory})
-    target = prototype_dir(base, change_id)
+    inventory_json = layout.artifact_path(base, "prototype_inventory_json", change=change_id)  # H27 inc 7a: the project's or the change's own
+    inventory_md = layout.artifact_path(base, "prototype_inventory_md", change=change_id)
     payload = {"project_id": project_id, "prototypes": prototypes}
     if change_id is not None:
         payload = {"project_id": project_id, "change_id": change_id, "prototypes": prototypes}
-    write_text(target / INVENTORY_JSON, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
-    write_text(target / INVENTORY_MD, render_inventory_md(scope_title(project_id, change_id), prototypes))
-    return {"status": "inventoried", "path": (target / INVENTORY_JSON).as_posix(), "view": (target / INVENTORY_MD).as_posix(),
+    write_text(inventory_json, json.dumps(payload, ensure_ascii=False, indent=2) + "\n")
+    write_text(inventory_md, render_inventory_md(scope_title(project_id, change_id), prototypes))
+    return {"status": "inventoried", "path": inventory_json.as_posix(), "view": inventory_md.as_posix(),
             "prototypes": [{"source": p["source"], "screens": len(p["screens"]),
                             "elements": sum(len(s["elements"]) for s in p["screens"]), "js_literals": len(p["js_literals"])}
                            for p in prototypes]}
@@ -292,7 +284,7 @@ def load_inventory(project_id: str, change_id: str | None = None) -> dict[str, A
     from .core.io import read_json
     from .core.paths import workspace_path
 
-    data = read_json(prototype_dir(workspace_path(project_id), change_id) / INVENTORY_JSON, None)
+    data = read_json(layout.artifact_path(workspace_path(project_id), "prototype_inventory_json", change=change_id), None)
     if not isinstance(data, dict):
         if change_id is not None:
             raise PrototypeError(f"there is no prototype inventory of {change_id} yet; "

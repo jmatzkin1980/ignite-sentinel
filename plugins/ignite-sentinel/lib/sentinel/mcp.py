@@ -208,6 +208,7 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
     if not client_supports_elicitation(client_capabilities):
         return run_cli(["gaps", project_id])
 
+    from .core import layout
     from .core.paths import InvalidProjectId, validate_project_id
     from .workspace import read_state, workspace_path
 
@@ -216,7 +217,7 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
     except InvalidProjectId as exc:
         return {"exit_code": 1, "error": f"sentinel error: {exc}"}
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return {"exit_code": 1, "error": f"Gap artifact not found for project {project_id}; run sentinel_gaps first."}
 

@@ -5,16 +5,18 @@ PRD, specs, backlog, slice plan, `/quality`, `/view`, `/validate`, `/trace`, `/s
 forked: the command runs unchanged inside a mirror workspace whose brief is the
 release brief, and its outputs are mirrored back:
 
-* mirror: `workspaces/<P>/.series_work/<rN>/workspaces/<P>/` (the command sees it
-  as the project, so every path the pipeline knows stays the same);
-* input: `02_requirements/<rN>/project-brief.md` as the mirror's brief. Raw input,
+* mirror: the `series_work_dir` of the project, then `<rN>/`, then the workspace of the
+  project nested in it (`workspaces/<P>/` in the 0.5x layout, `workspaces/_own/projects/<P>/` in
+  the H29a one; the command sees it as the project, so every path the pipeline knows stays the same);
+* input: the brief of the release (`layout` key `brief` with `release=rN`) as the mirror's brief. Raw input,
   discovery, settings and config come from the project. The EARS rows of
   `requirements.md` are emptied: the release brief is the input, the whole-project
   requirements would leak every release into every other;
-* outputs: `03_specs/<rN>/`, `04_backlog/<rN>/`, `06_traceability/<rN>/` and
-  `08_context_packs/<rN>/`, with the paths inside the text rewritten to them;
+* outputs: the specs, backlog, quality, traceability and packs folders (and, in H29a, the
+  deliverables and state files that sit outside them) in their release form (`release=rN`),
+  with the paths inside the text rewritten to them;
 * state: the release keeps its own lifecycle (phase, stories, gates, acceptance
-  criteria freezes, fingerprints) in the mirror; the project's `state.json` is not
+  criteria freezes, fingerprints) in the mirror; the project's state file is not
   touched. The acceptance criteria freeze applies per release when its stories go
   to construction;
 * the readiness verdict knows the release it covers.
@@ -32,14 +34,22 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from .commands import RELEASE_COMMANDS as _REGISTRY_RELEASE_COMMANDS
-from .core.paths import is_absolute_path, workspace_relative
+from .core import layout
+from .core.paths import is_absolute_path, workspace_path, workspace_path_for, workspace_relative
 from .release_split import ReleaseSplitError
 from .split_proposal import RELEASE_ID_RE
 
-WORK_DIR = ".series_work"
-MIRRORED = ("03_specs", "04_backlog", "05_quality", "06_traceability", "08_context_packs")
-# 07_changes is input (the source log the brief's `sources` citations resolve to); it is not mirrored back
-NOT_COPIED = {*MIRRORED, "memory.lancedb", WORK_DIR, "state.json"}
+# The folders the release's pipeline writes (mirrored back to their release form, `release=rN`). In the 0.5x layout
+# they hold everything the pipeline writes; in H29a the deliverables, the work reports and the state files are apart,
+# so the files that sit outside those folders are listed too (the 0.5x layout nests them: they drop out as inner paths).
+_OUTPUT_DIR_KEYS = ("specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir", "views_dir")
+_OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_json", "graph", "implementation_readiness",
+                     "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation")
+# the source log (the other `sources` the brief cites resolve to) is input, not mirrored back; neither is the memory,
+# the mirrors themselves or the project's state file
+_NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
+# IMP-441 (D-29): the feedback outputs of the mirror go to their release form; the project's own are not copied into the mirror
+_FEEDBACK_DIR_KEY, _FEEDBACK_FILE_KEY = "feedback_dir", "feedback_gaps"
 TEXT_SUFFIXES = {".md", ".html", ".json", ".txt", ".mdx", ".csv"}
 # what the release's own pipeline writes into state: kept in the mirror, never taken from the project.
 # IMP-448 (H28-07): `health` is not here: it is a cache of the release's own `/health`, not pipeline state (the
@@ -52,9 +62,6 @@ RELEASE_STATE_KEYS = {
     "implementation_feedback",  # IMP-441 (D-29): the feedback of a release is the release's, not the project's
 }
 MIRROR_DROPPED = {"health"}  # a cache of `/health`: neither copied from the project nor kept from the previous mirror
-# IMP-441 (D-29): the feedback outputs of the mirror go to `<folder>/<rN>/`; the project's own are not copied into the mirror
-FEEDBACK_DIR = ("07_changes", "05_implementation_feedback")
-FEEDBACK_GAPS = ("01_discovery", "implementation_feedback_gaps.md")
 PATH_OPTIONS = ("--evidence", "--override", "--source", "--theme")
 RELEASE_COMMANDS = _REGISTRY_RELEASE_COMMANDS  # IMP-303: from the single command registry
 _ACTIVE: dict[str, str] = {}
@@ -70,16 +77,34 @@ def active_main() -> Path | None:
     return Path(_ACTIVE["main"]) if _ACTIVE.get("main") else None
 
 
+def work_dir() -> str:
+    """The folder of the release mirrors, relative to the project workspace (`layout` key `series_work_dir`)."""
+    return layout.rel("series_work_dir")
+
+
+def _nested_workspace(root: Path, project_id: str) -> Path:
+    """The project workspace as the command sees it inside a mirror root: the mirror is its own `_own` client in H29a."""
+    if layout.ACTIVE == "legacy":
+        return root / "workspaces" / project_id
+    return workspace_path_for(project_id, layout.DEFAULT_CLIENT, root)
+
+
+def mirror_workspace(main: Path, project_id: str, rid: str) -> Path:
+    """The workspace of release `rid` (the mirror the release's commands run in) under the project workspace `main`."""
+    return _nested_workspace(main / work_dir() / rid, project_id)
+
+
 def release_verdict(project_id: str, rid: str) -> dict[str, Any] | None:
     """A release's own readiness verdict, read from its mirror as it is (nothing refreshed). None if not derived."""
     from .core.paths import repo_root
     from .readiness_verdict import build_readiness_verdict
 
     root = repo_root().resolve()
-    mirror_root = root / "workspaces" / project_id / WORK_DIR / rid
-    if not (mirror_root / "workspaces" / project_id / "state.json").is_file():
+    main = workspace_path(project_id, root)
+    mirror_root = main / work_dir() / rid
+    if not layout.artifact_path(_nested_workspace(mirror_root, project_id), "state").is_file():
         return None
-    _ACTIVE.update(release=rid, main=str(root / "workspaces" / project_id))
+    _ACTIVE.update(release=rid, main=str(main))
     try:
         with _in_dir(mirror_root):
             return build_readiness_verdict(project_id, release=rid)  # IMP-448: the release scope of the one computation
@@ -91,10 +116,10 @@ def release_verdict(project_id: str, rid: str) -> dict[str, Any] | None:
 def _series_releases(base: Path) -> list[str]:
     from .core.io import read_json
 
-    partition = read_json(base / "02_requirements" / "series" / "partition.json", None)
+    partition = read_json(layout.artifact_path(base, "series_partition"), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         raise ReleaseSplitError("--release needs a confirmed release series; run /split --confirm first", gate=True)
-    series = read_json(base / "02_requirements" / "series" / "series_map.json", None)
+    series = read_json(layout.artifact_path(base, "series_map"), None)
     return list((series or {}).get("releases") or []) if isinstance(series, dict) else []
 
 
@@ -129,6 +154,72 @@ def _release_compile_report(report: Any, brief_text: str) -> Any:
     return {**report, "fill_sites": sites}
 
 
+def _under(relative: str, root: str) -> bool:
+    return relative == root or relative.startswith(root + "/")
+
+
+def _state_json_root(key: str) -> str | None:
+    """Where the JSON files of the folder `key` live when they are not in the folder (H29a), else None."""
+    entry = layout.CATALOG[key]
+    if not (entry.dir and entry.v2_json) or layout.ACTIVE == "legacy":
+        return None
+    root = layout.rel(key, name="x.json").rsplit("/", 1)[0]
+    return None if root == layout.rel(key) or root == layout.STATE else root  # `.sentinel/state` itself holds too much
+
+
+def _json_root_release(key: str, rid: str) -> str:
+    return layout.rel(key, name="x.json", release=rid).rsplit("/", 1)[0]
+
+
+def output_pairs(rid: str) -> list[tuple[str, str, bool]]:
+    """(the path in the mirror, where the project keeps it for `rid`, is a folder) of everything the release writes.
+
+    Workspace-relative, from the catalog: the specs folder `<specs>` -> `<specs>/r2` in the 0.5x layout and
+    `3_deliverables/specs` -> `3_deliverables/releases/R2/specs` in H29a, with the state JSON of a folder
+    (`.sentinel/state/specs` -> `.sentinel/state/releases/r2/specs`) and the files that sit outside the folders. Inner paths drop out."""
+    candidates: list[tuple[str, str, bool, str]] = []
+    for key in _OUTPUT_DIR_KEYS:
+        candidates.append((layout.rel(key), layout.rel(key, release=rid), True, key))
+        if (json_root := _state_json_root(key)) is not None:
+            candidates.append((json_root, _json_root_release(key, rid), True, key))
+    for key in _OUTPUT_FILE_KEYS:
+        candidates.append((layout.rel(key), layout.rel(key, release=rid), False, key))
+    kept = {path.as_posix() for path in layout.outermost(Path(source) for source, *_ in candidates)}
+    pairs: list[tuple[str, str, bool]] = []
+    for source, target, is_dir, _key in candidates:
+        if source in kept and all(source != other for other, *_ in pairs):
+            pairs.append((source, target, is_dir))
+    return pairs
+
+
+def _feedback_pairs(rid: str) -> list[tuple[str, str, bool]]:
+    """The feedback of a release (IMP-441, D-29): its folder (and state JSON) and its gaps file, in their release form."""
+    pairs = [(layout.rel(_FEEDBACK_DIR_KEY), layout.rel(_FEEDBACK_DIR_KEY, release=rid), True)]
+    if (json_root := _state_json_root(_FEEDBACK_DIR_KEY)) is not None:
+        pairs.append((json_root, _json_root_release(_FEEDBACK_DIR_KEY, rid), True))
+    pairs.append((layout.rel(_FEEDBACK_FILE_KEY), layout.rel(_FEEDBACK_FILE_KEY, release=rid), False))
+    return pairs
+
+
+def _release_form_roots() -> list[str]:
+    """H29a: the folders that hold the release forms of the outputs (`3_deliverables/releases`, ...); none in the 0.5x layout."""
+    if layout.ACTIVE == "legacy":
+        return []
+    probes = (layout.rel("brief", release="r1"), layout.rel(_FEEDBACK_DIR_KEY, release="r1"),
+              layout.rel("specs_generation", release="r1"), layout.rel("packs_dir", release="r1"))
+    return sorted({probe[:probe.index("/releases/") + len("/releases")] for probe in probes})
+
+
+def _is_input_node(relative: str) -> bool:
+    """A node of the project graph the mirror keeps as input: sources, discovery work and the top files of the brief folder."""
+    if any(_under(relative, root) for root in _release_form_roots()):
+        return False
+    requirements = layout.rel("requirements_dir")
+    if _under(relative, layout.rel("sources_root")) or _under(relative, layout.rel("discovery_dir")):
+        return True
+    return _under(relative, requirements) and relative.count("/") == requirements.count("/") + 1
+
+
 def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relative_path: Any) -> dict[str, Any]:
     """Project input nodes (raw, discovery, requirements), plus the release's own derived nodes.
 
@@ -140,8 +231,7 @@ def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relati
         relative = relative_path(node.get("path", ""))
         if is_absolute_path(relative):
             continue
-        top = relative.split("/")[0]
-        if top in ("00_raw", "01_discovery") or (top == "02_requirements" and relative.count("/") == 1):
+        if _is_input_node(relative):
             inputs.append({**node, "path": relative})
     input_ids = {n.get("id") for n in inputs}
     derived = [n for n in mirror_graph.get("nodes", []) if n.get("id") not in input_ids]
@@ -155,31 +245,50 @@ def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relati
     return {**mirror_graph, "nodes": inputs + derived, "edges": edges}
 
 
-def _not_copied(relative: Path) -> bool:
-    """IMP-441: the project's feedback outputs (and the `<rN>/` folders of release outputs) stay out of the mirror."""
-    parts = relative.parts
-    if parts[:2] == FEEDBACK_DIR or parts[:2] == FEEDBACK_GAPS:
+def _not_copied(relative: str) -> bool:
+    """IMP-441: the project's feedback outputs (and the release forms of release outputs) stay out of the mirror."""
+    pair = _feedback_pairs("r1")
+    if any(_under(relative, source) for source, _target, is_dir in pair if is_dir):
         return True
-    return len(parts) > 1 and parts[0] == FEEDBACK_GAPS[0] and bool(RELEASE_ID_RE.match(parts[1]))
+    if relative == pair[-1][0]:
+        return True
+    if layout.ACTIVE != "legacy":
+        return any(_under(relative, root) for root in _release_form_roots())
+    parts = relative.split("/")
+    return len(parts) > 1 and parts[0] == pair[-1][0].split("/")[0] and bool(RELEASE_ID_RE.match(parts[1]))
 
 
-def _copy_tree(src: Path, dst: Path, base: Path | None = None) -> None:
+def _not_copied_roots() -> list[str]:
+    """The workspace-relative roots the mirror never takes from the project: its own outputs, the memory, the mirrors,
+    the state file, and the brief folder (copied file by file)."""
+    roots = [source for source, _target, _is_dir in output_pairs("r1")]
+    roots += [layout.rel(key) for key in _NOT_COPIED_KEYS]
+    roots.append(layout.rel("requirements_dir"))
+    return [*roots, *_release_form_roots()]
+
+
+def _project_files(main: Path, excluded: list[str]) -> Iterator[tuple[Path, str]]:
+    """Every file of the project workspace outside the `excluded` roots, with its workspace-relative posix path."""
+    for current, dirnames, filenames in os.walk(main):
+        folder = Path(current).relative_to(main).as_posix()
+        prefix = "" if folder == "." else folder + "/"
+        dirnames[:] = sorted(name for name in dirnames if prefix + name not in excluded)
+        for name in sorted(filenames):
+            if prefix + name not in excluded:
+                yield Path(current) / name, prefix + name
+
+
+def _copy_file(src: Path, dst: Path) -> None:
     from .core.io import copy_file_if_changed
 
-    if src.is_dir():
-        for path in sorted(p for p in src.rglob("*") if p.is_file()):
-            if base is not None and _not_copied(path.relative_to(base)):
-                continue
-            copy_file_if_changed(path, dst / path.relative_to(src))
-    elif src.is_file():
-        copy_file_if_changed(src, dst)
+    copy_file_if_changed(src, dst)
 
 
 def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
     """Refresh the release mirror from the project; return the mirror root (the cwd to run in)."""
     from .core.io import read_json, remove, write_json_if_changed as write_json, write_text_if_changed as write_text
 
-    main = root / "workspaces" / project_id
+    main = workspace_path(project_id, root)
     if not RELEASE_ID_RE.match(rid):
         raise ReleaseSplitError(f"{rid!r} is not a release id (r<N> or r<N>.<M>)")
     releases = _series_releases(main)
@@ -187,111 +296,126 @@ def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
         # IMP-441: the refusal names a release of the series to run instead
         step = f"Run /next {project_id} --release {releases[0]}." if releases else f"Run /next {project_id}."
         raise ReleaseSplitError(f"{rid} is not a release of the confirmed series", next_step=step)
-    brief = main / "02_requirements" / rid / "project-brief.md"
+    brief = layout.artifact_path(main, "brief", release=rid)
     if not brief.is_file():
         raise ReleaseSplitError(f"{brief.as_posix()} is missing; the series compiles at /split --confirm", gate=True)
-    gitignore = main / ".gitignore"
+    gitignore = layout.artifact_path(main, "workspace_gitignore")
     if gitignore.is_file():
         # IMP-361: a workspace created before the rule existed gets it before its first mirror is written.
         from .workspace import ensure_release_paths_ignored
 
         ensure_release_paths_ignored(gitignore)
-    mirror_root = main / WORK_DIR / rid
-    mirror = mirror_root / "workspaces" / project_id
-    previous_state = read_json(mirror / "state.json", {}) if (mirror / "state.json").exists() else {}
-    for child in sorted(main.iterdir()):
-        if child.name in NOT_COPIED or child.name == "02_requirements":
-            continue
-        _copy_tree(child, mirror / child.name, main)
-    requirements = main / "02_requirements"
+    mirror_root = main / work_dir() / rid
+    mirror = _nested_workspace(mirror_root, project_id)
+    mirror_state = layout.artifact_path(mirror, "state")
+    previous_state = read_json(mirror_state, {}) if mirror_state.exists() else {}
+    for path, relative in _project_files(main, _not_copied_roots()):
+        if not _not_copied(relative):
+            _copy_file(path, mirror / relative)
+    requirements = layout.artifact_path(main, "requirements_dir")
+    mirror_requirements = layout.artifact_path(mirror, "requirements_dir")
     # IMP-435 (C-15): the files the mirror rewrites are built from the project's copy, never copied first and then
     # rewritten, so a mirror already up to date is not written at all.
-    derived = {"project-brief.md", "requirements.md", "brief_compile_report.json"}
+    derived = {Path(layout.rel(key)).name for key in ("brief", "requirements", "brief_compile_report")}
     for child in sorted(requirements.iterdir()):
         if child.is_file() and child.name not in derived:
-            _copy_tree(child, mirror / "02_requirements" / child.name)
+            _copy_file(child, mirror_requirements / child.name)
     brief_text = brief.read_text(encoding="utf-8")
-    write_text(mirror / "02_requirements" / "project-brief.md", brief_text)
-    if (requirements / "requirements.md").is_file():
-        write_text(mirror / "02_requirements" / "requirements.md",
-                   _strip_ears((requirements / "requirements.md").read_text(encoding="utf-8")))
-    if (requirements / "brief_compile_report.json").is_file():
-        write_json(mirror / "02_requirements" / "brief_compile_report.json",
-                   _release_compile_report(read_json(requirements / "brief_compile_report.json", None), brief_text))
-    for stale in ("split_assessment.json", "split_assessment.md"):
-        if (mirror / "01_discovery" / stale).exists():
-            remove(mirror / "01_discovery" / stale)  # the mirror's own copy; the project keeps its assessment
-    main_state = read_json(main / "state.json", {}) or {}
+    write_text(layout.artifact_path(mirror, "brief"), brief_text)
+    if layout.artifact_path(main, "requirements").is_file():
+        write_text(layout.artifact_path(mirror, "requirements"),
+                   _strip_ears(layout.artifact_path(main, "requirements").read_text(encoding="utf-8")))
+    if layout.artifact_path(main, "brief_compile_report").is_file():
+        write_json(layout.artifact_path(mirror, "brief_compile_report"),
+                   _release_compile_report(read_json(layout.artifact_path(main, "brief_compile_report"), None), brief_text))
+    for stale in ("split_assessment_json", "split_assessment_md"):
+        if layout.artifact_path(mirror, stale).exists():
+            remove(layout.artifact_path(mirror, stale))  # the mirror's own copy; the project keeps its assessment
+    main_state = read_json(layout.artifact_path(main, "state"), {}) or {}
     state = {k: v for k, v in main_state.items() if k not in RELEASE_STATE_KEYS | MIRROR_DROPPED}
     state.update({k: v for k, v in previous_state.items() if k in RELEASE_STATE_KEYS or (k not in main_state and k not in MIRROR_DROPPED)})
     state["release_scope"] = rid
-    write_json(mirror / "state.json", state)
-    graph = mirror / "06_traceability" / "traceability_graph.json"
-    main_graph = read_json(main / "06_traceability" / "traceability_graph.json", {"nodes": [], "edges": []})
+    write_json(mirror_state, state)
+    graph = layout.artifact_path(mirror, "graph")
+    main_graph = read_json(layout.artifact_path(main, "graph"), {"nodes": [], "edges": []})
     mirror_graph = read_json(graph, {"nodes": [], "edges": []}) if graph.exists() else {"nodes": [], "edges": []}
     write_json(graph, _sync_graph(main_graph, mirror_graph, lambda value: workspace_relative(project_id, value, root)))
     return mirror_root
 
 
+def _folder_pattern(relative: str) -> str:
+    """A regex for a workspace-relative path whose separators may be one or two slashes or backslashes."""
+    return rf"[/\\]{{1,2}}".join(re.escape(part) for part in relative.split("/"))
+
+
+def _rewrite(text: str, source: str, target: str, is_dir: bool) -> str:
+    """`source` -> `target` in a text, in the separator the text used. A folder only when something follows it and it is
+    not yet in its release form (so the rewrite is idempotent); a file whole."""
+    sep_re = r"([/\\]{1,2})"
+    if is_dir:
+        extra = target[len(source) + 1:] if target.startswith(source + "/") else ""
+        guard = rf"(?!{re.escape(extra)}[/\\])" if extra else ""
+        pattern = rf"(?<![\w.-]){_folder_pattern(source)}{sep_re}{guard}"
+        return re.sub(pattern, lambda m: target.replace("/", m.group(1)) + m.group(1), text)
+    pattern = rf"(?<![\w.-]){_folder_pattern(source.rsplit('/', 1)[0])}{sep_re}{re.escape(source.rsplit('/', 1)[1])}"
+    return re.sub(pattern, lambda m: target.replace("/", m.group(1)), text)
+
+
 def remap(text: str, project_id: str, rid: str, root: Path) -> str:
     """Mirror paths in a text → the release paths of the project."""
-    main = (root / "workspaces" / project_id).resolve()
-    mirror = (main / WORK_DIR / rid / "workspaces" / project_id).resolve()
+    main = workspace_path(project_id, root).resolve()
+    mirror = mirror_workspace(main, project_id, rid).resolve()
     for src, dst in ((mirror.as_posix(), main.as_posix()), (str(mirror), str(main)),
                      (str(mirror).replace("\\", "\\\\"), str(main).replace("\\", "\\\\"))):
         text = text.replace(src, dst)
-    folders = "|".join(MIRRORED)
-    text = re.sub(rf"(?<![\w.-])({folders})([/\\]{{1,2}})(?!{re.escape(rid)}[/\\])", rf"\1\2{rid}\2", text)
-    text = re.sub(rf"(?<![\w.-])07_changes([/\\]{{1,2}})05_implementation_feedback(?![\w.-])([/\\]{{1,2}})(?!{re.escape(rid)}[/\\])",
-                  rf"07_changes\g<1>05_implementation_feedback\g<2>{rid}\g<2>", text)
-    text = re.sub(rf"(?<![\w.-])01_discovery([/\\]{{1,2}})(?=implementation_feedback_gaps\.md)", rf"01_discovery\g<1>{rid}\g<1>", text)
-    text = re.sub(r"(?<![\w.-])02_requirements([/\\]{1,2})project-brief\.md", rf"02_requirements\g<1>{rid}\g<1>project-brief.md", text)
+    for source, target, is_dir in [*output_pairs(rid), *_feedback_pairs(rid),
+                                   (layout.rel("brief"), layout.rel("brief", release=rid), False)]:
+        text = _rewrite(text, source, target, is_dir)
     return text
 
 
-def mirror_outputs(project_id: str, rid: str, root: Path) -> list[str]:
-    """Mirror the release's outputs to `<folder>/<rN>/`, paths inside rewritten. Returns the written files.
-
-    IMP-435 (C-15): a file whose bytes did not change is left untouched, so a read-only command run with `--release`
-    (`/status`, `/next`, `/validate`, `/view`) does not move the modification time of every release output."""
+def _mirror_pair(mirror: Path, main: Path, source: str, target: str, is_dir: bool, project_id: str, rid: str, root: Path,
+                 prune: bool) -> list[str]:
     from .core.io import copy_file_if_changed, remove, write_text_if_changed
 
-    main = root / "workspaces" / project_id
-    mirror = main / WORK_DIR / rid / "workspaces" / project_id
     written: list[str] = []
-    for folder in MIRRORED:
-        src, dst = mirror / folder, main / folder / rid
-        if not src.is_dir():
-            continue
-        produced = set()
-        for path in sorted(p for p in src.rglob("*") if p.is_file()):
-            relative = path.relative_to(src)
-            if relative.parts and relative.parts[0] == "memory.lancedb":
-                continue
-            target = dst / relative
-            produced.add(target)
-            if path.suffix.lower() in TEXT_SUFFIXES:
-                changed = write_text_if_changed(target, remap(path.read_text(encoding="utf-8", errors="replace"), project_id, rid, root))
-            else:
-                changed = copy_file_if_changed(path, target)
-            if changed:
-                written.append(target.as_posix())
+    src, dst = mirror / source, main / target
+    memory = layout.folder_name("memory_dir")
+    if not is_dir:
+        files = [(src, dst)] if src.is_file() else []
+    elif src.is_dir():
+        files = [(path, dst / path.relative_to(src)) for path in sorted(p for p in src.rglob("*") if p.is_file())
+                 if not (path.relative_to(src).parts and path.relative_to(src).parts[0] == memory)]
+    else:
+        files = []
+    produced = {target_path for _path, target_path in files}
+    for path, target_path in files:
+        if path.suffix.lower() in TEXT_SUFFIXES:
+            changed = write_text_if_changed(target_path, remap(path.read_text(encoding="utf-8", errors="replace"), project_id, rid, root))
+        else:
+            changed = copy_file_if_changed(path, target_path)
+        if changed:
+            written.append(target_path.as_posix())
+    if prune and is_dir and src.is_dir():
         for old in sorted(p for p in dst.rglob("*") if p.is_file()) if dst.is_dir() else []:
             if old not in produced:
                 remove(old)  # a generated mirror file the release no longer produces
+    return written
+
+
+def mirror_outputs(project_id: str, rid: str, root: Path) -> list[str]:
+    """Mirror the release's outputs to their release form (`release=rN`), paths inside rewritten. Returns the written files.
+
+    IMP-435 (C-15): a file whose bytes did not change is left untouched, so a read-only command run with `--release`
+    (`/status`, `/next`, `/validate`, `/view`) does not move the modification time of every release output."""
+    main = workspace_path(project_id, root)
+    mirror = mirror_workspace(main, project_id, rid)
+    written: list[str] = []
+    for source, target, is_dir in output_pairs(rid):
+        written += _mirror_pair(mirror, main, source, target, is_dir, project_id, rid, root, prune=True)
     # IMP-441 (D-29): the feedback of the release, kept under the release's own folder
-    for parts in (FEEDBACK_DIR, FEEDBACK_GAPS):
-        src = mirror.joinpath(*parts)
-        dst = main.joinpath(parts[0], rid) if parts is FEEDBACK_GAPS else main.joinpath(*parts, rid)
-        if parts is FEEDBACK_GAPS:
-            dst = dst / parts[1]
-        files = [src] if src.is_file() else sorted(p for p in src.rglob("*") if p.is_file()) if src.is_dir() else []
-        for path in files:
-            target = dst if src.is_file() else dst / path.relative_to(src)
-            changed = (write_text_if_changed(target, remap(path.read_text(encoding="utf-8", errors="replace"), project_id, rid, root))
-                       if path.suffix.lower() in TEXT_SUFFIXES else copy_file_if_changed(path, target))
-            if changed:
-                written.append(target.as_posix())
+    for source, target, is_dir in _feedback_pairs(rid):
+        written += _mirror_pair(mirror, main, source, target, is_dir, project_id, rid, root, prune=False)
     return written
 
 
@@ -338,7 +462,7 @@ def run_release_command(argv: list[str], project_id: str, rid: str) -> int:
     root = repo_root().resolve()
     mirror_root = prepare_mirror(project_id, rid, root)
     out, err = io.StringIO(), io.StringIO()
-    _ACTIVE.update(release=rid, main=str(root / "workspaces" / project_id))
+    _ACTIVE.update(release=rid, main=str(workspace_path(project_id, root)))
     try:
         with _in_dir(mirror_root), contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
             code = main(argv)

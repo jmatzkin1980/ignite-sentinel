@@ -121,15 +121,15 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
     """(message, next-step key, its fields) of what is wrong with the confirmed series of the change; None when it has none."""
     from .change_release import ChangeReleaseError, closed_owner_units, release_units, stale_derivations
     from .core.io import read_json
-    from .release_series import MAP_FILE, series_validation_findings
-    from .series_scope import series_dir, series_scope
+    from .release_series import series_validation_findings
+    from .series_scope import series_file, series_scope
 
     base = workspace_path(project_id)
-    partition = read_json(series_dir(base, change_id) / "partition.json", None)
+    partition = read_json(series_file(base, "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         return None
     found: list[tuple[str, str, dict]] = [(message, "series_next", {}) for message in series_validation_findings(base, change_id)]
-    current = read_json(series_dir(base, change_id) / MAP_FILE, None)
+    current = read_json(series_file(base, "series_map", change_id), None)
     scope = series_scope(project_id, change_id)
     if scope.brief_text and not (isinstance(current, dict) and current.get("brief_sha256") == scope.brief_sha256):
         found.append((text["series_stale"].format(change=change_id), "series_next", {}))

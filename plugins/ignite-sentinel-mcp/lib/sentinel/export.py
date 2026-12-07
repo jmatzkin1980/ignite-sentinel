@@ -7,6 +7,7 @@ import shutil
 from pathlib import Path
 
 from .blocks import markdown_to_blocks
+from .core import layout
 from .core.io import copy_file, write_json, write_text
 from .core.paths import workspace_citation, workspace_relative  # IMP-300: `last_export` is workspace-relative
 from .secrets_scan import assert_no_leaks
@@ -72,11 +73,11 @@ def _refuse_project_release_guide(project_id: str) -> None:
     """M-3: `release-guide` is exported per change; the project's own guide is a `/view` artifact."""
     from .changes import list_changes
     from .core.text import project_language
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
     es = project_language(project_id) == "es"
     open_changes = sorted(list_changes(project_id))
-    if (series_dir(workspace_path(project_id)) / "partition.json").is_file() or not open_changes:
+    if series_file(workspace_path(project_id), "series_partition").is_file() or not open_changes:
         step = f"/view {project_id} --artifact release-guide"
         how = "la guía de la serie del proyecto se ve con /view" if es else "the guide of the project series is read with /view"
     else:
@@ -132,7 +133,7 @@ def _check_final_change(project_id: str, change_id: str) -> None:
     if pending:
         shown = ", ".join(pending[:10]) + (f" (+{len(pending) - 10})" if len(pending) > 10 else "")
         command = f"/extract {project_id} --change {change_id} --consolidate PATH"
-        sheet = f"01_discovery/{change_id}/consolidation_control.md"
+        sheet = layout.rel("consolidation_control_md", change=change_id)
         if es:
             message = (f"/export --final rechazado: {len(pending)} elemento(s) de {change_id} sin consolidar ({shown}). "
                        f"Proponé el texto con {command} (planilla: {sheet}), confirmá cada uno con --confirm-replacement ID "
@@ -214,6 +215,13 @@ def _sealed_final_current(project_id: str, change_id: str) -> bool:
     return _final_export_current(workspace_path(project_id), change_id, get_change(project_id, change_id))
 
 
+def _export_file(base: Path, name: str, change_id: str | None = None) -> Path:
+    """A file of the export folder: `<name>`, or `<CHG-nnn>-<name>` for a change (the change's own folder in H29a)."""
+    if change_id is None:
+        return layout.artifact_path(base, "exports_dir", name=name)
+    return layout.artifact_path(base, "change_export", change=change_id, name=name)
+
+
 def _export(project_id: str, artifact: str, fmt: str, source: Path, verdict: dict,
             change_id: str | None = None, final: bool = False) -> dict[str, str]:
     from .deliverables import with_banner
@@ -227,9 +235,10 @@ def _export(project_id: str, artifact: str, fmt: str, source: Path, verdict: dic
         return export_faq(project_id, artifact, change_id)
     if fmt != "md":
         raise InputError("Unsupported export format. Use md, mdx, interview, or faq.")
-    export_dir = base / "08_context_packs" / "exports"
-    export_dir.mkdir(parents=True, exist_ok=True)
-    target = export_dir / (f"{change_id}-{source.name}" if change_id else source.name)
+    target = _export_file(base, source.name, change_id)
+    if change_id and final and artifact.lower() == "brief":
+        target = layout.artifact_path(base, "sealed_change_brief", change=change_id)  # the sealed final brief
+    target.parent.mkdir(parents=True, exist_ok=True)
     if change_id and artifact.lower() == "brief":
         # IMP-406: the change's deliverable is written by the project's brief v2 compiler, not copied from the working brief
         from .compilers.change_deliverable import render_change_deliverable
@@ -238,7 +247,7 @@ def _export(project_id: str, artifact: str, fmt: str, source: Path, verdict: dic
         assert_no_leaks(project_id, text, base, f"export {artifact}")
         if not final and _sealed_final_current(project_id, change_id):
             # IMP-435 (B-06): the working export never replaces a sealed final that is still current
-            target = export_dir / f"{change_id}-project-brief-draft.md"
+            target = _export_file(base, "project-brief-draft.md", change_id)
             verdict["deliverable"] = "draft"
         if verdict["deliverable"] == "draft":
             text = with_banner(text, int(verdict["pending_marks"]), _language(project_id, change_id),
@@ -274,9 +283,8 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
     from .discovery import build_interview_script
 
     script = build_interview_script(project_id, change_id=change_id)
-    export_dir = workspace_path(project_id) / "08_context_packs" / "exports"
-    export_dir.mkdir(parents=True, exist_ok=True)
-    target = export_dir / (f"{change_id}-gaps-interview.md" if change_id else "gaps-interview.md")
+    target = _export_file(workspace_path(project_id), "gaps-interview.md", change_id)
+    target.parent.mkdir(parents=True, exist_ok=True)
     assert_no_leaks(project_id, script, workspace_path(project_id), "interview export")
     write_text(target, script)
     update_state(project_id, last_export=workspace_relative(project_id, target))
@@ -285,7 +293,7 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
         "artifact": "gaps",
         "format": "interview",
         "source": str((change_gaps_path(workspace_path(project_id), change_id) if change_id
-                       else workspace_path(project_id) / "01_discovery" / "gaps.md").as_posix()),
+                       else layout.artifact_path(workspace_path(project_id), "gaps")).as_posix()),
         "path": str(target.as_posix()),
     }
 
@@ -304,9 +312,8 @@ def export_faq(project_id: str, artifact: str, change_id: str | None = None) -> 
         faq = render_faq(project_id, answers, _language(project_id, change_id))
     else:
         faq = build_faq(project_id)
-    export_dir = workspace_path(project_id) / "08_context_packs" / "exports"
-    export_dir.mkdir(parents=True, exist_ok=True)
-    target = export_dir / (f"{change_id}-gaps-faq.md" if change_id else "gaps-faq.md")
+    target = _export_file(workspace_path(project_id), "gaps-faq.md", change_id)
+    target.parent.mkdir(parents=True, exist_ok=True)
     assert_no_leaks(project_id, faq, workspace_path(project_id), "FAQ export")
     write_text(target, faq)
     update_state(project_id, last_export=workspace_relative(project_id, target))
@@ -315,7 +322,7 @@ def export_faq(project_id: str, artifact: str, change_id: str | None = None) -> 
         "artifact": "gaps",
         "format": "faq",
         "source": str((change_gaps_path(workspace_path(project_id), change_id) if change_id
-                       else workspace_path(project_id) / "01_discovery" / "decisions.md").as_posix()),
+                       else layout.artifact_path(workspace_path(project_id), "decisions")).as_posix()),
         "path": str(target.as_posix()),
     }
 
@@ -326,7 +333,7 @@ def export_mdx(project_id: str, artifact: str, source: Path, verdict: dict | Non
         raise InputError("MDX export is currently supported only for --artifact prd.")
     text = source.read_text(encoding="utf-8")
     block_model = markdown_to_blocks(text, artifact=artifact)
-    export_dir = workspace_path(project_id) / "08_context_packs" / "exports" / f"{artifact}-mdx"
+    export_dir = layout.artifact_path(workspace_path(project_id), "exports_dir", name=f"{artifact}-mdx")
     export_dir.mkdir(parents=True, exist_ok=True)
     mdx_path = export_dir / "index.mdx"
     blocks_path = export_dir / "blocks.json"
@@ -422,31 +429,28 @@ def artifact_source(base: Path, artifact: str, domain: str | None, change_id: st
         if artifact == "gaps":
             return change_gaps_path(base, change_id)
         if artifact == "brief":
-            return base / "02_requirements" / change_id / "project-brief.md"
+            return layout.artifact_path(base, "brief", change=change_id)
         if artifact in ("borde", "decisiones"):  # IMP-412
             from .review_views import review_path
 
             return review_path(base, change_id, artifact)
         if artifact in ("prototype", "prototype-manual", "prototype-trace"):  # H27 inc 7a: the change's own prototype folder
-            from .prototype import INVENTORY_MD, prototype_dir
-            from .prototype_manual import MANUAL_MD
-            from .prototype_trace import TRACE_MD
-
-            return prototype_dir(base, change_id) / {"prototype": INVENTORY_MD, "prototype-manual": MANUAL_MD, "prototype-trace": TRACE_MD}[artifact]
+            key = {"prototype": "prototype_inventory_md", "prototype-manual": "prototype_manual_md",
+                   "prototype-trace": "prototype_trace_md"}[artifact]
+            return layout.artifact_path(base, key, change=change_id)
         if artifact == "release-guide":  # H27 inc 7c: the guide of the change's series
-            from .release_guide import GUIDE_FILE
-            from .series_scope import series_dir
+            from .series_scope import series_file
 
-            return series_dir(base, change_id) / GUIDE_FILE
+            return series_file(base, "release_guide", change_id)
         raise InputError(f"Unsupported export artifact with --change: {artifact}")
     if artifact == "gaps":
-        return base / "01_discovery" / "gaps.md"
+        return layout.artifact_path(base, "gaps")
     if artifact == "brief":
-        return base / "02_requirements" / "project-brief.md"
+        return layout.artifact_path(base, "brief")
     if artifact == "prd":
-        return base / "03_specs" / "prd.md"
+        return layout.artifact_path(base, "prd")
     if artifact == "context-request":
         if not domain:
             raise InputError("--domain is required when exporting context-request.")
-        return base / "08_context_packs" / "requests" / f"{domain.lower()}_context_request.md"
+        return layout.artifact_path(base, "requests_dir", name=f"{domain.lower()}_context_request.md")
     raise InputError(f"Unsupported export artifact: {artifact}")

@@ -1,31 +1,32 @@
 """IMP-429 (H27 inc 7d): the units of a change split by the release that builds them.
 
-The confirmed series of a change (`02_requirements/CHG-nnn/series/`) says which §6.1 surfaces and build items each
-release holds; the `SPEC-U` units of the change (`03_specs/CHG-nnn/units/`) say which surfaces they touch. A release
+The confirmed series of a change (its `layout` series files) says which §6.1 surfaces and build items each
+release holds; the `SPEC-U` units of the change (`units_dir` with `change=`) say which surfaces they touch. A release
 owns the units whose surfaces fall in its surfaces (or whose `trace_ids` name one of its `C-NN`). A unit owned by two
 releases, or by none, stops the derivation before anything is written: the series is the truth and no release is
 picked in silence.
 
 Each derivation records which releases were closed when it was made: a release closed since makes it old (its
-delivered units must read as preserved), and a release closes only while its own derivation is current. The folder
-`04_backlog/CHG-nnn/rN/` holds `stories.md` (the ids of its stories, linked to their canonical `04_backlog/US-nnn.md`)
-and `SLICE-PLAN.md`; never copies of the stories.
+delivered units must read as preserved), and a release closes only while its own derivation is current. The backlog
+folder of the release of the change holds `stories.md` (the ids of its stories, linked to their canonical file in the
+project backlog) and `SLICE-PLAN.md`; never copies of the stories.
 """
 from __future__ import annotations
 
+import posixpath
 import re
 import unicodedata
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import remove, write_text
 from .errors import InputError
 from .workspace import workspace_path
 
-LAYERS = ("03_specs", "04_backlog")
-STORIES_FILE = "stories.md"
+LAYERS = ("specs_dir", "backlog_dir")  # layout keys: the release folders of the change
 _ITEM = re.compile(r"^C-\d+$", re.IGNORECASE)
-_STORY_LINK = re.compile(r"\[(US-\d+)\]\(\.\./\.\./US-\d+\.md\)")
+_STORY_LINK = re.compile(r"\[(US-\d+)\]\([^)\s]*US-\d+\.md\)")
 
 TEXT = {
     "es": {
@@ -42,7 +43,7 @@ TEXT = {
         "why_old": "cambió la serie o el cambio",
         "why_closed": "se cerró {closed} después de derivarla",
         "stories_title": "Historias de {rid} — {cid}",
-        "stories_intro": "Índice de las historias de {rid} del cambio {cid}. Cada historia vive solo en `04_backlog/US-NNN.md`: su estado y sus criterios se leen ahí. El plan de cortes de {rid} está en `SLICE-PLAN.md`.",
+        "stories_intro": "Índice de las historias de {rid} del cambio {cid}. Cada historia vive solo en `{canonical}`: su estado y sus criterios se leen ahí. El plan de cortes de {rid} está en `SLICE-PLAN.md`.",
         "stories_header": "| Historia | Título |",
     },
     "en": {
@@ -59,7 +60,7 @@ TEXT = {
         "why_old": "the series or the change moved",
         "why_closed": "{closed} closed after it was derived",
         "stories_title": "Stories of {rid} — {cid}",
-        "stories_intro": "Index of the stories of {rid} of the change {cid}. Each story lives only in `04_backlog/US-NNN.md`: read its status and criteria there. The slice plan of {rid} is `SLICE-PLAN.md`.",
+        "stories_intro": "Index of the stories of {rid} of the change {cid}. Each story lives only in `{canonical}`: read its status and criteria there. The slice plan of {rid} is `SLICE-PLAN.md`.",
         "stories_header": "| Story | Title |",
     },
 }
@@ -121,15 +122,12 @@ def _owners(unit: dict[str, Any], releases: list[str], held: dict[str, dict[str,
             if any(s and q and (s in q or q in s) for s in surfaces for q in held.get(rid, {}).get("surfaces", set()))], True
 
 
-ROUTES_FILE = "unit_routes.json"
-
-
 def unit_routes(project_id: str, change_id: str) -> dict[str, str]:
     """B-04: the units the BA routed to another release than the one their surface says (`/split --move --unit SPEC-U-nnn`)."""
     from .core.io import read_json
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
-    stored = read_json(series_dir(workspace_path(project_id), change_id) / ROUTES_FILE, None)
+    stored = read_json(series_file(workspace_path(project_id), "unit_routes", change_id), None)
     routes = stored.get("routes") if isinstance(stored, dict) else None
     return {str(unit): str(rid) for unit, rid in routes.items()} if isinstance(routes, dict) else {}
 
@@ -202,11 +200,11 @@ def route_unit(project_id: str, change_id: str, unit_id: str, target: str) -> No
     import json
 
     from .core.io import write_text
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
     routes = unit_routes(project_id, change_id)
     routes[unit_id] = target
-    write_text(series_dir(workspace_path(project_id), change_id) / ROUTES_FILE,
+    write_text(series_file(workspace_path(project_id), "unit_routes", change_id),
                json.dumps({"routes": dict(sorted(routes.items()))}, ensure_ascii=False, indent=2) + "\n")
 
 
@@ -248,25 +246,28 @@ def check_release(project_id: str, change_id: str, rid: str) -> list[str]:
 
 
 def release_story_ids(base: Path, change_id: str, rid: str) -> list[str]:
-    """The stories a release of the change lists in `04_backlog/CHG-nnn/rN/stories.md`, in its order."""
-    index = base / "04_backlog" / change_id / rid / STORIES_FILE
+    """The stories a release of the change lists in its `stories.md`, in its order."""
+    index = layout.artifact_path(base, "release_stories", change=change_id, release=rid)
     if not index.is_file():
         return []
     return list(dict.fromkeys(_STORY_LINK.findall(index.read_text(encoding="utf-8"))))
 
 
 def write_release_stories(project_id: str, change_id: str, rid: str, stories: list[dict[str, Any]]) -> Path:
-    """`04_backlog/CHG-nnn/rN/stories.md`: the ids of the release's stories, each linked to its canonical file."""
+    """The `stories.md` of the release of the change: the ids of its stories, each linked to its canonical file."""
     from .core.markdown import table_cell
 
     text = _text(project_id, change_id)
-    folder = release_dir(project_id, change_id, rid, "04_backlog")
+    folder = release_dir(project_id, change_id, rid, "backlog_dir")
     for legacy in folder.glob("US-*.md"):  # copies written before the index (never read: the index is the membership)
         remove(legacy)
-    rows = [f"| [{s['id']}](../../{s['id']}.md) | {table_cell(str(s.get('title', '')), 160)} |" for s in stories]
+    path = layout.artifact_path(workspace_path(project_id), "release_stories", change=change_id, release=rid)
+    where = posixpath.dirname(layout.rel("release_stories", change=change_id, release=rid))
+    rows = [f"| [{s['id']}]({posixpath.relpath(layout.rel('backlog_item', name=s['id']), where)}) | "
+            f"{table_cell(str(s.get('title', '')), 160)} |" for s in stories]
     body = [f"# {text['stories_title'].format(rid=rid, cid=change_id)}", "",
-            text["stories_intro"].format(rid=rid, cid=change_id), "", text["stories_header"], "|---|---|", *rows, ""]
-    path = folder / STORIES_FILE
+            text["stories_intro"].format(rid=rid, cid=change_id, canonical=layout.rel("backlog_item", name="US-NNN")), "",
+            text["stories_header"], "|---|---|", *rows, ""]
     write_text(path, "\n".join(body))
     return path
 
@@ -274,11 +275,11 @@ def write_release_stories(project_id: str, change_id: str, rid: str, stories: li
 def release_dir(project_id: str, change_id: str, rid: str, layer: str) -> Path:
     if layer not in LAYERS:
         raise ValueError(f"layer must be one of {LAYERS}: {layer}")
-    return workspace_path(project_id) / layer / change_id / rid
+    return layout.artifact_path(workspace_path(project_id), layer, change=change_id, release=rid)
 
 
 def derive_release_specs(project_id: str, change_id: str, rid: str, whole: dict[str, Any]) -> dict[str, Any]:
-    """Write `03_specs/CHG/rid/{specs.md,units/}` from the change's compiled units (`whole` is that compile's result)."""
+    """Write the release's `specs.md` and `units/` (under the specs folder of the change) from the change's compiled units (`whole` is that compile's result)."""
     from .compilers.change_spec_doc import change_spec_context, render_change_spec_doc
     from .compilers.change_functionalities import change_functionalities
     from .compilers.change_backlog import read_change_units
@@ -288,10 +289,10 @@ def derive_release_specs(project_id: str, change_id: str, rid: str, whole: dict[
     every, contained = _assign(project_id, change_id)  # refuses before anything is written
     mine = every[rid]
     base = workspace_path(project_id)
-    folder = release_dir(project_id, change_id, rid, "03_specs")
-    units_dir = folder / "units"
+    specs_file = layout.artifact_path(base, "specs", change=change_id, release=rid)
+    units_dir = layout.artifact_path(base, "units_dir", change=change_id, release=rid)
     units_dir.mkdir(parents=True, exist_ok=True)
-    source = base / "03_specs" / change_id / "units"
+    source = layout.artifact_path(base, "units_dir", change=change_id)
     for uid in mine:
         write_text(units_dir / f"{uid}.md", (source / f"{uid}.md").read_text(encoding="utf-8"))
     for stale in units_dir.glob("SPEC-U-*.md"):
@@ -302,7 +303,7 @@ def derive_release_specs(project_id: str, change_id: str, rid: str, whole: dict[
     funs = [f for f in change_functionalities(project_id, change_id) if any(r in ears for r in f["rows"])]
     # what a closed release already delivered reads as preserved behavior, never as new units (M3: closed in any order)
     delivered = delivered_units(project_id, change_id, rid, every)
-    write_text(folder / "specs.md",
+    write_text(specs_file,
                render_change_spec_doc(change_spec_context(project_id, change_id, units, funs, delivered), change_id))
     # I1: the closed releases this derivation preserves; one closed later makes it old
     changes = read_state(project_id).get("changes", {})
@@ -310,18 +311,18 @@ def derive_release_specs(project_id: str, change_id: str, rid: str, whole: dict[
     update_state(project_id, changes=changes)
     return {
         "project_id": project_id, "change_id": change_id, "status": "derived", "release": rid, "units": mine,
-        "path": (folder / "specs.md").relative_to(base).as_posix(),
+        "path": specs_file.relative_to(base).as_posix(),
         "functionalities": [f["id"] for f in funs],
         "containment": [c for c in contained if c["release"] == rid],
         "next_step": _text(project_id, change_id)["next_specs"].format(  # B-30: about this release, not the whole change
-            path=(folder / "specs.md").relative_to(base).as_posix(), pid=project_id, cid=change_id, rid=rid),
+            path=specs_file.relative_to(base).as_posix(), pid=project_id, cid=change_id, rid=rid),
     }
 
 
 def specs_sha256(project_id: str, change_id: str, rid: str) -> str:
     import hashlib
 
-    path = release_dir(project_id, change_id, rid, "03_specs") / "specs.md"
+    path = layout.artifact_path(workspace_path(project_id), "specs", change=change_id, release=rid)
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else ""
 
 
@@ -337,18 +338,19 @@ def _specs_why(project_id: str, change_id: str, change: dict[str, Any], rid: str
     from .compilers.change_backlog import specs_currency
 
     base = workspace_path(project_id)
-    folder = release_dir(project_id, change_id, rid, "03_specs")
-    if not (folder / "specs.md").is_file():
+    specs_file = layout.artifact_path(base, "specs", change=change_id, release=rid)
+    units_dir = layout.artifact_path(base, "units_dir", change=change_id, release=rid)
+    if not specs_file.is_file():
         return "new"
-    if (not change.get("specs") or not (base / "03_specs" / change_id / "specs.md").is_file()
+    if (not change.get("specs") or not layout.artifact_path(base, "specs", change=change_id).is_file()
             or specs_currency(project_id, change_id) != "current" or owned is None):
         return "old"
-    held = sorted(p.stem for p in (folder / "units").glob("SPEC-U-*.md"))
+    held = sorted(p.stem for p in units_dir.glob("SPEC-U-*.md"))
     if held != sorted(owned.get(rid, [])):
         return "old"
-    whole = base / "03_specs" / change_id / "units"
+    whole = layout.artifact_path(base, "units_dir", change=change_id)
     for uid in held:
-        if (folder / "units" / f"{uid}.md").read_bytes() != (whole / f"{uid}.md").read_bytes():
+        if (units_dir / f"{uid}.md").read_bytes() != (whole / f"{uid}.md").read_bytes():
             return "old"
     return "closed" if closed_since(project_id, change_id, change, rid) else ""
 
@@ -359,14 +361,14 @@ def _backlog_why(project_id: str, change_id: str, change: dict[str, Any], rid: s
 
     base = workspace_path(project_id)
     record = (change.get("backlog_releases") or {}).get(rid)
-    folder = release_dir(project_id, change_id, rid, "04_backlog")
-    if not isinstance(record, dict) or not (folder / "SLICE-PLAN.md").is_file():
+    slice_plan = layout.artifact_path(base, "slice_plan_md", change=change_id, release=rid)
+    if not isinstance(record, dict) or not slice_plan.is_file():
         return "new"
     if record.get("specs_sha256") and record["specs_sha256"] != specs_sha256(project_id, change_id, rid):
         return "old"  # the specs of the release were derived again after its stories
     sources: set[str] = set()
     for sid in record.get("stories") or []:
-        path = base / "04_backlog" / f"{sid}.md"
+        path = layout.artifact_path(base, "backlog_item", name=sid)
         if not path.is_file():
             return "old"
         front = parse_frontmatter(path.read_text(encoding="utf-8"))

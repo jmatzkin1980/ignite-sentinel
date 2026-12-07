@@ -6,6 +6,7 @@ project mode with `change=`, dotted release ids render, and scans over a change'
 from __future__ import annotations
 
 import json
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -281,6 +282,248 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
                     self.assertIn("GAP-TEXT", text, mode)
                     if mode == "v2":
                         self.assertNotIn(invented, text)
+
+
+class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
+    """H29a R-a (Task 7): releases, series, views, exports, packs and the prototype resolve through the catalog in v2."""
+
+    def _put(self, root: Path, rel_path: str, text: str = "x\n") -> Path:
+        path = root / rel_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_the_series_files_each_use_their_own_key(self) -> None:
+        from sentinel.series_scope import series_file
+
+        wanted = {
+            "series_partition": ("02_requirements/series/partition.json", ".sentinel/state/series/partition.json"),
+            "series_proposal": ("02_requirements/series/proposal.json", ".sentinel/state/series/proposal.json"),
+            "series_map": ("02_requirements/series/series_map.json", ".sentinel/state/series/series_map.json"),
+            "scope_changes_md": ("02_requirements/series/scope_changes.md", "2_work/series/scope_changes.md"),
+            "series_index": ("02_requirements/series/index.md", "3_deliverables/releases/index.md"),
+            "release_guide": ("02_requirements/series/release-guide.md", "3_deliverables/releases/release-guide.md"),
+            "split_assessment_json": ("01_discovery/split_assessment.json", ".sentinel/state/series/split_assessment.json"),
+        }
+        for key, (legacy, v2) in wanted.items():
+            self.assertEqual(series_file(BASE, key).as_posix(), f"ws/{legacy}", key)
+            with layout.active("v2"):
+                self.assertEqual(series_file(BASE, key).as_posix(), f"ws/{v2}", key)
+        with layout.active("v2"):  # the series of a change: state under .sentinel/state/changes, the rest in its folder
+            self.assertEqual(series_file(BASE, "series_partition", CHG).as_posix(),
+                             f"ws/.sentinel/state/changes/{CHG}/series/partition.json")
+            self.assertEqual(series_file(BASE, "series_index", CHG).as_posix(),
+                             f"ws/4_changes/{CHG}/3_deliverables/releases/index.md")
+
+    def test_a_release_brief_is_the_release_form_of_the_brief(self) -> None:
+        from sentinel.series_scope import SeriesScope
+
+        def scope(change: str | None) -> SeriesScope:
+            return SeriesScope(project_id="P", change_id=change, base=BASE, brief_text="", brief_sha256="", brief_label="",
+                               series_dir=BASE, assessment_dir=BASE, gaps_path=BASE, language="en")
+
+        self.assertEqual(scope(None).release_brief("r2").as_posix(), "ws/02_requirements/r2/project-brief.md")
+        self.assertEqual(scope(CHG).release_brief("r2").as_posix(), f"ws/02_requirements/{CHG}/r2/project-brief.md")
+        with layout.active("v2"):
+            self.assertEqual(scope(None).release_brief("r2").as_posix(), "ws/3_deliverables/releases/R2/project-brief.md")
+            self.assertEqual(scope(CHG).release_brief("r2").as_posix(),
+                             f"ws/4_changes/{CHG}/3_deliverables/releases/R2/project-brief.md")
+            self.assertEqual(scope(None).file("series_map").as_posix(), "ws/.sentinel/state/series/series_map.json")
+
+    def test_the_release_outputs_pair_the_mirror_with_the_release_form(self) -> None:
+        from sentinel.release_scope import output_pairs
+
+        self.assertEqual([(a, b) for a, b, _ in output_pairs("r2")],
+                         [("03_specs", "03_specs/r2"), ("04_backlog", "04_backlog/r2"), ("05_quality", "05_quality/r2"),
+                          ("06_traceability", "06_traceability/r2"), ("08_context_packs", "08_context_packs/r2")])
+        with layout.active("v2"):
+            pairs = {a: b for a, b, _ in output_pairs("r2")}
+            self.assertEqual(pairs["3_deliverables/specs"], "3_deliverables/releases/R2/specs")
+            self.assertEqual(pairs[".sentinel/state/specs"], ".sentinel/state/releases/r2/specs")
+            self.assertEqual(pairs["3_deliverables/prd/prd.md"], "3_deliverables/releases/R2/prd/prd.md")
+            self.assertEqual(pairs[".sentinel/state/traceability_graph.json"],
+                             ".sentinel/state/releases/r2/traceability_graph.json")
+            self.assertEqual(pairs[".sentinel/cache/packs"], ".sentinel/cache/releases/r2/packs")
+            self.assertNotIn(".sentinel/state", pairs)  # the state root holds the project's own files
+            for source in pairs:  # no output sits inside another
+                self.assertFalse([other for other in pairs if other != source and source.startswith(other + "/")], source)
+
+    def test_the_mirror_nests_the_workspace_of_the_project(self) -> None:
+        from sentinel.release_scope import mirror_workspace
+
+        self.assertEqual(mirror_workspace(BASE, "P", "r1").as_posix(), "ws/.series_work/r1/workspaces/P")
+        with layout.active("v2"):
+            self.assertEqual(mirror_workspace(BASE, "P", "r1").as_posix(),
+                             "ws/.sentinel/cache/series/r1/workspaces/_own/projects/P")
+
+    def test_remap_points_to_the_release_form_in_both_layouts(self) -> None:
+        from sentinel.release_scope import remap
+
+        root = Path("C:/repo") if os.name == "nt" else Path("/repo")
+        text = ("`03_specs/specs.md` · 04_backlog/US-001.md · 02_requirements/project-brief.md · "
+                "07_changes/05_implementation_feedback/x.md")
+        out = remap(text, "P", "r2", root)
+        self.assertEqual(out, "`03_specs/r2/specs.md` · 04_backlog/r2/US-001.md · 02_requirements/r2/project-brief.md · "
+                              "07_changes/05_implementation_feedback/r2/x.md")
+        with layout.active("v2"):
+            v2_text = ("3_deliverables/specs/specs.md · 3_deliverables/backlog/US-001.md · "
+                       "3_deliverables/brief/project-brief.md · 3_deliverables/prd/prd.md · "
+                       ".sentinel/state/specs/specs_generation.json · 2_work/implementation_feedback_gaps.md · "
+                       "2_work/health/health_report.md")
+            out = remap(v2_text, "P", "r2", root)
+            self.assertEqual(out, "3_deliverables/releases/R2/specs/specs.md · 3_deliverables/releases/R2/backlog/US-001.md · "
+                                  "3_deliverables/releases/R2/project-brief.md · 3_deliverables/releases/R2/prd/prd.md · "
+                                  ".sentinel/state/releases/r2/specs/specs_generation.json · "
+                                  "2_work/releases/R2/implementation_feedback_gaps.md · "
+                                  "2_work/releases/R2/health/health_report.md")
+            self.assertEqual(remap(out, "P", "r2", root), out)  # idempotent
+            main = (root / "workspaces/_own/projects/P").resolve()
+            mirror = (main / ".sentinel/cache/series/r2/workspaces/_own/projects/P").resolve()
+            self.assertEqual(remap(f"{mirror.as_posix()}/3_deliverables/specs/a.md", "P", "r2", root),
+                             f"{main.as_posix()}/3_deliverables/releases/R2/specs/a.md")
+
+    def test_a_v2_mirror_is_prepared_and_its_outputs_go_back_to_the_release_form(self) -> None:
+        from sentinel.core.io import write_json
+        from sentinel.release_scope import mirror_outputs, mirror_workspace, prepare_mirror
+
+        with layout.active("v2"), tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            main = root / "workspaces" / "_own" / "projects" / "P"
+            self._put(main, layout.rel("state"), json.dumps({"project_id": "P", "phase": "x"}))
+            self._put(main, layout.rel("series_partition"), json.dumps({"status": "confirmed", "releases": ["r1"]}))
+            self._put(main, layout.rel("series_map"), json.dumps({"releases": ["r1"]}))
+            self._put(main, layout.rel("brief", release="r1"), "# release brief\n")
+            self._put(main, layout.rel("brief"), "# whole brief\n")
+            self._put(main, layout.rel("requirements"), "# requirements\n\n## Normalized Requirements (EARS)\n\n- row\n")
+            self._put(main, layout.rel("raw_client_requirement") + "/need.md", "REAL\n")
+            self._put(main, layout.rel("source_manifest"), "{}")
+            self._put(main, layout.rel("gaps"), "gaps\n")
+            self._put(main, layout.rel("specs"), "project specs\n")  # an output of the project: not copied
+            self._put(main, layout.rel("specs", release="r1"), "another release output\n")  # a release form: not copied
+            self._put(main, layout.rel("feedback_gaps"), "project feedback\n")  # the project's own feedback: not copied
+            mirror_root = prepare_mirror("P", "r1", root)
+            self.assertEqual(mirror_root, main / ".sentinel/cache/series/r1")
+            mirror = mirror_workspace(main, "P", "r1")
+            self.assertEqual(mirror, mirror_root / "workspaces/_own/projects/P")
+            self.assertEqual((mirror / layout.rel("brief")).read_text(encoding="utf-8"), "# release brief\n")
+            self.assertNotIn("- row", (mirror / layout.rel("requirements")).read_text(encoding="utf-8"))
+            self.assertTrue((mirror / layout.rel("raw_client_requirement") / "need.md").is_file())
+            self.assertTrue((mirror / layout.rel("gaps")).is_file())
+            self.assertTrue((mirror / layout.rel("source_manifest")).is_file())
+            self.assertFalse((mirror / layout.rel("specs")).exists())
+            self.assertFalse((mirror / "3_deliverables" / "releases").exists())
+            self.assertFalse((mirror / layout.rel("feedback_gaps")).exists())
+            state = json.loads((mirror / layout.rel("state")).read_text(encoding="utf-8"))
+            self.assertEqual(state["release_scope"], "r1")
+            self.assertFalse((mirror / ".sentinel/cache/series").exists())  # no mirror of the mirrors
+            # the command writes inside the mirror; the outputs go back to the release form of the project
+            self._put(mirror, layout.rel("specs"), "see 3_deliverables/specs/units/SPEC-U-001.md\n")
+            self._put(mirror, layout.rel("units_dir", name="SPEC-U-001.md"), "unit\n")
+            write_json(mirror / layout.rel("specs_generation"), {"a": 1})
+            self._put(mirror, layout.rel("feedback_gaps"), "release feedback\n")
+            written = mirror_outputs("P", "r1", root)
+            self.assertEqual((main / "3_deliverables/releases/R1/specs/specs.md").read_text(encoding="utf-8"),
+                             "see 3_deliverables/releases/R1/specs/units/SPEC-U-001.md\n")
+            self.assertTrue((main / "3_deliverables/releases/R1/specs/units/SPEC-U-001.md").is_file())
+            self.assertTrue((main / ".sentinel/state/releases/r1/specs/specs_generation.json").is_file())
+            self.assertEqual((main / "2_work/releases/R1/implementation_feedback_gaps.md").read_text(encoding="utf-8"),
+                             "release feedback\n")
+            self.assertEqual((main / layout.rel("specs")).read_text(encoding="utf-8"), "project specs\n")  # untouched
+            self.assertTrue((main / ".sentinel/state/releases/r1/traceability_graph.json").is_file())  # the mirror's own graph
+            self.assertEqual(len(written), 5)
+
+    def test_the_change_release_folders_and_story_index_resolve_in_both_layouts(self) -> None:
+        from sentinel.change_release import release_dir, release_story_ids, write_release_stories
+
+        for mode, folder, index in (
+                ("legacy", "03_specs/CHG-001/r1", "04_backlog/CHG-001/r1/stories.md"),
+                ("v2", "4_changes/CHG-001/3_deliverables/releases/R1/specs",
+                 "4_changes/CHG-001/3_deliverables/releases/R1/backlog/stories.md")):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                old = os.getcwd()
+                os.chdir(tmp)
+                try:
+                    base = Path.cwd() / ("workspaces/_own/projects/P" if mode == "v2" else "workspaces/P")
+                    self._put(base, layout.rel("state"), json.dumps({"project_id": "P", "changes": {CHG: {"language": "en"}}}))
+                    self.assertEqual(release_dir("P", CHG, "r1", "specs_dir").relative_to(base).as_posix(), folder)
+                    path = write_release_stories("P", CHG, "r1", [{"id": "US-001", "title": "One"},
+                                                                   {"id": "US-002", "title": "Two"}])
+                    self.assertEqual(path.relative_to(base).as_posix(), index)
+                    text = path.read_text(encoding="utf-8")
+                    self.assertIn(layout.rel("backlog_item", name="US-NNN"), text)  # the intro names where a story lives
+                    link = os.path.normpath(path.parent / text.split("[US-001](")[1].split(")")[0])
+                    self.assertEqual(link, os.path.normpath(base / layout.rel("backlog_item", name="US-001")))
+                    self.assertEqual(release_story_ids(base, CHG, "r1"), ["US-001", "US-002"], mode)
+                finally:
+                    os.chdir(old)
+
+    def test_views_exports_and_requests_live_in_their_folders(self) -> None:
+        from sentinel.export import _export_file, artifact_source
+        from sentinel.view import ARTIFACTS
+
+        for mode, views, exports in (("legacy", "08_context_packs/views", "08_context_packs/exports"),
+                                     ("v2", "3_deliverables/views", "3_deliverables/exports")):
+            with layout.active(mode):
+                self.assertEqual(layout.rel("views_dir"), views)
+                self.assertEqual(_export_file(BASE, "gaps-faq.md").as_posix(), f"ws/{exports}/gaps-faq.md")
+                self.assertEqual(artifact_source(BASE, "context-request", "design").as_posix(),
+                                 f"ws/{layout.rel('requests_dir')}/design_context_request.md")
+                for artifact, config in ARTIFACTS.items():  # every view artifact resolves in the mode
+                    self.assertTrue(layout.rel(config["key"], name=config.get("name")), (mode, artifact))
+        with layout.active("v2"):
+            self.assertEqual(_export_file(BASE, "gaps-faq.md", CHG).as_posix(),
+                             f"ws/4_changes/{CHG}/3_deliverables/exports/{CHG}-gaps-faq.md")
+            self.assertEqual(artifact_source(BASE, "release-guide", None, CHG).as_posix(),
+                             f"ws/4_changes/{CHG}/3_deliverables/releases/release-guide.md")
+            self.assertEqual(artifact_source(BASE, "prototype-manual", None, CHG).as_posix(),
+                             f"ws/4_changes/{CHG}/3_deliverables/prototype/manual.md")
+
+    def test_the_context_request_lifecycle_is_state_and_its_packs_are_work(self) -> None:
+        from sentinel import context_requests
+
+        with layout.active("v2"), tempfile.TemporaryDirectory() as tmp:
+            old = os.getcwd()
+            os.chdir(tmp)
+            try:
+                base = Path.cwd() / "workspaces/_own/projects/P"
+                self._put(base, layout.rel("state"), "{}")
+                self.assertEqual(context_requests._lifecycle_path("P").relative_to(base).as_posix(),
+                                 ".sentinel/state/context_requests/ctx_lifecycle.json")
+            finally:
+                os.chdir(old)
+            self.assertEqual(layout.rel("requests_dir"), "2_work/context_requests")
+        self.assertEqual(layout.rel("requests_dir"), "08_context_packs/requests")
+
+    def test_the_synthetic_area_follows_the_layout(self) -> None:
+        from sentinel.synthetic_datasets import references_synthetic, synthetic_dir
+
+        self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/08_context_packs/synthetic")
+        with layout.active("v2"):
+            self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/3_deliverables/synthetic")
+        self.assertTrue(references_synthetic("see 08_context_packs/synthetic/x.csv"))
+
+    def test_the_prototype_files_read_and_write_the_same_keys(self) -> None:
+        from sentinel.prototype import PrototypeError, load_inventory
+
+        for mode, inventory in (("legacy", "02_requirements/prototype/inventory.json"),
+                                ("v2", ".sentinel/state/prototype/inventory.json")):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                old = os.getcwd()
+                os.chdir(tmp)
+                try:
+                    base = Path.cwd() / ("workspaces/_own/projects/P" if mode == "v2" else "workspaces/P")
+                    self._put(base, layout.rel("state"), "{}")
+                    with self.assertRaises(PrototypeError):
+                        load_inventory("P")
+                    self._put(base, inventory, json.dumps({"prototypes": []}))
+                    self.assertEqual(load_inventory("P"), {"prototypes": []}, mode)
+                finally:
+                    os.chdir(old)
+        with layout.active("v2"):
+            self.assertEqual(layout.rel("prototype_trace_md"), "2_work/prototype/trace.md")
+            self.assertEqual(layout.rel("prototype_trace_dir"), ".sentinel/state/prototype/trace")
+            self.assertEqual(layout.rel("prototype_manual_md", change=CHG),
+                             f"4_changes/{CHG}/3_deliverables/prototype/manual.md")
 
 
 if __name__ == "__main__":

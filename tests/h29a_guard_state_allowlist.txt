@@ -2,7 +2,3 @@
 # literal (tests/test_h29a_layout_guard.py). They must read the state through sentinel.core.paths.state_path (or
 # sentinel.core.layout keys) so the v2 flip moves them too. Each task that cleans a module removes its line; the list
 # ends empty.
-diagrams.py
-release_guide.py
-release_scope.py
-view.py
