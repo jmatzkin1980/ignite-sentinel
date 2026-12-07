@@ -728,11 +728,12 @@ def render_brief_v2(inputs: BriefInputs) -> tuple[str, dict[str, Any]]:
     for extra in inputs.extra_annexes:
         annex_lines += [f"## {extra['id']} {extra['title']}", "", *extra["lines"], ""]
 
-    # H29-08: the values a confirmed decision settled, under the in-scope list of §6 (they join the cascade of 6.1)
-    decided = render_decided_values(inputs.decided_values, lang, "####")
-    if decided:
-        at = next(i for i, line in enumerate(body["6"]) if line.startswith("### 6.2 "))
-        body["6"][at:at] = decided
+    # H29-08: the values a confirmed decision settled, under the heading of §6, before 6.1 (the scope lists 6.1 and 6.2
+    # feed the release split and 6.3 is exempt from anchors; a decided value is neither a scope item nor derived). Each line cites the decision row of its gap, as every statement does.
+    title_6 = sections[6]["title"][lang]
+    decided = render_decided_values(
+        inputs.decided_values, lang, "####",
+        cite=lambda v: f"[[decisions § Gap Resolution Decisions # {v.gap_id} — {copy['supports']}: {title_6}]]")
 
     # §6.3 cascade against the previous v2 brief
     marker = w.schema["artifact_marker"]
@@ -741,6 +742,7 @@ def render_brief_v2(inputs: BriefInputs) -> tuple[str, dict[str, Any]]:
     draft = "\n".join(head + [line for sid in body for line in body[sid]] + annex_lines)
     cascade = _cascade(w, draft, inputs.previous_text)
     _fill(body["6"], "6.3", cascade)
+    body["6"][2:2] = decided  # H29-08: right under the heading of section 6, before 6.1
     text = "\n".join(head + [line for sid in body for line in body[sid]] + annex_lines).rstrip() + "\n"
 
     report = {

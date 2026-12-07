@@ -12,6 +12,9 @@ import shutil
 import unittest
 from pathlib import Path
 
+from sentinel.anchors import anchor_report
+from sentinel.citations import validate_v2_artifact
+from sentinel.core.io import read_json
 from sentinel.core.paths import workspace_path
 from sentinel.decided_values import DecidedValue, decided_values
 from tests.guide_paths import ROOT
@@ -79,6 +82,20 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             # the rule text is not rewritten: no substitution into "the approval threshold"
             self.assertIn("above the approval threshold", read("03_specs/prd.md") + read("03_specs/specs.md"))
 
+
+    def test_the_decided_value_is_anchored_and_one_without_its_anchor_is_still_flagged(self) -> None:
+        with workdir():
+            walk_to_contradiction_closed()
+            ok("brief", P)
+            text = read("02_requirements/project-brief.md")
+            registry = read_json(workspace_path(P) / "00_raw" / "source_manifest.json", {}).get("registry", [])
+            line = next(line for line in text.splitlines() if "80,000 USD" in line and "AUTO-DEC-" in line)
+            self.assertIn("[[decisions § Gap Resolution Decisions # GAP-CTR-", line)  # it cites its decision row, like every statement of the brief
+            self.assertEqual([f for f in anchor_report(text, registry)["findings"] if f["code"] == "unanchored"], [])
+            self.assertEqual(validate_v2_artifact("brief", line, {"decisions": read("01_discovery/decisions.md")}), [])  # it resolves
+            bare = text.replace(line, line.split(" [[", 1)[0])  # the same value with no citation of its source
+            flagged = [f for f in anchor_report(bare, registry)["findings"] if f["code"] == "unanchored"]
+            self.assertEqual(len(flagged), 1)
 
     def test_running_brief_and_specs_twice_keeps_one_row_each(self) -> None:
         with workdir():

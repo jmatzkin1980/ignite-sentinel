@@ -70,9 +70,11 @@ def decided_value_line(value: DecidedValue, language: str) -> str:
     return f"- {value.text} — {who} ({value.decision_id}, {value.event_id})"
 
 
-def render_decided_values(values: list[DecidedValue], language: str, heading: str) -> list[str]:
-    """The lines of a "Decided values" subsection under `heading` (e.g. `###`); nothing when there is no value to list."""
+def render_decided_values(values: list[DecidedValue], language: str, heading: str, cite=None) -> list[str]:
+    """The lines of a "Decided values" subsection under `heading` (e.g. `###`); nothing when there is no value to list.
+
+    `cite(value)` adds a citation to each line (the brief v2 anchors every statement it makes)."""
     if not values:
         return []
     text = TEXT["es" if language == "es" else "en"]
-    return [f"{heading} {text['title']}", "", *(decided_value_line(v, language) for v in values), ""]
+    return [f"{heading} {text['title']}", "", *(decided_value_line(v, language) + (" " + cite(v) if cite else "") for v in values), ""]
