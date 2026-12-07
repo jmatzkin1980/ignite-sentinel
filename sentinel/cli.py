@@ -417,8 +417,8 @@ def _run_project_command(args) -> int:
                 es = change_language(args.project_id, get_change(args.project_id, args.change)) == "es"
                 raise InputError(
                     "/gaps --change con --id va con --impact (operativo o construccion) y --reason TEXTO (operativo no frena la construcción; construccion sí)." if es
-                    else "/gaps --change with --id goes with --impact (operativo or construccion) and --reason TEXT (operativo does not block the build; construccion does).",
-                    next_step=(f"/gaps {args.project_id} --change {args.change} --id {args.gap_id} --impact operativo --reason "
+                    else "/gaps --change with --id goes with --impact (operational or construction) and --reason TEXT (operational does not block the build; construction does).",
+                    next_step=(f"/gaps {args.project_id} --change {args.change} --id {args.gap_id} --impact {'operativo' if es else 'operational'} --reason "
                                + ("TEXTO" if es else "TEXT")),
                 )
             elif args.change and (args.gap_id or args.disposition or args.top is not None):

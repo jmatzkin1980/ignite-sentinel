@@ -880,13 +880,15 @@ def _overlap_conflicts(found: dict[str, dict[str, Any]], gap_id: str, replaces: 
     return sorted(clash)
 
 
-def _conflict_note(option: str, clash: list[str], language: str) -> str:
+def _conflict_note(option: str, clash: list[str], language: str, previous: str = "") -> str:
     ids = ", ".join(clash)
     if language == "es":
-        return (f"la opción {option} choca con la respuesta a {ids}: una regla no puede reemplazarse dos veces ni reemplazar a una "
+        base = (f"la opción {option} choca con la respuesta a {ids}: una regla no puede reemplazarse dos veces ni reemplazar a una "
                 f"que ya fue reemplazada. Sigue abierta y no se retiró ninguna regla; respondé de nuevo de modo coherente con {ids}")
-    return (f"option {option} clashes with the answer to {ids}: a rule cannot be replaced twice or replace one that was already "
+        return base + (f". Tu respuesta anterior ({previous}) sigue vigente: solo se rechazó la letra nueva" if previous else "")
+    base = (f"option {option} clashes with the answer to {ids}: a rule cannot be replaced twice or replace one that was already "
             f"replaced. It stays open and no rule was retired; answer again so that it agrees with {ids}")
+    return base + (f". Your previous answer ({previous}) stays in force: only the new letter was rejected" if previous else "")
 
 
 def reopen_gap(project_id: str, entry: dict[str, Any], note: str) -> None:
@@ -930,8 +932,10 @@ def apply_answers(project_id: str, closed: list[dict[str, Any]]) -> list[dict[st
                 decided = choose(entry, option)
                 clash = _overlap_conflicts(found, gap_id, decided["replaces"])
                 if clash:  # final fix wave M-1: this answer would chain or double a replacement; it stays open, nothing is retired
-                    found[gap_id] = {**entry, "status": "open", "option": "", "replaces": {}, "kept": []}
-                    note = _conflict_note(option, clash, project_language(project_id))
+                    previous = str(entry.get("option") or "")  # review M-2: a valid earlier answer is not withdrawn by a clashing one
+                    if previous not in ("A", "B", "C"):
+                        found[gap_id] = {**entry, "status": "open", "option": "", "replaces": {}, "kept": []}
+                    note = _conflict_note(option, clash, project_language(project_id), previous if previous in ("A", "B", "C") else "")
                     reopen_gap(project_id, entry, note)
                     applied.append({"id": gap_id, "option": option, "conflict": clash, "note": note})
                     continue

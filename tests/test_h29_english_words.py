@@ -128,6 +128,24 @@ class Helpers(unittest.TestCase):
         self.assertIn("--role request|baseline", english)
         self.assertFalse(re.search(r"linea_de_base|diseno_nuevo|contradicciones", english))
 
+    def test_impact_accepts_english_and_prints_english_in_an_english_workspace(self) -> None:
+        import argparse
+
+        from sentinel.commands import _gaps
+        from sentinel.core.words import localize_words, normalize_impact
+
+        parser = argparse.ArgumentParser()
+        _gaps(parser)
+        for word, key in (("operational", "operativo"), ("construction", "construccion"), ("operativo", "operativo"),
+                          ("Construccion", "construccion")):
+            self.assertEqual(parser.parse_args(["P", "--impact", word]).impact, key)
+            self.assertEqual(normalize_impact(word), key)
+        with self.assertRaises(SystemExit):
+            parser.parse_args(["P", "--impact", "nope"])
+        text = '/gaps P --change C --id GAP --impact operativo --reason "x"'
+        self.assertEqual(localize_words(text, "es"), text)
+        self.assertIn("--impact operational", localize_words(text, "en"))
+
 
 if __name__ == "__main__":
     unittest.main()

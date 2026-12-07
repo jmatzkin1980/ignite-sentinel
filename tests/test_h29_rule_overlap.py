@@ -543,6 +543,8 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
 
         self.assertIn("choca con la respuesta a GAP-COV-X", _conflict_note("A", ["GAP-COV-X"], "es"))
         self.assertIn("clashes with the answer to GAP-COV-X", _conflict_note("A", ["GAP-COV-X"], "en"))
+        self.assertIn("respuesta anterior (C) sigue vigente", _conflict_note("A", ["GAP-COV-X"], "es", "C"))
+        self.assertIn("previous answer (C) stays in force", _conflict_note("A", ["GAP-COV-X"], "en", "C"))
 
     def test_a_on_one_pair_and_b_on_the_other_do_not_chain(self) -> None:
         with workdir():
@@ -620,6 +622,23 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             open_now = [q for q, status in self.questions() if status == "OPEN" and q in (first, restored)]
             self.assertEqual(open_now, [], "a question about the same rule stays open")
 
+    def test_a_clashing_reanswer_keeps_the_previous_valid_answer_in_force(self) -> None:
+        from sentinel.coverage_question import questions
+
+        with workdir():
+            _gap_rule, one, two = self.two_pairs()
+            Path("input/first.md").write_text(overlap_answer("en", {one: "A", two: "C"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/first.md")
+            self.assertEqual(questions(P)[two]["option"], "C")
+            Path("input/flip.md").write_text(overlap_answer("en", {two: "B"}), encoding="utf-8")
+            done = ok("resolve-gaps", P, "--source", "input/flip.md").json
+            notes = [c for c in done["coverage"] if c.get("conflict")]
+            self.assertEqual(len(notes), 1, done["coverage"])
+            self.assertIn("previous answer (C) stays in force", notes[0]["note"])
+            self.assertEqual(questions(P)[two]["option"], "C", "the clashing letter withdrew the earlier valid answer")
+            self.assertEqual(questions(P)[two]["status"], "closed")
+            self.assertEqual(questions(P)[one]["option"], "A")
+
     def test_a_clashing_answer_gets_no_decision_row_and_is_not_listed_closed(self) -> None:
         with workdir():
             _gap_rule, one, two = self.two_pairs()
@@ -628,9 +647,9 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             clashed = [c["id"] for c in done["coverage"] if c.get("conflict")]
             self.assertEqual(len(clashed), 1)
             self.assertNotIn(clashed[0], done["closed"])
-            decisions = (workspace_path(P) / "02_requirements" / "decisions.md")
-            if decisions.is_file():
-                self.assertNotIn(clashed[0], decisions.read_text(encoding="utf-8"))
+            decisions = workspace_path(P) / "01_discovery" / "decisions.md"
+            self.assertTrue(decisions.is_file(), "the accepted answer of the same file wrote no decisions.md")
+            self.assertNotIn(clashed[0], decisions.read_text(encoding="utf-8"))
             reports = list((workspace_path(P) / "07_changes" / "00_client_responses").glob("clash*_report.md"))
             self.assertTrue(reports)
             text = reports[0].read_text(encoding="utf-8")

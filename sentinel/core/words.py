@@ -24,6 +24,15 @@ ROLE_ALIASES = {
 ROLE_COMMAND_WORDS = {"es": {key: key for key in ("pedido", "linea_de_base", "plan_previo", "diseno_nuevo")},
                       "en": {"pedido": "request", "linea_de_base": "baseline", "plan_previo": "prior_plan", "diseno_nuevo": "new_design"}}
 
+IMPACT_ALIASES = {"construccion": "construccion", "construction": "construccion", "operativo": "operativo", "operational": "operativo"}
+IMPACT_COMMAND_WORDS = {"es": {"construccion": "construccion", "operativo": "operativo"},
+                        "en": {"construccion": "construction", "operativo": "operational"}}
+
+
+def normalize_impact(value: str) -> str:
+    """The canonical impact of a word (Spanish or English); an unknown word comes back as it is, for argparse to refuse."""
+    return IMPACT_ALIASES.get(str(value).strip().lower(), str(value))
+
 
 def display_kind(kind: str, language: str) -> str:
     return KIND_COMMAND_WORDS["es" if language == "es" else "en"].get(kind, kind)
@@ -38,7 +47,7 @@ def display_role(role: str, language: str) -> str:
     return ROLE_COMMAND_WORDS["es" if language == "es" else "en"].get(role, role)
 
 
-_FLAG_WORDS = re.compile(r"(--(?:role|kind)[ =])([A-Za-zñ_]+(?:\|[A-Za-zñ_]+)*)")
+_FLAG_WORDS = re.compile(r"(--(?:role|kind|impact)[ =])([A-Za-zñ_]+(?:\|[A-Za-zñ_]+)*)")
 
 
 def localize_words(text: str, language: str) -> str:
@@ -47,7 +56,9 @@ def localize_words(text: str, language: str) -> str:
         return text
 
     def swap(match: re.Match[str]) -> str:
-        table = ROLE_COMMAND_WORDS["en"] if match.group(1).startswith("--role") else KIND_COMMAND_WORDS["en"]
+        flag = match.group(1)
+        table = (ROLE_COMMAND_WORDS if flag.startswith("--role") else IMPACT_COMMAND_WORDS if flag.startswith("--impact")
+                 else KIND_COMMAND_WORDS)["en"]
         return match.group(1) + "|".join(table.get(word, word) for word in match.group(2).split("|"))
 
     return _FLAG_WORDS.sub(swap, text)

@@ -22,7 +22,11 @@ class Helpers(unittest.TestCase):
     def test_is_placeholder(self) -> None:
         for value in ("...", " ... ", "\u2026", "", "   ", "<reason>", "<C-01>"):
             self.assertTrue(is_placeholder(value), value)
-        for value in ("Treasury owns it ... until Q3", "no corresponde", "<a> y <b>", "PATH"):
+        for value in ("PATH", "FILE", "ARCHIVO", "ID", "GAP", "TEXT", "TEXTO", "accepted|rejected", "pedido|linea_de_base"):
+            self.assertTrue(is_placeholder(value), value)  # M-4: the bare words Sentinel prints
+        # only the exact upper-case tokens: real words (one-word reasons too) are never refused
+        for value in ("Treasury owns it ... until Q3", "no corresponde", "<a> y <b>", "path", "Text", "Id", "Treasury",
+                      "PATH to the form", "yes / no", "accepted | rejected", "a|b c"):
             self.assertFalse(is_placeholder(value), value)
 
     def test_placeholder_flags(self) -> None:
@@ -30,6 +34,9 @@ class Helpers(unittest.TestCase):
         self.assertEqual(placeholder_flags('/split P --move --unit <C-01> --reason "..." --ba "..." --tech "..."'),
                          ["--unit", "--reason", "--ba", "--tech"])
         self.assertEqual(placeholder_flags("/export P --artifact brief --final"), [])
+        self.assertEqual(placeholder_flags("/sync P --source PATH --change C"), ["--source"])
+        self.assertEqual(placeholder_flags("/gaps P --id GAP --disposition accepted|rejected --reason TEXT"),
+                         ["--id", "--disposition", "--reason"])
 
 
 class Refusal(unittest.TestCase):
