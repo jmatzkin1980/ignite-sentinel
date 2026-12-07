@@ -47,7 +47,7 @@ _OUTPUT_DIR_KEYS = ("specs_dir", "backlog_dir", "quality_dir", "traceability_dir
                     "compositions_dir", "refinements_dir", "self_review_dir", "requests_dir", "acceptance_evidence_dir",
                     "exports_dir", "synthetic_dir")
 _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_json", "graph", "implementation_readiness",
-                     "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation")
+                     "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation", "ctx_lifecycle")
 # the source log (the other `sources` the brief cites resolve to) is input, not mirrored back; neither is the memory,
 # the mirrors themselves or the project's state file
 _NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
@@ -279,8 +279,54 @@ def _requirements_peer_roots() -> list[str]:
         return []
     parents = [layout.rel(key).rsplit("/", 1)[0] for key in _REQUIREMENTS_PEER_KEYS]
     probes = [layout.rel(key, change="CHG-001") for key in ("brief", "series_partition", "packs_dir")]
-    changes = [probe[:probe.index("CHG-001")].rstrip("/") + "" for probe in probes]  # `4_changes`, `<state|cache>/changes`
+    changes = [probe[:probe.index("CHG-001")].rstrip("/") for probe in probes]  # `4_changes`, `<state|cache>/changes`
     return sorted({*parents, *changes, layout.rel("review_dir"), layout.rel("brief_compile_report")})
+
+
+def _key_probe(key: str) -> dict[str, str]:
+    """The `change=`/`name=` a key needs to resolve to a path (any valid ones)."""
+    entry = layout.CATALOG[key]
+    base: dict[str, str] = {}
+    if entry.needs_change or "{change}" in entry.legacy:
+        base["change"] = "CHG-001"
+    if "{name}" not in entry.legacy and "{name}" not in entry.v2:
+        return base
+    for name in ("x.md", "x_media/x.md", "x.json"):  # the shapes a `name_rule` accepts
+        try:
+            layout.rel(key, **base, name=name)
+            return {**base, "name": name}
+        except layout.LayoutError:
+            continue
+    return {**base, "name": "x.md"}
+
+
+def _legacy_kept_out(relative: str, is_dir: bool = False) -> bool:
+    """True when the 0.5x mirror-in does not take this workspace-relative path: inside an output folder, the memory, the
+    mirrors, the state file, the requirements folder (but for its top files) or the project's own feedback."""
+    requirements = layout.rel("requirements_dir")
+    if not is_dir and _under(relative, requirements) and relative.count("/") == requirements.count("/") + 1:
+        return False
+    roots = [source for source, _target, _is_dir in output_pairs("r1")]
+    roots += [layout.rel(key) for key in _NOT_COPIED_KEYS]
+    return any(_under(relative, root) for root in [*roots, requirements]) or _not_copied_filter()(relative)
+
+
+def _translated_exclusions() -> list[str]:
+    """H29a: every key the 0.5x mirror-in kept out (it lay under an excluded root), at its H29a path (and its state
+    JSON root), so the exclusion is the exact translation of the legacy one. None in the 0.5x layout. Files of a
+    `{name}` family sit inside a folder key that is excluded already (the equivalence test asserts it)."""
+    if layout.ACTIVE == "legacy":
+        return []
+    out: set[str] = set()
+    with layout.active("legacy"):
+        kept_out = [key for key, entry in layout.CATALOG.items()
+                    if entry.legacy and "name" not in _key_probe(key)
+                    and _legacy_kept_out(layout.rel(key, **_key_probe(key)), entry.dir)]
+    for key in kept_out:
+        out.add(layout.rel(key, **_key_probe(key)))
+        if layout.CATALOG[key].dir and (json_root := _state_json_root(key)) is not None:
+            out.add(json_root)
+    return sorted(out)
 
 
 def _not_copied_roots() -> list[str]:
@@ -289,7 +335,7 @@ def _not_copied_roots() -> list[str]:
     roots = [source for source, _target, _is_dir in output_pairs("r1")]
     roots += [layout.rel(key) for key in _NOT_COPIED_KEYS]
     roots.append(layout.rel("requirements_dir"))
-    return [*roots, *_requirements_peer_roots(), *_release_form_roots()]
+    return [*roots, *_requirements_peer_roots(), *_translated_exclusions(), *_release_form_roots()]
 
 
 def _project_files(main: Path, excluded: list[str]) -> Iterator[tuple[Path, str]]:

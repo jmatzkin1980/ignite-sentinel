@@ -358,7 +358,8 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertEqual(pairs["2_work/refinements"], "2_work/releases/R2/refinements")
             self.assertEqual(pairs["2_work/self_review"], "2_work/releases/R2/self_review")
             self.assertEqual(pairs["2_work/context_requests"], "2_work/releases/R2/context_requests")
-            self.assertEqual(pairs[".sentinel/state/context_requests"], ".sentinel/state/releases/r2/context_requests")
+            self.assertEqual(pairs[".sentinel/state/context_requests/ctx_lifecycle.json"],
+                             ".sentinel/state/releases/r2/context_requests/ctx_lifecycle.json")
             self.assertEqual(pairs["3_deliverables/exports"], "3_deliverables/releases/R2/exports")
             self.assertEqual(pairs["3_deliverables/synthetic"], "3_deliverables/releases/R2/synthetic")
             self.assertEqual(layout.rel("acceptance_evidence_dir", release="r2"),
@@ -428,7 +429,10 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
                         layout.rel("self_review_dir") + "/s.md", layout.rel("requests_dir") + "/q.md",
                         layout.rel("exports_dir") + "/e.md", layout.rel("synthetic_dir") + "/d.csv",
                         layout.rel("brief", change=CHG), layout.rel("specs", change=CHG),
-                        layout.rel("series_partition", change=CHG)]
+                        layout.rel("series_partition", change=CHG),
+                        layout.rel("id_registry"), layout.rel("retired_ids"), layout.rel("command_protocol_log"),
+                        layout.rel("assumptions_projection"), layout.rel("extraction_inventory"),
+                        layout.rel("extraction_review"), layout.rel("gate_overrides_dir") + "/DEC-1.json"]
             for relative in excluded[3:]:
                 self._put(main, relative, "{}" if relative.endswith(".json") else "x\n")
             mirror_root = prepare_mirror("P", "r1", root)
@@ -472,6 +476,31 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertTrue((main / "3_deliverables/releases/R1/exports/e.md").is_file())
             self.assertEqual((main / layout.rel("compositions_dir") / "c.md").read_text(encoding="utf-8"), "x\n")
             self.assertEqual(len(written), 8)
+
+    def test_the_v2_mirror_in_keeps_out_exactly_what_the_0_5x_one_kept_out(self) -> None:
+        from sentinel.release_scope import _key_probe, _legacy_kept_out, _not_copied_filter, _not_copied_roots, _under
+
+        # the documented differences: the split assessment (copied in 0.5x, deleted from the mirror at refresh), the compile
+        # report (rewritten from the release brief, never copied first: IMP-435) and the folders of the changes (the 0.5x
+        # layout copied the discovery of a change; H29a keeps every change out of the mirror, as the controller ruled)
+        documented = {"split_assessment_json", "split_assessment_md", "brief_compile_report"}
+        with layout.active("legacy"):
+            legacy = {key: _legacy_kept_out(layout.rel(key, **_key_probe(key)), entry.dir)
+                      for key, entry in layout.CATALOG.items() if entry.legacy}
+        with layout.active("v2"):
+            roots, kept_out = _not_copied_roots(), _not_copied_filter()
+            requirements = layout.rel("requirements_dir")
+            mismatched = {}
+            for key, was_kept_out in legacy.items():
+                path = layout.rel(key, **_key_probe(key))
+                is_top_file = (not layout.CATALOG[key].dir and _under(path, requirements)
+                               and path.count("/") == requirements.count("/") + 1)
+                now = not is_top_file and (any(_under(path, root) for root in roots) or kept_out(path))
+                if now != was_kept_out and key not in documented and "change" not in _key_probe(key):
+                    mismatched[key] = (was_kept_out, path)
+            self.maxDiff = None
+            self.assertEqual(mismatched, {})
+            self.assertTrue(any(_under(".sentinel/state/id_registry.json", root) for root in roots))
 
     def test_the_change_release_folders_and_story_index_resolve_in_both_layouts(self) -> None:
         from sentinel.change_release import release_dir, release_story_ids, write_release_stories
