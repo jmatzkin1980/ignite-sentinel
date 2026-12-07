@@ -2,6 +2,6 @@
 
 The current supplier service stores suppliers in a relational table and exposes no public API.
 
-Backoffice connection used by the batch job: password=Zq7-Compras-81
+Backoffice connection used by the batch job: password={{SECRET}}
 
 The batch job runs nightly and reports failures to the Purchasing mailbox.

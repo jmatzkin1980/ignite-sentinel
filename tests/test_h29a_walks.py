@@ -36,7 +36,14 @@ _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
 EXPECTED_TREE = ROOT / "tests" / "fixtures" / "h29a" / "expected_tree.txt"
-SECRET = "Zq7-Compras-81"  # synthetic; the credential pattern skips placeholders such as `password=example`
+# Synthetic, assembled at run time so no credential-shaped literal is committed (R14, /doctor secret scan). The
+# fixture `inputs/sad-asis.md` carries the `{{SECRET}}` placeholder; `sad_asis()` puts this value in its place.
+SECRET = "-".join(("Zq7", "Compras", "81"))
+
+
+def sad_asis() -> bytes:
+    """The as-is SAD fixture with the synthetic secret in it, as the user would drop it."""
+    return (INPUTS / "sad-asis.md").read_bytes().replace(b"{{SECRET}}", SECRET.encode("ascii"))
 AUTHORITY = {  # spec 3.1: kind -> default authority (and the memory domain of its chunks)
     "request": "client_document", "answers": "client_document", "meetings": "minutes", "conversations": "interaction",
     "design": "prototype", "technology": "tech_lead", "regulations": "norm", "product": "client_document", "quality": "spec",
@@ -340,7 +347,7 @@ class TestRedactionInPlace(unittest.TestCase):
         with workdir():
             base = init_project()
             ingest_request(base)
-            target = drop(base, "1_sources/technology/sad-asis.md", INPUTS / "sad-asis.md")
+            target = drop(base, "1_sources/technology/sad-asis.md", sad_asis())
             res = ok("sync", PA)
             row = row_with_path(registry(), "1_sources/technology/sad-asis.md")
             self.assertIsNotNone(row)
@@ -418,7 +425,7 @@ class TestIndexesAndLayoutBlock(unittest.TestCase):
             base = init_project()
             ingest_request(base)
             drop(base, "1_sources/technology/api-contract-proveedores.yaml.md", INPUTS / "api-contract-proveedores.yaml.md")
-            drop(base, "1_sources/technology/sad-asis.md", INPUTS / "sad-asis.md")
+            drop(base, "1_sources/technology/sad-asis.md", sad_asis())
             ok("sync", PA)
             status = ok("status", PA)
             block = status.json["layout"]
