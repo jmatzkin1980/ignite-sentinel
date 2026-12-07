@@ -147,6 +147,12 @@ def _try_confirm(
         statements = normalized["statements"]
         item["statements"] = statements
         cite = f"{element['source_id']}:{element['line']}"
+        if change_id is None:  # H29-07: a statement word for word a gap-answer rule is the same rule: not written twice
+            from ..coverage_question import already_answered
+
+            statements, same = already_answered(project_id, statements, element_id)
+            if same:
+                result.setdefault("rules_already_decided", []).extend(same)
         _merge(result, _reconcile(project_id, change_id, element_id, statements, cite, language, speculative))
         item["rows"] = _element_rows(project_id, change_id, element_id)
     else:
@@ -203,6 +209,13 @@ def _finish(project_id: str, change_id: str, base: Path, store: dict, result: di
     ):
         write_sections(project_id, change_id)
     result["project_id"], result["change_id"] = project_id, change_id
+    if change_id is None:  # H29-07 (SC-04): an extraction row that looks like a gap-answer rule asks "one rule or two?"
+        from ..coverage_question import screen_overlap
+        from ..core.text import project_language
+
+        opened = screen_overlap(project_id, project_language(project_id))
+        if opened:
+            result["coverage_questions"] = opened
     result["review_path"] = str(write_review(project_id, change_id))
     return result
 

@@ -559,7 +559,8 @@ def apply_structured_gap_responses(
 
     apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
     before_questions = snapshot(project_id)
-    ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id)  # type: ignore[arg-type]
+    same_rules: list[dict[str, str]] = []
+    ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id, same_rules)  # type: ignore[arg-type]
     opened = opened_since(project_id, before_questions)
     if opened:
         recount(project_id, result)
@@ -575,6 +576,7 @@ def apply_structured_gap_responses(
         "partially_closed": [item["id"] for item in result["partially_closed"]],  # type: ignore[index]
         "open": [item["id"] for item in result["open"]],  # type: ignore[index]
         **({"coverage_questions": opened} if opened else {}),  # H29-02: the GAP-COV questions this /sync opened
+        **({"rules_already_decided": same_rules} if same_rules else {}),  # H29-07: the same rule as an extraction row, not written twice
     }
 
 
