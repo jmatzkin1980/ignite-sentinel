@@ -443,11 +443,11 @@ REGISTRY: tuple[Command, ...] = (
     Command("challenge", MUTATING, _project_source_change, skill="sentinel-challenge", skill_variants=(("--change", "sentinel-challenge §Change"),)),
     Command("scrutinize", MUTATING, _scrutinize, skill="sentinel-scrutiny", skill_variants=(("--change", "sentinel-scrutiny §Change"),)),
     Command("harvest", MUTATING, _harvest, skill="sentinel-brownfield-harvest"),  # IMP-262
-    # IMP-263: /split --assess writes 01_discovery/split_assessment.md and its JSON.
+    # IMP-263: /split --assess writes the split assessment (Markdown and JSON; layout keys split_assessment_md/json).
     Command("split", MUTATING, _split,
             mcp_params={"mode": ("assess", "propose", "confirm", "move", "close"), "release": ("close",)}, skill="sentinel-release-split",
             skill_variants=(("--change", "sentinel-release-split §Release split of a change"),)),
-    # IMP-274: /prototype --inventory writes 02_requirements/prototype/inventory.json and .md.
+    # IMP-274: /prototype --inventory writes the prototype inventory (JSON and Markdown; layout keys prototype_inventory_*).
     Command("prototype", MUTATING, _prototype, mcp_params={"mode": ("inventory", "trace", "manual")}, skill="sentinel-prototype-trace", skill_variants=(("--manual", "sentinel-prototype-manual"),)),
     Command("self-review", MUTATING, _self_review, skill="sentinel-self-review", skill_variants=(("--change", "sentinel-self-review §Change coherence"),)),
     Command("assume", MUTATING, _assume, skill="sentinel-assume", skill_variants=(("--change", "sentinel-assume §Change assumptions"),)),

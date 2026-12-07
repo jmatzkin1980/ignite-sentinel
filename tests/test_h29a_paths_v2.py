@@ -263,6 +263,25 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
                     for key in keys:
                         self.assertTrue(layout.rel(key), (mode, key))
 
+    def test_a_rejected_quote_in_our_own_report_is_not_evidence(self) -> None:
+        from sentinel.backlog.refinement import backlog_refinement_evidence_text
+        from sentinel.prd import composition_evidence_text
+
+        invented = "INVENTED-QUOTE-FROM-A-REJECTED-BLOCK"
+        for mode in ("legacy", "v2"):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._put(root, layout.rel("raw_client_requirement") + "/need.md", "REAL-CLIENT-TEXT\n")
+                self._put(root, layout.rel("gaps"), "GAP-TEXT\n")
+                self._put(root, layout.rel("composition_report"), f"| X | 4 | {invented} |\n")
+                self._put(root, layout.rel("self_review_dir", name="self_review_report.md"), invented + "\n")
+                self._put(root, layout.rel("feedback_report"), invented + "\n")
+                for text in (composition_evidence_text(root), backlog_refinement_evidence_text(root)):
+                    self.assertIn("REAL-CLIENT-TEXT", text, mode)
+                    self.assertIn("GAP-TEXT", text, mode)
+                    if mode == "v2":
+                        self.assertNotIn(invented, text)
+
 
 if __name__ == "__main__":
     unittest.main()

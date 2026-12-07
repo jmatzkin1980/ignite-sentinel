@@ -287,13 +287,24 @@ def composition_evidence_text(base: Path, change_id: str | None = None, project_
     roots = layout.outermost(layout.artifact_path(base, key) for key in (
         "sources_root", "discovery_dir", "requirements_dir", "changes_root"))
     parts: list[str] = []
+    own = agent_output_roots(base)  # v2: the reports of rejected quotes sit in 2_work, next to the evidence
     for root in roots:
         if not root.exists():
             continue
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
+            if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"} and not any(r in path.parents for r in own):
                 parts.append(path.read_text(encoding="utf-8", errors="ignore"))
     return "\n\n".join(parts)
+
+
+def agent_output_roots(base: Path) -> list[Path]:
+    """Sentinel's own agent-channel outputs (reports of rejected quotes included), which an evidence walk must never read.
+
+    In the 0.5x layout they sit outside the walked folders (compositions, self-review) or are walked as before (feedback,
+    refinements), so nothing changes there; in v2 `2_work` holds them next to the evidence, so they are excluded."""
+    if layout.ACTIVE == "legacy":
+        return []
+    return [layout.artifact_path(base, key) for key in ("compositions_dir", "self_review_dir", "feedback_dir", "refinements_dir")]
 
 
 def write_composition_report(project_id: str, accepted: list[dict[str, Any]], rejected: list[dict[str, str]], source: Path, change_id: str | None = None) -> Path:
