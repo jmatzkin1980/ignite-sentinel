@@ -5,7 +5,7 @@ owns it and whether it is kept, new for v2 artifacts, or a view of another famil
 (`D-N.M` is a view of `DEC`). `/validate` consults the registry to resolve the ids
 of structured citations (`citations.py`), and the schemas are tested against it.
 
-Retired ids are recorded in `06_traceability/retired_ids.json` and never reused:
+Retired ids are recorded in the workspace's `retired_ids.json` (`layout` key `retired_ids`) and never reused:
 `next_id` skips them, and a citation to one is a finding.
 """
 from __future__ import annotations
@@ -77,7 +77,9 @@ def graph_node_id_pattern() -> str:
 
 
 def retired_ids_path(base: Path) -> Path:
-    return base / id_registry()["retired_ids_file"]
+    from .core import layout
+
+    return layout.artifact_path(base, "retired_ids")
 
 
 def load_retired_ids(base: Path) -> dict[str, dict[str, str]]:

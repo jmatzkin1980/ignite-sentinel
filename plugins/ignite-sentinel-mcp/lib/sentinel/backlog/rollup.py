@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import parse_frontmatter
 from ..decisions import register_gate_override
 from ..workspace import read_json, state_path, update_state, workspace_path
@@ -19,7 +20,7 @@ def backlog_status(project_id: str, write: bool = True, override_source: Path | 
     epics = rollup_by_epic(stories)
     summary = rollup_summary(stories, epics)
     gate = backlog_status_gate(stories)
-    path = base / "04_backlog" / "BACKLOG.md"
+    path = layout.artifact_path(base, "backlog_board")
     if write:
         write_text(path, render_backlog_board(project_id, summary, epics, stories))
         update_state(project_id, backlog_rollup=summary, backlog_board_path=path.relative_to(base).as_posix())
@@ -49,7 +50,8 @@ def collect_story_rows(project_id: str) -> list[dict[str, Any]]:
     gates = state.get("story_gates", {}) if isinstance(state.get("story_gates", {}), dict) else {}
     readiness = readiness_by_story(project_id)
     rows: list[dict[str, Any]] = []
-    for path in sorted((base / "04_backlog").glob("US-*.md")) if (base / "04_backlog").exists() else []:
+    backlog_dir = layout.artifact_path(base, "backlog_dir")
+    for path in sorted(backlog_dir.glob("US-*.md")) if backlog_dir.exists() else []:
         story_id = path.stem
         text = path.read_text(encoding="utf-8")
         frontmatter = parse_frontmatter(text)
@@ -81,7 +83,7 @@ def collect_story_rows(project_id: str) -> list[dict[str, Any]]:
 
 
 def readiness_by_story(project_id: str) -> dict[str, dict[str, Any]]:
-    path = workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json"
+    path = layout.artifact_path(workspace_path(project_id), "implementation_readiness")
     pack = read_json(path, {})
     stories = pack.get("stories", []) if isinstance(pack, dict) else []
     return {
@@ -201,9 +203,11 @@ def render_backlog_board(
     epics: dict[str, dict[str, Any]],
     stories: list[dict[str, Any]],
 ) -> str:
+    story_files = layout.rel("backlog_item", name="US-NNN")
+    readiness_file = layout.rel("implementation_readiness")
     return f"""# Backlog Board - {project_id}
 
-This board is generated from `state.json`, `04_backlog/US-NNN.md`, and `08_context_packs/implementation_readiness.json`. It is a review view, not a second source of truth. Update story state through `/story-status`.
+This board is generated from `state.json`, `{story_files}`, and `{readiness_file}`. It is a review view, not a second source of truth. Update story state through `/story-status`.
 
 ## Summary
 

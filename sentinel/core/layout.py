@@ -325,6 +325,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("traceability_graph_md", "06_traceability/traceability_graph.md", "3_deliverables/traceability/traceability_graph.md",
        "release"),
     _f("id_registry", "06_traceability/id_registry.json", f"{STATE}/id_registry.json"),
+    _f("retired_ids", "06_traceability/retired_ids.json", f"{STATE}/retired_ids.json"),
     _f("command_protocol_log", "06_traceability/command_protocol_log.md", f"{STATE}/command_protocol_log.md"),
     _f("health_report", "06_traceability/health_report.md", "2_work/health/health_report.md", "release"),
     _f("health_report_json", "06_traceability/health_report.json", f"{STATE}/health_report.json", "release"),

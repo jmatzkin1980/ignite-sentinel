@@ -10,9 +10,10 @@ from typing import Any
 from .gates import backlog_gate_config
 from .rollup import backlog_status
 from .status import append_status_log, story_lifecycle_state, update_story_frontmatter
+from ..core import layout
 from ..core.graph import add_edge, add_node
 from ..ids import EVENT_PREFIX
-from ..workspace import load_config, read_json, update_state, utc_now, workspace_path, write_json
+from ..workspace import load_config, read_json, state_path, update_state, utc_now, workspace_path, write_json
 
 
 SPEC_UNIT_RE = re.compile(r"\bSPEC-U-\d{3}\b")
@@ -184,7 +185,7 @@ def _legacy_withdrawable(project_id: str, recorded: dict[str, Any], pairs: dict[
 
 
 def _status_before_stale(project_id: str, story_id: str) -> str:
-    path = workspace_path(project_id) / "04_backlog" / "status_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "status_log")
     before = "Draft"
     if path.exists():
         for line in path.read_text(encoding="utf-8").splitlines():
@@ -217,7 +218,7 @@ def mark_replaced_stories(project_id: str, stories: list[dict[str, Any]]) -> dic
     retired = {story_of_unit[unit]: gap for unit, gap in retired_unit.items() if unit in story_of_unit and story_of_unit[unit] not in pairs}
     for old, gap in retired.items():
         by_id[old]["retired_by"] = gap
-    state = read_json(workspace_path(project_id) / "state.json", {})
+    state = read_json(state_path(project_id), {})
     recorded = state.get("story_replacements", {})
     recorded = dict(recorded) if isinstance(recorded, dict) else {}
     fresh = {old: new for old, new in pairs.items() if (recorded.get(old) or {}).get("replaced_by") != new}
@@ -287,7 +288,7 @@ def story_spec_units(item: dict[str, Any]) -> set[str]:
 
 def _readiness_story_pack(project_id: str) -> tuple[Path, Path, dict[str, Any], list[dict[str, Any]]]:
     base = workspace_path(project_id)
-    readiness_path = base / "08_context_packs" / "implementation_readiness.json"
+    readiness_path = layout.artifact_path(base, "implementation_readiness")
     readiness = read_json(readiness_path, {})
     stories = readiness.get("stories", []) if isinstance(readiness, dict) else []
     return base, readiness_path, readiness, [item for item in stories if isinstance(item, dict)]
@@ -315,7 +316,7 @@ def _apply_story_staleness(
         "stale_reason": reason,
         **detail,
     }
-    story_path = base / "04_backlog" / f"{story_id}.md"
+    story_path = layout.artifact_path(base, "backlog_item", name=story_id)
     if story_path.exists():
         update_story_frontmatter(story_path, "Stale", owner)
     append_status_log(project_id, story_id, previous_status, "Stale", owner)
@@ -325,7 +326,7 @@ def _apply_story_staleness(
         project_id,
         EVENT_PREFIX,  # IMP-451 (H28 2d): an event, never a change number
         "story_staleness",
-        base / "04_backlog" / "status_log.md",
+        layout.artifact_path(base, "status_log"),
         change_message,
         status="applied",
         domain="delivery",
@@ -368,10 +369,18 @@ def scan_backlog_privacy(project_id: str) -> list[dict[str, Any]]:
     if backlog_privacy_scan_mode(project_id) == "off":
         return []
     base = workspace_path(project_id)
-    backlog_dir = base / "04_backlog"
-    if not backlog_dir.exists():
+    from ..change_requirements import known_change_ids
+
+    # the refinements (the project's and each change's) are inside the backlog folder in the 0.5x layout and apart from it in v2
+    # (outermost: no double walk)
+    scopes = [{}, *({"change": cid} for cid in known_change_ids(base))]
+    roots = layout.outermost([layout.artifact_path(base, "backlog_dir"),
+                              *(layout.artifact_path(base, "refinements_dir", **scope) for scope in scopes)])
+    files = {path for root in roots if root.exists() for path in root.rglob("*") if path.is_file()}
+    files |= {path for path in (layout.artifact_path(base, "accepted_refinements", **scope) for scope in scopes) if path.is_file()}
+    if not files:
         return []
-    return scan_backlog_texts(base, {path: path.read_text(encoding="utf-8") for path in sorted(backlog_dir.rglob("*")) if path.is_file() and path.suffix.lower() in {".md", ".json"}})
+    return scan_backlog_texts(base, {path: path.read_text(encoding="utf-8") for path in sorted(files) if path.suffix.lower() in {".md", ".json"}})
 
 
 def scan_backlog_texts(base: Path, texts: dict[Path, str]) -> list[dict[str, Any]]:

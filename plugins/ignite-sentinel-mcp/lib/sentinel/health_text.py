@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .health_catalog import BY_CODE, classify
 
 # the codes the producer already writes in the workspace language: the line is shown as it is
@@ -140,7 +141,7 @@ def _needs_context(groups: dict[str, str]) -> dict[str, str]:
     rest = groups["rest"]
     retrieve = _find(r"(/retrieve .+?)\.$", rest)
     tail = f" /ingest y /sync escriben uno; corré {retrieve}." if retrieve and "/ingest and /sync write one" in rest else ""
-    return {"pack": _find(r"^(\(.+?\))", rest, "(08_context_packs/*_focus.json)"), "tail": tail}
+    return {"pack": _find(r"^(\(.+?\))", rest, f"({layout.rel('packs_dir')}/*_focus.json)"), "tail": tail}
 
 
 def _extras(code: str, groups: dict[str, str], key: str) -> dict[str, str]:

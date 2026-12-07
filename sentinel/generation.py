@@ -14,6 +14,7 @@ from .backlog.status import apply_lifecycle_to_stories, audit_acceptance_criteri
 from .backlog.gates import evaluate_story_gates, update_story_gate_state
 from .backlog.rollup import backlog_status
 from .assumptions import persist_assumptions_projection
+from .core import layout
 from .core.markdown import parse_table_rows
 from .deltas import DELTA_LEGEND, DeltaStatus, delta_marker
 from .compilers.backlog import (
@@ -154,7 +155,7 @@ def record_regeneration_diff(project_id: str, artifact_label: str, old_text: str
     removed_lines = sum(1 for line in diff if line.startswith("-") and not line.startswith("---"))
 
     base = workspace_path(project_id)
-    out_dir = base / "07_changes" / "04_regeneration"
+    out_dir = layout.artifact_path(base, "regeneration_dir")
     out_dir.mkdir(parents=True, exist_ok=True)
     state = read_json(state_path(project_id), {})
     change_id = state.get("last_change_id") or "N/A"
@@ -271,11 +272,11 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     ears_rows = load_ears_requirements(project_id)
     out_of_force = rules_out_of_force(project_id, ears_rows)
     refresh_out_of_force_section(project_id, out_of_force)
-    req_path = base / "02_requirements" / "requirements.md"
-    brief_path = base / "02_requirements" / "project-brief.md"
+    req_path = layout.artifact_path(base, "requirements")
+    brief_path = layout.artifact_path(base, "brief")
     source_path = brief_path if brief_path.exists() else req_path
     req_text = source_path.read_text(encoding="utf-8")
-    raw_dir = base / "00_raw"
+    raw_dir = layout.artifact_path(base, "sources_root")
     raw_parts = []
     if raw_dir.exists():
         for raw_file in sorted(raw_dir.rglob("*")):
@@ -287,8 +288,8 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     context["prd_sections"] = generation_context["sections"]
     context["ears_requirements"] = ears_rows
     context["ears_out_of_force"] = out_of_force
-    seed_text = read_artifact_text(base / "01_discovery" / "identity_seeds.md")
-    decision_text = read_artifact_text(base / "01_discovery" / "decisions.md")
+    seed_text = read_artifact_text(layout.artifact_path(base, "identity_seeds"))
+    decision_text = read_artifact_text(layout.artifact_path(base, "decisions"))
     context["gap_answers"] = parse_gap_answers(seed_text + "\n" + decision_text)
     context["non_goals"] = parse_non_goals(decision_text)
     context["decided_values"] = decided_values(project_id)  # H29-08: the values a confirmed decision settled, for the PRD and the specs
@@ -296,8 +297,8 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     state = read_json(state_path(project_id), {})
     # IMP-324: "es" or "en"; a missing or "auto" language used to default to Spanish here.
     language = "es" if str(state.get("project_language", "")).lower().startswith("es") else "en"
-    prd_path = base / "03_specs" / "prd.md"
-    specs_path = base / "03_specs" / "specs.md"
+    prd_path = layout.artifact_path(base, "prd")
+    specs_path = layout.artifact_path(base, "specs")
     previous_prd = prd_path.read_text(encoding="utf-8") if prd_path.exists() else ""
     previous_specs = specs_path.read_text(encoding="utf-8") if specs_path.exists() else ""
     previous_spec_units = spec_unit_snapshot(base)
@@ -342,7 +343,7 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     broker.index_artifact(
         spec_id, "spec", specs_path, specs_path.read_text(encoding="utf-8"), trace_ids=trace_ids
     )
-    req_path_for_units = base / "02_requirements" / "requirements.md"
+    req_path_for_units = layout.artifact_path(base, "requirements")
     for unit in spec_units:
         unit_id = str(unit["id"])
         unit_path = Path(str(unit["path"]))
@@ -436,8 +437,8 @@ def _generate_backlog(
     enforce_foundation_drift_gate(project_id, "backlog", config)
     # IMP-198: CLI flag takes precedence over the optional config field; default = user.
     effective_story_format = normalize_story_format(story_format or config.get("story_format"))
-    spec_path = base / "03_specs" / "specs.md"
-    prd_path = base / "03_specs" / "prd.md"
+    spec_path = layout.artifact_path(base, "specs")
+    prd_path = layout.artifact_path(base, "prd")
     spec_text = spec_path.read_text(encoding="utf-8") if spec_path.exists() else ""
     prd_text = prd_path.read_text(encoding="utf-8") if prd_path.exists() else ""
     backlog_context = build_backlog_generation_context(project_id, spec_text, prd_text)
@@ -461,16 +462,16 @@ def _generate_backlog(
     readiness_pack = build_implementation_readiness_pack(project_id, all_story_specs, backlog_context)
     slice_plan = generate_slice_plan(project_id, all_story_specs, readiness_pack)
     backlog_context["implementation_readiness"] = {
-        "path": "08_context_packs/implementation_readiness.json",
+        "path": layout.rel("implementation_readiness"),
         "verdict": readiness_pack["verdict"],
     }
     backlog_context["slice_plan"] = {
-        "path": "04_backlog/SLICE-PLAN.md",
-        "json_path": "08_context_packs/slice_plan.json",
+        "path": layout.rel("slice_plan_md"),
+        "json_path": layout.rel("slice_plan_json"),
     }
-    write_json(base / "08_context_packs" / "backlog_generation.json", backlog_context)
+    write_json(layout.artifact_path(base, "backlog_generation"), backlog_context)
 
-    epic_path = base / "04_backlog" / "EPIC-001.md"
+    epic_path = layout.artifact_path(base, "backlog_item", name="EPIC-001")
     previous_epic = epic_path.read_text(encoding="utf-8") if epic_path.exists() else ""
     write_text(epic_path, render_epic(project_id, story_specs, backlog_context, effective_story_format))
     # IMP-435: the BA's accepted refinements are rendered again below, so they are not a change of the regenerated epic
@@ -485,7 +486,7 @@ def _generate_backlog(
     active_story_paths: set[Path] = set()
     story_paths: list[Path] = []
     for index, story_spec in enumerate(story_specs, start=1):
-        story_path = base / "04_backlog" / (f"{story_spec['id']}.md" if stable_ids else f"US-{index:03d}.md")
+        story_path = layout.artifact_path(base, "backlog_item", name=story_spec["id"] if stable_ids else f"US-{index:03d}")
         story_paths.append(story_path)
         write_text(story_path, carry_modificada_por(story_path, render_story(project_id, epic_id, story_spec, effective_story_format)))
         active_story_paths.add(story_path)
@@ -508,7 +509,7 @@ def _generate_backlog(
 
     epic_ids = [epic_id]
     if enabler_specs:
-        enabler_epic_path = base / "04_backlog" / "EPIC-002-cross-cutting-enablers.md"
+        enabler_epic_path = layout.artifact_path(base, "backlog_item", name="EPIC-002-cross-cutting-enablers")
         write_text(enabler_epic_path, render_enabler_epic(project_id, enabler_specs, story_specs, backlog_context, effective_story_format))
         enabler_epic_id = add_node(
             project_id,
@@ -522,7 +523,7 @@ def _generate_backlog(
         for spec in specs:
             add_edge(project_id, spec["id"], enabler_epic_id, "decomposes_to")
         for index, enabler_spec in enumerate(enabler_specs, start=len(story_specs) + 1):
-            story_path = base / "04_backlog" / (f"{enabler_spec['id']}.md" if stable_ids else f"US-{index:03d}.md")
+            story_path = layout.artifact_path(base, "backlog_item", name=enabler_spec["id"] if stable_ids else f"US-{index:03d}")
             story_paths.append(story_path)
             write_text(story_path, render_story(project_id, enabler_epic_id, enabler_spec, effective_story_format))
             active_story_paths.add(story_path)
@@ -549,7 +550,7 @@ def _generate_backlog(
             trace_ids=[enabler_epic_id, *[item["id"] for item in enabler_specs]],
         )
 
-    for stale_story_path in (base / "04_backlog").glob("US-*.md"):
+    for stale_story_path in layout.artifact_path(base, "backlog_dir").glob("US-*.md"):
         if stale_story_path not in active_story_paths and not is_change_story(stale_story_path):
             remove(stale_story_path)
 
@@ -560,10 +561,10 @@ def _generate_backlog(
     broker = shared_broker(project_id)
     broker.index_artifact(epic_id, "epic", epic_path, epic_path.read_text(encoding="utf-8"), trace_ids=[epic_id, *story_ids])
     for story_id, ac_id, story_spec, recorded_path in zip(story_ids, acceptance_ids, all_story_specs, story_paths):
-        story_path = recorded_path if stable_ids else base / "04_backlog" / f"{story_id}.md"
+        story_path = recorded_path if stable_ids else layout.artifact_path(base, "backlog_item", name=story_id)
         if not story_path.exists():
             numeric = int(story_id.split("-", 1)[1])
-            story_path = base / "04_backlog" / f"US-{numeric:03d}.md"
+            story_path = layout.artifact_path(base, "backlog_item", name=f"US-{numeric:03d}")
         broker.index_artifact(
             story_id,
             "user_story",
@@ -587,7 +588,7 @@ def _generate_backlog(
         "path": str(epic_path),
         "story_count": str(len(story_ids)),
         "epic_count": str(len(epic_ids)),
-        "implementation_readiness": str(base / "08_context_packs" / "implementation_readiness.json"),
+        "implementation_readiness": str(layout.artifact_path(base, "implementation_readiness")),
         "backlog_board": board["path"],
         "slice_plan": slice_plan["path"],
         "slice_plan_json": slice_plan["json_path"],
@@ -675,7 +676,7 @@ def build_backlog_generation_context(
         "per_story": {},
     }
     pack["domain_context_coverage"] = build_domain_context_coverage(pack)
-    write_json(workspace_path(project_id) / "08_context_packs" / "backlog_generation.json", pack)
+    write_json(layout.artifact_path(workspace_path(project_id), "backlog_generation"), pack)
     return pack
 
 
@@ -718,7 +719,7 @@ def build_implementation_readiness_pack(
         "verdict": verdict,
         "summary": summary,
         "generated_from": {
-            "backlog_context_pack": "08_context_packs/backlog_generation.json",
+            "backlog_context_pack": layout.rel("backlog_generation"),
             "domain_context_snapshot": backlog_context.get("domain_context_snapshot", domain_context_snapshot(project_id)),
         },
         "retrieval_contract": {
@@ -730,11 +731,11 @@ def build_implementation_readiness_pack(
     # IMP-393: the change stories' items are not the project's to drop
     current_ids = {str(item["story_id"]) for item in readiness_items}
     own_count = len(readiness_items)
-    previous = read_json(workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json", {})
+    previous = read_json(layout.artifact_path(workspace_path(project_id), "implementation_readiness"), {})
     for old in previous.get("stories", []) if id_registry.registry_active(project_id) and isinstance(previous, dict) else []:
         old_id = str(old.get("story_id", "")) if isinstance(old, dict) else ""
         if old_id and old_id not in current_ids and is_change_story(
-            workspace_path(project_id) / "04_backlog" / f"{old_id}.md"
+            layout.artifact_path(workspace_path(project_id), "backlog_item", name=old_id)
         ):
             pack["stories"].append(old)
     if len(pack["stories"]) != own_count:
@@ -743,7 +744,7 @@ def build_implementation_readiness_pack(
         pack["verdict"], pack["summary"] = _readiness_summary(pack["stories"])
     state = read_json(state_path(project_id), {})
     pack["stale_spec_units"] = state.get("stale_spec_units", [])
-    path = workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json"
+    path = layout.artifact_path(workspace_path(project_id), "implementation_readiness")
     write_json(path, pack)
     persist_assumptions_projection(project_id)
     shared_broker(project_id).index_artifact(
@@ -796,7 +797,7 @@ def implementation_readiness_for_story(story: dict[str, Any]) -> dict[str, Any]:
         "source_unit": story.get("source_unit", "[PENDING INPUT]"),
         "slicing": story.get("slicing", "[PENDING INPUT]"),
         "slicing_rationale": story.get("slicing_rationale", "[PENDING INPUT]"),
-        "context_pack": story.get("context_pack", "08_context_packs/backlog_generation.json"),
+        "context_pack": story.get("context_pack", layout.rel("backlog_generation")),
         "context_pack_section": story.get("context_pack_section", ""),
     }
     if isinstance(story.get("source_units"), list):
@@ -952,7 +953,7 @@ def ears_node_status(ears_id: str, out_of_force: dict[str, dict[str, str]]) -> s
 
 
 def load_ears_requirements(project_id: str) -> list[dict[str, str]]:
-    req_path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    req_path = layout.artifact_path(workspace_path(project_id), "requirements")
     if not req_path.exists():
         return []
     return parse_ears_requirements(req_path.read_text(encoding="utf-8"))
@@ -1053,5 +1054,5 @@ def build_specs_generation_context(
         "disclosure_budget": disclosure_budget,
         "sections": sections,
     }
-    write_json(workspace_path(project_id) / "08_context_packs" / "specs_generation.json", pack)
+    write_json(layout.artifact_path(workspace_path(project_id), "specs_generation"), pack)
     return pack

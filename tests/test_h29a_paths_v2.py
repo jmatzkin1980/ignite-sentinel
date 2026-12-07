@@ -137,5 +137,132 @@ class TestScansOverChangeFolders(unittest.TestCase):
                     self.assertNotEqual(before, _inputs_stamp("P", CHG), mode)
 
 
+
+class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
+    """H29a R-a (Task 6): specs, backlog and quality resolve through the catalog in v2, and writer and reader share a key."""
+
+    def _put(self, root: Path, rel_path: str, text: str = "x\n") -> Path:
+        path = root / rel_path
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def test_the_change_specs_paths_follow_the_release(self) -> None:
+        from sentinel.compilers.change_backlog import _specs_path, _units_path
+
+        self.assertEqual(_specs_path(CHG), "03_specs/CHG-001/specs.md")
+        self.assertEqual(_specs_path(CHG, "r1"), "03_specs/CHG-001/r1/specs.md")
+        self.assertEqual(_units_path(CHG, "r1"), "03_specs/CHG-001/r1/units")
+        with layout.active("v2"):
+            self.assertEqual(_specs_path(CHG), "4_changes/CHG-001/3_deliverables/specs/specs.md")
+            self.assertEqual(_specs_path(CHG, "r1"), "4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md")
+            self.assertEqual(_units_path(CHG, "r1.1"), "4_changes/CHG-001/3_deliverables/releases/R1.1/specs/units")
+
+    def test_the_releases_of_a_change_come_from_its_state_not_from_a_glob(self) -> None:
+        from sentinel.compilers.change_backlog import _derived_release_ids
+
+        for mode in ("legacy", "v2"):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._put(root, layout.rel("state"), json.dumps(
+                    {"changes": {CHG: {"backlog_releases": {"r1": {}, "r1.1": {}}}}}))
+                self.assertEqual(_derived_release_ids(root, CHG), ["r1", "r1.1"], mode)
+        with layout.active("legacy"), tempfile.TemporaryDirectory() as tmp:  # a 0.5x folder of a release the state does not know
+            root = Path(tmp)
+            self._put(root, layout.rel("state"), json.dumps({"changes": {CHG: {"backlog_releases": {"r1": {}}}}}))
+            self._put(root, layout.rel("slice_plan_md", change=CHG, release="r2"))
+            self.assertEqual(_derived_release_ids(root, CHG), ["r1", "r2"])
+
+    def test_the_change_units_of_every_change_are_found(self) -> None:
+        from sentinel.compilers.specs import _change_unit_files
+
+        for mode in ("legacy", "v2"):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._put(root, layout.rel("state"), json.dumps({"changes": {CHG: {}, "CHG-002": {}}}))
+                first = self._put(root, layout.rel("units_dir", change=CHG, name="SPEC-U-001.md"))
+                second = self._put(root, layout.rel("units_dir", change="CHG-002", name="SPEC-U-002.md"))
+                self._put(root, layout.rel("units_dir", name="SPEC-U-003.md"))  # the project's own unit is not a change's
+                self.assertEqual(_change_unit_files(root), [first, second], mode)
+
+    def test_the_project_units_snapshot_reads_the_units_folder(self) -> None:
+        from sentinel.compilers.specs import spec_unit_snapshot
+
+        for mode in ("legacy", "v2"):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._put(root, layout.rel("units_dir", name="SPEC-U-001.md"), "---\nid: SPEC-U-001\n---\n")
+                self.assertEqual(list(spec_unit_snapshot(root)), ["SPEC-U-001"], mode)
+
+    def test_retired_ids_are_written_and_read_through_one_key(self) -> None:
+        from sentinel.ids import load_retired_ids, retire_id, retired_ids_path
+
+        for mode, tail in (("legacy", "06_traceability/retired_ids.json"), ("v2", ".sentinel/state/retired_ids.json")):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                retire_id(root, "US-003", "merged into US-001", "US-001")
+                self.assertEqual(retired_ids_path(root), root / tail)
+                self.assertTrue((root / tail).is_file(), mode)
+                self.assertEqual(load_retired_ids(root)["US-003"]["replacement"], "US-001", mode)
+
+    def test_the_requirements_source_of_a_change_is_in_the_change_folder(self) -> None:
+        from sentinel.compilers.prd import requirements_source_ref
+
+        self.assertEqual(requirements_source_ref("requirements.md"), "02_requirements/requirements.md")
+        self.assertEqual(requirements_source_ref("CHG-001/project-brief.md"), "02_requirements/CHG-001/project-brief.md")
+        with layout.active("v2"):
+            self.assertEqual(requirements_source_ref("requirements.md"), "3_deliverables/brief/requirements.md")
+            self.assertEqual(requirements_source_ref("CHG-001/project-brief.md"),
+                             "4_changes/CHG-001/3_deliverables/brief/project-brief.md")
+
+    def test_the_agent_payload_archives_and_their_readers_share_keys(self) -> None:
+        # refinements, compositions and feedback: the archived JSON payload and the record a later command re-reads are state,
+        # the report a person reads stays with the work; a change's own copies are rooted in the change
+        with layout.active("v2"):
+            self.assertEqual(layout.rel("refinements_dir", change=CHG, name="p.json"),
+                             ".sentinel/state/changes/CHG-001/refinements/p.json")
+            self.assertEqual(layout.rel("accepted_refinements", change=CHG),
+                             ".sentinel/state/changes/CHG-001/refinements/accepted_refinements.json")
+            self.assertEqual(layout.rel("refinement_report", change=CHG), "4_changes/CHG-001/2_work/refinements/refinement_report.md")
+            self.assertEqual(layout.rel("compositions_dir", name="c.json"), ".sentinel/state/compositions/c.json")
+            self.assertEqual(layout.rel("accepted_blocks"), ".sentinel/state/compositions/accepted_blocks.json")
+            self.assertEqual(layout.rel("feedback_dir", name="f.json"), ".sentinel/state/implementation_feedback/f.json")
+            self.assertEqual(layout.rel("feedback_report"), "2_work/implementation_feedback/feedback_report.md")
+
+    def test_the_default_slice_plan_names_the_active_layout(self) -> None:
+        from sentinel.slice_plan import render_slice_plan
+
+        plan = {"phases": {"enabler_phase": [], "implementation_waves": []}, "checkpoints": [], "pre_handoff_gate": {},
+                "summary": {"stories_total": 0, "enablers_total": 0, "value_stories_total": 0, "waves_total": 0}}
+        legacy = render_slice_plan("P", plan)
+        self.assertIn("`04_backlog/US-NNN.md`", legacy)
+        self.assertIn("`08_context_packs/implementation_readiness.json`", legacy)
+        with layout.active("v2"):
+            text = render_slice_plan("P", plan)
+        self.assertIn("`3_deliverables/backlog/US-NNN.md`", text)
+        self.assertIn("`.sentinel/state/backlog/implementation_readiness.json`", text)
+        self.assertIn(".sentinel/state/backlog/slice_plan.json#handoff_packs", text)
+
+    def test_the_domain_packs_are_the_source_kind_folders(self) -> None:
+        from sentinel.deliverables import domain_pack_warnings
+
+        for mode, folder in (("legacy", "00_raw/02_technology_context"), ("v2", "1_sources/technology")):
+            with layout.active(mode), tempfile.TemporaryDirectory() as tmp:
+                root = Path(tmp)
+                self._put(root, f"{folder}/sad.md", "no frontmatter\n")
+                warnings = domain_pack_warnings(root)
+                self.assertEqual(len(warnings), 1, mode)
+                self.assertTrue(warnings[0].startswith(f"{folder}/sad.md:"), warnings)
+
+    def test_the_domain_snapshot_folders_resolve_in_both_layouts(self) -> None:
+        from sentinel.compilers.slicing import DOMAIN_CONTEXT_KEYS
+
+        for mode in ("legacy", "v2"):
+            with layout.active(mode):
+                for keys in DOMAIN_CONTEXT_KEYS.values():
+                    for key in keys:
+                        self.assertTrue(layout.rel(key), (mode, key))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -6,6 +6,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from .core import layout
 from .commands import COMMANDS, VIEW_ARTIFACTS, build_parser, skill_for_next_text  # noqa: F401  IMP-303: the single command registry
 from .errors import EXIT_BUG, EXIT_OK, EXIT_VERDICT, exit_code_for, next_step_for, utf8_streams
 from .protocols import postflight_command, preflight_command
@@ -61,7 +62,7 @@ TEXT_PROJECT = {
         "joiner": " y ",
         "still_missing": "{what} todavía falta",
         "settings_warning": "los ajustes del brief no están confirmados: {what}; GAP-BRIEF-PROFILE sigue abierto. Corré {again}.",
-        "refinements_dropped": "refinamientos aceptados que no se renderizaron de nuevo, su historia ya no existe: {ids}. Ver 04_backlog/refinements/rerender_report.md.",
+        "refinements_dropped": "refinamientos aceptados que no se renderizaron de nuevo, su historia ya no existe: {ids}. Ver {report}.",
         "source_missing": "no se encontró el archivo de --source: {source}",
         "source_is_folder": "--source debe ser un archivo, no una carpeta: {source}",
         "source_folder_next": "Pasá el archivo.",
@@ -76,7 +77,7 @@ TEXT_PROJECT = {
         "joiner": " and ",
         "still_missing": "{what} still missing",
         "settings_warning": "the brief settings are not confirmed: {what}; GAP-BRIEF-PROFILE stays open. Run {again}.",
-        "refinements_dropped": "accepted refinements not rendered again, their target story is gone: {ids}. See 04_backlog/refinements/rerender_report.md.",
+        "refinements_dropped": "accepted refinements not rendered again, their target story is gone: {ids}. See {report}.",
         "source_missing": "--source file not found: {source}",
         "source_is_folder": "--source must be a file, not a folder: {source}",
         "source_folder_next": "Pass the file itself.",
@@ -106,7 +107,7 @@ def main(argv: list[str] | None = None) -> int:
         # IMP-299: one command at a time per workspace (exit 6 after a bounded wait).
         workspace = command_workspace(args)
         with command_scope(args.command, workspace):
-            if workspace is not None and (workspace / "state.json").is_file():
+            if workspace is not None and layout.artifact_path(workspace, "state").is_file():
                 from .core.state import migrate_state
 
                 migrate_state(args.project_id)  # IMP-300: a 0.9.0 workspace, once; a newer schema exits 3
@@ -894,7 +895,8 @@ def _run_project_command(args) -> int:
                 )
             if result.get("refinements_dropped"):  # IMP-435 (A-02)
                 print("sentinel warning: " + _project_text(args.project_id)["refinements_dropped"].format(
-                    ids=", ".join(result["refinements_dropped"])), file=sys.stderr)
+                    ids=", ".join(result["refinements_dropped"]),
+                    report=layout.rel("rerender_report", change=getattr(args, "change", None) or None)), file=sys.stderr)
             print_json(result)
         elif args.command == "backlog-status":
             from .backlog.rollup import backlog_status

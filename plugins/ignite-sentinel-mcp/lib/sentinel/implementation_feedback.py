@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.markdown import parse_frontmatter, table_cell
 from .core.graph import add_edge, add_node, upsert_node
 from .core.markdown import parse_table_rows, split_table_row
@@ -29,9 +30,10 @@ GAP_ID_RE = re.compile(r"GAP-FEEDBACK-(\d+)")
 
 def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, object]:
     base = workspace_path(project_id)
-    if not any((base / "04_backlog").glob("EPIC-*.md")):
+    if not any(layout.artifact_path(base, "backlog_dir").glob("EPIC-*.md")):
         # IMP-312: /init creates the folder; the backlog exists once /backlog wrote an epic
-        raise ImplementationFeedbackError("Cannot process implementation feedback before /backlog creates 04_backlog/EPIC-001.md.", gate=True)
+        raise ImplementationFeedbackError(
+            f"Cannot process implementation feedback before /backlog creates {layout.rel('backlog_item', name='EPIC-001')}.", gate=True)
     if not source.exists():
         raise ImplementationFeedbackError(f"Implementation feedback source not found: {source}")
 
@@ -53,12 +55,12 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
         write_feedback_report(project_id, accepted, rejected, source, story_index)
         raise ImplementationFeedbackError(
             "No implementation feedback findings were accepted: " + rejection_summary(rejected)
-            + " Details in 07_changes/05_implementation_feedback/feedback_report.md."
+            + f" Details in {layout.rel('feedback_report')}."
         )
 
-    feedback_dir = base / "07_changes" / "05_implementation_feedback"
-    feedback_dir.mkdir(parents=True, exist_ok=True)
-    archived = unique_path(feedback_dir / source.name)
+    layout.artifact_path(base, "feedback_dir").mkdir(parents=True, exist_ok=True)
+    archived = unique_path(layout.artifact_path(base, "feedback_dir", name=source.name))
+    archived.parent.mkdir(parents=True, exist_ok=True)
     archive_payload(base, source, archived)
     for item in accepted:
         item["source_file"] = archived.name  # IMP-441 (D-30): the report groups the accumulated findings by this file
@@ -257,12 +259,12 @@ def load_story_index(base: Path, project_id: str | None = None) -> dict[str, dic
     """The stories a finding may name; a story of a change also carries its `change` and the units it may be judged by."""
     stories: dict[str, dict[str, Any]] = {}
     valid_by_change: dict[str, set[str]] = {}
-    readiness = read_json(base / "08_context_packs" / "implementation_readiness.json", {})
+    readiness = read_json(layout.artifact_path(base, "implementation_readiness"), {})
     readiness_by_story = {
         str(item.get("story_id")): item
         for item in readiness.get("stories", []) if isinstance(item, dict) and item.get("story_id")
     } if isinstance(readiness, dict) else {}
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         text = path.read_text(encoding="utf-8")
         story_id = path.stem
         readiness_item = readiness_by_story.get(story_id, {})
@@ -336,7 +338,7 @@ def refresh_feedback_story_gates(project_id: str, findings: list[dict[str, Any]]
         story = story_for_gate(project_id, story_id, owner)
         gate_result = evaluate_story_gates(project_id, story)
         update_story_gate_state(project_id, story_id, gate_result)
-        story_path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
+        story_path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
         if story_path.exists():
             update_story_gate_sections(story_path, gate_result)
 
@@ -402,7 +404,7 @@ def write_feedback_report(
 ) -> Path:
     from .core.text import project_language
 
-    path = workspace_path(project_id) / "07_changes" / "05_implementation_feedback" / "feedback_report.md"
+    path = layout.artifact_path(workspace_path(project_id), "feedback_report")
     findings = report_findings(project_id, accepted)
     # IMP-433: the Change column appears only when a listed finding is on a story of a change (the project's report is untouched)
     changes = {item["id"]: str((story_index or {}).get(item["story_id"], {}).get("change", "")) for item in findings}
@@ -462,7 +464,7 @@ This report records downstream implementation findings as governed feedback. Fin
 
 
 def feedback_gaps_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "01_discovery" / "implementation_feedback_gaps.md"
+    return layout.artifact_path(workspace_path(project_id), "feedback_gaps")
 
 
 def existing_gap_rows(path: Path) -> dict[str, str]:

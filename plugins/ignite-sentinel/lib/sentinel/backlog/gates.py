@@ -7,6 +7,7 @@ from typing import Any
 
 from ..gaps import BLOCKING_GAP_STATUSES, blocking_severities, is_blocking, parse_gap_rows
 from ..implementation_feedback import open_feedback_for_story
+from ..core import layout
 from ..core.graph import add_edge, add_node
 from ..workspace import load_config, read_json, state_path, update_state, workspace_path
 from ..core.io import write_text
@@ -135,7 +136,7 @@ def blocking_gaps_for_trace(project_id: str, trace: list[str]) -> list[str]:
         return []
     config = load_config(project_id)
     blocking = blocking_severities(config)
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     gaps = parse_gap_rows(path.read_text(encoding="utf-8")) if path.exists() else []
     trace_tokens = {item for item in trace if item.startswith("GAP-")}
     result: list[str] = []
@@ -172,7 +173,7 @@ def register_acceptance_evidence(project_id: str, story_id: str, source: Path) -
     source = source.resolve()
     if not source.exists() or not source.is_file():
         raise InputError(f"Acceptance evidence file does not exist: {source}")
-    target_dir = base / "04_backlog" / "acceptance_evidence"
+    target_dir = layout.artifact_path(base, "acceptance_evidence_dir")
     target_dir.mkdir(parents=True, exist_ok=True)
     target = target_dir / f"{story_id}-{source.name}"
     write_text(target, source.read_text(encoding="utf-8"))
@@ -206,7 +207,7 @@ def story_node_id(project_id: str, story_id: str) -> str:
     for node in load_graph(project_id).get("nodes", []):
         if str(node.get("type")) != "user_story":
             continue
-        if str(node.get("path", "")).endswith(f"04_backlog/{story_id}.md"):
+        if str(node.get("path", "")).endswith(layout.rel("backlog_item", name=story_id)):
             return str(node.get("id", ""))
     return ""
 

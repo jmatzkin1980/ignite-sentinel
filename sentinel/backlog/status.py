@@ -13,6 +13,7 @@ from .gates import (
     update_story_gate_state,
 )
 from .rollup import backlog_status
+from ..core import layout
 from ..core.markdown import parse_frontmatter, parse_table_rows, update_frontmatter_keys
 from ..core.graph import add_edge, add_node, nodes_by_type
 from ..deltas import DELTA_LEGEND, delta_marker
@@ -133,9 +134,9 @@ def apply_lifecycle_to_stories(project_id: str, stories: list[dict[str, Any]]) -
             },
         )
     # IMP-393: a change's stories are not the project run's to drop; project stories keep today's behaviour.
-    base = workspace_path(project_id) / "04_backlog"
+    base = workspace_path(project_id)
     for story_id, previous in lifecycle.items():
-        if story_id not in merged and is_change_story(base / f"{story_id}.md"):
+        if story_id not in merged and is_change_story(layout.artifact_path(base, "backlog_item", name=story_id)):
             merged[story_id] = previous
     update_state(project_id, story_lifecycle=merged)
     return merged
@@ -152,9 +153,9 @@ def update_story_status(
     story_id = normalize_story_id(story_id, project_id)
     next_status = normalize_story_status(status, project_id)
     base = workspace_path(project_id)
-    story_path = base / "04_backlog" / f"{story_id}.md"
+    story_path = layout.artifact_path(base, "backlog_item", name=story_id)
     if not story_path.exists():
-        known = sorted(path.stem for path in (base / "04_backlog").glob("US-*.md"))
+        known = sorted(path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md"))
         if not known:
             raise StoryGateRefusal(text["no_backlog"].format(story=story_id),
                                    next_step=f"/backlog {project_id}")
@@ -202,7 +203,7 @@ def update_story_status(
         project_id,
         EVENT_PREFIX,
         "story_status_change",
-        base / "04_backlog" / "status_log.md",
+        layout.artifact_path(base, "status_log"),
         f"{story_id} {current_status} -> {next_status}",
         status="applied",
         domain="delivery",
@@ -244,7 +245,7 @@ def transition_warnings(status: str, gate_result: dict[str, Any]) -> list[str]:
 
 def story_for_gate(project_id: str, story_id: str, owner: str) -> dict[str, Any]:
     readiness = readiness_item_for_story(project_id, story_id)
-    story_path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
+    story_path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
     text = story_path.read_text(encoding="utf-8")
     return {
         "id": story_id,
@@ -258,7 +259,7 @@ def story_for_gate(project_id: str, story_id: str, owner: str) -> dict[str, Any]
 
 
 def readiness_item_for_story(project_id: str, story_id: str) -> dict[str, Any]:
-    path = workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json"
+    path = layout.artifact_path(workspace_path(project_id), "implementation_readiness")
     pack = read_json(path, {})
     for item in pack.get("stories", []) if isinstance(pack, dict) else []:
         if item.get("story_id") == story_id:
@@ -291,7 +292,7 @@ def register_acceptance_criteria_freeze(project_id: str, story_id: str, story_pa
         "version": AC_FREEZE_VERSION,
         "story_id": story_id,
         "frozen_at": utc_now(),
-        "source": f"04_backlog/{story_id}.md",
+        "source": layout.rel("backlog_item", name=story_id),
         "trigger": "/story-status --set Ready",
         "items": acceptance_snapshot_from_items(acceptance_snapshot_from_story_markdown(text)),
     }
@@ -448,7 +449,7 @@ def acceptance_delta(
 
 
 def write_acceptance_criteria_delta_report(project_id: str, deltas: list[dict[str, Any]]) -> Path:
-    path = workspace_path(project_id) / "04_backlog" / "acceptance_criteria_deltas.md"
+    path = layout.artifact_path(workspace_path(project_id), "ac_deltas")
     timestamp = utc_now()
     rows = "\n".join(
         "| {story} | `{ac}` | {delta} | {kind} | {before} | {after} |".format(
@@ -526,7 +527,7 @@ def normalize_story_id(value: str, project_id: str | None = None) -> str:
 
 
 def story_node_id(project_id: str, story_id: str) -> str:
-    expected = f"04_backlog/{story_id}.md"
+    expected = layout.rel("backlog_item", name=story_id)
     for node in nodes_by_type(project_id, "user_story"):
         path = str(node.get("path", ""))
         if path.endswith(expected):
@@ -607,7 +608,7 @@ def render_gate_missing_block(label: str, gate: dict[str, Any]) -> str:
 
 
 def append_status_log(project_id: str, story_id: str, previous: str, status: str, owner: str) -> Path:
-    path = workspace_path(project_id) / "04_backlog" / "status_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "status_log")
     timestamp = utc_now()
     if path.exists():
         text = path.read_text(encoding="utf-8").rstrip()

@@ -4,6 +4,7 @@ from collections import defaultdict
 from typing import Any
 
 from .backlog.hooks import enforce_pre_handoff_gate
+from .core import layout
 from .memory import shared_broker
 from .workspace import workspace_path, write_json
 from .core.io import write_text
@@ -14,8 +15,8 @@ def generate_slice_plan(
     stories: list[dict[str, Any]],
     readiness_pack: dict[str, Any],
     *,
-    md_rel: str = "04_backlog/SLICE-PLAN.md",
-    json_rel: str = "08_context_packs/slice_plan.json",
+    md_rel: str | None = None,
+    json_rel: str | None = None,
     memory_id: str = "SLICE-PLAN",
     enabler_group: str = "EPIC-002",
     title: str | None = None,
@@ -25,6 +26,8 @@ def generate_slice_plan(
 
     IMP-416: a change passes its own paths, memory id and enabler group, so the project's plan is never touched."""
     base = workspace_path(project_id)
+    md_rel = md_rel or layout.rel("slice_plan_md")  # the project's plan; a change passes its own paths
+    json_rel = json_rel or layout.rel("slice_plan_json")
     story_rows = build_story_rows(stories, readiness_pack)
     phases = build_phases(story_rows, enabler_group)
     handoff_packs = build_handoff_packs(story_rows, enabler_group)
@@ -33,8 +36,8 @@ def generate_slice_plan(
         "project_id": project_id,
         "workflow": "slice_plan",
         "generated_from": {
-            "backlog": "04_backlog/",
-            "implementation_readiness": "08_context_packs/implementation_readiness.json",
+            "backlog": layout.rel("backlog_dir") + "/",
+            "implementation_readiness": layout.rel("implementation_readiness"),
         },
         "rule": (
             "Ignite exposes ordering, checkpoints, and per-story handoff context; "
@@ -110,7 +113,7 @@ def build_story_rows(stories: list[dict[str, Any]], readiness_pack: dict[str, An
                 "retrieval_plan": readiness.get("retrieval_plan", execution.get("retrieval_plan", []) if isinstance(execution, dict) else []),
                 "validation": readiness.get("validation", execution.get("validation", {}) if isinstance(execution, dict) else {}),
                 "trace": readiness.get("trace", story.get("trace", [])),
-                "context_pack": readiness.get("context_pack", story.get("context_pack", "08_context_packs/backlog_generation.json")),
+                "context_pack": readiness.get("context_pack", story.get("context_pack", layout.rel("backlog_generation"))),
                 "context_pack_section": readiness.get("context_pack_section", story.get("context_pack_section", "")),
             }
         )
@@ -271,14 +274,16 @@ def gate_status(gate: object) -> str:
     return "[PENDING DOR]"
 
 
-def render_slice_plan(project_id: str, plan: dict[str, Any], json_rel: str = "08_context_packs/slice_plan.json",
+def render_slice_plan(project_id: str, plan: dict[str, Any], json_rel: str | None = None,
                       title: str | None = None, intro: str | None = None) -> str:
+    json_rel = json_rel or layout.rel("slice_plan_json")
     phases = plan["phases"]
     checkpoints = plan["checkpoints"]
     title = title if title is not None else f"Slice Plan - {project_id}"  # IMP-416: a change words its own title and intro
     intro = intro if intro is not None else (
-        "This plan is generated from `04_backlog/US-NNN.md`, `04_backlog/EPIC-002-cross-cutting-enablers.md` when present, "
-        "and `08_context_packs/implementation_readiness.json`. It is a deterministic handoff contract for planning agents. "
+        f"This plan is generated from `{layout.rel('backlog_item', name='US-NNN')}`, "
+        f"`{layout.rel('backlog_item', name='EPIC-002-cross-cutting-enablers')}` when present, "
+        f"and `{layout.rel('implementation_readiness')}`. It is a deterministic handoff contract for planning agents. "
         "Ignite does not create or execute downstream tasks here."
     )
     return f"""# {title}

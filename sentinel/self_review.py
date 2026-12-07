@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .gaps import count_gaps, merge_gaps_by_topic, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
 from .core.graph import add_edge, add_node, load_graph
 from .decisions import load_decision_source, render_decision_register, validate_cited_decisions
@@ -36,9 +37,9 @@ def apply_self_review(project_id: str, source: Path) -> dict[str, object]:
     gaps = sanitize_payload(base, gaps)
     decisions = sanitize_payload(base, decisions)
 
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
-        raise GateRefusal("Cannot self-review before /ingest creates 01_discovery/gaps.md.")
+        raise GateRefusal(f"Cannot self-review before /ingest creates {layout.rel('gaps')}.")
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     real_existing = [gap for gap in existing if gap.get("id") != "NONE"]
     req_id = real_existing[0].get("parent", "REQ-001").strip("`") if real_existing else "REQ-001"
@@ -51,7 +52,7 @@ def apply_self_review(project_id: str, source: Path) -> dict[str, object]:
     merged = topic_merge["gaps"]
     write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
 
-    review_dir = base / "03_specs" / "self_review"
+    review_dir = layout.artifact_path(base, "self_review_dir")
     review_dir.mkdir(parents=True, exist_ok=True)
     stored_source = unique_path(review_dir / f"{source.stem}.json")
     archive_payload(base, source, stored_source)
@@ -132,23 +133,19 @@ def validate_self_review_decisions(data: dict[str, Any], grounding_text: str) ->
 
 
 def specs_sources_exist(base: Path) -> bool:
-    return (base / "03_specs" / "prd.md").exists() or (base / "03_specs" / "specs.md").exists()
+    return layout.artifact_path(base, "prd").exists() or layout.artifact_path(base, "specs").exists()
 
 
 def self_review_grounding_text(base: Path) -> str:
     paths: list[Path] = []
-    for relative in (
-        "02_requirements/project-brief.md",
-        "03_specs/prd.md",
-        "03_specs/specs.md",
-    ):
-        path = base / relative
+    for key in ("brief", "prd", "specs"):
+        path = layout.artifact_path(base, key)
         if path.exists():
             paths.append(path)
-    units = base / "03_specs" / "units"
+    units = layout.artifact_path(base, "units_dir")
     if units.exists():
         paths.extend(sorted(units.glob("*.md")))
-    context = base / "08_context_packs"
+    context = layout.artifact_path(base, "packs_dir")
     if context.exists():
         paths.extend(sorted(context.glob("**/*.md")))
     chunks: list[str] = []

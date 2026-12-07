@@ -4,6 +4,7 @@ import re
 from typing import Any
 
 from .assumptions import load_assumptions
+from .core import layout
 from .core.markdown import parse_table_rows
 from .discovery import mature_requirement_rubric
 from .gaps import parse_gap_table
@@ -40,7 +41,7 @@ def compute_development_readiness(project_id: str, persist: bool = False) -> dic
     or assumed knowledge unit, the cell remains OPEN with explicit pending input.
     """
     base = workspace_path(project_id)
-    ledger = read_json(base / "01_discovery" / "knowledge_state.json", {}) or {}
+    ledger = read_json(layout.artifact_path(base, "knowledge_state_json"), {}) or {}
     units = [unit for unit in ledger.get("units", []) if isinstance(unit, dict)]
     assumptions = load_assumptions(project_id)
     matrix = build_readiness_matrix(project_id, units, assumptions)
@@ -58,7 +59,7 @@ def compute_development_readiness(project_id: str, persist: bool = False) -> dic
         "unit_implementability": compute_unit_implementability(project_id),
     }
     if persist:
-        out = base / "01_discovery" / "development_readiness.json"
+        out = layout.artifact_path(base, "development_readiness")
         write_json(out, payload)
     return payload
 
@@ -456,8 +457,8 @@ def compute_unit_implementability(project_id: str) -> dict[str, Any]:
     no-op, so behavior for pre-IMP-115 workspaces is unchanged.
     """
     base = workspace_path(project_id)
-    units = parse_requirement_units(base / "01_discovery" / "requirement_units.md")
-    gaps_path = base / "01_discovery" / "gaps.md"
+    units = parse_requirement_units(layout.artifact_path(base, "requirement_units"))
+    gaps_path = layout.artifact_path(base, "gaps")
     gaps = parse_gap_table(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else []
     scope_index = gap_scope_index()
     matrix = build_unit_implementability_matrix(units, gaps, scope_index)

@@ -5,6 +5,7 @@ from hashlib import sha256
 import re
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import table_cell, word_cut
 from ..memory import shared_broker
 from ..retrieval_plans import compose_plan_query, load_retrieval_plan
@@ -15,12 +16,14 @@ from .prd import ears_trace_ids
 from .specs import read_spec_units
 
 
-DOMAIN_CONTEXT_FOLDERS = {
-    "Product": ("00_raw/00_client_requirement", "00_raw/01_business_context", "00_raw/05_interactions", "07_changes"),
-    "Technology": ("00_raw/02_technology_context",),
-    "Design": ("00_raw/03_design_context",),
-    "Quality": ("00_raw/04_quality_context",),
-    "Delivery": ("07_changes",),
+# The folders (layout keys) each domain reads. In v2 `changes_root` is `1_sources` itself, as wide as the other keys together:
+# the folder-keyed collision of ruling R17, owned by Task 9.
+DOMAIN_CONTEXT_KEYS = {
+    "Product": ("raw_client_requirement", "raw_business_context", "raw_interactions", "changes_root"),
+    "Technology": ("raw_technology_context",),
+    "Design": ("raw_design_context",),
+    "Quality": ("raw_quality_context",),
+    "Delivery": ("changes_root",),
 }
 
 BACKLOG_STORY_SEEDS = [
@@ -340,8 +343,9 @@ def confirmed_story_answers(project_id: str, change_id: str | None = None) -> di
     IMP-441 (D-39): the benefit of a change is the `GAP-OBJECTIVE` the change itself confirmed; the project's is not inherited."""
     from ..gaps import parse_gap_answers
 
-    base = workspace_path(project_id) / "01_discovery"
-    text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
+    base = workspace_path(project_id)
+    text = "\n".join(path.read_text(encoding="utf-8")
+                     for path in (layout.artifact_path(base, "identity_seeds"), layout.artifact_path(base, "decisions")) if path.exists())
     answers = parse_gap_answers(text)
     if change_id:
         own = parse_gap_answers(text, change_id)
@@ -507,7 +511,7 @@ def build_backlog_story_specs(
     slicing_model = load_slicing_model()
     if not spec_units:
         story = pending_backlog_story(global_domain_coverage, backlog_context, slicing_model, language)
-        story["context_pack"] = "08_context_packs/backlog_generation.json"
+        story["context_pack"] = layout.rel("backlog_generation")
         story["context_pack_section"] = "sections"
         story["execution_contract"] = build_agent_execution_contract(story, backlog_context, global_domain_coverage)
         return [story]
@@ -536,7 +540,7 @@ def build_backlog_story_specs(
             "trace": trace,
             "context": source_context,
             "domain_coverage": domain_coverage,
-            "context_pack": "08_context_packs/backlog_generation.json",
+            "context_pack": layout.rel("backlog_generation"),
             "context_pack_section": f"per_story.{story_id}",
             "dependencies": [],
             "enables": [],
@@ -679,7 +683,7 @@ def pending_backlog_story(
         "trace": ["REQ-001", "PRD-001", "SPEC-001", "GAP-PRD-FR-AC", "GAP-BACKLOG-SLICING-READINESS"],
         "context": {
             "need": "spec_units",
-            "artifact_id": "03_specs/units/",
+            "artifact_id": layout.rel("units_dir") + "/",
             "artifact_type": "pending",
             "summary": "[PENDING INPUT] No evidence-backed Spec Units were found. Resolve functional/EARS evidence and rerun /specs before deriving backlog stories.",
         },
@@ -834,7 +838,7 @@ def build_cross_cutting_enabler_specs(
             "trace": trace,
             "context": {
                 "need": "cross_cutting_enabler",
-                "artifact_id": "00_raw/*",
+                "artifact_id": layout.rel("sources_root") + "/*",
                 "artifact_type": "source_context",
                 "summary": "Concrete source/context terms indicate this enabler supports project functionality across multiple stories, capabilities, or implementation surfaces inside the project boundary.",
             },
@@ -938,7 +942,7 @@ def build_new_surface_enabler_specs(
 def cross_cutting_enabler_evidence(project_id: str) -> str:
     base = workspace_path(project_id)
     chunks: list[str] = []
-    raw_path = base / "00_raw"
+    raw_path = layout.artifact_path(base, "sources_root")
     for item in sorted(raw_path.rglob("*")) if raw_path.exists() else []:
         if item.is_file() and item.suffix.lower() in {".md", ".txt"}:
             chunks.append(item.read_text(encoding="utf-8"))
@@ -1188,7 +1192,7 @@ def build_slice_story_specs(
             "trace": sorted(trace),
             "context": context_row_for_spec_unit(first),
             "domain_coverage": domain_coverage,
-            "context_pack": "08_context_packs/backlog_generation.json",
+            "context_pack": layout.rel("backlog_generation"),
             "context_pack_section": f"per_story.{story_id}",
             "dependencies": [],
             "enables": [],
@@ -1279,15 +1283,15 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
     base = workspace_path(project_id)
     domains: dict[str, Any] = {}
     all_hash = sha256()
-    for domain, folders in DOMAIN_CONTEXT_FOLDERS.items():
+    regeneration = layout.artifact_path(base, "regeneration_dir")
+    for domain, keys in DOMAIN_CONTEXT_KEYS.items():
         files: list[dict[str, str]] = []
         domain_hash = sha256()
-        for folder in folders:
-            path = base / folder
+        for path in layout.outermost(layout.artifact_path(base, key) for key in keys):
             if not path.exists():
                 continue
             for item in sorted(path.rglob("*")):
-                if "04_regeneration" in item.parts:
+                if regeneration in item.parents:
                     continue
                 if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
                     text = item.read_text(encoding="utf-8")

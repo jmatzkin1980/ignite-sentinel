@@ -106,7 +106,10 @@ def _project_override(parser: argparse.ArgumentParser) -> None:
 
 def _quality(p: argparse.ArgumentParser) -> None:
     _project_override(p)
-    p.add_argument("--change", metavar="CHG-NNN", help="audit only this change's stories into 05_quality/CHG-NNN/")
+    from .core import layout  # a function-level import: the module keeps no package import at load time
+
+    folder = layout.rel("quality_dir", change="CHG-000").replace("CHG-000", "CHG-NNN")
+    p.add_argument("--change", metavar="CHG-NNN", help=f"audit only this change's stories into {folder}/")
 
 
 def _doctor(p: argparse.ArgumentParser) -> None:

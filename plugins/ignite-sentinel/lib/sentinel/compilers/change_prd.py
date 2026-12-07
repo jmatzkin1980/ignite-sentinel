@@ -1,6 +1,6 @@
-"""IMP-414 (H27 inc 5a) task 6: the PRD of a change, `03_specs/CHG-nnn/prd.md`.
+"""IMP-414 (H27 inc 5a) task 6: the PRD of a change (`layout` key `prd` with `change=`).
 
-The project PRD reads `02_requirements/project-brief.md`, `00_raw/` and the project's assumption register. This adapter
+The project PRD reads the project brief, the sources folder and the project's assumption register. This adapter
 hands `render_prd_full` the data of the change instead (the consolidated final text, its EARS rows, its closed decisions,
 its excluded elements and its open assumptions), so the PRD of a change has the sections, tables, glossary and governance
 of the project PRD without touching the project's output.
@@ -15,6 +15,7 @@ from ..assumptions import escape_table
 from ..change_assumptions import open_change_assumptions
 from ..change_requirements import load_change_ears
 from ..changes import change_language, get_change
+from ..core import layout
 from ..core.io import write_text
 from ..workspace import workspace_path
 from .prd import render_prd_full
@@ -96,7 +97,7 @@ def render_change_prd(project_id: str, change_id: str) -> str | None:
     text = render_prd_full(
         project_id, context["raw_text"], context, f"{change_id}/project-brief.md", language,
         pending=PENDING[language], assumption_rows=change_assumption_rows(project_id, change_id),
-        source_path=f"02_requirements/{change_id}/",
+        source_path=layout.rel("requirements_dir", change=change_id) + "/",
     )
     _first, _, rest = text.partition("\n")
     return f"# PRD - {project_id} / {change_id}\n{rest}"
@@ -106,7 +107,7 @@ def write_change_prd(project_id: str, change_id: str) -> dict[str, Any]:
     text = render_change_prd(project_id, change_id)
     if text is None:
         return {"skipped": f"/export {project_id} --artifact brief --change {change_id} --final"}
-    path = workspace_path(project_id) / "03_specs" / change_id / "prd.md"
+    path = layout.artifact_path(workspace_path(project_id), "prd", change=change_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     from ..prd import render_prd_compositions
 

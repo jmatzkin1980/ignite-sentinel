@@ -6,6 +6,7 @@ from .knowledge.ledger import knowledge_ledger_summary
 from .maturity import maturity_metrics
 from .readiness_verdict import build_readiness_verdict
 from .gaps import parse_gap_table
+from .core import layout
 from .workspace import read_json, state_path, workspace_path
 from .workspace_state import workspace_state
 
@@ -307,7 +308,7 @@ def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]
 
 def gap_origin_counts(project_id: str) -> dict[str, int]:
     """`<origin>_origin` counts (agent, challenge, scrutiny, sync, self-review...) from gaps.md."""
-    gaps_path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(workspace_path(project_id), "gaps")
     counts: dict[str, int] = {}
     if gaps_path.exists():
         for gap in parse_gap_table(gaps_path.read_text(encoding="utf-8")):

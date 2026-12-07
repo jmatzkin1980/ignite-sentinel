@@ -1,7 +1,7 @@
 """IMP-388: the spec units of a change (CHG-nnn), built only from the change's REQ-EARS rows.
 
-Units live in `03_specs/CHG-nnn/units/`, never in the project's `03_specs/units/`. IMP-414: the change's
-PRD (`03_specs/CHG-nnn/prd.md`) is written from the consolidated final export by `change_prd.write_change_prd`. Ids come from the shared SPEC-U registry, keyed by the REQ-EARS id, so a
+Units live in the change's own units folder (`layout` key `units_dir` with `change=`), never in the project's. IMP-414: the change's
+PRD (key `prd` with `change=`) is written from the consolidated final export by `change_prd.write_change_prd`. Ids come from the shared SPEC-U registry, keyed by the REQ-EARS id, so a
 rerun keeps them and a new row takes the next number. `UNCHANGED` rows are not units: they are
 listed as preserved behaviour.
 """
@@ -12,6 +12,7 @@ from typing import Any
 
 from ..change_requirements import load_change_ears, parse_delta
 from ..changes import change_language, get_change
+from ..core import layout
 from ..core.graph import add_edge, upsert_node
 from ..core.io import remove, write_json, write_text
 from ..core.time import utc_now
@@ -22,8 +23,19 @@ from .change_deliverable import _EXT_SOURCE
 from .specs import ensure_spec_unit_ids_seeded, render_spec_unit
 
 UNIT_DELTAS = ("ADDED", "MODIFIED", "REMOVED")
-EARS_ANCHOR = "02_requirements/{cid}/requirements.md#normalized-requirements-ears"
-BRIEF_PATH = "02_requirements/{cid}/project-brief.md"
+EARS_ANCHOR_FRAGMENT = "#normalized-requirements-ears"
+
+
+def _requirements_file(change_id: str) -> str:
+    return layout.rel("requirements", change=change_id)
+
+
+def _ears_anchor(change_id: str) -> str:
+    return _requirements_file(change_id) + EARS_ANCHOR_FRAGMENT
+
+
+def _brief_path(change_id: str) -> str:
+    return layout.rel("brief", change=change_id)
 
 TEXT = {
     "es": {
@@ -56,15 +68,15 @@ def unit_sources(row: dict, elements_by_id: dict[str, dict], change_id: str) -> 
         a, b = int(span[0]), int(span[-1])
         anchors.append(f"{element['path']}:L{a}" if a == b else f"{element['path']}:L{a}-L{b}")
     if not anchors:
-        return [EARS_ANCHOR.format(cid=change_id), BRIEF_PATH.format(cid=change_id)]
-    return [EARS_ANCHOR.format(cid=change_id), *anchors]
+        return [_ears_anchor(change_id), _brief_path(change_id)]
+    return [_ears_anchor(change_id), *anchors]
 
 
 def _gate(project_id: str, change_id: str) -> tuple[dict, list[dict]]:
     change = get_change(project_id, change_id)
     base = workspace_path(project_id)
     text = TEXT.get(change_language(project_id, change), TEXT["es"])
-    brief = BRIEF_PATH.format(cid=change_id)
+    brief = _brief_path(change_id)
     if not (base / brief).is_file():
         raise GateRefusal(
             text["no_brief"].format(cid=change_id, brief=brief),
@@ -86,7 +98,7 @@ def _gate(project_id: str, change_id: str) -> tuple[dict, list[dict]]:
 
 
 def compile_change_specs(project_id: str, change_id: str, release: str | None = None) -> dict[str, Any]:
-    """The change's units; with `release` also that release's share under `03_specs/CHG-nnn/rN/` (IMP-429)."""
+    """The change's units; with `release` also that release's share under the change's release folder (IMP-429)."""
     if release is not None:  # a release the series does not have, or a closed one, refuses before anything is written
         from ..change_release import check_release
 
@@ -113,8 +125,7 @@ def _compile_change_specs(project_id: str, change_id: str) -> dict[str, Any]:
     ensure_spec_unit_ids_seeded(project_id, base)
     ids = id_registry.assign_ids(project_id, "SPEC-U", [row["id"] for row in unit_rows])
 
-    folder = base / "03_specs" / change_id
-    units_dir = folder / "units"
+    units_dir = layout.artifact_path(base, "units_dir", change=change_id)
     units_dir.mkdir(parents=True, exist_ok=True)
     elements_by_id = {e["id"]: e for e in extraction_view(project_id, change_id)["elements"]}
     units: list[dict[str, Any]] = []
@@ -146,7 +157,7 @@ def _compile_change_specs(project_id: str, change_id: str) -> dict[str, Any]:
     from .change_spec_doc import change_spec_context, render_change_spec_doc
 
     funs = change_functionalities(project_id, change_id, rows)
-    specs_path = folder / "specs.md"
+    specs_path = layout.artifact_path(base, "specs", change=change_id)
     write_text(specs_path, render_change_spec_doc(change_spec_context(project_id, change_id, units, funs), change_id))
 
     by_delta: dict[str, int] = {}
@@ -168,9 +179,9 @@ def _compile_change_specs(project_id: str, change_id: str) -> dict[str, Any]:
         report["prd_skipped"] = prd["skipped"]
     else:
         report["prd"] = prd
-    write_json(folder / "change_specs_report.json", report)
+    write_json(layout.artifact_path(base, "change_specs_report", change=change_id), report)
 
-    requirements_path = base / EARS_ANCHOR.format(cid=change_id).split("#")[0]
+    requirements_path = base / _requirements_file(change_id)
     for unit in units:
         unit_node = upsert_node(
             project_id, unit["id"], "spec_unit", unit["path"], unit["title"], status=unit["status"], domain="product"

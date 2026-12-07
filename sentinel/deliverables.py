@@ -28,6 +28,7 @@ from .errors import GateRefusal  # IMP-302: typed errors
 import re
 from pathlib import Path
 
+from .core import layout
 from .pending_marks import count_pending_marks
 
 WORKING_ARTIFACTS = {"gaps", "borde", "decisiones"}  # IMP-412: the review views are working documents
@@ -117,14 +118,14 @@ def with_banner(text: str, count: int, language: str, extraction: list[str] | No
 
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(?P<body>.*?)\n---\s*\n", re.S)
 _OWNER_RE = re.compile(r"(?im)^\s*[-*]?\s*(?:owner|dueño|responsable)\s*:\s*(?P<owners>.+)$")
-_DOMAIN_FOLDERS = ("01_business_context", "02_technology_context", "03_design_context", "04_quality_context")
+_DOMAIN_KEYS = ("raw_business_context", "raw_technology_context", "raw_design_context", "raw_quality_context")
 
 
 def domain_pack_warnings(base: Path) -> list[str]:
     """Delivered domain context files without `when_to_read` or with a shared owner on a fact."""
     warnings: list[str] = []
-    for folder in _DOMAIN_FOLDERS:
-        root = base / "00_raw" / folder
+    for key in _DOMAIN_KEYS:
+        root = layout.artifact_path(base, key)
         if not root.exists():
             continue
         for path in sorted(root.rglob("*.md")):

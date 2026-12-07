@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import write_text
 from .core.local_browser import open_local_file
 from .gaps import BLOCKING_GAP_STATUSES, lens_for_gap, parse_gap_table
@@ -26,6 +27,7 @@ from .shell import (
 )
 from .stakeholders import load_stakeholders, owner_for_lens, registry_path
 from .themes import DEFAULT_THEME, legend_html
+from .core.paths import workspace_citation
 from .workspace import read_json, workspace_path
 
 SEVERITY = {"READY": 0, "READY_WITH_WARNINGS": 1, "NOT_READY": 2}
@@ -69,7 +71,7 @@ def merge_verdicts(verdicts: list[str]) -> str:
 
 def collect_readiness_model(project_id: str) -> dict[str, Any]:
     base = workspace_path(project_id)
-    state = read_json(base / "state.json", {})
+    state = read_json(layout.artifact_path(base, "state"), {})
     language = "es" if str(state.get("project_language", "")).lower().startswith("es") else "en"
     text = LABELS[language]
     verdict = build_readiness_verdict(project_id)
@@ -100,7 +102,7 @@ def collect_readiness_model(project_id: str) -> dict[str, Any]:
         entry = recipients.setdefault(key, {"key": key, "label": label, "assigned": assigned, "request_ids": []})
         entry["request_ids"].append(request["id"])
 
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     gaps = parse_gap_table(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else []
     blocking = set(verdict["blocking_open"])
     for gap in gaps:
@@ -140,7 +142,7 @@ def collect_readiness_model(project_id: str) -> dict[str, Any]:
                 "text": text["dor"].format(missing=missing),
             }, "ba", text["ba"], True)
 
-    plan = read_json(base / "08_context_packs" / "slice_plan.json", {})
+    plan = read_json(layout.artifact_path(base, "slice_plan_json"), {})
     for checkpoint in plan.get("checkpoints", []) if isinstance(plan, dict) else []:
         wave_id = str(checkpoint.get("id", ""))
         if not wave_id.startswith("CHK-WAVE-"):
@@ -160,9 +162,9 @@ def collect_readiness_model(project_id: str) -> dict[str, Any]:
     items.extend(release_items(project_id))
     ordered_recipients = sorted(recipients.values(), key=lambda r: (not r["assigned"], r["key"]))
     sources = _sources(project_id, base, [
-        "state.json",
-        "01_discovery/gaps.md",
-        "08_context_packs/slice_plan.json",
+        layout.rel("state"),
+        layout.rel("gaps"),
+        layout.rel("slice_plan_json"),
         registry_path(project_id).relative_to(base).as_posix(),
     ])
     model = {
@@ -201,11 +203,11 @@ def _sources(project_id: str, base: Path, relatives: list[str]) -> list[dict[str
         path = base / rel
         if path.is_file():
             data = path.read_bytes()
-            if rel == "state.json":
+            if rel == layout.rel("state"):
                 state = read_json(path, {})
                 data = json.dumps({k: state.get(k) for k in STATE_FIELDS}, sort_keys=True).encode("utf-8")
-                rel = "state.json#" + ",".join(STATE_FIELDS)
-            elif rel.endswith("slice_plan.json"):
+                rel = layout.rel("state") + "#" + ",".join(STATE_FIELDS)
+            elif rel == layout.rel("slice_plan_json"):
                 plan = read_json(path, {})
                 checkpoints = [
                     {"id": c.get("id"), "stories": c.get("stories", [])}
@@ -214,7 +216,7 @@ def _sources(project_id: str, base: Path, relatives: list[str]) -> list[dict[str
                 data = json.dumps(checkpoints, sort_keys=True).encode("utf-8")
                 rel = rel + "#checkpoints"
             found.append({
-                "path": f"workspaces/{project_id}/{rel}",
+                "path": workspace_citation(project_id, rel),
                 "sha256": content_fingerprint(data),
                 "mtime": datetime.fromtimestamp(int(path.stat().st_mtime), timezone.utc).isoformat(),
             })
@@ -307,7 +309,7 @@ def generate_readiness_view(project_id: str, open_browser: bool = False, theme: 
         print(f"sentinel warning: {theme_warning}", file=sys.stderr)
     model = collect_readiness_model(project_id)
     rendered = render_readiness_view(model, loaded, theme_arg=theme_arg)
-    out_dir = workspace_path(project_id) / "08_context_packs" / "views"
+    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir")
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "readiness.html"
     assert_no_leaks(project_id, rendered, workspace_path(project_id), "/view readiness")
