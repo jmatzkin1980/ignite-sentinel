@@ -39,7 +39,7 @@ def decided_values(project_id: str, change_id: str | None = None) -> list[Decide
     path = workspace_path(project_id) / "01_discovery" / "decisions.md"
     if not path.exists():
         return []
-    latest: dict[str, tuple[int, DecidedValue]] = {}
+    latest: dict[str, tuple[int, DecidedValue, str]] = {}
     with_column = False
     for position, line in enumerate(path.read_text(encoding="utf-8").splitlines()):
         stripped = line.strip()
@@ -53,14 +53,15 @@ def decided_values(project_id: str, change_id: str | None = None) -> list[Decide
             continue
         decided_by, source, kind = (cells[4], cells[5], cells[6]) if with_column else ("", cells[4], cells[5])
         gap_id, text = cells[1], cells[3]
-        if cells[2].upper() != "CONFIRMED" or kind.strip().lower() == NON_GOAL_KIND:
-            continue
-        if not gap_id.startswith("GAP-") or not (gap_id.startswith(CONTRADICTION_PREFIX) or re.search(r"\d", text)):
+        if cells[2].upper() != "CONFIRMED" or not gap_id.startswith("GAP-"):
             continue
         if change_id is not None and source != change_id:
             continue
-        latest[gap_id] = (position, DecidedValue(cells[0], gap_id, text, decided_by, source))
-    return [value for _, value in sorted(latest.values(), key=lambda item: -item[0])]
+        # the latest confirmed decision of a gap wins first; a later one that settles no value supersedes an earlier one
+        latest[gap_id] = (position, DecidedValue(cells[0], gap_id, text, decided_by, source), kind.strip().lower())
+    settled = [(position, value) for position, value, kind in latest.values()
+               if kind != NON_GOAL_KIND and (value.gap_id.startswith(CONTRADICTION_PREFIX) or re.search(r"\d", value.text))]
+    return [value for _, value in sorted(settled, key=lambda item: -item[0])]
 
 
 def decided_value_line(value: DecidedValue, language: str) -> str:

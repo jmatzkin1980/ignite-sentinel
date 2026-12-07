@@ -86,6 +86,7 @@ INC9C_LEDGER = {
     # border `nuevo`/`pantalla`; a rename needs a migration, H29a may revisit); every input accepts the English alias and everything
     # printed for an English workspace uses the English word (`sentinel/core/words.py`). Border words already had English aliases
     # on input and an English display in the gaps template, so no border code changed.
+    # H29-08 ruling: the `--change` path is out of scope (change resolution writes no decisions.md rows; a change keeps its answers in its own gaps).
     "H29-07": "open", "H29-08": "fixed", "H29-09": "fixed", "H29-10": "fixed", "H29-11": "fixed", "H29-12": "fixed",
     "H29-13": "fixed", "H29-14": "fixed",
 }

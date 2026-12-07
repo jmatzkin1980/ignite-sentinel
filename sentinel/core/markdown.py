@@ -22,6 +22,7 @@ def parse_table_rows(
 
     H29-08: a decisions table with a `Decided by` column (after `Decision`, index 4) is read without it by default, so
     every reader that counts cells (`Source` at 4, `Kind` at 5) keeps working; `drop_decided_by=False` keeps the column.
+    A caller that parses one line at a time has no header to go by: it must not read index 4 or later of a decisions row.
     """
     rows: list[list[str]] = []
     dropping = False

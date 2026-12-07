@@ -185,5 +185,53 @@ class TestLegacyDecisionsLog(unittest.TestCase):
             self.assertEqual(found["GAP-TECH-NFR"].decided_by, OWNER)
 
 
+class TestLaterDecisionSupersedes(unittest.TestCase):
+    HEAD = (
+        "# Decision Log - ALTA_PROV\n\n## Gap Resolution Decisions\n\n"
+        "| Decision ID | Gap ID | Status | Decision | Decided by | Source | Kind |\n| --- | --- | --- | --- | --- | --- | --- |\n"
+    )
+
+    def values(self, *rows: str) -> list[DecidedValue]:
+        with workdir():
+            stage(["request_alta_en.md"], FX)
+            ok("init", P)
+            ok("ingest", P, "--source", "input/request_alta_en.md")
+            (workspace_path(P) / "01_discovery" / "decisions.md").write_text(self.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+            return decided_values(P)
+
+    def test_a_later_decision_without_a_value_replaces_the_value(self) -> None:
+        found = self.values(
+            "| AUTO-DEC-EVT-001-001 | `GAP-ACCEPTANCE` | CONFIRMED | A registration waits at most 3 days. | Head of Purchasing | `EVT-001` | decision |",
+            "| AUTO-DEC-EVT-002-001 | `GAP-ACCEPTANCE` | CONFIRMED | A registration is answered as soon as possible. | Head of Purchasing | `EVT-002` | decision |",
+        )
+        self.assertEqual(found, [])
+
+    def test_a_gap_later_closed_as_non_goal_loses_its_value(self) -> None:
+        found = self.values(
+            "| AUTO-DEC-EVT-001-001 | `GAP-ACCEPTANCE` | CONFIRMED | A registration waits at most 3 days. | Head of Purchasing | `EVT-001` | decision |",
+            "| AUTO-DEC-EVT-002-001 | `GAP-ACCEPTANCE` | CONFIRMED | Not applicable in this release. | Head of Purchasing | `EVT-002` | non-goal |",
+        )
+        self.assertEqual(found, [])
+
+
+class TestPipeInAnAnswer(unittest.TestCase):
+    def test_a_pipe_in_the_answer_does_not_shift_the_cells(self) -> None:
+        with workdir():
+            stage(["request_alta_en.md"], FX)
+            Path("input/answers").mkdir()
+            ok("init", P)
+            ok("ingest", P, "--source", "input/request_alta_en.md")
+            Path("input/answers/nfr.md").write_text(
+                "### GAP-TECH-NFR\n- Answer: The form answers in under 2 seconds (p95) | measured at the gateway.\n"
+                "- Owner / source: Head of Purchasing (L. O.)\n- Evidence or reference: workshop\n- Decision status: confirmed\n",
+                encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/answers/nfr.md")
+            mine = [v for v in decided_values(P) if v.gap_id == "GAP-TECH-NFR"]
+            self.assertEqual(len(mine), 1)
+            self.assertIn("| measured at the gateway", mine[0].text)
+            self.assertEqual(mine[0].decided_by, OWNER)
+            self.assertRegex(mine[0].event_id, r"^EVT-\d+$")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -1070,10 +1070,10 @@ def _upgrade_decisions_tables(text: str) -> str:
         elif upgrading and stripped.startswith("| ---"):
             lines[index] = "| --- | --- | --- | --- | --- | --- | --- |"
         elif upgrading and stripped.startswith("| AUTO-DEC-"):
-            cells = split_table_row(stripped, strip_code_ticks=False)
-            if len(cells) == 6:
-                cells.insert(4, "")
-                lines[index] = "| " + " | ".join(cells) + " |"
+            if len(split_table_row(stripped, strip_code_ticks=False)) == 6:
+                # the empty cell goes after the 4th cell separator of the raw line: the other bytes stay as they were
+                end = [m.end() for m in re.finditer(r"(?<!\\)\|", line)][4]
+                lines[index] = line[:end] + " |" + line[end:]
     return "\n".join(lines)
 
 
@@ -1088,7 +1088,7 @@ def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str
     for index, gap in enumerate(decisions, start=1):
         kind = NON_GOAL_KIND if normalize_status(gap.get("decision_status", "")) in NOT_APPLICABLE_STATUSES else DECISION_KIND
         decided_by = table_cell(str(gap.get("decided_by") or gap.get("owner") or "").strip())  # H29-08: who decided, from `Owner / source:`
-        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {gap['answer']} | {decided_by} | `{change_id}` | {kind} |\n")
+        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {table_cell(gap['answer'])} | {decided_by} | `{change_id}` | {kind} |\n")
     text = _upgrade_decisions_tables(path.read_text(encoding="utf-8"))
     if DECISIONS_SECTION not in text:  # H29-08: the section and its header are written once; later rows join the table
         text = text.rstrip("\n") + f"\n\n{DECISIONS_SECTION}\n\n{DECISIONS_HEADER}\n| --- | --- | --- | --- | --- | --- | --- |\n"
