@@ -27,7 +27,7 @@ from unittest import mock
 from tests.guide_paths import ROOT, expected_defect
 from tests.h29a_support import (
     CLIENT, DATE_NAME, FX, INPUTS, KINDS, OWN, PA, PORTAL, REQUEST, SharedBuild, JsonBackend, cli, drop, fill_answers, files_under,
-    ingest_request, init_project, json_text, load_json, make_docx, ok, project_dir, registry, row_paths, row_with_path, sha256, tree,
+    ingest_request, init_project, json_text, load_json, make_docx, ok, outside_dir, project_dir, registry, row_paths, row_with_path, sha256, tree,
 )
 from tests.helpers import IDS_SCOPE_ANSWER, complete_extraction
 from tests.inc9d_support import workdir
@@ -143,9 +143,25 @@ class TestUnsortedSources(unittest.TestCase):
             self.assertIsNotNone(row, "the root file was not registered")
             source_id = row["id"]
             self.assertEqual((row["kind"], row["authority"]), ("unsorted", "unclassified"))
-            # out of precedence and cross-reads: it carries no impact cells and is not waiting on any recipient
-            self.assertFalse(row.get("impact"), row.get("impact"))
-            self.assertNotIn(source_id, ok("sources", PA).json["summary"].get("impact_pending", {}))
+            # out of precedence: against the request row it is excluded and the request wins alone
+            request_id = row_with_path(registry(), f"1_sources/request/{REQUEST}")["id"]
+            ruling = ok("sources", PA, "--precedence", "business", "--between", f"{request_id},{source_id}").json
+            self.assertEqual(ruling["winner"], request_id)
+            self.assertIn(source_id, [c["id"] for c in ruling["excluded"]])
+            self.assertEqual(row["authority"], "unclassified")
+            # out of cross-reads: a prototype-looking file at the root of a change is offered to no cross (read in /cross's result)
+            outside = outside_dir(self)
+            shutil.copy(ROOT / "tests" / "fixtures" / "change_crosses" / "pedido_contradiccion.md", outside / "pedido.md")
+            ok("ingest", PA, "--source", str(outside / "pedido.md"), "--change")
+            drop(base, "4_changes/CHG-001/1_sources/prototipo-aprobaciones.html", ROOT / "tests" / "fixtures" / "change_crosses" / "prototipo-aprobaciones.html")
+            ok("sync", PA)
+            loose_row = row_with_path(registry(), "4_changes/CHG-001/1_sources/prototipo-aprobaciones.html")
+            self.assertIsNotNone(loose_row)
+            self.assertEqual((loose_row["kind"], loose_row["authority"]), ("unsorted", "unclassified"))
+            crosses = ok("cross", PA, "--change", "CHG-001").json["crosses"]
+            self.assertEqual(crosses.get("design_sources", []), [])
+            self.assertEqual(crosses["kinds"]["diseno"]["state"], "no_aplica")
+            self.assertNotIn(loose_row["id"], json.dumps(crosses))
             # /next asks for the kind before the pipeline step
             step = ok("next", PA).json
             self.assertTrue(step["command"].startswith(f"/sources {PA} --id {source_id} --kind"), step["command"])
@@ -191,18 +207,19 @@ class TestAgentWorkIsNeverASource(unittest.TestCase):
     @expected_defect("H29-19")
     def test_cross_and_extract_payloads_get_no_row_apart_from_the_cross_reading(self) -> None:
         """SC-14: the cross-read keeps its F-NN row (`via: crossed`) in the readings group; payloads leave no row and no file."""
-        with workdir() as folder:
+        with workdir():
             base = init_project()
-            shutil.copy(ROOT / "tests" / "fixtures" / "change_crosses" / "pedido_contradiccion.md", "pedido.md")
-            ok("ingest", PA, "--source", "pedido.md", "--change")
-            Path("scope.md").write_text(IDS_SCOPE_ANSWER, encoding="utf-8")
-            ok("resolve-gaps", PA, "--source", "scope.md", "--change", "CHG-001")
+            outside = outside_dir(self)
+            shutil.copy(ROOT / "tests" / "fixtures" / "change_crosses" / "pedido_contradiccion.md", outside / "pedido.md")
+            ok("ingest", PA, "--source", str(outside / "pedido.md"), "--change")
+            (outside / "scope.md").write_text(IDS_SCOPE_ANSWER, encoding="utf-8")
+            ok("resolve-gaps", PA, "--source", str(outside / "scope.md"), "--change", "CHG-001")
             request_row = row_with_path(registry(), "4_changes/CHG-001/1_sources/request/pedido.md")
             self.assertIsNotNone(request_row, [row_paths(r) for r in registry()])
             claims = (ROOT / "tests" / "fixtures" / "change_crosses" / "cruce_contradicciones.md").read_text(encoding="utf-8")
-            Path("cruce.md").write_text(claims.replace("F-PED", request_row["id"]), encoding="utf-8")
+            (outside / "cruce.md").write_text(claims.replace("F-PED", request_row["id"]), encoding="utf-8")
             before = {r["id"] for r in registry()}
-            ok("cross", PA, "--change", "CHG-001", "--kind", "contradicciones", "--claims", "cruce.md")
+            ok("cross", PA, "--change", "CHG-001", "--kind", "contradicciones", "--claims", str(outside / "cruce.md"))
             after = registry()
             new = [r for r in after if r["id"] not in before]
             self.assertEqual(len(new), 1, [(r["id"], via(r)) for r in new])
@@ -234,8 +251,8 @@ class TestHandEditedSource(unittest.TestCase):
             target.write_text(target.read_text(encoding="utf-8") + "\nThe endpoint also answers 409 for a duplicate CUIT.\n", encoding="utf-8")
             for command in ("status", "health"):
                 text = ok(command, PA).out
-                self.assertIn(row["id"], text, command)
-                self.assertIn("new version", text.lower(), command)
+                rid = row["id"].lower()
+                self.assertRegex(text.lower(), rf"{rid}[^\n]*new version|new version[^\n]*{rid}", command)
             ok("sync", PA)  # no --source: it registers nothing new
             self.assertEqual(len(registry()), rows_before)
 
@@ -303,8 +320,9 @@ class TestAnswerSnapshot(unittest.TestCase):
     def test_with_change_the_snapshot_goes_to_the_change_answers(self) -> None:
         with workdir():
             base = init_project()
-            shutil.copy(ROOT / "tests" / "fixtures" / "change_crosses" / "pedido_contradiccion.md", "pedido.md")
-            ok("ingest", PA, "--source", "pedido.md", "--change")
+            outside = outside_dir(self)
+            shutil.copy(ROOT / "tests" / "fixtures" / "change_crosses" / "pedido_contradiccion.md", outside / "pedido.md")
+            ok("ingest", PA, "--source", str(outside / "pedido.md"), "--change")
             answer = drop(base, "4_changes/CHG-001/2_work/scope-answers.md", IDS_SCOPE_ANSWER)
             ok("resolve-gaps", PA, "--source", str(answer), "--change", "CHG-001")
             names = files_under(base / "4_changes" / "CHG-001" / "1_sources" / "answers")
@@ -386,9 +404,10 @@ class TestClientAndOwn(unittest.TestCase):
             for reserved in ("_own", "_template"):
                 self.assertNotEqual(cli("init", "PROV_X", "--client", reserved).code, 0, reserved)
             html = Path(ok("dashboard").json["path"]).read_text(encoding="utf-8")
-            self.assertIn(CLIENT, html)
-            self.assertIn(OWN, html)
-            self.assertLess(html.index(CLIENT), html.index(PORTAL))
+            heading = lambda name: re.search(rf"<h[1-6][^>]*>[^<]*{re.escape(name)}", html)  # noqa: E731
+            self.assertIsNotNone(heading(CLIENT), "no client heading for COMPRAS")
+            self.assertIsNotNone(heading(OWN), "no client heading for _own")
+            self.assertLess(heading(CLIENT).start(), html.index(PORTAL))
 
 
 # --- H29-28 ----------------------------------------------------------------------------------------------------------
@@ -432,7 +451,7 @@ class TestDoctorLayoutChecks(unittest.TestCase):
             init_project()
             Path("input").mkdir()
             Path("input", "nota.md").write_text("Pendiente de cargar.\n", encoding="utf-8")
-            found = [c for c in doctor_checks() if "input" in (c["name"] + c["detail"]).lower() and c["status"] == "WARN"]
+            found = [c for c in doctor_checks() if "input" in c["name"].lower() and c["status"] == "WARN"]
             self.assertTrue(found, [c for c in doctor_checks() if c["status"] != "PASS"])
             detail = found[0]["detail"]
             self.assertIn("/sources --load", detail)
@@ -461,14 +480,21 @@ CHANGE_FILES = ["change_modify_request_en.md", "change_modify_scope_en.md", "cha
 class TestChangeMaterialLivesInTheChange(unittest.TestCase):
     @expected_defect("H29-30")
     def test_a_change_keeps_its_sources_work_and_deliverables_in_4_changes(self) -> None:
-        from tests.inc9d_support import P, build_to_backlog, stage
+        from tests.inc9d_support import P
 
         with workdir():
-            build_to_backlog()  # project ALTA_PROV with its backlog (outside files, copied into their kind folders)
-            stage(CHANGE_FILES, FX)
-            change = ok("ingest", P, "--source", f"input/{CHANGE_FILES[0]}", "--change").json["change_id"]
+            outside = outside_dir(self)
+            for name in ("request_alta_en.md", "answers_alta_en.md", *CHANGE_FILES):
+                shutil.copy(FX / name, outside / name)
+            ok("init", P)
+            ok("ingest", P, "--source", str(outside / "request_alta_en.md"))
+            ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+            ok("resolve-gaps", P, "--source", str(outside / "answers_alta_en.md"))
+            ok("specs", P)
+            ok("backlog", P)
+            change = ok("ingest", P, "--source", str(outside / CHANGE_FILES[0]), "--change").json["change_id"]
             for name in CHANGE_FILES[1:]:
-                ok("resolve-gaps", P, "--source", f"input/{name}", "--change", change)
+                ok("resolve-gaps", P, "--source", str(outside / name), "--change", change)
             for command in ("brief", "specs"):
                 ok(command, P, "--change", change)
             ok("backlog", P, "--change", change)
@@ -481,8 +507,9 @@ class TestChangeMaterialLivesInTheChange(unittest.TestCase):
             self.assertTrue(files_under(home / "1_sources" / "request"))
             self.assertTrue(files_under(home / "1_sources" / "answers"))
             # nothing of the change is spread over the project's own folders (only the stories, tagged, and the state under .sentinel)
-            stray = [p for p in tree(base) if change in p.split("/") and not p.startswith(("4_changes/", ".sentinel/"))]
-            stray = [p for p in stray if not re.search(r"EPIC-CHG-\d+\.md$", p)]
+            allowed = ("4_changes/CHG-001/", ".sentinel/")
+            stray = [p for p in tree(base) if change in p and not p.startswith(allowed)
+                     and p != f"3_deliverables/backlog/EPIC-{change}.md"]  # the change's epic stays with its stories in R-a
             self.assertEqual(stray, [])
             stories = [p for p in files_under(base / "3_deliverables" / "backlog") if re.match(r"US-\d+\.md$", p)]
             tagged = [p for p in stories if re.search(rf"(?m)^[-*\s]*change\W+{change}\b", (base / "3_deliverables" / "backlog" / p).read_text(encoding="utf-8"))]

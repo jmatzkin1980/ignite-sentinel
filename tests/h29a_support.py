@@ -204,3 +204,10 @@ class SharedBuild(unittest.TestCase):
 
 def load_json(path: Path):
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def outside_dir(case: unittest.TestCase) -> Path:
+    """A folder outside the repo and the workspaces, for files a user hands over from elsewhere (`input/` no longer exists)."""
+    folder = Path(tempfile.mkdtemp(prefix="sentinel_outside_"))
+    case.addCleanup(shutil.rmtree, folder, True)
+    return folder
