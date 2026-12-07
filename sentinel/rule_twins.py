@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Any
 
 STATE_KEY = "rule_twins"
+RETIRED_KEY = "rule_twins_retired"  # twins that shared the fate of a survivor an answer retired (listed in the commands' results)
 GAP_TWIN = "gap"  # the twin is a gap-answer rule; the survivor is an extraction row
 EXTRACTION_TWIN = "extraction"  # the twin is an extraction statement; the survivor is a gap-answer rule
 
@@ -19,6 +20,49 @@ def links(project_id: str) -> list[dict[str, Any]]:
 
     stored = read_state(project_id, {}).get(STATE_KEY, [])
     return [item for item in stored if isinstance(item, dict)] if isinstance(stored, list) else []
+
+
+def retired_log(project_id: str) -> list[dict[str, str]]:
+    from .workspace import read_state
+
+    stored = read_state(project_id, {}).get(RETIRED_KEY, [])
+    return [item for item in stored if isinstance(item, dict)] if isinstance(stored, list) else []
+
+
+def retired_since(project_id: str, count: int) -> list[dict[str, str]]:
+    """The twins retired after the log had `count` entries (a command takes `len(retired_log)` first and lists the rest)."""
+    return retired_log(project_id)[count:]
+
+
+def settle_retired(project_id: str) -> list[dict[str, str]]:
+    """An identical twin shares its survivor's fate when an answer retired the survivor with nothing in its place.
+
+    A `Delta: REMOVED` (explicit retirement) or a BA answer to a question that named the survivor retires the rule the BA decided
+    about; the twin said the same word for word, so it is retired alongside (same `retired_by`) instead of coming back in force.
+    Nothing is written for it (it never had a row, so it builds no story); the link is dropped and the twin is logged. Only a
+    survivor that left the table or was replaced (an extraction row rejected or reworded, a rule an answer replaced) writes the
+    twin back (`restore`). Returns the twins retired now."""
+    from .compilers.specs import rules_out_of_force
+    from .coverage_question import _requirement_rows
+    from .workspace import update_state
+
+    found = links(project_id)
+    if not found:
+        return []
+    rows = _requirement_rows(project_id)
+    known = {str(r.get("id", "")) for r in rows}
+    out = rules_out_of_force(project_id, rows, reconcile=False)
+    gone: list[dict[str, Any]] = []
+    for link in found:
+        why = out.get(str(link["survivor"]), {})
+        if str(link["survivor"]) in known and why.get("retired_by") and not why.get("replaced_by"):
+            gone.append(link)
+    if not gone:
+        return []
+    entries = [{"rule": str(i["survivor"]), "statement": str(i["statement"]), "retired_by": str(out[str(i["survivor"])]["retired_by"])}
+               for i in gone]
+    update_state(project_id, **{STATE_KEY: [i for i in found if i not in gone], RETIRED_KEY: [*retired_log(project_id), *entries]})
+    return entries
 
 
 def record(project_id: str, link: dict[str, Any]) -> None:
@@ -101,6 +145,7 @@ def restore(project_id: str) -> list[dict[str, str]]:
     from .coverage_question import _requirement_rows
     from .workspace import update_state
 
+    settle_retired(project_id)  # a twin whose survivor an answer retired is retired too, never written back
     found = links(project_id)
     if not found:
         return []
@@ -112,7 +157,7 @@ def restore(project_id: str) -> list[dict[str, str]]:
     for link in found:
         survivor = str(link["survivor"])
         why = out.get(survivor, {})
-        if survivor in known and not (why.get("replaced_by") or why.get("retired_by")):
+        if survivor in known and not why.get("replaced_by"):
             keep.append(link)
             continue
         twin = _write_gap_twin(project_id, link) if link["kind"] == GAP_TWIN else _write_extraction_twin(project_id, link)

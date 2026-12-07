@@ -176,6 +176,11 @@ def reconcile_replace(project_id: str, before: ReplaceSnapshot, new_text: str, u
         if gone:
             retire_explicitly(project_id, gap, gone, CAUSE, cause_ref)
     result["rules_retired"] = [r["id"] for r in every_rule if r["id"] in retired]
+    from .rule_twins import settle_retired
+
+    twins = [item["rule"] for item in settle_retired(project_id)]  # final fix wave: an identical twin dropped earlier is retired too
+    if twins:
+        result["twins_retired"] = twins
     result["questions_retired"] = close_retired(project_id, retired) if retired else []
 
     # (2) H28-17: the rules of an element the new document no longer has are asked about, one question per gap

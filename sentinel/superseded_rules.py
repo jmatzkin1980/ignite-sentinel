@@ -79,6 +79,11 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
         if retired:
             retire_explicitly(project_id, gap_id, [r for r in left_out if r["id"] in retired], "superseded_source", new_id)
             settled["rules_retired"].extend(r["id"] for r in left_out if r["id"] in retired)
+            from .rule_twins import settle_retired
+
+            twins = [item["rule"] for item in settle_retired(project_id)]  # an identical twin dropped earlier is retired too
+            if twins:
+                settled.setdefault("twins_retired", []).extend(twins)
         asked = [r for r in left_out if r["id"] not in retired]
         if asked and open_question_naming(project_id, gap_id, {r["id"] for r in asked}):
             continue  # final review I-1: a prose re-answer already asks about exactly these rules; never a second question

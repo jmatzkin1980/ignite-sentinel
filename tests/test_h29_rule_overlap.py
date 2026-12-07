@@ -553,6 +553,66 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             self.conflicting("B", "B")
 
 
+    # follow-up: a twin shares its survivor's fate when an answer retired it; a clash never writes a decision
+    def test_a_delta_removed_retires_the_identical_twin_too(self) -> None:
+        with workdir():
+            statement = self.gap_first()
+            gap_rule = next(r["id"] for r in rules() if r["statement"] == statement)
+            first = Path("input/answers_rules_en.md")
+            v2 = ("Version 2 of the Purchasing workshop answers.\n\n"
+                  f"- Delta: REMOVED {gap_rule} (the duplicate-tax-id rule is dropped)\n\n"
+                  "### GAP-USERS\n- Answer: Purchasing analysts register suppliers; the Head of Purchasing approves.\n"
+                  "- Owner / source: Head of Purchasing\n- Evidence or reference: workshop 2026-12-09\n- Decision status: confirmed\n")
+            Path("input/v2.md").write_text(v2, encoding="utf-8")
+            ok("sync", P, "--source", "input/v2.md")
+            rows = ok("sources", P).json["registry"]
+            ids = {Path(path).name: str(row["id"]) for row in rows for path in row["paths"]}
+            done = ok("sources", P, "--id", ids[first.name], "--superseded-by", ids["v2.md"], "--reason", "version 2 of the workshop answers").json
+            self.assertIn(gap_rule, done.get("rules_retired") or [])
+            self.assertTrue(done.get("twins_retired"), done.keys())
+            ok("extract", P, "--confirm", "all")  # the next screen must not bring the twin back
+            self.assertEqual([r for r in rules() if r["statement"] == statement and "EXT:" in r["source"]], [],
+                             "the identical extraction twin came back in force after Delta: REMOVED")
+            ok("specs", P)
+            ok("backlog", P)
+            stories = [p for p in (workspace_path(P) / "04_backlog").glob("US-*.md") if statement in p.read_text(encoding="utf-8") and "Stale" not in p.read_text(encoding="utf-8")]
+            self.assertEqual(stories, [], "a live story stands on the retired rule or its twin")
+
+    def test_a_coverage_answer_a_naming_the_survivor_retires_the_twin_too(self) -> None:
+        with workdir():
+            statement = self.gap_first()
+            prose = "\n".join(["### GAP-BUSINESS-RULES", "- Answer: The supplier rules are being rewritten; do not apply them for now.",
+                               "- Owner / source: Head of Purchasing", "- Evidence or reference: workshop 2026-12-09",
+                               "- Decision status: confirmed", ""])
+            Path("input/prose.md").write_text(prose, encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/prose.md")
+            asked = [q for q, status in self.questions() if status == "OPEN"]
+            self.assertEqual(len(asked), 1, self.questions())
+            Path("input/a.md").write_text(coverage_answer("en", asked[0], "A"), encoding="utf-8")
+            done = ok("resolve-gaps", P, "--source", "input/a.md").json
+            self.assertTrue(done.get("twins_retired"), done.keys())
+            self.assertEqual([r for r in rules() if r["statement"] == statement and "EXT:BR-02" in r["source"]], [],
+                             "the identical extraction twin came back in force")
+            self.assertEqual(len([r for r in rules() if r["statement"] == statement]), 1)
+
+    def test_a_clashing_answer_gets_no_decision_row_and_is_not_listed_closed(self) -> None:
+        with workdir():
+            _gap_rule, one, two = self.two_pairs()
+            Path("input/clash.md").write_text(overlap_answer("en", {one: "A", two: "B"}), encoding="utf-8")
+            done = ok("resolve-gaps", P, "--source", "input/clash.md").json
+            clashed = [c["id"] for c in done["coverage"] if c.get("conflict")]
+            self.assertEqual(len(clashed), 1)
+            self.assertNotIn(clashed[0], done["closed"])
+            decisions = (workspace_path(P) / "02_requirements" / "decisions.md")
+            if decisions.is_file():
+                self.assertNotIn(clashed[0], decisions.read_text(encoding="utf-8"))
+            reports = list((workspace_path(P) / "07_changes" / "00_client_responses").glob("clash*_report.md"))
+            self.assertTrue(reports)
+            text = reports[0].read_text(encoding="utf-8")
+            closed_section = text.split("Open", 1)[0]
+            self.assertNotIn(clashed[0], closed_section, "the report lists the clashing answer as closed")
+
+
 class TestOverlapEsMoot(Walk, unittest.TestCase):
     lang = "es"
 

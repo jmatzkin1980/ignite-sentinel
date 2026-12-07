@@ -6,6 +6,7 @@ import re
 import shutil
 from pathlib import Path
 
+from . import rule_twins
 from .change_requirements import RETIRED_EARS, next_ears_index
 from .coverage_question import (
     PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, move_conflicts, opened_since, recount, screen_overlap, screen_rows, snapshot,
@@ -194,6 +195,15 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     else:
         write_text(gaps_path, render_gaps(project_id, resolution_results["gaps"], req_id, language))
 
+    # final fix wave (M-1): a coverage answer is applied BEFORE the report and the decisions, so one that clashes with another
+    # stays open (moved out of `closed`) and gets neither a confirmed decision row nor a line of "closed" in the report
+    coverage_before = snapshot(project_id)
+    twins_before = len(rule_twins.retired_log(project_id))
+    coverage_choices: list[dict] = []
+    if not change_id:
+        coverage_choices = apply_answers(project_id, resolution_results["closed"])
+        move_conflicts(resolution_results, coverage_choices, project_id)
+
     report_path = unique_path(target_dir / f"{source.stem}_gap_resolution_report.md")
     write_text(report_path, render_resolution_report(project_id, record_id, resolution_results))
     report_id = add_node(project_id, "DEC", "gap_resolution_report", report_path, "Gap resolution report", status="active")
@@ -220,13 +230,11 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # IMP-026: confirmed answers already written in EARS syntax are normalized
     # into requirements.md as testable statements. Prose answers stay as prose.
     # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
-    coverage_before = snapshot(project_id)
-    coverage_choices = apply_answers(project_id, resolution_results["closed"])
-    move_conflicts(resolution_results, coverage_choices, project_id)  # final fix wave M-1: a clashing overlap answer stays open
     same_rules: list[dict[str, str]] = []
     ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id, same_rules)
     screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
     coverage_opened = opened_since(project_id, coverage_before)
+    twins_retired = rule_twins.retired_since(project_id, twins_before)
     if coverage_opened:
         recount(project_id, resolution_results)
     for node_id in ears_ids:
@@ -305,6 +313,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         result["rules_already_decided"] = same_rules
     if coverage_choices:
         result["coverage"] = coverage_choices
+    if twins_retired:  # final fix wave: an identical twin dropped earlier shares the fate of the rule an answer retired
+        result["twins_retired"] = twins_retired
     return result
 
 

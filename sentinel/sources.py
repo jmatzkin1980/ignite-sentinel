@@ -618,6 +618,8 @@ def update_source(
             extra["coverage_questions"] = settled["questions_opened"]
         if settled["rules_retired"]:
             extra["rules_retired"] = settled["rules_retired"]
+        if settled.get("twins_retired"):  # final fix wave: an identical twin dropped earlier shares the fate of the rule retired
+            extra["twins_retired"] = settled["twins_retired"]
     if role:
         from .source_versions import check_versions_for
 
