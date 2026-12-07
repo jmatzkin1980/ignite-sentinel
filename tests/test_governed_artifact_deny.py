@@ -17,6 +17,7 @@ that Kilo honours it is confirmed by observing the editor, not by this test.
 import json
 import re
 import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
@@ -148,12 +149,77 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout.strip(), "", f"hook must allow BA input: {path}")
 
-    def test_malformed_stdin_fails_open(self):
+    def test_malformed_stdin_fails_closed(self):
+        # H29a: a guard that cannot read its input denies with a clear error instead of letting the call through
         result = subprocess.run(
             [sys.executable, str(CLAUDE_HOOK)], input="not json", capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), "")
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn("guard is unavailable", decision["permissionDecisionReason"])
+
+
+class GuardFailsClosed(unittest.TestCase):
+    """H29a: when the shared logic cannot be imported, every hook surface refuses a write to a workspace file."""
+
+    def _broken_runtime(self, tmp: Path) -> None:
+        """A copy of the hooks and the runtime they load, with sentinel.governed_artifacts made unimportable."""
+        import shutil
+
+        repo = CLAUDE_HOOK.resolve().parents[2]
+        (tmp / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copy2(CLAUDE_HOOK, tmp / ".claude" / "hooks" / CLAUDE_HOOK.name)
+        (tmp / ".codex" / "hooks").mkdir(parents=True)
+        shutil.copy2(repo / ".codex" / "hooks" / "pre_tool_use_policy.py", tmp / ".codex" / "hooks" / "pre_tool_use_policy.py")
+        (tmp / "sentinel").mkdir()
+        for name in ("__init__.py", "hooks_logic.py"):
+            shutil.copy2(repo / "sentinel" / name, tmp / "sentinel" / name)
+        (tmp / "sentinel" / "governed_artifacts.py").write_text('raise ImportError("broken on purpose")', encoding="utf-8")
+
+    def test_claude_hook_denies_when_the_logic_is_broken(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            self._broken_runtime(tmp)
+            hook = tmp / ".claude" / "hooks" / CLAUDE_HOOK.name
+
+            def run(payload):
+                return subprocess.run([sys.executable, "-I", str(hook)], input=json.dumps(payload), capture_output=True,
+                                      text=True, cwd=tmp)
+
+            result = run({"tool_name": "Write", "tool_input": {"file_path": "workspaces/DEMO/notes/x.md"}})
+            decision = json.loads(result.stdout)["hookSpecificOutput"]
+            self.assertEqual(decision["permissionDecision"], "deny")
+            self.assertIn("guard is unavailable", decision["permissionDecisionReason"])
+            self.assertIn("broken on purpose", decision["permissionDecisionReason"])
+            # reads and files outside workspaces/ are never governed
+            self.assertEqual(run({"tool_name": "Read", "tool_input": {"file_path": "workspaces/DEMO/x.md"}}).stdout.strip(), "")
+            self.assertEqual(run({"tool_name": "Write", "tool_input": {"file_path": "notes/x.md"}}).stdout.strip(), "")
+
+    def test_codex_hook_blocks_when_the_logic_is_broken(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            self._broken_runtime(tmp)
+            script = (
+                "import json, sys; sys.path.insert(0, sys.argv[1]); import pre_tool_use_policy as p; "
+                "print(json.dumps([p.pre_tool_use('Write', {'path': 'workspaces/DEMO/x.md'}), "
+                "p.pre_tool_use('Write', {'path': 'notes/x.md'})]))"
+            )
+            result = subprocess.run([sys.executable, "-I", "-c", script, str(tmp / ".codex" / "hooks")],
+                                    capture_output=True, text=True, cwd=tmp)
+            blocked, allowed = json.loads(result.stdout)
+            self.assertEqual(blocked["decision"], "block")
+            self.assertIn("broken on purpose", blocked["reason"])
+            self.assertEqual(allowed["decision"], "allow")
+
+    def test_vendored_tool_lists_match_the_shared_logic(self):
+        import importlib.util
+
+        for path in (CLAUDE_HOOK, CLAUDE_HOOK.resolve().parents[2] / ".codex" / "hooks" / "pre_tool_use_policy.py"):
+            spec = importlib.util.spec_from_file_location(f"hook_{path.stem.replace('-', '_')}", path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertEqual(set(module.MUTATING_TOOLS), hooks_logic._MUTATING_TOOLS, path)
 
 
 class OneGovernedList(unittest.TestCase):

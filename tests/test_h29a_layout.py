@@ -472,6 +472,28 @@ class TestWorkspaceResolution(unittest.TestCase):
         self.assertEqual(workspace_relative("PROV_PORTAL", "workspaces/COMPRAS/projects/PROV_ALTA/x.md", self.root),
                          "workspaces/COMPRAS/projects/PROV_ALTA/x.md")
 
+    def test_a_relative_root_does_not_follow_chdir(self) -> None:
+        import os
+
+        first, second = self.root / "a", self.root / "b"
+        for base in (first, second):
+            (base / "workspaces" / "_own" / "projects" / "PROV_ALTA").mkdir(parents=True)
+        (second / "workspaces" / "_own").rename(second / "workspaces" / "_moved")
+        _client(second, "COMPRAS")
+        (second / "workspaces" / "_moved" / "projects").rename(second / "workspaces" / "COMPRAS" / "projects")
+        old = Path.cwd()
+        try:
+            os.chdir(first)
+            self.assertEqual(workspace_path("PROV_ALTA", Path(".")), Path(".") / "workspaces" / "_own" / "projects" / "PROV_ALTA")
+            os.chdir(second)
+            self.assertEqual(project_client("PROV_ALTA", Path(".")), "COMPRAS")
+        finally:
+            os.chdir(old)
+
+    def test_nested_release_mirror_last_segment_wins(self) -> None:
+        mirror = "D:/a/workspaces/COMPRAS/projects/PROV_PORTAL/.series_work/r1/workspaces/COMPRAS/projects/PROV_PORTAL/x/b.md"
+        self.assertEqual(workspace_relative("PROV_PORTAL", mirror, self.root), "x/b.md")
+
     def test_invalid_json_names_the_project_under_a_client(self) -> None:
         state = self.root / "workspaces" / "COMPRAS" / "projects" / "PROV_PORTAL" / layout.rel("state")
         error = InvalidJsonFile(state, ValueError("boom"))
@@ -496,6 +518,44 @@ class TestDerivedFromTheTable(unittest.TestCase):
         expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),
                     layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
         self.assertEqual(WORKSPACE_GLOBS, expected)
+
+    def test_language_sensitive_dirs_match_layout(self) -> None:
+        """R2 again: the hook's language reminder folders are literals in governed_artifacts (no sentinel.core import)."""
+        from sentinel.governed_artifacts import LANGUAGE_SENSITIVE_DIRS
+
+        expected = tuple(layout.rel(key) for key in ("discovery_dir", "requirements_dir", "changes_root"))
+        self.assertEqual(LANGUAGE_SENSITIVE_DIRS, expected)
+
+    def test_hooks_logic_does_not_import_core(self) -> None:
+        import ast
+
+        source = (Path(__file__).resolve().parent.parent / "sentinel" / "hooks_logic.py").read_text(encoding="utf-8")
+        modules = [node.module or "" for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom)]
+        self.assertFalse([module for module in modules if module == "core" or module.startswith("core.")], modules)
+
+
+class TestProjectAudit(unittest.TestCase):
+    """IMP-431: only the project's audit counts as the project audit; a change's audit (its change form) does not."""
+
+    def _has(self, path: str) -> bool:
+        from sentinel.validation import _project_has_audit
+
+        with tempfile.TemporaryDirectory() as tmp:
+            graph = {"nodes": [{"type": "backlog_readiness_audit", "path": path}]}
+            return _project_has_audit("PROV_ALTA", Path(tmp) / "workspaces" / "PROV_ALTA", graph)
+
+    def test_legacy(self) -> None:
+        self.assertTrue(self._has(layout.rel("readiness_audit")))
+        self.assertTrue(self._has("D:/old/workspaces/PROV_ALTA/" + layout.rel("readiness_audit")))
+        self.assertFalse(self._has(layout.rel("readiness_audit", change="CHG-001")))
+
+    def test_v2_change_audit_is_not_the_project_audit(self) -> None:
+        with layout.active("v2"):
+            self.assertEqual(layout.rel("readiness_audit", change="CHG-001"),
+                             "4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md")
+            self.assertTrue(self._has("2_work/quality/backlog_readiness_audit.md"))
+            self.assertFalse(self._has("4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md"))
+            self.assertFalse(self._has("workspaces/PROV_ALTA/4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md"))
 
 
 if __name__ == "__main__":

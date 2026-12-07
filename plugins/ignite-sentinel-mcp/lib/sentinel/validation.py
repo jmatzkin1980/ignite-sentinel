@@ -17,6 +17,7 @@ from .ids import accepts_prefix
 from .iso29148 import coverage_report as iso29148_coverage_report
 from .maturity import brief_section_readiness, prd_section_readiness
 from .core.graph import load_graph, parents_of
+from .core.paths import is_absolute_path, workspace_relative
 from .workspace import read_json, state_path, workspace_path
 
 
@@ -163,16 +164,22 @@ def _project_has_stories(project_id: str, base: Path, graph: dict) -> bool:
     return any(node.get("type") == "user_story" and node.get("id") not in theirs for node in graph.get("nodes", []))
 
 
-def _project_has_audit(base: Path, graph: dict) -> bool:
+def _project_has_audit(project_id: str, base: Path, graph: dict) -> bool:
     """IMP-431: the audit of the project lives at `layout.rel("readiness_audit")`; the ones of a change (its change form) do not
-    count. A node path is workspace-relative, or absolute from an older workspace."""
+    count. A node path is workspace-relative, or absolute from an older workspace: it is compared workspace-relative, for
+    equality (a change audit also ends with the project's relative path in the v2 layout)."""
     audit = layout.rel("readiness_audit")
 
-    def project_audit(path: str) -> bool:
-        path = path.replace("\\", "/")
-        return path == audit or path.endswith("/" + audit)
+    def relative(path: str) -> str:
+        text = workspace_relative(project_id, path)
+        if is_absolute_path(text):
+            try:
+                return Path(text).relative_to(base).as_posix()
+            except ValueError:
+                return text
+        return text
 
-    return any(node.get("type") == "backlog_readiness_audit" and project_audit(str(node.get("path", "")))
+    return any(node.get("type") == "backlog_readiness_audit" and relative(str(node.get("path", ""))) == audit
                for node in graph.get("nodes", []))
 
 
@@ -225,7 +232,7 @@ def validate_semantic_artifacts(project_id: str, base: Path, graph: dict) -> lis
         if not parents_of(project_id, story["id"]):
             findings.append(f"{story['id']} has no upstream parent.")
 
-    if _project_has_stories(project_id, base, graph) and not _project_has_audit(base, graph):
+    if _project_has_stories(project_id, base, graph) and not _project_has_audit(project_id, base, graph):
         findings.append("Backlog exists without backlog_readiness_audit.")
     if "user_story" in node_types and not layout.artifact_path(base, "implementation_readiness").exists():
         findings.append("Backlog exists without implementation_readiness context pack.")

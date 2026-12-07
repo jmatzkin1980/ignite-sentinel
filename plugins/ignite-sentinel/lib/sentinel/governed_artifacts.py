@@ -35,3 +35,7 @@ GOVERNED_ARTIFACTS: tuple[tuple[str, str], ...] = (
 
 # Workspace-relative globs, in list order.
 WORKSPACE_GLOBS: tuple[str, ...] = tuple(glob for glob, _ in GOVERNED_ARTIFACTS)
+
+# Workspace folders whose human-facing artifacts must match `project_language` (the hook reminds it). Literal for the
+# same reason as the globs (R2); tests/test_h29a_layout.py checks them against sentinel.core.layout.
+LANGUAGE_SENSITIVE_DIRS: tuple[str, ...] = ("01_discovery", "02_requirements", "07_changes")

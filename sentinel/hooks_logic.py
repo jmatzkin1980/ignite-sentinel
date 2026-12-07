@@ -15,8 +15,7 @@ from __future__ import annotations
 
 import re
 
-from .core import layout
-from .governed_artifacts import GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
+from .governed_artifacts import GOVERNED_ARTIFACTS, LANGUAGE_SENSITIVE_DIRS, WORKSPACE_GLOBS
 
 # Workspace layout folders are named ``NN_something`` (the discovery,
 # requirements and changes folders of the 0.5x layout, ...). A file carrying such a segment but
@@ -25,7 +24,8 @@ from .governed_artifacts import GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 # ``ignite-sentinel/`` substring that silently died on the -vnext rename (A3).
 _WORKSPACE_LAYOUT_SEGMENT = re.compile(r"(?:^|/)\d{2}_[^/]+/")
 _DATA_SUFFIXES = (".md", ".txt", ".json")
-_LANGUAGE_SENSITIVE_SEGMENTS = tuple(f"/{layout.rel(key)}/" for key in ("discovery_dir", "requirements_dir", "changes_root"))
+# no sentinel.core import here: the deny hook loads this module on every Write/Edit (fast, fails open on ImportError)
+_LANGUAGE_SENSITIVE_SEGMENTS = tuple(f"/{folder}/" for folder in LANGUAGE_SENSITIVE_DIRS)
 
 # Governed artifacts: regenerated ONLY through their owning Sentinel command
 # (invariant #1). A hand Write/Edit to one of these is denied at the tool boundary

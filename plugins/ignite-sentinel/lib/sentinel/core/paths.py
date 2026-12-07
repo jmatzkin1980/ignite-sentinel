@@ -119,7 +119,7 @@ def workspace_path(project_id: str, root: Path | None = None) -> Path:
     hundreds of times per command).
     """
     base = root or repo_root()
-    key = (project_id, str(base))
+    key = (project_id, os.path.abspath(base))  # the absolute root: a relative one would follow chdir
     found = _FOUND.get(key)
     if found is not None:
         return found

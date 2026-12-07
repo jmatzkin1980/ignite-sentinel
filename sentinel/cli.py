@@ -95,6 +95,9 @@ def _project_text(project_id: str | None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     utf8_streams()
+    from .core.paths import forget_workspace
+
+    forget_workspace()  # H29a: a long-lived process (the MCP server) never trusts a workspace folder found by an earlier command
     argv = normalize_slash_command(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
     from .core.lock import command_scope
