@@ -293,6 +293,14 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
+    VIEW_LEGACY = {
+        "gaps": "01_discovery/gaps.md", "brief": "02_requirements/project-brief.md", "prd": "03_specs/prd.md",
+        "specs": "03_specs/specs.md", "backlog": "04_backlog/BACKLOG.md",
+        "release-guide": "02_requirements/series/release-guide.md",
+        "prototype": "02_requirements/prototype/inventory.md", "prototype-trace": "02_requirements/prototype/trace.md",
+        "borde": "02_requirements/review/borde.md", "decisiones": "02_requirements/review/decisiones.md",
+        "prototype-manual": "02_requirements/prototype/manual.md"}
+
     def test_the_series_files_each_use_their_own_key(self) -> None:
         from sentinel.series_scope import series_file
 
@@ -344,6 +352,17 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertEqual(pairs[".sentinel/state/traceability_graph.json"],
                              ".sentinel/state/releases/r2/traceability_graph.json")
             self.assertEqual(pairs[".sentinel/cache/packs"], ".sentinel/cache/releases/r2/packs")
+            # R19: the outputs that sat inside those folders in the 0.5x layout have their own release form
+            self.assertEqual(pairs["2_work/compositions"], "2_work/releases/R2/compositions")
+            self.assertEqual(pairs[".sentinel/state/compositions"], ".sentinel/state/releases/r2/compositions")
+            self.assertEqual(pairs["2_work/refinements"], "2_work/releases/R2/refinements")
+            self.assertEqual(pairs["2_work/self_review"], "2_work/releases/R2/self_review")
+            self.assertEqual(pairs["2_work/context_requests"], "2_work/releases/R2/context_requests")
+            self.assertEqual(pairs[".sentinel/state/context_requests"], ".sentinel/state/releases/r2/context_requests")
+            self.assertEqual(pairs["3_deliverables/exports"], "3_deliverables/releases/R2/exports")
+            self.assertEqual(pairs["3_deliverables/synthetic"], "3_deliverables/releases/R2/synthetic")
+            self.assertEqual(layout.rel("acceptance_evidence_dir", release="r2"),
+                             "3_deliverables/releases/R2/backlog/acceptance_evidence")  # inside the backlog folder
             self.assertNotIn(".sentinel/state", pairs)  # the state root holds the project's own files
             for source in pairs:  # no output sits inside another
                 self.assertFalse([other for other in pairs if other != source and source.startswith(other + "/")], source)
@@ -401,6 +420,17 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self._put(main, layout.rel("specs"), "project specs\n")  # an output of the project: not copied
             self._put(main, layout.rel("specs", release="r1"), "another release output\n")  # a release form: not copied
             self._put(main, layout.rel("feedback_gaps"), "project feedback\n")  # the project's own feedback: not copied
+            # what the 0.5x layout kept out of the mirror (outputs folders and the requirements folder): not copied
+            excluded = [layout.rel("series_partition"), layout.rel("series_map"), layout.rel("series_proposal"),
+                        layout.rel("scope_changes_md"), layout.rel("scope_changes_json"), layout.rel("split_assessment_json"),
+                        layout.rel("prototype_inventory_json"), layout.rel("prototype_inventory_md"),
+                        layout.rel("compositions_dir") + "/c.md", layout.rel("refinements_dir") + "/r.md",
+                        layout.rel("self_review_dir") + "/s.md", layout.rel("requests_dir") + "/q.md",
+                        layout.rel("exports_dir") + "/e.md", layout.rel("synthetic_dir") + "/d.csv",
+                        layout.rel("brief", change=CHG), layout.rel("specs", change=CHG),
+                        layout.rel("series_partition", change=CHG)]
+            for relative in excluded[3:]:
+                self._put(main, relative, "{}" if relative.endswith(".json") else "x\n")
             mirror_root = prepare_mirror("P", "r1", root)
             self.assertEqual(mirror_root, main / ".sentinel/cache/series/r1")
             mirror = mirror_workspace(main, "P", "r1")
@@ -413,6 +443,9 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertFalse((mirror / layout.rel("specs")).exists())
             self.assertFalse((mirror / "3_deliverables" / "releases").exists())
             self.assertFalse((mirror / layout.rel("feedback_gaps")).exists())
+            for relative in excluded:  # a confirmed partition in the mirror would make the release split itself again
+                self.assertFalse((mirror / relative).exists(), relative)
+            self.assertFalse((mirror / "4_changes").exists())
             state = json.loads((mirror / layout.rel("state")).read_text(encoding="utf-8"))
             self.assertEqual(state["release_scope"], "r1")
             self.assertFalse((mirror / ".sentinel/cache/series").exists())  # no mirror of the mirrors
@@ -421,6 +454,9 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self._put(mirror, layout.rel("units_dir", name="SPEC-U-001.md"), "unit\n")
             write_json(mirror / layout.rel("specs_generation"), {"a": 1})
             self._put(mirror, layout.rel("feedback_gaps"), "release feedback\n")
+            self._put(mirror, layout.rel("compositions_dir") + "/c.md", "release composition\n")
+            self._put(mirror, layout.rel("requests_dir") + "/q.md", "release request\n")
+            self._put(mirror, layout.rel("exports_dir") + "/e.md", "release export\n")
             written = mirror_outputs("P", "r1", root)
             self.assertEqual((main / "3_deliverables/releases/R1/specs/specs.md").read_text(encoding="utf-8"),
                              "see 3_deliverables/releases/R1/specs/units/SPEC-U-001.md\n")
@@ -430,7 +466,12 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
                              "release feedback\n")
             self.assertEqual((main / layout.rel("specs")).read_text(encoding="utf-8"), "project specs\n")  # untouched
             self.assertTrue((main / ".sentinel/state/releases/r1/traceability_graph.json").is_file())  # the mirror's own graph
-            self.assertEqual(len(written), 5)
+            self.assertEqual((main / "2_work/releases/R1/compositions/c.md").read_text(encoding="utf-8"),
+                             "release composition\n")  # R19: mirrored back as in the 0.5x layout
+            self.assertTrue((main / "2_work/releases/R1/context_requests/q.md").is_file())
+            self.assertTrue((main / "3_deliverables/releases/R1/exports/e.md").is_file())
+            self.assertEqual((main / layout.rel("compositions_dir") / "c.md").read_text(encoding="utf-8"), "x\n")
+            self.assertEqual(len(written), 8)
 
     def test_the_change_release_folders_and_story_index_resolve_in_both_layouts(self) -> None:
         from sentinel.change_release import release_dir, release_story_ids, write_release_stories
@@ -469,7 +510,11 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
                 self.assertEqual(artifact_source(BASE, "context-request", "design").as_posix(),
                                  f"ws/{layout.rel('requests_dir')}/design_context_request.md")
                 for artifact, config in ARTIFACTS.items():  # every view artifact resolves in the mode
-                    self.assertTrue(layout.rel(config["key"], name=config.get("name")), (mode, artifact))
+                    path = layout.rel(config["key"], name=config.get("name"))
+                    if mode == "legacy":
+                        self.assertEqual(path, self.VIEW_LEGACY[artifact], artifact)
+                    else:
+                        self.assertTrue(path.endswith(".md") and not path.startswith(("0", "02")), (artifact, path))
         with layout.active("v2"):
             self.assertEqual(_export_file(BASE, "gaps-faq.md", CHG).as_posix(),
                              f"ws/4_changes/{CHG}/3_deliverables/exports/{CHG}-gaps-faq.md")
@@ -501,6 +546,20 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
         with layout.active("v2"):
             self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/3_deliverables/synthetic")
         self.assertTrue(references_synthetic("see 08_context_packs/synthetic/x.csv"))
+
+    def test_the_synthetic_guard_scans_the_prd_and_the_release_deliverables_in_v2(self) -> None:
+        from sentinel.synthetic_datasets import governed_lifecycle_dirs, in_synthetic_area
+
+        with layout.active("v2"):
+            dirs = governed_lifecycle_dirs()
+            self.assertIn("3_deliverables/prd", dirs)
+            self.assertIn("3_deliverables/releases", dirs)
+            self.assertNotIn("3_deliverables", dirs)
+            self.assertNotIn("3_deliverables/synthetic", dirs)
+            self.assertFalse(in_synthetic_area("3_deliverables/releases/R1/specs/specs.md"))
+            self.assertTrue(in_synthetic_area("3_deliverables/releases/R1/synthetic/manifest.md"))
+        self.assertNotIn("3_deliverables/prd", governed_lifecycle_dirs())
+        self.assertFalse(in_synthetic_area("03_specs/synthetic/x.md"))  # the 0.5x layout scanned everything it listed
 
     def test_the_prototype_files_read_and_write_the_same_keys(self) -> None:
         from sentinel.prototype import PrototypeError, load_inventory

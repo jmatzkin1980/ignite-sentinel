@@ -33,8 +33,23 @@ SYNTHETIC_MARKER = "SYNTHETIC — not evidence"
 # layer; H29a has the sources, the work, the deliverable folders and the folder of the changes).
 _GOVERNED_KEYS = ("sources_root", "discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir",
                   "traceability_dir", "changes_root")
-GOVERNED_LIFECYCLE_DIRS = tuple(dict.fromkeys(
-    [layout.rel(key) for key in _GOVERNED_KEYS] + ([] if layout.ACTIVE == "legacy" else [layout.DOORS[3]])))
+# H29a: the PRD and the release deliverables (`3_deliverables/releases`) sit outside the layer folders; the 0.5x layout
+# covered them through `03_specs`, `04_backlog`, ... (the synthetic release form inside is skipped by `in_synthetic_area`)
+def governed_lifecycle_dirs() -> tuple[str, ...]:
+    """The folders the guard scans in the active layout (the constant below is its value at import, R18)."""
+    extra: list[str] = []
+    if layout.ACTIVE != "legacy":
+        probe = layout.rel("brief", release="r1")
+        extra = [layout.DOORS[3], layout.rel("prd").rsplit("/", 1)[0], probe[:probe.index("/releases/") + len("/releases")]]
+    return tuple(dict.fromkeys([layout.rel(key) for key in _GOVERNED_KEYS] + extra))
+
+
+GOVERNED_LIFECYCLE_DIRS = governed_lifecycle_dirs()
+
+
+def in_synthetic_area(relative: str) -> bool:
+    """A workspace-relative path inside the synthetic area or its release form (never scanned as governed)."""
+    return layout.ACTIVE != "legacy" and SYNTHETIC_RELATIVE_DIR.rsplit("/", 1)[-1] in relative.replace("\\", "/").split("/")[:-1]
 
 
 def synthetic_dir(base: Path) -> Path:

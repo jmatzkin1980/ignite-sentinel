@@ -1180,6 +1180,7 @@ def check_no_synthetic_citation(
     from .synthetic_datasets import (
         GOVERNED_LIFECYCLE_DIRS,
         SYNTHETIC_RELATIVE_DIR,
+        in_synthetic_area,
         references_synthetic,
     )
 
@@ -1190,6 +1191,8 @@ def check_no_synthetic_citation(
         if not directory.exists():
             continue
         for path in sorted(directory.rglob("*.md")):
+            if in_synthetic_area(relative_to_workspace(base, path)):
+                continue
             scanned += 1
             if references_synthetic(read_text(path)):
                 issues += 1

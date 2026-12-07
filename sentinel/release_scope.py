@@ -31,7 +31,7 @@ import json
 import os
 import re
 from pathlib import Path
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 
 from .commands import RELEASE_COMMANDS as _REGISTRY_RELEASE_COMMANDS
 from .core import layout
@@ -42,7 +42,10 @@ from .split_proposal import RELEASE_ID_RE
 # The folders the release's pipeline writes (mirrored back to their release form, `release=rN`). In the 0.5x layout
 # they hold everything the pipeline writes; in H29a the deliverables, the work reports and the state files are apart,
 # so the files that sit outside those folders are listed too (the 0.5x layout nests them: they drop out as inner paths).
-_OUTPUT_DIR_KEYS = ("specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir", "views_dir")
+_OUTPUT_DIR_KEYS = ("specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir", "views_dir",
+                    # R19: sat inside those folders in the 0.5x layout (they nest); H29a gives them their own release form
+                    "compositions_dir", "refinements_dir", "self_review_dir", "requests_dir", "acceptance_evidence_dir",
+                    "exports_dir", "synthetic_dir")
 _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_json", "graph", "implementation_readiness",
                      "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation")
 # the source log (the other `sources` the brief cites resolve to) is input, not mirrored back; neither is the memory,
@@ -50,6 +53,9 @@ _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_j
 _NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
 # IMP-441 (D-29): the feedback outputs of the mirror go to their release form; the project's own are not copied into the mirror
 _FEEDBACK_DIR_KEY, _FEEDBACK_FILE_KEY = "feedback_dir", "feedback_gaps"
+# H29a: the files the 0.5x layout kept under the requirements folder, apart from the brief (series, prototype)
+_REQUIREMENTS_PEER_KEYS = ("series_partition", "scope_changes_md", "prototype_inventory_json", "prototype_inventory_md",
+                           "prototype_manual_md")
 TEXT_SUFFIXES = {".md", ".html", ".json", ".txt", ".mdx", ".csv"}
 # what the release's own pipeline writes into state: kept in the mirror, never taken from the project.
 # IMP-448 (H28-07): `health` is not here: it is a cache of the release's own `/health`, not pipeline state (the
@@ -245,17 +251,36 @@ def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relati
     return {**mirror_graph, "nodes": inputs + derived, "edges": edges}
 
 
-def _not_copied(relative: str) -> bool:
-    """IMP-441: the project's feedback outputs (and the release forms of release outputs) stay out of the mirror."""
+def _not_copied_filter() -> Callable[[str], bool]:
+    """IMP-441: the predicate of the project's feedback outputs (and the release forms of release outputs), which stay out
+    of the mirror. Its roots are computed once, not per file."""
     pair = _feedback_pairs("r1")
-    if any(_under(relative, source) for source, _target, is_dir in pair if is_dir):
-        return True
-    if relative == pair[-1][0]:
-        return True
-    if layout.ACTIVE != "legacy":
-        return any(_under(relative, root) for root in _release_form_roots())
-    parts = relative.split("/")
-    return len(parts) > 1 and parts[0] == pair[-1][0].split("/")[0] and bool(RELEASE_ID_RE.match(parts[1]))
+    folders = [source for source, _target, is_dir in pair if is_dir]
+    gaps_file = pair[-1][0]
+    form_roots = _release_form_roots()
+    gaps_top = gaps_file.split("/")[0]
+
+    def not_copied(relative: str) -> bool:
+        if any(_under(relative, source) for source in folders) or relative == gaps_file:
+            return True
+        if form_roots:
+            return any(_under(relative, root) for root in form_roots)
+        parts = relative.split("/")
+        return len(parts) > 1 and parts[0] == gaps_top and bool(RELEASE_ID_RE.match(parts[1]))
+
+    return not_copied
+
+
+def _requirements_peer_roots() -> list[str]:
+    """H29a: what the 0.5x layout kept inside the requirements folder (never copied into the mirror): the series, the
+    prototype and the review (state, work and deliverable folders of their keys), the folders of the changes (their
+    briefs, specs and state) and the compile report. Derived from the keys; none in the 0.5x layout (the folder itself is excluded)."""
+    if layout.ACTIVE == "legacy":
+        return []
+    parents = [layout.rel(key).rsplit("/", 1)[0] for key in _REQUIREMENTS_PEER_KEYS]
+    probes = [layout.rel(key, change="CHG-001") for key in ("brief", "series_partition", "packs_dir")]
+    changes = [probe[:probe.index("CHG-001")].rstrip("/") + "" for probe in probes]  # `4_changes`, `<state|cache>/changes`
+    return sorted({*parents, *changes, layout.rel("review_dir"), layout.rel("brief_compile_report")})
 
 
 def _not_copied_roots() -> list[str]:
@@ -264,7 +289,7 @@ def _not_copied_roots() -> list[str]:
     roots = [source for source, _target, _is_dir in output_pairs("r1")]
     roots += [layout.rel(key) for key in _NOT_COPIED_KEYS]
     roots.append(layout.rel("requirements_dir"))
-    return [*roots, *_release_form_roots()]
+    return [*roots, *_requirements_peer_roots(), *_release_form_roots()]
 
 
 def _project_files(main: Path, excluded: list[str]) -> Iterator[tuple[Path, str]]:
@@ -309,8 +334,9 @@ def prepare_mirror(project_id: str, rid: str, root: Path) -> Path:
     mirror = _nested_workspace(mirror_root, project_id)
     mirror_state = layout.artifact_path(mirror, "state")
     previous_state = read_json(mirror_state, {}) if mirror_state.exists() else {}
+    not_copied = _not_copied_filter()
     for path, relative in _project_files(main, _not_copied_roots()):
-        if not _not_copied(relative):
+        if not not_copied(relative):
             _copy_file(path, mirror / relative)
     requirements = layout.artifact_path(main, "requirements_dir")
     mirror_requirements = layout.artifact_path(mirror, "requirements_dir")
@@ -350,7 +376,8 @@ def _folder_pattern(relative: str) -> str:
 
 def _rewrite(text: str, source: str, target: str, is_dir: bool) -> str:
     """`source` -> `target` in a text, in the separator the text used. A folder only when something follows it and it is
-    not yet in its release form (so the rewrite is idempotent); a file whole."""
+    not yet in its release form (so the rewrite is idempotent); a file whole. A path written with mixed separators
+    (a slash then a backslash) is rewritten whole in the separator that follows its folder, not in the first one it used."""
     sep_re = r"([/\\]{1,2})"
     if is_dir:
         extra = target[len(source) + 1:] if target.startswith(source + "/") else ""
