@@ -4,6 +4,7 @@ from collections.abc import Collection
 from pathlib import Path
 from typing import Any
 
+from .core.words import localize_words
 from .core.hashing import content_sha256, file_content_hash, hash_matches
 from .source_registry import (
     COPY_STATUSES,
@@ -16,6 +17,8 @@ from .source_registry import (
     RELIABILITY_VALUES,
     set_derived,
     set_reliability,
+    normalize_role,
+    display_role,
     set_role,
     find_row,
     row_role,
@@ -185,7 +188,7 @@ def _inside(path: Path, folder: Path) -> bool:
 
 
 def _text(language: str, es: str, en: str) -> str:
-    return es if language == "es" else en
+    return es if language == "es" else localize_words(en, language)  # H29-10: an English workspace is told English role words
 
 
 def load_source(
@@ -211,11 +214,13 @@ def load_source(
     from .workspace import ensure_workspace, update_state
 
     language = _load_language(project_id, change_id)
+    role = normalize_role(role)  # H29-10: `request`, `baseline`, `prior_plan`, `new_design` are accepted; the key stored is Spanish
     if role not in SOURCE_ROLES:
         raise InputError(_text(
             language,
             f"rol desconocido: {role}; roles válidos: {', '.join(SOURCE_ROLES)}",
-            f"unknown role: {role}; valid roles: {', '.join(SOURCE_ROLES)}",
+            f"unknown role: {role}; valid roles: {', '.join(display_role(r, 'en') for r in SOURCE_ROLES)}"
+            f" ({', '.join(SOURCE_ROLES)} also work)",
         ))
     if role == "pedido" and not change_id:
         raise InputError(
@@ -272,7 +277,7 @@ def load_source(
                 language,
                 f"{existing['id']} ya está registrada como {existing['role']}; "
                 f"para cambiarlo usá /sources {project_id} --id {existing['id']} --role {role}",
-                f"{existing['id']} is already registered as {existing['role']}; "
+                f"{existing['id']} is already registered as {display_role(existing['role'], language)}; "
                 f"to change it use /sources {project_id} --id {existing['id']} --role {role}",
             )
         )

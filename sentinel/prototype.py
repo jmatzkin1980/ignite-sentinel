@@ -252,7 +252,7 @@ def build_inventory(project_id: str, source: str = "", change_id: str | None = N
     sources = _html_sources(project_id, source, change_id)
     if not sources and change_id is not None:
         raise PrototypeError(f"no HTML prototype among the sources of {change_id}; load it with "
-                             f"/sources {project_id} --load prototype.html --role diseno_nuevo --change {change_id}", gate=True)
+                             f"/sources {project_id} --load prototype.html --role new_design --change {change_id}", gate=True)
     if not sources:
         raise PrototypeError(f"no HTML prototype {'for ' + source + ' ' if source else ''}among the ingested sources; "
                              f"add it first (/sync {project_id} --source prototype.html; "

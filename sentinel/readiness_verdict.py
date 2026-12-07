@@ -21,6 +21,7 @@ from .commands import skill_for_command
 from . import health_catalog as catalog
 from .core.state import nothing_ingested, read_state
 from .core.text import placeholder_flags, project_language
+from .core.words import display_kind, localize_words
 from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .source_registry import registry_warnings
@@ -628,6 +629,8 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     text = text.replace("PROJECT_ID", project_id)  # IMP-435 (A-36): the real id, never the placeholder
     if (notice := (state.get("prose_notice") or {}).get("notice")) and key != "ingest":
         text += " " + str(notice)  # IMP-435 (A-01): what the last note changed nothing of, said again where the BA looks
+    language = project_language(project_id)
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     return {"key": key, "title": title, "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 
 
@@ -1129,7 +1132,7 @@ CROSS_MISSING = {
            "delta": " — releer sólo: {what}", "claims": "afirmaciones {items}", "elements": "elementos {items}",
            "source": "la fuente nueva {items}"},
     "en": {"linea_de_base": "baseline", "diseno": "new design", "contradicciones": "internal contradictions of the request",
-           "no_design": " — there is no current prototype any more: if it does not apply, waive it with /cross {pid} --change {cid} --kind diseno --skip --reason \"…\"",
+           "no_design": " — there is no current prototype any more: if it does not apply, waive it with /cross {pid} --change {cid} --kind design --skip --reason \"…\"",
            "stale": " — the cited sources changed: {sources}",
            "new": " — current sources the cross-read did not read: {sources}",
            "delta": " — re-read only: {what}", "claims": "claims {items}", "elements": "elements {items}",
@@ -1145,10 +1148,11 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
     status = cross_status(project_id, change_id)
     pid, cid = project_id, change_id
     file_word = "ARCHIVO" if language == "es" else "FILE"  # IMP-439 (D-11)
+    word = {kind: display_kind(kind, language) for kind in ("diseno", "contradicciones")}  # H29-10: the workspace's own word
     commands = {
         "linea_de_base": f"/harvest {pid} --source {file_word} --change {cid}",
-        "diseno": f"/cross {pid} --change {cid} --kind diseno --claims {file_word}",
-        "contradicciones": f"/cross {pid} --change {cid} --kind contradicciones --claims {file_word}",
+        "diseno": f"/cross {pid} --change {cid} --kind {word['diseno']} --claims {file_word}",
+        "contradicciones": f"/cross {pid} --change {cid} --kind {word['contradicciones']} --claims {file_word}",
     }
     parts: list[str] = []
     first = ""
@@ -1177,7 +1181,7 @@ def _cross_step_context(project_id: str, change_id: str, language: str) -> dict[
                 part += labels["delta"].format(what="; ".join(what))
         parts.append(part)
         if not first:
-            first = (f"/cross {pid} --change {cid} --kind diseno --skip --reason \"…\"" if no_design
+            first = (f"/cross {pid} --change {cid} --kind {word['diseno']} --skip --reason \"…\"" if no_design
                      else command.replace(file_word, "PATH"))
     return {"missing": "; ".join(parts), "n_missing": str(len(parts)), "cross_command": first}
 
@@ -1334,6 +1338,8 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         decided_next = decided_value_next_step(project_id, change_id)
         if decided_next:
             command, text = CHANGE_COMMANDS["extract_proposals"].format(**ctx), decided_next
+    language = change_language(project_id, change)
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     step = {"change_id": change_id, "key": key, "title": title, "text": text,
             "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
     if versions:
@@ -1505,6 +1511,7 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
     frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
     text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
     titles = HEALTH_FIX_TITLES[language]
+    text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     return {"key": "health", "title": titles.get(first["kind"], titles["other"]),
             "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 

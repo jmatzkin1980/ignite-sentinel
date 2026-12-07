@@ -224,7 +224,7 @@ class Report(TouchedCase):
         self.assertTrue(text.startswith(f"# Change sync {CID}"))
         for heading in ("## Claims carried", "## Claims to re-read", "## New, changed or removed elements", "## Next commands"):
             self.assertIn(heading, text)
-        self.assertIn("--kind diseno --claims FILE --delta", text)
+        self.assertIn("--kind design --claims FILE --delta", text)
         self.assertNotIn("ARCHIVO", text)
 
     def test_empty_sections_say_nothing_new(self):

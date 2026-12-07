@@ -7,27 +7,18 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..core.words import KIND_ALIASES, display_kind, localize_words  # noqa: F401  (H29-10: one table of words)
 from ..errors import InputError
 
 CROSS_KINDS = ("linea_de_base", "diseno", "contradicciones")
-
-KIND_ALIASES = {
-    "linea_de_base": "linea_de_base",
-    "baseline": "linea_de_base",
-    "diseno": "diseno",
-    "diseño": "diseno",
-    "design": "diseno",
-    "contradicciones": "contradicciones",
-    "contradictions": "contradicciones",
-}
 
 
 def normalize_kind(value: str, language: str) -> str:
     kind = KIND_ALIASES.get(str(value).strip().lower())
     if kind is None:
         if language == "es":
-            raise InputError(f"Tipo de cruce desconocido «{value}»: linea_de_base, diseno o contradicciones")
-        raise InputError(f"Unknown cross kind «{value}»: linea_de_base, diseno or contradicciones")
+            raise InputError(f"Tipo de cruce desconocido «{value}»: linea_de_base, diseno o contradicciones (también baseline, design, contradictions)")
+        raise InputError(f"Unknown cross kind «{value}»: baseline, design or contradictions (linea_de_base, diseno, contradicciones also work)")
     return kind
 
 

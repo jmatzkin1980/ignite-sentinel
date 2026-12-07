@@ -163,6 +163,10 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
     where = f" --change {change_id}" if change_id else ""
     if role or change_id:
         command = f"/sources {project_id} --load PATH --role {role or 'linea_de_base'}{where}"
+        from .core.text import project_language as _lang
+        from .core.words import localize_words
+
+        command = localize_words(command, _lang(project_id))  # H29-10
     else:
         command = f"/sync {project_id} --source PATH"
     from .core.text import project_language

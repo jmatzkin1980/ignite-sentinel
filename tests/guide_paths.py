@@ -82,6 +82,10 @@ INC9C_LEDGER = {
     # 0.54.0 (H29 correction 2): H29-07 SC-04 gap answers vs extraction rows, H29-08 SC-06 decided values, H29-09 SC-10 /next placeholders,
     # H29-10 SC-10 English words, H29-11 CD-01 /maturity before /ingest, H29-12 CD-05 v2 brief readiness, H29-13 CD-06 --describe required,
     # H29-14 CD-08 unknown change language.
-    "H29-07": "open", "H29-08": "open", "H29-09": "fixed", "H29-10": "open", "H29-11": "fixed", "H29-12": "fixed",
+    # H29-10 ruling: the stored keys stay the canonical Spanish ones (`contradicciones`, `pedido`, `linea_de_base`, `diseno_nuevo`,
+    # border `nuevo`/`pantalla`; a rename needs a migration, H29a may revisit); every input accepts the English alias and everything
+    # printed for an English workspace uses the English word (`sentinel/core/words.py`). Border words already had English aliases
+    # on input and an English display in the gaps template, so no border code changed.
+    "H29-07": "open", "H29-08": "open", "H29-09": "fixed", "H29-10": "fixed", "H29-11": "fixed", "H29-12": "fixed",
     "H29-13": "fixed", "H29-14": "fixed",
 }

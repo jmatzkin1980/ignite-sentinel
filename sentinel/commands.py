@@ -177,7 +177,7 @@ def _sync(p: argparse.ArgumentParser) -> None:
     # H27 inc 6a: /sync --change CHG-nnn loads the change's new source by role (--source goes with --role)
     p.add_argument("--change", help="H27: sync this change: load --source PATH --role ROLE (or scan the role folders), "
                                     "confirm the version and re-cross what it touched")
-    p.add_argument("--role", help="H27: with --change and --source: pedido|linea_de_base|plan_previo|diseno_nuevo")
+    p.add_argument("--role", help="H27: with --change and --source: request|baseline|prior_plan|new_design (the Spanish keys pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
     p.add_argument("--supersedes", help="H27: with --change and --source: the F-NN row this source replaces")
 
 
@@ -290,12 +290,12 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
     p.add_argument("--report", action="store_true")
     # IMP-400: load a source with the role it plays in a change, or fix a row's role.
     p.add_argument("--load", metavar="PATH", help="register this file with --role (a redacted copy in the role's folder)")
-    p.add_argument("--role", help="pedido, linea_de_base, plan_previo or diseno_nuevo")
+    p.add_argument("--role", help="request, baseline, prior_plan or new_design (the Spanish keys pedido, linea_de_base, plan_previo, diseno_nuevo also work)")
     p.add_argument("--change", metavar="CHG-NNN", help="with --load, the change this source belongs to")
     p.add_argument("--derived-from", dest="derived_from", metavar="F-NN",
-                   help="with --load --role diseno_nuevo, the original prototype this readable copy derives from")
+                   help="with --load --role new_design, the original prototype this readable copy derives from")
     p.add_argument("--reliability", metavar="documental|codigo|mixta",
-                   help="with --load --role linea_de_base, how the baseline was read; documental and mixta are partial: "
+                   help="with --load --role baseline, how the baseline was read; documental and mixta are partial: "
                         "a NOT FOUND against them asks to confirm")
     p.add_argument("--no-baseline", action="store_true", dest="no_baseline",
                    help="with --change and --reason, the change has no baseline to load")
@@ -356,7 +356,7 @@ def _extract(p: argparse.ArgumentParser) -> None:  # IMP-402: extraction of a ch
 def _cross(p: argparse.ArgumentParser) -> None:  # IMP-404: registered cross-reads of a change request
     p.add_argument("project_id")
     p.add_argument("--change", metavar="CHG-NNN", help="the change whose request is cross-read; omit it for the project's request")
-    p.add_argument("--kind", metavar="TYPE", help="diseno, contradicciones or linea_de_base (with --claims or --skip)")
+    p.add_argument("--kind", metavar="TYPE", help="design, contradictions or baseline (with --claims or --skip; the Spanish diseno, contradicciones, linea_de_base also work)")
     p.add_argument("--claims", metavar="PATH", help="record the cited cross-read in this file")
     p.add_argument("--skip", action="store_true", help="waive the cross-read of --kind (needs --reason)")
     p.add_argument("--reason", help="with --skip or --decline-new, why")
