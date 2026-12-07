@@ -16,7 +16,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 PACKAGE = ROOT / "sentinel"
 ALLOWLIST = Path(__file__).resolve().parent / "h29a_guard_allowlist.txt"
-LEGACY = re.compile(r"00_raw|0[1-8]_[a-z][a-z_]*|memory\.lancedb|\.series_work")
+# R11: 0[0-9]_ also catches the 00_raw sub-folders (00_client_requirement) and 09_request named alone
+LEGACY = re.compile(r"0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work")
 EXCLUDED = {"core/layout.py", "migrate.py", "governed_artifacts.py"}
 
 

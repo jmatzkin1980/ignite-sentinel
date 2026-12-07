@@ -32,7 +32,7 @@ def _sample_kwargs(entry: layout.Entry) -> list[dict]:
     """Every qualifier combination an entry takes, with sample values."""
     allows_change, allows_release = {"project": (False, False), "change": (True, False),
                                      "release": (False, True), "both": (True, True)}[entry.scope]
-    sample = "SAMPLE" + (entry.suffixes[0] if entry.suffixes else "")
+    sample = "SAMPLE_media/img.png" if entry.name_rule else "SAMPLE" + (entry.suffixes[0] if entry.suffixes else "")
     name = {"name": sample} if "{name}" in entry.legacy else {}
     base = {**name, **({"change": "CHG-002"} if entry.needs_change else {})}
     variants = [base]
@@ -124,7 +124,7 @@ class TestRel(unittest.TestCase):
                 call()
 
     def test_catalog_shapes(self) -> None:
-        legacy_forms: dict[str, str] = {}
+        legacy_forms: dict[tuple, str] = {}
         for entry in layout.CATALOG.values():
             with self.subTest(key=entry.key):
                 self.assertIn(entry.scope, ("project", "change", "release", "both"))
@@ -132,8 +132,9 @@ class TestRel(unittest.TestCase):
                                 or entry.v2 in ("sentinel.config.yaml", ".gitignore", "README.md", "CHANGE.md", ".sentinel"),
                                 entry.v2)
                 if entry.legacy and entry.invertible:
-                    self.assertNotIn(entry.legacy, legacy_forms, f"same legacy form as {legacy_forms.get(entry.legacy)}")
-                    legacy_forms[entry.legacy] = entry.key
+                    form = (entry.legacy, entry.name_rule, entry.suffixes)  # a name rule or suffix tells two forms apart
+                    self.assertNotIn(form, legacy_forms, f"same legacy form as {legacy_forms.get(form)}")
+                    legacy_forms[form] = entry.key
 
 
 class TestInverse(unittest.TestCase):
@@ -170,6 +171,17 @@ class TestInverse(unittest.TestCase):
             ("07_changes/00_client_responses/a.md", None, lambda p: "CHG-002", "4_changes/CHG-002/1_sources/answers/a.md"),
             ("07_changes/00_client_responses/a.md", None, lambda p: None, "1_sources/answers/a.md"),
             ("00_raw/09_request/r.md", None, lambda p: "CHG-002", "4_changes/CHG-002/1_sources/request/r.md"),
+            ("00_raw/09_request/r.md", {"change": "chg-002"}, None, "4_changes/CHG-002/1_sources/request/r.md"),
+            ("00_raw/acta.md", None, None, "1_sources/request/acta.md"),
+            ("00_raw/acta_media/img1.png", None, None, "1_sources/request/acta_media/img1.png"),
+            ("00_raw/02_technology_context/sad_media/fig.png", None, None, "1_sources/technology/sad_media/fig.png"),
+            ("00_raw/02_technology_context/harvest/harvest_sad.md", None, None, "2_work/harvest/harvest_sad.md"),
+            ("01_discovery/crosses/submitted/cross_baseline.json", None, None, "2_work/crosses/cross_baseline.json"),
+            ("01_discovery/CHG-002/crosses/submitted/cross_design.json", None, None,
+             "4_changes/CHG-002/2_work/crosses/cross_design.json"),
+            ("01_discovery/CHG-002/crosses/linea_de_base.json", None, None,
+             ".sentinel/state/changes/CHG-002/crosses/linea_de_base.json"),
+            ("01_discovery/chg-002/gaps.md", None, None, "4_changes/CHG-002/2_work/gaps.md"),
             ("00_raw/request_alta.md", None, None, "1_sources/request/request_alta.md"),
             ("00_raw/00_client_requirement/r.md", None, None, "1_sources/request/r.md"),
             ("00_raw/05_interactions/n.md", {"events": [{"via": "gap_resolved"}]}, None, "1_sources/answers/n.md"),
@@ -228,6 +240,9 @@ class TestInverse(unittest.TestCase):
             with self.subTest(path=path, row=row):
                 self.assertEqual(layout.legacy_to_new(path, row, change_of), expected)
         self.assertIsNone(layout.legacy_to_new("07_changes/odd.md"))
+        # spec §9: a change request goes to the row's change; with no change known it is unmapped (reported), never guessed
+        self.assertIsNone(layout.legacy_to_new("00_raw/09_request/r.md"))
+        self.assertIsNone(layout.legacy_to_new("00_raw/09_request/r.md", None, lambda p: None))
         self.assertEqual(layout.unmapped_path("07_changes/odd.md"), "2_work/unmapped/07_changes/odd.md")
 
     def test_legacy_to_new_covers_legacy_047(self) -> None:
@@ -267,12 +282,15 @@ class TestV2Paths(unittest.TestCase):
         self.assertEqual(layout.kind_for_path("4_changes/CHG-001/1_sources/request/r.md"), "request")
         self.assertEqual(layout.kind_for_path("workspaces/COMPRAS/projects/PROV_ALTA/1_sources/design/p.html"), "design")
         self.assertEqual(layout.kind_for_path("1_sources\\regulations\\norma.md"), "regulations")
+        self.assertEqual(layout.kind_for_path("1_Sources/Technology/x.md"), "technology")
+        self.assertEqual(layout.kind_for_path("4_changes/chg-001/1_sources/Request/r.md"), "request")
         self.assertIsNone(layout.kind_for_path("2_work/gaps.md"))
 
     def test_is_own_artifact(self) -> None:
         for path in ("2_work/gaps.md", "3_deliverables/brief/project-brief.md", "4_changes/CHG-001/2_work/gaps.md",
                      "4_changes/CHG-001/3_deliverables/specs/specs.md", ".sentinel/state/state.json",
-                     "workspaces/_own/projects/PROV_ALTA/2_work/decisions.md"):
+                     "workspaces/_own/projects/PROV_ALTA/2_work/decisions.md", "4_changes/chg-001/2_Work/gaps.md",
+                     ".Sentinel/State/state.json"):
             with self.subTest(path=path):
                 self.assertTrue(layout.is_own_artifact(path))
         for path in ("1_sources/technology/sad.md", "4_changes/CHG-001/1_sources/request/r.md", "1_sources/notes.md"):
@@ -298,10 +316,27 @@ class TestV2Paths(unittest.TestCase):
                            "c": "workspaces/COMPRAS/projects/PROV_ALTA/state.json"})
         out, unmapped = layout.rewrite_paths(text, layout.legacy_to_new, "PROV_ALTA", "COMPRAS")
         data = json.loads(out)
-        self.assertEqual(data["a"], "C:\\w\\workspaces/COMPRAS/projects/PROV_ALTA/1_sources/technology/sad.md")
+        self.assertEqual(data["a"], "C:/w/workspaces/COMPRAS/projects/PROV_ALTA/1_sources/technology/sad.md")
         self.assertEqual(data["b"], "workspaces/PROV_PORTAL/01_discovery/gaps.md")
         self.assertEqual(data["c"], "workspaces/COMPRAS/projects/PROV_ALTA/.sentinel/state/state.json")
         self.assertEqual(unmapped, [])
+
+    def test_rewrite_paths_boundary_and_case(self) -> None:
+        text = ("myworkspaces/PROV_ALTA/01_discovery/gaps.md | C:\\x\\Workspaces\\prov_alta\\01_discovery\\gaps.md | "
+                "D:/y/workspaces/PROV_ALTA/04_backlog/US-001.md")
+        out, unmapped = layout.rewrite_paths(text, layout.legacy_to_new, "PROV_ALTA", "_own")
+        self.assertEqual(out, "myworkspaces/PROV_ALTA/01_discovery/gaps.md | "
+                              "C:/x/workspaces/_own/projects/PROV_ALTA/2_work/gaps.md | "
+                              "D:/y/workspaces/_own/projects/PROV_ALTA/3_deliverables/backlog/US-001.md")
+        self.assertEqual(unmapped, [])
+
+    def test_change_ids_in_any_case(self) -> None:
+        self.assertEqual(layout.rel("gaps", change="chg-002"), "01_discovery/CHG-002/gaps.md")
+        self.assertEqual(layout.key_for_legacy("03_specs/chg-002/specs.md"), ("specs", "CHG-002", None, None))
+        with layout.active("v2"):
+            self.assertEqual(layout.rel("gaps", change="chg-002"), "4_changes/CHG-002/2_work/gaps.md")
+        with self.assertRaises(layout.LayoutError):
+            layout.rel("raw_input_media", name="acta.md")
 
     def test_is_legacy_workspace(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

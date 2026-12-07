@@ -76,6 +76,7 @@ class Entry:
     invertible: bool = True      # False: shares its legacy form with another key; never returned by key_for_legacy
     suffixes: tuple[str, ...] = ()
     aliases: tuple[str, ...] = field(default=())  # more legacy templates that invert to this key
+    name_rule: tuple[str, int] | None = None  # (regex of `{name}`, its literal characters) when not one plain segment
 
 
 @dataclass(frozen=True)
@@ -135,10 +136,12 @@ _ENTRIES: tuple[Entry, ...] = (
     # --- sources: 00_raw and the input folders of 07_changes (spec §3.1, §9) ---
     _d("sources_root", "00_raw", "1_sources", tail=False),
     _f("raw_input", "00_raw/{name}", "1_sources/request/{name}"),
+    # the images /ingest extracts from a .docx next to its Markdown copy (`<stem>_media/`), moved with that copy
+    _f("raw_input_media", "00_raw/{name}", "1_sources/request/{name}", name_rule=(r"[^/]+_media/.+", len("_media/"))),
     _d("raw_client_requirement", "00_raw/00_client_requirement", "1_sources/request"),
     _d("raw_business_context", "00_raw/01_business_context", "1_sources/product"),
     _d("raw_technology_context", "00_raw/02_technology_context", "1_sources/technology"),
-    _d("raw_harvest_dir", "00_raw/02_technology_context/harvest", "1_sources/technology/harvest"),
+    _d("raw_harvest_dir", "00_raw/02_technology_context/harvest", "2_work/harvest"),  # R9: a reading, never a source
     _d("raw_design_context", "00_raw/03_design_context", "1_sources/design"),
     _d("raw_quality_context", "00_raw/04_quality_context", "1_sources/quality"),
     _d("raw_interactions", "00_raw/05_interactions", "1_sources/conversations"),
@@ -212,8 +215,11 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("split_assessment_md", "01_discovery/split_assessment.md", "2_work/series/split_assessment.md", "change"),
     _f("split_assessment_json", "01_discovery/split_assessment.json", f"{STATE}/series/split_assessment.json", "change"),
     _f("prior_decisions", "01_discovery/prior_decisions.json", f"{STATE}/discovery/prior_decisions.json", "change"),
+    # B9: the `<kind>.json` cross records are re-read by /cross, /self-review and readiness -> state
     _d("crosses_dir", "01_discovery/crosses", f"{STATE}/crosses", "change"),
-    _d("crosses_submitted_dir", "01_discovery/crosses/submitted", f"{STATE}/crosses/submitted", "change"),
+    # spec §3.4: the registered cross-read (the `crossed` reading) lives in 2_work/crosses/; claims scratch in cache
+    _d("crosses_submitted_dir", "01_discovery/crosses/submitted", "2_work/crosses", "change"),
+    _d("crosses_claims_cache", "", f"{CACHE}/crosses", "change"),
     _f("crosses_report", "01_discovery/crosses.md", "2_work/crosses.md"),
     _f("crosses_report_change", "01_discovery/{change}/crosses/crosses.md", "2_work/crosses.md", "change"),
     _d("coherence_dir", "01_discovery/{change}/coherence", "2_work/coherence", "change", v2_json=f"{STATE}/coherence"),
@@ -347,12 +353,12 @@ CATALOG: dict[str, Entry] = {entry.key: entry for entry in _ENTRIES}
 assert len(CATALOG) == len(_ENTRIES), "duplicate layout key"
 
 _SCOPES = {"project": (False, False), "change": (True, False), "release": (False, True), "both": (True, True)}
-_CHANGE_RE = re.compile(r"CHG-\d{3,}")
+_CHANGE_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
 _RELEASE_RE = re.compile(r"r\d+", re.IGNORECASE)
 _JSON_SUFFIXES = (".json", ".jsonl")
-_LEGACY_TOP_RE = re.compile(r"^(?:00_raw|0[1-8]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
+_LEGACY_TOP_RE = re.compile(r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
 _LEGACY_ANY_TOP_RE = re.compile(
-    r"^(?:00_raw|0[1-8]_[a-z][a-z_]*|memory\.lancedb|\.series_work|\.sentinel|state\.json)(?:/|$)", re.IGNORECASE)
+    r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work|\.sentinel|state\.json)(?:/|$)", re.IGNORECASE)
 
 
 @contextmanager
@@ -452,7 +458,10 @@ def _render_v2(entry: Entry, change: str | None, release: str | None, name: str 
 def rel(key: str, *, change: str | None = None, release: str | None = None, name: str | None = None) -> str:
     """The workspace-relative posix path of ``key`` in the active layout."""
     entry = _entry(key)
+    change = change.upper() if isinstance(change, str) else change
     _check(entry, change, release)
+    if entry.name_rule and name is not None and not re.fullmatch(entry.name_rule[0], name):
+        raise LayoutError(f"{key} takes a name like {entry.name_rule[0]!r}: {name!r}")
     if ACTIVE == "legacy":
         return _render_legacy(entry, change, release, name)
     return _render_v2(entry, change, release, name)
@@ -519,7 +528,7 @@ def _normalize(rel_path: str) -> str:
 
 
 _PROJECT_PREFIX_RE = re.compile(r"(?:^|/)workspaces/[^/]+/projects/[^/]+/", re.IGNORECASE)
-_CHANGE_PREFIX_RE = re.compile(r"^4_changes/CHG-\d{3,}/")
+_CHANGE_PREFIX_RE = re.compile(r"^4_changes/CHG-\d{3,}/", re.IGNORECASE)
 
 
 def _project_relative(rel_path: str) -> str:
@@ -529,13 +538,16 @@ def _project_relative(rel_path: str) -> str:
 
 
 def kind_for_path(rel_path: str) -> str | None:
-    """The kind a path under ``1_sources/`` (of the project or a change) declares; None outside ``1_sources/``."""
+    """The kind a path under ``1_sources/`` (of the project or a change) declares; None outside ``1_sources/``.
+
+    Folder names match in any letter case (a Windows citation may spell ``1_Sources/Technology/``)."""
     text = _CHANGE_PREFIX_RE.sub("", _project_relative(rel_path))
-    if not text.startswith("1_sources/"):
+    if not text.casefold().startswith("1_sources/"):
         return None
     parts = text[len("1_sources/"):].split("/")
-    if len(parts) > 1 and parts[0] in kinds() and parts[0] != UNSORTED:
-        return parts[0]
+    kind = parts[0].casefold()
+    if len(parts) > 1 and kind in kinds() and kind != UNSORTED:
+        return kind
     return UNSORTED
 
 
@@ -543,7 +555,7 @@ def is_own_artifact(rel_path: str) -> bool:
     """A path Sentinel wrote (echo, never authority): ``2_work/``, ``3_deliverables/`` (of the project or a change)
     or ``.sentinel/``. Replaces ``own_artifact_path_pattern`` (spec §4)."""
     text = _CHANGE_PREFIX_RE.sub("", _project_relative(rel_path))
-    return text.startswith(("2_work/", "3_deliverables/", ".sentinel/"))
+    return text.casefold().startswith(("2_work/", "3_deliverables/", ".sentinel/"))
 
 
 def unmapped_path(rel_path: str) -> str:
@@ -568,6 +580,9 @@ def _legacy_regex(entry: Entry, template: str) -> tuple[re.Pattern[str], int]:
         for token in re.split(r"(\{change\}|\{name\}|/\{release\})", text):
             if token == "{change}":
                 out.append(r"(?P<change>CHG-\d{3,})")
+            elif token == "{name}" and entry.name_rule:
+                out.append(rf"(?P<name>{entry.name_rule[0]})")
+                literal += entry.name_rule[1]
             elif token == "{name}":
                 suffixes = "|".join(re.escape(s) for s in entry.suffixes)
                 out.append(rf"(?P<name>[^/]*(?:{suffixes}))" if suffixes else r"(?P<name>[^/]+)")
@@ -618,7 +633,8 @@ def key_for_legacy(rel_path: str) -> tuple[str, str | None, str | None, str | No
         if match:
             groups = match.groupdict()
             release = groups.get("release")
-            return (entry.key, groups.get("change"), release.lower() if release else None,
+            change = groups.get("change")
+            return (entry.key, change.upper() if change else None, release.lower() if release else None,
                     groups.get("name") or groups.get("tail"))
     return None
 
@@ -634,7 +650,7 @@ def _row_change(rel_path: str, row: dict | None, change_of: Callable[[str], str 
     change = change_of(rel_path) if change_of else None
     if not change and isinstance(row, dict):
         change = row.get("change")
-    return change if isinstance(change, str) and _CHANGE_RE.fullmatch(change) else None
+    return change.upper() if isinstance(change, str) and _CHANGE_RE.fullmatch(change) else None
 
 
 def legacy_to_new(rel_path: str, row: dict | None = None,
@@ -663,6 +679,8 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
         return f"{base}/{name}" if name else base
     if key in ("raw_change_request", "answers_dir"):
         change = _row_change(_normalize(rel_path), row, change_of)
+        if key == "raw_change_request" and change is None:
+            return None  # spec §9: to the row's change; an unknown change is unmapped and reported, never guessed
     entry = CATALOG[key]
     try:
         _check(entry, change, release)
@@ -674,6 +692,7 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
 # --- rewriting path strings inside governed text --------------------------------------------------------------
 
 _PATH_CHARS = r"[^\s`'\"()<>|\[\]{},;]"
+_WINDOWS_HEAD_RE = re.compile(r"[A-Za-z]:[\\/]|\\\\")  # a drive or a UNC head: written back with forward slashes
 _TRAILING = ".:"
 
 
@@ -683,16 +702,16 @@ def rewrite_paths(text: str, mapper: Callable[[str], str | None], project_id: st
 
     Recognized: ``workspaces/<pid>/...`` and ``workspaces/<client>/projects/<pid>/...`` (also inside an absolute
     path, with ``\\`` or doubled ``\\\\`` separators and any letter case), which come back as
-    ``workspaces/<client>/projects/<pid>/<v2>``; and relative paths that start with a legacy segment, which stay
+    ``workspaces/<client>/projects/<project_id>/<v2>`` (a Windows absolute head in forward slashes); and relative paths that start with a legacy segment, which stay
     relative. An anchor (``#...``) is kept. Returns the text and the paths no rule mapped (left as they were).
     """
     pid = re.escape(project_id)
     sep = r"[/\\]{1,2}"
     prefixed = re.compile(
-        rf"workspaces{sep}(?:(?P<client>[^/\\\s`'\"]+){sep}projects{sep})?(?P<pid>{pid}){sep}(?P<rest>{_PATH_CHARS}+)",
+        rf"(?<![\w.\-])workspaces{sep}(?:(?P<client>[^/\\\s`'\"]+){sep}projects{sep})?(?P<pid>{pid}){sep}(?P<rest>{_PATH_CHARS}+)",
         re.IGNORECASE)
     bare = re.compile(
-        rf"(?<![\w.\-/\\])(?P<rest>(?:00_raw|0[1-8]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:{sep}{_PATH_CHARS}*)?)",
+        rf"(?<![\w.\-/\\])(?P<rest>(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:{sep}{_PATH_CHARS}*)?)",
         re.IGNORECASE)
     unmapped: list[str] = []
 
@@ -717,12 +736,18 @@ def rewrite_paths(text: str, mapper: Callable[[str], str | None], project_id: st
         new = convert(match.group("rest"))
         if new is None:
             return match.group(0)
-        return f"workspaces/{client}/projects/{match.group('pid')}/{new}"
+        return f"workspaces/{client}/projects/{project_id}/{new}"
 
     out, last = [], 0
     for match in prefixed.finditer(text):
-        out.append(_rewrite_bare(text[last:match.start()], bare, convert))
-        out.append(on_prefixed(match))
+        chunk, new = text[last:match.start()], on_prefixed(match)
+        head = re.search(f"{_PATH_CHARS}*$", chunk).group(0) if new != match.group(0) else ""
+        if head and "\\" in head and _WINDOWS_HEAD_RE.match(head):
+            out.append(_rewrite_bare(chunk[:-len(head)], bare, convert))
+            out.append(re.sub(r"\\{1,2}", "/", head))
+        else:
+            out.append(_rewrite_bare(chunk, bare, convert))
+        out.append(new)
         last = match.end()
     out.append(_rewrite_bare(text[last:], bare, convert))
     return "".join(out), unmapped
