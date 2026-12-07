@@ -32,19 +32,14 @@ compilers/slicing.py
 compilers/specs.py
 consolidation_control.py
 context_requests.py
-core/io.py
-core/paths.py
-core/state.py
 coverage_question.py
 cross_review.py
 crosses/__init__.py
 crosses/claims.py
 crosses/state.py
-dashboard.py
 decided_values.py
 decision_conflicts.py
 decision_memory.py
-decisions.py
 delegation.py
 deliverables.py
 development_readiness.py
@@ -53,7 +48,6 @@ discovery/change_scope.py
 discovery/channels.py
 discovery/elicitation.py
 discovery/intake.py
-doctor.py
 domain_context.py
 drift.py
 ears.py
@@ -66,10 +60,7 @@ gaps/render.py
 generation.py
 glossary.py
 harvest.py
-health.py
 health_text.py
-hooks_logic.py
-id_registry.py
 ids.py
 implementation_feedback.py
 injection.py
@@ -83,7 +74,6 @@ payload_hygiene.py
 pending_marks.py
 prd.py
 prior_decisions.py
-protocols.py
 prototype.py
 prototype_trace.py
 quality.py
@@ -113,6 +103,4 @@ superseded_rules.py
 sync.py
 sync_analysis.py
 synthetic_datasets.py
-validation.py
 view.py
-workspace.py

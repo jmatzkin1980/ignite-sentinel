@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.graph import add_edge, add_node
 from .core.io import read_json as core_read_json, write_text
 from .core.text import unique_path
@@ -19,14 +20,9 @@ from .workspace import read_json, state_path, update_state, utc_now, workspace_p
 
 DECISION_RISKS = {"low", "med", "medium", "high"}
 REVERSIBILITY_VALUES = {"easy", "moderate", "hard-to-reverse", "irreversible"}
-GROUNDING_GLOBS = (
-    "01_discovery/**/*.md",
-    "02_requirements/**/*.md",
-    "03_specs/**/*.md",
-    "04_backlog/**/*.md",
-    "05_quality/**/*.md",
-    "06_traceability/**/*.md",
-    "08_context_packs/**/*.md",
+GROUNDING_GLOBS = tuple(
+    f"{layout.rel(key)}/**/*.md"
+    for key in ("discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir")
 )
 
 
@@ -262,7 +258,7 @@ def register_gate_override(
     # IMP-342: validated as written; stored and rendered redacted and neutralized
     decisions = sanitize_payload(base, decisions)
 
-    override_dir = base / "06_traceability" / "gate_overrides"
+    override_dir = layout.artifact_path(base, "gate_overrides_dir")
     override_dir.mkdir(parents=True, exist_ok=True)
     scope = f"{gate}-{change_id}" if change_id else gate
     stored_source = unique_path(override_dir / f"{scope}-{source.stem}.json")

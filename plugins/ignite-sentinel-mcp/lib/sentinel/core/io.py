@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any, Iterable, Iterator
 
 from ..errors import InputError, WorkspaceBusy
+from . import layout
 
 
 _READ_SNAPSHOTS: dict[Path, str | None] = {}
@@ -87,12 +88,16 @@ def _refuse_if_changed(path: Path) -> None:
         )
 
 
-def _workspace_location(path: Path) -> tuple[str, str] | None:
-    """(project id, workspace-relative path) for a file under `workspaces/<id>/`, else None."""
+def _workspace_location(path: Path) -> tuple[str, str, str] | None:
+    """(project id, workspace-relative path, workspace folder from the repo root) for a file under
+    `workspaces/<id>/` or `workspaces/<client>/projects/<id>/` (H29a), else None."""
     parts = Path(os.path.abspath(path)).parts
     for index in range(len(parts) - 3, -1, -1):
         if parts[index] == "workspaces":
-            return parts[index + 1], Path(*parts[index + 2 :]).as_posix()
+            if len(parts) - index >= 5 and parts[index + 2] == "projects":
+                client, project_id = parts[index + 1], parts[index + 3]
+                return project_id, Path(*parts[index + 4 :]).as_posix(), f"workspaces/{client}/projects/{project_id}"
+            return parts[index + 1], Path(*parts[index + 2 :]).as_posix(), f"workspaces/{parts[index + 1]}"
     return None
 
 
@@ -119,16 +124,16 @@ class InvalidJsonFile(InputError, json.JSONDecodeError):
             shown = path.as_posix()
             next_step = f"Fix or replace {shown}, then run the command again."
         else:
-            project_id, relative = location
+            project_id, relative, folder = location
             shown = f"{relative} in workspace {project_id}"
-            if relative == "state.json":
+            if relative == layout.rel("state"):
                 next_step = (
-                    f"Copy .sentinel/state.json.bak over state.json in workspaces/{project_id}/ "
-                    "(or restore state.json from git), then run the command again."
+                    f"Copy {layout.rel('state_backup')} over {relative} in {folder}/ "
+                    f"(or restore {relative} from git), then run the command again."
                 )
-            elif relative == ".sentinel/derived/state.json":
+            elif relative == layout.rel("derived_state"):
                 next_step = "Delete that file; the next command rebuilds it."
-            elif relative.startswith("memory.lancedb/"):
+            elif relative.startswith(layout.rel("memory_dir") + "/"):
                 next_step = f"Run /reindex {project_id} to rebuild the memory."
             else:
                 next_step = (

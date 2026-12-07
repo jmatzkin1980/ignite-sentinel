@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json, write_json, append_bytes, write_text
 from .core.paths import (
     config_path,
@@ -27,49 +28,53 @@ DEFAULT_DOMAINS = [
     "compliance",
 ]
 
-WORKSPACE_DIRS = [
-    "00_raw",
-    "00_raw/00_client_requirement",
-    "00_raw/01_business_context",
-    "00_raw/02_technology_context",
-    "00_raw/03_design_context",
-    "00_raw/04_quality_context",
-    "00_raw/05_interactions",
-    "01_discovery",
-    "02_requirements",
-    "03_specs",
-    "04_backlog",
-    "05_quality",
-    "06_traceability",
-    "07_changes",
-    "07_changes/00_client_responses",
-    "07_changes/01_meetings",
-    "07_changes/02_mail_slack",
-    "07_changes/03_domain_updates",
-    "08_context_packs",
-    "08_context_packs/requests",
-    "08_context_packs/exports",
-    "memory.lancedb",
-]
+# The folders `/init` creates, from the layout table (`layout.INIT_DIR_KEYS`); `ensure_workspace` reads
+# `layout.init_dirs()` when it runs, this list is the same answer at import time.
+WORKSPACE_DIRS = layout.init_dirs()
 
-# IMP-212: written into every workspace so a user who versions their project to
-# collaborate over GitHub keeps reconstructible/regenerable paths out of git while
-# the matured artifacts (the versionable source of truth) stay tracked. The user
-# owns this file in their own repo; the public framework repo ignores workspaces/*
-# wholesale instead (see the root .gitignore, two-audience note).
-WORKSPACE_GITIGNORE = """# Per-workspace ignore rules (IMP-212). You own this in your own project repo.
+
+def _rule(key: str, tail: str = "/") -> str:
+    """A .gitignore rule for the folder of layout ``key``."""
+    return layout.rel(key) + tail
+
+
+# IMP-361: release views land in `<packs>/<rN>/views/`.
+_RELEASE_VIEWS_RULE = f"{layout.rel('packs_dir')}/r*/views/*.html"
+
+
+def workspace_gitignore() -> str:
+    """IMP-212: the .gitignore written into every workspace, from the layout table.
+
+    A user who versions their project to collaborate over GitHub keeps
+    reconstructible/regenerable paths out of git while the matured artifacts (the
+    versionable source of truth) stay tracked. The user owns this file in their own
+    repo; the public framework repo ignores workspaces/* wholesale instead (see the
+    root .gitignore, two-audience note).
+    """
+    if layout.ACTIVE != "legacy":
+        rules = "\n".join(layout.WORKSPACE_GITIGNORE_V2)
+        return f"""# Per-workspace ignore rules (IMP-212). You own this in your own project repo.
 # Your matured artifacts (discovery, gaps, brief, PRD, specs, backlog,
 # traceability) ARE the versionable source of truth and stay tracked. The paths
 # below stay OUT because they are reconstructible or regenerable, not evidence:
-memory.lancedb/
-08_context_packs/views/*.html
-08_context_packs/synthetic/
-# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.
-.sentinel/
-# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views.
-.series_work/
-08_context_packs/r*/views/*.html
+{rules}
 """
+    return f"""# Per-workspace ignore rules (IMP-212). You own this in your own project repo.
+# Your matured artifacts (discovery, gaps, brief, PRD, specs, backlog,
+# traceability) ARE the versionable source of truth and stay tracked. The paths
+# below stay OUT because they are reconstructible or regenerable, not evidence:
+{_rule("memory_dir")}
+{_rule("views_dir", "/*.html")}
+{_rule("synthetic_dir")}
+# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.
+{_rule("sentinel_dir")}
+# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views.
+{_rule("series_work_dir")}
+{_RELEASE_VIEWS_RULE}
+"""
+
+
+WORKSPACE_GITIGNORE = workspace_gitignore()
 
 
 # IMP-26w (H16b gate): new projects compile the brief v2. A workspace created before
@@ -79,7 +84,7 @@ DEFAULT_BRIEF_VERSION = 2
 
 def ensure_workspace(project_id: str, root: Path | None = None, brief_version: int | None = None) -> Path:
     base = workspace_path(project_id, root)
-    for relative in WORKSPACE_DIRS:
+    for relative in layout.init_dirs():
         (base / relative).mkdir(parents=True, exist_ok=True)
     # IMP-331: a used workspace whose state.json is gone is refused, never re-created.
     created = load_durable_state(project_id, root) is None
@@ -110,9 +115,9 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
         write_json(graph_path(project_id, root), {"nodes": [], "edges": []})
     if not config_path(project_id, root).exists():
         write_text(config_path(project_id, root), default_config(project_id))
-    gitignore_file = base / ".gitignore"
+    gitignore_file = layout.artifact_path(base, "workspace_gitignore")
     if not gitignore_file.exists():
-        write_text(gitignore_file, WORKSPACE_GITIGNORE)
+        write_text(gitignore_file, workspace_gitignore())
     else:
         ensure_local_themes_ignored(gitignore_file)
         ensure_release_paths_ignored(gitignore_file)
@@ -128,8 +133,14 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
     return base
 
 
+# The source folders the memory indexes as context (0.5x config; H29a replaces it with the kind table).
+_CONTEXT_FOLDER_KEYS = ("raw_client_requirement", "raw_business_context", "raw_technology_context",
+                        "raw_design_context", "raw_quality_context", "raw_interactions")
+
+
 def default_config(project_id: str) -> str:
     domains = "\n".join(f"  - {domain}" for domain in DEFAULT_DOMAINS)
+    context_folders = "".join(f"\n    - {layout.rel(key)}" for key in _CONTEXT_FOLDER_KEYS)
     return f"""project_id: {project_id}
 version: 0.1.0
 project_language: auto
@@ -156,17 +167,12 @@ memory:
   lancedb_optional: true
   fallback: json-hybrid
   embedding: local-hash
-  context_folders:
-    - 00_raw/00_client_requirement
-    - 00_raw/01_business_context
-    - 00_raw/02_technology_context
-    - 00_raw/03_design_context
-    - 00_raw/04_quality_context
-    - 00_raw/05_interactions
+  context_folders:{context_folders}
 """
 
 
-LOCAL_THEMES_IGNORE_RULE = ".sentinel/"
+# the folder that holds the workspace-local themes: `.sentinel/` in the 0.5x layout
+LOCAL_THEMES_IGNORE_RULE = layout.rel("themes_dir").rsplit("/", 1)[0] + "/"
 
 
 def ensure_local_themes_ignored(gitignore_file: Path) -> bool:
@@ -192,15 +198,20 @@ def _append_ignore_block(gitignore_file: Path, raw: bytes, comment: str, rules: 
     append_bytes(gitignore_file, block, root=gitignore_file.parent)  # append-only: existing bytes are never rewritten
 
 
-# IMP-361: `.series_work/` holds a full copy of the workspace per release (raw sources included)
-# and release views land in `08_context_packs/<rN>/views/`; neither is evidence.
-RELEASE_IGNORE_RULES = (".series_work/", "08_context_packs/r*/views/*.html")
+def _folder_rule_variants(folder: str) -> set[str]:
+    """The common spellings of a .gitignore rule that excludes ``folder``."""
+    return {f"{lead}{folder}{tail}" for lead in ("", "/") for tail in ("", "/", "/*", "/**")}
+
+
+# IMP-361: the release mirror holds a full copy of the workspace per release (raw sources included)
+# and release views land in the packs folder's `<rN>/views/`; neither is evidence.
+_SERIES_RULE = _rule("series_work_dir")
+_PACKS = layout.rel("packs_dir")
+RELEASE_IGNORE_RULES = (_SERIES_RULE, _RELEASE_VIEWS_RULE)
 _RELEASE_RULE_VARIANTS = {
-    ".series_work/": {".series_work", ".series_work/", "/.series_work", "/.series_work/", ".series_work/*",
-                      "/.series_work/*", ".series_work/**", "/.series_work/**"},
-    "08_context_packs/r*/views/*.html": {"08_context_packs/r*/views/*.html", "/08_context_packs/r*/views/*.html",
-                                         "08_context_packs/r*/views/", "/08_context_packs/r*/views/",
-                                         "08_context_packs/*/views/*.html", "/08_context_packs/*/views/*.html"},
+    _SERIES_RULE: _folder_rule_variants(layout.rel("series_work_dir")),
+    _RELEASE_VIEWS_RULE: {f"{lead}{_PACKS}/{release}/views/{tail}" for lead in ("", "/") for release in ("r*", "*")
+                          for tail in ("*.html", "") if release == "r*" or tail},
 }
 
 
@@ -224,7 +235,7 @@ def ensure_release_paths_ignored(gitignore_file: Path) -> bool:
 def local_themes_rule_present(raw: bytes) -> bool:
     """True when a .gitignore already excludes .sentinel/ in any common spelling."""
     text = raw.decode("utf-8", errors="replace").lstrip("\ufeff")
-    variants = {".sentinel", ".sentinel/", "/.sentinel", "/.sentinel/", ".sentinel/*", "/.sentinel/*", ".sentinel/**", "/.sentinel/**"}
+    variants = _folder_rule_variants(LOCAL_THEMES_IGNORE_RULE.rstrip("/"))
     return any(line.strip().lstrip("\ufeff") in variants for line in text.splitlines())
 
 

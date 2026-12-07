@@ -1,0 +1,19 @@
+# H29a R-a (ruling R13): modules of sentinel/ that still build a workspace path with a bare "state.json" or ".sentinel"
+# literal (tests/test_h29a_layout_guard.py). They must read the state through sentinel.core.paths.state_path (or
+# sentinel.core.layout keys) so the v2 flip moves them too. Each task that cleans a module removes its line; the list
+# ends empty.
+backlog/hooks.py
+cli.py
+diagrams.py
+discovery/channels.py
+discovery/elicitation.py
+discovery/intake.py
+gap_resolution.py
+readiness_view.py
+release_guide.py
+release_scope.py
+replace_reconcile.py
+source_conflicts.py
+sources.py
+sync.py
+view.py

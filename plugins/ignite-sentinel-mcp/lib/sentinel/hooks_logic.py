@@ -15,16 +15,17 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .governed_artifacts import GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 
-# Workspace layout folders are named ``NN_something`` (``01_discovery``,
-# ``02_requirements``, ``07_changes``, ...). A file carrying such a segment but
+# Workspace layout folders are named ``NN_something`` (the discovery,
+# requirements and changes folders of the 0.5x layout, ...). A file carrying such a segment but
 # living outside ``workspaces/`` is workspace content in the wrong place. This
 # structural signature is repo-rename-proof, unlike the old hard-coded
 # ``ignite-sentinel/`` substring that silently died on the -vnext rename (A3).
 _WORKSPACE_LAYOUT_SEGMENT = re.compile(r"(?:^|/)\d{2}_[^/]+/")
 _DATA_SUFFIXES = (".md", ".txt", ".json")
-_LANGUAGE_SENSITIVE_SEGMENTS = ("/01_discovery/", "/02_requirements/", "/07_changes/")
+_LANGUAGE_SENSITIVE_SEGMENTS = tuple(f"/{layout.rel(key)}/" for key in ("discovery_dir", "requirements_dir", "changes_root"))
 
 # Governed artifacts: regenerated ONLY through their owning Sentinel command
 # (invariant #1). A hand Write/Edit to one of these is denied at the tool boundary
@@ -40,7 +41,8 @@ GOVERNED_ARTIFACT_GLOBS = tuple(f"workspaces/*/{glob}" for glob in WORKSPACE_GLO
 def _glob_regex(glob: str) -> "re.Pattern[str]":
     # `*` matches within one path segment; everything else is literal.
     body = "[^/]+".join(re.escape(part) for part in glob.split("*"))
-    return re.compile(r"(?:^|/)workspaces/[^/]+/" + body + "$")
+    # H29a: a flat 0.5x workspace (`workspaces/<pid>/`) or one under a client (`workspaces/<client>/projects/<pid>/`)
+    return re.compile(r"(?:^|/)workspaces/(?:[^/]+/projects/)?[^/]+/" + body + "$")
 
 
 _GOVERNED_OWNERS = tuple((_glob_regex(glob), owners) for glob, owners in GOVERNED_ARTIFACTS)

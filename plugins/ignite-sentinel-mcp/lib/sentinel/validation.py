@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 
 from .compilers.specs import spec_unit_snapshot, spec_unit_statement
+from .core import layout
 from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.text import project_language
 from .decisions import register_gate_override
@@ -26,7 +27,7 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         return {"verdict": "INVALID", "findings": [f"Workspace does not exist: {project_id}"]}
     if not state_path(project_id).exists():
         findings.append("Missing state.json.")
-    config = base / "sentinel.config.yaml"
+    config = layout.artifact_path(base, "config")
     if not config.exists():
         findings.append("Missing sentinel.config.yaml.")
 
@@ -163,8 +164,15 @@ def _project_has_stories(project_id: str, base: Path, graph: dict) -> bool:
 
 
 def _project_has_audit(base: Path, graph: dict) -> bool:
-    """IMP-431: the audit of the project lives in `05_quality/`; the ones of a change in `05_quality/CHG-nnn/` do not count."""
-    return any(node.get("type") == "backlog_readiness_audit" and Path(str(node.get("path", ""))).parent.name == "05_quality"
+    """IMP-431: the audit of the project lives at `layout.rel("readiness_audit")`; the ones of a change (its change form) do not
+    count. A node path is workspace-relative, or absolute from an older workspace."""
+    audit = layout.rel("readiness_audit")
+
+    def project_audit(path: str) -> bool:
+        path = path.replace("\\", "/")
+        return path == audit or path.endswith("/" + audit)
+
+    return any(node.get("type") == "backlog_readiness_audit" and project_audit(str(node.get("path", "")))
                for node in graph.get("nodes", []))
 
 
@@ -176,7 +184,7 @@ def validate_semantic_artifacts(project_id: str, base: Path, graph: dict) -> lis
             if required not in node_types:
                 findings.append(f"Discovery artifact missing after raw input: {required}.")
 
-    prd_path = base / "03_specs" / "prd.md"
+    prd_path = layout.artifact_path(base, "prd")
     if prd_path.exists():
         prd_text = prd_path.read_text(encoding="utf-8")
         required_pairs = (
@@ -197,13 +205,13 @@ def validate_semantic_artifacts(project_id: str, base: Path, graph: dict) -> lis
             if es_section.casefold() not in prd_text_fold and en_section.casefold() not in prd_text_fold:
                 findings.append(f"PRD missing section: {es_section}/{en_section}.")
 
-    spec_path = base / "03_specs" / "specs.md"
+    spec_path = layout.artifact_path(base, "specs")
     if spec_path.exists():
         spec_text = spec_path.read_text(encoding="utf-8")
         for section in ("Spec Contract", "Backlog-Relevant Contract", "Progressive Disclosure Context Map", "Retrieval Plan For Backlog Agents", "Backlog Seeds", "Traceability"):
             if section not in spec_text:
                 findings.append(f"Spec missing section: {section}.")
-        if not (base / "08_context_packs" / "specs_generation.json").exists():
+        if not layout.artifact_path(base, "specs_generation").exists():
             findings.append("Specs exist without specs_generation context pack.")
 
     for story in [node for node in graph.get("nodes", []) if node.get("type") == "user_story"]:
@@ -219,15 +227,22 @@ def validate_semantic_artifacts(project_id: str, base: Path, graph: dict) -> lis
 
     if _project_has_stories(project_id, base, graph) and not _project_has_audit(base, graph):
         findings.append("Backlog exists without backlog_readiness_audit.")
-    if "user_story" in node_types and not (base / "08_context_packs" / "implementation_readiness.json").exists():
+    if "user_story" in node_types and not layout.artifact_path(base, "implementation_readiness").exists():
         findings.append("Backlog exists without implementation_readiness context pack.")
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if gaps_path.exists() and "CLOSED" in gaps_path.read_text(encoding="utf-8"):
-        resolution_log = base / "01_discovery" / "gap_resolution_log.md"
+        resolution_log = layout.artifact_path(base, "gap_resolution_log")
         if not resolution_log.exists():
             findings.append("Closed gaps exist without gap_resolution_log.md.")
     return findings
 
+
+# artifact labels of the consistency checks (workspace-relative folders)
+_UNITS_LABEL = layout.rel("units_dir") + "/"
+_SPECS_LABEL = layout.rel("specs_dir") + "/"
+_BACKLOG_LABEL = layout.rel("backlog_dir") + "/"
+# the domain context folders of the sources (`0*_context`, IMP-272)
+_DOMAIN_PACKS_LABEL = layout.rel("sources_root") + "/0*_context/"
 
 EVIDENCE_MARKERS = (
     "| P-E",
@@ -276,9 +291,9 @@ def semantic_quality_report(base: Path, language: str = "en") -> tuple[dict[str,
     """Score generated artifacts and emit non-blocking warnings for scaffolding (IMP-441: in the workspace language)."""
     text = VALIDATE_TEXT.get(language, VALIDATE_TEXT["en"])
     targets = {
-        "project-brief.md": base / "02_requirements" / "project-brief.md",
-        "prd.md": base / "03_specs" / "prd.md",
-        "specs.md": base / "03_specs" / "specs.md",
+        "project-brief.md": layout.artifact_path(base, "brief"),
+        "prd.md": layout.artifact_path(base, "prd"),
+        "specs.md": layout.artifact_path(base, "specs"),
     }
     report: dict[str, dict[str, object]] = {}
     warnings: list[str] = []
@@ -305,7 +320,7 @@ def momtest_gap_warnings(base: Path) -> list[str]:
     hypothetical/future opinion instead of asking about a concrete past event.
     Silent when ``gaps.md`` is absent.
     """
-    path = base / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(base, "gaps")
     if not path.exists():
         return []
     gaps = parse_gap_table(path.read_text(encoding="utf-8"))
@@ -321,7 +336,7 @@ def iso29148_standard_coverage(base: Path) -> dict[str, object]:
     against the standard: honest about which characteristics are covered, which
     are an open heuristic gap, and which are declared out of scope with a reason.
     """
-    requirements_path = base / "02_requirements" / "requirements.md"
+    requirements_path = layout.artifact_path(base, "requirements")
     requirements_text = requirements_path.read_text(encoding="utf-8") if requirements_path.exists() else ""
     return iso29148_coverage_report(requirements_text)
 
@@ -527,7 +542,7 @@ def normalize_claim_text(text: str) -> str:
 
 
 def requirement_quality_validation(base: Path) -> tuple[dict[str, object], list[str]]:
-    path = base / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(base, "requirements")
     if not path.exists():
         return {"score": 0.0, "statement_count": 0, "classifications": {}, "statements": [], "warnings": []}, []
     from .compilers.specs import strip_out_of_force_section
@@ -586,9 +601,9 @@ def check_domain_packs(
 
     issues = domain_pack_warnings(base)
     checks.append({"id": "domain_packs", "status": "WARN" if issues else "PASS", "layer": "domain packs",
-                   "artifact": "00_raw/0*_context/", "issues": len(issues)})
+                   "artifact": _DOMAIN_PACKS_LABEL, "issues": len(issues)})
     for issue in issues:
-        add_consistency_warning(warnings, "domain_packs", "domain packs", "00_raw/0*_context/", issue,
+        add_consistency_warning(warnings, "domain_packs", "domain packs", _DOMAIN_PACKS_LABEL, issue,
                                 f"python -m sentinel /context-request {project_id} --domain <domain>")
 
 
@@ -601,14 +616,14 @@ def check_brief_v2_cross_checks(
     """IMP-260: the brief v2 contract's exit checks across catalogs and sections (v1 is skipped)."""
     from .cross_checks import run_cross_checks
 
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     if not brief_path.exists():
         return
     for result in run_cross_checks(brief_path.read_text(encoding="utf-8")):
         checks.append({"id": f"brief_v2:{result['id']}", "status": result["status"], "layer": "brief v2",
-                       "artifact": "02_requirements/project-brief.md", "issues": len(result["issues"])})
+                       "artifact": layout.rel("brief"), "issues": len(result["issues"])})
         for issue in result["issues"]:
-            add_consistency_warning(warnings, f"brief_v2:{result['id']}", "brief v2", "02_requirements/project-brief.md",
+            add_consistency_warning(warnings, f"brief_v2:{result['id']}", "brief v2", layout.rel("brief"),
                                     issue, f"python -m sentinel /gaps {project_id} --top 5")
 
 
@@ -618,10 +633,10 @@ def check_brief_prd_continuity(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    brief_path = base / "02_requirements" / "project-brief.md"
-    prd_path = base / "03_specs" / "prd.md"
+    brief_path = layout.artifact_path(base, "brief")
+    prd_path = layout.artifact_path(base, "prd")
     if not brief_path.exists() or not prd_path.exists():
-        checks.append({"id": "brief_to_prd", "status": "SKIP", "layer": "brief->prd", "artifact": "03_specs/prd.md"})
+        checks.append({"id": "brief_to_prd", "status": "SKIP", "layer": "brief->prd", "artifact": layout.rel("prd")})
         return
 
     brief = brief_section_readiness(brief_path.read_text(encoding="utf-8"), language=project_language(project_id))
@@ -656,11 +671,11 @@ def check_brief_prd_continuity(
             warnings,
             "brief_to_prd",
             "brief->prd",
-            "03_specs/prd.md",
+            layout.rel("prd"),
             f"Brief section {brief_section} is populated but mapped PRD sections {', '.join(prd_targets)} still look pending.",
             f"python -m sentinel /specs {project_id}",
         )
-    checks.append({"id": "brief_to_prd", "status": "WARN" if issues else "PASS", "layer": "brief->prd", "artifact": "03_specs/prd.md", "issues": issues})
+    checks.append({"id": "brief_to_prd", "status": "WARN" if issues else "PASS", "layer": "brief->prd", "artifact": layout.rel("prd"), "issues": issues})
 
 
 def check_ears_specs_continuity(
@@ -669,12 +684,12 @@ def check_ears_specs_continuity(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    requirements_path = base / "02_requirements" / "requirements.md"
-    specs_path = base / "03_specs" / "specs.md"
-    unit_paths = sorted((base / "03_specs" / "units").glob("SPEC-U-*.md"))
+    requirements_path = layout.artifact_path(base, "requirements")
+    specs_path = layout.artifact_path(base, "specs")
+    unit_paths = sorted(layout.artifact_path(base, "units_dir").glob("SPEC-U-*.md"))
     ears_ids = ids_in_file(requirements_path, EARS_ID_RE)
     if not ears_ids:
-        checks.append({"id": "ears_to_specs", "status": "SKIP", "layer": "requirements->specs", "artifact": "02_requirements/requirements.md"})
+        checks.append({"id": "ears_to_specs", "status": "SKIP", "layer": "requirements->specs", "artifact": layout.rel("requirements")})
         return
     specs_ids = ids_in_file(specs_path, EARS_ID_RE)
     unit_ids = set()
@@ -687,7 +702,7 @@ def check_ears_specs_continuity(
             warnings,
             "ears_to_specs_index",
             "requirements->specs",
-            "03_specs/specs.md",
+            layout.rel("specs"),
             f"{ears_id} is confirmed in requirements but is not cited in specs.md.",
             f"python -m sentinel /specs {project_id}",
         )
@@ -696,7 +711,7 @@ def check_ears_specs_continuity(
             warnings,
             "ears_to_spec_unit",
             "requirements->spec_unit",
-            "03_specs/units/",
+            _UNITS_LABEL,
             f"{ears_id} is confirmed in requirements but has no SPEC-U unit.",
             f"python -m sentinel /specs {project_id}",
         )
@@ -705,7 +720,7 @@ def check_ears_specs_continuity(
             "id": "ears_to_specs",
             "status": "WARN" if missing_specs or missing_units else "PASS",
             "layer": "requirements->specs",
-            "artifact": "03_specs/",
+            "artifact": _SPECS_LABEL,
             "requirements": len(ears_ids),
             "missing_specs": missing_specs,
             "missing_units": missing_units,
@@ -719,10 +734,10 @@ def check_fr_specs_continuity(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    prd_path = base / "03_specs" / "prd.md"
+    prd_path = layout.artifact_path(base, "prd")
     fr_ids = ids_in_file(prd_path, FR_EXTRACT_ID_RE)
     if not fr_ids:
-        checks.append({"id": "fr_to_specs", "status": "SKIP", "layer": "prd->specs", "artifact": "03_specs/prd.md"})
+        checks.append({"id": "fr_to_specs", "status": "SKIP", "layer": "prd->specs", "artifact": layout.rel("prd")})
         return
     missing = [] if unit_texts_exist(base) else sorted(fr_ids)
     for fr_id in missing:
@@ -730,11 +745,11 @@ def check_fr_specs_continuity(
             warnings,
             "fr_to_spec_unit",
             "prd->spec_unit",
-            "03_specs/units/",
+            _UNITS_LABEL,
             f"{fr_id} appears in the PRD but is not referenced by any spec unit.",
             f"python -m sentinel /specs {project_id}",
         )
-    checks.append({"id": "fr_to_specs", "status": "WARN" if missing else "PASS", "layer": "prd->specs", "artifact": "03_specs/units/", "functional_extracts": len(fr_ids), "missing_units": missing})
+    checks.append({"id": "fr_to_specs", "status": "WARN" if missing else "PASS", "layer": "prd->specs", "artifact": _UNITS_LABEL, "functional_extracts": len(fr_ids), "missing_units": missing})
 
 
 def check_spec_unit_pointers(
@@ -743,8 +758,8 @@ def check_spec_unit_pointers(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    requirements_ears = ids_in_file(base / "02_requirements" / "requirements.md", EARS_ID_RE)
-    unit_paths = sorted((base / "03_specs" / "units").glob("SPEC-U-*.md"))
+    requirements_ears = ids_in_file(layout.artifact_path(base, "requirements"), EARS_ID_RE)
+    unit_paths = sorted(layout.artifact_path(base, "units_dir").glob("SPEC-U-*.md"))
     issues = 0
     for path in unit_paths:
         text = read_text(path)
@@ -777,20 +792,21 @@ def check_spec_unit_pointers(
                     f"{unit_id} has a dangling source pointer: {pointer}.",
                     f"python -m sentinel /specs {project_id}",
                 )
-    checks.append({"id": "spec_unit_pointers", "status": "WARN" if issues else "PASS", "layer": "spec_unit->source", "artifact": "03_specs/units/", "units": len(unit_paths), "issues": issues})
+    checks.append({"id": "spec_unit_pointers", "status": "WARN" if issues else "PASS", "layer": "spec_unit->source", "artifact": _UNITS_LABEL, "units": len(unit_paths), "issues": issues})
 
 
+_CLIENT_MARKERS = (layout.rel("sources_root"), layout.rel("requirements_dir"), "client", "requirements.md", "workshop")
 EXPECTED_EVIDENCE_SOURCE_MARKERS = {
-    "client": ("00_raw", "02_requirements", "client", "requirements.md", "workshop"),
-    "customer": ("00_raw", "02_requirements", "client", "requirements.md", "workshop"),
-    "business": ("00_raw", "02_requirements", "client", "requirements.md", "workshop"),
-    "business_rule": ("00_raw", "02_requirements", "client", "requirements.md", "workshop"),
-    "quality": ("quality", "05_quality"),
+    "client": _CLIENT_MARKERS,
+    "customer": _CLIENT_MARKERS,
+    "business": _CLIENT_MARKERS,
+    "business_rule": _CLIENT_MARKERS,
+    "quality": ("quality", layout.rel("quality_dir")),
     "design": ("design", "prototype", "ux"),
     "technology": ("technology", "technical", "architecture", "backend", "frontend", "sad"),
     "technical": ("technology", "technical", "architecture", "backend", "frontend", "sad"),
-    "prd": ("03_specs/prd.md", "prd"),
-    "spec": ("03_specs", "spec"),
+    "prd": (layout.rel("prd"), "prd"),
+    "spec": (layout.rel("specs_dir"), "spec"),
     "assumption": ("assumption", "assumptions"),
     "decision": ("decision", "decisions"),
 }
@@ -802,7 +818,7 @@ def check_expected_evidence_contract(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    unit_paths = sorted((base / "03_specs" / "units").glob("SPEC-U-*.md"))
+    unit_paths = sorted(layout.artifact_path(base, "units_dir").glob("SPEC-U-*.md"))
     declared = 0
     issues = 0
     for path in unit_paths:
@@ -835,7 +851,7 @@ def check_expected_evidence_contract(
             "id": "expected_evidence_contract",
             "status": "SKIP" if declared == 0 else ("WARN" if issues else "PASS"),
             "layer": "spec_unit->source",
-            "artifact": "03_specs/units/",
+            "artifact": _UNITS_LABEL,
             "declared": declared,
             "issues": issues,
         }
@@ -857,14 +873,14 @@ def check_spec_unit_story_handoff_fidelity(
     checks: list[dict[str, object]],
     warnings: list[dict[str, str]],
 ) -> None:
-    readiness_path = base / "08_context_packs" / "implementation_readiness.json"
+    readiness_path = layout.artifact_path(base, "implementation_readiness")
     if not readiness_path.exists():
-        checks.append({"id": "spec_unit_story_handoff", "status": "SKIP", "layer": "spec_unit->story", "artifact": "04_backlog/"})
+        checks.append({"id": "spec_unit_story_handoff", "status": "SKIP", "layer": "spec_unit->story", "artifact": _BACKLOG_LABEL})
         return
     readiness = read_json(readiness_path, {})
     stories = readiness.get("stories", []) if isinstance(readiness, dict) else []
     if not isinstance(stories, list) or not stories:
-        checks.append({"id": "spec_unit_story_handoff", "status": "SKIP", "layer": "spec_unit->story", "artifact": "04_backlog/"})
+        checks.append({"id": "spec_unit_story_handoff", "status": "SKIP", "layer": "spec_unit->story", "artifact": _BACKLOG_LABEL})
         return
     units = {
         str(unit_id).strip(): spec_unit_statement(str(data.get("text", "")))
@@ -883,7 +899,7 @@ def check_spec_unit_story_handoff_fidelity(
         statement = str(units[source_unit]).strip()
         if not statement:
             continue
-        story_path = base / "04_backlog" / f"{story_id}.md"
+        story_path = layout.artifact_path(base, "backlog_item", name=story_id)
         if not story_path.exists():
             continue
         checked += 1
@@ -906,7 +922,7 @@ def check_spec_unit_story_handoff_fidelity(
             "id": "spec_unit_story_handoff",
             "status": "SKIP" if checked == 0 else ("WARN" if issues else "PASS"),
             "layer": "spec_unit->story",
-            "artifact": "04_backlog/",
+            "artifact": _BACKLOG_LABEL,
             "stories": checked,
             "issues": issues,
         }
@@ -958,12 +974,12 @@ def check_build_item_story_coverage(
     """IMP-344: every `C-NN` build item of the brief v2 §9.1 has a value story that names it."""
     from .cross_checks import build_items
 
-    brief_path = base / "02_requirements" / "project-brief.md"
-    readiness = read_json(base / "08_context_packs" / "implementation_readiness.json", {})
+    brief_path = layout.artifact_path(base, "brief")
+    readiness = read_json(layout.artifact_path(base, "implementation_readiness"), {})
     stories = readiness.get("stories", []) if isinstance(readiness, dict) else []
     items = build_items(brief_path.read_text(encoding="utf-8")) if brief_path.exists() else []
     if not items or not isinstance(stories, list) or not stories:
-        checks.append({"id": "build_items_to_stories", "status": "SKIP", "layer": "brief->stories", "artifact": "04_backlog/"})
+        checks.append({"id": "build_items_to_stories", "status": "SKIP", "layer": "brief->stories", "artifact": _BACKLOG_LABEL})
         return
     units = {
         str(unit_id).strip(): spec_unit_statement(str(data.get("text", "")))
@@ -979,12 +995,12 @@ def check_build_item_story_coverage(
             warnings,
             "build_items_to_stories",
             "brief->stories",
-            "04_backlog/",
+            _BACKLOG_LABEL,
             f"Build item {item_id} of brief 9.1 has no story: {snippet} Only confirmed answers written in EARS become stories.",
             f"python -m sentinel /resolve-gaps {project_id} --source <answers.md>",
         )
     checks.append({"id": "build_items_to_stories", "status": "WARN" if uncovered else "PASS", "layer": "brief->stories",
-                   "artifact": "04_backlog/", "build_items": len(items), "stories": len(statements), "issues": len(uncovered)})
+                   "artifact": _BACKLOG_LABEL, "build_items": len(items), "stories": len(statements), "issues": len(uncovered)})
 
 
 def check_handoff_contracts(
@@ -1094,7 +1110,7 @@ def read_text(path: Path) -> str:
 
 
 def unit_texts_exist(base: Path) -> bool:
-    return any((base / "03_specs" / "units").glob("SPEC-U-*.md"))
+    return any(layout.artifact_path(base, "units_dir").glob("SPEC-U-*.md"))
 
 
 def story_acceptance_criteria(text: str) -> list[dict[str, str]]:
@@ -1149,9 +1165,9 @@ def check_no_synthetic_citation(
 ) -> None:
     """IMP-196 negative guard: no governed artifact may cite a synthetic dataset.
 
-    Synthetic handoff datasets (``08_context_packs/synthetic/``) are invented test data,
+    Synthetic handoff datasets (``layout.rel("synthetic_dir")``) are invented test data,
     not evidence: they are git-ignored, disposable, and outside the SSoT. This guard scans
-    the governed lifecycle dirs (``00_raw..07_changes``) and flags any artifact that
+    the governed lifecycle dirs (``synthetic_datasets.GOVERNED_LIFECYCLE_DIRS``) and flags any artifact that
     references the synthetic area, so no citation/traceability channel can point at it.
     """
     from .synthetic_datasets import (

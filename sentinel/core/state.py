@@ -21,8 +21,10 @@ from pathlib import Path
 from typing import Any
 
 from ..errors import InputError
+from . import layout
 from .io import append_text, copy_file, parse_json, read_json, write_json
-from .paths import command_log_path, derived_state_path, state_path, workspace_path, workspace_relative
+from .paths import (command_log_path, derived_state_path, state_path, workspace_citation, workspace_path,
+                    workspace_relative)
 from .time import utc_now
 
 SCHEMA_VERSION = 1
@@ -32,30 +34,34 @@ COMMAND_LOG_KEY = "command_log"  # 0.9.0 kept the last 25 commands inside state.
 
 
 STATE_BACKUP_NAME = "state.json.bak"  # IMP-331: the state before the last update
-_ARTIFACT_DIRS = ("01_discovery", "02_requirements", "03_specs", "04_backlog", "05_quality")
+# the folders where commands write artifacts (beyond what /init creates)
+_ARTIFACT_DIR_KEYS = ("discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir")
+
+
+def _artifact_dirs() -> tuple[str, ...]:
+    return tuple(layout.rel(key) for key in _ARTIFACT_DIR_KEYS)
 
 
 def state_backup_path(workspace: Path) -> Path:
-    return workspace / ".sentinel" / STATE_BACKUP_NAME
+    return layout.artifact_path(workspace, "state_backup")
 
 
 def workspace_has_artifacts(workspace: Path) -> bool:
     """IMP-331: a command has already worked in this workspace (beyond what /init creates)."""
-    sentinel = workspace / ".sentinel"
-    if (sentinel / "command_log.jsonl").is_file() or (sentinel / "derived" / "state.json").is_file():
+    if layout.artifact_path(workspace, "command_log").is_file() or layout.artifact_path(workspace, "derived_state").is_file():
         return True
     return any(
         (workspace / name).is_dir() and any(item.is_file() for item in (workspace / name).rglob("*"))
-        for name in _ARTIFACT_DIRS
+        for name in _artifact_dirs()
     )
 
 
 def state_problem(workspace: Path) -> str | None:
     """IMP-331: why the state of `workspace` cannot be used, or None (also for a new workspace)."""
-    path = workspace / "state.json"
+    path = layout.artifact_path(workspace, "state")
     if not path.exists():
         if state_backup_path(workspace).is_file():
-            return "state.json is missing; a backup is at .sentinel/state.json.bak"
+            return f"state.json is missing; a backup is at {layout.rel('state_backup')}"
         if workspace_has_artifacts(workspace):
             return "state.json is missing and there is no backup"
         return None
@@ -77,10 +83,10 @@ def load_durable_state(project_id: str, root: Path | None = None, *, require: bo
     `require`, a missing state is refused even on an empty workspace.
     """
     workspace = workspace_path(project_id, root)
-    path = workspace / "state.json"
-    shown = f"workspaces/{project_id}/state.json"
+    path = state_path(project_id, root)
+    shown = workspace_citation(project_id, path, root)
     backup = state_backup_path(workspace)
-    backup_shown = f"workspaces/{project_id}/.sentinel/{STATE_BACKUP_NAME}"
+    backup_shown = workspace_citation(project_id, backup, root)
     restore = f"Copy {backup_shown} to {shown} (or restore {shown} from git), then run the command again."
     if not path.exists():
         if not workspace.is_dir():
@@ -133,8 +139,8 @@ def read_state(project_id: str, default: Any | None = None, root: Path | None = 
 
 def read_workspace_state(workspace: Path) -> dict[str, Any]:
     """Both halves of the state of the workspace folder `workspace` (no project id or cwd needed)."""
-    durable = read_json(workspace / "state.json", {})
-    derived = read_json(workspace / ".sentinel" / "derived" / "state.json", {})
+    durable = read_json(layout.artifact_path(workspace, "state"), {})
+    derived = read_json(layout.artifact_path(workspace, "derived_state"), {})
     durable = durable if isinstance(durable, dict) else {}
     return {**durable, **derived} if isinstance(derived, dict) else durable
 
@@ -182,7 +188,7 @@ def _relative_paths(project_id: str, key: str, value: Any, root: Path | None) ->
 
 
 def nothing_ingested(project_id: str, state: dict[str, Any] | None = None) -> bool:
-    """H29-11: nothing was ingested yet: the phase is still `initialized` or `01_discovery/gaps.md` does not exist
+    """H29-11: nothing was ingested yet: the phase is still `initialized` or `gaps.md` does not exist
     (a `/maturity` run before `/ingest` used to move the phase and hide it). A workspace that holds any change is not
     "nothing ingested" (owner ruling): its content lives in the change."""
     current = state if state is not None else read_state(project_id, {})
@@ -190,7 +196,7 @@ def nothing_ingested(project_id: str, state: dict[str, Any] | None = None) -> bo
         return False  # a workspace that holds a change (change-only: /ingest --change, /sync --change) has content
     if str((current or {}).get("phase", "")) == "initialized":
         return True
-    return not (workspace_path(project_id) / "01_discovery" / "gaps.md").exists()
+    return not layout.artifact_path(workspace_path(project_id), "gaps").exists()
 
 
 def update_state(project_id: str, **changes: Any) -> dict[str, Any]:
@@ -250,7 +256,7 @@ def migrate_state(project_id: str, root: Path | None = None) -> dict[str, Any] |
     if state.get("schema_version") == SCHEMA_VERSION:
         return None
     workspace = workspace_path(project_id, root)
-    backup = workspace / ".sentinel" / BACKUP_NAME
+    backup = layout.artifact_path(workspace, "state_backup_090")
     if not backup.exists():
         copy_file(path, backup)
     log = state.pop(COMMAND_LOG_KEY, None)
@@ -277,11 +283,10 @@ def migrate_paths(project_id: str, root: Path | None = None) -> list[str]:
 
     flush_graph_saves()  # IMP-345: this rewrites the graph file directly; no deferred copy may hide it
     workspace = workspace_path(project_id, root)
-    memory_dir = workspace / "memory.lancedb"
     targets = (
-        (workspace / "06_traceability" / "traceability_graph.json", ("nodes",), ("path",)),
-        (memory_dir / "memory.json", ("artifacts", "chunks"), ("source_path", "file_path")),
-        (memory_dir / "artifact_manifest.json", ("artifacts",), ("source_path", "file_path")),
+        (layout.artifact_path(workspace, "graph"), ("nodes",), ("path",)),
+        (layout.artifact_path(workspace, "memory_json"), ("artifacts", "chunks"), ("source_path", "file_path")),
+        (layout.artifact_path(workspace, "memory_artifact_manifest"), ("artifacts",), ("source_path", "file_path")),
     )
     rewritten: list[str] = []
     for path, lists, keys in targets:

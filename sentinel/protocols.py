@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .workspace import load_config, read_json, state_path, update_state, utc_now, workspace_path
+from .core import layout
 from .core.hashing import file_content_hash, hash_matches
 from .core.io import copy_file, remove, write_text
 from .governed_artifacts import WORKSPACE_GLOBS
@@ -21,7 +22,7 @@ NEEDS_CONTEXT_MIN_CHUNKS = 12
 # lives in sentinel.governed_artifacts, shared with the deny hook.
 GOVERNED_ARTIFACT_GLOBS = WORKSPACE_GLOBS
 # IMP-332: where a hand edit is copied before a mutating command may change it.
-HAND_EDITS_DIR = ".sentinel/hand_edits"
+HAND_EDITS_DIR = layout.rel("hand_edits_dir")
 
 
 def snapshot_governed_artifact_hashes(project_id: str) -> dict[str, str]:
@@ -66,10 +67,10 @@ def keep_hand_edits(project_id: str, command: str) -> Path | None:
         return None
     base = workspace_path(project_id)
     stamp = utc_now().replace(":", "").replace("+0000", "Z").replace("+", "_")
-    folder = base / HAND_EDITS_DIR / f"{stamp}-{command}"
+    folder = layout.artifact_path(base, "hand_edits_dir", name=f"{stamp}-{command}")
     suffix = 2
     while folder.exists():
-        folder = base / HAND_EDITS_DIR / f"{stamp}-{command}-{suffix}"
+        folder = layout.artifact_path(base, "hand_edits_dir", name=f"{stamp}-{command}-{suffix}")
         suffix += 1
     for rel in edited:
         copy_file(base / rel, folder / rel)
@@ -83,7 +84,7 @@ def kept_hand_edits(project_id: str) -> list[tuple[str, str]]:
     and the out-of-CLI warning already names it.
     """
     base = workspace_path(project_id)
-    root = base / HAND_EDITS_DIR
+    root = layout.artifact_path(base, "hand_edits_dir")
     if not root.is_dir():
         return []
     kept: list[tuple[str, str]] = []
@@ -145,7 +146,7 @@ def settle_after_failure(command: str, project_id: str | None) -> None:
 
     A refused /specs evaluates maturity, and that can open GAP-BRIEF-PROFILE in
     gaps.md. Without a postflight, the command's own write looked like a hand
-    edit to the next command ("/brief changed hand-edited 01_discovery/gaps.md").
+    edit to the next command ("/brief changed hand-edited gaps.md").
     Settle the hashes of what this command wrote; a real hand edit it did not
     touch keeps its old hash and stays flagged.
     """
@@ -262,7 +263,7 @@ def refuse_dirty_health(command: str, ws: Any) -> None:
         return
     fixes = list(ws.fixes)
     steps = list(dict.fromkeys(step for fix in fixes for step in fix["steps"]))
-    if command == "backlog" and "/specs" not in steps and not (workspace_path(ws.project_id) / "03_specs" / "specs.md").exists():
+    if command == "backlog" and "/specs" not in steps and not layout.artifact_path(workspace_path(ws.project_id), "specs").exists():
         steps.append("/specs")  # IMP-435 (A-13.3): /backlog waits for specs that do not exist yet
     if command == "backlog" and "/backlog" not in steps:
         steps.append("/backlog")
@@ -386,14 +387,14 @@ def evaluate_needs_context(project_id: str, indexed_chunks: int) -> dict[str, An
     gate = gate if isinstance(gate, dict) else {}
     strict = bool(gate.get("strict", False))
     threshold = int(gate.get("min_chunks", NEEDS_CONTEXT_MIN_CHUNKS))
-    packs_dir = workspace_path(project_id) / "08_context_packs"
+    packs_dir = layout.artifact_path(workspace_path(project_id), "packs_dir")
     has_focus_pack = packs_dir.exists() and any(packs_dir.glob("*_focus.json"))
     needs_context = indexed_chunks >= threshold and not has_focus_pack
     message = None
     if needs_context:
         message = (
             f"Project holds {indexed_chunks} indexed chunks but no focus context pack "
-            "(08_context_packs/*_focus.json); consult focused retrieval instead of reading whole "
+            f"({layout.rel('packs_dir')}/*_focus.json); consult focused retrieval instead of reading whole "
             "artifacts before downstream work. /ingest and /sync write one; to write one directly, "
             f"run /retrieve {project_id} --query \"...\" --workflow <name>_focus --write-pack."
         )
@@ -419,7 +420,7 @@ def summarize_result(result: Any) -> str:
 
 
 def write_command_protocol_log(project_id: str, command_log: list[dict[str, Any]]) -> Path:
-    path = workspace_path(project_id) / "06_traceability" / "command_protocol_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "command_protocol_log")
     rows = "\n".join(
         f"| {entry.get('timestamp', '')} | `{entry.get('command', '')}` | {entry.get('phase', '')} | {entry.get('health', '')} | {entry.get('summary', '')} |"
         for entry in command_log

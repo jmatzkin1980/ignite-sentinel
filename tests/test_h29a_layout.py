@@ -1,6 +1,7 @@
 """H29a R-a (Task 1): `sentinel/core/layout.py`, the one resolver of workspace paths, and the kind registry.
 
 The resolver is active in the 0.5x layout until the flip (Task 9); the v2 cases switch it with `layout.active("v2")`.
+Task 3: the workspace resolution of `core/paths.py` (flat 0.5x or under a client), and the lists derived from the table.
 """
 from __future__ import annotations
 
@@ -10,6 +11,10 @@ import unittest
 from pathlib import Path
 
 from sentinel.core import layout
+from sentinel.core.io import InvalidJsonFile
+from sentinel.core.paths import (InvalidProjectId, client_path, forget_workspace, project_client, validate_project_id,
+                                 workspace_absolute, workspace_citation, workspace_path, workspace_path_for,
+                                 workspace_relative)
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "h28_2d" / "legacy_047"
 
@@ -359,6 +364,138 @@ class TestV2Paths(unittest.TestCase):
             (moved / ".sentinel" / "state" / "state.json").write_text(json.dumps({"layout_version": 2}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertTrue(layout.is_legacy_workspace(moved))  # a v2 project straight under workspaces/
             self.assertTrue(layout.is_legacy_workspace(FIXTURE))
+
+
+def _client(root: Path, name: str) -> Path:
+    """A client folder with its marker (what `/init --client` will write; no command writes it in R-a yet)."""
+    marker = root / "workspaces" / name / layout.CLIENT_MARKER
+    marker.parent.mkdir(parents=True)
+    marker.write_text(json.dumps({"client": name}), encoding="utf-8")
+    return root / "workspaces" / name
+
+
+class TestWorkspaceResolution(unittest.TestCase):
+    def setUp(self) -> None:
+        self._tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self._tmp.name)
+
+    def tearDown(self) -> None:
+        forget_workspace()
+        self._tmp.cleanup()
+
+    def test_flat_workspace_in_legacy(self) -> None:
+        from sentinel.workspace import ensure_workspace
+
+        base = ensure_workspace("PROV_ALTA", self.root)
+        self.assertEqual(base, self.root / "workspaces" / "PROV_ALTA")
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), base)
+        self.assertEqual(project_client("PROV_ALTA", self.root), layout.DEFAULT_CLIENT)
+
+    def test_creation_path_follows_the_active_layout(self) -> None:
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), self.root / "workspaces" / "PROV_ALTA")
+        with layout.active("v2"):
+            self.assertEqual(workspace_path("PROV_ALTA", self.root),
+                             self.root / "workspaces" / "_own" / "projects" / "PROV_ALTA")
+        # a miss is not cached: the project found later wins
+        nested = self.root / "workspaces" / "_own" / "projects" / "PROV_ALTA"
+        nested.mkdir(parents=True)
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), nested)
+
+    def test_project_under_a_client(self) -> None:
+        client = _client(self.root, "COMPRAS")
+        project = client / "projects" / "PROV_PORTAL"
+        project.mkdir(parents=True)
+        self.assertEqual(workspace_path("PROV_PORTAL", self.root), project)
+        self.assertEqual(project_client("PROV_PORTAL", self.root), "COMPRAS")
+        self.assertEqual(client_path("COMPRAS", self.root), client)
+        self.assertEqual(workspace_path_for("PROV_PORTAL", "COMPRAS", self.root), project)
+
+    def test_a_folder_without_the_marker_is_not_a_client(self) -> None:
+        (self.root / "workspaces" / "OTRO" / "projects" / "PROV_PORTAL").mkdir(parents=True)
+        self.assertEqual(workspace_path("PROV_PORTAL", self.root), self.root / "workspaces" / "PROV_PORTAL")
+        self.assertEqual(project_client("PROV_PORTAL", self.root), layout.DEFAULT_CLIENT)
+
+    def test_a_client_project_wins_over_a_flat_folder(self) -> None:
+        from sentinel.workspace import ensure_workspace
+
+        ensure_workspace("PROV_ALTA", self.root)
+        forget_workspace("PROV_ALTA")
+        project = _client(self.root, "COMPRAS") / "projects" / "PROV_ALTA"
+        project.mkdir(parents=True)
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), project)
+
+    def test_hits_are_cached_until_forget_workspace(self) -> None:
+        old = self.root / "workspaces" / "_own" / "projects" / "PROV_ALTA"
+        old.mkdir(parents=True)
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), old)
+        new = _client(self.root, "COMPRAS") / "projects" / "PROV_ALTA"
+        new.parent.mkdir(parents=True, exist_ok=True)
+        old.rename(new)
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), old)  # a hit stays until the mover forgets it
+        forget_workspace("PROV_ALTA")
+        self.assertEqual(workspace_path("PROV_ALTA", self.root), new)
+
+    def test_validate_project_id_across_clients(self) -> None:
+        from sentinel.workspace import ensure_workspace
+
+        project = _client(self.root, "COMPRAS") / "projects" / "PROV_PORTAL"
+        project.mkdir(parents=True)
+        ensure_workspace("PROV_ALTA", self.root)
+        self.assertEqual(validate_project_id("PROV_PORTAL", self.root), "PROV_PORTAL")
+        self.assertEqual(validate_project_id("PROV_ALTA", self.root), "PROV_ALTA")
+        with self.assertRaisesRegex(InvalidProjectId, "letter case"):
+            validate_project_id("prov_portal", self.root)  # an id is unique across clients, in letter case too
+        with self.assertRaisesRegex(InvalidProjectId, "letter case"):
+            validate_project_id("prov_alta", self.root)
+        self.assertEqual(validate_project_id("NUEVO", self.root), "NUEVO")
+
+    def test_relative_and_citation_read_both_prefixes(self) -> None:
+        from sentinel.workspace import ensure_workspace
+
+        project = _client(self.root, "COMPRAS") / "projects" / "PROV_PORTAL"
+        project.mkdir(parents=True)
+        ensure_workspace("PROV_ALTA", self.root)
+        nested_cite = "workspaces/COMPRAS/projects/PROV_PORTAL"
+        for value in (f"{nested_cite}/2_work/gaps.md", "workspaces/PROV_PORTAL/2_work/gaps.md",
+                      (project / "2_work" / "gaps.md").as_posix(), "D:/old/workspaces/PROV_PORTAL/2_work/gaps.md",
+                      "D:\\other\\workspaces\\COMPRAS\\projects\\PROV_PORTAL\\2_work\\gaps.md", "2_work/gaps.md"):
+            self.assertEqual(workspace_relative("PROV_PORTAL", value, self.root), "2_work/gaps.md", value)
+            self.assertEqual(workspace_citation("PROV_PORTAL", value, self.root), f"{nested_cite}/2_work/gaps.md", value)
+        self.assertEqual(workspace_absolute("PROV_PORTAL", "workspaces/PROV_PORTAL/2_work/gaps.md", self.root),
+                         (project / "2_work" / "gaps.md").as_posix())
+        # a flat 0.5x project reads a citation under a client too, and cites itself flat
+        for value in ("workspaces/PROV_ALTA/01_discovery/gaps.md",
+                      "workspaces/COMPRAS/projects/PROV_ALTA/01_discovery/gaps.md",
+                      "C:/x/workspaces/COMPRAS/projects/PROV_ALTA/01_discovery/gaps.md"):
+            self.assertEqual(workspace_citation("PROV_ALTA", value, self.root), "workspaces/PROV_ALTA/01_discovery/gaps.md")
+        # another project's citation is not stripped
+        self.assertEqual(workspace_relative("PROV_PORTAL", "workspaces/COMPRAS/projects/PROV_ALTA/x.md", self.root),
+                         "workspaces/COMPRAS/projects/PROV_ALTA/x.md")
+
+    def test_invalid_json_names_the_project_under_a_client(self) -> None:
+        state = self.root / "workspaces" / "COMPRAS" / "projects" / "PROV_PORTAL" / layout.rel("state")
+        error = InvalidJsonFile(state, ValueError("boom"))
+        self.assertIn("in workspace PROV_PORTAL", str(error))
+        self.assertIn("workspaces/COMPRAS/projects/PROV_PORTAL/", error.next_step)
+
+
+class TestDerivedFromTheTable(unittest.TestCase):
+    def test_workspace_dirs_come_from_layout(self) -> None:
+        from sentinel.workspace import WORKSPACE_DIRS
+
+        self.assertEqual(WORKSPACE_DIRS, [layout.rel(key) for key in layout.INIT_DIR_KEYS])
+        self.assertEqual(WORKSPACE_DIRS, layout.init_dirs())
+        with layout.active("v2"):
+            self.assertTrue(all(not layout._LEGACY_TOP_RE.match(path) for path in layout.init_dirs()))
+
+    def test_governed_globs_match_layout(self) -> None:
+        """R2: governed_artifacts keeps literal globs (the deny hook loads it without the package); they must be the
+        layout's own paths in the active (legacy) layout. Task 9 flips them with the layout."""
+        from sentinel.governed_artifacts import WORKSPACE_GLOBS
+
+        expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),
+                    layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
+        self.assertEqual(WORKSPACE_GLOBS, expected)
 
 
 if __name__ == "__main__":

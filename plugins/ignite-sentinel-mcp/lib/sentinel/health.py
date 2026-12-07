@@ -10,15 +10,16 @@ from .compilers.slicing import domain_context_snapshot
 from .memory import ContextBroker, memory_key, read_memory_snapshot, retired_source_keys
 from .assumptions import assumptions_projection
 from .drift import derived_drift_warnings
-from .protocols import HAND_EDITS_DIR, evaluate_needs_context, hand_edited_artifacts, kept_hand_edits
+from .protocols import evaluate_needs_context, hand_edited_artifacts, kept_hand_edits
 from .core.graph import children_of, load_graph, parents_of
 from .workspace import load_config, memory_path, read_json, state_path, update_state, workspace_path, write_json
+from .core import layout
 from .core.io import write_text
 from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
 RELEASE_MEMORY_NOTE = "not opened in a release: the memory index is the project's (run /health without --release)"
-CLIENT_EVIDENCE_DIRS = ("00_raw", "07_changes")
+CLIENT_EVIDENCE_DIRS = tuple(layout.rel(key) for key in ("sources_root", "changes_root"))
 METRIC_RE = re.compile(r"(\d+(?:[.,]\d+)?\s?%|\$\s?\d+)", re.I)
 
 
@@ -42,10 +43,10 @@ def run_health(project_id: str) -> dict[str, object]:
     findings, warnings = shown["findings"], shown["warnings"]
     pending = shown.get("pending", [])
     assumption_projection = assumptions_projection(project_id)
-    report_path = base / "06_traceability" / "health_report.md"
+    report_path = layout.artifact_path(base, "health_report")
     write_text(report_path, render_health(project_id, verdict, findings, warnings, pending, project_language(project_id)))
     write_json(
-        base / "06_traceability" / "health_report.json",
+        layout.artifact_path(base, "health_report_json"),
         {
             "verdict": verdict,
             "findings": findings,
@@ -90,7 +91,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
         if node["type"] == "acceptance_criteria" and not parents_of(project_id, node["id"]):
             findings.append(f"{node['id']} has no parent user story.")
 
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     gaps_text = gaps_path.read_text(encoding="utf-8", errors="replace") if gaps_path.exists() else ""  # IMP-448 (M-1): a BA edit in cp1252
     if gaps_text and has_blocking_open_gap(gaps_text, blocking_severities(load_config(project_id))):
         findings.append("Blocking gaps remain open.")
@@ -105,7 +106,7 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     change_governed = change_metric_governed_files(project_id)  # 0.52.0 release review I-3
     for path in base.rglob("*.md"):
         parts = path.relative_to(base).parts
-        if parts[0] == ".sentinel" or (parts[0] in CLIENT_EVIDENCE_DIRS and metrics_governed):
+        if parts[0] == layout.rel("sentinel_dir") or (parts[0] in CLIENT_EVIDENCE_DIRS and metrics_governed):
             continue
         if path.relative_to(base).as_posix() in change_governed:
             continue
@@ -263,7 +264,7 @@ def out_of_cli_edit_warnings(project_id: str, base) -> list[str]:
         f"Governed artifact edited outside the CLI: {rel}. "
         "Its bytes differ from the last command-produced version; revert the edit, or carry "
         "the change through the owning Sentinel command or /sync instead of hand-editing. "
-        f"The next mutating command keeps a copy under {HAND_EDITS_DIR}/ before it may change the file."
+        f"The next mutating command keeps a copy under {layout.rel('hand_edits_dir')}/ before it may change the file."
         for rel in edited
     ]
     # IMP-332: a hand edit a later command changed stays reported while its copy exists.
@@ -276,8 +277,8 @@ def out_of_cli_edit_warnings(project_id: str, base) -> list[str]:
 
 
 def domain_context_freshness_findings(project_id: str, base) -> list[str]:
-    readiness_path = base / "08_context_packs" / "implementation_readiness.json"
-    backlog_path = base / "08_context_packs" / "backlog_generation.json"
+    readiness_path = layout.artifact_path(base, "implementation_readiness")
+    backlog_path = layout.artifact_path(base, "backlog_generation")
     snapshot = {}
     if readiness_path.exists():
         readiness_pack = read_json(readiness_path, {})
@@ -304,7 +305,7 @@ def domain_context_freshness_findings(project_id: str, base) -> list[str]:
 
 def _story_change(project_id: str, story_id: str) -> str:
     """The change a story belongs to (`change:` of its front matter), '' for a project story or a story without a file."""
-    path = workspace_path(project_id) / "04_backlog" / f"{story_id}.md"
+    path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
     if not path.is_file():
         return ""
     return str(parse_frontmatter(path.read_text(encoding="utf-8", errors="replace")).get("change", "")).strip()
@@ -312,7 +313,7 @@ def _story_change(project_id: str, story_id: str) -> str:
 
 def _stale_stories(project_id: str) -> dict[str, str]:
     """Stale stories nobody replaced, each with its change id ('' = project story), sorted by story id."""
-    state = read_json(workspace_path(project_id) / "state.json", {})
+    state = read_json(state_path(project_id), {})
     lifecycle = state.get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
         return {}
@@ -352,7 +353,7 @@ def replaced_in_progress_stories(project_id: str) -> dict[str, str]:
 
     It lasts until the BA settles it: Done, Stale or Draft (a status change also rewrites the lifecycle entry).
     """
-    lifecycle = read_json(workspace_path(project_id) / "state.json", {}).get("story_lifecycle", {})
+    lifecycle = read_json(state_path(project_id), {}).get("story_lifecycle", {})
     if not isinstance(lifecycle, dict):
         return {}
     return {story_id: str(item["replacement_review"]) for story_id, item in sorted(lifecycle.items())
@@ -377,11 +378,11 @@ def story_lifecycle_warnings(project_id: str) -> list[str]:
 
 # IMP-360: the downstream artifacts only /backlog rewrites, and the command that
 # rewrites each of the others (workspace-relative paths).
-BACKLOG_OWNED_ARTIFACTS = ("04_backlog/BACKLOG.md", "08_context_packs/implementation_readiness.json")
+BACKLOG_OWNED_ARTIFACTS = (layout.rel("backlog_board"), layout.rel("implementation_readiness"))
 STALE_ARTIFACT_OWNERS = {
-    "02_requirements/project-brief.md": "/brief",
-    "03_specs/prd.md": "/specs",
-    "03_specs/specs.md": "/specs",
+    layout.rel("brief"): "/brief",
+    layout.rel("prd"): "/specs",
+    layout.rel("specs"): "/specs",
     **{rel: "/backlog" for rel in BACKLOG_OWNED_ARTIFACTS},
 }
 
@@ -394,8 +395,7 @@ def pending_stale_artifacts(project_id: str) -> list[str]:
     refreshed and stops counting as stale. Markers without recorded_at
     (pre-fix workspaces) keep the conservative always-stale behavior.
     """
-    base = workspace_path(project_id)
-    state = read_json(base / "state.json", {})
+    state = read_json(state_path(project_id), {})
     return _not_regenerated(project_id, state.get("knowledge_staleness", {}))
 
 
@@ -431,7 +431,7 @@ def backlog_remediates_staleness(project_id: str) -> bool:
 
 
 def knowledge_staleness_findings(project_id: str) -> list[str]:
-    state = read_json(workspace_path(project_id) / "state.json", {})
+    state = read_json(state_path(project_id), {})
     payload = state.get("knowledge_staleness", {})
     if not isinstance(payload, dict):
         return []
@@ -460,7 +460,7 @@ def pending_suspicious_links(project_id: str) -> dict | None:
     applied from that change followed by the regeneration, does. With everything regenerated and neither,
     it stays pending with an empty `pending` list.
     """
-    for payload in semantic_markers(read_json(workspace_path(project_id) / "state.json", {})):
+    for payload in semantic_markers(read_json(state_path(project_id), {})):
         found = _pending_of_marker(project_id, payload)
         if found is not None:
             return found
@@ -499,8 +499,9 @@ def _answer_applied_from(project_id: str, change_id: str) -> bool:
     """IMP-435 (A-01): a confirmed gap answer (`### GAP-...`) was applied from this change: its row names the change as source."""
     if not change_id:
         return False
-    base = workspace_path(project_id) / "01_discovery"
-    text = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
+    base = workspace_path(project_id)
+    seeds = (layout.artifact_path(base, "identity_seeds"), layout.artifact_path(base, "decisions"))
+    text = "\n".join(path.read_text(encoding="utf-8", errors="replace") for path in seeds if path.exists())
     return any(len(row) >= 5 and row[1].strip("` ").startswith("GAP-") and row[2].upper() == "CONFIRMED"
                and row[4].strip("` ") == change_id for row in parse_table_rows(text, skip_separator_rows=True))
 
@@ -519,7 +520,7 @@ def review_suspicious_links(project_id: str, change_id: str, reason: str = "") -
     from .workspace import utc_now
 
     change_id = change_id.strip().upper()
-    state = read_json(workspace_path(project_id) / "state.json", {})
+    state = read_json(state_path(project_id), {})
     markers = semantic_markers(state)
     # D-37: the one /health names (the oldest still pending); with none pending, the oldest not yet reviewed
     named = next((m for m in markers if _pending_of_marker(project_id, m) is not None), None)
@@ -556,7 +557,7 @@ def regeneration_steps(pending: list[str], project_id: str | None = None) -> lis
     IMP-435 (A-13.3): without specs there is nothing to regenerate in a chain: `/specs` compiles the brief it needs, and
     `/brief` then `/backlog` would not reach the specs `/backlog` waits for."""
     steps = list(dict.fromkeys(STALE_ARTIFACT_OWNERS.get(rel, "/backlog") for rel in pending))
-    if project_id and not (workspace_path(project_id) / "03_specs" / "specs.md").exists():
+    if project_id and not layout.artifact_path(workspace_path(project_id), "specs").exists():
         return ["/specs", "/backlog"]
     order = ["/brief", "/specs"]
     return [step for step in order if step in steps] + ["/backlog"]
@@ -604,7 +605,7 @@ def backlog_privacy_findings(project_id: str) -> dict[str, list[str]]:
 
 
 def implementation_feedback_findings(project_id: str) -> list[str]:
-    state = read_json(workspace_path(project_id) / "state.json", {})
+    state = read_json(state_path(project_id), {})
     payload = state.get("implementation_feedback", {})
     open_by_story = payload.get("open_by_story", {}) if isinstance(payload, dict) else {}
     if not isinstance(open_by_story, dict) or not open_by_story:
@@ -763,7 +764,7 @@ THEN_JOINER = {"en": ", then ", "es": ", luego "}
 
 def open_blocking_gaps(project_id: str) -> list[str]:
     """The ids of the blocking gaps still open in gaps.md, in the order the file lists them."""
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not path.exists():
         return []
     blocking = blocking_severities(load_config(project_id))
@@ -801,7 +802,7 @@ def blocking_gap_fix(project_id: str) -> tuple[str, list[str]]:
 
 def _open_change_gaps(project_id: str) -> list[str]:
     """Open GAP-CHG-* rows (IMP-337): late changes that wait for the BA, not the client."""
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not path.exists():
         return []
     return sorted(
@@ -813,7 +814,7 @@ def _open_change_gaps(project_id: str) -> list[str]:
 def change_metric_governed_files(project_id: str) -> set[str]:
     """0.52.0 release review I-3: the request files (workspace-relative) of the changes whose own `GAP-METRIC-SOURCE*` gaps
     are all CLOSED. `/ingest --change` asks the metric gap in the change's gaps.md, so the change's answer governs the
-    figure of its own request, as the project's metric gaps govern `00_raw/` and `07_changes/`."""
+    figure of its own request, as the project's metric gaps govern the client evidence folders (`CLIENT_EVIDENCE_DIRS`)."""
     from .changes import change_gaps_path, list_changes
 
     base = workspace_path(project_id)

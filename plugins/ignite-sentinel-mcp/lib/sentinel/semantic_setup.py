@@ -26,6 +26,7 @@ from typing import Any, Callable
 
 from . import memory
 from .core import io as core_io
+from .core import layout
 from .core.paths import is_valid_project_id
 from .errors import WorkspaceBusy
 from .resources import package_resource, read_package_json
@@ -264,7 +265,7 @@ def _reindex_all(root: Path | None) -> tuple[list[str], list[str]]:
     os.chdir(root_path)
     try:
         for candidate in sorted(workspaces.iterdir(), key=lambda item: item.name.lower()):
-            if candidate.name == "_template" or not candidate.is_dir() or not (candidate / "state.json").exists():
+            if candidate.name == "_template" or not candidate.is_dir() or not layout.artifact_path(candidate, "state").exists():
                 continue
             if not is_valid_project_id(candidate.name):
                 continue

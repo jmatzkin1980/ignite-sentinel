@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 from .adapters import SKILL_TARGET_DIRS, manifest_command_names, runtime_command_names
 from .memory import ContextBroker, active_embedder_status, embedder_diagnostics
 from .portability import stdlib_purity_violations
+from .core import layout
 from .core.io import remove, write_text
 
 
@@ -559,7 +560,7 @@ def workspaces_ignored_check(root: Path) -> dict[str, str]:
     (`!workspaces/<ID>/`, see .gitignore), but in a public repo it is a leak.
     """
     label = "workspaces/ is ignored by git"
-    probe = "workspaces/__sentinel_probe__/00_raw/source.md"
+    probe = f"workspaces/__sentinel_probe__/{layout.rel('raw_input', name='source.md')}"
     result = _git(root, "check-ignore", "-q", "--no-index", probe)
     if result is None or result.returncode not in (0, 1):
         return {"name": label, "status": "WARN", "detail": "not a git checkout (or git unavailable); ignore rules not checked"}
@@ -770,19 +771,18 @@ def workspace_template_check(root: Path) -> dict[str, str]:
     """IMP-175 (E1): the versioned `workspaces/_template` scaffold must match the
     `WORKSPACE_DIRS` list that `/init` actually builds from — the single source of
     truth. Deriving the check from `WORKSPACE_DIRS` keeps the two from drifting
-    (the audit found _template had lost `08_context_packs/requests`+`exports`)
+    (the audit found _template had lost the context packs' `requests` and `exports` folders)
     while `/doctor` path-checked a third, partial subset.
     """
-    from .workspace import WORKSPACE_DIRS
-
     label = "workspace template scaffold"
     base = root / "workspaces" / "_template"
     if not base.is_dir():
         return {"name": label, "status": "FAIL", "detail": f"{base} missing"}
-    missing = [relative for relative in WORKSPACE_DIRS if not (base / relative).is_dir()]
+    dirs = layout.init_dirs()  # `workspace.WORKSPACE_DIRS`
+    missing = [relative for relative in dirs if not (base / relative).is_dir()]
     if missing:
         return {"name": label, "status": "FAIL", "detail": "missing dirs vs WORKSPACE_DIRS: " + ", ".join(missing)}
-    return {"name": label, "status": "PASS", "detail": f"{len(WORKSPACE_DIRS)} dirs match WORKSPACE_DIRS"}
+    return {"name": label, "status": "PASS", "detail": f"{len(dirs)} dirs match WORKSPACE_DIRS"}
 
 
 # Catch the verb "patch"/"patching" in prose, not identifiers like `apply_patch`
@@ -1079,7 +1079,7 @@ def user_themes_check(root: Path) -> dict[str, str]:  # noqa: C901
     the user's own and never part of the repo.
     """
     from .themes import ThemeError, list_builtin_themes, load_theme, theme_warnings, user_theme_dirs
-    from .workspace import local_themes_rule_present
+    from .workspace import LOCAL_THEMES_IGNORE_RULE, local_themes_rule_present
 
     name = "user-local themes"
     folders = list(user_theme_dirs())
@@ -1087,12 +1087,12 @@ def user_themes_check(root: Path) -> dict[str, str]:  # noqa: C901
     findings: list[str] = []
     if workspaces.is_dir():
         for workspace in sorted(path for path in workspaces.iterdir() if path.is_dir()):
-            local = workspace / ".sentinel" / "themes"
+            local = layout.artifact_path(workspace, "themes_dir")
             folders.append(local)
-            gitignore = workspace / ".gitignore"
+            gitignore = layout.artifact_path(workspace, "workspace_gitignore")
             ignored = gitignore.is_file() and local_themes_rule_present(gitignore.read_bytes())
             if local.is_dir() and not ignored:
-                findings.append(f"{workspace.name}: .sentinel/themes exists but the workspace .gitignore does not exclude .sentinel/ (re-run /init {workspace.name}: it only adds what is missing)")
+                findings.append(f"{workspace.name}: {layout.rel('themes_dir')} exists but the workspace .gitignore does not exclude {LOCAL_THEMES_IGNORE_RULE} (re-run /init {workspace.name}: it only adds what is missing)")
     # IMP-367: load_theme matches built-in names case-insensitively, so Neutral.json is shadowed too
     builtin = {theme_name.casefold() for theme_name in list_builtin_themes()}
     count = 0
@@ -1176,7 +1176,7 @@ def project_ids_check(root: Path) -> dict[str, str]:
         findings.append("differ only in letter case: " + "; ".join(", ".join(names) for names in collisions))
     mismatched = []
     for path in folders:
-        state = path / "state.json"
+        state = layout.artifact_path(path, "state")
         if state.is_file():
             try:
                 declared = parse_json(state.read_text(encoding="utf-8")).get("project_id")
@@ -1220,7 +1220,7 @@ def workspace_portability_check(root: Path) -> dict[str, str]:
         problem = state_problem(folder)  # IMP-331: a missing or unreadable state stops every command
         if problem:
             findings.append(f"{folder.name}: {problem}; restore it before running a command")
-        state = load(folder / "state.json")
+        state = load(layout.artifact_path(folder, "state"))
         if isinstance(state, dict):
             version = state.get("schema_version")
             if version is None:
@@ -1229,8 +1229,8 @@ def workspace_portability_check(root: Path) -> dict[str, str]:
                 findings.append(f"{folder.name}: state.json schema_version {version!r}; this Sentinel reads {SCHEMA_VERSION}")
         absolute = 0
         sources = (
-            (folder / "06_traceability" / "traceability_graph.json", ("nodes",), ("path",)),
-            (folder / "memory.lancedb" / "memory.json", ("artifacts", "chunks"), ("source_path", "file_path")),
+            (layout.artifact_path(folder, "graph"), ("nodes",), ("path",)),
+            (layout.artifact_path(folder, "memory_json"), ("artifacts", "chunks"), ("source_path", "file_path")),
         )
         for path, lists, keys in sources:
             data = load(path)
@@ -1681,9 +1681,9 @@ SURFACE_CONTRACTS: dict[str, SurfaceContract] = {
     ),
     "plugins/ignite-sentinel": SurfaceContract(
         surfaces=("Claude Code",),
-        live_check="After installing, `claude plugin details ignite-sentinel` lists one skill per folder of `.codex/skills` and 1 PreToolUse hook; `/ignite-sentinel:sentinel-views` writes the dashboard into the project, not the plugin; a hand Write to `workspaces/<id>/03_specs/*.md` is denied.",
+        live_check="After installing, `claude plugin details ignite-sentinel` lists one skill per folder of `.codex/skills` and 1 PreToolUse hook; `/ignite-sentinel:sentinel-views` writes the dashboard into the project, not the plugin; a hand Write to a governed spec (`*.md` in the workspace's specs folder) is denied.",
         observed="2026-11-15",
-        note="Observed with 0.12.0 from the GitHub marketplace in a signed-in Claude desktop session on Windows (Claude Code 2.1.233 CLI reported, Python 3.13.2): the skills autocomplete as `/ignite-sentinel:sentinel-*`; init, ingest, next, brief, specs (refused, exit 4), view and dashboard run through the command router and write into the project; a hand Write to `03_specs/prueba.md` and a hand Edit of `project-brief.md` are both denied by the hook naming the owning commands; `sentinel /doctor` passes in runtime mode. Git Bash rewrote `/init` and `/doctor` into paths until IMP-315; with 0.12.1 (`#stable`), `sentinel /doctor` ran through `launcher.py /doctor` without MSYS_NO_PATHCONV and passed. Earlier, with 0.3.0: details showed Skills (24, the count at the time) and Hooks (1) PreToolUse. IMP-343 added `gaps.md` and `requirements.md` to the files the hook denies; that refusal has not been watched in the plugin yet.",
+        note="Observed with 0.12.0 from the GitHub marketplace in a signed-in Claude desktop session on Windows (Claude Code 2.1.233 CLI reported, Python 3.13.2): the skills autocomplete as `/ignite-sentinel:sentinel-*`; init, ingest, next, brief, specs (refused, exit 4), view and dashboard run through the command router and write into the project; a hand Write to `prueba.md` in the specs folder and a hand Edit of `project-brief.md` are both denied by the hook naming the owning commands; `sentinel /doctor` passes in runtime mode. Git Bash rewrote `/init` and `/doctor` into paths until IMP-315; with 0.12.1 (`#stable`), `sentinel /doctor` ran through `launcher.py /doctor` without MSYS_NO_PATHCONV and passed. Earlier, with 0.3.0: details showed Skills (24, the count at the time) and Hooks (1) PreToolUse. IMP-343 added `gaps.md` and `requirements.md` to the files the hook denies; that refusal has not been watched in the plugin yet.",
     ),
     "plugins/ignite-sentinel-mcp": SurfaceContract(
         surfaces=("Claude Code",),

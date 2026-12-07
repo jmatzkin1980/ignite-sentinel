@@ -1,7 +1,7 @@
 """IMP-299 (H18): one command at a time per workspace.
 
 Every command that names a project with an existing workspace holds an exclusive
-lock on ``workspaces/<id>/.sentinel/lock`` while it runs. The lock is the
+lock on its ``lock`` file (``layout.rel("lock")``) while it runs. The lock is the
 operating system's (``msvcrt.locking`` on Windows, ``fcntl.flock`` elsewhere), so
 it is released when the holder exits, even if it crashes or is killed: a dead
 process never blocks the next one.
@@ -31,11 +31,10 @@ from pathlib import Path
 from typing import Iterator
 
 from ..errors import WorkspaceBusy
+from . import layout
 
 DEFAULT_TIMEOUT = 10.0
 POLL_SECONDS = 0.1
-LOCK_DIR = ".sentinel"
-LOCK_NAME = "lock"
 _LOCK_OFFSET = 1 << 30  # the locked byte, past any holder line
 
 _STATE = threading.local()
@@ -50,7 +49,7 @@ def lock_timeout() -> float:
 
 
 def lock_path(workspace: Path) -> Path:
-    return workspace / LOCK_DIR / LOCK_NAME
+    return layout.artifact_path(workspace, "lock")
 
 
 def _try_lock(descriptor: int) -> bool:

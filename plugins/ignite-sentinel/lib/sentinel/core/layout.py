@@ -352,6 +352,14 @@ _ENTRIES: tuple[Entry, ...] = (
 CATALOG: dict[str, Entry] = {entry.key: entry for entry in _ENTRIES}
 assert len(CATALOG) == len(_ENTRIES), "duplicate layout key"
 
+# The folders `/init` creates in a new project workspace, in creation order (`workspace.WORKSPACE_DIRS`).
+INIT_DIR_KEYS = (
+    "sources_root", "raw_client_requirement", "raw_business_context", "raw_technology_context", "raw_design_context",
+    "raw_quality_context", "raw_interactions", "discovery_dir", "requirements_dir", "specs_dir", "backlog_dir",
+    "quality_dir", "traceability_dir", "changes_root", "answers_dir", "meetings_dir", "mail_slack_dir",
+    "domain_updates_dir", "packs_dir", "requests_dir", "exports_dir", "memory_dir",
+)
+
 _SCOPES = {"project": (False, False), "change": (True, False), "release": (False, True), "both": (True, True)}
 _CHANGE_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
 _RELEASE_RE = re.compile(r"r\d+", re.IGNORECASE)
@@ -469,6 +477,11 @@ def rel(key: str, *, change: str | None = None, release: str | None = None, name
 
 def artifact_path(base: Path, key: str, **kw: Any) -> Path:
     return Path(base) / rel(key, **kw)
+
+
+def init_dirs() -> list[str]:
+    """The folders ``/init`` creates (``INIT_DIR_KEYS``) in the active layout, each once, in order."""
+    return list(dict.fromkeys(rel(key) for key in INIT_DIR_KEYS))
 
 
 def change_root(base: Path, change_id: str) -> Path:
