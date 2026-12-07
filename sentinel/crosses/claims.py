@@ -387,7 +387,7 @@ def _check_citation(
             else:
                 rule = (f"«Design:» quotes a new_design source ({ids}, or load the prototype with "
                         f"/sources {project_id} --load FILE --role new_design --change {change_id})")
-            errors.append(head + f"{source_id} is registered as {display_role(role, "en") if role else 'no role'}: {rule}")
+            errors.append(head + f"{source_id} is registered as {display_role(role, 'en') if role else 'no role'}: {rule}")
         return None
     quote = cite["quote"]
     minimum = MIN_REQUEST_QUOTE if side == "pedido" else MIN_DESIGN_QUOTE

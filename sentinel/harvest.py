@@ -161,21 +161,19 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
     first = missing[0][1]
     role = next((r for r, folder in ROLE_FOLDERS.items() if first.startswith(folder + "/")), "")
     where = f" --change {change_id}" if change_id else ""
-    if role or change_id:
-        command = f"/sources {project_id} --load PATH --role {role or 'linea_de_base'}{where}"
-        from .core.text import project_language as _lang
-        from .core.words import localize_words
-
-        command = localize_words(command, _lang(project_id))  # H29-10
-    else:
-        command = f"/sync {project_id} --source PATH"
     from .core.text import project_language
+    from .core.words import localize_words
 
     es = project_language(project_id) == "es"
     if change_id:
         from .changes import change_language, get_change
 
         es = change_language(project_id, get_change(project_id, change_id)) == "es"
+    if role or change_id:
+        command = f"/sources {project_id} --load PATH --role {role or 'linea_de_base'}{where}"
+        command = localize_words(command, "es" if es else "en")  # H29-10
+    else:
+        command = f"/sync {project_id} --source PATH"
     lines = []
     for name, path in missing:
         line = f"el documento {name!r} ({path}) no está en el workspace" if es else f"document {name!r} ({path}) is not in the workspace"

@@ -121,7 +121,7 @@ def _gap(change_id: str, language: str, cited: str, sha: str | None, loaded: str
                        "Which version was the request written on?")
         question = ("Which version was the request written on? Options: "
                     "(A) the loaded one governs (the request's citation is out of date); "
-                    f"(B) load the cited version (/sources … --load … --role {display_role(role, "en")}); "
+                    f"(B) load the cited version (/sources … --load … --role {display_role(role, 'en')}); "
                     "(C) the request was written on another version: review whatever depends on it.")
         if own_name:
             description += f" The cited name belongs to the same family as the request itself (`{own_name}`)."

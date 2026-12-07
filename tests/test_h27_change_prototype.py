@@ -136,7 +136,7 @@ class ChangePrototypeCase(SyncCase):
         with self.assertRaises(PrototypeError) as ctx:
             build_inventory(PID, change_id=newest)
         self.assertIn(f"no HTML prototype among the sources of {newest}", str(ctx.exception))
-        self.assertIn(f"--role new_design --change {newest}", str(ctx.exception))
+        self.assertIn(f"--role diseno_nuevo --change {newest}", str(ctx.exception))
 
     def test_cli_change_flag(self) -> None:
         out = io.StringIO()

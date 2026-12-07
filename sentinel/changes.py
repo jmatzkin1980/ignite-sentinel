@@ -816,7 +816,7 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
     if role != "linea_de_base":
         return msg(
             f"by_baseline: `{rel}` ({sid}) está registrada como {role}: sólo la línea de base prueba que algo ya existe.",
-            f"by_baseline: `{rel}` ({sid}) is registered as {display_role(role, "en")}: only the baseline proves that something already exists.",
+            f"by_baseline: `{rel}` ({sid}) is registered as {display_role(role, 'en')}: only the baseline proves that something already exists.",
         )
     validity = row.get("validity", "current")
     if validity != "current":

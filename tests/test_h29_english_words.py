@@ -63,6 +63,23 @@ class EnglishWords(unittest.TestCase):
         self.assertTrue((base / "diseno.json").is_file())
         self.assertTrue((base / "contradicciones.json").is_file())
 
+    def test_sources_id_role_and_sync_role_accept_english_and_store_spanish(self) -> None:
+        from tests.test_guide_scenarios_change import run_all
+
+        c = ["--change", self.cid]
+        code, out, err = run_all(["sources", PID, "--id", "F-03", "--role", "baseline"])
+        self.assertEqual(code, 0, err)
+        note = Path(self._tmp) / "input" / "late-note.md"
+        note.write_text("The supplier registration form also asks for a tax id.", encoding="utf-8")
+        code, out, err = run_all(["sync", PID, *c, "--source", str(note), "--role", "request"])
+        self.assertEqual(code, 0, err)
+        code, out, err = run_all(["status", PID, *c])
+        by_role = json.loads(out)["sources"]["by_role"]
+        self.assertIn("F-03", by_role["linea_de_base"])
+        self.assertTrue(by_role["pedido"])
+        self.assertNotIn("baseline", by_role)
+        self.assertNotIn("request", by_role)
+
     def test_next_prints_english_words_in_an_english_workspace(self) -> None:
         for key in ("next_baseline", "next_crosses", "next_one_left"):
             step = self.run_[key].json
