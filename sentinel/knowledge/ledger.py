@@ -3,6 +3,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import parse_table_rows
 from ..core.time import utc_now
 from ..lens_registry import normalize_lens
@@ -85,7 +86,7 @@ def record_superseded_units(
             )
     if not entries:
         return []
-    json_path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(json_path, {})
     if not isinstance(payload, dict):
         return []
@@ -142,7 +143,7 @@ def record_promotion_event(
     ref = str(origin_ref or "").strip()
     if not ref:
         return None
-    json_path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(json_path, {})
     if not isinstance(payload, dict):
         return None
@@ -171,7 +172,7 @@ def record_promotion_event(
 
 def promotion_events(project_id: str) -> list[dict[str, Any]]:
     """The append-only promotion event history for a project (IMP-154)."""
-    json_path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(json_path, {})
     events = payload.get("promotion_events", []) if isinstance(payload, dict) else []
     return events if isinstance(events, list) else []
@@ -208,7 +209,7 @@ def as_of(project_id: str, timestamp: str) -> list[dict[str, Any]]:
     ts = str(timestamp or "").strip()
     if not ts:
         return []
-    json_path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(json_path, {})
     if not isinstance(payload, dict):
         return []
@@ -227,7 +228,7 @@ def lineage(project_id: str, unit_or_id: str | dict[str, Any]) -> dict[str, Any]
     what IMP-152/153/154 persist; it opens no parallel structure and mutates nothing.
     Returns ``{}`` when the unit id is unknown.
     """
-    json_path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(json_path, {})
     if not isinstance(payload, dict):
         payload = {}
@@ -291,7 +292,7 @@ def materialize_knowledge_ledger(
     """
     materialized_at = utc_now()
     base = workspace_path(project_id)
-    json_path = base / "01_discovery" / "knowledge_state.json"
+    json_path = layout.artifact_path(base, "knowledge_state_json")
     # IMP-153: carry forward the append-only history of invalidated (superseded)
     # facts across this rebuild, so invalidate-not-delete survives the ledger
     # being re-materialized from the current SSoT tables.
@@ -329,7 +330,7 @@ def materialize_knowledge_ledger(
         "invalidated_units": previous_invalidated,
         "promotion_events": previous_promotions,
     }
-    md_path = base / "01_discovery" / "knowledge_state.md"
+    md_path = layout.artifact_path(base, "knowledge_state_md")
     write_json(json_path, payload)
     write_text(md_path, render_knowledge_state(project_id, units, summary))
     return {"json_path": json_path, "md_path": md_path, "payload": payload}
@@ -472,7 +473,7 @@ explicitly marked `[PENDING INPUT]`.
 
 
 def knowledge_ledger_summary(project_id: str) -> dict[str, Any]:
-    path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     if not path.exists():
         return {"total": 0, "by_status": {}, "by_lens": {}, "path": None}
     data = read_json(path, {})

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .gaps import parse_gap_rows
 from .core.markdown import split_table_row
 from collections import Counter
@@ -48,7 +49,7 @@ RESIDUE_PATTERNS = [
 
 def _gap_rows(base: Path) -> dict[str, dict[str, str]]:
 
-    path = base / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(base, "gaps")
     if not path.exists():
         return {}
     return {row.get("id", "").strip("`"): row for row in parse_gap_rows(path.read_text(encoding="utf-8"))}
@@ -92,7 +93,7 @@ def report_findings(text: str, report: dict[str, Any] | None, ledger: dict[str, 
         if found:
             inferred.append((place, found.group("asm")))
     if report is None:
-        return ["brief v2: 02_requirements/brief_compile_report.json is missing; recompile with /brief."] if marks else []
+        return [f"brief v2: {layout.rel('brief_compile_report')} is missing; recompile with /brief."] if marks else []
     sites: Counter[tuple[str, str]] = Counter(
         (str(site.get("id", "")).split("/")[0], str(site.get("gap", ""))) for site in report.get("fill_sites", []))
     for (place, gap), count in sorted((marks - sites).items()):
@@ -161,18 +162,18 @@ def value_findings(text: str) -> list[str]:
 
 
 def brief_v2_integrity_findings(base: Path) -> list[str]:
-    brief = base / "02_requirements" / "project-brief.md"
+    brief = layout.artifact_path(base, "brief")
     if not brief.exists():
         return []
     text = brief.read_text(encoding="utf-8")
     if parse_brief(text).version != 2:
         return []
-    report_path = base / "02_requirements" / "brief_compile_report.json"
+    report_path = layout.artifact_path(base, "brief_compile_report")
     report = read_json(report_path, None) if report_path.exists() else None
-    ledger = read_json(base / "01_discovery" / "knowledge_state.json", {})
+    ledger = read_json(layout.artifact_path(base, "knowledge_state_json"), {})
     from .anchors import anchor_findings  # IMP-258: anchors that hold
 
-    manifest = read_json(base / "00_raw" / "source_manifest.json", {}) or {}
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
     registry = manifest.get("registry", []) if isinstance(manifest, dict) else []
     return (mark_findings(text, _gap_rows(base)) + report_findings(text, report, ledger) + value_findings(text)
             + anchor_findings(text, registry))

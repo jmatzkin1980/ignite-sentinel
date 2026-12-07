@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from ..core import layout
 from ..changes import change_gaps_path, change_language, get_change
 from ..errors import GateRefusal
 from ..extraction.inventory import pedido_rows, row_text
@@ -34,7 +35,7 @@ def change_grounding_text(project_id: str, change_id: str) -> str:
         path = path if path.is_absolute() else base / path
         if path.is_file():
             parts.append(path.read_text(encoding="utf-8"))
-    brief = base / "02_requirements" / change_id / "project-brief.md"
+    brief = layout.artifact_path(base, "brief", change=change_id)
     if brief.is_file():
         parts.append(brief.read_text(encoding="utf-8"))
     registry = {str(row.get("id")): row for row in load_source_manifest(project_id).get("registry", [])}
@@ -52,8 +53,8 @@ def change_grounding_text(project_id: str, change_id: str) -> str:
 
 
 def change_channel_paths(base: Path, change_id: str) -> dict[str, Path]:
-    """Where a run of an adversarial channel leaves its files, under `01_discovery/<CHG>/`."""
-    folder = base / "01_discovery" / change_id
+    """Where a run of an adversarial channel leaves its files, under the change's discovery folder (layout key `discovery_dir`)."""
+    folder = layout.artifact_path(base, "discovery_dir", change=change_id)
     return {
         "gaps": change_gaps_path(base, change_id),
         "challenge_report": folder / "challenge_report.md",

@@ -9,6 +9,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from .changes import change_gaps_path, change_language, get_change
+from .core import layout
 from .core.io import write_text
 from .workspace import workspace_path
 
@@ -53,7 +54,7 @@ COPY = {
 
 
 def review_path(base: Path, change_id: str, artifact: str) -> Path:
-    return base / "02_requirements" / change_id / "review" / f"{artifact}.md"
+    return layout.artifact_path(base, "review_dir", change=change_id) / f"{artifact}.md"
 
 
 def _copy(project_id: str, change_id: str) -> dict:

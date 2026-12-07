@@ -17,6 +17,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..brief_model import V2_GAP_ROUTES
 from ..brief_schema import applicability, brief_settings, profile_order
 from ..change_assumptions import open_change_assumptions
@@ -75,7 +76,7 @@ def _template() -> dict[str, Any]:
 
 def brief_sha(base: Path, change_id: str) -> str:
     """The first 16 hex digits of the sha256 of the change's internal brief ('' when it is not compiled)."""
-    path = base / "02_requirements" / change_id / "project-brief.md"
+    path = layout.artifact_path(base, "brief", change=change_id)
     if not path.is_file():
         return ""
     return hashlib.sha256(path.read_bytes()).hexdigest()[:16]

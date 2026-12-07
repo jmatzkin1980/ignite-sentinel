@@ -140,7 +140,7 @@ def extraction_fingerprint(base: Path, change_id: str) -> str:
 
 
 def _in_workspace(base: Path, path: Any) -> str:
-    """The path as the workspace cites it (`00_raw/pedido.md`), whatever the inventory recorded."""
+    """The path as the workspace cites it (a path inside the sources folder), whatever the inventory recorded."""
     text = str(path or "")
     for root, target in ((base, Path(text)), (base.resolve(), Path(text).resolve())):
         try:

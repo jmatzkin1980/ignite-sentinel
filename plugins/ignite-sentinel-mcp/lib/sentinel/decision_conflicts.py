@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 from pathlib import Path
 
+from .core import layout
 from .core.time import utc_now
 from .workspace import workspace_path
 
@@ -90,7 +91,7 @@ def conflict_gap(change_id: str, a: dict, b: dict, link: str, language: str) -> 
 
 
 def superseded_path(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "superseded.json"
+    return layout.artifact_path(base, "superseded", change=change_id)
 
 
 def _closure_of(row: dict) -> str:

@@ -14,7 +14,7 @@ severity):
 - **Figures are injected by the runtime, not written by the agent.** A payload with
   `counts`, `totals`, `summary`, `figures`, `stats` or `metrics` is rejected; the
   runtime counts what it accepted and writes those figures in
-  `01_discovery/agent_sweep_log.md`.
+  the sweep log (layout key `agent_sweep_log`).
 
 **F7.** The BA records a disposition on every gap an agentic channel raised:
 `accepted`, `rejected` or `irrelevant` (`/gaps PROJECT_ID --id GAP-X --disposition
@@ -28,6 +28,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .core import layout
 from .core.io import append_text, read_json, write_json
 
 # Relative to the package: `sentinel/` in a clone, `lib/sentinel/` in the plugin (IMP-340).
@@ -37,8 +38,8 @@ AGENTIC_ORIGINS = ("agent", "challenge", "scrutiny", "implementability-probe", "
 DISPOSITIONS = ("accepted", "rejected", "irrelevant")
 FALSE_ALARM = ("rejected", "irrelevant")
 RUNTIME_FIGURE_KEYS = ("counts", "totals", "summary", "figures", "stats", "metrics")
-DISPOSITIONS_FILE = "01_discovery/agent_dispositions.json"
-SWEEP_LOG_FILE = "01_discovery/agent_sweep_log.md"
+DISPOSITIONS_FILE = layout.rel("agent_dispositions")
+SWEEP_LOG_FILE = layout.rel("agent_sweep_log")
 
 ABSENT_RE = re.compile(
     r"^\s*(?:AUSENTE|ABSENT)\s*:\s*(?P<what>.+?)\s+(?:en|in)\s+(?P<where>\S.*?)\s*$", re.I | re.S

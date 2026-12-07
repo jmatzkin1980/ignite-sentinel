@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..changes import change_language, project_request_rows, resolve_scope
+from ..core import layout
 from ..core.io import read_json, write_json, write_text
 from ..core.paths import workspace_path
 from ..source_formats import read_source
@@ -720,7 +721,7 @@ def _worksheet(project_id: str, change_id: str | None, elements: list[dict], lan
     if language == "es":
         header = (
             f"# Planilla de propuestas — {title}\n\n"
-            f"Copiá este archivo fuera de 02_requirements, completá un bloque por elemento y corré "
+            f"Copiá este archivo fuera de {layout.rel('requirements_dir')}, completá un bloque por elemento y corré "
             f"/extract {project_id}{where} --proposals ARCHIVO. "
             "Un bloque con Tratamiento vacío no es una propuesta.\n"
         )
@@ -729,7 +730,7 @@ def _worksheet(project_id: str, change_id: str | None, elements: list[dict], lan
     else:
         header = (
             f"# Proposals worksheet — {title}\n\n"
-            f"Copy this file outside 02_requirements, fill in one block per element and run "
+            f"Copy this file outside {layout.rel('requirements_dir')}, fill in one block per element and run "
             f"/extract {project_id}{where} --proposals FILE. "
             "A block with an empty Treatment is not a proposal.\n"
         )

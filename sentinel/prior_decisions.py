@@ -1,6 +1,6 @@
 """IMP-410 (H27 inc 3): the earlier decisions a change's questions already have.
 
-The side file `01_discovery/CHG-nnn/prior_decisions.json` maps a question id to the decision that already
+The side file (layout key `prior_decisions` with `change=`) maps a question id to the decision that already
 answers it. It never rewrites `gaps.md` rows by itself: `render_gaps` reads it to prefill the section, and
 the BA confirms (`/gaps --change --id --accept-prior`, or an answer file) or writes a new answer.
 """
@@ -11,14 +11,15 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json, write_json
 from .gaps.model import PRE_DECIDED
 
 
 def prior_path(base: Path, change_id: str | None) -> Path:
     if change_id is None:
-        return base / "01_discovery" / "prior_decisions.json"
-    return base / "01_discovery" / change_id / "prior_decisions.json"
+        return layout.artifact_path(base, "prior_decisions")
+    return layout.artifact_path(base, "prior_decisions", change=change_id)
 
 
 def load_priors(base: Path, change_id: str) -> dict[str, dict]:
@@ -65,7 +66,7 @@ def _project_rows(project_id: str) -> list[dict]:
     from .generation import parse_ears_requirements
     from .workspace import workspace_path
 
-    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(workspace_path(project_id), "requirements")
     return parse_ears_requirements(path.read_text(encoding="utf-8")) if path.is_file() else []
 
 

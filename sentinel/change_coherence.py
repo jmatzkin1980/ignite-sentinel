@@ -1,10 +1,10 @@
 """IMP-410 (H27 inc 3): the lens view of a change and the deterministic checks of IMP-260 over it.
 
-The project applies IMP-260 to `02_requirements/project-brief.md`; a change has no such brief of its
+The project applies IMP-260 to the project brief (layout key `brief`); a change has no such brief of its
 own, so its request, border and baseline facts are placed at the v2 places (`coherence_brief_inputs`),
 rendered with the project's compiler and read by the same rules (`run_cross_checks(only=...)`).
 
-Everything lives under `01_discovery/CHG-NNN/coherence/`: `view.md` and `checks.json` (this module),
+Everything lives under the change's coherence folder (layout key `coherence_dir`): `view.md` and `checks.json` (this module),
 `coherence.json` and `coherence.md` (the BA's confirmed reading, recorded in the registry).
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json, write_json, write_text
 from .errors import GateRefusal, InputError
 from .workspace import workspace_path
@@ -24,7 +25,7 @@ CHANGE_CROSS_CHECKS = ("roles_named_alike", "error_codes_have_text", "excluded_t
 
 
 def coherence_dir(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "coherence"
+    return layout.artifact_path(base, "coherence_dir", change=change_id)
 
 
 def coherence_ready(project_id: str, change_id: str) -> bool:
@@ -63,7 +64,7 @@ def _inputs_stamp(project_id: str, change_id: str) -> str:
     base = workspace_path(project_id)
     skip = coherence_dir(base, change_id)
     items: list[tuple[str, int, int]] = []
-    for root in (base / "00_raw", base / "01_discovery"):
+    for root in (layout.artifact_path(base, "sources_root"), layout.artifact_path(base, "discovery_dir")):
         for folder, dirs, files in os.walk(root):
             if Path(folder) == skip:
                 dirs[:] = []

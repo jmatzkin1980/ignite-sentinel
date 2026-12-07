@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ..core import layout
 from ..core.markdown import table_cell
 from ..workspace import workspace_path
 from .model import gap_kind, parse_gap_table
@@ -61,7 +62,7 @@ def gap_meanwhile_map(project_id: str) -> dict[str, dict[str, str]]:
     """IMP-257: the value to build with meanwhile, from an active assumption that closes the gap."""
     from ..brief_model import V2_GAP_ROUTES
 
-    path = workspace_path(project_id) / "01_discovery" / "assumptions.md"
+    path = layout.artifact_path(workspace_path(project_id), "assumptions")
     if not path.exists():
         return {}
     from ..assumptions import assumption_rows
@@ -98,7 +99,7 @@ def write_gap_elicitation(project_id: str, gaps: list[dict[str, str]], language:
             "recommended": {"label": options[0]["label"], "text": options[0]["text"], "inferred": True} if options else None,
             "meanwhile": gap.get("_meanwhile"),
         }
-    write_json(path or workspace_path(project_id) / "01_discovery" / "gap_elicitation.json", records)
+    write_json(path or layout.artifact_path(workspace_path(project_id), "gap_elicitation"), records)
 
 
 def change_border_guide(language: str) -> str:
@@ -119,10 +120,10 @@ Un cuarto campo opcional, `alias`, da un nombre corto para repetir en Superficie
       - adyacente | endpoint | Envío actual del alta de proveedores
       - preservado | proceso | Envío completo del alta
 
-Para cerrar un gap con lo que ya dice la línea de base, confirmar la respuesta y agregar el motivo con su cita (ruta bajo 00_raw/ y frase literal de al menos 20 caracteres):
+Para cerrar un gap con lo que ya dice la línea de base, confirmar la respuesta y agregar el motivo con su cita (ruta bajo @SOURCES@/ y frase literal de al menos 20 caracteres):
 
     - Estado de decisión: confirmado
-    - Evidencia o referencia: `00_raw/06_baseline/sad-compras.md` "responde en menos de dos segundos"
+    - Evidencia o referencia: `@BASELINE@/sad-compras.md` "responde en menos de dos segundos"
     - Motivo de cierre: by_baseline
 
 Sólo cierra una fuente cargada como línea de base (/sources … --load … --role linea_de_base).
@@ -135,7 +136,7 @@ Si la respuesta está en EARS ("Cuando …, el sistema debe …"), declarar qué
 Si la pregunta da opciones (A), (B), (C), escribí la elegida en su propio campo y no copies las demás en la respuesta: `- Opción: B`. Una respuesta confirmada que nombra varias opciones no se cierra.
 Si la respuesta la preparó un agente, decilo en `- Redactado por: agente` y dejá en `Owner / fuente` a quien decide; sin nombre, se cierra como decidida por «BA (sin nombre)».
 Si nadie puede decidir ahora y el BA acepta avanzar con un supuesto: `- Estado de decisión: supuesto`, `- Valida: <dominio o persona>` y en `Evidencia o referencia` una cita literal entre comillas de una fuente local. La pregunta se cierra como supuesto a validar; no se usa «confirmado» con «a validar» en el texto.
-"""
+""".replace("@SOURCES@", layout.rel("sources_root")).replace("@BASELINE@", layout.rel("raw_baseline"))
     return """
 Answers are not written in this file: they go in a separate file (for example `input/respuestas/CHG-nnn-answers.md`) and are processed with `/resolve-gaps P --source FILE --change CHG-nnn`.
 
@@ -148,10 +149,10 @@ An optional fourth field, `alias`, gives a short name to repeat in Surface (up t
       - adjacent | endpoint | Current submission of the supplier registration
       - preserved | process | Full submission of the registration
 
-To close a gap with what the baseline already says, confirm the answer and add the reason with its citation (a path under 00_raw/ and a literal quote of at least 20 characters):
+To close a gap with what the baseline already says, confirm the answer and add the reason with its citation (a path under @SOURCES@/ and a literal quote of at least 20 characters):
 
     - Decision status: confirmed
-    - Evidence or reference: `00_raw/06_baseline/sad-purchasing.md` "responds in under two seconds"
+    - Evidence or reference: `@BASELINE@/sad-purchasing.md` "responds in under two seconds"
     - Closure reason: by_baseline
 
 It only closes from a source loaded as the baseline (/sources ... --load ... --role baseline).
@@ -164,7 +165,7 @@ If the answer is in EARS ("When ..., the system shall ..."), declare what it doe
 If the question gives options (A), (B), (C), write the chosen one in its own field and do not copy the others into the answer: `- Option: B`. A confirmed answer that names several options does not close.
 If an agent prepared the answer, say so in `- Drafted by: agent` and leave whoever decides in `Owner / source`; unnamed, it closes as decided by «BA (unnamed)».
 If nobody can decide now and the BA accepts to go on with an assumption: `- Decision status: assumption`, `- Validates with: <domain or person>` and, in `Evidence or reference`, a literal quote in quotation marks from a local source. The question closes as an assumption to validate; do not use «confirmed» together with «to validate» in the text.
-"""
+""".replace("@SOURCES@", layout.rel("sources_root")).replace("@BASELINE@", layout.rel("raw_baseline"))
 
 
 def _prefilled(gap: dict, priors: dict[str, dict]) -> bool:

@@ -1,12 +1,12 @@
 """IMP-386: the brief of a change (CHG-nnn).
 
-It compiles `02_requirements/CHG-nnn/project-brief.md` from what the change holds and nothing
-else: the confirmed answers of the change's own gaps (`01_discovery/CHG-nnn/gaps.md`), the
+It compiles the brief of the change (layout key `brief` with `change=`) from what the change holds and nothing
+else: the confirmed answers of the change's own gaps (layout key `gaps` with `change=`), the
 baseline citations that closed gaps (`by_baseline`: "already exists"), the border the BA
 confirmed, and the harvest facts of the blocks that belong to the border's surfaces.
 
 The compiler never infers. Every content line ends with the origin it came from (a gap id, a
-`00_raw/` path with its quote, `name:file` plus the harvest block, or the border's own
+sources-folder path with its quote, `name:file` plus the harvest block, or the border's own
 citation); what is missing is the pending mark of `templates/brief_v2.json`, never prose.
 The project's brief, gaps and artifacts are never read as input nor written.
 """
@@ -16,6 +16,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..change_assumptions import open_change_assumptions
 from ..delegation import delegated_summary
 from ..changes import change_gaps_path, change_language, get_change
@@ -33,7 +34,7 @@ from ..workspace import load_config, workspace_path
 
 BRIEF_NAME = "project-brief.md"
 REPORT_NAME = "change_brief_report.json"
-HARVEST_CITE = "01_discovery/harvest.json"
+HARVEST_CITE = layout.rel("harvest_json")
 _CITE_PATH = re.compile(r"`([^`]+)`")
 _CITE_QUOTE = re.compile(r'"([^"]*)"|“([^”]*)”')
 
@@ -166,7 +167,7 @@ def render_change_brief(inputs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     border_confirmed = bool(border)
     lenses_open = change.get("round") == "lenses"
     by_id = {gap["id"]: gap for gap in gaps}
-    gaps_cite = f"01_discovery/{change_id}/gaps.md"
+    gaps_cite = layout.rel("gaps", change=change_id)
 
     sec = {item["id"]: _Section() for item in template["sections"]}
     routed: dict[str, int] = {}
@@ -236,7 +237,7 @@ def render_change_brief(inputs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
     ext_elements: list[dict] = list(view.get("elements", [])) if has_inventory else []
     ext_items: dict = view.get("items", {}) if has_inventory else {}
     ext_by_id = {element["id"]: element for element in ext_elements}
-    inventory_cite = f"02_requirements/{change_id}/extraction/inventory.json"
+    inventory_cite = layout.rel("extraction_inventory", change=change_id)
 
     def is_confirmed(element: dict) -> bool:
         item = ext_items.get(element["id"])
@@ -555,7 +556,7 @@ def render_change_brief(inputs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 def compile_change_brief(project_id: str, change_id: str) -> dict[str, Any]:
     inputs = collect_change_brief_inputs(project_id, change_id)
     text, report = render_change_brief(inputs)
-    folder = workspace_path(project_id) / "02_requirements" / change_id
+    folder = layout.artifact_path(workspace_path(project_id), "requirements_dir", change=change_id)
     path = folder / BRIEF_NAME
     pending_total = count_pending_marks(text).total
     write_text(path, text)

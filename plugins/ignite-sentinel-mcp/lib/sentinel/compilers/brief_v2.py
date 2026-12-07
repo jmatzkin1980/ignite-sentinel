@@ -17,7 +17,7 @@ is one of:
 §0.2 and §7 count the same marks, so they agree by construction. §6.3 lists what
 changed against the previous v2 brief with the closed delta vocabulary
 (`deltas.py`), and keeps its previous text when nothing changed so a re-run is
-byte-identical. The compile report (`02_requirements/brief_compile_report.json`)
+byte-identical. The compile report (layout key `brief_compile_report`)
 lists every place with its fill, the `fill_sites` still to fill, and the sources
 the brief never cites.
 """
@@ -29,6 +29,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
 from ..brief_model import (
     V2_GAP_COMPLEMENTS,
@@ -888,16 +889,16 @@ def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> 
     from ..workspace import workspace_path
 
     base = workspace_path(project_id)
-    manifest_path = base / "00_raw" / "source_manifest.json"
+    manifest_path = layout.artifact_path(base, "source_manifest")
     manifest = read_json(manifest_path, {}) or {}
     registry = [row for row in manifest.get("registry", []) if isinstance(row, dict) and row.get("id")]
     raw_sources = []
-    raw_dir = base / "00_raw"
+    raw_dir = layout.artifact_path(base, "sources_root")
     for pattern in ("*.md", "*.txt"):
         for path in sorted(raw_dir.glob(pattern)) if raw_dir.exists() else []:
             source = next((row["id"] for row in registry if path.name in [Path(p).name for p in row.get("paths", [])]), "")
             raw_sources.append((source, path.name, path.read_text(encoding="utf-8")))
-    discovery = base / "01_discovery"
+    discovery = layout.artifact_path(base, "discovery_dir")
 
     def read(name: str) -> str:
         path = discovery / name
@@ -917,12 +918,12 @@ def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> 
         interim = item.get("interim") or {}
         contradictions.append({"gap": item["gap_id"], "scope": item.get("scope", ""), "value": interim.get("value"),
                                "source": interim.get("source_id"), "resolved": interim.get("status") == "resolved"})
-    log_path = base / "07_changes" / "source_log.md"
+    log_path = layout.artifact_path(base, "source_log")
     title = ""
     if log_path.exists():
         first = next((line for line in log_path.read_text(encoding="utf-8").splitlines() if line.startswith("# ")), "")
         title = first[2:].strip()
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     place_facts: dict[str, list[dict[str, str]]] = {}
     place_blocks: dict[str, list[str]] = {}
     if extraction_fingerprint(base, None):  # IMP-420: with an inventory the confirmed extraction is transcribed
@@ -968,7 +969,7 @@ def compile_brief_v2(project_id: str, settings: dict[str, Any], language: str) -
     fingerprint = extraction_fingerprint(workspace_path(project_id), None)
     if fingerprint:  # IMP-420: only a project with an inventory records which extraction the brief transcribed
         report["extraction_fingerprint"] = fingerprint
-    base = workspace_path(project_id) / "02_requirements"
+    base = layout.artifact_path(workspace_path(project_id), "requirements_dir")
     write_text(base / "project-brief.md", text)
     write_text(base / "brief_compile_report.json", json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     record_brief_inferences(project_id, report["inferred"])
@@ -999,7 +1000,7 @@ def _set_profile_gap(project_id: str, gap: dict[str, Any] | None, language: str)
     from ..core.io import write_text
     from ..workspace import update_state, workspace_path
 
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not path.exists():
         return
     rows = [row for row in parse_gap_rows(path.read_text(encoding="utf-8")) if row.get("id") != "NONE"]
@@ -1072,7 +1073,7 @@ def rewrite_after_gap_close(project_id: str, closed: list[str]) -> dict[str, Any
 
     if not closed:
         return None
-    brief_path = workspace_path(project_id) / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(workspace_path(project_id), "brief")
     model = load_brief_model(brief_path)
     if model is None or model.version != 2:
         return None
@@ -1103,7 +1104,7 @@ def record_brief_inferences(project_id: str, inferred: list[dict[str, str]]) -> 
     from ..core.io import write_json
     from ..workspace import workspace_path
 
-    path = workspace_path(project_id) / "01_discovery" / "knowledge_state.json"
+    path = layout.artifact_path(workspace_path(project_id), "knowledge_state_json")
     payload = read_json(path, {}) or {}
     if not isinstance(payload, dict) or "units" not in payload:
         return
@@ -1141,7 +1142,7 @@ def sync_umbrella_gaps(project_id: str, umbrellas: dict[str, list[str]], languag
     from ..core.io import write_text
     from ..workspace import update_state, workspace_path
 
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not path.exists():
         return False
     rows = [row for row in parse_gap_rows(path.read_text(encoding="utf-8")) if row.get("id") != "NONE"]

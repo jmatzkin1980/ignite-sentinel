@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from ..core import layout
 from ..core.io import read_json, write_text
 from ..errors import GateRefusal
 from ..gaps import candidate_options_for_gap, gap_kind, gap_meanwhile_map, human_title_for_gap, is_blocking, lens_for_gap, parse_gap_answers, parse_gap_rows, question_for_gap
@@ -243,13 +244,13 @@ def build_interview_script(project_id: str, change_id: str | None = None) -> str
         gaps_path = change_gaps_path(base, change_id)
         language = change_language(project_id, get_change(project_id, change_id))
     else:
-        gaps_path = base / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
-        shown = gaps_path.relative_to(base).as_posix() if change_id else "01_discovery/gaps.md"
+        shown = gaps_path.relative_to(base).as_posix() if change_id else layout.rel("gaps")
         raise GateRefusal(f"Cannot export an interview script before /ingest creates {shown}.")
     gaps = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     if not change_id:
-        state = read_json(base / "state.json", {})
+        state = read_json(layout.artifact_path(base, "state"), {})
         configured = state.get("project_language", load_config(project_id).get("project_language", "auto"))
         language = configured if configured in {"es", "en"} else "en"
     from ..stakeholders import load_stakeholders
@@ -265,17 +266,17 @@ def build_faq(project_id: str) -> str:
     ``parse_gap_answers`` only returns CONFIRMED rows, so open gaps are
     structurally excluded and never shown as answered (never invented)."""
     base = workspace_path(project_id)
-    seeds_path = base / "01_discovery" / "identity_seeds.md"
-    decisions_path = base / "01_discovery" / "decisions.md"
+    seeds_path = layout.artifact_path(base, "identity_seeds")
+    decisions_path = layout.artifact_path(base, "decisions")
     if not seeds_path.exists() and not decisions_path.exists():
         raise GateRefusal(
             "Cannot export a FAQ before gaps are resolved into "
-            "01_discovery/decisions.md or identity_seeds.md."
+            f"{layout.rel('decisions')} or identity_seeds.md."
         )
     seed_text = seeds_path.read_text(encoding="utf-8") if seeds_path.exists() else ""
     decision_text = decisions_path.read_text(encoding="utf-8") if decisions_path.exists() else ""
     answers = parse_gap_answers(seed_text + "\n" + decision_text)
-    state = read_json(base / "state.json", {})
+    state = read_json(layout.artifact_path(base, "state"), {})
     configured = state.get("project_language", load_config(project_id).get("project_language", "auto"))
     language = configured if configured in {"es", "en"} else "en"
     return render_faq(project_id, answers, language)
@@ -288,9 +289,9 @@ def render_faq(project_id: str, answers: dict[str, dict[str, str]], language: st
             f"# Preguntas resueltas (FAQ) - {project_id}\n\n"
             "Vista derivada READ-ONLY de los gaps ya cerrados: cada pregunta es un gap "
             "elicitado y cada respuesta es su cierre CONFIRMADO, citado textualmente desde "
-            "las tablas de seeds/decisiones (`01_discovery/`). Solo aparecen gaps confirmados; "
+            f"las tablas de seeds/decisiones (`{layout.rel('discovery_dir')}/`). Solo aparecen gaps confirmados; "
             "los gaps abiertos nunca figuran como respondidos. Esta FAQ NO reemplaza a "
-            "`01_discovery/gaps.md` (la fuente de verdad) y no cierra ningun gap.\n"
+            f"`{layout.rel('gaps')}` (la fuente de verdad) y no cierra ningun gap.\n"
         )
         answer_label = "R"
         source_label = "Fuente"
@@ -301,8 +302,8 @@ def render_faq(project_id: str, answers: dict[str, dict[str, str]], language: st
             f"# Resolved Questions (FAQ) - {project_id}\n\n"
             "READ-ONLY derived view of the already-closed gaps: each question is an elicited "
             "gap and each answer is its CONFIRMED closure, quoted verbatim from the "
-            "seed/decision tables (`01_discovery/`). Only confirmed gaps appear; open gaps "
-            "never show up as answered. This FAQ does NOT replace `01_discovery/gaps.md` "
+            f"seed/decision tables (`{layout.rel('discovery_dir')}/`). Only confirmed gaps appear; open gaps "
+            f"never show up as answered. This FAQ does NOT replace `{layout.rel('gaps')}` "
             "(the source of truth) and closes no gap.\n"
         )
         answer_label = "A"
@@ -339,7 +340,7 @@ ROUND_SEVERITY_ORDER = {"critical": 0, "high": 1, "medium": 2, "low": 3}
 def gap_round(project_id: str, top: int = 5) -> dict[str, object]:
     """The next batch of at most `top` questions, one decision each, recommended option first."""
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         from ..changes import is_change_only, list_changes, refusal_language
 
@@ -351,7 +352,7 @@ def gap_round(project_id: str, top: int = 5) -> dict[str, object]:
                 else f"{project_id} only has changes: /gaps --top does not apply to the change, which has no round planner; use /next --change or /gaps --change --id GAP --impact",
                 next_step=f"/next {project_id} --change {first}",
             )
-        raise GateRefusal("Cannot plan a round before /ingest creates 01_discovery/gaps.md.")
+        raise GateRefusal(f"Cannot plan a round before /ingest creates {layout.rel('gaps')}.")
     state = read_state(project_id, {})
     language = state.get("project_language") if state.get("project_language") in {"es", "en"} else "en"
     gaps = [gap for gap in parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
@@ -381,7 +382,7 @@ def gap_round(project_id: str, top: int = 5) -> dict[str, object]:
             "choices": choices,
             "meanwhile": meanwhile.get(gap["id"]),
         })
-    path = base / "01_discovery" / "gap_round.md"
+    path = layout.artifact_path(base, "gap_round")
     write_text(path, render_gap_round(project_id, items, len(gaps), language, notice))
     result: dict[str, object] = {"project_id": project_id, "round": items, "open_total": len(gaps),
                                  "remaining": max(0, len(gaps) - len(items)), "path": str(path.as_posix())}

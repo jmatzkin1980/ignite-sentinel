@@ -29,6 +29,8 @@ import hashlib
 import re
 from typing import Any
 
+from .core import layout
+
 PREFIX = "GAP-COV-"
 KIND_RULES = "rules"
 KIND_DOCUMENT = "document_rules"  # IMP-450 (2b): a replacing document or a new version of a source left out rules in force
@@ -594,7 +596,7 @@ def _requirement_rows(project_id: str) -> list[dict[str, Any]]:
     from .core.paths import workspace_path
     from .generation import parse_ears_requirements
 
-    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(workspace_path(project_id), "requirements")
     return parse_ears_requirements(path.read_text(encoding="utf-8")) if path.exists() else []
 
 
@@ -1075,7 +1077,7 @@ KIND_CHANGE_RULES = "change_rules"
 def change_store_path(project_id: str, change_id: str):
     from .workspace import workspace_path
 
-    return workspace_path(project_id) / "01_discovery" / change_id / "coverage_questions.json"
+    return layout.artifact_path(workspace_path(project_id), "coverage_questions", change=change_id)
 
 
 def change_questions(project_id: str, change_id: str) -> dict[str, dict[str, Any]]:

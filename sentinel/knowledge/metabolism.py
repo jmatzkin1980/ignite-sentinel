@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..assumptions import load_assumptions, update_assumption_statuses
 from ..core.paths import workspace_citation
 from ..development_readiness import compute_development_readiness
@@ -109,7 +110,7 @@ def metabolize_knowledge(
         "associative_findings": associative_findings,
         # IMP-308: cited in the gap-resolution and sync reports, so repo-relative.
         "knowledge_state": workspace_citation(project_id, ledger["md_path"]),
-        "development_readiness": workspace_citation(project_id, base / "01_discovery" / "development_readiness.json"),
+        "development_readiness": workspace_citation(project_id, layout.artifact_path(base, "development_readiness")),
         "readiness_summary": readiness.get("summary", {}),
         "downstream_stale_artifacts": stale_artifacts,
     }
@@ -288,17 +289,17 @@ def impacted_knowledge_units(
 
 def downstream_stale_artifacts(base: Path) -> list[str]:
     candidates = [
-        base / "02_requirements" / "project-brief.md",
-        base / "03_specs" / "prd.md",
-        base / "03_specs" / "specs.md",
-        base / "04_backlog" / "BACKLOG.md",
-        base / "08_context_packs" / "implementation_readiness.json",
+        layout.artifact_path(base, "brief"),
+        layout.artifact_path(base, "prd"),
+        layout.artifact_path(base, "specs"),
+        layout.artifact_path(base, "backlog_board"),
+        layout.artifact_path(base, "implementation_readiness"),
     ]
     return [str(path.as_posix()) for path in candidates if path.exists()]
 
 
 def read_ledger_units(base: Path) -> list[dict[str, Any]]:
-    data = read_json(base / "01_discovery" / "knowledge_state.json", {})
+    data = read_json(layout.artifact_path(base, "knowledge_state_json"), {})
     units = data.get("units", []) if isinstance(data, dict) else []
     return units if isinstance(units, list) else []
 

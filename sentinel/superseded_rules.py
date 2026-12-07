@@ -14,6 +14,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+from .core import layout
+
 
 def records_of_source(manifest: dict[str, Any], source_id: str) -> set[str]:
     """The `event_id`s (`EVT-nnn` of `/sync`) recorded on the source row `source_id`; empty for a row with no /sync event."""
@@ -55,7 +57,7 @@ def settle_superseded(project_id: str, old_id: str, new_id: str, language: str) 
 
     settled: dict[str, list[str]] = {"questions_opened": [], "rules_retired": []}
     base = workspace_path(project_id)
-    requirements, gaps = base / "02_requirements" / "requirements.md", base / "01_discovery" / "gaps.md"
+    requirements, gaps = layout.artifact_path(base, "requirements"), layout.artifact_path(base, "gaps")
     if not (requirements.is_file() and gaps.is_file()):
         return settled
     manifest = load_source_manifest(project_id)

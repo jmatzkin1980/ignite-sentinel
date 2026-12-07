@@ -19,7 +19,7 @@ payload; the runtime validates it and never edits the brief:
 
 Accepted obstacles open gaps with `origin: sufficiency` (topic dedup, IMP-257);
 rejected ones are counted with their reason. Each round is appended to
-`01_discovery/sufficiency_log.md`; the brief is sufficient when a round reports
+the sufficiency log (layout key `sufficiency_log`); the brief is sufficient when a round reports
 only "covered" and nothing was rejected.
 
 IMP-347: quotes are checked on the payload as written. What is stored (the gap, the
@@ -27,6 +27,7 @@ log, the sweep log) is redacted and neutralized, each text cleaned before it is 
 """
 from __future__ import annotations
 
+from .core import layout
 from .errors import InputError  # IMP-302: typed errors
 
 import hashlib
@@ -158,7 +159,7 @@ def apply_sufficiency(project_id: str, source: Path) -> dict[str, Any]:
     from .workspace import read_state, update_state, workspace_path
 
     base = workspace_path(project_id)
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     if not brief_path.exists():
         raise SufficiencyError("Sufficiency needs a compiled brief: run /brief first.", gate=True)
     from .core.io import read_json
@@ -171,7 +172,7 @@ def apply_sufficiency(project_id: str, source: Path) -> dict[str, Any]:
     log_payload_findings(base, source)
     result["rejected"] = sanitize_payload(base, result["rejected"], verbatim_keys=("reason",))
     payload = sanitize_payload(base, payload)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     existing = [g for g in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if g.get("id") != "NONE"] if gaps_path.exists() else []
     merged = merge_gaps_by_topic(existing, result["accepted"])
     if gaps_path.exists() and (merged["added"] or merged["extended"]):
@@ -182,7 +183,7 @@ def apply_sufficiency(project_id: str, source: Path) -> dict[str, Any]:
         counts = count_gaps(merged["gaps"])
         update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
     record_sweep(base, "sufficiency", payload, [g["id"] for g in merged["added"]])
-    log = base / "01_discovery" / "sufficiency_log.md"
+    log = layout.artifact_path(base, "sufficiency_log")
     previous = log.read_text(encoding="utf-8").count("\n## Round ") if log.exists() else 0
     round_number = int(payload.get("round") or previous + 1)
     if not log.exists():

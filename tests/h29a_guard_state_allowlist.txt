@@ -5,10 +5,7 @@
 backlog/hooks.py
 cli.py
 diagrams.py
-discovery/channels.py
-discovery/elicitation.py
 readiness_view.py
 release_guide.py
 release_scope.py
-replace_reconcile.py
 view.py

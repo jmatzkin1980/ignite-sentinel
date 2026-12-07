@@ -35,6 +35,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
 from .core.markdown import table_cell
 from .core.io import copy_file, read_json, write_json, write_text
@@ -43,8 +44,8 @@ from .workspace import read_state, update_state, workspace_path
 
 KINDS = ("reopen_gap", "invalidate_assumption", "contradiction")
 CHANGE_GAP_PREFIX = "GAP-CHG-"
-CANDIDATES_FILE = "01_discovery/change_candidates.json"
-ANALYSES_DIR = "01_discovery/change_analyses"
+CANDIDATES_FILE = layout.rel("change_candidates")
+ANALYSES_DIR = layout.rel("change_analyses_dir")
 REOPENABLE_GAP_STATUSES = {"CLOSED", "PARTIALLY_CLOSED"}
 LIVE_ASSUMPTION_STATUSES = {"ASSUMED", "VALIDATED"}
 CHANNEL = "sync-analysis"
@@ -77,7 +78,7 @@ def load_change_analysis(path: Path) -> dict[str, Any]:
 
 def _gaps(base: Path) -> list[dict[str, str]]:
 
-    path = base / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(base, "gaps")
     if not path.exists():
         return []
     return [gap for gap in parse_gap_rows(path.read_text(encoding="utf-8")) if gap.get("id") != "NONE"]
@@ -110,7 +111,7 @@ def target_context(project_id: str, kind: str, target: str) -> tuple[dict[str, A
             return None, "", f"reopen_gap needs a GAP-* target, not {target!r}"
         gap = next((g for g in _gaps(base) if g["id"] == target), None)
         if gap is None:
-            return None, "", f"{target} is not in 01_discovery/gaps.md"
+            return None, "", f"{target} is not in {layout.rel('gaps')}"
         if str(gap.get("status", "")).upper() not in REOPENABLE_GAP_STATUSES:
             return gap, "", f"{target} is {gap.get('status')}; only a CLOSED or PARTIALLY_CLOSED gap can be reopened"
         from .interaction_digest import closed_gap_answers
@@ -125,7 +126,7 @@ def target_context(project_id: str, kind: str, target: str) -> tuple[dict[str, A
 
         row = next((r for r in load_assumptions(project_id) if r["id"].upper() == target), None)
         if row is None:
-            return None, "", f"{target} is not in 01_discovery/assumptions.md"
+            return None, "", f"{target} is not in {layout.rel('assumptions')}"
         if str(row.get("status", "")).upper() not in LIVE_ASSUMPTION_STATUSES:
             return row, "", f"{target} is {row.get('status')}; only an ASSUMED or VALIDATED assumption can be invalidated"
         return row, f"{row.get('statement', '')}\n{row.get('justification', '')}", ""
@@ -266,7 +267,7 @@ def _write_gaps(project_id: str, gaps: list[dict[str, str]]) -> dict[str, int]:
     state = read_state(project_id, {})
     language = state.get("project_language") if state.get("project_language") in {"es", "en"} else "en"
     req_id = gaps[0].get("parent", "REQ-001").strip("`") if gaps else "REQ-001"
-    write_text(base / "01_discovery" / "gaps.md", render_gaps(project_id, gaps, req_id, language))
+    write_text(layout.artifact_path(base, "gaps"), render_gaps(project_id, gaps, req_id, language))
     counts = count_gaps(gaps)
     update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
     return counts

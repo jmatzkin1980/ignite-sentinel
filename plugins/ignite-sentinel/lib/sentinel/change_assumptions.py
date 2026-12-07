@@ -4,7 +4,7 @@ The project's register (`assumptions.py`) never unblocks a gap: there an assumpt
 provisional link. In a change the BA decides to go on with a risk, so the assumption closes the
 question (`CLOSED`, `closure_reason = "assumed"`) until someone validates it (the closure becomes an
 answer) or invalidates it (the question opens again). Same validation and table as the project's
-register; another register (`01_discovery/CHG-nnn/assumptions.md`) and another closing semantic.
+register; another register (layout key `assumptions` with `change=`) and another closing semantic.
 """
 from __future__ import annotations
 
@@ -12,6 +12,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .assumptions import (
     AssumptionError,
     archive_payload,
@@ -36,11 +37,11 @@ ORIGINS = ("assume", "response")
 
 
 def change_assumptions_path(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "assumptions.md"
+    return layout.artifact_path(base, "assumptions", change=change_id)
 
 
 def assumptions_meta_path(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "assumptions.json"
+    return layout.artifact_path(base, "assumptions_json", change=change_id)
 
 
 def assumed_note(assumption_id: str, validate_with: str, language: str) -> str:
@@ -60,7 +61,7 @@ def change_grounding_exclusions(base: Path, change_id: str) -> tuple[Path, ...]:
     """What an assumption of a change cannot quote: its own register, its lateral, its archive and the answer files
     /resolve-gaps kept (the agent's own words). One list for `/assume --change` and for the `supuesto` bridge."""
     return (change_assumptions_path(base, change_id), assumptions_meta_path(base, change_id),
-            base / "01_discovery" / change_id / "assumptions", base / "07_changes" / "00_client_responses")
+            layout.artifact_path(base, "assumptions_payload_dir", change=change_id), layout.artifact_path(base, "answers_dir"))
 
 
 def literal_quote(text: str) -> str:
@@ -219,7 +220,7 @@ def apply_change_assumptions(project_id: str, change_id: str, source: Path) -> d
     meta = sanitize_payload(base, meta)
     result = register_change_assumptions(project_id, change_id, rows, meta)
     if result["accepted"]:
-        folder = base / "01_discovery" / change_id / "assumptions"
+        folder = layout.artifact_path(base, "assumptions_payload_dir", change=change_id)
         folder.mkdir(parents=True, exist_ok=True)
         archive_payload(base, Path(source), unique_path(folder / f"{Path(source).stem}.json"))
     links = {row["closes_gap"]: (row["id"], meta[row["id"]]["validate_with"])

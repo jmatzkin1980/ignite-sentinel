@@ -20,13 +20,14 @@ so an agent reviews each anchor and the runtime validates its review:
   source quote turns it into `says_less`.
 
 Accepted findings open `GAP-ANC-*` gaps (`origin: anchor-review`); the brief is
-never edited. Each review is appended to `01_discovery/anchor_review_log.md`.
+never edited. Each review is appended to the anchor review log (layout key `anchor_review_log`).
 
 IMP-347: quotes are checked on the payload as written. What is stored (the gap, the
 log, the sweep log) is redacted and neutralized, each text cleaned before it is cut.
 """
 from __future__ import annotations
 
+from .core import layout
 from .errors import InputError  # IMP-302: typed errors
 
 import hashlib
@@ -142,16 +143,16 @@ def workspace_sources(base: Path) -> dict[str, str]:
     """Text of each governed source row, by F-NN, from its copy in the workspace."""
     from .core.io import read_json
 
-    manifest = read_json(base / "00_raw" / "source_manifest.json", {}) or {}
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
     texts: dict[str, str] = {}
-    search = [base / "00_raw", base / "07_changes" / "00_client_responses"]
+    search = [layout.artifact_path(base, "sources_root"), layout.artifact_path(base, "answers_dir")]
     for row in manifest.get("registry", []) if isinstance(manifest, dict) else []:
         if not isinstance(row, dict) or not row.get("id"):
             continue
         for name in [Path(p).name for p in row.get("paths", [])] + [Path(p).name for p in row.get("copies", [])]:
             hit = next((folder / name for folder in search if (folder / name).is_file()), None)
             if hit is None:
-                hit = next((p for p in (base / "00_raw").rglob(name) if p.is_file()), None)
+                hit = next((p for p in layout.artifact_path(base, "sources_root").rglob(name) if p.is_file()), None)
             if hit is not None:
                 texts[row["id"]] = hit.read_text(encoding="utf-8", errors="ignore")
                 break
@@ -164,7 +165,7 @@ def apply_anchor_review(project_id: str, source_path: Path) -> dict[str, Any]:
     from .workspace import read_state, update_state, workspace_path
 
     base = workspace_path(project_id)
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     if not brief_path.exists():
         raise AnchorReviewError("Anchor review needs a compiled brief: run /brief first.", gate=True)
     payload = read_json(source_path, None)
@@ -176,7 +177,7 @@ def apply_anchor_review(project_id: str, source_path: Path) -> dict[str, Any]:
     log_payload_findings(base, source_path)
     result["rejected"] = sanitize_payload(base, result["rejected"], verbatim_keys=("reason",))
     payload = sanitize_payload(base, payload)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     existing = [g for g in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if g.get("id") != "NONE"] if gaps_path.exists() else []
     merged = merge_gaps_by_topic(existing, result["accepted"])
     if gaps_path.exists() and (merged["added"] or merged["extended"]):
@@ -187,7 +188,7 @@ def apply_anchor_review(project_id: str, source_path: Path) -> dict[str, Any]:
         counts = count_gaps(merged["gaps"])
         update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
     record_sweep(base, "anchor-review", payload, [g["id"] for g in merged["added"]])
-    log = base / "01_discovery" / "anchor_review_log.md"
+    log = layout.artifact_path(base, "anchor_review_log")
     if not log.exists():
         write_text(log, f"# Anchor review log - {project_id}\n\nDoes each cited passage hold what the brief attributes to it?\n")
     c = result["counts"]

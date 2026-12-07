@@ -1,17 +1,19 @@
 """IMP-402 (H26 inc 3): extraction of a change request, element by element, with coverage.
 
-Everything lives under `02_requirements/CHG-NNN/extraction/` of the project workspace.
+Everything lives under the change's extraction folder (layout key `extraction_dir`) of the project workspace.
 """
 from __future__ import annotations
 
 from pathlib import Path
 
+from ..core import layout
+
 
 def extraction_dir(base: Path, change_id: str | None) -> Path:
     """The folder that holds a change's inventory, proposals, review and submitted sheets (the project's with None)."""
     if change_id is None:
-        return base / "02_requirements" / "extraction"
-    return base / "02_requirements" / change_id / "extraction"
+        return layout.artifact_path(base, "extraction_dir")
+    return layout.artifact_path(base, "extraction_dir", change=change_id)
 
 
 def project_next_step(project_id: str, result: dict) -> dict:

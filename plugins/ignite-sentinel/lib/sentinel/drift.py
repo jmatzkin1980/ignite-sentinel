@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from .core import layout
 from .core.hashing import file_content_hash, hash_matches
 from .workspace import read_json, state_path, update_state, workspace_path
 
@@ -22,15 +23,15 @@ from .workspace import read_json, state_path, update_state, workspace_path
 # so drift maps to the real provenance edge (brief/requirements -> specs; specs
 # -> backlog), mirroring the discovery->brief->specs->backlog lifecycle.
 DERIVED_SOURCE_MAP: dict[str, tuple[str, ...]] = {
-    "specs": ("02_requirements/project-brief.md", "02_requirements/requirements.md"),
-    "backlog": ("03_specs/specs.md",),
+    "specs": (layout.rel("brief"), layout.rel("requirements")),
+    "backlog": (layout.rel("specs"),),
 }
 
 # IMP-291 [A29]: where each derived artifact lives, to tell "never fingerprinted"
 # (unverifiable) apart from "not generated yet".
 DERIVED_ARTIFACT_PATHS: dict[str, str] = {
-    "specs": "03_specs/specs.md",
-    "backlog": "04_backlog",
+    "specs": layout.rel("specs"),
+    "backlog": layout.rel("backlog_dir"),
 }
 
 
