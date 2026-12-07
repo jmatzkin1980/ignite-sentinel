@@ -52,7 +52,7 @@ class TestMaturityBeforeIngest(unittest.TestCase):
         """A workspace already moved by 0.51.0 (`maturity_evaluated`, no gaps.md) gets the same answer."""
         from sentinel.core.state import update_state
 
-        update_state(ZZ, phase="maturity_evaluated")  # the state 0.51.0 left behind
+        update_state(ZZ, phase="maturity_evaluated")  # injects: the phase an old /maturity left behind, which the fixed code no longer writes
         self.assertTrue(nothing_ingested(ZZ))
         res = cli("specs", ZZ)
         self.assertEqual(res.code, 4)

@@ -9,7 +9,7 @@ import json
 import unittest
 
 from sentinel.core.text import is_placeholder, placeholder_flags
-from tests.inc9d_support import JsonBackend, cli, ok, workdir
+from tests.inc9d_support import FX, JsonBackend, cli, ok, stage, workdir
 from tests.test_h27_export_v2 import CID, PID, ExportCase
 
 _BACKEND = JsonBackend()
@@ -63,12 +63,8 @@ class Refusal(unittest.TestCase):
             self.assertEqual(self.workspace_bytes(), before, f"{argv} changed the workspace (gap row, state or log) before refusing")
 
     def test_spanish_workspace_refuses_in_spanish(self) -> None:
-        from sentinel.core.paths import state_path
-
-        path = state_path(ZZ)
-        state = json.loads(path.read_text(encoding="utf-8"))
-        state["project_language"] = "es"
-        path.write_text(json.dumps(state), encoding="utf-8")
+        stage(["request_alta_es.md"], FX)
+        ok("ingest", ZZ, "--source", "input/request_alta_es.md")  # a Spanish request makes the workspace Spanish
         res = cli("gaps", ZZ, "--id", "GAP-X", "--impact", "operativo", "--reason", "...")
         self.assertEqual(res.code, 3)
         self.assertIn("palabras del BA", res.err)
