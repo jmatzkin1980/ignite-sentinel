@@ -410,6 +410,149 @@ class TestOverlapFixRound1(Walk, unittest.TestCase):
             self.assertEqual(question_option_labels(overlap_gap("GAP-X", rule, other, "BR-01", language)["question"]), ["A", "B", "C"])
 
 
+STATEMENT_02 = "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the existing supplier's legal name and status."
+BR02_QUOTE = "A tax id that is already registered must be rejected and the existing supplier must be shown to the analyst."
+
+
+class TestOverlapFinalWave(Walk, unittest.TestCase):
+    """Final whole-branch review fix wave (I-1, M-7, M-1): a decision is never lost silently."""
+
+    def gap_rule_stmt(self) -> str:
+        return next(r["statement"] for r in rules() if "already registered" in r["statement"] and "GAP-BUSINESS-RULES" in r["source"])
+
+    def rows_with(self, statement: str) -> list[dict[str, str]]:
+        return [r for r in rules() if r["statement"] == statement]
+
+    def gap_first(self) -> str:
+        """The gap answer R2 stands; BR-02 is extracted word for word the same (dropped, remembered as a twin)."""
+        self.start()
+        self.answer_rules()
+        statement = self.gap_rule_stmt()
+        Path("input/p_same.md").write_text(proposal("BR-02", 23, BR02_QUOTE, statement), encoding="utf-8")
+        self.extract("input/p_same.md")
+        self.assertEqual(len(self.rows_with(statement)), 1)
+        return statement
+
+    def extraction_first(self) -> str:
+        """BR-02 is extracted; the gap answer says the same word for word (dropped, remembered as a twin)."""
+        self.start()
+        Path("input/p_same.md").write_text(proposal("BR-02", 23, BR02_QUOTE, STATEMENT_02), encoding="utf-8")
+        self.extract("input/p_same.md")
+        answer = Path("input/answers_rules_en.md").read_text(encoding="utf-8")
+        answer = re.sub(r"(?s)(Answer: ).*?(\n- Owner)", lambda m: f"{m.group(1)}{STATEMENT_02}{m.group(2)}", answer)
+        Path("input/answers_same.md").write_text(answer, encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/answers_same.md")
+        self.assertEqual(len(self.rows_with(STATEMENT_02)), 1)
+        return STATEMENT_02
+
+    def test_rejecting_the_surviving_extraction_row_writes_the_gap_answer_back(self) -> None:
+        with workdir():
+            statement = self.extraction_first()
+            ok("extract", P, "--reject-item", "BR-02", "--reason", "the request is wrong here")
+            found = self.rows_with(statement)
+            self.assertEqual(len(found), 1, "the decided gap answer vanished with the rejected row")
+            self.assertIn("GAP-BUSINESS-RULES", found[0]["source"])
+
+    def test_reconfirming_with_new_wording_writes_the_gap_answer_back_and_asks(self) -> None:
+        with workdir():
+            statement = self.extraction_first()
+            reworded = statement.replace("existing supplier's legal name and status", "existing supplier and its status")
+            Path("input/p_new.md").write_text(proposal("BR-02", 23, BR02_QUOTE, reworded), encoding="utf-8")
+            result = self.extract("input/p_new.md")
+            gap_rows_now = [r for r in self.rows_with(statement) if "GAP-BUSINESS-RULES" in r["source"]]
+            self.assertEqual(len(gap_rows_now), 1, "the gap answer vanished when the extraction row was reworded")
+            self.assertEqual(len(self.rows_with(reworded)), 1)
+            self.assertTrue(result.get("coverage_questions"), "the reworded row and the restored answer were not asked")
+
+    def test_a_coverage_answer_that_replaces_the_surviving_gap_rule_writes_the_extraction_back(self) -> None:
+        with workdir():
+            statement = self.gap_first()
+            similar = proposal("BR-05", *BR05, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the supplier and its status.")
+            Path("input/p_sim.md").write_text(similar, encoding="utf-8")
+            self.extract("input/p_sim.md")
+            gap_rule = next(r["id"] for r in rules() if r["statement"] == statement)
+            question = self.question_of(gap_rule)
+            Path("input/b.md").write_text(overlap_answer("en", {question: "B"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/b.md")
+            from sentinel.coverage_question import answered_rules
+
+            written = [r for r in self.rows_with(statement) if "EXT:BR-02" in r["source"]]
+            self.assertEqual(len(written), 1, "BR-02 vanished when its twin was replaced")
+            self.assertNotIn(written[0]["id"], answered_rules(P))
+            self.assertIn(gap_rule, answered_rules(P))
+            # ruling: the twin written back is asked against the row that replaced its survivor, never left silently beside it
+            replacer = answered_rules(P)[gap_rule]["by"]
+            again = self.question_of(written[0]["id"])
+            row = next(r for r in gap_rows() if r["id"] == again)
+            self.assertEqual(str(row["status"]).upper(), "OPEN")
+            self.assertIn(replacer, str(row["evidence_mention"]))
+            self.assertIn("(C)", row["question"])
+            self.assertNotEqual(cli("specs", P).code, 0, "/specs ran with the written-back twin undecided")
+
+    def test_a_confirmed_answer_is_never_the_same_as_a_speculative_row(self) -> None:
+        with workdir():
+            self.start()
+            request = Path("input/request_compras_en.md")
+            text = request.read_text(encoding="utf-8")
+            request.write_text(text.replace("shown to the analyst.", "shown to the analyst (tentative).", 1), encoding="utf-8")
+            ok("ingest", P, "--source", "input/request_compras_en.md", "--replace")
+            self.answer_rules()
+            statement = self.gap_rule_stmt()
+            Path("input/p_spec.md").write_text(proposal("BR-02", 23, "A tax id that is already registered must be rejected", statement), encoding="utf-8")
+            ok("extract", P)
+            ok("extract", P, "--proposals", "input/p_spec.md")
+            result = ok("extract", P, "--confirm-item", "BR-02", "--reason", "Head of Purchasing confirmed it in the workshop").json
+            found = self.rows_with(statement)
+            self.assertEqual(len(found), 2, "the speculative row was taken for the confirmed answer")
+            self.assertTrue(result.get("coverage_questions"), "the identical pair with a speculative row was not asked")
+
+    def two_pairs(self) -> tuple[str, str, str]:
+        self.start()
+        self.answer_rules()
+        same = self.gap_rule_stmt()
+        first = proposal("BR-02", 23, BR02_QUOTE, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the existing supplier.")
+        second = proposal("BR-05", *BR05, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the supplier and its status.")
+        Path("input/two.md").write_text(first + "\n" + second, encoding="utf-8")
+        self.extract("input/two.md")
+        gap_rule = next(r["id"] for r in rules() if r["statement"] == same)
+        asked = sorted(r["id"] for r in gap_rows() if str(r["id"]).startswith("GAP-COV-") and gap_rule in str(r["evidence_mention"]))
+        self.assertEqual(len(asked), 2, asked)
+        return gap_rule, asked[0], asked[1]
+
+    def conflicting(self, first: str, second: str) -> None:
+        from sentinel.coverage_question import answered_rules
+
+        _gap_rule, one, two = self.two_pairs()
+        Path("input/clash.md").write_text(overlap_answer("en", {one: first, two: second}), encoding="utf-8")
+        done = ok("resolve-gaps", P, "--source", "input/clash.md").json
+        status = dict(self.questions())
+        self.assertEqual(sorted([status[one], status[two]]), ["CLOSED", "OPEN"], "the later clashing answer must stay open")
+        kept_open = one if status[one] == "OPEN" else two
+        other = two if kept_open == one else one
+        notes = [c for c in done["coverage"] if c.get("conflict")]
+        self.assertEqual(len(notes), 1, done["coverage"])
+        self.assertEqual(notes[0]["id"], kept_open)
+        self.assertIn("clashes with the answer to " + other, notes[0]["note"])
+        self.assertIn(kept_open, done["open"])
+        self.assertEqual(sorted(k for k, v in answered_rules(P).items() if v["question"] == kept_open), [], "the clashing answer retired a rule")
+        row = next(r for r in gap_rows() if r["id"] == kept_open)
+        self.assertIn("clashes", row["resolution_note"])
+
+    def test_the_conflict_note_is_written_in_both_languages(self) -> None:
+        from sentinel.coverage_question import _conflict_note
+
+        self.assertIn("choca con la respuesta a GAP-COV-X", _conflict_note("A", ["GAP-COV-X"], "es"))
+        self.assertIn("clashes with the answer to GAP-COV-X", _conflict_note("A", ["GAP-COV-X"], "en"))
+
+    def test_a_on_one_pair_and_b_on_the_other_do_not_chain(self) -> None:
+        with workdir():
+            self.conflicting("A", "B")
+
+    def test_two_b_on_the_same_gap_rule_do_not_replace_it_twice(self) -> None:
+        with workdir():
+            self.conflicting("B", "B")
+
+
 class TestOverlapEsMoot(Walk, unittest.TestCase):
     lang = "es"
 

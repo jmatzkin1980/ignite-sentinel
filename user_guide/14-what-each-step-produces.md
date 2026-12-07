@@ -331,7 +331,7 @@ The brief v2 sections:
 | 3. Product lens | As-is, to-be process, sequence and flow, state machine, transition logic, edge cases. |
 | 4. Design lens | Screen flow, UX considerations, prototype and precedents, accessibility, help and training. |
 | 5. Technical lens | Architecture and integrations, stack, data sources and model, API contracts, field mapping, batch and caching, governance and constraints, services, events, observability, security, and other numbered subsections (5.0 to 5.25). |
-| 6. Release agreements | In scope, out of scope, propagation to other documents. When a confirmed decision settled a value (it closed a contradiction, or its text holds a number), a "Decided values" subsection ("Valores decididos" in a Spanish project) lists it under 6.1 as `text — who decided (decision id, event)`; it is absent when there is none. The rule text is never rewritten. |
+| 6. Release agreements | In scope, out of scope, propagation to other documents. When a confirmed decision settled a value (it closed a contradiction, or its text holds a number), a "Decided values" block ("Valores decididos" in a Spanish project) lists it as `text — who decided (decision id, event)`; it sits under the section 6 heading, before 6.1 (it is not a numbered subsection), and is absent when there is none. It is not counted in the section 6 readiness or in the 6.3 cascade. The rule text is never rewritten. |
 | 7. Dependencies and open questions | The open-items table and the items seeded in the body. |
 | 8. Assumptions | The assumption list. |
 | 9. Things to build | Build list or phases. |

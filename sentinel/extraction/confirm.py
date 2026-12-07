@@ -150,7 +150,7 @@ def _try_confirm(
         if change_id is None:  # H29-07: a statement word for word a gap-answer rule is the same rule: not written twice
             from ..coverage_question import already_answered
 
-            statements, same = already_answered(project_id, statements, element_id)
+            statements, same = already_answered(project_id, statements, element_id, cite, speculative)
             if same:
                 result.setdefault("rules_already_decided", []).extend(same)
         _merge(result, _reconcile(project_id, change_id, element_id, statements, cite, language, speculative))

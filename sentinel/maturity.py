@@ -78,6 +78,17 @@ def _feeding(gaps: list[str], known: set[str] | None) -> list[str]:
     return sorted(gaps if known is None else (gap for gap in gaps if gap in known))
 
 
+def _v2_schema_title(sec: str, language: str) -> str:
+    """Final fix wave M-5: the title of a v2 section the brief lacks comes from the v2 schema (never the v1 heading), else `§N`."""
+    from .brief_schema import load_brief_schema
+
+    for section in load_brief_schema()["sections"]:
+        if str(section.get("id")) == sec:
+            titles = section.get("title") or {}
+            return str(titles.get("es" if language == "es" else "en") or f"§{sec}")
+    return f"§{sec}"
+
+
 def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: str) -> dict[str, object]:
     """H29-12: the sections §1..§6 of a v2 brief, each with its own title and its filled subsections."""
     sections: dict[str, dict[str, object]] = {}
@@ -88,7 +99,7 @@ def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: st
         pending = [sid for sid, body in units if not v2_unit_filled(body)]
         filled = len(units) - len(pending)
         status = "populated" if not pending else ("partial" if filled else "pending")
-        title = v2_section_title(model, sec) or BRIEF_SECTION_HEADINGS["es" if language == "es" else "en"][sec]
+        title = v2_section_title(model, sec) or _v2_schema_title(sec, language)
         info: dict[str, object] = {
             "status": status,
             "title": title,

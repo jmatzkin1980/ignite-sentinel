@@ -96,6 +96,29 @@ class TestBriefReadinessEs(TestBriefReadiness):
             self.assertEqual(readiness["sections"]["2"]["title"], titles["2"])
 
 
+class TestMissingV2SectionTitle(unittest.TestCase):
+    """Final fix wave M-5: a section a v2 brief lacks takes its title from the v2 schema, never from the v1 heading."""
+
+    BRIEF = "\n".join(["<!-- sentinel-artifact: v2 -->", "# Brief", "", "## 1. Overview", "", "### 1.1 Goal", "",
+                       "A supplier registration portal.", ""])
+
+    def titles(self, language: str) -> dict[str, str]:
+        from sentinel.maturity import brief_section_readiness
+
+        readiness = brief_section_readiness(self.BRIEF, None, language)
+        self.assertEqual(readiness["brief_version"], 2)
+        return {sec: info["title"] for sec, info in readiness["sections"].items()}
+
+    def test_missing_sections_use_the_v2_schema_title_in_the_language(self) -> None:
+        en, es = self.titles("en"), self.titles("es")
+        self.assertEqual(en["6"], "Release Agreements")
+        self.assertNotIn("Governance and Constraints", en.values())  # the v1 heading of the same number
+        self.assertEqual(en["3"], "Product Lens")
+        self.assertNotIn("Product Lens: Process and Journey", en.values())  # the v1 heading
+        self.assertEqual(es["3"], "Lente de Producto")
+        self.assertNotIn("Lente de Producto: Proceso y Journey", es.values())
+
+
 class TestPendingListCap(unittest.TestCase):
     def readiness(self, count: int) -> dict:
         ids = [f"5.{n}" for n in range(1, count + 1)]

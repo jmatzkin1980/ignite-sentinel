@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .change_requirements import RETIRED_EARS, next_ears_index
 from .coverage_question import (
-    PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, opened_since, recount, screen_overlap, screen_rows, snapshot,
+    PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, move_conflicts, opened_since, recount, screen_overlap, screen_rows, snapshot,
 )
 from .ears import classify_ears
 from .gaps import ASSUMED_CLOSURE, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
@@ -222,6 +222,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
     coverage_before = snapshot(project_id)
     coverage_choices = apply_answers(project_id, resolution_results["closed"])
+    move_conflicts(resolution_results, coverage_choices, project_id)  # final fix wave M-1: a clashing overlap answer stays open
     same_rules: list[dict[str, str]] = []
     ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id, same_rules)
     screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
@@ -1177,7 +1178,8 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
         from .generation import parse_ears_requirements
 
         # before the identical re-answer check, so a re-answer that adds only a rule the extraction already holds is a repeat
-        candidates, same = already_extracted(project_id, candidates, parse_ears_requirements(text) if "REQ-EARS-" in text else [])
+        candidates, same = already_extracted(project_id, candidates, parse_ears_requirements(text) if "REQ-EARS-" in text else [],
+                                              change_id)
         if same and already_decided is not None:
             already_decided.extend(same)
     candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)

@@ -39,7 +39,17 @@ class Refusal(unittest.TestCase):
         self.addCleanup(self._cm.__exit__, None, None, None)
         ok("init", ZZ)
 
+    @staticmethod
+    def workspace_bytes() -> dict[str, bytes]:
+        from sentinel.core.paths import workspace_path
+
+        base = workspace_path(ZZ)
+        return {str(path.relative_to(base)): path.read_bytes() for path in sorted(base.rglob("*"))
+                if path.is_file() and path.name != "lock" and not path.name.endswith(".bak")}  # the lock and the backup are bookkeeping
+
     def test_placeholder_reason_is_refused_before_anything_runs(self) -> None:
+        before = self.workspace_bytes()
+        self.assertTrue(before, "the workspace has no files to protect")
         for argv, flag in (
             (["gaps", ZZ, "--id", "GAP-METRIC-SOURCE", "--impact", "operativo", "--reason", "..."], "--reason"),
             (["gaps", ZZ, "--id", "GAP-METRIC-SOURCE", "--impact", "operativo", "--reason", "<reason>"], "--reason"),
@@ -50,6 +60,7 @@ class Refusal(unittest.TestCase):
             self.assertEqual(res.code, 3, (argv, res.err))
             self.assertIn(flag, res.err)
             self.assertIn("BA", res.err)
+            self.assertEqual(self.workspace_bytes(), before, f"{argv} changed the workspace (gap row, state or log) before refusing")
 
     def test_spanish_workspace_refuses_in_spanish(self) -> None:
         from sentinel.core.paths import state_path
