@@ -13,6 +13,7 @@ from .markdown import (
     update_frontmatter_keys,
 )
 from .io import append_text, read_json, write_json
+from . import layout
 from .paths import (
     config_path,
     graph_path,
@@ -30,6 +31,7 @@ __all__ = [
     "config_path",
     "frontmatter_list",
     "graph_path",
+    "layout",
     "memory_path",
     "parse_frontmatter",
     "parse_table_rows",
