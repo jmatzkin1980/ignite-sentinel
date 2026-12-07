@@ -10,6 +10,7 @@ from typing import Any
 
 from ..core.markdown import table_cell
 from ..discovery import extract_functional_signals, extract_metric_signals, extract_personas, split_evidence_sentences
+from ..decided_values import render_decided_values
 from ..gaps import prd_section_for_gap, render_non_goals_block
 
 
@@ -236,6 +237,10 @@ def render_prd_full(
     non_goals_block = render_non_goals_block(
         non_goals_context if isinstance(non_goals_context, list) else [], language
     )
+    # H29-08: the values a confirmed decision settled (an empty list writes no heading at all)
+    decided = context.get("decided_values", []) if isinstance(context, dict) else []
+    decided_block = "\n".join(render_decided_values(decided if isinstance(decided, list) else [], language, "###"))
+    decided_block = f"\n{decided_block}" if decided_block else ""
     if extracted_personas:
         persona_rows = "\n".join(
             f'| P-E{i + 1} | "{row["evidence"]}" | `REQ-001` |' for i, row in enumerate(extracted_personas)
@@ -342,7 +347,7 @@ Items not backed by the brief, confirmed seeds, decisions, or retrieved domain c
 ### {non_goals_title}
 
 {non_goals_block}
-
+{decided_block}
 ## 3. {personas}
 
 {compiled['3']}

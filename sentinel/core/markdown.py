@@ -4,24 +4,38 @@ import re
 from typing import Any
 
 
+DECIDED_BY_HEADER = "Decided by"  # H29-08: the column of the "Gap Resolution Decisions" table after `Decision`
+
+
 def parse_table_rows(
     text: str,
     *,
     strip_code_ticks: bool = True,
     skip_separator_rows: bool = False,
     require_pipe: bool = True,
+    drop_decided_by: bool = True,
 ) -> list[list[str]]:
     """Parse Sentinel-controlled Markdown table rows.
 
     This intentionally mirrors the simple table splitting already used across
     the runtime. It is not a full Markdown table parser.
+
+    H29-08: a decisions table with a `Decided by` column (after `Decision`, index 4) is read without it by default, so
+    every reader that counts cells (`Source` at 4, `Kind` at 5) keeps working; `drop_decided_by=False` keeps the column.
     """
     rows: list[list[str]] = []
+    dropping = False
     for line in text.splitlines():
         stripped = line.strip()
-        if require_pipe and not stripped.startswith("|"):
-            continue
+        if not stripped.startswith("|"):
+            dropping = False
+            if require_pipe:
+                continue
         cells = split_table_row(stripped, strip_code_ticks=strip_code_ticks)
+        if cells and cells[0] == "Decision ID":
+            dropping = drop_decided_by and len(cells) > 4 and cells[4] == DECIDED_BY_HEADER
+        if dropping and len(cells) > 4:
+            del cells[4]
         if skip_separator_rows and is_separator_row(cells):
             continue
         rows.append(cells)

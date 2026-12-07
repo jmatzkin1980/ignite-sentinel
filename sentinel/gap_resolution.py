@@ -17,6 +17,7 @@ from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unval
 from .sources import mark_source_processed, open_source_row, settle_answer_rerun, source_row
 from .core.graph import add_edge, add_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
+from .core.markdown import split_table_row, table_cell
 from .core.text import project_language, unique_path
 from .ids import EVENT_PREFIX
 from .workspace import read_json, read_state, state_path, update_state, utc_now, workspace_path
@@ -1051,6 +1052,31 @@ def materialize_resolution_seeds(project_id: str, closed: list[dict[str, str]], 
     return seed_ids
 
 
+DECISIONS_SECTION = "## Gap Resolution Decisions"
+DECISIONS_HEADER = "| Decision ID | Gap ID | Status | Decision | Decided by | Source | Kind |"
+LEGACY_DECISIONS_HEADER = "| Decision ID | Gap ID | Status | Decision | Source | Kind |"
+
+
+def _upgrade_decisions_tables(text: str) -> str:
+    """H29-08: a `decisions.md` written before the `Decided by` column gets the column, empty, in every table it has."""
+    lines = text.split("\n")
+    upgrading = False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped == LEGACY_DECISIONS_HEADER:
+            lines[index], upgrading = DECISIONS_HEADER, True
+        elif not stripped.startswith("|"):
+            upgrading = False
+        elif upgrading and stripped.startswith("| ---"):
+            lines[index] = "| --- | --- | --- | --- | --- | --- | --- |"
+        elif upgrading and stripped.startswith("| AUTO-DEC-"):
+            cells = split_table_row(stripped, strip_code_ticks=False)
+            if len(cells) == 6:
+                cells.insert(4, "")
+                lines[index] = "| " + " | ".join(cells) + " |"
+    return "\n".join(lines)
+
+
 def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str]], change_id: str) -> list[str]:
     decisions = [gap for gap in closed if normalize_status(gap.get("decision_status", "")) in CONFIRMED_STATUSES]
     if not decisions:
@@ -1058,15 +1084,15 @@ def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str
     path = workspace_path(project_id) / "01_discovery" / "decisions.md"
     if not path.exists():
         write_text(path, "# Decision Log\n\n")
-    rows = [
-        "\n## Gap Resolution Decisions\n\n",
-        "| Decision ID | Gap ID | Status | Decision | Source | Kind |\n",
-        "| --- | --- | --- | --- | --- | --- |\n",
-    ]
+    rows = []
     for index, gap in enumerate(decisions, start=1):
         kind = NON_GOAL_KIND if normalize_status(gap.get("decision_status", "")) in NOT_APPLICABLE_STATUSES else DECISION_KIND
-        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {gap['answer']} | `{change_id}` | {kind} |\n")
-    append_text(path, "".join(rows))
+        decided_by = table_cell(str(gap.get("decided_by") or gap.get("owner") or "").strip())  # H29-08: who decided, from `Owner / source:`
+        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {gap['answer']} | {decided_by} | `{change_id}` | {kind} |\n")
+    text = _upgrade_decisions_tables(path.read_text(encoding="utf-8"))
+    if DECISIONS_SECTION not in text:  # H29-08: the section and its header are written once; later rows join the table
+        text = text.rstrip("\n") + f"\n\n{DECISIONS_SECTION}\n\n{DECISIONS_HEADER}\n| --- | --- | --- | --- | --- | --- | --- |\n"
+    write_text(path, text.rstrip("\n") + "\n" + "".join(rows))
     decision_ids = []
     for gap in decisions:
         decision_id = add_node(project_id, "DEC", "decision", path, f"Confirmed decision for {gap['id']}", status="confirmed", domain=gap.get("lens", "product"))

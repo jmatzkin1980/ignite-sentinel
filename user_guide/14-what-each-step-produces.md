@@ -262,7 +262,7 @@ This folder holds the understanding Sentinel builds from the evidence. Start wit
 | `requirement_units.md` | Index of cited requirement units (`RU-*`), the anchors discovery works on. | Never edit | `/ingest` |
 | `requirement_unit_deltas.md` | What was added, modified or removed when the primary requirement is replaced. Only after `/ingest --replace`. A signal, it never changes gaps. | Never edit | `/ingest` |
 | `identity_seeds.md` | Atomic project truths and pending truths with origin and lens. | Never edit | `/ingest`; `/resolve-gaps` and `/sync` add confirmed answers |
-| `decisions.md` | Decisions taken or pending. | Never edit | `/ingest`; `/resolve-gaps` and `/sync` add confirmed answers |
+| `decisions.md` | Decisions taken or pending. The confirmed answers sit in one "Gap Resolution Decisions" table (`Decision ID`, `Gap ID`, `Status`, `Decision`, `Decided by`, `Source`, `Kind`); `Decided by` is the answer's `Owner / source:` (empty in a log written before 0.54.0, which a new answer upgrades in place). | Never edit | `/ingest`; `/resolve-gaps` and `/sync` add confirmed answers |
 | `knowledge_state.md` and `.json` | The ledger of what is `CONFIRMED`, `ASSUMED`, `OPEN` or `INFERRED`, by lens. | Never edit | `/ingest`, `/resolve-gaps`, `/sync` |
 | `development_readiness.json` | The readiness matrix (development certainty): 16 areas by lens, plus per-unit implementability. Open it for the matrix; `requirement_maturity_report.md` only gives the verdict. | Never edit | `/maturity`, `/resolve-gaps` |
 | `discovery_log.md`, `lens_review.md` | Multi-lens review of the evidence and the coverage checklist. | Never edit | `/ingest` |
@@ -331,7 +331,7 @@ The brief v2 sections:
 | 3. Product lens | As-is, to-be process, sequence and flow, state machine, transition logic, edge cases. |
 | 4. Design lens | Screen flow, UX considerations, prototype and precedents, accessibility, help and training. |
 | 5. Technical lens | Architecture and integrations, stack, data sources and model, API contracts, field mapping, batch and caching, governance and constraints, services, events, observability, security, and other numbered subsections (5.0 to 5.25). |
-| 6. Release agreements | In scope, out of scope, propagation to other documents. |
+| 6. Release agreements | In scope, out of scope, propagation to other documents. When a confirmed decision settled a value (it closed a contradiction, or its text holds a number), a "Decided values" subsection ("Valores decididos" in a Spanish project) lists it under 6.1 as `text — who decided (decision id, event)`; it is absent when there is none. The rule text is never rewritten. |
 | 7. Dependencies and open questions | The open-items table and the items seeded in the body. |
 | 8. Assumptions | The assumption list. |
 | 9. Things to build | Build list or phases. |
@@ -377,8 +377,8 @@ Created when a prototype is among your sources. See the [prototype workflow](00-
 
 | Path | Purpose | Read by | Edit rule | Written by |
 |---|---|---|---|---|
-| `prd.md` | The business-facing product requirements document: scope, personas, functional requirements with acceptance criteria, NFRs, KPIs, risks, roadmap, glossary. Every line cites evidence or shows the gap that blocks it; it names trace ids and context-pack sections, never retrieval hits (those stay in `08_context_packs/*.json`). | BA, PM, stakeholders | Never edit (hook) | `/specs` |
-| `specs.md` | The compact agent-facing specification: contract, spec-unit index, context map, retrieval plan, backlog seeds. A source outside the working folder shows as `F-nn` and its file name, and the requirement snapshot ends on a whole line. | Tech lead, design, quality, coding agents | Never edit (hook) | `/specs` |
+| `prd.md` | The business-facing product requirements document: scope, personas, functional requirements with acceptance criteria, NFRs, KPIs, risks, roadmap, glossary. A "Decided values" subsection under Scope lists the confirmed decisions that settled a value, with who decided and the decision id (nothing is written when there is none). Every line cites evidence or shows the gap that blocks it; it names trace ids and context-pack sections, never retrieval hits (those stay in `08_context_packs/*.json`). | BA, PM, stakeholders | Never edit (hook) | `/specs` |
+| `specs.md` | The compact agent-facing specification: contract, spec-unit index, context map, retrieval plan, backlog seeds, and a "Decided values" section (in English, like the whole file) when a confirmed decision settled a value. A source outside the working folder shows as `F-nn` and its file name, and the requirement snapshot ends on a whole line. | Tech lead, design, quality, coding agents | Never edit (hook) | `/specs` |
 | `units/SPEC-U-NNN.md` | One bounded execution unit per confirmed requirement statement, with frontmatter and source anchors. | Backlog generation, coding agents | Never edit | `/specs` |
 | `compositions/` | Audit trail of agent-written PRD paragraphs: the submitted JSON, `accepted_blocks.json`, `composition_report.md`, `regeneration_report.md`. | BA | Never edit | `/compose`, `/specs` |
 | `self_review/` | The skeptical review of the PRD and specs: the submitted JSON, `self_review_report.md` (accepted gaps and decisions) and `decision_register.md` (the `DEC-*` decisions it recorded). | BA, tech lead | Never edit | `/self-review` (default mode) |
