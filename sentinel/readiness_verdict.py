@@ -20,7 +20,7 @@ from .assumptions import assumptions_projection
 from .commands import skill_for_command
 from . import health_catalog as catalog
 from .core.state import nothing_ingested, read_state
-from .core.text import project_language
+from .core.text import placeholder_flags, project_language
 from .coverage_question import open_change_question_ids as open_change_coverage_questions, open_question_ids as open_coverage_questions
 from .development_readiness import compute_development_readiness, compute_unit_implementability
 from .source_registry import registry_warnings
@@ -628,7 +628,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     text = text.replace("PROJECT_ID", project_id)  # IMP-435 (A-36): the real id, never the placeholder
     if (notice := (state.get("prose_notice") or {}).get("notice")) and key != "ingest":
         text += " " + str(notice)  # IMP-435 (A-01): what the last note changed nothing of, said again where the BA looks
-    return {"key": key, "title": title, "text": text, "command": command, "skill": skill_for_command(command)}
+    return {"key": key, "title": title, "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 
 
 CHANGE_TEXT = {
@@ -1335,7 +1335,7 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         if decided_next:
             command, text = CHANGE_COMMANDS["extract_proposals"].format(**ctx), decided_next
     step = {"change_id": change_id, "key": key, "title": title, "text": text,
-            "command": command, "skill": skill_for_command(command)}
+            "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
     if versions:
         step["versions"] = versions
     from .prior_decisions import pre_decided_gaps  # IMP-410
@@ -1506,7 +1506,7 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
     text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
     titles = HEALTH_FIX_TITLES[language]
     return {"key": "health", "title": titles.get(first["kind"], titles["other"]),
-            "text": text, "command": command, "skill": skill_for_command(command)}
+            "text": text, "command": command, "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
 
 
 def unconfirmed_brief_settings(project_id: str) -> dict[str, Any] | None:

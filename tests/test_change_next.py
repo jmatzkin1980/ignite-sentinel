@@ -120,7 +120,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         s = step()
         self.assertEqual(s["key"], "done")
         self.assertEqual(s["command"], "")
-        self.assertNotIn("prd", " ".join(s.values()).lower())
+        self.assertNotIn("prd", " ".join(v for v in s.values() if isinstance(v, str)).lower())
 
     def test_stale_change_brief_sends_back_to_brief(self):
         # The brief was compiled with the 3 blocking gaps open; closing them leaves it stale.
@@ -223,7 +223,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         self.assertNotIn("changes", nxt)
         status = cli_json(["status", "BORR", "--change", CID])
         self.assertEqual((status["change_id"], status["round"]), (CID, "scope"))
-        self.assertEqual(status["next_action"], {k: nxt[k] for k in ("change_id", "key", "title", "text", "command", "skill")})
+        self.assertEqual(status["next_action"], {k: nxt[k] for k in ("change_id", "key", "title", "text", "command", "needs_input", "skill")})
         # IMP-406: the change has its own verdict (the project rule over the change's gates), not the project's
         self.assertEqual(status["verdict"]["change_id"], CID)
         self.assertEqual(status["verdict"]["verdict"], "NOT_READY")
