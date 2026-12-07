@@ -59,7 +59,7 @@ class TestBriefReadiness(unittest.TestCase):
             for poor in readiness["poor_sections"]:
                 self.assertEqual(poor["title"], titles[poor["section"]])
             joined = " ".join(result["warnings"]) + " ".join(p["title"] for p in readiness["poor_sections"])
-            self.assertNotIn("Governance and Constraints", " ".join(w for w in result["warnings"] if w.startswith("Section 6")))
+            self.assertNotIn("Governance and Constraints", " ".join(result["warnings"]))
             for word in ("Identidad", "Lente"):
                 self.assertNotIn(word, joined)
 
@@ -91,7 +91,49 @@ class TestBriefReadinessEs(TestBriefReadiness):
             self.assertGreater(readiness["coverage_score"], 0)
             for sec, info in readiness["sections"].items():
                 self.assertEqual(info["title"], titles[sec])
-            self.assertNotIn("Business Lens", " ".join(p["title"] for p in readiness["poor_sections"]))
+            poor_two = next(p for p in readiness["poor_sections"] if p["section"] == "2")
+            self.assertEqual(poor_two["title"], titles["2"])
+            self.assertEqual(readiness["sections"]["2"]["title"], titles["2"])
+
+
+class TestPendingListCap(unittest.TestCase):
+    def readiness(self, count: int) -> dict:
+        ids = [f"5.{n}" for n in range(1, count + 1)]
+        return {
+            "brief_version": 2,
+            "sections": {"5": {"subsections_filled": 1, "subsections_total": count + 1}},
+            "poor_sections": [{"section": "5", "title": "Technical Lens", "pending_subsections": ids, "feeding_gaps": []}],
+        }
+
+    def test_more_than_eight_pending_ids_are_cut_with_the_remainder_counted(self) -> None:
+        en = brief_gate_warnings(self.readiness(11), "en")[0]
+        self.assertIn("(pending 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, +3 more)", en)
+        self.assertNotIn("5.9", en)
+        es = brief_gate_warnings(self.readiness(11), "es")[0]
+        self.assertIn("(pendientes 5.1, 5.2, 5.3, 5.4, 5.5, 5.6, 5.7, 5.8, +3 más)", es)
+
+    def test_eight_or_fewer_are_listed_whole(self) -> None:
+        self.assertIn("5.8); feed it via", brief_gate_warnings(self.readiness(8), "en")[0])
+
+
+class TestBriefToPrdContinuity(unittest.TestCase):
+    def test_a_partially_filled_v2_section_still_fires_the_continuity_check(self) -> None:
+        from sentinel.validation import check_brief_prd_continuity
+
+        with workdir():
+            stage(["request_alta_en.md"], FX)
+            ok("init", P)
+            ok("ingest", P, "--source", "input/request_alta_en.md")
+            ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+            base = workspace_path(P)
+            readiness = ok("brief", P).json["brief_section_readiness"]["sections"]
+            self.assertEqual(readiness["2"]["status"], "partial")  # some filled, some pending: not empty
+            (base / "03_specs").mkdir(exist_ok=True)
+            (base / "03_specs" / "prd.md").write_text("# PRD\n\n## 1. Executive Summary\n\n[PENDING INPUT]\n", encoding="utf-8")
+            checks, warnings = [], []
+            check_brief_prd_continuity(P, base, checks, warnings)
+            self.assertEqual(checks[0]["status"], "WARN")
+            self.assertTrue(any("Brief section 2 is populated" in w["message"] for w in warnings), warnings)
 
 
 class TestV1Unchanged(unittest.TestCase):

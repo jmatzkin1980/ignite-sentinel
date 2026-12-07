@@ -641,7 +641,8 @@ def check_brief_prd_continuity(
         if not isinstance(brief_sections, dict) or not isinstance(prd_sections, dict):
             continue
         source = brief_sections.get(brief_section, {})
-        if not isinstance(source, dict) or source.get("status") != "populated":
+        # H29-12: a v2 section with some filled subsections ("partial") is not empty
+        if not isinstance(source, dict) or source.get("status") not in ("populated", "partial"):
             continue
         populated_targets = [
             target

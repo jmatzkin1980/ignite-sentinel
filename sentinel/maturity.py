@@ -149,6 +149,9 @@ def brief_section_readiness(brief_text: str, known_gaps: set[str] | None = None,
     return readiness
 
 
+V2_PENDING_LIST_CAP = 8
+
+
 def brief_gate_warnings(readiness: dict[str, object], language: str = "en") -> list[str]:
     """Human-readable warnings naming poor sections and the gaps that feed them."""
     warnings: list[str] = []
@@ -157,7 +160,9 @@ def brief_gate_warnings(readiness: dict[str, object], language: str = "en") -> l
         gaps = ", ".join(f"`{g}`" for g in poor["feeding_gaps"]) or ("contexto de dominio" if language == "es" else "domain context")
         if v2:
             info = readiness["sections"][poor["section"]]  # type: ignore[index]
-            pending = ", ".join(poor["pending_subsections"])
+            ids = list(poor["pending_subsections"])
+            extra = len(ids) - V2_PENDING_LIST_CAP
+            pending = ", ".join(ids[:V2_PENDING_LIST_CAP]) + ((f", +{extra} más" if language == "es" else f", +{extra} more") if extra > 0 else "")
             if language == "es":
                 warnings.append(f"Sección {poor['section']} ({poor['title']}) tiene {info['subsections_filled']} de {info['subsections_total']} subsecciones completas (pendientes {pending}); alimentarla vía {gaps}.")
             else:
@@ -249,17 +254,9 @@ def count_prd_evidence_citations(body: str) -> int:
 def prd_gate_warnings(readiness: dict[str, object], language: str = "en") -> list[str]:
     """Human-readable warnings naming poor PRD sections and feeding gaps."""
     warnings: list[str] = []
-    v2 = readiness.get("brief_version") == 2
     for poor in readiness.get("poor_sections", []):  # type: ignore[union-attr]
         gaps = ", ".join(f"`{g}`" for g in poor["feeding_gaps"]) or ("contexto de dominio" if language == "es" else "domain context")
-        if v2:
-            info = readiness["sections"][poor["section"]]  # type: ignore[index]
-            pending = ", ".join(poor["pending_subsections"])
-            if language == "es":
-                warnings.append(f"Sección {poor['section']} ({poor['title']}) tiene {info['subsections_filled']} de {info['subsections_total']} subsecciones completas (pendientes {pending}); alimentarla vía {gaps}.")
-            else:
-                warnings.append(f"Section {poor['section']} ({poor['title']}) has {info['subsections_filled']} of {info['subsections_total']} subsections filled (pending {pending}); feed it via {gaps}.")
-        elif language == "es":
+        if language == "es":
             warnings.append(f"Sección PRD {poor['section']} ({poor['title']}) bajo umbral; alimentarla vía {gaps}.")
         else:
             warnings.append(f"PRD section {poor['section']} ({poor['title']}) is below threshold; feed it via {gaps}.")
