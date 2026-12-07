@@ -202,7 +202,7 @@ class BriefInputs:
     gaps: list[dict[str, str]] = field(default_factory=list)  # id, severity, status, origin
     assumptions: list[dict[str, str]] = field(default_factory=list)  # id, statement, status, closes_gap
     contradictions: list[dict[str, Any]] = field(default_factory=list)  # gap, scope, value, source, resolved
-    harvest: dict[str, Any] = field(default_factory=dict)  # IMP-262: 01_discovery/harvest.json
+    harvest: dict[str, Any] = field(default_factory=dict)  # IMP-262: the harvest file (layout key `harvest_json`)
     registry: list[dict[str, Any]] = field(default_factory=list)  # F-NN rows (id, paths, validity)
     source_log_title: str = ""
     previous_text: str = ""
@@ -969,11 +969,13 @@ def compile_brief_v2(project_id: str, settings: dict[str, Any], language: str) -
     fingerprint = extraction_fingerprint(workspace_path(project_id), None)
     if fingerprint:  # IMP-420: only a project with an inventory records which extraction the brief transcribed
         report["extraction_fingerprint"] = fingerprint
-    base = layout.artifact_path(workspace_path(project_id), "requirements_dir")
-    write_text(base / "project-brief.md", text)
-    write_text(base / "brief_compile_report.json", json.dumps(report, ensure_ascii=False, indent=2) + "\n")
+    base = workspace_path(project_id)
+    brief_file = layout.artifact_path(base, "brief")
+    report_file = layout.artifact_path(base, "brief_compile_report")
+    write_text(brief_file, text)
+    write_text(report_file, json.dumps(report, ensure_ascii=False, indent=2) + "\n")
     record_brief_inferences(project_id, report["inferred"])
-    return {"path": str(base / "project-brief.md"), "report": str(base / "brief_compile_report.json"),
+    return {"path": str(brief_file), "report": str(report_file),
             "summary": report["summary"]}
 
 

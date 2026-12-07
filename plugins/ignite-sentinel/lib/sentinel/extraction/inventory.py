@@ -650,11 +650,11 @@ def row_text(base: Path, row: dict) -> str | None:
 
 
 def inventory_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "inventory.json"
+    return layout.artifact_path(base, "extraction_inventory", change=change_id)
 
 
 def worksheet_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "proposals_template.md"
+    return layout.artifact_path(base, "extraction_proposals_template", change=change_id)
 
 
 def load_inventory(base: Path, change_id: str) -> dict | None:
@@ -668,7 +668,7 @@ def _by_kind(elements: list[dict]) -> dict[str, int]:
 
 
 def _stale_proposals(base: Path, change_id: str, elements: list[dict]) -> list[str]:
-    path = extraction_dir(base, change_id) / "proposals.json"
+    path = layout.artifact_path(base, "extraction_proposals", change=change_id)
     data = read_json(path, None)
     if not isinstance(data, dict):
         return []

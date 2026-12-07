@@ -54,16 +54,18 @@ def change_grounding_text(project_id: str, change_id: str) -> str:
 
 def change_channel_paths(base: Path, change_id: str) -> dict[str, Path]:
     """Where a run of an adversarial channel leaves its files, under the change's discovery folder (layout key `discovery_dir`)."""
-    folder = layout.artifact_path(base, "discovery_dir", change=change_id)
+    def key(name: str) -> Path:
+        return layout.artifact_path(base, name, change=change_id)
+
     return {
         "gaps": change_gaps_path(base, change_id),
-        "challenge_report": folder / "challenge_report.md",
-        "scrutiny_report": folder / "scrutiny_report.md",
-        "annotation_log": folder / "agent_annotation_log.md",
-        "annotations": folder / "annotations",
-        "challenges": folder / "challenges",
-        "scrutiny": folder / "scrutiny",
-        "sweep_log": folder / "agent_sweep_log.md",
+        "challenge_report": key("challenge_report"),
+        "scrutiny_report": key("scrutiny_report"),
+        "annotation_log": key("agent_annotation_log"),
+        "annotations": key("annotations_dir"),
+        "challenges": key("challenges_dir"),
+        "scrutiny": key("scrutiny_dir"),
+        "sweep_log": key("agent_sweep_log"),
     }
 
 

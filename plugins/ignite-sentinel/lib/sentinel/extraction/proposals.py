@@ -23,7 +23,7 @@ from ..core.text import unique_path
 from ..ears import classify_ears
 from ..errors import GateRefusal, InputError
 from ..gap_resolution import ears_statements
-from . import extraction_dir
+from ..core import layout
 from .flags import change_flag_context, element_flags
 from .inventory import _read_text, _split_lines, element_lines, inventory_state, load_inventory, span_text
 from .lines import compress, content_lines, format_ranges, parse_line_ranges, quote_span
@@ -463,7 +463,7 @@ def validate_proposal(
 
 
 def _proposals_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "proposals.json"
+    return layout.artifact_path(base, "extraction_proposals", change=change_id)
 
 
 def _skeleton(change_id: str) -> dict:
@@ -544,7 +544,7 @@ def record_proposals(project_id: str, change_id: str, source: Path) -> dict:
             f"{Path(source).name} no tiene ningún bloque `### ID`; usá la planilla proposals_template.md" if es
             else f"{Path(source).name} has no `### ID` block; use the proposals_template.md worksheet"
         )
-    folder = extraction_dir(base, change_id) / "submitted"
+    folder = layout.artifact_path(base, "extraction_submitted_dir", change=change_id)
     folder.mkdir(parents=True, exist_ok=True)
     copy = _next_submitted(folder, Path(source).name)
     copy_file(source, copy)
@@ -730,6 +730,6 @@ def write_review(project_id: str, change_id: str) -> Path:
         for orphan in orphans:
             lines.append(f"- {orphan['id']} — {', '.join(orphan['rows'])}")
         lines.append("")
-    path = extraction_dir(base, change_id) / "review.md"
+    path = layout.artifact_path(base, "extraction_review", change=change_id)
     write_text(path, "\n".join(lines))
     return path

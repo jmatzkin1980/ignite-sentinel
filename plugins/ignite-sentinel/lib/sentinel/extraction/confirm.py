@@ -18,7 +18,7 @@ from ..changes import change_language, resolve_scope
 from ..core.io import write_json
 from ..core.paths import workspace_path
 from ..errors import GateRefusal, InputError
-from . import extraction_dir
+from ..core import layout
 from .flags import refresh_flags
 from .inventory import (
     _fold, _read_text, _split_lines, element_text, inventory_state, load_inventory, section_slug, span_text,
@@ -30,7 +30,7 @@ _EXT_SOURCE = re.compile(r"`EXT:([^`]+)`")
 
 
 def sections_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "sections.json"
+    return layout.artifact_path(base, "extraction_sections", change=change_id)
 
 
 def _context(

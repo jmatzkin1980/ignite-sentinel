@@ -62,12 +62,18 @@ def load_assumption_source(source: Path) -> dict[str, Any]:
 def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | None = None) -> str:
     """The local evidence an assumption can quote; `exclude` leaves out files (or folders) so a register cannot cite itself."""
     skipped = (exclude,) if isinstance(exclude, Path) else tuple(exclude or ())
+    from .change_requirements import known_change_ids
+
     roots = [
         layout.artifact_path(base, "sources_root"),
         layout.artifact_path(base, "discovery_dir"),
         layout.artifact_path(base, "requirements_dir"),
         layout.artifact_path(base, "changes_root"),
     ]
+    for change_id in known_change_ids(base):  # v2 keeps a change's folders apart from the project's
+        roots += [layout.sources_dir(base, change=change_id), layout.artifact_path(base, "discovery_dir", change=change_id),
+                  layout.artifact_path(base, "requirements_dir", change=change_id)]
+    roots = layout.outermost(roots)
     chunks: list[str] = []
     for root in roots:
         if not root.exists():

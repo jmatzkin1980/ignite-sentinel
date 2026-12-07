@@ -72,7 +72,7 @@ def _coherence_claims(project_id: str, change_id: str) -> list[tuple[str, dict]]
 
     if change_id is None:  # the lens view is the change's: the project has none (IMP-420)
         return []
-    record = read_json(coherence_dir(workspace_path(project_id), change_id) / "coherence.json", None)
+    record = read_json(layout.artifact_path(workspace_path(project_id), "coherence_json", change=change_id), None)
     if not isinstance(record, dict) or record.get("status") != "done":
         return []
     texts: dict = {}

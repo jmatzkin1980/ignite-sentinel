@@ -228,7 +228,6 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
     from .extraction.consolidation import _losing_tokens
     from .extraction.inventory import load_inventory
     from .extraction.proposals import _element_text_cached
-    from .series_scope import series_dir
 
     result, _needs = _build(project_id, change_id)
     modified = [r for r in result["rows"] if r["status"] == "modificado"]
@@ -241,7 +240,7 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
     kept_text = " ".join(_element_text_cached(base, by_id[r["element"]], cache) or ""
                          for r in result["rows"] if r["status"] == "incluido" and r["element"] in by_id)
     decisions = {str(d["id"]): d for d in governing_decisions(project_id, change_id)}
-    partition = read_json(series_dir(base, change_id) / "partition.json", None)
+    partition = read_json(layout.artifact_path(base, "series_partition", change=change_id), None)
     closed = set((partition.get("closed") or {}) if isinstance(partition, dict) else {})
     lifecycle = story_lifecycle_state(project_id)
     rows_path = layout.artifact_path(base, "requirements", change=change_id)
@@ -331,8 +330,8 @@ def write_consolidation_control(project_id: str, change_id: str) -> Path:
         for element_id, need in needs.items():
             lines += [f"### {element_id}", _t("decision", language, gaps=", ".join(need["gaps"])),
                       _t("lines", language, lines=need["lines"]), _t("text", language), ""]
-    folder = control_dir(project_id, change_id)
-    path = folder / "consolidation_control.md"
+    base = workspace_path(project_id)
+    path = layout.artifact_path(base, "consolidation_control_md", change=change_id)
     write_text(path, "\n".join(lines).rstrip("\n") + "\n")
-    write_json(folder / "consolidation_control.json", result)
+    write_json(layout.artifact_path(base, "consolidation_control_json", change=change_id), result)
     return path

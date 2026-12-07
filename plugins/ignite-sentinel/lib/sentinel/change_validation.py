@@ -35,9 +35,9 @@ TEXT = {
         "series_closed_unit": "{unit} llega a {rid}, cerrada: proponé una release nueva con /split {project} --change {change} --propose",
         "series_next": "Proponé la serie de nuevo con /split {project} --change {change} --propose --source PROPUESTA.json y confirmala con --confirm.",
         "series_unit_next": "/split {project} --change {change} --move --unit <C-NN> --from <rA> --to <rB> --reason \"...\" --ba \"...\" --tech \"...\"",
-        "release_specs_old": "Las unidades de {rid} en {specs_dir}/{rid}/ están viejas: cambió la serie o el cambio desde que se derivaron.",
-        "release_specs_closed": "Las unidades de {rid} en {specs_dir}/{rid}/ se derivaron antes de que cerrara {closed}: lo que entregó no figura como preservado.",
-        "release_backlog_old": "Las historias de {rid} ({backlog_dir}/{rid}/stories.md) no salen de sus unidades actuales.",
+        "release_specs_old": "Las unidades de {rid} en {specs_dir}/ están viejas: cambió la serie o el cambio desde que se derivaron.",
+        "release_specs_closed": "Las unidades de {rid} en {specs_dir}/ se derivaron antes de que cerrara {closed}: lo que entregó no figura como preservado.",
+        "release_backlog_old": "Las historias de {rid} ({stories}) no salen de sus unidades actuales.",
         "release_specs_next": "/specs {project} --change {change} --release {rid} y después /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
         "decided_value": "{files} todavía dice {value}, que la decisión {gap} dejó de lado{decided}: viene de {element}.",
@@ -67,9 +67,9 @@ TEXT = {
         "series_closed_unit": "{unit} lands on {rid}, which is closed: propose a new release with /split {project} --change {change} --propose",
         "series_next": "Propose the series again with /split {project} --change {change} --propose --source PROPOSAL.json and confirm it with --confirm.",
         "series_unit_next": "/split {project} --change {change} --move --unit <C-NN> --from <rA> --to <rB> --reason \"...\" --ba \"...\" --tech \"...\"",
-        "release_specs_old": "The units of {rid} in {specs_dir}/{rid}/ are old: the series or the change moved since they were derived.",
-        "release_specs_closed": "The units of {rid} in {specs_dir}/{rid}/ were derived before {closed} closed: what it delivered is not listed as preserved.",
-        "release_backlog_old": "The stories of {rid} ({backlog_dir}/{rid}/stories.md) do not come from its current units.",
+        "release_specs_old": "The units of {rid} in {specs_dir}/ are old: the series or the change moved since they were derived.",
+        "release_specs_closed": "The units of {rid} in {specs_dir}/ were derived before {closed} closed: what it delivered is not listed as preserved.",
+        "release_backlog_old": "The stories of {rid} ({stories}) do not come from its current units.",
         "release_specs_next": "/specs {project} --change {change} --release {rid}, then /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
         "decided_value": "{files} still says {value}, which decision {gap} gave up{decided}: it comes from {element}.",
@@ -149,8 +149,8 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
         for row in stale_derivations(project_id, change_id):
             fields = {"rid": row["release"], "closed": row["closed_since"]}
             message = text[f"release_{row['layer']}_{row['why']}"].format(
-                change=change_id, specs_dir=layout.rel("specs_dir", change=change_id),
-                backlog_dir=layout.rel("backlog_dir", change=change_id), **fields)
+                change=change_id, specs_dir=layout.rel("specs_dir", change=change_id, release=row["release"]),
+                stories=layout.rel("release_stories", change=change_id, release=row["release"]), **fields)
             found.append((message, f"release_{row['layer']}_next", fields))
     return found
 

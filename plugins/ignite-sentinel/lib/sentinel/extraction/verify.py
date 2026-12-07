@@ -16,7 +16,7 @@ from ..changes import change_language, resolve_scope
 from ..core.io import read_json, write_json, write_text
 from ..core.paths import workspace_path
 from ..errors import InputError
-from . import extraction_dir
+from ..core import layout
 from .coverage import extraction_fingerprint
 from .inventory import _read_text, _split_lines, element_lines, load_inventory, span_text
 from .lines import format_ranges
@@ -43,7 +43,7 @@ _EXT_SOURCE = re.compile(r"`EXT:([^`]+)`")
 
 
 def verification_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "verification.json"
+    return layout.artifact_path(base, "extraction_verification", change=change_id)
 
 
 def _load(base: Path, change_id: str) -> dict:
@@ -129,7 +129,7 @@ def start_verification(project_id: str, change_id: str, sample: int | None = Non
     store = _load(base, change_id)
     number = max((int(r.get("n", 0)) for r in store["runs"]), default=0) + 1
     suffix = "muestra" if es else "sample"
-    path = extraction_dir(base, change_id) / "verify" / f"{number:03d}-{suffix}.md"
+    path = layout.artifact_path(base, "extraction_verify_dir", change=change_id) / f"{number:03d}-{suffix}.md"
     lines = [
         f"# Verificación {number} — {change_id}" if es else f"# Verification {number} — {change_id}", "",
         ("Releé cada elemento contra el pedido. Respondé en Resultados con `- ID: igual` o `- ID: difiere — qué falta o cambia`."

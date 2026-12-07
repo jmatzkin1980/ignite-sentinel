@@ -27,7 +27,6 @@ _EARS_FULL = re.compile(r"\bREQ-EARS-\d+\b")
 _ESCAPED_PIPE = "\\|"
 _CELL_SPLIT = re.compile(r"(?<!\\)\|")
 _SOURCE = re.compile(r"`([^`]+)`")
-RETIRED_EARS = Path("extraction") / "retired_ears.md"  # IMP-420: ids the project's extractor retired; never reused
 PROJECT_TABLE_HEADER = ["| ID | Pattern | Statement | Source |", "| --- | --- | --- | --- |"]
 
 
@@ -142,11 +141,20 @@ def change_requirements_path(base: Path, change_id: str | None) -> Path:
     return layout.artifact_path(base, "requirements", change=change_id)
 
 
+def known_change_ids(base: Path) -> list[str]:
+    """The changes of a workspace: the ones in its state, plus (0.5x layout) any folder of a change not in the state."""
+    from .core.io import read_json
+
+    found = {str(cid) for cid in (read_json(layout.artifact_path(base, "state"), {}).get("changes") or {})}
+    if layout.ACTIVE == "legacy":
+        found |= {path.parent.name for path in layout.artifact_path(base, "requirements_dir").glob("CHG-*/requirements.md")}
+    return sorted(found)
+
+
 def next_ears_index(base: Path) -> int:
     """The next REQ-EARS number: one past the highest in the project file and every change file."""
-    requirements = layout.artifact_path(base, "requirements_dir")
     files = [layout.artifact_path(base, "requirements"), layout.artifact_path(base, "retired_ears"),
-             *sorted(requirements.glob("CHG-*/requirements.md"))]
+             *[layout.artifact_path(base, "requirements", change=cid) for cid in known_change_ids(base)]]
     highest = 0
     for path in files:
         if path.is_file():

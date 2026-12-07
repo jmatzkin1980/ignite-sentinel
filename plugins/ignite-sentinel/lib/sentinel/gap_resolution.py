@@ -7,7 +7,7 @@ import shutil
 from pathlib import Path
 
 from . import rule_twins
-from .change_requirements import RETIRED_EARS, next_ears_index
+from .change_requirements import known_change_ids, next_ears_index
 from .coverage_question import (
     PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, move_conflicts, opened_since, recount, screen_overlap, screen_rows, snapshot,
 )
@@ -1198,9 +1198,11 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
         _screen_prose_reanswers(project_id, text, prose, change_id)
         return []
     start_index = _count_existing_ears(text)
-    if any(path.parent.glob("CHG-*/requirements.md")) or "`EXT:" in text or (path.parent / RETIRED_EARS).is_file():
+    base = workspace_path(project_id)
+    if (any(layout.artifact_path(base, "requirements", change=cid).is_file() for cid in known_change_ids(base))
+            or "`EXT:" in text or layout.artifact_path(base, "retired_ears").is_file()):
         # IMP-388 / IMP-420: a change or the project extraction already took ids; never reuse one.
-        start_index = max(start_index, next_ears_index(path.parent.parent) - 1)
+        start_index = max(start_index, next_ears_index(base) - 1)
     lines: list[str] = []
     if "## Normalized Requirements (EARS)" not in text:
         lines.append("\n## Normalized Requirements (EARS)\n")

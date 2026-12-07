@@ -35,7 +35,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Callable, Iterator
+from typing import Any, Callable, Iterable, Iterator
 
 LAYOUT_VERSION = 2
 DOORS = ("1_sources", "2_work", "3_deliverables", "4_changes")
@@ -362,7 +362,7 @@ INIT_DIR_KEYS = (
 
 _SCOPES = {"project": (False, False), "change": (True, False), "release": (False, True), "both": (True, True)}
 _CHANGE_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
-_RELEASE_RE = re.compile(r"r\d+", re.IGNORECASE)
+_RELEASE_RE = re.compile(r"r\d+(?:\.\d+)*", re.IGNORECASE)  # r1, r1.1: the id of a release, dotted when split
 _JSON_SUFFIXES = (".json", ".jsonl")
 _LEGACY_TOP_RE = re.compile(r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
 _LEGACY_ANY_TOP_RE = re.compile(
@@ -500,6 +500,20 @@ def change_root(base: Path, change_id: str) -> Path:
     return Path(base) / "4_changes" / change_id
 
 
+def outermost(paths: Iterable[Path]) -> list[Path]:
+    """``paths`` in order, without a duplicate and without a path that sits inside another of them.
+
+    A scan over the roots of a project and of its changes: in the 0.5x layout a change's folders are inside the
+    project's (they drop out), in v2 they are apart (they stay), and no file is read twice either way."""
+    kept: list[Path] = []
+    for path in map(Path, paths):
+        if any(path == other or other in path.parents for other in kept):
+            continue
+        kept = [other for other in kept if path not in other.parents]
+        kept.append(path)
+    return kept
+
+
 # --- kinds of 1_sources/ -----------------------------------------------------------------------------------
 
 
@@ -608,7 +622,7 @@ def _legacy_regex(entry: Entry, template: str) -> tuple[re.Pattern[str], int]:
                 out.append(rf"(?P<name>[^/]*(?:{suffixes}))" if suffixes else r"(?P<name>[^/]+)")
                 literal += max((len(s) for s in entry.suffixes), default=0)
             elif token == "/{release}":
-                out.append(r"(?:/(?P<release>r\d+))?")
+                out.append(r"(?:/(?P<release>r\d+(?:\.\d+)*))?")
             elif token:
                 literal += len(token)
                 out.append(re.escape(token))
@@ -618,7 +632,7 @@ def _legacy_regex(entry: Entry, template: str) -> tuple[re.Pattern[str], int]:
     if insert_change:
         pattern += r"(?:/(?P<change>CHG-\d{3,}))?"
     if insert_release:
-        pattern += r"(?:/(?P<release>r\d+))?"
+        pattern += r"(?:/(?P<release>r\d+(?:\.\d+)*))?"
     if rest:
         literal += 1
         pattern += "/" + piece(rest)

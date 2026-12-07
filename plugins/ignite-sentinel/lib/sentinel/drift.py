@@ -111,7 +111,7 @@ def unverifiable_derived(project_id: str) -> list[str]:
     registry = registry if isinstance(registry, dict) else {}
     from .changes import is_change_only
 
-    # IMP-435 (B-23): a workspace that only holds changes has no project backlog; the stories in `04_backlog/` are the
+    # IMP-435 (B-23): a workspace that only holds changes has no project backlog; the stories in the backlog folder are the
     # change's, and `/backlog` without `--change` is refused there, so there is nothing to fingerprint or regenerate
     change_only = is_change_only(project_id)
     return [
