@@ -555,12 +555,13 @@ def apply_structured_gap_responses(
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))
     seed_ids = materialize_resolution_seeds(project_id, result["closed"], change_id)  # type: ignore[arg-type]
     decision_ids = materialize_resolution_decisions(project_id, result["closed"], change_id)  # type: ignore[arg-type]
-    from .coverage_question import apply_answers, opened_since, recount, snapshot  # IMP-441 (D-43)
+    from .coverage_question import apply_answers, opened_since, recount, screen_overlap, snapshot  # IMP-441 (D-43)
 
-    apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
     before_questions = snapshot(project_id)
+    apply_answers(project_id, result["closed"])  # type: ignore[arg-type]
     same_rules: list[dict[str, str]] = []
     ears_ids = materialize_ears_requirements(project_id, result["closed"], change_id, same_rules)  # type: ignore[arg-type]
+    screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
     opened = opened_since(project_id, before_questions)
     if opened:
         recount(project_id, result)

@@ -23,7 +23,7 @@ from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
 from tests.guide_paths import ROOT
 from tests.inc9d_support import JsonBackend, P, cli, coverage_gaps, gap_rows, ok, stage, workdir
-from tests.test_guide_scenarios_inc9d_coverage import LABELS
+from tests.test_guide_scenarios_inc9d_coverage import LABELS, coverage_answer
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -256,6 +256,175 @@ class TestOverlapEs(Walk, unittest.TestCase):
             res = cli("resolve-gaps", P, "--source", "input/overlap-answers.md")
             self.assertEqual(res.code, 0, res.err)
             self.assertEqual(dict(self.questions())[question], "ANSWERED")
+
+
+def proposal(element: str, lines: int, quote: str, statement: str) -> str:
+    return f"### {element}\n- Treatment: requirement\n- Lines: {lines}-{lines}\n- Quote: \"{quote}\"\n- Statement: {statement}\n"
+
+
+BR05 = (26, "A rejected registration must keep the rejection reason and can be resubmitted once.")
+BR06 = (27, "Supplier records must be kept for ten years after the supplier is deactivated.")
+
+
+class TestOverlapFixRound1(Walk, unittest.TestCase):
+    def pair_ids(self) -> dict[str, str]:
+        """{extraction element: question id} of the four first pairs."""
+        out = {}
+        for el in ("BR-01", "BR-02", "BR-03", "BR-04"):
+            out[el] = self.question_of(self.rule_of(el)["id"])
+        return out
+
+    def answer_all(self, options: dict[str, str]) -> None:
+        pairs = self.pair_ids()
+        Path("input/overlap-answers.md").write_text(overlap_answer("en", {pairs[el]: letter for el, letter in options.items()}),
+                                                    encoding="utf-8")
+        ok("resolve-gaps", P, "--source", "input/overlap-answers.md")
+        ok("specs", P)
+        ok("backlog", P)
+
+    def story_state(self, rule: str) -> str:
+        found = []
+        for path in (workspace_path(P) / "04_backlog").glob("US-*.md"):
+            text = path.read_text(encoding="utf-8")
+            if any(f"`{rule}`" in line for line in text.splitlines() if line.startswith("| Product requirement")):
+                found.append("Stale" if "Stale" in text else "live")
+        self.assertEqual(len(found), 1, f"expected one story for {rule}: {found}")
+        return found[0]
+
+    def gap_rule_of(self, words: str) -> str:
+        return next(r["id"] for r in rules() if words in r["statement"] and "GAP-BUSINESS-RULES" in r["source"])
+
+    def test_next_names_the_overlap_question_with_its_own_key_and_option_c(self) -> None:
+        with workdir():
+            self.answer_first()
+            ids = [question for question, _ in self.questions()]
+            step = ok("next", P).json
+            self.assertEqual(step["key"], "overlap_question", step)
+            self.assertIn("Option: C", step["text"])
+            self.assertIn("keep both", step["text"])
+            self.assertTrue(all(question in step["text"] for question in ids), step["text"])
+            from sentinel.mcp import run_cli
+
+            self.assertEqual(run_cli(["next", P])["output"]["key"], "overlap_question")
+
+    def test_answer_b_retires_only_the_gap_rule(self) -> None:
+        with workdir():
+            self.answer_first()
+            self.answer_all({"BR-01": "B", "BR-02": "B", "BR-03": "B", "BR-04": "B"})
+            for el in ("BR-01", "BR-02", "BR-03", "BR-04"):
+                self.assertEqual(self.story_state(self.rule_of(el)["id"]), "live", el)
+            self.assertEqual(self.story_state(self.gap_rule_of(BANK)), "Stale")
+            self.assertEqual(ok("next", P).json["key"] != "overlap_question", True)
+
+    def test_an_answer_can_change_from_a_to_c_and_back(self) -> None:
+        with workdir():
+            self.answer_first()
+            bank_ext = self.rule_of("BR-04")["id"]
+            self.answer_all({"BR-01": "A", "BR-02": "A", "BR-03": "A", "BR-04": "A"})
+            self.assertEqual(self.story_state(bank_ext), "Stale")
+            self.answer_all({"BR-04": "C"})
+            self.assertEqual(self.story_state(bank_ext), "live")
+            self.assertEqual(self.story_state(self.gap_rule_of(BANK)), "live")
+            self.answer_all({"BR-04": "A"})
+            self.assertEqual(self.story_state(bank_ext), "Stale")
+            self.answer_all({"BR-04": "B"})
+            self.assertEqual(self.story_state(self.gap_rule_of(BANK)), "Stale")
+            self.assertEqual(self.story_state(bank_ext), "live")
+
+    def test_every_similar_extraction_row_is_asked_on_its_own(self) -> None:
+        with workdir():
+            self.start()
+            self.answer_rules()
+            same = self.gap_rule_of("already registered")
+            first = proposal("BR-02", 23, "A tax id that is already registered must be rejected and the existing supplier must be shown to the analyst.",
+                             "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the existing supplier.")
+            second = proposal("BR-05", *BR05, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the supplier and its status.")
+            Path("input/two.md").write_text(first + "\n" + second, encoding="utf-8")
+            self.extract("input/two.md")
+            asked = [r["id"] for r in gap_rows() if str(r["id"]).startswith("GAP-COV-") and same in str(r["evidence_mention"])]
+            self.assertEqual(len(asked), 2, asked)
+            self.assertEqual(len(set(asked)), 2)
+            # C on one, A on the other; a later similar row (BR-06) is asked again
+            Path("input/two-answers.md").write_text(overlap_answer("en", {asked[0]: "C", asked[1]: "A"}), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/two-answers.md")
+            third = proposal("BR-06", *BR06, "When an analyst enters a tax id that is already registered, the system shall reject the registration and show the supplier.")
+            Path("input/third.md").write_text(third, encoding="utf-8")
+            self.extract("input/third.md")
+            after = [r["id"] for r in gap_rows() if str(r["id"]).startswith("GAP-COV-") and same in str(r["evidence_mention"])]
+            self.assertEqual(len(after), 3, after)
+            again = ok("extract", P, "--confirm", "all").json
+            self.assertFalse(again.get("coverage_questions"))
+            self.assertEqual(len([r for r in gap_rows() if str(r["id"]).startswith("GAP-COV-")]), len(self.questions()))
+
+    def test_a_coverage_answer_that_frees_a_rule_screens_it_at_once(self) -> None:
+        from tests.test_h29_reanswer_sync import V1, V2
+
+        with workdir():
+            self.start()
+            Path("input/v1.md").write_text(V1, encoding="utf-8")
+            Path("input/v2.md").write_text(V2, encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/v1.md")
+            ok("resolve-gaps", P, "--source", "input/v2.md")
+            (rules_question, _), = self.questions()
+            similar = proposal("BR-05", *BR05, "When a registration waits more than 5 working days in the approvals queue, the system shall send an e-mail reminder to the Head of Purchasing and the Purchasing analyst.")
+            Path("input/similar.md").write_text(similar, encoding="utf-8")
+            result = self.extract("input/similar.md")
+            self.assertFalse(result.get("coverage_questions"), "the pending rules were compared while a question holds them")
+            Path("input/cov.md").write_text(coverage_answer("en", rules_question, "A"), encoding="utf-8")
+            done = ok("resolve-gaps", P, "--source", "input/cov.md").json
+            overlap = [q for q, status in self.questions() if q != rules_question and status == "OPEN"]
+            self.assertEqual(len(overlap), 1, self.questions())
+            self.assertEqual(done.get("coverage_questions"), overlap)
+
+    def test_a_reanswer_adding_a_rule_the_extraction_holds_opens_no_question(self) -> None:
+        r1 = "If the tax id fails the check-digit validation, then the system shall block the registration."
+        r2 = "When an analyst enters a tax id that is already registered, the system shall reject the registration."
+        r3 = "The system shall keep supplier records for ten years after the supplier is deactivated."
+
+        def answer(*texts: str) -> str:
+            return ("### GAP-BUSINESS-RULES\n- Answer: " + " ".join(texts) + "\n- Owner / source: Head of Purchasing\n"
+                    "- Evidence or reference: Synthetic Purchasing workshop\n- Decision status: confirmed\n")
+
+        with workdir():
+            self.start()
+            Path("input/a1.md").write_text(answer(r1, r2), encoding="utf-8")
+            Path("input/a2.md").write_text(answer(r1, r2, r3), encoding="utf-8")
+            ok("resolve-gaps", P, "--source", "input/a1.md")
+            Path("input/p6.md").write_text(proposal("BR-06", *BR06, r3), encoding="utf-8")
+            self.extract("input/p6.md")
+            before = len(rules())
+            done = ok("resolve-gaps", P, "--source", "input/a2.md").json
+            self.assertEqual(self.questions(), [], "the repeat opened a replace-or-complement question")
+            self.assertNotIn("coverage_questions", done)
+            self.assertTrue(done.get("rules_already_decided"), done.keys())
+            self.assertEqual(len(rules()), before, "a rule was written twice")
+
+    def test_option_c_exists_only_on_overlap_questions(self) -> None:
+        from sentinel.coverage_question import KIND_RULES, coverage_gap, overlap_gap
+        from sentinel.gaps import question_option_labels
+
+        rule = {"id": "REQ-EARS-001", "statement": "When x, the system shall y."}
+        other = {"id": "REQ-EARS-002", "statement": "When x, the system shall z."}
+        self.assertEqual(question_option_labels(coverage_gap(KIND_RULES, "GAP-X", [rule], [other], "en")["question"]), ["A", "B"])
+        for language in ("en", "es"):
+            self.assertEqual(question_option_labels(overlap_gap("GAP-X", rule, other, "BR-01", language)["question"]), ["A", "B", "C"])
+
+
+class TestOverlapEsMoot(Walk, unittest.TestCase):
+    lang = "es"
+
+    def test_rejecting_the_extraction_row_closes_its_question_as_moot(self) -> None:
+        with workdir():
+            self.answer_first()
+            self.assertEqual(len(self.questions()), 2)
+            row_one = self.rule_of("RN-01")["id"]
+            moot_question = self.question_of(row_one)
+            ok("extract", P, "--reject-item", "RN-01", "--reason", "el pedido corrige esta regla")
+            status = dict(self.questions())
+            self.assertEqual(status[moot_question], "CLOSED")
+            self.assertEqual(sum(1 for value in status.values() if value == "OPEN"), 1, status)
+            row = next(r for r in gap_rows() if r["id"] == moot_question)
+            self.assertIn("ya no hace falta", row["resolution_note"])
 
 
 if __name__ == "__main__":

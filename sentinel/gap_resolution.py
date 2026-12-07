@@ -220,10 +220,11 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # IMP-026: confirmed answers already written in EARS syntax are normalized
     # into requirements.md as testable statements. Prose answers stay as prose.
     # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
-    coverage_choices = apply_answers(project_id, resolution_results["closed"])
     coverage_before = snapshot(project_id)
+    coverage_choices = apply_answers(project_id, resolution_results["closed"])
     same_rules: list[dict[str, str]] = []
     ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id, same_rules)
+    screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
     coverage_opened = opened_since(project_id, coverage_before)
     if coverage_opened:
         recount(project_id, resolution_results)
@@ -1171,14 +1172,15 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
-    candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)
     if candidates:  # H29-07: a rule word for word an extraction row in force is the same rule: not written twice
         from .coverage_question import already_extracted
         from .generation import parse_ears_requirements
 
+        # before the identical re-answer check, so a re-answer that adds only a rule the extraction already holds is a repeat
         candidates, same = already_extracted(project_id, candidates, parse_ears_requirements(text) if "REQ-EARS-" in text else [])
         if same and already_decided is not None:
             already_decided.extend(same)
+    candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)
     if not candidates:
         _screen_prose_reanswers(project_id, text, prose, change_id)
         return []

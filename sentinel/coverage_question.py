@@ -545,6 +545,8 @@ def _rules_by_origin(project_id: str, rows: list[dict[str, Any]]) -> tuple[list[
     from .compilers.specs import _EARS_SOURCE_RE, rules_out_of_force
 
     out = rules_out_of_force(project_id, rows, reconcile=False)
+    overlaps = {i for i, e in questions(project_id).items() if e.get("kind") == KIND_OVERLAP}
+    out = {rule: why for rule, why in out.items() if not (why.get("pending") and why["pending"] in overlaps)}  # pairs ask on their own
     from_gap: list[dict[str, str]] = []
     from_extraction: list[dict[str, str]] = []
     for row in rows:
@@ -616,17 +618,14 @@ def screen_overlap(project_id: str, language: str) -> list[str]:
     known = {str(r.get("id", "")) for r in rows}
     gone = [i for i, e in found.items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open"
             and any(str(item.get("id")) not in known for item in [*e.get("old", []), *e.get("new", [])])]
-    paired = {str(item["id"]) for e in found.values() if e.get("kind") == KIND_OVERLAP and e.get("status") != "moot"
-              for item in [*e.get("old", []), *e.get("new", [])] if isinstance(item, dict) and "id" in item}
     from_gap, from_extraction = _rules_by_origin(project_id, rows)
-    from_gap = [r for r in from_gap if r["id"] not in paired]
-    from_extraction = [r for r in from_extraction if r["id"] not in paired]
-    replaces, _uncovered = match_by_text(from_gap, from_extraction)
-    by_gap = {r["id"]: r for r in from_gap}
-    by_extraction = {r["id"]: r for r in from_extraction}
     opened: list[str] = []
-    for gap_rule in sorted(replaces):
-        old, new = by_gap[gap_rule], by_extraction[replaces[gap_rule]]
+    # owner rule: every pair above the threshold is asked (no silent keep-both for a second similar row), each with its own
+    # deterministic id; a pair already asked (any state) is skipped, so a re-run opens nothing
+    pairs = sorted(((old, new) for old in from_gap for new in from_extraction
+                    if _similarity(old["statement"], new["statement"]) >= MATCH_THRESHOLD),
+                   key=lambda pair: (pair[0]["id"], pair[1]["id"]))
+    for old, new in pairs:
         if flat_statement(old["statement"]) == flat_statement(new["statement"]):
             continue
         pair_old, pair_new = {"id": old["id"], "statement": old["statement"]}, {"id": new["id"], "statement": new["statement"]}
@@ -910,6 +909,11 @@ def recount(project_id: str, result: dict[str, Any]) -> None:
     path = series_scope(project_id).gaps_path
     if path.exists():
         result["counts"] = count_gaps([r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r.get("id") != "NONE"])
+
+
+def open_overlap_question_ids(project_id: str) -> list[str]:
+    """H29-07: the overlap questions (a gap-answer rule and an extraction row: one rule or two?) still open, by id."""
+    return sorted(i for i, e in questions(project_id).items() if e.get("kind") == KIND_OVERLAP and e.get("status") == "open")
 
 
 def open_question_ids(project_id: str) -> list[str]:
