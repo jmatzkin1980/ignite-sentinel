@@ -20,6 +20,10 @@ Correction 2 after the guide walk: duplicate rules, decided values, `/next` plac
 - CD-05: `/brief` readiness for a v2 brief reports the brief's own sections 1 to 6 with the brief's own titles, counts filled subsections (populated, partial, pending) and computes coverage as filled subsections over total. Warnings name up to 8 pending subsections, then "+N more", and follow the project language. v1 briefs are unchanged.
 - CD-06: `python -m sentinel.mcp --describe` lists the parameters each tool really requires (`sentinel_status`, `sentinel_story_status` and `sentinel_retrieve` fixed; retrieve needs `query` and `workflow` unless it is a timeline).
 - CD-08: the `--release` with `--change` refusal for an unknown change follows the workspace language.
+- SC-04 (undo): when an answered replacement is undone (A/B changed to C), the written-back twin that is again identical to its survivor is taken out as a twin of the older row, its restored question closes as moot, and no second story is built. A clashing re-answer keeps the previous valid answer in force and rejects only the new letter.
+- SC-06 (reopen): a decision whose gap is open again (or `reopened_false_premise`) is no longer listed under Decided values.
+- SC-10: `--impact` also accepts `construction` and `operational` (stored as `construccion` and `operativo`; English workspaces are shown the English words). `needs_input` and the placeholder refusal also cover the bare words `PATH`, `FILE`, `ARCHIVO`, `ID`, `GAP`, `TEXT`, `TEXTO` and choices such as `accepted|rejected`.
+- MCP tool descriptions of `backlog`, `resolve_gaps` and `extract` describe the overlap questions (`rules_already_decided`, `twins_retired`, `coverage_questions`).
 - Citations: with two sections of the same title (older `decisions.md` files), the one holding the cited id is used.
 
 ### Changed
@@ -28,6 +32,7 @@ Correction 2 after the guide walk: duplicate rules, decided values, `/next` plac
 - The brief readiness JSON for a v2 brief has a new shape: new fields, and its keys now mean the v2 sections.
 - The `/next` payload has a new key (`overlap_question`) and `needs_input`.
 - `decisions.md` has a new column (`Decided by`).
+- `brief_gate.strict` reads the new v2 readiness score (filled subsections over all subsections of sections 1 to 6), so a strict v2 workspace that passed in 0.53.0 can now stop at `BRIEF_BELOW_THRESHOLD`, or the reverse. The v2 readiness also has `sections_with_content` (sections with at least one subsection filled); `sections_populated` now counts only the fully filled ones, so it agrees with each section's `status`.
 
 ### Known limits
 
@@ -36,7 +41,6 @@ Correction 2 after the guide walk: duplicate rules, decided values, `/next` plac
 - The "Decided values" heading in `specs.md` is English in Spanish projects (`specs.md` is English).
 - The decided-values block is not counted in section 6 readiness or the 6.3 cascade.
 - "Any number" can list decisions that are not values.
-- If an answered replacement is later undone, an identical twin and its survivor may both be in force.
 
 ## [0.53.0] — 2026-12-06
 

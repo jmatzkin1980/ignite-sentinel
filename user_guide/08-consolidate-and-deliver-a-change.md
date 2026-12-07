@@ -203,8 +203,8 @@ The final brief is sealed with a verdict, and the questions that do not block th
 
 ```text
 $ python -m sentinel /export ALTA_PROV --artifact brief --change CHG-001 --final
-sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (9 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, ... GAP-SED-9C72B2D6). Items that hold back the build: ... Answer them or class them with /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (operativo does not block; use construccion if it does); /export without --final leaves a draft.
-next step: /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operativo --reason TEXT (skill: sentinel-discovery)
+sentinel error: /export --final refused: the verdict of CHG-001 is NOT_READY (9 deferred item(s) hold back the build: GAP-BUSINESS-RULE-WEAK-WORD-SMELL, GAP-CTP-MANUAL-STEP, ... GAP-SED-9C72B2D6). Items that hold back the build: ... Answer them or class them with /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operational --reason TEXT (operational does not block; use construction if it does); /export without --final leaves a draft.
+next step: /gaps ALTA_PROV --change CHG-001 --id GAP-BUSINESS-RULE-WEAK-WORD-SMELL --impact operational --reason TEXT (skill: sentinel-discovery)
 [exit 4]
 ```
 

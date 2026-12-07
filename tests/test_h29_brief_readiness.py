@@ -47,7 +47,11 @@ class TestBriefReadiness(unittest.TestCase):
             readiness = result["brief_section_readiness"]
             self.assertEqual(readiness["brief_version"], 2)
             self.assertGreater(readiness["coverage_score"], 0)
-            self.assertGreaterEqual(readiness["sections_populated"], 2)
+            by_status = [info["status"] for info in readiness["sections"].values()]
+            self.assertEqual(readiness["sections_populated"], by_status.count("populated"))  # review M-7: agrees with the statuses
+            self.assertEqual(readiness["sections_with_content"], len(by_status) - by_status.count("pending"))
+            self.assertGreater(readiness["sections_with_content"], readiness["sections_populated"])
+            self.assertGreaterEqual(readiness["sections_with_content"], 2)
             titles = own_titles()
             for sec, info in readiness["sections"].items():
                 self.assertEqual(info["title"], titles[sec])

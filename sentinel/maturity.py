@@ -93,7 +93,7 @@ def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: st
     """H29-12: the sections §1..§6 of a v2 brief, each with its own title and its filled subsections."""
     sections: dict[str, dict[str, object]] = {}
     poor: list[dict[str, object]] = []
-    filled_total = units_total = populated = 0
+    filled_total = units_total = populated = with_content = 0
     for sec in V2_READINESS_SECTIONS:
         units = v2_section_units(model, sec)
         pending = [sid for sid, body in units if not v2_unit_filled(body)]
@@ -110,7 +110,8 @@ def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: st
         }
         filled_total += filled
         units_total += len(units)
-        populated += 1 if filled else 0
+        with_content += 1 if filled else 0
+        populated += 1 if status == "populated" else 0
         if pending:
             feeding = _feeding(_GAPS_FOR_BRIEF_SECTION.get(sec, []), known_gaps)
             info["feeding_gaps"] = feeding
@@ -118,7 +119,8 @@ def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: st
         sections[sec] = info
     return {
         "coverage_score": round(filled_total / units_total, 3) if units_total else 0.0,
-        "sections_populated": populated,
+        "sections_populated": populated,  # fully filled: agrees with each section's `status`
+        "sections_with_content": with_content,  # at least one subsection filled (what the brief-to-PRD check needs)
         "sections_total": len(V2_READINESS_SECTIONS),
         "sections": sections,
         "poor_sections": poor,
