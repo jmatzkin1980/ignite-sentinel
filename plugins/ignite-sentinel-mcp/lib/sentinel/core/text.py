@@ -21,12 +21,19 @@ def project_language(project_id: str) -> str:
 
 
 _PLACEHOLDER_RE = re.compile(r"^<[^<>]+>$")
+# M-4 (0.54.0 review): the bare words Sentinel prints in the commands it suggests (`--source PATH`, `--id GAP`, `--reason TEXT`).
+# Exact, upper-case tokens only: a real reason or evidence text is never one of them. `accepted|rejected` (a choice between
+# words, no spaces) is a placeholder too.
+_PLACEHOLDER_WORDS = frozenset({"PATH", "FILE", "ARCHIVO", "ID", "GAP", "TEXT", "TEXTO"})
+_ALTERNATION_RE = re.compile(r"^[A-Za-z_]+(?:\|[A-Za-z_]+)+$")
 
 
 def is_placeholder(value: str) -> bool:
-    """True for a value that is entirely a placeholder: empty, `...`, `…` or `<something>` (H29-09)."""
+    """True for a value that is entirely a placeholder: empty, `...`, `…`, `<something>`, a bare word Sentinel prints for a
+    value to fill in (`PATH`, `FILE`, `ARCHIVO`, `ID`, `GAP`, `TEXT`, `TEXTO`) or a choice such as `accepted|rejected` (H29-09)."""
     text = str(value if value is not None else "").strip()
-    return text in {"", "...", "…"} or bool(_PLACEHOLDER_RE.match(text))
+    return (text in {"", "...", "…"} or text in _PLACEHOLDER_WORDS or bool(_PLACEHOLDER_RE.match(text))
+            or bool(_ALTERNATION_RE.match(text)))
 
 
 def placeholder_flags(command: str) -> list[str]:

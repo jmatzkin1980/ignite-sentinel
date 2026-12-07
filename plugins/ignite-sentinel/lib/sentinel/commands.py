@@ -388,13 +388,20 @@ def _validate(p: argparse.ArgumentParser) -> None:
     p.add_argument("--change", metavar="CHG-NNN", help="validate this change's artifacts instead of the project's")
 
 
+def normalize_impact(value: str) -> str:
+    """M-3 (0.54.0 review): `construction|operational` are accepted (`core/words.py`); the stored key stays Spanish."""
+    from .core.words import normalize_impact as canonical  # lazy: this module imports nothing from the package at load
+
+    return canonical(value)
+
+
 def _gaps(p: argparse.ArgumentParser) -> None:  # IMP-271 / F7: BA disposition on a gap an agentic channel raised
     p.add_argument("project_id")
     p.add_argument("--id", dest="gap_id")
     p.add_argument("--disposition", choices=("accepted", "rejected", "irrelevant"))
     p.add_argument("--reason", default="")
-    p.add_argument("--impact", choices=("construccion", "operativo"),
-                   help="class of a deferred question of a change (with --change, --id and --reason)")
+    p.add_argument("--impact", type=normalize_impact, choices=("construccion", "operativo"),
+                   help="class of a deferred question of a change (with --change, --id and --reason); construction and operational also work")
     p.add_argument("--change", metavar="CHG-NNN", help="regenerate this change's gaps instead of the project's")
     p.add_argument("--accept-prior", action="store_true",
                    help="close a pre-decided question of a change with its earlier decision (with --change and --id)")

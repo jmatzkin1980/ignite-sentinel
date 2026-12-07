@@ -7,6 +7,7 @@ answer), the twin is written back as a row of its own: it stays decided. `restor
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 STATE_KEY = "rule_twins"
@@ -168,3 +169,44 @@ def restore(project_id: str) -> list[dict[str, str]]:
     if len(keep) != len(found):  # links recorded meanwhile (a write-back dropped again) are kept as they are
         update_state(project_id, **{STATE_KEY: [i for i in links(project_id) if i in keep or i not in found]})
     return restored
+
+
+_EXTRACTION_SOURCE = re.compile(r"^`?EXT:([^`\s/]+)`?\s*/\s*`?([^`]*?)`?\s*$")
+
+
+def _remove_row(project_id: str, rule_id: str) -> bool:
+    from .change_requirements import change_requirements_path
+    from .core.io import write_text
+    from .workspace import workspace_path
+
+    path = change_requirements_path(workspace_path(project_id), None)
+    lines = path.read_text(encoding="utf-8").split("\n") if path.is_file() else []
+    kept = [line for line in lines if not line.startswith(f"| {rule_id} |")]
+    if len(kept) == len(lines):
+        return False
+    write_text(path, "\n".join(kept))
+    return True
+
+
+def absorb(project_id: str, survivor: dict[str, Any], twin: dict[str, Any]) -> bool:
+    """Review I-1 (0.54.0): two rows in force with the same statement are one rule; the newer one leaves the table as a twin.
+
+    Same treatment `already_extracted` / `already_answered` give at write time: the older row survives, the newer one is
+    remembered as a link (so it comes back if the survivor leaves) and no second story is built from it. Rows are
+    `{id, statement, source, pattern}`. Returns True when the twin was taken out."""
+    from .compilers.specs import _EARS_SOURCE_RE
+
+    by_gap = _EARS_SOURCE_RE.match(str(twin.get("source", "")).strip())
+    by_element = _EXTRACTION_SOURCE.match(str(twin.get("source", "")).replace(" / `a_confirmar`", "").strip())
+    if by_gap:
+        link = {"kind": GAP_TWIN, "survivor": str(survivor["id"]), "gap": by_gap.group(1), "record": by_gap.group(2),
+                "statement": str(twin["statement"]), "pattern": str(twin.get("pattern", ""))}
+    elif by_element:
+        link = {"kind": EXTRACTION_TWIN, "survivor": str(survivor["id"]), "element": by_element.group(1),
+                "statement": str(twin["statement"]), "cite": by_element.group(2)}
+    else:
+        return False
+    if not _remove_row(project_id, str(twin["id"])):
+        return False
+    record(project_id, link)
+    return True

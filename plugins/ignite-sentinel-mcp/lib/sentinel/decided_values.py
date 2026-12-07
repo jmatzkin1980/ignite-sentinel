@@ -31,6 +31,22 @@ class DecidedValue:
     event_id: str  # EVT-008
 
 
+def _unsettled_gaps(project_id: str, change_id: str | None) -> set[str]:
+    """Review I-2: the gaps whose row in gaps.md is not CLOSED now, or was reopened for a false premise.
+
+    A decision a later answer reopened is not a decided value any more. A gap with no row in gaps.md (a legacy or hand-built
+    log) is not judged: only a row that says it is open (or reopened) takes its decision out."""
+    from .gaps import parse_gap_rows
+    from .series_scope import series_scope
+
+    path = series_scope(project_id, change_id).gaps_path
+    if not path.is_file():
+        return set()
+    return {str(r.get("id", "")).strip("`") for r in parse_gap_rows(path.read_text(encoding="utf-8"))
+            if str(r.get("status", "")).strip("`").upper() != "CLOSED"
+            or str(r.get("closure_reason") or "").strip("`").strip().lower() == "reopened_false_premise"}
+
+
 def decided_values(project_id: str, change_id: str | None = None) -> list[DecidedValue]:
     """The confirmed decisions of a contradiction (`GAP-CTR-*`) or holding a number, newest first, one per gap.
 
@@ -59,8 +75,10 @@ def decided_values(project_id: str, change_id: str | None = None) -> list[Decide
             continue
         # the latest confirmed decision of a gap wins first; a later one that settles no value supersedes an earlier one
         latest[gap_id] = (position, DecidedValue(cells[0], gap_id, text, decided_by, source), kind.strip().lower())
+    unsettled = _unsettled_gaps(project_id, change_id)
     settled = [(position, value) for position, value, kind in latest.values()
-               if kind != NON_GOAL_KIND and (value.gap_id.startswith(CONTRADICTION_PREFIX) or re.search(r"\d", value.text))]
+               if kind != NON_GOAL_KIND and (value.gap_id.startswith(CONTRADICTION_PREFIX) or re.search(r"\d", value.text))
+               and value.gap_id not in unsettled]
     return [value for _, value in sorted(settled, key=lambda item: -item[0])]
 
 

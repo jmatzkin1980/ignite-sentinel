@@ -870,8 +870,8 @@ CHANGE_TEXT = {
         "export_not_ready": ("Resolve the open items before sealing the brief",
                              "The verdict of {cid} is NOT_READY ({blockers}), and /export --final does not seal a brief that "
                              "contradicts it. Answer each open non-blocking item (/resolve-gaps) or class it with "
-                             "/gaps {pid} --change {cid} --id GAP --impact operativo --reason \"…\" (construccion "
-                             "instead of operativo if it blocks; operational ones do not block). Without --final, /export leaves a draft."),
+                             "/gaps {pid} --change {cid} --id GAP --impact operativo --reason \"…\" (construction "
+                             "instead of operational if it blocks; operational ones do not block). Without --final, /export leaves a draft."),
         "consolidate": ("Consolidate the brief",
                         "{n} element(s) of {cid} not consolidated: the worksheet is 01_discovery/{cid}/consolidation_control.md"),
         "consolidate_confirm": ("Confirm the replacements",
