@@ -79,4 +79,16 @@ INC9C_LEDGER = {
     # H29-01 SC-01 metric in synced evidence, H29-02 SC-02 re-answer keeps both versions, H29-03 SC-03 answer-form fields,
     # H29-04 SC-07 retired rule still in specs, H29-05 SC-08 change on change does not ask, H29-06 SC-11 replace on Windows.
     "H29-01": "fixed", "H29-02": "fixed", "H29-03": "fixed", "H29-04": "fixed", "H29-05": "fixed", "H29-06": "fixed",
+    # 0.54.0 (H29 correction 2): H29-07 SC-04 gap answers vs extraction rows, H29-08 SC-06 decided values, H29-09 SC-10 /next placeholders,
+    # H29-10 SC-10 English words, H29-11 CD-01 /maturity before /ingest, H29-12 CD-05 v2 brief readiness, H29-13 CD-06 --describe required,
+    # H29-14 CD-08 unknown change language.
+    # H29-10 ruling: the stored keys stay the canonical Spanish ones (`contradicciones`, `pedido`, `linea_de_base`, `diseno_nuevo`,
+    # border `nuevo`/`pantalla`; a rename needs a migration, H29a may revisit); every input accepts the English alias and everything
+    # printed for an English workspace uses the English word (`sentinel/core/words.py`). Border words already had English aliases
+    # on input and an English display in the gaps template, so no border code changed.
+    # H29-07 ruling: the `--change` path is out of scope (a change's gap answers and extraction rows sit in the change's own table with a
+    # `Delta:` and are reconciled by its own questions; the project's requirements.md is where the two copies met and now ask).
+    # H29-08 ruling: the `--change` path is out of scope (change resolution writes no decisions.md rows; a change keeps its answers in its own gaps).
+    "H29-07": "fixed", "H29-08": "fixed", "H29-09": "fixed", "H29-10": "fixed", "H29-11": "fixed", "H29-12": "fixed",
+    "H29-13": "fixed", "H29-14": "fixed",
 }

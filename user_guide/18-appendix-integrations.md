@@ -826,7 +826,7 @@ The defaults are the CLI's, with two exceptions:
 | `sentinel_split` | A mode is required | `mode="assess"`, which only reads the brief and writes the split assessment |
 | `sentinel_prototype` | A mode is required | `mode="inventory"`, which only reads the ingested prototypes |
 
-`sentinel_retrieve` follows the CLI: `workflow` is required unless `timeline` is set, and no context pack is written unless `write_pack` is true. The chat command files of Claude Code and Kilo Code add `--write-pack` for you.
+`sentinel_retrieve` follows the CLI: `query` and `workflow` are required unless `timeline` is set, and no context pack is written unless `write_pack` is true. The chat command files of Claude Code and Kilo Code add `--write-pack` for you.
 
 A failed call returns an error with `code`, `kind`, `error` and `next_step`.
 

@@ -30,6 +30,7 @@ from typing import Any, Collection
 
 from .core.io import write_text
 from .core.time import utc_now
+from .core.words import display_role, normalize_role  # noqa: F401  (H29-10)
 
 SOURCE_ID_RE = re.compile(r"^F-(\d{2,})$")
 # Commands whose `source` argument is information entering the project.
@@ -115,6 +116,7 @@ def row_role(row: dict[str, Any]) -> str | None:
 
 
 def set_role(row: dict[str, Any], role: str, language: str = "en") -> None:
+    role = normalize_role(role)  # H29-10: the English word is accepted, the canonical key is stored
     if role not in SOURCE_ROLES:
         raise SourceRegistryError(
             f"rol desconocido: {role}; roles válidos: {', '.join(SOURCE_ROLES)}" if language == "es"

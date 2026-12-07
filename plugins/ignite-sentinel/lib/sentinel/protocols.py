@@ -178,7 +178,7 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
     if not base.exists():
         raise GateRefusal(f"Workspace not found: {project_id}. Run /init {project_id} first.")
 
-    from .core.state import load_durable_state
+    from .core.state import load_durable_state, nothing_ingested
 
     # IMP-331: a missing or broken state.json stops every project command before it writes.
     state = load_durable_state(project_id, require=True) or {}
@@ -189,7 +189,7 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
 
         refuse_change_only_specs(project_id, command)  # IMP-388: before the phase gate, which a change-only workspace trips
     # IMP-388/393: --change runs its own gates (brief, blocking gaps, unit rows, specs), not the project's phase.
-    if command in {"specs", "backlog"} and phase == "initialized" and not change:
+    if command in {"specs", "backlog"} and nothing_ingested(project_id, state) and not change:
         raise GateRefusal("Cannot generate downstream artifacts before /ingest creates discovery artifacts.")
 
     # IMP-393/431: with `--change`, `/backlog` and `/quality`, and (IMP-433) `/refine-backlog`, answer to the change's

@@ -154,7 +154,7 @@ To close a gap with what the baseline already says, confirm the answer and add t
     - Evidence or reference: `00_raw/06_baseline/sad-purchasing.md` "responds in under two seconds"
     - Closure reason: by_baseline
 
-It only closes from a source loaded as the baseline (/sources ... --load ... --role linea_de_base).
+It only closes from a source loaded as the baseline (/sources ... --load ... --role baseline).
 
 If the answer is in EARS ("When ..., the system shall ..."), declare what it does to the existing system; without this line the answer is not confirmed:
 

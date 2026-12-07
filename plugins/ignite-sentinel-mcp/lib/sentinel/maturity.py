@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 
 from .discovery import extract_functional_signals, extract_metric_signals, extract_personas, raw_input_text, split_evidence_sentences
-from .brief_model import BRIEF_SECTION_HEADINGS, LENS_TITLES, LENSES, display_title, load_brief_model, parse_brief
+from .brief_model import BRIEF_SECTION_HEADINGS, LENS_TITLES, LENSES, V2_READINESS_SECTIONS, display_title, load_brief_model, parse_brief, v2_section_title, v2_section_units, v2_unit_filled
 from .core.markdown import parse_table_rows
 from .agent_sweep import channel_dispositions
 from .ears import requirements_quality_report
@@ -15,6 +15,7 @@ from .memory import shared_broker
 from .core.graph import add_edge, add_node, nodes_by_type
 from .workspace import load_config, read_json, state_path, update_state, workspace_path
 from .core.io import write_text
+from .core.text import project_language
 
 
 # --- IMP-025: per-section brief readiness + soft /brief gate ------------------
@@ -77,11 +78,64 @@ def _feeding(gaps: list[str], known: set[str] | None) -> list[str]:
     return sorted(gaps if known is None else (gap for gap in gaps if gap in known))
 
 
-def brief_section_readiness(brief_text: str, known_gaps: set[str] | None = None) -> dict[str, object]:
-    """Classify narrative lenses 1-6 as populated/pending and score coverage (v1 or v2).
+def _v2_schema_title(sec: str, language: str) -> str:
+    """Final fix wave M-5: the title of a v2 section the brief lacks comes from the v2 schema (never the v1 heading), else `§N`."""
+    from .brief_schema import load_brief_schema
 
+    for section in load_brief_schema()["sections"]:
+        if str(section.get("id")) == sec:
+            titles = section.get("title") or {}
+            return str(titles.get("es" if language == "es" else "en") or f"§{sec}")
+    return f"§{sec}"
+
+
+def _v2_brief_section_readiness(model, known_gaps: set[str] | None, language: str) -> dict[str, object]:
+    """H29-12: the sections §1..§6 of a v2 brief, each with its own title and its filled subsections."""
+    sections: dict[str, dict[str, object]] = {}
+    poor: list[dict[str, object]] = []
+    filled_total = units_total = populated = with_content = 0
+    for sec in V2_READINESS_SECTIONS:
+        units = v2_section_units(model, sec)
+        pending = [sid for sid, body in units if not v2_unit_filled(body)]
+        filled = len(units) - len(pending)
+        status = "populated" if not pending else ("partial" if filled else "pending")
+        title = v2_section_title(model, sec) or _v2_schema_title(sec, language)
+        info: dict[str, object] = {
+            "status": status,
+            "title": title,
+            "subsections_filled": filled,
+            "subsections_total": len(units),
+            "evidence_citations": model.citation_count("\n".join(body for _, body in units)),
+            "pending_subsections": pending,
+        }
+        filled_total += filled
+        units_total += len(units)
+        with_content += 1 if filled else 0
+        populated += 1 if status == "populated" else 0
+        if pending:
+            feeding = _feeding(_GAPS_FOR_BRIEF_SECTION.get(sec, []), known_gaps)
+            info["feeding_gaps"] = feeding
+            poor.append({"section": sec, "title": title, "pending_subsections": pending, "feeding_gaps": feeding})
+        sections[sec] = info
+    return {
+        "coverage_score": round(filled_total / units_total, 3) if units_total else 0.0,
+        "sections_populated": populated,  # fully filled: agrees with each section's `status`
+        "sections_with_content": with_content,  # at least one subsection filled (what the brief-to-PRD check needs)
+        "sections_total": len(V2_READINESS_SECTIONS),
+        "sections": sections,
+        "poor_sections": poor,
+        "brief_version": 2,
+    }
+
+
+def brief_section_readiness(brief_text: str, known_gaps: set[str] | None = None, language: str = "en") -> dict[str, object]:
+    """Classify the brief's narrative sections as populated/pending and score coverage.
+
+    v1: the six lenses. v2: the sections §1-§6 of the brief with their own titles and filled subsections.
     With `known_gaps` (the ids in gaps.md) only those are named as feeding a section."""
     model = parse_brief(brief_text)
+    if model.version == 2:
+        return _v2_brief_section_readiness(model, known_gaps, language)
     sections: dict[str, dict[str, object]] = {}
     poor: list[dict[str, object]] = []
     populated = 0
@@ -105,17 +159,28 @@ def brief_section_readiness(brief_text: str, known_gaps: set[str] | None = None)
         "sections": sections,
         "poor_sections": poor,
     }
-    if model.version == 2:
-        readiness["brief_version"] = 2
     return readiness
+
+
+V2_PENDING_LIST_CAP = 8
 
 
 def brief_gate_warnings(readiness: dict[str, object], language: str = "en") -> list[str]:
     """Human-readable warnings naming poor sections and the gaps that feed them."""
     warnings: list[str] = []
+    v2 = readiness.get("brief_version") == 2
     for poor in readiness.get("poor_sections", []):  # type: ignore[union-attr]
         gaps = ", ".join(f"`{g}`" for g in poor["feeding_gaps"]) or ("contexto de dominio" if language == "es" else "domain context")
-        if language == "es":
+        if v2:
+            info = readiness["sections"][poor["section"]]  # type: ignore[index]
+            ids = list(poor["pending_subsections"])
+            extra = len(ids) - V2_PENDING_LIST_CAP
+            pending = ", ".join(ids[:V2_PENDING_LIST_CAP]) + ((f", +{extra} más" if language == "es" else f", +{extra} more") if extra > 0 else "")
+            if language == "es":
+                warnings.append(f"Sección {poor['section']} ({poor['title']}) tiene {info['subsections_filled']} de {info['subsections_total']} subsecciones completas (pendientes {pending}); alimentarla vía {gaps}.")
+            else:
+                warnings.append(f"Section {poor['section']} ({poor['title']}) has {info['subsections_filled']} of {info['subsections_total']} subsections filled (pending {pending}); feed it via {gaps}.")
+        elif language == "es":
             warnings.append(f"Sección {poor['section']} ({display_title(poor['section'], 'es')}) sin evidencia suficiente; alimentarla vía {gaps}.")
         else:
             warnings.append(f"Section {poor['section']} ({display_title(poor['section'], 'en')}) lacks enough evidence; feed it via {gaps}.")
@@ -363,7 +428,7 @@ def maturity_metrics(
     # IMP-025: per-section brief readiness once a brief exists.
     brief_path = base / "02_requirements" / "project-brief.md"
     if brief_path.exists():
-        metrics["brief_section_readiness"] = brief_section_readiness(brief_path.read_text(encoding="utf-8"), known_gap_ids(project_id))
+        metrics["brief_section_readiness"] = brief_section_readiness(brief_path.read_text(encoding="utf-8"), known_gap_ids(project_id), project_language(project_id))
     prd_path = base / "03_specs" / "prd.md"
     if prd_path.exists():
         metrics["prd_section_readiness"] = prd_section_readiness(prd_path.read_text(encoding="utf-8"), known_gap_ids(project_id))
@@ -441,18 +506,18 @@ def evaluate(project_id: str) -> dict[str, object]:
         trace_ids=["MATURITY-001"],
     )
     metrics = maturity_metrics(project_id, persist_development_readiness=True)
-    from .core.state import read_state
+    from .core.state import nothing_ingested, read_state
 
-    previous = read_state(project_id, {}).get("maturity_metrics") or {}  # IMP-300: derived half
+    current_state = read_state(project_id, {})
+    previous = current_state.get("maturity_metrics") or {}  # IMP-300: derived half
     if isinstance(previous, dict) and "maturity_score" in previous:
         metrics["trend_vs_previous_run"] = round(
             float(metrics["maturity_score"]) - float(previous["maturity_score"]), 3
         )
-    update_state(
-        project_id,
-        phase="maturity_evaluated",
-        maturity_metrics=metrics,
-    )
+    if nothing_ingested(project_id, current_state):
+        update_state(project_id, maturity_metrics=metrics)  # H29-11: the phase stays `initialized` before /ingest
+    else:
+        update_state(project_id, phase="maturity_evaluated", maturity_metrics=metrics)
     return {
         "readiness": readiness,
         "blocking_gaps": blocking_gaps,
@@ -514,9 +579,9 @@ def generate_project_brief(project_id: str) -> dict[str, object]:
     gate = config.get("brief_gate", {}) if isinstance(config.get("brief_gate", {}), dict) else {}
     threshold = float(gate.get("threshold", 0.5))
     strict = bool(gate.get("strict", False))
-    language = config.get("project_language") if config.get("project_language") in {"es", "en"} else "en"
+    language = project_language(project_id)
     brief_text = brief_path.read_text(encoding="utf-8")
-    readiness = brief_section_readiness(brief_text, known_gap_ids(project_id))
+    readiness = brief_section_readiness(brief_text, known_gap_ids(project_id), language)
     below = float(readiness["coverage_score"]) < threshold
     warnings = brief_gate_warnings(readiness, language) if below else []
     # IMP-118: soft governing gate on per-RU implementability. By default it

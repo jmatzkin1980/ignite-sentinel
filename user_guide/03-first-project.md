@@ -140,8 +140,8 @@ Real result (abridged):
 {
   "project_id": "ALTA_PROV",
   "project_brief": ".../02_requirements/project-brief.md",
-  "brief_section_readiness": { "coverage_score": 0.0, "sections_populated": 0, "sections_total": 6, "...": "..." },
-  "warnings": [ "Section 2 (Business Lens (actors)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
+  "brief_section_readiness": { "coverage_score": 0.18, "sections_populated": 5, "sections_total": 6, "...": "..." },
+  "warnings": [ "Section 2 (Business Lens) has 1 of 5 subsections filled (pending 2.2, 2.3, 2.4, 2.5); feed it via `GAP-USERS`.", "..." ],
   "blocked": false,
   "brief_settings": {
     "confirmed": true,
@@ -151,7 +151,7 @@ Real result (abridged):
 }
 ```
 
-**What it means:** the brief exists, all its sections are still pending, and the warnings name the gap that feeds each one. Open `project-brief.md`: where nothing is confirmed yet it shows a pending mark (an hourglass followed by *PENDING (gap)*), and near the top a line *Ready to build: no.* From now on, every answer you process rewrites the brief in place.
+**What it means:** the brief exists, but most of it is still pending: each section counts how many of its subsections are filled, and the warnings name the pending subsections and the gap that feeds each one. Open `project-brief.md`: where nothing is confirmed yet it shows a pending mark (an hourglass followed by *PENDING (gap)*), and near the top a line *Ready to build: no.* From now on, every answer you process rewrites the brief in place.
 
 If you are not sure which values fit, run `/brief ALTA_PROV` without the settings first to see Sentinel's proposal. That run writes a provisional brief in the older layout and opens the critical gap `GAP-BRIEF-PROFILE`; confirming closes the gap, but it stays in the list as a closed gap: every later count then shows one more gap in total and one more closed than the walk below (31 gaps in total where it shows 30, and one more closed). Skip this optional run if you want your numbers to match the walk. Profiles are `UI`, `API`, `BAT`, `INT`, `MIG`, `REG` and `MT`; combine them with commas (`--profile UI,REG`). Genesis is `greenfield`, `brownfield-integration`, `brownfield-extension` or `brownfield-replacement`. `MIG` only goes with `--genesis brownfield-replacement`.
 

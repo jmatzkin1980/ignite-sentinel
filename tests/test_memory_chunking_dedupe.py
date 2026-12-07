@@ -243,7 +243,8 @@ class DedupeTests(BrokerCase):
         _run(["ingest", self.project_id, "--source", str(self.temp / "raw.md")])
         self.source_id = _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md")])["source_id"]
         self.ws = workspace_path(self.project_id)
-        self.copy = next((self.ws / "07_changes").rglob("minutes*.md"))
+        # `minutes*.md` also matches minutes_impact_report.md, and a directory listing is only ordered on NTFS: name the copy
+        self.copy = next((self.ws / "07_changes").rglob("minutes.md"))
 
     def _artifacts_for(self, broker: ContextBroker, path: Path) -> list[str]:
         wanted = path.resolve()

@@ -18,6 +18,7 @@ from .errors import GateRefusal, InputError
 from .gaps import count_gaps, parse_gap_rows, render_gaps
 from .injection import shield_source
 from .core.text import unique_path
+from .core.words import display_role, localize_words
 from .lens_registry import SURFACE_TYPES, load_lens_checks
 from .secrets_scan import ingest_source, pii_report_enabled
 from .source_formats import read_source, target_suffix
@@ -785,7 +786,7 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
     from .sources import load_source_manifest
 
     def msg(spanish: str, english: str) -> str:
-        return spanish if es else english
+        return spanish if es else localize_words(english, "en")  # H29-10
 
     manifest = load_source_manifest(project_id)
     rows = [row for row in manifest.get("registry", []) if target in _resolved_keys(row)]
@@ -815,7 +816,7 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
     if role != "linea_de_base":
         return msg(
             f"by_baseline: `{rel}` ({sid}) está registrada como {role}: sólo la línea de base prueba que algo ya existe.",
-            f"by_baseline: `{rel}` ({sid}) is registered as {role}: only the baseline proves that something already exists.",
+            f"by_baseline: `{rel}` ({sid}) is registered as {display_role(role, 'en')}: only the baseline proves that something already exists.",
         )
     validity = row.get("validity", "current")
     if validity != "current":

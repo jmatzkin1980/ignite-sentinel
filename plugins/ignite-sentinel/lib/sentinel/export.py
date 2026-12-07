@@ -148,11 +148,13 @@ def _check_final_change(project_id: str, change_id: str) -> None:
         first = next((d for d in held if not d["classed"]), None) or (held[0] if held else None)
         reasons = "; ".join(found["blockers"])
         if held:
-            command = (f"/gaps {project_id} --change {change_id} --id {first['id']} "
-                       f"--impact operativo --reason {'TEXTO' if es else 'TEXT'}")
+            from .core.words import localize_words
+
+            command = localize_words(f"/gaps {project_id} --change {change_id} --id {first['id']} "
+                                     f"--impact operativo --reason {'TEXTO' if es else 'TEXT'}", "es" if es else "en")
             how_es = (f"Respondelos o clasificalos con {command} (operativo no frena; cambialo por construccion si frena); "
                       "/export sin --final deja un borrador.")
-            how_en = (f"Answer them or class them with {command} (operativo does not block; use construccion if it does); "
+            how_en = (f"Answer them or class them with {command} (operational does not block; use construction if it does); "
                       "/export without --final leaves a draft.")
         else:
             command = f"/next {project_id} --change {change_id}"

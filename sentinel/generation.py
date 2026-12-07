@@ -84,6 +84,7 @@ from .compilers.slicing import (
     title_for_spec_unit_story,
     trace_ids_for_spec_unit,
 )
+from .decided_values import decided_values
 from .gaps import parse_non_goals
 from .maturity import evaluate, known_gap_ids, parse_gap_answers, prd_gate_warnings, prd_section_readiness
 from .backlog.refinement import rerender_refinements, strip_refinement_section
@@ -290,6 +291,7 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     decision_text = read_artifact_text(base / "01_discovery" / "decisions.md")
     context["gap_answers"] = parse_gap_answers(seed_text + "\n" + decision_text)
     context["non_goals"] = parse_non_goals(decision_text)
+    context["decided_values"] = decided_values(project_id)  # H29-08: the values a confirmed decision settled, for the PRD and the specs
     context["raw_text"] = evidence_text
     state = read_json(state_path(project_id), {})
     # IMP-324: "es" or "en"; a missing or "auto" language used to default to Spanish here.

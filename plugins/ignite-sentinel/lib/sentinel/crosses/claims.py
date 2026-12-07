@@ -12,6 +12,7 @@ from pathlib import Path
 from ..core.grounding import resolve_quote
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
 from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows
+from ..core.words import display_role
 from ..source_registry import row_role
 from ..sources import load_source_manifest
 from ..workspace import workspace_path
@@ -384,9 +385,9 @@ def _check_citation(
             if side == "pedido":
                 rule = f"«Request:» quotes a request of {change_id} ({ids})"
             else:
-                rule = (f"«Design:» quotes a diseno_nuevo source ({ids}, or load the prototype with "
-                        f"/sources {project_id} --load FILE --role diseno_nuevo --change {change_id})")
-            errors.append(head + f"{source_id} is registered as {role or 'no role'}: {rule}")
+                rule = (f"«Design:» quotes a new_design source ({ids}, or load the prototype with "
+                        f"/sources {project_id} --load FILE --role new_design --change {change_id})")
+            errors.append(head + f"{source_id} is registered as {display_role(role, 'en') if role else 'no role'}: {rule}")
         return None
     quote = cite["quote"]
     minimum = MIN_REQUEST_QUOTE if side == "pedido" else MIN_DESIGN_QUOTE

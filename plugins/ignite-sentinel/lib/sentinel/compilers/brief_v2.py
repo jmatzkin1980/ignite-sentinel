@@ -39,6 +39,7 @@ from ..brief_model import (
 from ..brief_schema import applicability, load_brief_schema
 from ..core.io import read_json
 from ..core.markdown import parse_table_rows
+from ..decided_values import render_decided_values
 from ..deltas import DeltaStatus, delta_marker
 from ..source_registry import display_source_path
 
@@ -211,6 +212,8 @@ class BriefInputs:
     empty_na: dict[str, str] = field(default_factory=dict)  # {"reason", "condition"}: an empty place is N/A, not pending
     # IMP-414: annexes after A.provenance, each {"id", "title", "lines"}; the template keeps its two fixed annexes
     extra_annexes: list[dict[str, Any]] = field(default_factory=list)
+    # H29-08: the confirmed decisions that settled a value (`decided_values.DecidedValue`); §6 lists them when there are any
+    decided_values: list[Any] = field(default_factory=list)
 
 
 @dataclass
@@ -725,6 +728,13 @@ def render_brief_v2(inputs: BriefInputs) -> tuple[str, dict[str, Any]]:
     for extra in inputs.extra_annexes:
         annex_lines += [f"## {extra['id']} {extra['title']}", "", *extra["lines"], ""]
 
+    # H29-08: the values a confirmed decision settled, under the heading of §6, before 6.1 (the scope lists 6.1 and 6.2
+    # feed the release split and 6.3 is exempt from anchors; a decided value is neither a scope item nor derived). Each line cites the decision row of its gap, as every statement does.
+    title_6 = sections[6]["title"][lang]
+    decided = render_decided_values(
+        inputs.decided_values, lang, "####",
+        cite=lambda v: f"[[decisions § Gap Resolution Decisions # {v.gap_id} — {copy['supports']}: {title_6}]]")
+
     # §6.3 cascade against the previous v2 brief
     marker = w.schema["artifact_marker"]
     head = [marker, f"# {inputs.title}" if inputs.title else f"# Project Brief — {inputs.project_id}", ""]
@@ -732,6 +742,7 @@ def render_brief_v2(inputs: BriefInputs) -> tuple[str, dict[str, Any]]:
     draft = "\n".join(head + [line for sid in body for line in body[sid]] + annex_lines)
     cascade = _cascade(w, draft, inputs.previous_text)
     _fill(body["6"], "6.3", cascade)
+    body["6"][2:2] = decided  # H29-08: right under the heading of section 6, before 6.1
     text = "\n".join(head + [line for sid in body for line in body[sid]] + annex_lines).rstrip() + "\n"
 
     report = {
@@ -870,6 +881,7 @@ def confirmed_answers(text: str, registry: list[dict[str, Any]]) -> list[dict[st
 
 
 def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> BriefInputs:
+    from ..decided_values import decided_values
     from ..extraction.coverage import extraction_fingerprint, extraction_view
     from ..harvest import load_harvest
     from ..assumptions import assumption_rows
@@ -935,6 +947,7 @@ def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> 
         previous_text=brief_path.read_text(encoding="utf-8") if brief_path.exists() else "",
         place_facts=place_facts,
         place_blocks=place_blocks,
+        decided_values=decided_values(project_id),
     )
 
 

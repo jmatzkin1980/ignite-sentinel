@@ -5,6 +5,7 @@ import re
 
 from .compilers.specs import spec_unit_snapshot, spec_unit_statement
 from .core.markdown import parse_frontmatter, parse_table_rows
+from .core.text import project_language
 from .decisions import register_gate_override
 from .discovery.momtest import momtest_warning_line, scan_questions
 from .ears import requirements_quality_report
@@ -623,7 +624,7 @@ def check_brief_prd_continuity(
         checks.append({"id": "brief_to_prd", "status": "SKIP", "layer": "brief->prd", "artifact": "03_specs/prd.md"})
         return
 
-    brief = brief_section_readiness(brief_path.read_text(encoding="utf-8"))
+    brief = brief_section_readiness(brief_path.read_text(encoding="utf-8"), language=project_language(project_id))
     prd = prd_section_readiness(prd_path.read_text(encoding="utf-8"))
     mappings = {
         "1": ("1", "6"),
@@ -640,7 +641,8 @@ def check_brief_prd_continuity(
         if not isinstance(brief_sections, dict) or not isinstance(prd_sections, dict):
             continue
         source = brief_sections.get(brief_section, {})
-        if not isinstance(source, dict) or source.get("status") != "populated":
+        # H29-12: a v2 section with some filled subsections ("partial") is not empty
+        if not isinstance(source, dict) or source.get("status") not in ("populated", "partial"):
             continue
         populated_targets = [
             target

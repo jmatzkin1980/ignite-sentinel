@@ -116,19 +116,25 @@ def _title_matches(title: str, wanted: str) -> bool:
     return False
 
 
-def section_text(text: str, section: str, subblock: str = "") -> str | None:
-    """The body of `section` (and of `subblock` inside it), or None when it is not there."""
+def section_text(text: str, section: str, subblock: str = "", holding: str = "") -> str | None:
+    """The body of `section` (and of `subblock` inside it), or None when it is not there.
+
+    H29-08: when several headings carry the title (a decisions.md written before 0.54.0 has "Gap Resolution Decisions"
+    twice), the first one whose body holds the id `holding` is the section; with none, the first one, as before."""
     lines = text.splitlines()
     headings = _headings(lines)
 
-    def body(candidates: list[tuple[int, int, str]], wanted: str, start: int, stop: int) -> tuple[int, int] | None:
+    def body(candidates: list[tuple[int, int, str]], wanted: str, start: int, stop: int, holding: str = "") -> tuple[int, int] | None:
+        first = None
         for position, (index, level, title) in enumerate(candidates):
             if start <= index < stop and _title_matches(title, wanted):
                 end = next((i for i, lvl, _ in candidates[position + 1:] if lvl <= level and i < stop), stop)
-                return index, end
-        return None
+                if not holding or _id_in("\n".join(lines[index:end]), holding):
+                    return index, end
+                first = first or (index, end)
+        return first
 
-    span = body(headings, section, 0, len(lines))
+    span = body(headings, section, 0, len(lines), holding)
     if span is None:
         return None
     if subblock:
@@ -165,7 +171,7 @@ def validate_citation(citation: Citation, documents: dict[str, str], retired: di
     if text is None:
         findings.append(f"{where}: document {citation.doc!r} not found.")
         return findings
-    body = section_text(text, citation.section, citation.subblock)
+    body = section_text(text, citation.section, citation.subblock, citation.id)
     if body is None:
         target = f"section {citation.section!r}" + (f" › {citation.subblock!r}" if citation.subblock else "")
         findings.append(f"{where}: {target} not found in {citation.doc}.")

@@ -6,8 +6,11 @@ import re
 import shutil
 from pathlib import Path
 
+from . import rule_twins
 from .change_requirements import RETIRED_EARS, next_ears_index
-from .coverage_question import PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, opened_since, recount, screen_rows, snapshot
+from .coverage_question import (
+    PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, move_conflicts, opened_since, recount, screen_overlap, screen_rows, snapshot,
+)
 from .ears import classify_ears
 from .gaps import ASSUMED_CLOSURE, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
 from .knowledge.metabolism import metabolize_knowledge
@@ -17,6 +20,7 @@ from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unval
 from .sources import mark_source_processed, open_source_row, settle_answer_rerun, source_row
 from .core.graph import add_edge, add_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
+from .core.markdown import split_table_row, table_cell
 from .core.text import project_language, unique_path
 from .ids import EVENT_PREFIX
 from .workspace import read_json, read_state, state_path, update_state, utc_now, workspace_path
@@ -191,6 +195,15 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     else:
         write_text(gaps_path, render_gaps(project_id, resolution_results["gaps"], req_id, language))
 
+    # final fix wave (M-1): a coverage answer is applied BEFORE the report and the decisions, so one that clashes with another
+    # stays open (moved out of `closed`) and gets neither a confirmed decision row nor a line of "closed" in the report
+    coverage_before = snapshot(project_id)
+    twins_before = len(rule_twins.retired_log(project_id))
+    coverage_choices: list[dict] = []
+    if not change_id:
+        coverage_choices = apply_answers(project_id, resolution_results["closed"])
+        move_conflicts(resolution_results, coverage_choices, project_id)
+
     report_path = unique_path(target_dir / f"{source.stem}_gap_resolution_report.md")
     write_text(report_path, render_resolution_report(project_id, record_id, resolution_results))
     report_id = add_node(project_id, "DEC", "gap_resolution_report", report_path, "Gap resolution report", status="active")
@@ -217,10 +230,11 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     # IMP-026: confirmed answers already written in EARS syntax are normalized
     # into requirements.md as testable statements. Prose answers stay as prose.
     # IMP-441 (D-43): an answer A/B to a coverage question is applied first, then new rows that cover less open a question
-    coverage_choices = apply_answers(project_id, resolution_results["closed"])
-    coverage_before = snapshot(project_id)
-    ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id)
+    same_rules: list[dict[str, str]] = []
+    ears_ids = materialize_ears_requirements(project_id, resolution_results["closed"], record_id, same_rules)
+    screen_overlap(project_id, project_language(project_id))  # H29-07: rules a coverage answer just freed are compared too
     coverage_opened = opened_since(project_id, coverage_before)
+    twins_retired = rule_twins.retired_since(project_id, twins_before)
     if coverage_opened:
         recount(project_id, resolution_results)
     for node_id in ears_ids:
@@ -295,8 +309,12 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         result["brief_v2"] = brief_v2
     if coverage_opened:
         result["coverage_questions"] = coverage_opened
+    if same_rules:  # H29-07: gap-answer rules word for word an extraction row in force are not written twice
+        result["rules_already_decided"] = same_rules
     if coverage_choices:
         result["coverage"] = coverage_choices
+    if twins_retired:  # final fix wave: an identical twin dropped earlier shares the fate of the rule an answer retired
+        result["twins_retired"] = twins_retired
     return result
 
 
@@ -863,10 +881,12 @@ def apply_gap_responses(
                 continue
             if option_note:
                 findings.append(f"{gap['id']}: {option_note}")
-            if gap["id"].startswith(("GAP-CHQ-", COVERAGE_PREFIX)) and choice not in ("A", "B"):
+            letters = ("A", "B", "C") if gap["id"].startswith(COVERAGE_PREFIX) and "C" in gap_option_labels(gap) else ("A", "B")
+            if gap["id"].startswith(("GAP-CHQ-", COVERAGE_PREFIX)) and choice not in letters:
                 # IMP-412: which decision governs is the whole answer; without a valid option the clash stays open
                 # IMP-441: the same for a coverage question (does the new answer replace or complement)
-                note = (coverage_note(language) if gap["id"].startswith(COVERAGE_PREFIX) else
+                # H29-07: an overlap question also offers C (two different rules, keep both)
+                note = (coverage_note(language, letters) if gap["id"].startswith(COVERAGE_PREFIX) else
                         "elegí cuál rige con «Opción: A» u «Opción: B»" if language == "es"
                         else "say which one governs with \"Option: A\" or \"Option: B\"")
                 findings.append(f"{gap['id']}: {note}")
@@ -1051,6 +1071,31 @@ def materialize_resolution_seeds(project_id: str, closed: list[dict[str, str]], 
     return seed_ids
 
 
+DECISIONS_SECTION = "## Gap Resolution Decisions"
+DECISIONS_HEADER = "| Decision ID | Gap ID | Status | Decision | Decided by | Source | Kind |"
+LEGACY_DECISIONS_HEADER = "| Decision ID | Gap ID | Status | Decision | Source | Kind |"
+
+
+def _upgrade_decisions_tables(text: str) -> str:
+    """H29-08: a `decisions.md` written before the `Decided by` column gets the column, empty, in every table it has."""
+    lines = text.split("\n")
+    upgrading = False
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if stripped == LEGACY_DECISIONS_HEADER:
+            lines[index], upgrading = DECISIONS_HEADER, True
+        elif not stripped.startswith("|"):
+            upgrading = False
+        elif upgrading and stripped.startswith("| ---"):
+            lines[index] = "| --- | --- | --- | --- | --- | --- | --- |"
+        elif upgrading and stripped.startswith("| AUTO-DEC-"):
+            if len(split_table_row(stripped, strip_code_ticks=False)) == 6:
+                # the empty cell goes after the 4th cell separator of the raw line: the other bytes stay as they were
+                end = [m.end() for m in re.finditer(r"(?<!\\)\|", line)][4]
+                lines[index] = line[:end] + " |" + line[end:]
+    return "\n".join(lines)
+
+
 def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str]], change_id: str) -> list[str]:
     decisions = [gap for gap in closed if normalize_status(gap.get("decision_status", "")) in CONFIRMED_STATUSES]
     if not decisions:
@@ -1058,15 +1103,15 @@ def materialize_resolution_decisions(project_id: str, closed: list[dict[str, str
     path = workspace_path(project_id) / "01_discovery" / "decisions.md"
     if not path.exists():
         write_text(path, "# Decision Log\n\n")
-    rows = [
-        "\n## Gap Resolution Decisions\n\n",
-        "| Decision ID | Gap ID | Status | Decision | Source | Kind |\n",
-        "| --- | --- | --- | --- | --- | --- |\n",
-    ]
+    rows = []
     for index, gap in enumerate(decisions, start=1):
         kind = NON_GOAL_KIND if normalize_status(gap.get("decision_status", "")) in NOT_APPLICABLE_STATUSES else DECISION_KIND
-        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {gap['answer']} | `{change_id}` | {kind} |\n")
-    append_text(path, "".join(rows))
+        decided_by = table_cell(str(gap.get("decided_by") or gap.get("owner") or "").strip())  # H29-08: who decided, from `Owner / source:`
+        rows.append(f"| AUTO-DEC-{change_id}-{index:03d} | `{gap['id']}` | CONFIRMED | {table_cell(gap['answer'])} | {decided_by} | `{change_id}` | {kind} |\n")
+    text = _upgrade_decisions_tables(path.read_text(encoding="utf-8"))
+    if DECISIONS_SECTION not in text:  # H29-08: the section and its header are written once; later rows join the table
+        text = text.rstrip("\n") + f"\n\n{DECISIONS_SECTION}\n\n{DECISIONS_HEADER}\n| --- | --- | --- | --- | --- | --- | --- |\n"
+    write_text(path, text.rstrip("\n") + "\n" + "".join(rows))
     decision_ids = []
     for gap in decisions:
         decision_id = add_node(project_id, "DEC", "decision", path, f"Confirmed decision for {gap['id']}", status="confirmed", domain=gap.get("lens", "product"))
@@ -1116,7 +1161,8 @@ def ears_statements(answer: str) -> list[tuple[str, str]]:
     return [(text, pattern) for text, pattern in statements]
 
 
-def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]], change_id: str) -> list[str]:
+def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]], change_id: str,
+                                  already_decided: list[dict[str, str]] | None = None) -> list[str]:
     """Normalize confirmed EARS-shaped answers into requirements.md (IMP-026).
 
     Only answers already written in valid EARS syntax are accumulated; prose
@@ -1137,6 +1183,15 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     if not path.exists():
         return []
     text = path.read_text(encoding="utf-8")
+    if candidates:  # H29-07: a rule word for word an extraction row in force is the same rule: not written twice
+        from .coverage_question import already_extracted
+        from .generation import parse_ears_requirements
+
+        # before the identical re-answer check, so a re-answer that adds only a rule the extraction already holds is a repeat
+        candidates, same = already_extracted(project_id, candidates, parse_ears_requirements(text) if "REQ-EARS-" in text else [],
+                                              change_id)
+        if same and already_decided is not None:
+            already_decided.extend(same)
     candidates = _drop_identical_reanswers(project_id, text, candidates, change_id)
     if not candidates:
         _screen_prose_reanswers(project_id, text, prose, change_id)
@@ -1180,6 +1235,10 @@ def materialize_ears_requirements(project_id: str, closed: list[dict[str, str]],
     rows = parse_ears_requirements(text)
     per_gap.update(_prose_per_gap(project_id, rows, prose, change_id))
     held = screen_rows(project_id, rows, per_gap, change_id, project_language(project_id))
+    if screen_overlap(project_id, project_language(project_id)):  # H29-07 (SC-04): a rule like an extraction row asks, held pending
+        from .coverage_question import pending_rules
+
+        held |= {rule for rule in new_ids if rule in pending_rules(project_id)}
     # review I-2: only an answer that arrives once the project has its first backlog is stamped (legacy positional pairing)
     if project_backlog_exists(workspace_path(project_id)):
         stamped = [str(item) for item in read_state(project_id, {}).get("ears_after_backlog", [])]

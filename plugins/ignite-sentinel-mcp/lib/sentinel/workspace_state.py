@@ -13,6 +13,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from . import health_catalog as catalog
+from .core.state import nothing_ingested
 from .core.text import project_language
 from .health import collect_health, health_fixes
 from .health_text import PENDING_TEXT, render_line
@@ -111,7 +112,7 @@ def workspace_state(project_id: str, *, scope: str | None = None, change_id: str
             line = _line(key, kind, entry, language, scope)
             {catalog.BLOCKS: blockers, catalog.TRANSIENT: pending, catalog.WARNS: warnings}[line.cls].append(line)
     pending_fixes = list(_fixes(project_id, collected, [line.key for line in pending]))
-    if scope != catalog.RELEASE and read_json(state_path(project_id), {}).get("phase") == "initialized":
+    if scope != catalog.RELEASE and nothing_ingested(project_id, read_json(state_path(project_id), {})):
         pid = project_id
         key = PENDING_TEXT["en"]["initialized"].format(pid=pid)
         text = PENDING_TEXT[language]["initialized"].format(pid=pid)

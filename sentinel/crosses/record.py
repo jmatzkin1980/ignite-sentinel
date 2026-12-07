@@ -18,7 +18,7 @@ from ..core.time import utc_now
 from ..errors import InputError
 from ..gaps import count_gaps, parse_gap_rows, render_gaps
 from ..workspace import update_state, workspace_path
-from . import cross_path, crosses_dir, normalize_kind
+from . import cross_path, crosses_dir, display_kind, normalize_kind
 from .claims import TAG_NAMES, cross_sources, parse_claims, validate_claims
 from .state import write_cross_report
 
@@ -370,7 +370,7 @@ def skip_cross(project_id: str, change_id: str, kind: str, reason: str) -> dict[
         raise InputError(
             "--skip necesita --reason con el porqué: sin motivo no hay descarte" if es
             else "--skip needs --reason with the why: no reason, no waiver",
-            next_step=f'/cross {project_id} --change {change_id} --kind {kind} --skip --reason "…"')
+            next_step=f'/cross {project_id} --change {change_id} --kind {display_kind(kind, language)} --skip --reason "…"')
     from .state import cross_status
 
     base = workspace_path(project_id)
