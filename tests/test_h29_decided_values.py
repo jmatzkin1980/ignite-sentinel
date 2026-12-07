@@ -18,7 +18,7 @@ from sentinel.core.io import read_json
 from sentinel.core.paths import workspace_path
 from sentinel.decided_values import DecidedValue, decided_values
 from tests.guide_paths import ROOT
-from tests.inc9d_support import FX, FX9D, JsonBackend, P, gap_rows, ok, stage, workdir
+from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, gap_rows, ok, stage, workdir
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -184,6 +184,21 @@ class TestLegacyDecisionsLog(unittest.TestCase):
             self.assertNotIn("GAP-PRODUCT-ASIS-TOBE", by_gap)  # a non-goal is not a decided value
             self.assertEqual([v.gap_id for v in found], ["GAP-ACCEPTANCE", "GAP-CTR-2DBC01"])  # newest first
 
+
+    def test_the_citation_resolves_for_a_decision_in_the_second_of_two_legacy_sections(self) -> None:
+        with workdir():
+            self.start()
+            ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
+            ok("brief", P)
+            text = read("02_requirements/project-brief.md")
+            decisions = read("01_discovery/decisions.md")
+            self.assertEqual(decisions.count("## Gap Resolution Decisions"), 2)
+            registry = read_json(workspace_path(P) / "00_raw" / "source_manifest.json", {}).get("registry", [])
+            line = next(line for line in text.splitlines() if "80,000 USD" in line and "AUTO-DEC-EVT-004-001" in line)
+            self.assertEqual(validate_v2_artifact("brief", line, {"decisions": decisions}), [])
+            codes = {f["code"] for f in anchor_report(text, registry)["findings"]}
+            self.assertFalse(codes & {"unanchored", "unresolved"}, codes)
+            self.assertFalse([f for f in cli("validate", P).json["findings"] if "Gap Resolution Decisions" in f])
 
     def test_the_next_resolution_adds_the_column_to_the_old_tables_and_no_new_header(self) -> None:
         with workdir():
