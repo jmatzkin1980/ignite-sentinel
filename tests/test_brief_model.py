@@ -129,13 +129,15 @@ class V2ReadTests(unittest.TestCase):
         readiness = brief_section_readiness(v2_text())
         self.assertEqual(readiness["brief_version"], 2)
         sections = readiness["sections"]
-        self.assertEqual(sections["1"], {"status": "populated", "evidence_citations": 4})
-        self.assertEqual(sections["2"]["status"], "pending")  # 2.5 waits on the client
+        # H29-12: v2 sections §1..§6 with the brief's own titles and their filled subsections
+        self.assertEqual((sections["1"]["status"], sections["1"]["evidence_citations"], sections["1"]["title"]), ("populated", 4, "Overview"))
+        self.assertEqual(sections["2"]["status"], "partial")  # 2.5 waits on the client
+        self.assertEqual(sections["2"]["pending_subsections"], ["2.5"])
         self.assertEqual(sections["3"]["status"], "populated")
-        self.assertEqual(sections["4"]["status"], "pending")
-        self.assertEqual(sections["5"]["status"], "pending")
-        self.assertEqual(sections["6"], {"status": "populated", "evidence_citations": 1})
-        self.assertEqual(readiness["coverage_score"], 0.5)
+        self.assertEqual(sections["4"]["pending_subsections"], ["4.4"])
+        self.assertEqual(sections["5"]["pending_subsections"], ["5.7"])
+        self.assertEqual((sections["6"]["status"], sections["6"]["title"]), ("populated", "Release Agreements"))
+        self.assertEqual(readiness["coverage_score"], 0.857)
 
     def test_section_id_at_line(self):
         lines = v2_text().splitlines()
@@ -241,7 +243,7 @@ class V2WorkspaceTests(unittest.TestCase):
             state = read_workspace_state(tmp / "workspaces" / pid)
             readiness = state["maturity_metrics"]["brief_section_readiness"]
             self.assertEqual(readiness["brief_version"], 2)
-            self.assertEqual(readiness["coverage_score"], 0.5)
+            self.assertEqual(readiness["coverage_score"], 0.857)
             self.assertTrue((tmp / "workspaces" / pid / "03_specs" / "specs.md").exists())
             self.assertGreaterEqual(len(model["citations"]), 6)
             self.assertTrue(any("5.11" in section["title"] for section in model["sections"]))

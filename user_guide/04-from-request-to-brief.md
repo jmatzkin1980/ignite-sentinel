@@ -144,19 +144,32 @@ These decide which parts of the brief are required. Sentinel proposes values fro
    }
    ```
 
-   Real result of `/brief` (abridged): nothing is populated yet, and each brief section names the gaps that will feed it.
+   Real result of `/brief` (abridged): the report follows the sections of the brief itself (§1 to §6, with the titles the brief shows). Each section counts its filled subsections, lists the pending ones and names the gaps that will feed it.
 
    ```json
    {
      "brief_section_readiness": {
-       "coverage_score": 0.0,
-       "sections_populated": 0,
+       "coverage_score": 0.18,
+       "sections_populated": 5,
        "sections_total": 6,
        "sections": {
-         "2": { "status": "pending", "evidence_citations": 1, "feeding_gaps": ["GAP-USERS"] },
+         "2": {
+           "status": "partial",
+           "title": "Business Lens",
+           "subsections_filled": 1,
+           "subsections_total": 5,
+           "evidence_citations": 1,
+           "pending_subsections": ["2.2", "2.3", "2.4", "2.5"],
+           "feeding_gaps": ["GAP-USERS"]
+         },
          "...": "..."
-       }
+       },
+       "brief_version": 2
      },
+     "warnings": [
+       "Section 2 (Business Lens) has 1 of 5 subsections filled (pending 2.2, 2.3, 2.4, 2.5); feed it via `GAP-USERS`.",
+       "..."
+     ],
      "...": "..."
    }
    ```

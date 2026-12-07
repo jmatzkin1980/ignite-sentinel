@@ -371,7 +371,7 @@ class TestProjectJourney(_Folder):
     def test_english_workspace_brief_report_has_english_section_titles(self) -> None:
         """D-10: an English workspace shows no fixed Spanish section title in what /brief reports."""
         self.assertNotIn("stay in Spanish", section(FIRST, "First run end to end"))
-        self.assertIn("Business Lens (actors)", section(FIRST, S2))
+        self.assertIn("Section 2 (Business Lens)", section(FIRST, S2))
         warnings = " ".join(self.r["brief"].json["warnings"])
         self.assertNotIn("Identidad y Valor", warnings)
         self.assertNotIn("Lente de Negocio", warnings)

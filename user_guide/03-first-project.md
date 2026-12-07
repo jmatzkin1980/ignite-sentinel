@@ -140,8 +140,8 @@ Real result (abridged):
 {
   "project_id": "ALTA_PROV",
   "project_brief": ".../02_requirements/project-brief.md",
-  "brief_section_readiness": { "coverage_score": 0.0, "sections_populated": 0, "sections_total": 6, "...": "..." },
-  "warnings": [ "Section 2 (Business Lens (actors)) lacks enough evidence; feed it via `GAP-USERS`.", "..." ],
+  "brief_section_readiness": { "coverage_score": 0.18, "sections_populated": 5, "sections_total": 6, "...": "..." },
+  "warnings": [ "Section 2 (Business Lens) has 1 of 5 subsections filled (pending 2.2, 2.3, 2.4, 2.5); feed it via `GAP-USERS`.", "..." ],
   "blocked": false,
   "brief_settings": {
     "confirmed": true,
