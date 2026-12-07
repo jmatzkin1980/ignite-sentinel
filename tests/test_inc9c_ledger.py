@@ -15,7 +15,8 @@ from tests.guide_paths import INC9C_LEDGER
 TESTS = Path(__file__).resolve().parent
 SUITES = (tuple(sorted(path.name for path in TESTS.glob("test_guide_scenarios_*.py")))
           + tuple(sorted(path.name for path in TESTS.glob("test_h28_*.py")))
-          + tuple(sorted(path.name for path in TESTS.glob("test_h29_*.py"))) + ("test_consistency.py",))
+          + tuple(sorted(path.name for path in TESTS.glob("test_h29_*.py")))
+          + tuple(sorted(path.name for path in TESTS.glob("test_h29a_*.py"))) + ("test_consistency.py",))
 MARK = re.compile(r"^\s*@expected_defect\(\s*[\"']((?:D|H28|H29)-\d+[a-z]?)[\"']\s*\)", re.MULTILINE)
 
 
