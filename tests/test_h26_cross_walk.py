@@ -11,6 +11,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, run_cli, run_ok, waive_coherence  # noqa: E402
@@ -165,7 +166,7 @@ class CrossWalk(unittest.TestCase):
 
         # 9. the brief carries the crosses, the accepted surface and the contradiction decision
         run_ok(["brief", PID, "--change", CID])
-        base = Path("workspaces") / PID
+        base = workspace_path(PID)
         brief = next(base.rglob("project-brief.md")).read_text(encoding="utf-8")
         self.assertIn("Cruces: línea de base: hecho", brief_section(brief, 1))
         self.assertIn("pantalla — Historial de aprobaciones", brief_section(brief, 3))
@@ -185,7 +186,7 @@ class CrossWalk(unittest.TestCase):
         folders = [p for p in base.rglob("crosses") if p.is_dir()]
         self.assertTrue(folders)
         for folder in folders:
-            self.assertEqual(folder.parent.as_posix().split("/")[-2:], [layout.rel("discovery_dir"), CID], folder)
+            self.assertEqual(folder, layout.artifact_path(base, "crosses_dir", change=CID))
 
 
 if __name__ == "__main__":

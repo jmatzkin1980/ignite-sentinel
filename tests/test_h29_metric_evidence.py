@@ -12,6 +12,7 @@ from pathlib import Path
 
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, gap_rows, ok, stage, workdir
 from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -63,8 +64,8 @@ class TestMetricInClientEvidence(unittest.TestCase):
         with workdir():
             start()
             ok("resolve-gaps", P, "--source", "input/answers/metric.md")
-            (layout.artifact_path(Path("workspaces") / P, "specs_dir")).mkdir(exist_ok=True)
-            (layout.artifact_path(Path("workspaces") / P, "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+            (layout.artifact_path(workspace_path(P), "specs_dir")).mkdir(exist_ok=True)
+            (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
             self.assertTrue(any("note.md" in f for f in metric_findings()))
 
 

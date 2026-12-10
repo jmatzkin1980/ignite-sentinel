@@ -16,6 +16,7 @@ from sentinel.core import io as core_io
 from sentinel.errors import EXIT_BUSY, WorkspaceBusy, exit_code_for
 from tests.inc9d_support import FX, JsonBackend, P, cli, ok, stage, workdir
 from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -84,7 +85,7 @@ class TestAtomicWriteRetry(unittest.TestCase):
             ok("init", P)
             with mock.patch.object(traceability, "write_traceability_matrix", side_effect=held):
                 got = cli("ingest", P, "--source", "input/request_alta_en.md")
-            self.assertTrue((layout.artifact_path(Path("workspaces") / P, "gaps")).is_file(), "the ingest itself did not land")
+            self.assertTrue((layout.artifact_path(workspace_path(P), "gaps")).is_file(), "the ingest itself did not land")
         self.assertEqual(got.code, EXIT_BUSY)
         self.assertIn('"raw_id"', got.out, "the command's own result was not printed")
         self.assertNotIn("Run the command again.", got.err)

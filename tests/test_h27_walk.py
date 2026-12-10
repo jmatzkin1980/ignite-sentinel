@@ -15,6 +15,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, reproposal_block, run_cli, run_ok  # noqa: E402
@@ -188,7 +189,7 @@ class LongRequestWalk(unittest.TestCase):
         self.assertGreaterEqual(operativo, len(build))
 
         # 9. the brief carries the table of states as is; the next step is the final export
-        base = Path("workspaces") / PID
+        base = workspace_path(PID)
         table = [line for line in (EXTRACTION / "pedido_largo.md").read_text(encoding="utf-8").splitlines()[84:98]]
         brief = next(base.rglob("project-brief.md")).read_text(encoding="utf-8")
         for line in table:

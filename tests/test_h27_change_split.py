@@ -90,16 +90,16 @@ class ChangeConfirmTest(ChangeSplitCase):
 
     def test_change_confirm_compiles_series(self) -> None:
         self.confirm()
-        req = layout.artifact_path(self.base(), "requirements_dir")
-        for name in ("partition.json", "index.md", "release-guide.md"):
-            self.assertTrue((req / CID / "series" / name).is_file(), name)
+        base = self.base()
+        for key in ("series_partition", "series_index", "release_guide"):
+            self.assertTrue(layout.artifact_path(base, key, change=CID).is_file(), key)
         for rid in ("r1", "r2"):
-            self.assertTrue((req / CID / rid / "project-brief.md").is_file(), rid)
-        self.assertFalse((req / "r1").exists())
-        self.assertFalse((req / "series").exists())
-        index = (req / CID / "series" / "index.md").read_text(encoding="utf-8")
+            self.assertTrue(layout.artifact_path(base, "brief", change=CID, release=rid).is_file(), rid)
+        self.assertFalse(layout.artifact_path(base, "brief", release="r1").exists())
+        self.assertFalse(layout.artifact_path(base, "series_dir").exists())
+        index = layout.artifact_path(base, "series_index", change=CID).read_text(encoding="utf-8")
         self.assertIn("Compilada desde el entregable de CHG-001", index)
-        self.assertIn(layout.rel("series_index", change=CID), (req / CID / "r1" / "project-brief.md").read_text(encoding="utf-8"))
+        self.assertIn(layout.rel("series_index", change=CID), layout.artifact_path(base, "brief", change=CID, release="r1").read_text(encoding="utf-8"))
 
     def test_change_guide_language_and_content(self) -> None:
         from sentinel.release_series import _plain
