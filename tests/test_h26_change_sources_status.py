@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -69,7 +70,7 @@ class ChangeSourcesStatus(SnapshotWorkspaceCase):
 
     def test_status_lists_sources_by_role_and_not_loaded(self):
         load("VER", SAD_V2)
-        before = (workspace_path("VER") / "01_discovery" / CID / "gaps.md").read_text(encoding="utf-8")
+        before = (layout.artifact_path(workspace_path("VER"), "gaps", change=CID)).read_text(encoding="utf-8")
         status = json.loads(run_ok(["status", "VER", "--change", CID]))
         sources = status["sources"]
         self.assertIn("pedido", sources["by_role"])
@@ -77,7 +78,7 @@ class ChangeSourcesStatus(SnapshotWorkspaceCase):
         self.assertIn("manual-compras.md", sources["not_loaded"])
         self.assertTrue(sources["baseline"])
         self.assertTrue(any("manual-compras.md" in w["message"] for w in status["warnings"]))
-        after = (workspace_path("VER") / "01_discovery" / CID / "gaps.md").read_text(encoding="utf-8")
+        after = (layout.artifact_path(workspace_path("VER"), "gaps", change=CID)).read_text(encoding="utf-8")
         self.assertEqual(before, after)  # /status reads: it never opens a gap
         self.assertEqual(change_sources("VER", CID)["open_rows"], [])
 

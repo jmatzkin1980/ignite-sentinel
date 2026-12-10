@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -75,7 +76,7 @@ class ChangeReleaseCase(SyncCase):
     def units_by_surface(self) -> dict[str, str]:
         """surface -> SPEC-U id, from the change's own units (compiled by `/specs --change`)."""
         found = {}
-        for path in sorted((self.base() / "03_specs" / CID / "units").glob("SPEC-U-*.md")):
+        for path in sorted((layout.artifact_path(self.base(), "units_dir", change=CID)).glob("SPEC-U-*.md")):
             match = re.search(r"surfaces:\n((?:  - .*\n)+)", path.read_text(encoding="utf-8"))
             for line in match.group(1).splitlines():
                 found[line[4:].strip()] = path.stem
@@ -83,7 +84,7 @@ class ChangeReleaseCase(SyncCase):
 
     def edit_surface(self, ears: str, surfaces: str) -> None:
         """Rewrite the surfaces cell of a REQ-EARS row (the units are compiled from this file)."""
-        path = self.base() / "02_requirements" / CID / "requirements.md"
+        path = layout.artifact_path(self.base(), "requirements", change=CID)
         lines = path.read_text(encoding="utf-8").splitlines()
         for index, line in enumerate(lines):
             if line.startswith(f"| {ears} |"):
@@ -116,7 +117,7 @@ class ReleaseUnitsTest(ChangeReleaseCase):
         self.assertEqual(code, 3, out)
         for needle in ("SPEC-U-002", "r1", "r2", f"/split {PID} --change {CID} --move"):
             self.assertIn(needle, out)
-        self.assertFalse((self.base() / "03_specs" / CID / "r1").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "specs_dir", change=CID, release="r1")).exists())
         with self.assertRaises(ChangeReleaseError):
             release_units(PID, CID)
         self.edit_surface("REQ-EARS-002", "Superficie ajena")
@@ -124,7 +125,7 @@ class ReleaseUnitsTest(ChangeReleaseCase):
         self.assertEqual(code, 3, out)
         self.assertIn("SPEC-U-002", out)
         self.assertIn("ninguna release", out)
-        self.assertFalse((self.base() / "03_specs" / CID / "r1").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "specs_dir", change=CID, release="r1")).exists())
 
     def test_specs_release_change(self) -> None:
         from sentinel.change_release import release_units
@@ -133,7 +134,7 @@ class ReleaseUnitsTest(ChangeReleaseCase):
         self.assertEqual(result["release"], "r1")
         expected = release_units(PID, CID)["r1"]
         self.assertEqual(result["units"], expected)
-        folder = self.base() / "03_specs" / CID
+        folder = layout.artifact_path(self.base(), "specs_dir", change=CID)
         written = sorted(p.stem for p in (folder / "r1" / "units").glob("SPEC-U-*.md"))
         self.assertEqual(written, sorted(expected))
         for uid in expected:
@@ -182,7 +183,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         first = json.loads(run_ok(["backlog", PID, "--change", CID, "--release", "r1"]))
         second = json.loads(run_ok(["backlog", PID, "--change", CID, "--release", "r2"]))
         self.assertEqual(first["release"], "r1")
-        folder = self.base() / "04_backlog" / CID
+        folder = layout.artifact_path(self.base(), "backlog_dir", change=CID)
         mine = {}
         for rid in ("r1", "r2"):
             mine[rid] = _story_files(folder / rid)
@@ -202,13 +203,13 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         """Controller ruling: EPIC-CHG-nnn lists the stories of every derived release, refreshed on each derivation."""
         self._derive_specs()
         run_ok(["backlog", PID, "--change", CID, "--release", "r1"])
-        epic = self.base() / "04_backlog" / "EPIC-CHG-001.md"
+        epic = layout.artifact_path(self.base(), "backlog_item", name="EPIC-CHG-001")
         first = epic.read_text(encoding="utf-8")
-        mine1 = sorted(_story_files(self.base() / "04_backlog" / CID / "r1"))
+        mine1 = sorted(_story_files(layout.artifact_path(self.base(), "backlog_dir", change=CID, release="r1")))
         self.assertTrue(all(f"`{sid}`" in first for sid in mine1))
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
         second = epic.read_text(encoding="utf-8")
-        mine2 = sorted(_story_files(self.base() / "04_backlog" / CID / "r2"))
+        mine2 = sorted(_story_files(layout.artifact_path(self.base(), "backlog_dir", change=CID, release="r2")))
         self.assertTrue(mine2)
         for sid in (*mine1, *mine2):
             self.assertIn(f"`{sid}`", second, sid)
@@ -223,43 +224,43 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         code, out = cli(["backlog", PID, "--change", CID, "--release", "r2"])
         self.assertNotEqual(code, 0, out)
         self.assertIn(f"/specs {PID} --change {CID} --release r2", out)
-        self.assertFalse((self.base() / "04_backlog" / CID / "r2").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "backlog_dir", change=CID, release="r2")).exists())
 
     def test_rerun_keeps_other_release(self) -> None:
         self._derive_specs()
         run_ok(["backlog", PID, "--change", CID, "--release", "r1"])
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
-        before = {rid: _story_files(self.base() / "04_backlog" / CID / rid) for rid in ("r1", "r2")}
+        before = {rid: _story_files(layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid) for rid in ("r1", "r2")}
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
-        after = {rid: _story_files(self.base() / "04_backlog" / CID / rid) for rid in ("r1", "r2")}
+        after = {rid: _story_files(layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid) for rid in ("r1", "r2")}
         self.assertEqual(sorted(before["r1"]), sorted(after["r1"]))
         self.assertEqual(sorted(before["r2"]), sorted(after["r2"]))
         for sid in before["r1"]:
-            self.assertTrue((self.base() / "04_backlog" / f"{sid}.md").is_file())
+            self.assertTrue((layout.artifact_path(self.base(), "backlog_dir") / f"{sid}.md").is_file())
 
     def test_release_derivation_isolated(self) -> None:
         """RF 3: deriving CHG-001's releases touches nothing of the project or of another change."""
         Path("otro.md").write_text("Pedido: sumar un reporte de compras mensual para la jefatura.\n", encoding="utf-8")
         run_ok(["ingest", PID, "--source", "otro.md", "--change"])
         base = self.base()
-        before_project = _sha_tree(base, "04_backlog", "US-*.md")
-        before_other = _sha_tree(base, "03_specs/CHG-002", "**/*")
-        before_req = _sha_tree(base, "02_requirements/CHG-002", "**/*")
+        before_project = _sha_tree(base, layout.rel("backlog_dir"), "US-*.md")
+        before_other = _sha_tree(base, layout.rel("specs_dir", change="CHG-002"), "**/*")
+        before_req = _sha_tree(base, layout.rel("requirements_dir", change="CHG-002"), "**/*")
         self._derive_specs()
         for rid in ("r1", "r2"):
             run_ok(["backlog", PID, "--change", CID, "--release", rid])
-        self.assertFalse((base / "03_specs" / "r1").exists())
-        self.assertFalse((base / "04_backlog" / "r1").exists())
-        self.assertFalse((base / ".series_work").exists())
-        after = _sha_tree(base, "04_backlog", "US-*.md")
+        self.assertFalse((layout.artifact_path(base, "specs_dir", release="r1")).exists())
+        self.assertFalse((layout.artifact_path(base, "backlog_dir", release="r1")).exists())
+        self.assertFalse((layout.artifact_path(base, "series_work_dir")).exists())
+        after = _sha_tree(base, layout.rel("backlog_dir"), "US-*.md")
         own = {k for k in after if f"change: {CID}" not in (base / k).read_text(encoding="utf-8")}
         self.assertEqual({k: after[k] for k in own}, {k: before_project[k] for k in own})
-        self.assertEqual(_sha_tree(base, "03_specs/CHG-002", "**/*"), before_other)
-        self.assertEqual(_sha_tree(base, "02_requirements/CHG-002", "**/*"), before_req)
+        self.assertEqual(_sha_tree(base, layout.rel("specs_dir", change="CHG-002"), "**/*"), before_other)
+        self.assertEqual(_sha_tree(base, layout.rel("requirements_dir", change="CHG-002"), "**/*"), before_req)
 
     def without_series(self, *argvs: list[str]) -> None:
         """Run commands as a change of 0.37 did before its series was confirmed (the partition set aside, then put back)."""
-        partition = self.base() / "02_requirements" / CID / "series" / "partition.json"
+        partition = layout.artifact_path(self.base(), "series_partition", change=CID)
         kept = partition.read_bytes()
         partition.unlink()
         forget_read_snapshots()
@@ -271,7 +272,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
             forget_read_snapshots()
 
     def change_stories(self) -> dict[str, str]:
-        return {sid: t for sid, t in _story_files(self.base() / "04_backlog").items() if f"change: {CID}" in t}
+        return {sid: t for sid, t in _story_files(layout.artifact_path(self.base(), "backlog_dir")).items() if f"change: {CID}" in t}
 
     def test_change_backlog_without_release_unchanged(self) -> None:
         """A change with no confirmed series keeps the plain /backlog --change (same stories on a rerun)."""
@@ -279,8 +280,8 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         base = self.base()
         first = self.change_stories()
         self.assertTrue(first)
-        self.assertTrue((base / "04_backlog" / CID / "SLICE-PLAN.md").is_file())
-        self.assertFalse((base / "04_backlog" / CID / "r1").exists())
+        self.assertTrue((layout.artifact_path(base, "slice_plan_md", change=CID)).is_file())
+        self.assertFalse((layout.artifact_path(base, "backlog_dir", change=CID, release="r1")).exists())
         self.without_series(["backlog", PID, "--change", CID])
         self.assertEqual(self.change_stories(), first)
 
@@ -316,7 +317,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         owned = release_units(PID, CID)
         for uid in (u for ids in owned.values() for u in ids):
             self.assertEqual(len(covered.get(uid, [])), 1, (uid, covered))
-        listed = [sid for rid in ("r1", "r2") for sid in _release_ids(self.base() / "04_backlog" / CID / rid)]
+        listed = [sid for rid in ("r1", "r2") for sid in _release_ids(layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid)]
         self.assertEqual(sorted(listed), sorted(stories))
         self.assertEqual(len(listed), len(set(listed)))
 
@@ -324,7 +325,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         """I3: `04_backlog/CHG/rN/` lists its stories with links to the canonical files; a status change never drifts."""
         self._derive_specs()
         result = json.loads(run_ok(["backlog", PID, "--change", CID, "--release", "r1"]))
-        folder = self.base() / "04_backlog" / CID / "r1"
+        folder = layout.artifact_path(self.base(), "backlog_dir", change=CID, release="r1")
         self.assertFalse(list(folder.glob("US-*.md")))
         self.assertTrue((folder / "SLICE-PLAN.md").is_file())
         self.assertEqual(_release_ids(folder), sorted(result["stories"]))
@@ -342,7 +343,7 @@ class ReleaseFlowCase(ChangeReleaseCase):
             run_ok(["backlog", PID, "--change", CID, "--release", rid])
 
     def stories(self, rid: str) -> list[str]:
-        return _release_ids(self.base() / "04_backlog" / CID / rid)
+        return _release_ids(layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid)
 
     def finish(self, rid: str) -> Path:
         evidence = Path("evidencia.md")
@@ -358,7 +359,7 @@ class ReleaseFlowCase(ChangeReleaseCase):
                     "--change", CID])
 
     def partition(self) -> bytes:
-        return (self.base() / "02_requirements" / CID / "series" / "partition.json").read_bytes()
+        return (layout.artifact_path(self.base(), "series_partition", change=CID)).read_bytes()
 
 
 class ReleaseCloseTest(ReleaseFlowCase):
@@ -386,7 +387,7 @@ class ReleaseCloseTest(ReleaseFlowCase):
         code, out = self.close("r1", evidence)
         self.assertEqual(code, 0, out)
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        folder = self.base() / "03_specs" / CID / "r2"
+        folder = layout.artifact_path(self.base(), "specs_dir", change=CID, release="r2")
         specs = (folder / "specs.md").read_text(encoding="utf-8")
         self.assertIn("## Comportamiento preservado", specs)
         block = specs.split("## Comportamiento preservado")[1]
@@ -410,7 +411,7 @@ class ReleaseCloseTest(ReleaseFlowCase):
         evidence = self.finish("r1")
         code, out = self.close("r1", evidence)
         self.assertEqual(code, 0, out)
-        guide = (self.base() / "02_requirements" / CID / "series" / "release-guide.md").read_text(encoding="utf-8")
+        guide = (layout.artifact_path(self.base(), "release_guide", change=CID)).read_text(encoding="utf-8")
         rows = {line.split("|")[1].split()[0]: line for line in guide.splitlines() if line.startswith("| r")}
         self.assertIn("cerrado", rows["r1"])
         self.assertIn("abierto", rows["r2"])
@@ -436,14 +437,14 @@ class SeriesWalkTest(ReleaseFlowCase):
         code, out = cli(["split", PID, "--move", "--unit", "Tabla de proveedores", "--from", "r1", "--to", "r2",
                          "--reason", "La tabla depende de la bandeja", "--ba", "Ana", "--tech", "Equipo", "--change", CID])
         self.assertEqual(code, 0, out)
-        series = self.base() / "02_requirements" / CID / "series"
+        series = layout.artifact_path(self.base(), "series_dir", change=CID)
         changes = json.loads((series / "scope_changes.json").read_text(encoding="utf-8"))["changes"]
         self.assertEqual([(c["from"], c["to"]) for c in changes], [("r1", "r2")])
         forget_read_snapshots()
         after = release_units(PID, CID)
         self.assertNotIn(unit, after["r1"])
         self.assertIn(unit, after["r2"])
-        self.assertFalse((self.base() / "02_requirements" / "series").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "series_dir")).exists())
         found = json.loads(out[out.index("{"):])
         self.assertEqual(sorted(found["stale_derivations"]), ["r1", "r2"])
         step = self.step()
@@ -520,7 +521,7 @@ class SeriesWalkTest(ReleaseFlowCase):
         self.assertEqual(series["status"], "FAIL", found)
         self.assertIn(f"/specs {PID} --change {CID} --release r2", series["detail"])
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        self.assertIn("entregado en r1", (self.base() / "03_specs" / CID / "r2" / "specs.md").read_text(encoding="utf-8"))
+        self.assertIn("entregado en r1", (layout.artifact_path(self.base(), "specs", change=CID, release="r2")).read_text(encoding="utf-8"))
         step = self.step()
         self.assertEqual((step["key"], step["command"]), ("backlog", f"/backlog {PID} --change {CID} --release r2"))
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
@@ -545,11 +546,11 @@ class SeriesWalkTest(ReleaseFlowCase):
         self.derive("r1")
         evidence = self.finish("r1")
         self.assertEqual(self.close("r1", evidence)[0], 0)
-        plan = (self.base() / "04_backlog" / CID / "r1" / "SLICE-PLAN.md").read_bytes()
+        plan = (layout.artifact_path(self.base(), "slice_plan_md", change=CID, release="r1")).read_bytes()
         code, out = cli(["backlog", PID, "--change", CID, "--release", "r1"])
         self.assertNotEqual(code, 0, out)
         self.assertIn("r1 está cerrada", out)
-        self.assertEqual((self.base() / "04_backlog" / CID / "r1" / "SLICE-PLAN.md").read_bytes(), plan)
+        self.assertEqual((layout.artifact_path(self.base(), "slice_plan_md", change=CID, release="r1")).read_bytes(), plan)
 
     def test_release_closed_out_of_order_is_preserved(self) -> None:
         """M3: a release closed before an earlier one reads as preserved in that earlier release."""
@@ -559,7 +560,7 @@ class SeriesWalkTest(ReleaseFlowCase):
         evidence = self.finish("r2")
         self.assertEqual(self.close("r2", evidence)[0], 0)
         run_ok(["specs", PID, "--change", CID, "--release", "r1"])
-        specs = (self.base() / "03_specs" / CID / "r1" / "specs.md").read_text(encoding="utf-8")
+        specs = (layout.artifact_path(self.base(), "specs", change=CID, release="r1")).read_text(encoding="utf-8")
         self.assertIn("entregado en r2", specs)
         for uid in release_units(PID, CID)["r2"]:
             self.assertIn(uid, specs.split("## Comportamiento preservado")[1])
@@ -594,7 +595,7 @@ class SeriesRefreshAndValidateTest(ReleaseFlowCase):
     """M5 of the 7c review: a change's series follows its text, and /validate --change reports the series."""
 
     def series(self) -> Path:
-        return self.base() / "02_requirements" / CID / "series"
+        return layout.artifact_path(self.base(), "series_dir", change=CID)
 
     def validate(self) -> tuple[int, dict]:
         forget_read_snapshots()

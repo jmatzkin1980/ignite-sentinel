@@ -7,6 +7,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -98,7 +99,7 @@ class InPlaceEdit(FinalCase):
         self.assertEqual(kinds["diseno"]["state"], "stale")
         self.assertEqual(kinds["contradicciones"]["state"], "stale")
         self.assertTrue(self.record("diseno")["pending_delta"]["elements"])
-        report = (workspace_path(PID) / "01_discovery" / CID / "sync_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID)).read_text(encoding="utf-8")
         self.assertIn("se editó en el lugar", report)
 
     def test_a_version_in_its_own_file_still_diffs(self):
@@ -260,7 +261,7 @@ class ScopedScan(FinalCase):
 
     def test_scan_skips_files_of_another_change(self):
         other = self.second_change()
-        folder = workspace_path(PID) / "00_raw" / "08_new_design"
+        folder = layout.artifact_path(workspace_path(PID), "raw_new_design")
         mine = folder / "pantalla-otro.md"
         mine.write_text("# Pantalla de reportes\n\nEl reporte mensual lista las altas rechazadas.\n", encoding="utf-8")
         loaded = json.loads(run_ok(["sources", PID, "--load", str(mine), "--role", "diseno_nuevo", "--change", other]))
@@ -274,7 +275,7 @@ class ScopedScan(FinalCase):
 
     def test_scan_still_loads_an_unregistered_file(self):
         self.second_change()
-        folder = workspace_path(PID) / "00_raw" / "08_new_design"
+        folder = layout.artifact_path(workspace_path(PID), "raw_new_design")
         (folder / "pantalla-nueva.md").write_text("# Pantalla\n\nLa bandeja muestra el estado de cada alta.\n", encoding="utf-8")
         out = self.sync()
         self.assertEqual(len(out["loaded"]), 1)

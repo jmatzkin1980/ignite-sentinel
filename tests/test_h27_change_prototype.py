@@ -6,6 +6,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -51,7 +52,7 @@ class ChangePrototypeCase(SyncCase):
         return proto["source"], proto["screens"][0]
 
     def stored(self, change_id: str) -> dict:
-        path = workspace_path(PID) / "02_requirements" / change_id / "prototype" / "inventory.json"
+        path = layout.artifact_path(workspace_path(PID), "prototype_inventory_json", change=change_id)
         return json.loads(path.read_text(encoding="utf-8"))
 
     def test_change_inventory_only_its_rows(self) -> None:
@@ -66,14 +67,14 @@ class ChangePrototypeCase(SyncCase):
         result = build_inventory(PID)
         self.assertEqual(len(result["prototypes"]), 2)
         base = workspace_path(PID)
-        self.assertTrue((base / "02_requirements" / "prototype" / "inventory.json").is_file())
-        self.assertFalse((base / "02_requirements" / self.CID / "prototype").exists())
+        self.assertTrue((layout.artifact_path(base, "prototype_inventory_json")).is_file())
+        self.assertFalse((layout.artifact_path(base, "prototype_dir", change=self.CID)).exists())
 
     def test_project_view_of_prototype_works_in_change_only_workspace(self) -> None:
         run_ok(["prototype", PID, "--inventory"])
         run_ok(["view", PID, "--artifact", "prototype"])
-        self.assertTrue((workspace_path(PID) / "08_context_packs" / "views" / "prototype.html").is_file()
-                        or any((workspace_path(PID) / "08_context_packs" / "views").glob("prototype*.html")))
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", name="prototype.html")).is_file()
+                        or any((layout.artifact_path(workspace_path(PID), "views_dir")).glob("prototype*.html")))
 
     def test_change_manual_written(self) -> None:
         build_inventory(PID, change_id=self.CID)
@@ -83,7 +84,7 @@ class ChangePrototypeCase(SyncCase):
         payload = {"prototype": source, "screens": [{"screen": screen["id"], "purpose": purpose}]}
         result = apply_manual(PID, self.write_json("manual.json", payload), change_id=self.CID)
         self.assertEqual(result["screens_with_manual"], 1)
-        view = workspace_path(PID) / "02_requirements" / self.CID / "prototype" / "manual.md"
+        view = layout.artifact_path(workspace_path(PID), "prototype_manual_md", change=self.CID)
         self.assertTrue(view.is_file())
         self.assertIn(f"{PID} {self.CID}", view.read_text(encoding="utf-8").splitlines()[0])
 
@@ -106,8 +107,8 @@ class ChangePrototypeCase(SyncCase):
             return {"id": gap_id, "lens": "design", "severity": "medium", "status": "OPEN", "description": "synthetic gap",
                     "question": "Which?", "evidence_mention": "§4.1", "origin": "agent", "resolution_note": ""}
 
-        (base / "01_discovery").mkdir(parents=True, exist_ok=True)
-        (base / "01_discovery" / "gaps.md").write_text(render_gaps(PID, [row(project_gap)], "REQ-001", "en"), encoding="utf-8")
+        (layout.artifact_path(base, "discovery_dir")).mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(base, "gaps")).write_text(render_gaps(PID, [row(project_gap)], "REQ-001", "en"), encoding="utf-8")
         change_gaps_path(base, self.CID).write_text(render_gaps(PID, rows + [row(change_gap)], self.CID, "en"), encoding="utf-8")
         forget_read_snapshots()
         ok = apply_trace(PID, self.write_json("t1.json", self.trace_payload(source, screen, change_gap)), change_id=self.CID)
@@ -118,7 +119,7 @@ class ChangePrototypeCase(SyncCase):
         payload["executed"] = False
         result = apply_trace(PID, self.write_json("t3.json", payload), change_id=self.CID)
         self.assertEqual(result["verdict"], "not_executed")
-        self.assertTrue((base / "02_requirements" / self.CID / "prototype" / "trace").is_dir())
+        self.assertTrue((layout.artifact_path(base, "prototype_trace_dir", change=self.CID)).is_dir())
 
     def test_change_source_must_be_its_row(self) -> None:
         build_inventory(PID, change_id=self.other)

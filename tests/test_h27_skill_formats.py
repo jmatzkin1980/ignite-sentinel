@@ -11,6 +11,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SyncCase, run_ok  # noqa: E402
@@ -592,12 +593,12 @@ class ChangeSeriesSkillTextTest(unittest.TestCase):
         section = body.split("## Release split of a change", 1)[1].split("\n## ", 1)[0]
         for leftover in ("until 7d", "7d", "is refused for now", "comes later"):
             self.assertNotIn(leftover, body)
-        for needle in ("--release rN", "--close rN", "--move", "stale_derivations", "03_specs/CHG-nnn/rN/", "delivered in rN"):
+        for needle in ("--release rN", "--close rN", "--move", "stale_derivations", f"{layout.rel('specs_dir', name='CHG-nnn/rN')}/", "delivered in rN"):
             self.assertIn(needle, section)
 
     def test_specs_backlog_and_router_name_the_release_of_a_change(self):
         self.assertIn("--change CHG-nnn --release rN", self.text("sentinel-specs"))
-        self.assertIn("04_backlog/CHG-nnn/rN/", self.text("sentinel-backlog"))
+        self.assertIn(f"{layout.rel('backlog_dir', name='CHG-nnn/rN')}/", self.text("sentinel-backlog"))
         router = self.text("sentinel-command-router")
         split_line = router.split("`/split PROJECT_ID --assess|--propose", 1)[1].split("\n", 1)[0]
         self.assertNotIn("are refused", split_line)

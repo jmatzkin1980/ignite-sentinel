@@ -10,6 +10,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, run_cli, run_ok, waive_coherence  # noqa: E402
@@ -184,7 +185,7 @@ class CrossWalk(unittest.TestCase):
         folders = [p for p in base.rglob("crosses") if p.is_dir()]
         self.assertTrue(folders)
         for folder in folders:
-            self.assertEqual(folder.parent.as_posix().split("/")[-2:], ["01_discovery", CID], folder)
+            self.assertEqual(folder.parent.as_posix().split("/")[-2:], [layout.rel("discovery_dir"), CID], folder)
 
 
 if __name__ == "__main__":

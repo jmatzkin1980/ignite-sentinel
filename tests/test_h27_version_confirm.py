@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -75,7 +76,7 @@ class VersionConfirmTests(VersionCase):
         _, _, result = self.confirm()
         self.assertEqual(result["sync"][0]["change_id"], CID)
         self.assertTrue(Path(result["sync"][0]["report_path"]).is_file())
-        self.assertTrue((workspace_path(PID) / "01_discovery" / CID / "sync_report.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID)).is_file())
         forget_read_snapshots()
         kinds = cross_status(PID, CID)["kinds"]
         self.assertEqual(kinds["diseno"]["delta"]["touched"], [5])

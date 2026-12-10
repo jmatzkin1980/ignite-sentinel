@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import complete_extraction, lines_field, run_ok, waive_coherence, waive_crosses  # noqa: E402
@@ -188,7 +189,7 @@ class Finalfix(ProposalsCase):
         self.assertEqual(record_proposals(PID, CID, path)["recorded"], ["SEC-objetivo", "SEC-usuarios"])
         confirm_proposals(PID, CID, "all")
         run_ok(["brief", PID, "--change", CID])
-        brief = (workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+        brief = (layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_text(encoding="utf-8")
         lines = brief.splitlines()
         start = next(i for i, line in enumerate(lines) if line.startswith("## 2."))
         end = next(i for i in range(start + 1, len(lines)) if lines[i].startswith("## "))

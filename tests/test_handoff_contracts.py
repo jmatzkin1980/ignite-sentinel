@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sentinel.handoff_contracts import load_handoff_contract_registry
 from sentinel.validation import cross_artifact_consistency
+from sentinel.core import layout
 
 
 class HandoffContractTests(unittest.TestCase):
@@ -23,7 +24,7 @@ class HandoffContractTests(unittest.TestCase):
     def test_discovery_to_brief_missing_declared_field_warns(self) -> None:
         with tempfile.TemporaryDirectory(prefix="sentinel_handoff_contract_") as temp:
             base = Path(temp)
-            brief_dir = base / "02_requirements"
+            brief_dir = layout.artifact_path(base, "requirements_dir")
             brief_dir.mkdir(parents=True)
             (brief_dir / "project-brief.md").write_text(
                 "\n".join(

@@ -11,6 +11,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, run_cli, run_ok  # noqa: E402
@@ -35,11 +36,11 @@ def request_text(citation: str) -> str:
 
 
 def gaps_text() -> str:
-    return (workspace_path(PID) / "01_discovery" / "CHG-001" / "gaps.md").read_text(encoding="utf-8")
+    return (layout.artifact_path(workspace_path(PID), "gaps", change="CHG-001")).read_text(encoding="utf-8")
 
 
 def manifest_rows() -> list[dict]:
-    path = workspace_path(PID) / "00_raw" / "source_manifest.json"
+    path = layout.artifact_path(workspace_path(PID), "source_manifest")
     return json.loads(path.read_text(encoding="utf-8"))["registry"]
 
 
@@ -109,20 +110,20 @@ class WithIdsRequest(TempCase):
 
 class RequestFolder(WithIdsRequest):
     def test_ingest_change_stores_request_under_09_request(self):
-        raw = workspace_path(PID) / "00_raw"
-        self.assertTrue((raw / "09_request" / "pedido_ids.md").is_file())
+        raw = layout.artifact_path(workspace_path(PID), "sources_root")
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido_ids.md")).is_file())
         self.assertFalse((raw / "pedido_ids.md").exists())
-        self.assertEqual(list_changes(PID)["CHG-001"]["source"], "00_raw/09_request/pedido_ids.md")
+        self.assertEqual(list_changes(PID)["CHG-001"]["source"], layout.rel("raw_change_request", name="pedido_ids.md"))
         run_ok(["sources", PID, "--load", "pedido_ids.md", "--role", "pedido", "--change", "CHG-001"])
         status = json.loads(run_ok(["status", PID, "--change", "CHG-001"]))
         self.assertEqual(len(status["sources"]["by_role"]["pedido"]), 1)
 
     def test_old_workspace_root_copy_still_reads(self):
-        raw = workspace_path(PID) / "00_raw"
-        shutil.move(str(raw / "09_request" / "pedido_ids.md"), str(raw / "pedido_ids.md"))
-        state_file = workspace_path(PID) / "state.json"
+        raw = layout.artifact_path(workspace_path(PID), "sources_root")
+        shutil.move(str(layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido_ids.md")), str(raw / "pedido_ids.md"))
+        state_file = workspace_path(PID) / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
-        state["changes"]["CHG-001"]["source"] = "00_raw/pedido_ids.md"
+        state["changes"]["CHG-001"]["source"] = layout.rel("raw_input", name="pedido_ids.md")
         state_file.write_text(json.dumps(state), encoding="utf-8")
         run_ok(["gaps", PID, "--change", "CHG-001"])
         run_ok(["extract", PID, "--change", "CHG-001"])
@@ -144,7 +145,7 @@ class AnswerReruns(WithIdsRequest):
                 "- Estado de decisión: confirmado\n")
 
     def test_answer_rerun_closes_the_chain(self):
-        state_file = workspace_path(PID) / "state.json"
+        state_file = workspace_path(PID) / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
         state["project_language"] = "es"
         state_file.write_text(json.dumps(state), encoding="utf-8")
@@ -160,7 +161,7 @@ class AnswerReruns(WithIdsRequest):
         self.assertEqual(rows[1]["rerun_of"], rows[0]["id"])
         self.assertEqual(rows[2]["rerun_of"], rows[1]["id"])
         self.assertEqual((second["rerun_of"], third["rerun_of"]), (rows[0]["id"], rows[1]["id"]))
-        log = (workspace_path(PID) / "07_changes" / "source_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(workspace_path(PID), "source_log")).read_text(encoding="utf-8")
         self.assertIn("nueva corrida de F-", log)
         self.assertNotIn("posible versión nueva de", log)
 

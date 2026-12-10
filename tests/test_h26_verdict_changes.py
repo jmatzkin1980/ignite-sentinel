@@ -11,6 +11,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -84,7 +85,7 @@ class WithoutChanges(SnapshotWorkspaceCase):
         verdict = build_readiness_verdict("NOCH")
         self.assertNotIn("changes", verdict)
         self.assertEqual(verdict["verdict"], "NOT_READY")
-        self.assertEqual(verdict["blockers"], ["Discovery has not run: there is no 01_discovery/gaps.md."])
+        self.assertEqual(verdict["blockers"], [f"Discovery has not run: there is no {layout.rel('discovery_dir', name='gaps.md.')}"])
         self.assertEqual(next(g for g in verdict["gate_matrix"] if g["gate"] == "gaps"), {"gate": "gaps", "state": "NOT_RUN", "blocks": True})
         self.assertFalse([w for w in verdict["warnings"] if NOT_MEASURED in w])
 

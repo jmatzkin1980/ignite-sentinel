@@ -8,6 +8,7 @@ import json
 import sys
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -35,18 +36,18 @@ class ChangeProposeTest(ChangeSplitCase):
     def test_change_assess_writes_under_change(self) -> None:
         run_ok(["split", PID, "--assess", "--change", CID])
         base = self.base()
-        self.assertTrue((base / "01_discovery" / CID / "split_assessment.md").is_file())
-        self.assertFalse((base / "01_discovery" / "split_assessment.md").exists())
-        data = json.loads((base / "01_discovery" / CID / "split_assessment.json").read_text(encoding="utf-8"))
+        self.assertTrue((layout.artifact_path(base, "split_assessment_md", change=CID)).is_file())
+        self.assertFalse((layout.artifact_path(base, "split_assessment_md")).exists())
+        data = json.loads((layout.artifact_path(base, "split_assessment_json", change=CID)).read_text(encoding="utf-8"))
         self.assertEqual(data["brief_sha256"], series_scope(PID, CID).brief_sha256)
 
     def test_change_proposal_needs_no_project_brief(self) -> None:
         base = self.base()
-        self.assertFalse((base / "02_requirements" / "project-brief.md").exists())
-        self.assertFalse((base / "02_requirements" / "brief_compile_report.json").exists())
+        self.assertFalse((layout.artifact_path(base, "brief")).exists())
+        self.assertFalse((layout.artifact_path(base, "brief_compile_report")).exists())
         out = json.loads(self.propose())
         self.assertEqual(out["status"], "proposal")
-        stored = json.loads((base / "02_requirements" / CID / "series" / "proposal.json").read_text(encoding="utf-8"))
+        stored = json.loads((layout.artifact_path(base, "series_proposal", change=CID)).read_text(encoding="utf-8"))
         self.assertEqual(stored["brief_sha256"], series_scope(PID, CID).brief_sha256)
 
     def test_change_never_reads_project_report_or_settings(self) -> None:
@@ -62,14 +63,14 @@ class ChangeProposeTest(ChangeSplitCase):
         with self.assertRaises(SplitProposalError) as caught:
             apply_proposal(PID, INC7 / "propuesta_cita_inventada.json", CID)
         self.assertIn("Pagos a proveedores en el exterior", str(caught.exception))
-        self.assertFalse((self.base() / "02_requirements" / CID / "series" / "proposal.json").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "series_proposal", change=CID)).exists())
 
     def test_change_series_isolated(self) -> None:
         run_ok(["ingest", PID, "--source", str(self.FIXTURES / "change_request.md"), "--change"])
         self.propose()
         base = self.base()
-        self.assertFalse((base / "02_requirements" / "series").exists())
-        self.assertFalse((base / "02_requirements" / "CHG-002" / "series").exists())
+        self.assertFalse((layout.artifact_path(base, "series_dir")).exists())
+        self.assertFalse((layout.artifact_path(base, "series_dir", change="CHG-002")).exists())
 
     def test_mcp_split_passes_change(self) -> None:
         import sentinel.mcp as mcp
@@ -89,7 +90,7 @@ class ChangeConfirmTest(ChangeSplitCase):
 
     def test_change_confirm_compiles_series(self) -> None:
         self.confirm()
-        req = self.base() / "02_requirements"
+        req = layout.artifact_path(self.base(), "requirements_dir")
         for name in ("partition.json", "index.md", "release-guide.md"):
             self.assertTrue((req / CID / "series" / name).is_file(), name)
         for rid in ("r1", "r2"):
@@ -98,13 +99,13 @@ class ChangeConfirmTest(ChangeSplitCase):
         self.assertFalse((req / "series").exists())
         index = (req / CID / "series" / "index.md").read_text(encoding="utf-8")
         self.assertIn("Compilada desde el entregable de CHG-001", index)
-        self.assertIn(f"02_requirements/{CID}/series/index.md", (req / CID / "r1" / "project-brief.md").read_text(encoding="utf-8"))
+        self.assertIn(layout.rel("series_index", change=CID), (req / CID / "r1" / "project-brief.md").read_text(encoding="utf-8"))
 
     def test_change_guide_language_and_content(self) -> None:
         from sentinel.release_series import _plain
 
         self.confirm()
-        guide = (self.base() / "02_requirements" / CID / "series" / "release-guide.md").read_text(encoding="utf-8")
+        guide = (layout.artifact_path(self.base(), "release_guide", change=CID)).read_text(encoding="utf-8")
         self.assertTrue(guide.startswith("# Guía de la serie — CSPL · CHG-001"))
         self.assertIn("r1 Alta de proveedor", guide)
         self.assertIn("r2 Aprobación de jefatura", guide)
@@ -123,10 +124,10 @@ class ChangeConfirmTest(ChangeSplitCase):
         self.confirm()
         text = change_gaps_path(self.base(), CID).read_text(encoding="utf-8")
         self.assertIn("GAP-SPLIT-CLIENT", text)
-        self.assertFalse((self.base() / "01_discovery" / "gaps.md").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "gaps")).exists())
 
     def _maps(self) -> tuple[dict, dict]:
-        series = self.base() / "02_requirements" / CID / "series"
+        series = layout.artifact_path(self.base(), "series_dir", change=CID)
         return (json.loads((series / "series_map.json").read_text(encoding="utf-8")),
                 json.loads((series / "partition.json").read_text(encoding="utf-8")))
 
@@ -136,7 +137,7 @@ class ChangeConfirmTest(ChangeSplitCase):
         series_map, partition = self._maps()
         self.assertEqual(series_map["brief_sha256"], partition["brief_sha256"])
         self.assertEqual(series_scope(PID, CID).brief_sha256, partition["brief_sha256"])
-        index = (self.base() / "02_requirements" / CID / "series" / "index.md").read_text(encoding="utf-8")
+        index = (layout.artifact_path(self.base(), "series_index", change=CID)).read_text(encoding="utf-8")
         self.assertNotIn("El brief cambió desde la confirmación", index)
 
     def test_confirm_twice_with_same_proposal(self) -> None:
@@ -154,7 +155,7 @@ class ChangeConfirmTest(ChangeSplitCase):
             self.assertEqual(series_map["brief_sha256"], partition["brief_sha256"])
 
     def _stored_sha(self) -> str:
-        stored = json.loads((self.base() / "02_requirements" / CID / "series" / "proposal.json").read_text(encoding="utf-8"))
+        stored = json.loads((layout.artifact_path(self.base(), "series_proposal", change=CID)).read_text(encoding="utf-8"))
         return stored["brief_sha256"]
 
     def test_content_change_refreshes_the_series(self) -> None:
@@ -239,7 +240,7 @@ class ChangeRefusalsTest(ChangeSplitCase):
     def partition_sha(self) -> str:
         import hashlib
 
-        return hashlib.sha256((self.base() / "02_requirements" / CID / "series" / "partition.json").read_bytes()).hexdigest()
+        return hashlib.sha256((layout.artifact_path(self.base(), "series_partition", change=CID)).read_bytes()).hexdigest()
 
     def test_move_and_release_refuse_with_change(self) -> None:
         self.propose()
@@ -259,7 +260,7 @@ class ChangeRefusalsTest(ChangeSplitCase):
         self.propose()
         run_ok(["split", PID, "--confirm", "--ba", "Ana", "--tech", "Equipo", "--change", CID])
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
-        self.assertTrue((self.base() / "08_context_packs" / "views" / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(self.base(), "views_dir") / f"{CID}-release-guide.html").is_file())
         code, out = self.cli(["view", PID, "--artifact", "prd", "--change", CID])
         self.assertNotEqual(code, 0)
         self.assertIn("sólo admite", out)

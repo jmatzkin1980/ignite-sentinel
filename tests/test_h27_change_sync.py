@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -64,12 +65,12 @@ class SyncChangeTests(ChangeSyncCase):
         self.assertEqual(self.row(old)["validity"], "superseded")
         self.assertEqual(result["sync"][0]["crosses"]["diseno"]["touched"], [5])
         self.assertTrue(result["next_step"]["command"].endswith("--delta"))
-        self.assertTrue((workspace_path(PID) / "01_discovery" / CID / "sync_report.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID)).is_file())
 
     def test_note_goes_to_the_report(self):
         old = self.ids()["pedido"]
         self.sync("--source", str(self.v2()), "--role", "pedido", "--supersedes", old, "--note", "llego la v2 del cliente")
-        report = (workspace_path(PID) / "01_discovery" / CID / "sync_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID)).read_text(encoding="utf-8")
         self.assertIn("llego la v2 del cliente", report)
 
     def test_same_stem_is_candidate_without_supersedes(self):
@@ -101,7 +102,7 @@ class SyncChangeTests(ChangeSyncCase):
         self.assertEqual(result["sync"], [])
 
     def test_scan_role_folders(self):
-        folder = workspace_path(PID) / "00_raw" / "08_new_design"
+        folder = layout.artifact_path(workspace_path(PID), "raw_new_design")
         before = sorted(p.name for p in folder.iterdir())
         hand = folder / "pantalla-extra.md"
         hand.write_text("# Pantalla extra\n\nLa bandeja muestra el estado de cada aprobacion.\n", encoding="utf-8")
@@ -117,7 +118,7 @@ class SyncChangeTests(ChangeSyncCase):
 
     def test_sync_event_id_refused(self):
         forget_read_snapshots()
-        node = add_node(PID, "CHG", "change", workspace_path(PID) / "07_changes" / "evento.md", "evento")
+        node = add_node(PID, "CHG", "change", layout.artifact_path(workspace_path(PID), "changes_root") / "evento.md", "evento")
         code, err = run_err(["sync", PID, "--change", node])
         self.assertNotEqual(code, 0)
         self.assertIn("es un evento de /sync del proyecto", err)
@@ -195,7 +196,7 @@ class ProjectSyncUnchanged(unittest.TestCase):
             "impact_report_id", "injection_signals", "interaction_digest", "knowledge_metabolism", "merged_gaps",
             "path", "prose_review", "secret_redactions", "skipped_existing_gaps", "source", "source_authority",
             "source_conflicts", "source_format", "source_id", "staleness", "suspicious_trace_links", "sync_closed_gaps"])
-        self.assertFalse(list((workspace_path("TPSU") / "01_discovery").rglob("sync_report.md")))
+        self.assertFalse(list((layout.artifact_path(workspace_path("TPSU"), "discovery_dir")).rglob("sync_report.md")))
 
 
 class SyncSurface(unittest.TestCase):

@@ -15,6 +15,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = "# Risk dashboard\n\nObjective: review risk queues before the daily meeting.\n"
 
@@ -56,7 +58,7 @@ class HarvestBlocksTests(unittest.TestCase):
         (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(quiet(["init", "HRV", "--brief-version", "1"]), 0)
         self.assertEqual(quiet(["ingest", "HRV", "--source", str(self.temp / "raw.md")]), 0)
-        self.record_path = self.temp / "workspaces" / "HRV" / "01_discovery" / "harvest.json"
+        self.record_path = layout.artifact_path(workspace_path("HRV", self.temp), "harvest_json")
 
     def tearDown(self):
         os.chdir(self.old_cwd)

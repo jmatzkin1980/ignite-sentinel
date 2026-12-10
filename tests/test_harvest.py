@@ -12,6 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.harvest import HarvestError, parse_harvest
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -93,16 +95,16 @@ class WorkspaceTests(unittest.TestCase):
                 bad.write_text("## B1 x\n- [HECHO] nope\n", encoding="utf-8")
                 self.assertNotEqual(main(["harvest", pid, "--source", str(bad)]), 0)
                 self.assertEqual(main(["brief", pid, "--profile", "UI", "--genesis", "brownfield-extension"]), 0)
-            base = tmp / "workspaces" / pid
+            base = workspace_path(pid, tmp)
             stored = Path(result["path"]).read_text(encoding="utf-8")
             self.assertNotIn(CLOUD_KEY, stored)
             self.assertGreaterEqual(result["secrets_redacted"], 1)
             self.assertEqual(len(result["gaps_opened"]), 2)
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             opened = [rows[g] for g in result["gaps_opened"]]
             self.assertEqual(sorted(g["severity"] for g in opened), ["high", "low"])
             self.assertTrue(all(g["origin"] == "harvest" for g in opened))
-            brief = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+            brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8")
             source_id = result["source_id"]
             self.assertIn(f"The queue API is a Flask app with three blueprints. (queue-api:src/app.py) [[sources §", brief)
             self.assertIn(f"# {source_id} —", brief)
@@ -110,10 +112,10 @@ class WorkspaceTests(unittest.TestCase):
             self.assertIn("Harvested repositories: `queue-api`, `metrics-job`", brief)
             self.assertIn("Harvest coverage: facts 3 · inferred 1 · not found 1 · out of code 1 · divergences 1", brief)
             self.assertEqual(brief_v2_integrity_findings(base), [])
-            registry = read_json(base / "00_raw" / "source_manifest.json", {})["registry"]
+            registry = read_json(layout.artifact_path(base, "source_manifest"), {})["registry"]
             report = anchor_report(brief, registry)
             self.assertEqual(report["findings"], [])
-            self.assertEqual(read_json(base / "01_discovery" / "harvest.json", {})["direction"], "built")
+            self.assertEqual(read_json(layout.artifact_path(base, "harvest_json"), {})["direction"], "built")
         finally:
             os.chdir(old_cwd)
             shutil.rmtree(tmp, ignore_errors=True)

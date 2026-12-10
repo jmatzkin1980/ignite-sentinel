@@ -19,6 +19,7 @@ from sentinel.core.paths import workspace_path
 from sentinel.decided_values import DecidedValue, decided_values
 from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, gap_rows, ok, stage, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -59,7 +60,7 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
         with workdir():
             gap = walk_to_contradiction_closed()
             ok("brief", P)
-            self.assertIn("#### Decided values", read("02_requirements/project-brief.md"))
+            self.assertIn("#### Decided values", read(layout.rel("brief")))
             reopen = "".join([f"### {gap}\n", "- Answer: The 80,000 figure came from a withdrawn draft.\n",
                               "- Owner / source: Head of Purchasing\n", "- Evidence or reference: Purchasing workshop notes, 2026-12-09\n",
                               "- Decision status: confirmed\n", "- Closure reason: reopened_false_premise\n"])
@@ -68,7 +69,7 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             row = next(r for r in gap_rows() if r["id"] == gap)
             self.assertEqual(str(row["status"]).upper(), "OPEN")
             ok("brief", P)
-            brief = read("02_requirements/project-brief.md")
+            brief = read(layout.rel("brief"))
             self.assertNotIn("#### Decided values", brief)
             self.assertEqual([v for v in decided_values(P) if v.gap_id == gap], [])
 
@@ -77,7 +78,7 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             gap = walk_to_contradiction_closed()
             ok("brief", P)
             ok("specs", P)
-            decisions = read("01_discovery/decisions.md")
+            decisions = read(layout.rel("decisions"))
             row = next(line for line in decisions.splitlines() if f"`{gap}`" in line and line.startswith("| AUTO-DEC-"))
             cells = [cell.strip() for cell in row.strip().strip("|").split("|")]
             self.assertIn("| Decision ID | Gap ID | Status | Decision | Decided by | Source | Kind |", decisions)
@@ -85,11 +86,11 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             self.assertEqual(decisions.count("## Gap Resolution Decisions"), 1)
             decision_id = cells[0]
             self.assertRegex(decision_id, r"^AUTO-DEC-EVT-\d+-\d+$")
-            brief = read("02_requirements/project-brief.md")
+            brief = read(layout.rel("brief"))
             self.assertIn("#### Decided values", brief)
             line = next(line for line in brief.splitlines() if "80,000 USD" in line and decision_id in line)
             self.assertIn(OWNER, line)
-            for relative, heading in (("03_specs/prd.md", "### Decided values"), ("03_specs/specs.md", "## Decided values")):
+            for relative, heading in ((layout.rel("prd"), "### Decided values"), (layout.rel("specs"), "## Decided values")):
                 text = read(relative)
                 self.assertIn(heading, text, relative)
                 section = text.split(heading, 1)[1].split("\n#", 1)[0]
@@ -97,19 +98,19 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
                 self.assertIn(decision_id, section, relative)
                 self.assertIn(OWNER, section, relative)
             # the rule text is not rewritten: no substitution into "the approval threshold"
-            self.assertIn("above the approval threshold", read("03_specs/prd.md") + read("03_specs/specs.md"))
+            self.assertIn("above the approval threshold", read(layout.rel("prd")) + read(layout.rel("specs")))
 
 
     def test_the_decided_value_is_anchored_and_one_without_its_anchor_is_still_flagged(self) -> None:
         with workdir():
             walk_to_contradiction_closed()
             ok("brief", P)
-            text = read("02_requirements/project-brief.md")
-            registry = read_json(workspace_path(P) / "00_raw" / "source_manifest.json", {}).get("registry", [])
+            text = read(layout.rel("brief"))
+            registry = read_json(layout.artifact_path(workspace_path(P), "source_manifest"), {}).get("registry", [])
             line = next(line for line in text.splitlines() if "80,000 USD" in line and "AUTO-DEC-" in line)
             self.assertIn("[[decisions § Gap Resolution Decisions # GAP-CTR-", line)  # it cites its decision row, like every statement of the brief
             self.assertEqual([f for f in anchor_report(text, registry)["findings"] if f["code"] == "unanchored"], [])
-            self.assertEqual(validate_v2_artifact("brief", line, {"decisions": read("01_discovery/decisions.md")}), [])  # it resolves
+            self.assertEqual(validate_v2_artifact("brief", line, {"decisions": read(layout.rel("decisions"))}), [])  # it resolves
             bare = text.replace(line, line.split(" [[", 1)[0])  # the same value with no citation of its source
             flagged = [f for f in anchor_report(bare, registry)["findings"] if f["code"] == "unanchored"]
             self.assertEqual(len(flagged), 1)
@@ -120,10 +121,10 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             for _ in range(2):
                 ok("brief", P)
                 ok("specs", P)
-            self.assertEqual(read("01_discovery/decisions.md").count(f"`{gap}`"), 1)
-            self.assertEqual(read("02_requirements/project-brief.md").count("(AUTO-DEC-"), 1)
-            self.assertEqual(read("03_specs/prd.md").count("(AUTO-DEC-"), 1)
-            self.assertEqual(read("03_specs/specs.md").count("(AUTO-DEC-"), 1)
+            self.assertEqual(read(layout.rel("decisions")).count(f"`{gap}`"), 1)
+            self.assertEqual(read(layout.rel("brief")).count("(AUTO-DEC-"), 1)
+            self.assertEqual(read(layout.rel("prd")).count("(AUTO-DEC-"), 1)
+            self.assertEqual(read(layout.rel("specs")).count("(AUTO-DEC-"), 1)
             self.assertEqual([value.gap_id for value in decided_values(P)].count(gap), 1)
 
 
@@ -151,7 +152,7 @@ class TestDecidedValuesReachDeliverables(unittest.TestCase):
             ok("brief", P)
             ok("specs", P)
             self.assertEqual(decided_values(P), [])
-            for relative in ("02_requirements/project-brief.md", "03_specs/prd.md", "03_specs/specs.md"):
+            for relative in (layout.rel("brief"), layout.rel("prd"), layout.rel("specs")):
                 self.assertNotIn("Decided values", read(relative), relative)
 
 
@@ -170,7 +171,7 @@ class TestSpanishWorkspace(unittest.TestCase):
             ok("resolve-gaps", P, "--source", "input/answers/decided.md")
             ok("brief", P)
             ok("specs", P)
-            brief, prd, specs = (read(f) for f in ("02_requirements/project-brief.md", "03_specs/prd.md", "03_specs/specs.md"))
+            brief, prd, specs = (read(f) for f in (layout.rel("brief"), layout.rel("prd"), layout.rel("specs")))
             self.assertIn("#### Valores decididos", brief)
             self.assertIn("### Valores decididos", prd)
             line = r"80\.000 USD\. — Jefa de Compras \(L\. O\.\) \(AUTO-DEC-EVT-\d+-\d+, EVT-\d+\)"
@@ -185,7 +186,7 @@ class TestLegacyDecisionsLog(unittest.TestCase):
         Path("input/answers").mkdir()
         ok("init", P)
         ok("ingest", P, "--source", "input/request_alta_en.md")
-        shutil.copy(HV / "decisions_legacy.md", workspace_path(P) / "01_discovery" / "decisions.md")  # a 0.53.0-shaped log
+        shutil.copy(HV / "decisions_legacy.md", layout.artifact_path(workspace_path(P), "decisions"))  # a 0.53.0-shaped log
 
     def test_a_row_without_the_column_reads_with_no_one_who_decided(self) -> None:
         with workdir():
@@ -207,10 +208,10 @@ class TestLegacyDecisionsLog(unittest.TestCase):
             self.start()
             ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
             ok("brief", P)
-            text = read("02_requirements/project-brief.md")
-            decisions = read("01_discovery/decisions.md")
+            text = read(layout.rel("brief"))
+            decisions = read(layout.rel("decisions"))
             self.assertEqual(decisions.count("## Gap Resolution Decisions"), 2)
-            registry = read_json(workspace_path(P) / "00_raw" / "source_manifest.json", {}).get("registry", [])
+            registry = read_json(layout.artifact_path(workspace_path(P), "source_manifest"), {}).get("registry", [])
             line = next(line for line in text.splitlines() if "80,000 USD" in line and "AUTO-DEC-EVT-004-001" in line)
             self.assertEqual(validate_v2_artifact("brief", line, {"decisions": decisions}), [])
             codes = {f["code"] for f in anchor_report(text, registry)["findings"]}
@@ -224,7 +225,7 @@ class TestLegacyDecisionsLog(unittest.TestCase):
                 "### GAP-TECH-NFR\n- Answer: The registration form answers in under 2 seconds (p95).\n- Owner / source: Head of Purchasing (L. O.)\n"
                 "- Evidence or reference: workshop\n- Decision status: confirmed\n", encoding="utf-8")
             ok("resolve-gaps", P, "--source", "input/answers/objective.md")
-            text = read("01_discovery/decisions.md")
+            text = read(layout.rel("decisions"))
             self.assertEqual(text.count("## Gap Resolution Decisions"), 2)  # the two the old log had; none added
             self.assertNotIn("| Decision | Source | Kind |", text)
             rows = [line for line in text.splitlines() if line.startswith("| AUTO-DEC-")]
@@ -245,7 +246,7 @@ class TestLaterDecisionSupersedes(unittest.TestCase):
             stage(["request_alta_en.md"], FX)
             ok("init", P)
             ok("ingest", P, "--source", "input/request_alta_en.md")
-            (workspace_path(P) / "01_discovery" / "decisions.md").write_text(self.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
+            (layout.artifact_path(workspace_path(P), "decisions")).write_text(self.HEAD + "\n".join(rows) + "\n", encoding="utf-8")
             return decided_values(P)
 
     def test_a_later_decision_without_a_value_replaces_the_value(self) -> None:

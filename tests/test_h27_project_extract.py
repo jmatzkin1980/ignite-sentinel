@@ -5,6 +5,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import ProjectExtractionCase, run_ok  # noqa: E402
@@ -33,7 +34,7 @@ class ProjectInventory(ProjectExtractionCase):
         counts = result["by_kind"]
         self.assertEqual((counts["rule"], counts["criterion"], counts["story"], counts["decision"]), (5, 4, 3, 1))
         self.assertEqual(inventory_state(PID, None), "current")
-        path = workspace_path(PID) / "02_requirements" / "extraction" / "inventory.json"
+        path = layout.artifact_path(workspace_path(PID), "extraction_inventory")
         self.assertTrue(path.is_file())
         self.assertEqual(Path(result["inventory_path"]), path)
 

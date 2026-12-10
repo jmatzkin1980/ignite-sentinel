@@ -5,6 +5,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, ProjectExtractionCase, run_ok  # noqa: E402
@@ -49,7 +50,7 @@ class ProjectCross(ProjectExtractionCase):
         return path
 
     def project_gaps(self) -> dict[str, dict]:
-        path = workspace_path(PID) / "01_discovery" / "gaps.md"
+        path = layout.artifact_path(workspace_path(PID), "gaps")
         return {g["id"]: g for g in parse_gap_rows(path.read_text(encoding="utf-8")) if g.get("id") != "NONE"}
 
     def add_change(self) -> None:
@@ -60,12 +61,12 @@ class ProjectCross(ProjectExtractionCase):
     def test_project_cross_recorded(self):
         record_cross(PID, None, "contradicciones", self.claims("cruce_contradicciones.md"))
         base = workspace_path(PID)
-        path = base / "01_discovery" / "crosses" / "contradicciones.json"
+        path = layout.artifact_path(base, "crosses_dir", name="contradicciones.json")
         self.assertTrue(path.is_file())
         self.assertEqual(cross_path(base, None, "contradicciones"), path)
         record = read_json(path, {})
         self.assertEqual(record["basis"]["pedido"], [self.ids()["pedido"]])
-        self.assertTrue((base / "01_discovery" / "crosses.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "crosses_report")).is_file())
         self.assertFalse((crosses_dir(base, None) / "crosses.md").exists())
         kinds = cross_status(PID, None)["kinds"]
         self.assertEqual(kinds["contradicciones"]["state"], "done")
@@ -113,7 +114,7 @@ class ProjectCross(ProjectExtractionCase):
             "mayor a 5.000.000 requiere doble aprobación.", "mayor a 7.000.000 requiere triple firma.")
         with self.assertRaises(InputError):
             record_cross(PID, None, "contradicciones", self.claims("cruce_malo.md", text))
-        self.assertFalse((workspace_path(PID) / "01_discovery" / "crosses").exists())
+        self.assertFalse((layout.artifact_path(workspace_path(PID), "crosses_dir")).exists())
 
     def test_project_cross_ignores_change_rows(self):
         self.add_change()

@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -158,14 +159,14 @@ class ProjectPath(SnapshotWorkspaceCase):
 
     def test_project_ignores_confirmed_by(self):
         base = workspace_path("BRGD")
-        lines = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8").splitlines()
+        lines = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8").splitlines()
         gap_id = next(line.split("|")[1].strip() for line in lines if line.startswith("| GAP-"))
         path = Path.cwd() / "resp.md"
         path.write_text(f"### {gap_id}\n- Respuesta: Rige el pedido del área de Compras.\n- Owner / fuente: Jefa de Compras\n"
                         "- Evidencia o referencia: pedido de Compras\n- Estado de decisión: confirmado\n"
                         "- Confirmado por: delegación del BA\n", encoding="utf-8")
         run_ok(["resolve-gaps", "BRGD", "--source", str(path)])
-        text = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith(f"| {gap_id} "))
         self.assertIn("CLOSED", row)
         self.assertEqual(list(base.rglob("delegations.json")), [])

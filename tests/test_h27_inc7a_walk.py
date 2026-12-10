@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -53,12 +54,12 @@ class Inc7aWalk(SyncCase):
         manual.write_text(json.dumps({"prototype": proto["source"], "screens": [
             {"screen": screen["id"], "purpose": "Review the approvals from {{" + screen["elements"][0]["id"] + "}}."}]}), encoding="utf-8")
         run_ok(["prototype", PID, "--manual", "--source", str(manual), "--change", CID])
-        base = workspace_path(PID) / "02_requirements" / CID / "prototype"
+        base = layout.artifact_path(workspace_path(PID), "prototype_dir", change=CID)
         self.assertTrue((base / "inventory.json").is_file())
         self.assertTrue((base / "manual.md").is_file())
         # the diagrams of the change, with no project brief
         run_ok(["view", PID, "--artifact", "diagrams", "--change", CID])
-        self.assertTrue((workspace_path(PID) / "08_context_packs" / "views" / f"{CID}-diagrams.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir") / f"{CID}-diagrams.html").is_file())
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, complete_extraction, run_ok, waive_crosses  # noqa: E402
@@ -198,7 +199,7 @@ class Lines(SnapshotWorkspaceCase):
     def test_brief_holds_the_table_as_written(self):
         complete_extraction(PID, CID)
         run_ok(["brief", PID, "--change", CID])
-        brief = (workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+        brief = (layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_text(encoding="utf-8")
         lines = source_lines()
         brief_lines = brief.splitlines()
         start = next(i for i, line in enumerate(brief_lines) if line.startswith("## 4."))

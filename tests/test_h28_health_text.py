@@ -11,6 +11,7 @@ import re
 import unittest
 
 from sentinel.health_catalog import BY_CODE, CATALOG, classify
+from sentinel.core import layout
 
 SAMPLES = {  # code -> (kind, a real line of that code)
     "story_no_parent_trace": ("finding", "US-001 has no parent trace."),
@@ -20,7 +21,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "coverage_question_open": ("finding", "Coverage question GAP-COV-1A2B3C4D is open: rules REQ-EARS-003, REQ-EARS-004 are pending its decision."),
     "node_not_indexed": ("finding", "PRD-001 is not indexed in memory."),
     "path_outside_workspace": ("finding", "NOTE-001 points outside the workspace: C:/elsewhere/x.md. Move the file into the workspace and regenerate it."),
-    "path_missing": ("finding", "NOTE-002 points to a path that does not exist: 03_specs/gone.md."),
+    "path_missing": ("finding", f"NOTE-002 points to a path that does not exist: {layout.rel('specs_dir', name='gone.md.')}"),
     "raw_without_seeds": ("finding", "Raw input exists without identity seeds."),
     "raw_without_log": ("finding", "Raw input exists without discovery log."),
     "raw_without_lens_review": ("finding", "Raw input exists without multi-lens critical review."),
@@ -32,7 +33,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "semantic_change_review": ("finding", "Semantic change may invalidate downstream trace links for EVT-003; BA review required before "
                                           "implementation handoff. Review the targets, then run /specs, /backlog; or, if nothing downstream "
                                           "has to change, record the review with /trace ALTA_PROV --reviewed EVT-003."),
-    "backlog_privacy_blocked": ("finding", "Backlog privacy scan finding in 04_backlog/US-001.md:3 (email)."),
+    "backlog_privacy_blocked": ("finding", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
     "implementation_feedback_open": ("finding", "Open implementation feedback blocks DoD for US-001 (1)."),
     "needs_context_strict": ("finding", "Project holds 90 indexed chunks but no focus context pack (08_context_packs/*_focus.json); consult "
                                         "focused retrieval instead of reading whole artifacts. /ingest and /sync write one; run "
@@ -55,7 +56,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
                                                   "changed (02_requirements/project-brief.md). Regenerate /specs."),
     "story_replaced_in_progress": ("warning", "US-002 fue reemplazada por US-003 y está en curso: revisá el reemplazo."),
     "change_stale_stories": ("warning", "CHG-001 tiene historias Stale: US-009. No frenan al proyecto."),
-    "backlog_privacy_warned": ("warning", "Backlog privacy scan finding in 04_backlog/US-001.md:3 (email)."),
+    "backlog_privacy_warned": ("warning", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
     "needs_context_soft": ("warning", "Project holds 90 indexed chunks but no focus context pack (08_context_packs/*_focus.json); consult "
                                       "focused retrieval instead of reading whole artifacts."),
 }

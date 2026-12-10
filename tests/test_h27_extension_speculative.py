@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, lines_field, run_ok  # noqa: E402
@@ -171,7 +172,7 @@ class Speculative(SnapshotWorkspaceCase):
     def test_brief_shows_a_confirmar(self):
         confirm_item(PID, CID, "RN-05", reason=REASON)
         run_ok(["brief", PID, "--change", CID])
-        internal = (workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+        internal = (layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_text(encoding="utf-8")
         self.assertIn(f"— a confirmar: {REASON}", internal)
         forget_read_snapshots()
         exported = json.loads(run_ok(["export", PID, "--artifact", "brief", "--change", CID]))

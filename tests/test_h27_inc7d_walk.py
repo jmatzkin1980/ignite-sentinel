@@ -6,6 +6,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -49,7 +50,7 @@ class Inc7dWalk(SyncCase):
         return workspace_path(PID)
 
     def stories(self, rid: str) -> list[str]:
-        index = self.base() / "04_backlog" / CID / rid / "stories.md"  # an index of links, never copies
+        index = layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid / "stories.md"  # an index of links, never copies
         return sorted(set(re.findall(r"\[(US-\d+)\]", index.read_text(encoding="utf-8"))))
 
     def build_and_close(self, rid: str) -> None:
@@ -71,7 +72,7 @@ class Inc7dWalk(SyncCase):
         self.assertTrue(mine)
         self.build_and_close("r1")
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        folder = self.base() / "03_specs" / CID
+        folder = layout.artifact_path(self.base(), "specs_dir", change=CID)
         text = (folder / "r2" / "specs.md").read_text(encoding="utf-8")
         block = text.split("## Comportamiento preservado", 1)[1]
         for uid in specs1["units"]:
@@ -79,11 +80,11 @@ class Inc7dWalk(SyncCase):
             self.assertFalse((folder / "r2" / "units" / f"{uid}.md").exists())
         self.assertTrue((folder / "r1" / "specs.md").is_file())  # and r1's own derivation is kept
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
-        guide = (self.base() / "02_requirements" / CID / "series" / "release-guide.md").read_text(encoding="utf-8")
+        guide = (layout.artifact_path(self.base(), "release_guide", change=CID)).read_text(encoding="utf-8")
         rows = {line.split("|")[1].split()[0]: line for line in guide.splitlines() if re.match(r"^\| r\d", line)}
         self.assertIn("cerrado", rows["r1"])
         self.assertIn("abierto", rows["r2"])
-        self.assertTrue((self.base() / "08_context_packs" / "views" / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(self.base(), "views_dir") / f"{CID}-release-guide.html").is_file())
         # r2 to its end, nothing patched: the series walk ends in done and /validate --change is VALID
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
         self.build_and_close("r2")

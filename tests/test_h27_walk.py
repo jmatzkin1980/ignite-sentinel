@@ -14,6 +14,7 @@ import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, reproposal_block, run_cli, run_ok  # noqa: E402
@@ -202,7 +203,7 @@ class LongRequestWalk(unittest.TestCase):
 
         # 10. the final export: ten v2 headings, sealed, the table as is and the new surface marked
         run_ok(["export", PID, "--artifact", "brief", "--change", CID, "--final"])
-        exported = next((base / "08_context_packs" / "exports").glob(f"{CID}-*brief*.md"))
+        exported = next((layout.artifact_path(base, "exports_dir")).glob(f"{CID}-*brief*.md"))
         text = exported.read_text(encoding="utf-8")
         positions = [text.index(heading) for heading in HEADINGS]
         self.assertEqual(positions, sorted(positions))

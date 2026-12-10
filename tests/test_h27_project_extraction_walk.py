@@ -6,6 +6,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import _HOME_SECTION, ProjectExtractionCase, run_ok  # noqa: E402
@@ -82,7 +83,7 @@ class ProjectExtractionWalk(ProjectExtractionCase):
         run_ok(["cross", PID, "--kind", "contradicciones", "--claims", self.claims("cruce_contradicciones.md", ids)])
         self.assertEqual(next_step()["key"], "resolve_blocking")  # the crosses open blocking questions
         base = workspace_path(PID)
-        gaps_text = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_text = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
         cross_gaps = sorted(set(re.findall(r"GAP-(?:DIS|SRD|SED|CON)-[0-9A-Za-z]+", gaps_text)))
         contradiction = [g for g in cross_gaps if g.startswith("GAP-CON-")]
         self.assertTrue(contradiction, gaps_text)
@@ -108,7 +109,7 @@ class ProjectExtractionWalk(ProjectExtractionCase):
         self.assertEqual(seen[-1], "brief")  # compiled before the extraction: it asks to be recompiled
 
         run_ok(["brief", PID])
-        brief = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8")
         self.assertIn("el alta queda en estado Observada", brief)
         self.assertEqual(next_step()["key"], "specs")
 

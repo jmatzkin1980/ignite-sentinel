@@ -8,6 +8,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -28,7 +29,7 @@ BORRADOR = FIXTURES / "change_borrador.md"
 
 
 def gap_ids(project_id: str, change: str = "CHG-001") -> list[str]:
-    text = (workspace_path(project_id) / "01_discovery" / change / "gaps.md").read_text(encoding="utf-8")
+    text = (layout.artifact_path(workspace_path(project_id), "gaps", change=change)).read_text(encoding="utf-8")
     return re.findall(r"^\|\s*`?(GAP-[A-Z0-9-]+)`?\s*\|", text, re.M)
 
 
@@ -78,7 +79,7 @@ class VersionGaps(SnapshotWorkspaceCase):
         self.assertEqual(len(opened), 1)
         self.assertEqual(result["version_gaps"], opened)
         self.assertEqual(blocking("VER"), before + 1)
-        text = (workspace_path("VER") / "01_discovery" / "CHG-001" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("VER"), "gaps", change="CHG-001")).read_text(encoding="utf-8")
         self.assertIn("sad-compras-v3.md", text)
         self.assertIn("sad-compras-v2.md", text)
         again = load_baseline("VER")  # the same content: the same id, no second row
@@ -129,7 +130,7 @@ class VersionGaps(SnapshotWorkspaceCase):
         self.assertEqual(len(set(ids)), 2)
         self.assertEqual(out["gap_counts"]["blocking_open"], 3 + 2)
         self.assertEqual(blocking("TWO"), 5)
-        gaps = workspace_path("TWO") / "01_discovery" / "CHG-001" / "gaps.md"
+        gaps = layout.artifact_path(workspace_path("TWO"), "gaps", change="CHG-001")
         gaps.write_text("\n".join(l for l in gaps.read_text(encoding="utf-8").splitlines() if "GAP-VER-" not in l) + "\n", encoding="utf-8")
         self.assertEqual(sorted(check_change_versions("TWO", "CHG-001")["opened"]), sorted(ids))
 
@@ -160,7 +161,7 @@ class VersionGaps(SnapshotWorkspaceCase):
         self.assertEqual(report["mismatched"][0]["reason"], "sha")
 
     def _gap_line(self, project_id: str) -> str:
-        text = (workspace_path(project_id) / "01_discovery" / "CHG-001" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(project_id), "gaps", change="CHG-001")).read_text(encoding="utf-8")
         lines = [line for line in text.splitlines() if "GAP-VER-" in line and line.lstrip().startswith("|")]
         self.assertEqual(len(lines), 1, lines)
         return lines[0]
@@ -206,7 +207,7 @@ class VersionGaps(SnapshotWorkspaceCase):
         self.assertEqual([m["cited"] for m in report["matched"]], ["SAD_Compras_v3.pdf"])
 
     def test_role_fix_rechecks_versions(self):  # final review 8
-        folder = workspace_path("VER") / "00_raw" / "04_quality_context"
+        folder = layout.artifact_path(workspace_path("VER"), "raw_quality_context")
         folder.mkdir(parents=True, exist_ok=True)
         shutil.copy(SAD_V2, folder / "sad-compras-v2.md")
         # A registered row with no role (the way /sync opens it) is not compared yet.
@@ -218,7 +219,7 @@ class VersionGaps(SnapshotWorkspaceCase):
 
     def test_role_fix_from_plan_previo_reopens_a_missing_gap(self):  # final review 8
         first = json.loads(run_ok(["sources", "VER", "--load", str(SAD_V2), "--role", "plan_previo", "--change", "CHG-001"]))
-        gaps = workspace_path("VER") / "01_discovery" / "CHG-001" / "gaps.md"
+        gaps = layout.artifact_path(workspace_path("VER"), "gaps", change="CHG-001")
         gaps.write_text("\n".join(l for l in gaps.read_text(encoding="utf-8").splitlines() if "GAP-VER-" not in l) + "\n",
                         encoding="utf-8")
         out = json.loads(run_ok(["sources", "VER", "--id", first["source_id"], "--role", "linea_de_base"]))

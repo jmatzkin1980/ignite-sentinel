@@ -24,6 +24,7 @@ from sentinel.generation import parse_ears_requirements
 from tests.guide_paths import ROOT
 from tests.inc9d_support import JsonBackend, P, cli, coverage_gaps, gap_rows, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, coverage_answer
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -33,7 +34,7 @@ BANK = "bank account"  # BR-04's pair: the gap answer blocks the registration, t
 
 
 def rules_text() -> str:
-    return (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+    return (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
 
 
 def rules() -> list[dict[str, str]]:
@@ -148,13 +149,13 @@ class TestOverlapEn(Walk, unittest.TestCase):
             by_id = {r["id"]: r for r in rules()}
             ext = {el: self.rule_of(el)["id"] for el in ("BR-01", "BR-02", "BR-03", "BR-04")}
             units = {path.stem: path.read_text(encoding="utf-8")
-                     for path in (workspace_path(P) / "03_specs" / "units").glob("SPEC-U-*.md")}
+                     for path in (layout.artifact_path(workspace_path(P), "units_dir")).glob("SPEC-U-*.md")}
             replaced = [u for u, text in units.items() if "replaced_by:" in text]
             self.assertEqual(len(replaced), 3, f"three extraction rows are replaced by the gap rules: {replaced}")
             for element in ("BR-01", "BR-02", "BR-03"):
                 self.assertTrue(any(ext[element] in text and "replaced_by:" in text for text in units.values()), element)
             self.assertFalse(any(ext["BR-04"] in text and "replaced_by:" in text for text in units.values()), "C keeps BR-04")
-            stories = {path.stem: path.read_text(encoding="utf-8") for path in (workspace_path(P) / "04_backlog").glob("US-*.md")}
+            stories = {path.stem: path.read_text(encoding="utf-8") for path in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md")}
 
             def story_of(rule: str) -> str:
                 found = [text for text in stories.values() if any(f"`{rule}`" in line for line in text.splitlines() if line.startswith("| Product requirement"))]
@@ -284,7 +285,7 @@ class TestOverlapFixRound1(Walk, unittest.TestCase):
 
     def story_state(self, rule: str) -> str:
         found = []
-        for path in (workspace_path(P) / "04_backlog").glob("US-*.md"):
+        for path in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md"):
             text = path.read_text(encoding="utf-8")
             if any(f"`{rule}`" in line for line in text.splitlines() if line.startswith("| Product requirement")):
                 found.append("Stale" if "Stale" in text else "live")
@@ -577,7 +578,7 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
                              "the identical extraction twin came back in force after Delta: REMOVED")
             ok("specs", P)
             ok("backlog", P)
-            stories = [p for p in (workspace_path(P) / "04_backlog").glob("US-*.md") if statement in p.read_text(encoding="utf-8") and "Stale" not in p.read_text(encoding="utf-8")]
+            stories = [p for p in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md") if statement in p.read_text(encoding="utf-8") and "Stale" not in p.read_text(encoding="utf-8")]
             self.assertEqual(stories, [], "a live story stands on the retired rule or its twin")
 
     def test_a_coverage_answer_a_naming_the_survivor_retires_the_twin_too(self) -> None:
@@ -616,7 +617,7 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             ok("resolve-gaps", P, "--source", "input/c2.md")
             ok("specs", P)
             ok("backlog", P)
-            stories = [p for p in (workspace_path(P) / "04_backlog").glob("US-*.md")
+            stories = [p for p in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md")
                        if statement in p.read_text(encoding="utf-8") and "Stale" not in p.read_text(encoding="utf-8")]
             self.assertLessEqual(len(stories), 1, "the same statement built two stories: " + ", ".join(p.name for p in stories))
             open_now = [q for q, status in self.questions() if status == "OPEN" and q in (first, restored)]
@@ -647,10 +648,10 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             clashed = [c["id"] for c in done["coverage"] if c.get("conflict")]
             self.assertEqual(len(clashed), 1)
             self.assertNotIn(clashed[0], done["closed"])
-            decisions = workspace_path(P) / "01_discovery" / "decisions.md"
+            decisions = layout.artifact_path(workspace_path(P), "decisions")
             self.assertTrue(decisions.is_file(), "the accepted answer of the same file wrote no decisions.md")
             self.assertNotIn(clashed[0], decisions.read_text(encoding="utf-8"))
-            reports = list((workspace_path(P) / "07_changes" / "00_client_responses").glob("clash*_report.md"))
+            reports = list((layout.artifact_path(workspace_path(P), "answers_dir")).glob("clash*_report.md"))
             self.assertTrue(reports)
             text = reports[0].read_text(encoding="utf-8")
             closed_section = text.split("Open", 1)[0]

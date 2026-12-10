@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import ProjectExtractionCase, run_ok  # noqa: E402
@@ -79,7 +80,7 @@ class OfferStopsAtSpecs(ProjectExtractionCase):
         Path("blocking.md").write_text(BLOCKING, encoding="utf-8")
         run_ok(["resolve-gaps", PID, "--source", "blocking.md"])
         base = workspace_path(PID)
-        write_text(base / "03_specs" / "specs.md", "# Specs\n")
+        write_text(layout.artifact_path(base, "specs"), "# Specs\n")
         update_state(PID, readiness_stage="READY_FOR_BACKLOG")
         forget_read_snapshots()
         self.assertFalse(project_extraction_offered(PID))
@@ -87,7 +88,7 @@ class OfferStopsAtSpecs(ProjectExtractionCase):
 
     def test_specs_with_inventory_still_offered(self):
         build_inventory(PID, None)
-        write_text(workspace_path(PID) / "03_specs" / "specs.md", "# Specs\n")
+        write_text(layout.artifact_path(workspace_path(PID), "specs"), "# Specs\n")
         forget_read_snapshots()
         self.assertTrue(project_extraction_offered(PID))
 
@@ -142,7 +143,7 @@ class ProjectFlags(ProjectExtractionCase):
         from sentinel.extraction.flags import change_flag_context
 
         base = workspace_path(PID)
-        write_json(base / "01_discovery" / "harvest.json", {"artifact": "harvest", "source_ids": ["F-90", "F-91"], "entries": [
+        write_json(layout.artifact_path(base, "harvest_json"), {"artifact": "harvest", "source_ids": ["F-90", "F-91"], "entries": [
             {"kind": "divergence", "text": "de cambio " * 4, "line": 1, "source_id": "F-90"},
             {"kind": "divergence", "text": "del proyecto " * 4, "line": 2, "source_id": "F-91"}]})
         update_state(PID, changes={"CHG-001": {"harvests": ["F-90"], "sources": [], "status": "open"}})

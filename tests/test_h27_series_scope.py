@@ -13,6 +13,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -84,13 +85,13 @@ class ProjectScopeTest(unittest.TestCase):
         self.assertIsInstance(scope, SeriesScope)
         self.assertIsNone(scope.change_id)
         self.assertEqual(scope.base, base)
-        self.assertEqual(scope.series_dir, base / "02_requirements" / "series")
-        self.assertEqual(scope.release_brief("r1"), base / "02_requirements" / "r1" / "project-brief.md")
-        self.assertEqual(scope.assessment_dir, base / "01_discovery")
-        self.assertEqual(scope.gaps_path, base / "01_discovery" / "gaps.md")
-        self.assertEqual(scope.brief_sha256, brief_hash(base / "02_requirements" / "project-brief.md"))
-        self.assertEqual(scope.brief_label, "02_requirements/project-brief.md")
-        self.assertEqual(scope.brief_text, (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8"))
+        self.assertEqual(scope.series_dir, layout.artifact_path(base, "series_dir"))
+        self.assertEqual(scope.release_brief("r1"), layout.artifact_path(base, "brief", release="r1"))
+        self.assertEqual(scope.assessment_dir, layout.artifact_path(base, "discovery_dir"))
+        self.assertEqual(scope.gaps_path, layout.artifact_path(base, "gaps"))
+        self.assertEqual(scope.brief_sha256, brief_hash(layout.artifact_path(base, "brief")))
+        self.assertEqual(scope.brief_label, layout.rel("brief"))
+        self.assertEqual(scope.brief_text, (layout.artifact_path(base, "brief")).read_text(encoding="utf-8"))
         self.assertEqual(scope.language, "en")
 
     def test_project_without_brief_gives_empty_text(self) -> None:
@@ -109,8 +110,8 @@ class ProjectScopeTest(unittest.TestCase):
         """RF 3: the same run as Task 0 gives the sha256 recorded before the refactor."""
         base = workspace_path(P)
         found = {}
-        files = list((base / "01_discovery").glob("split_assessment.*")) + list((base / "02_requirements" / "series").rglob("*")) \
-            + list(base.glob("02_requirements/r*/project-brief.md"))
+        files = list((layout.artifact_path(base, "discovery_dir")).glob("split_assessment.*")) + list((layout.artifact_path(base, "series_dir")).rglob("*")) \
+            + list(base.glob(layout.rel("requirements_dir", name="r*/project-brief.md")))
         tokens = []
         for root, token in ((ROOT.parent, "<REPO>"), (self.work, "<WORK>"), (base, "<WORK>")):
             for value in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:
@@ -129,9 +130,9 @@ class ChangeScopeTest(SyncCase):
         base = workspace_path(self.PID)
         scope = series_scope(self.PID, "CHG-001")
         self.assertEqual(scope.change_id, "CHG-001")
-        self.assertEqual(scope.series_dir, base / "02_requirements" / "CHG-001" / "series")
-        self.assertEqual(scope.assessment_dir, base / "01_discovery" / "CHG-001")
-        self.assertEqual(scope.release_brief("r2"), base / "02_requirements" / "CHG-001" / "r2" / "project-brief.md")
+        self.assertEqual(scope.series_dir, layout.artifact_path(base, "series_dir", change="CHG-001"))
+        self.assertEqual(scope.assessment_dir, layout.artifact_path(base, "discovery_dir", change="CHG-001"))
+        self.assertEqual(scope.release_brief("r2"), layout.artifact_path(base, "brief", change="CHG-001", release="r2"))
         self.assertEqual(scope.gaps_path, change_gaps_path(base, "CHG-001"))
         self.assertEqual(scope.brief_text, render_change_deliverable_parts(self.PID, "CHG-001", False, ("GAP-SPLIT-",))[0])
         self.assertEqual(scope.brief_sha256, hashlib.sha256(normalized_change_text(scope.brief_text).encode("utf-8")).hexdigest())
@@ -145,12 +146,12 @@ class ChangeScopeTest(SyncCase):
 
     def test_sealed_text_wins(self) -> None:
         base = workspace_path(self.PID)
-        sealed = base / "08_context_packs" / "sealed-brief.md"
+        sealed = layout.artifact_path(base, "packs_dir", name="sealed-brief.md")
         sealed.parent.mkdir(parents=True, exist_ok=True)
         sealed.write_text("# Brief sellado de prueba\n", encoding="utf-8")
         forget_read_snapshots()
         changes = {key: dict(value) for key, value in list_changes(self.PID).items()}
-        changes["CHG-001"]["final_export"] = {"path": "08_context_packs/sealed-brief.md", "brief_sha": "x"}
+        changes["CHG-001"]["final_export"] = {"path": layout.rel("packs_dir", name="sealed-brief.md"), "brief_sha": "x"}
         update_state(self.PID, changes=changes)
         forget_read_snapshots()
         with patch("sentinel.readiness_verdict._final_export_current", return_value=True):
@@ -158,7 +159,7 @@ class ChangeScopeTest(SyncCase):
         self.assertEqual(scope.brief_text, "# Brief sellado de prueba\n")
         self.assertEqual(scope.brief_sha256, hashlib.sha256(normalized_change_text("# Brief sellado de prueba\n").encode("utf-8")).hexdigest())
         self.assertEqual(scope.compile_report, {})  # the sealed export has no compile report next to it: none, not the draft's
-        self.assertEqual(scope.brief_label, "08_context_packs/sealed-brief.md")
+        self.assertEqual(scope.brief_label, layout.rel("packs_dir", name="sealed-brief.md"))
 
 
 if __name__ == "__main__":

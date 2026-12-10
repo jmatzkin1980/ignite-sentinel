@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli, run_ok  # noqa: E402
@@ -119,7 +120,7 @@ class StrictGateBeforeWrites(BorrCase):
 
     def test_strict_refusal_leaves_no_partial_output(self):
         self.walk()
-        config = workspace_path("BORR") / "sentinel.config.yaml"
+        config = workspace_path("BORR") / layout.rel("config")
         config.write_text(config.read_text(encoding="utf-8") + "\nbacklog_gate:\n  threshold: 1.0\n  strict: true\n",
                           encoding="utf-8")
         for path in backlog_dir("BORR").glob("US-*.md"):
@@ -162,7 +163,7 @@ class RemovedUnitsPerUnit(SnapshotWorkspaceCase):
         units = read_change_units("MIX", self.cid)
         removed = [u["id"] for u in units if u["delta"] == "REMOVED"]
         self.assertEqual(len(removed), 2, [(u["id"], u["delta"], u["ears"]) for u in units])
-        recorded = read_json(workspace_path("MIX") / "state.json", {})["changes"][self.cid]["backlog"]
+        recorded = read_json(workspace_path("MIX") / layout.rel("state"), {})["changes"][self.cid]["backlog"]
         self.assertEqual(len(recorded["dropped_units"]), 1)
         covered = units_of_stories("MIX", res["stories"])
         kept = [u for u in removed if u not in recorded["dropped_units"]]
@@ -181,13 +182,13 @@ class NewSurfaceDocs(SnapshotWorkspaceCase):
         cls.cid = tep.ChangeEnablersPlan.cid
 
     def test_new_surface_as_is_has_no_facts_of_other_screens(self):  # M-5
-        harvest = workspace_path(tep.PID) / "01_discovery" / "harvest.json"
+        harvest = layout.artifact_path(workspace_path(tep.PID), "harvest_json")
         data = read_json(harvest, {})
         data.setdefault("entries", []).append(
             {"kind": "fact", "block": "B6", "text": "La pantalla de listado muestra los proveedores activos", "ref": "otro.md:L1"})
         write_json(harvest, data)
         run_ok(["specs", tep.PID, "--change", self.cid])
-        text = (workspace_path(tep.PID) / "03_specs" / self.cid / "specs.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(tep.PID), "specs", change=self.cid)).read_text(encoding="utf-8")
         head = re.search(rf"(?m)^## FUN-\d+ — {re.escape(tep.NEW)} \(", text)
         self.assertIsNotNone(head, text)
         body = text[head.start():].split(chr(10) + "## ", 1)[0]
@@ -205,7 +206,7 @@ class NewSurfaceDocs(SnapshotWorkspaceCase):
     def test_enabler_does_not_borrow_requirements(self):  # M-7
         res = json.loads(run_ok(["backlog", tep.PID, "--change", self.cid]))
         enabler = next(s for s in res["stories"] if tep.front(s)["type"] == "cross_cutting_enabler")
-        text = (workspace_path(tep.PID) / "04_backlog" / f"{enabler}.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(tep.PID), "backlog_dir") / f"{enabler}.md").read_text(encoding="utf-8")
         line = next(l for l in text.splitlines() if l.startswith("- Product requirement") or f"`{self.cid}`, `FUN-" in l)
         self.assertNotRegex(line, r"REQ-EARS-\d+")
 

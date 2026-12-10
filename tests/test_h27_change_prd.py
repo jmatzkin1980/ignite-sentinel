@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -41,16 +42,16 @@ class Pure(unittest.TestCase):
     def test_project_prd_unchanged(self):
         base = render_prd_full("SUP", "Support dashboard", {"raw_text": RAW}, "project-brief.md", "en", RAW)
         again = render_prd_full("SUP", "Support dashboard", {"raw_text": RAW}, "project-brief.md", "en", RAW,
-                                pending="[PENDING INPUT]", assumption_rows=None, source_path="00_raw/")
+                                pending="[PENDING INPUT]", assumption_rows=None, source_path=f"{layout.rel('sources_root')}/")
         self.assertEqual(base, again)
-        self.assertIn("00_raw/", base)
+        self.assertIn(f"{layout.rel('sources_root')}/", base)
 
     def test_new_kwargs_replace(self):
         text = render_prd_full("SUP", "Support dashboard", {"raw_text": RAW}, "project-brief.md", "en", RAW,
-                               pending="no data recorded", assumption_rows="", source_path="02_requirements/CHG-001/")
+                               pending="no data recorded", assumption_rows="", source_path=f"{layout.rel('requirements_dir', change='CHG-001')}/")
         self.assertNotIn("PENDING INPUT", text)
-        self.assertNotIn("00_raw/", text)
-        self.assertIn("02_requirements/CHG-001/", text)
+        self.assertNotIn(f"{layout.rel('sources_root')}/", text)
+        self.assertIn(f"{layout.rel('requirements_dir', change='CHG-001')}/", text)
         self.assertIn("no data recorded", text)
 
 
@@ -71,7 +72,7 @@ class PrdCase(SnapshotWorkspaceCase):
         run_ok(["brief", PID, "--change", CID])
 
     def folder(self) -> Path:
-        return workspace_path(PID) / "03_specs" / CID
+        return layout.artifact_path(workspace_path(PID), "specs_dir", change=CID)
 
     def prd(self) -> str:
         return (self.folder() / "prd.md").read_text(encoding="utf-8")
@@ -90,7 +91,7 @@ class Prd(PrdCase):
     def test_specs_writes_prd(self):
         export_final_brief(PID, CID)
         out = self.specs()
-        self.assertEqual(out["prd"], f"03_specs/{CID}/prd.md")
+        self.assertEqual(out["prd"], layout.rel("prd", change=CID))
         text = self.prd()
         self.assertTrue(text.startswith("# PRD - "))
         self.assertTrue(text.splitlines()[0].endswith(f" / {CID}"), text.splitlines()[0])
@@ -99,7 +100,7 @@ class Prd(PrdCase):
         self.assertIn("Requerimientos EARS confirmados", text)
         self.assertIn("sin dato registrado", text)
         self.assertNotIn("[PENDING INPUT]", text)
-        self.assertNotIn("`00_raw/`", text)
+        self.assertNotIn(f"`{layout.rel('sources_root')}/`", text)
         sha = self.report()["prd"]["source_sha"]
         self.assertRegex(sha, r"^[0-9a-f]{16}$")
 
@@ -121,7 +122,7 @@ class Prd(PrdCase):
         self.specs()
         self.assertEqual(specs_currency(PID, CID), "current")
         final = workspace_path(PID) / json.loads(
-            (workspace_path(PID) / "state.json").read_text(encoding="utf-8"))["changes"][CID]["final_export"]["path"]
+            (workspace_path(PID) / layout.rel("state")).read_text(encoding="utf-8"))["changes"][CID]["final_export"]["path"]
         final.write_text(final.read_text(encoding="utf-8") + "\nOtra línea del final.\n", encoding="utf-8")
         forget_read_snapshots()
         self.assertEqual(specs_currency(PID, CID), "stale")

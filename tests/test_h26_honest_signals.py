@@ -12,6 +12,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, complete_extraction, run_ok, waive_crosses  # noqa: E402
@@ -32,11 +33,11 @@ OLD_EN = "the change note covers it"
 
 
 def brief_text(project: str) -> str:
-    return (workspace_path(project) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+    return (layout.artifact_path(workspace_path(project), "brief", change=CID)).read_text(encoding="utf-8")
 
 
 def brief_report(project: str) -> dict:
-    return json.loads((workspace_path(project) / "02_requirements" / CID / "change_brief_report.json").read_text(encoding="utf-8"))
+    return json.loads((layout.artifact_path(workspace_path(project), "change_brief_report", change=CID)).read_text(encoding="utf-8"))
 
 
 def section(text: str, number: int) -> str:
@@ -119,7 +120,7 @@ class Mature(SnapshotWorkspaceCase):
         self.assertIn("Corré /extract MAD --change CHG-001", err)
         self.assertNotIn("todavía no extrae", err)
         self.assertNotIn("domain marks", err)
-        self.assertFalse((workspace_path("MAD") / "08_context_packs" / "exports" / f"{CID}-project-brief.md").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("MAD"), "exports_dir") / f"{CID}-project-brief.md").exists())
         set_change("MAD", language="en")
         code, err = run_err(["export", "MAD", "--artifact", "brief", "--change", CID, "--final"])
         self.assertNotEqual(code, 0)
@@ -130,7 +131,7 @@ class Mature(SnapshotWorkspaceCase):
         out = json.loads(run_ok(["export", "MAD", "--artifact", "brief", "--change", CID]))
         self.assertEqual(out["deliverable"], "draft")
         self.assertEqual(out["extraction_pending"], ["2", "4"])
-        target = workspace_path("MAD") / "08_context_packs" / "exports" / f"{CID}-project-brief.md"
+        target = layout.artifact_path(workspace_path("MAD"), "exports_dir") / f"{CID}-project-brief.md"
         text = target.read_text(encoding="utf-8")
         self.assertIn("BORRADOR", text)
         self.assertIn("Además, el contenido del pedido todavía no está extraído en §2, §4.", text)
@@ -143,7 +144,7 @@ class Mature(SnapshotWorkspaceCase):
         shutil.copy(FIXTURES / "change_mature" / "pedido_maduro.md", root / "otro.md")
         other = json.loads(run_ok(["ingest", "MAD", "--source", "otro.md", "--change"]))["change_id"]
         run_ok(["brief", "MAD", "--change", other])
-        report = json.loads((workspace_path("MAD") / "02_requirements" / other / "change_brief_report.json").read_text(encoding="utf-8"))
+        report = json.loads((layout.artifact_path(workspace_path("MAD"), "change_brief_report", change=other)).read_text(encoding="utf-8"))
         self.assertTrue(report["extraction_pending"])
         self.assertEqual(change_next_step("MAD", other)["key"], "scope")
 
@@ -223,7 +224,7 @@ class Borrador(SnapshotWorkspaceCase):
         self.assertEqual(s["key"], "lenses")
         self.assertIn("respondelos en un archivo de respuestas (no en gaps.md, que lo genera Sentinel) "
                       f"y corré /resolve-gaps --change {CID}", s["text"])
-        self.assertNotIn("01_discovery", s["text"])
+        self.assertNotIn(layout.rel("discovery_dir"), s["text"])
 
     def test_requirements_text_names_only_open_eligible_gaps(self):
         rows = parse_gap_rows(change_gaps_path(workspace_path("BORR"), CID).read_text(encoding="utf-8"))

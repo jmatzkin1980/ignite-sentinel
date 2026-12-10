@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import _HOME_SECTION, ProjectExtractionCase, run_ok  # noqa: E402
@@ -142,17 +143,17 @@ class ProjectNext(ProjectExtractionCase):
         """/resolve-gaps compiles the brief when the blocking gaps close; the offer must not depend on it being absent."""
         self.close_blocking()
         base = workspace_path(PID)
-        self.assertTrue((base / "02_requirements" / "project-brief.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "brief")).is_file())
         self.assertEqual(step()["key"], "crosses")
         self.record_crosses()
-        self.assertTrue((base / "02_requirements" / "project-brief.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "brief")).is_file())
         self.assertEqual(step()["key"], "extract_inventory")
 
     def test_brief_stale_after_extraction(self):
         self.extract_everything()
         base = workspace_path(PID)
-        (base / "02_requirements" / "project-brief.md").write_text("# brief\n", encoding="utf-8")
-        write_json(base / "02_requirements" / "brief_compile_report.json",
+        (layout.artifact_path(base, "brief")).write_text("# brief\n", encoding="utf-8")
+        write_json(layout.artifact_path(base, "brief_compile_report"),
                    {"extraction_fingerprint": extraction_fingerprint(base, None)})
         forget_read_snapshots()
         self.assertNotIn(step()["key"], NEW_KEYS | {"brief"})
@@ -189,8 +190,8 @@ class RequestWithoutIds(unittest.TestCase):
                 run_ok(["ingest", "NOIDS", "--source", "raw.md"])
                 self.assertNotIn(step("NOIDS")["key"], NEW_KEYS)
                 base = workspace_path("NOIDS")
-                self.assertFalse((base / "02_requirements" / "extraction").exists())
-                self.assertFalse((base / "01_discovery" / "crosses").exists())
+                self.assertFalse((layout.artifact_path(base, "extraction_dir")).exists())
+                self.assertFalse((layout.artifact_path(base, "crosses_dir")).exists())
             finally:
                 os.chdir(old)
 

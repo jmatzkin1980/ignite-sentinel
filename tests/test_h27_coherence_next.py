@@ -5,6 +5,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok, waive_coherence  # noqa: E402
@@ -44,12 +45,12 @@ class CoherenceNext(NextCase):
         self.assertEqual(step["key"], "coherence")
         self.assertEqual(step["command"], f"/self-review {PID} --crosses --change {CID} --source PATH")
         self.assertEqual(step["skill"], "sentinel-self-review §Change coherence")
-        self.assertIn("01_discovery/CHG-001/coherence/view.md", step["text"])
+        self.assertIn(layout.rel("coherence_view", change="CHG-001"), step["text"])
         self.assertIn("advertencia(s)", step["text"])
 
     def test_view_missing_text(self):
         self.skip_crosses_by_cli()
-        shutil.rmtree(workspace_path(PID) / "01_discovery" / CID / "coherence")
+        shutil.rmtree(layout.artifact_path(workspace_path(PID), "coherence_dir", change=CID))
         step = self.step()
         self.assertEqual(step["key"], "coherence")
         self.assertEqual(step["command"], f"/self-review {PID} --crosses --change {CID}")
@@ -84,7 +85,7 @@ class CoherenceNext(NextCase):
         for kind in KINDS:
             skip_cross(PID, CID, kind, "fuera de esta prueba")
         forget_read_snapshots()
-        shutil.rmtree(workspace_path(PID) / "01_discovery" / CID / "coherence", ignore_errors=True)
+        shutil.rmtree(layout.artifact_path(workspace_path(PID), "coherence_dir", change=CID), ignore_errors=True)
         step = self.step()
         self.assertEqual(step["key"], "coherence")
         self.assertNotIn("--source", step["command"])

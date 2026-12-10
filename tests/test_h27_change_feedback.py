@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -19,7 +20,7 @@ import test_change_next as tcn  # noqa: E402
 import test_h27_change_grouped_backlog as grouped  # noqa: E402
 
 CID = "CHG-001"
-REPORT = Path("07_changes") / "05_implementation_feedback" / "feedback_report.md"
+REPORT = Path(layout.rel("feedback_report"))
 
 
 def finding(story: str, **extra) -> dict:
@@ -46,7 +47,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
 
     def grouped_story(self) -> tuple[str, list[str]]:
         for story in _change_story_ids(self.base, CID):
-            units = parse_frontmatter((self.base / "04_backlog" / f"{story}.md").read_text(encoding="utf-8")).get("source_units", [])
+            units = parse_frontmatter((layout.artifact_path(self.base, "backlog_dir") / f"{story}.md").read_text(encoding="utf-8")).get("source_units", [])
             if len(units) >= 2:
                 return story, list(units)
         raise AssertionError("no grouped story in the fixture")
@@ -72,7 +73,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
 
     def test_change_story_mark_stale_grouped(self):
         story, units = self.grouped_story()
-        pack = self.base / "08_context_packs" / "implementation_readiness.json"
+        pack = layout.artifact_path(self.base, "implementation_readiness")
         data = read_json(pack, {})
         item = next(i for i in data["stories"] if i["story_id"] == story)
         self.assertEqual(item["source_units"], units)
@@ -83,19 +84,19 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         result = mark_stale_stories_for_spec_units("BORR", [units[1]], "test")
         self.assertEqual(result["stale_stories"], [story])
         forget_read_snapshots()
-        front = parse_frontmatter((self.base / "04_backlog" / f"{story}.md").read_text(encoding="utf-8"))
+        front = parse_frontmatter((layout.artifact_path(self.base, "backlog_dir") / f"{story}.md").read_text(encoding="utf-8"))
         self.assertEqual(front["status"], "Stale")
 
     def test_feedback_mark_stale_by_second_unit(self):
         story, units = self.grouped_story()
         run_ok(["implementation-feedback", "BORR", "--source", self._write("s.json", [finding(story, source_units=[units[1]], mark_stale=True)])])
         forget_read_snapshots()
-        front = parse_frontmatter((self.base / "04_backlog" / f"{story}.md").read_text(encoding="utf-8"))
+        front = parse_frontmatter((layout.artifact_path(self.base, "backlog_dir") / f"{story}.md").read_text(encoding="utf-8"))
         self.assertEqual(front["status"], "Stale")
 
     def test_story_of_a_missing_change_does_not_refuse_the_run(self):
         """M6 (review inc 8b): a story naming a change no longer in state leaves the other findings alone."""
-        (self.base / "04_backlog" / "US-990.md").write_text("---\nid: US-990\nchange: CHG-009\n---\n\n# US-990\n", encoding="utf-8")
+        (layout.artifact_path(self.base, "backlog_item", name="US-990")).write_text("---\nid: US-990\nchange: CHG-009\n---\n\n# US-990\n", encoding="utf-8")
         story = _change_story_ids(self.base, CID)[0]
         out = json.loads(run_ok(["implementation-feedback", "BORR", "--source", self._write("x.json", [finding(story)])]))
         self.assertEqual(len(out["accepted"]), 1)
@@ -119,7 +120,7 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
     def test_feedback_report_change_column(self):
         base = workspace_path("MIX")
         own = _change_story_ids(base, type(self).cid)[0]
-        project = sorted({p.stem for p in (base / "04_backlog").glob("US-*.md")} - set(_change_story_ids(base, type(self).cid)))[0]
+        project = sorted({p.stem for p in (layout.artifact_path(base, "backlog_dir")).glob("US-*.md")} - set(_change_story_ids(base, type(self).cid)))[0]
         Path("m.json").write_text(json.dumps({"findings": [finding(project), finding(own)]}), encoding="utf-8")
         run_ok(["implementation-feedback", "MIX", "--source", "m.json"])
         report = (base / REPORT).read_text(encoding="utf-8")
@@ -130,7 +131,7 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
 
     def test_project_story_keeps_project_report_shape(self):
         base = workspace_path("MIX")
-        project = sorted({p.stem for p in (base / "04_backlog").glob("US-*.md")} - set(_change_story_ids(base, type(self).cid)))[0]
+        project = sorted({p.stem for p in (layout.artifact_path(base, "backlog_dir")).glob("US-*.md")} - set(_change_story_ids(base, type(self).cid)))[0]
         Path("p.json").write_text(json.dumps({"findings": [finding(project, source_units=["SPEC-U-001"])]}), encoding="utf-8")
         run_ok(["implementation-feedback", "MIX", "--source", "p.json"])
         report = (base / REPORT).read_text(encoding="utf-8")
@@ -152,14 +153,14 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
         base = workspace_path("MIX")
         own = _change_story_ids(base, cid)[0]
         change_units = {u["id"] for u in read_change_units("MIX", cid)}
-        project_unit = next(p.stem for p in sorted((base / "03_specs" / "units").glob("SPEC-U-*.md")) if p.stem not in change_units)
-        project_stories = sorted({p.stem for p in (base / "04_backlog").glob("US-*.md")} - set(_change_story_ids(base, cid)))
-        before = {sid: (base / "04_backlog" / f"{sid}.md").read_bytes() for sid in project_stories}
+        project_unit = next(p.stem for p in sorted((layout.artifact_path(base, "units_dir")).glob("SPEC-U-*.md")) if p.stem not in change_units)
+        project_stories = sorted({p.stem for p in (layout.artifact_path(base, "backlog_dir")).glob("US-*.md")} - set(_change_story_ids(base, cid)))
+        before = {sid: (layout.artifact_path(base, "backlog_dir") / f"{sid}.md").read_bytes() for sid in project_stories}
         code, _out = feedback("MIX", "pu.json", [finding(own, source_units=[project_unit], mark_stale=True)])
         self.assertNotEqual(code, 0)
         report = (base / REPORT).read_text(encoding="utf-8")
         self.assertIn(f"source unit does not exist for {cid}: {project_unit}", report)
-        self.assertEqual({sid: (base / "04_backlog" / f"{sid}.md").read_bytes() for sid in project_stories}, before)
+        self.assertEqual({sid: (layout.artifact_path(base, "backlog_dir") / f"{sid}.md").read_bytes() for sid in project_stories}, before)
 
 
 class ProjectFeedbackBytes(SnapshotWorkspaceCase):
@@ -170,7 +171,7 @@ class ProjectFeedbackBytes(SnapshotWorkspaceCase):
     def test_project_feedback_bytes_unchanged(self):
         """RF 3: the project report has no Change column and every byte of the three outputs is as before IMP-433."""
         self.assertEqual(project_output_hashes(self.temp), json.loads(BASELINE.read_text(encoding="utf-8")))
-        report = (self.temp / "workspaces" / "BASE" / REPORT).read_text(encoding="utf-8")
+        report = (workspace_path("BASE", self.temp) / REPORT).read_text(encoding="utf-8")
         self.assertIn("| Finding | Type | Story | AC | Status | Marks Stale | Summary |", report)
         self.assertNotIn("| Change |", report)
 

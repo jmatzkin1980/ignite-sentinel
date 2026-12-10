@@ -25,6 +25,8 @@ from sentinel.semantic_setup import (
     semantic_status,
     subprocess_fetch,
 )
+from sentinel.core.paths import workspace_path
+from sentinel.core import layout
 
 GOOD = {"config.json": b'{"fixture": true}', "model.safetensors": b"\x00\x01weights\xff"}
 
@@ -187,9 +189,9 @@ class InstallTests(_Base):
     def test_reindexes_every_workspace(self) -> None:
         root = self.tmp / "repo"
         for name in ("ALFA", "BETA", "_template"):
-            (root / "workspaces" / name).mkdir(parents=True)
-            (root / "workspaces" / name / "state.json").write_text("{}", encoding="utf-8")
-        (root / "workspaces" / "NOSTATE").mkdir()
+            (workspace_path(name, root)).mkdir(parents=True)
+            (workspace_path(name, root) / layout.rel("state")).write_text("{}", encoding="utf-8")
+        (workspace_path("NOSTATE", root)).mkdir()
         with mock.patch("sentinel.memory.reindex_workspace") as reindex:
             result = install_semantic_memory(home=self.home, manifest=self.manifest, fetch=self.fake_fetch(), root=root)
         self.assertEqual([call.args for call in reindex.call_args_list], [("ALFA",), ("BETA",)])
@@ -366,12 +368,12 @@ class InstallTests(_Base):
 
         root = self.tmp / "repo"
         for name in ("ALFA", "BETA"):
-            (root / "workspaces" / name).mkdir(parents=True)
-            (root / "workspaces" / name / "state.json").write_text("{}", encoding="utf-8")
+            (workspace_path(name, root)).mkdir(parents=True)
+            (workspace_path(name, root) / layout.rel("state")).write_text("{}", encoding="utf-8")
         held, release = threading.Event(), threading.Event()
 
         def hold() -> None:
-            with command_scope("ingest", root / "workspaces" / "ALFA"):
+            with command_scope("ingest", workspace_path("ALFA", root)):
                 held.set()
                 release.wait(20)
 
@@ -393,8 +395,8 @@ class InstallTests(_Base):
         from sentinel.core.lock import holds_lock
 
         root = self.tmp / "repo"
-        (root / "workspaces" / "ALFA").mkdir(parents=True)
-        (root / "workspaces" / "ALFA" / "state.json").write_text("{}", encoding="utf-8")
+        (workspace_path("ALFA", root)).mkdir(parents=True)
+        (workspace_path("ALFA", root) / layout.rel("state")).write_text("{}", encoding="utf-8")
         held: list[bool] = []
         with mock.patch("sentinel.memory.reindex_workspace", side_effect=lambda *a, **k: held.append(holds_lock())):
             install_semantic_memory(home=self.home, manifest=self.manifest, fetch=self.fake_fetch(), root=root)

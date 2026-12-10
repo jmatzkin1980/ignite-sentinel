@@ -7,6 +7,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok, waive_crosses  # noqa: E402
@@ -86,7 +87,7 @@ class BorderReview(ReviewCase):
         run_ok(["self-review", PID, "--crosses", "--change", CID, "--source", str(FIXTURE)])
         out, text = self.exported("borde")
         self.assertEqual(out["deliverable"], "working")
-        self.assertTrue(out["path"].endswith("08_context_packs/exports/CHG-001-borde.md"))
+        self.assertTrue(out["path"].endswith(layout.rel("change_export", change="CHG-001", name="borde.md")))
         self.assertIn("# Borde explicado — CHG-001", text)
         self.assertIn("Respuesta del BA (GAP-SCOPE): El alta de proveedores con aprobación por monto.", text)
         self.assertNotIn("BORRADOR", text)
@@ -105,7 +106,7 @@ class BorderReview(ReviewCase):
         self.assertIn("## Superficies nuevas decididas\n\nninguna", text)
         again = Path(out["path"]).read_text(encoding="utf-8")
         self.assertEqual(again, text)
-        review = workspace_path(PID) / "02_requirements" / CID / "review" / "borde.md"
+        review = layout.artifact_path(workspace_path(PID), "review_dir", change=CID, name="borde.md")
         self.assertEqual(review.read_text(encoding="utf-8"), text)
 
     def test_new_surfaces_section(self):
@@ -190,7 +191,7 @@ class FaqAndPlumbing(ReviewCase):
     def test_view_review(self):
         self.close_dis()
         out = json.loads(run_ok(["view", PID, "--artifact", "decisiones", "--change", CID]))
-        self.assertTrue(out["path"].replace("\\", "/").endswith("08_context_packs/views/CHG-001-decisiones.html"))
+        self.assertTrue(out["path"].replace("\\", "/").endswith(layout.rel("views_dir", name="CHG-001-decisiones.html")))
         self.assertTrue(Path(out["path"]).is_file())
 
     def test_review_needs_change(self):

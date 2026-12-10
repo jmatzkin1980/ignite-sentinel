@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, export_final_brief, run_ok, waive_crosses  # noqa: E402
@@ -167,7 +168,7 @@ class ExtractionWalk(unittest.TestCase):
         self.assertEqual(validation["verdict"], "VALID")
         unchanged_ids = [r.split("|")[1].strip() for r in rows if "UNCHANGED" in r]
         self.assertEqual(len(unchanged_ids), 2)
-        stories = sorted((base / "04_backlog").glob("US-*.md"))
+        stories = sorted((layout.artifact_path(base, "backlog_dir")).glob("US-*.md"))
         self.assertTrue(stories)
         for story in stories:
             p2p = [line for line in story.read_text(encoding="utf-8").splitlines()
