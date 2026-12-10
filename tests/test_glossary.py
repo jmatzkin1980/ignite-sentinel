@@ -16,6 +16,8 @@ from sentinel.compilers.brief_v2 import render_brief_v2
 from sentinel.discovery.detection import detect_gaps
 from sentinel.gaps import PRD_SECTION_FOR_GAP, question_for_gap
 from sentinel.glossary import build_glossary, terms_from_answer
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -118,12 +120,12 @@ class PrdSectionTests(unittest.TestCase):
                     self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
                 for command in ("brief", "specs"):
                     self.assertEqual(main([command, pid]), 0)
-            base = tmp / "workspaces" / pid
-            prd = (base / "03_specs" / "prd.md").read_text(encoding="utf-8")
+            base = workspace_path(pid, tmp)
+            prd = (layout.artifact_path(base, "prd")).read_text(encoding="utf-8")
             section = prd.split("## 13. Glossary", 1)[1].split("\n# ", 1)[0]
             self.assertIn("| Risk queue | a group of open cases sharing the same SLA |", section)
             self.assertNotIn("Mature requirement", section)
-            self.assertTrue((base / "01_discovery" / "glossary.json").exists())
+            self.assertTrue((layout.artifact_path(base, "glossary_json")).exists())
         finally:
             os.chdir(old_cwd)
             shutil.rmtree(tmp, ignore_errors=True)

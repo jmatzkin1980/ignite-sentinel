@@ -10,6 +10,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.dashboard import LIFECYCLE_STAGES, SECTION_REGISTRY, collect_dashboard_model, generate_dashboard, render_html
 from sentinel.workspace import ensure_workspace, write_json
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 ROOT = Path(__file__).parent
@@ -38,17 +40,17 @@ class DashboardFixtureMixin:
             state.setdefault("project_id", project_id)
             state.setdefault("artifacts", {})
             state.setdefault("updated_at", "2026-06-14T12:00:00+00:00")
-            write_json(base / "state.json", state)
+            write_json(base / layout.rel("state"), state)
             gaps = workspace.get("gaps")
             if gaps:
-                (base / "01_discovery" / "gaps.md").write_text(gaps, encoding="utf-8")
+                (layout.artifact_path(base, "gaps")).write_text(gaps, encoding="utf-8")
             for relative, content in workspace.get("documents", {}).items():
                 path = base / relative
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(content, encoding="utf-8")
             if project_id == "DASH_BACKLOG_READY":
                 for story_id in ("US-001", "US-002"):
-                    (base / "04_backlog" / f"{story_id}.md").write_text(
+                    (layout.artifact_path(base, "backlog_dir") / f"{story_id}.md").write_text(
                         f"---\nparent_epic: EPIC-001\nstatus: Ready\n---\n# {story_id} - Synthetic story\n",
                         encoding="utf-8",
                     )
@@ -59,7 +61,7 @@ class DashboardFixtureMixin:
                     ],
                     "edges": [],
                 }
-                write_json(base / "06_traceability" / "traceability_graph.json", graph)
+                write_json(layout.artifact_path(base, "graph"), graph)
 
 
 class DashboardTest(DashboardFixtureMixin, unittest.TestCase):
@@ -77,7 +79,7 @@ class DashboardTest(DashboardFixtureMixin, unittest.TestCase):
         self.assertEqual(waiting["lifecycle"]["index"], LIFECYCLE_STAGES["CLIENT_RESPONSE_NEEDED"]["index"])
         self.assertTrue(waiting["lifecycle"]["blocked"])
         self.assertEqual(len(waiting["gaps_detail"]), 2)
-        self.assertEqual(waiting["documents"][0]["path"], "workspaces/DASH_CLIENT_WAIT/02_requirements/requirements.md")
+        self.assertEqual(waiting["documents"][0]["path"], f"workspaces/DASH_CLIENT_WAIT/{layout.rel('requirements')}")
 
         ready = next(workspace for workspace in model["workspaces"] if workspace["project_id"] == "DASH_BACKLOG_READY")
         self.assertEqual(ready["backlog_rollup"]["total_stories"], 2)
@@ -96,7 +98,7 @@ class DashboardTest(DashboardFixtureMixin, unittest.TestCase):
         self.assertNotIn("https://", html)
 
     def test_generate_dashboard_cli_is_read_only_snapshot(self) -> None:
-        before = (self.temp / "workspaces" / "DASH_CLIENT_WAIT" / "state.json").read_text(encoding="utf-8")
+        before = (workspace_path("DASH_CLIENT_WAIT", self.temp) / layout.rel("state")).read_text(encoding="utf-8")
 
         self.assertEqual(main(["/dashboard"]), 0)
 
@@ -105,8 +107,8 @@ class DashboardTest(DashboardFixtureMixin, unittest.TestCase):
         html = dashboard.read_text(encoding="utf-8")
         self.assertIn("Local-first", html)
         self.assertIn("DASH_BACKLOG_READY", html)
-        self.assertEqual(before, (self.temp / "workspaces" / "DASH_CLIENT_WAIT" / "state.json").read_text(encoding="utf-8"))
-        self.assertFalse((self.temp / "workspaces" / "DASH_CLIENT_WAIT" / "06_traceability" / "command_protocol_log.md").exists())
+        self.assertEqual(before, (workspace_path("DASH_CLIENT_WAIT", self.temp) / layout.rel("state")).read_text(encoding="utf-8"))
+        self.assertFalse((layout.artifact_path(workspace_path("DASH_CLIENT_WAIT", self.temp), "command_protocol_log")).exists())
 
         result = generate_dashboard(self.temp)
         self.assertEqual(result["count"], 2)

@@ -8,6 +8,7 @@ from sentinel.cli import main
 from sentinel.drift import foundation_drift_warnings, record_derived_source_fingerprint
 from sentinel.generation import enforce_foundation_drift_gate
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class FoundationDriftGateTests(unittest.TestCase):
@@ -17,8 +18,8 @@ class FoundationDriftGateTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "FDG", "--brief-version", "1"]), 0)
         self.base = workspace_path("FDG")
-        self.brief = self.base / "02_requirements" / "project-brief.md"
-        self.reqs = self.base / "02_requirements" / "requirements.md"
+        self.brief = layout.artifact_path(self.base, "brief")
+        self.reqs = layout.artifact_path(self.base, "requirements")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text("# Brief\n\nObjective: reduce churn.\n", encoding="utf-8")
         self.reqs.write_text("# Requirements\n\nREQ-EARS-001: the system shall notify.\n", encoding="utf-8")

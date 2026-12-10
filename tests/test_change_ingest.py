@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -30,7 +31,7 @@ class ChangeIngest(SnapshotWorkspaceCase):
         return workspace_path("BORR")
 
     def test_opens_a_change_with_only_the_scope_round(self):
-        rows = parse_gap_rows((self.base / "01_discovery" / self.out["change_id"] / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.base, "discovery_dir") / self.out["change_id"] / "gaps.md").read_text(encoding="utf-8"))
         self.assertTrue(rows)
         self.assertTrue(set(r["id"] for r in rows) <= set(SCOPE_ROUND_IDS))
         self.assertTrue(all(r["parent"].strip("`") == self.out["change_id"] for r in rows))
@@ -39,7 +40,7 @@ class ChangeIngest(SnapshotWorkspaceCase):
 
     def test_state_entry_shape(self):
         entry = list_changes("BORR")[self.out["change_id"]]
-        self.assertEqual(entry["source"], "00_raw/09_request/pedido.md")
+        self.assertEqual(entry["source"], layout.rel("raw_change_request", name="pedido.md"))
         self.assertEqual(entry["round"], "scope")
         self.assertEqual(entry["border"], [])
         self.assertIsNone(entry["border_confirmed_at"])
@@ -47,11 +48,11 @@ class ChangeIngest(SnapshotWorkspaceCase):
         self.assertEqual(get_change("BORR", "CHG-001"), entry)
 
     def test_change_gaps_path(self):
-        self.assertEqual(change_gaps_path(self.base, "CHG-001"), self.base / "01_discovery" / "CHG-001" / "gaps.md")
+        self.assertEqual(change_gaps_path(self.base, "CHG-001"), layout.artifact_path(self.base, "gaps", change="CHG-001"))
 
     def test_project_artifacts_are_untouched(self):
-        self.assertFalse((self.base / "01_discovery" / "gaps.md").exists())
-        self.assertFalse((self.base / "02_requirements" / "requirements.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "requirements")).exists())
         self.assertNotIn("raw_input", read_state("BORR").get("artifacts", {}))
 
     def test_change_and_replace_together_is_an_input_error(self):

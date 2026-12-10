@@ -14,6 +14,7 @@ from sentinel.cli import main
 from sentinel.core.paths import command_log_path, derived_state_path, state_path, workspace_path
 from sentinel.core.state import DERIVED_KEYS, SCHEMA_VERSION, read_command_log, read_state, update_state
 from sentinel.errors import EXIT_INPUT
+from sentinel.core import layout
 
 PROJECT = "DURABLE"
 RAW = "# Billing Portal\n\nFinance users review monthly invoices before approval. Approval must be logged.\n"
@@ -54,7 +55,7 @@ class DurableStateTests(unittest.TestCase):
             {"timestamp": "2026-11-01T10:05:00Z", "command": "status", "phase": "discovery", "health": "DIRTY", "summary": "completed"},
         ]
         state.update(extra)
-        shutil.rmtree(self.workspace / ".sentinel", ignore_errors=True)
+        shutil.rmtree(self.workspace / layout.rel("sentinel_dir"), ignore_errors=True)
         state_path(PROJECT).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         return state
 
@@ -74,20 +75,20 @@ class DurableStateTests(unittest.TestCase):
         self.assertEqual(_raw(state_path(PROJECT))["phase"], "discovery")
 
     def test_a_090_workspace_migrates_once_with_a_backup(self) -> None:
-        absolute = (self.workspace / "08_context_packs" / "exports" / "prd.md").as_posix()
+        absolute = (layout.artifact_path(self.workspace, "exports_dir", name="prd.md")).as_posix()
         legacy = self.write_090_state(last_export=absolute, maturity_metrics={"maturity_score": 0.4})
         original = state_path(PROJECT).read_bytes()
 
         self.assertEqual(_run(["status", PROJECT])[0], 0)
 
-        backup = self.workspace / ".sentinel" / "state.json.bak-0.9.0"
+        backup = self.workspace / layout.rel("sentinel_dir") / "state.json.bak-0.9.0"
         self.assertEqual(backup.read_bytes(), original)
         durable = _raw(state_path(PROJECT))
         self.assertEqual(durable["schema_version"], SCHEMA_VERSION)
         self.assertEqual(durable["migrated_from"], "0.9.0")
         self.assertFalse(set(DERIVED_KEYS) & set(durable))
         self.assertNotIn("command_log", durable)
-        self.assertEqual(durable["last_export"], "08_context_packs/exports/prd.md")
+        self.assertEqual(durable["last_export"], layout.rel("exports_dir", name="prd.md"))
         self.assertEqual(durable["phase"], legacy["phase"])
         self.assertEqual(durable["brief_settings"], legacy["brief_settings"])
         derived = _raw(derived_state_path(PROJECT))
@@ -115,7 +116,7 @@ class DurableStateTests(unittest.TestCase):
             return json.loads(text)
 
         before = status()
-        shutil.rmtree(self.workspace / ".sentinel" / "derived")
+        shutil.rmtree(self.workspace / layout.rel("sentinel_dir") / "derived")
         after = status()
         self.assertEqual(after, before)
 

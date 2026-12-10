@@ -10,6 +10,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.prd import render_prd_compositions
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -37,7 +39,7 @@ class ComposeLifecycleTests(unittest.TestCase):
         self.assertEqual(main(["ingest", "COMP", "--source", str(self.raw)]), 0)
         self.assertEqual(main(["brief", "COMP"]), 0)
         self.assertEqual(main(["specs", "COMP"]), 0)
-        self.ws = self.temp / "workspaces" / "COMP"
+        self.ws = workspace_path("COMP", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -65,15 +67,15 @@ class ComposeLifecycleTests(unittest.TestCase):
 
         self.assertEqual(main(["compose", "COMP", "--source", str(self._draft(draft))]), 0)
 
-        prd = (self.ws / "03_specs" / "prd.md").read_text(encoding="utf-8")
+        prd = (layout.artifact_path(self.ws, "prd")).read_text(encoding="utf-8")
         self.assertIn("### Agent Composition", prd)
         self.assertIn("Origin: agent", prd)
         self.assertIn("reduce weekly review preparation effort", prd)
-        report = (self.ws / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "composition_report")).read_text(encoding="utf-8")
         self.assertIn("COMP-001", report)
-        status = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        status = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(status["prd_composition_count"], 1)
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "prd_composition"', graph)
         self.assertIn('"relation": "composed_by"', graph)
 
@@ -89,7 +91,7 @@ class ComposeLifecycleTests(unittest.TestCase):
             ]
         }
         self.assertEqual(main(["compose", "COMP", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "composition_report")).read_text(encoding="utf-8")
         self.assertIn("citation not found verbatim", report)
 
     def test_compose_rejects_pending_section(self):
@@ -107,11 +109,11 @@ class ComposeLifecycleTests(unittest.TestCase):
             ]
         }
         self.assertEqual(main(["compose", "COMP", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "composition_report")).read_text(encoding="utf-8")
         self.assertIn("pending input", report)
 
     def test_regeneration_discards_block_when_citation_is_no_longer_valid(self):
-        comp_dir = self.ws / "03_specs" / "compositions"
+        comp_dir = layout.artifact_path(self.ws, "compositions_dir")
         comp_dir.mkdir(parents=True, exist_ok=True)
         accepted = [
             {
@@ -122,7 +124,7 @@ class ComposeLifecycleTests(unittest.TestCase):
             }
         ]
         (comp_dir / "accepted_blocks.json").write_text(json.dumps(accepted), encoding="utf-8")
-        prd_path = self.ws / "03_specs" / "prd.md"
+        prd_path = layout.artifact_path(self.ws, "prd")
         prd = prd_path.read_text(encoding="utf-8")
 
         rendered = render_prd_compositions("COMP", prd)

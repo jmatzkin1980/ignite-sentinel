@@ -56,7 +56,7 @@ STATE_FILE = re.compile(r"(?:^|[/\\])state\.json$")
 JUSTIFIED = re.compile(r"#\s*injects:\s*\S")
 # Every signal needs one of these words in the source (an import alias still names the original): a module without any
 # of them is not parsed, which keeps the scan of the whole suite fast.
-TRIGGERS = ("patch", "WorkspaceState", "StateLine", "update_state", "state.json", "state_path")
+TRIGGERS = ("patch", "WorkspaceState", "StateLine", "update_state", "state.json", "state_path", '"state"')
 
 
 def _dotted(node: ast.AST) -> str:
@@ -134,6 +134,8 @@ def _names_state_file(node: ast.AST, module: _Module, state_names: set[str]) -> 
         name = module.name_of(node.func)
         if name == "state_path":
             return True
+        if name in {"rel", "artifact_path"}:  # layout.rel("state") / layout.artifact_path(ws, "state"): the same file
+            return any(_string(arg) == "state" for arg in node.args[:2])
         if name in {"Path", "PurePath", "join", "joinpath", "resolve", "absolute"}:  # Path(".../state.json"), os.path.join
             last = node.args[-1:] or ([node.func.value] if isinstance(node.func, ast.Attribute) else [])
             return any(_names_state_file(piece, module, state_names) for piece in last)

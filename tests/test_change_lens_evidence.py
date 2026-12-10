@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -43,7 +44,7 @@ class LensEvidence(SnapshotWorkspaceCase):
         self.assertIn("sólo el formulario de alta", text)
 
     def test_labels_do_not_suppress_delivery_checks(self):
-        rows = Path(workspace_path("LEV") / "01_discovery" / "CHG-001" / "gaps.md").read_text(encoding="utf-8")
+        rows = Path(layout.artifact_path(workspace_path("LEV"), "gaps", change="CHG-001")).read_text(encoding="utf-8")
         for gap in ("GAP-DELIVERY-READINESS", "GAP-QUALITY-HANDOFF"):
             self.assertIn(gap, rows)
 

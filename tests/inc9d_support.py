@@ -16,6 +16,7 @@ from tests.guide_paths import ROOT
 from tests.test_guide_scenarios_project import (  # noqa: F401  (re-exported on purpose)
     FX, FX_ES, P, build_to_backlog, cli, ok, section, stage, workdir,
 )
+from sentinel.core import layout
 
 FX9D = ROOT / "tests" / "fixtures" / "inc9d"
 BASELINE_ENV = "SENTINEL_MEMORY_BACKEND"
@@ -42,7 +43,7 @@ def gap_rows(project_id: str = P, change_id: str | None = None) -> list[dict]:
     from sentinel.changes import change_gaps_path
 
     base = workspace_path(project_id)
-    path = change_gaps_path(base, change_id) if change_id else base / "01_discovery" / "gaps.md"
+    path = change_gaps_path(base, change_id) if change_id else layout.artifact_path(base, "gaps")
     return parse_gap_rows(path.read_text(encoding="utf-8"))
 
 

@@ -23,6 +23,7 @@ import tempfile
 import unittest
 from dataclasses import dataclass, field
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_inc8b_flow import isolated_flow  # noqa: E402
@@ -327,7 +328,7 @@ def inventory_to_final(run: Run, work: Path, cid: str) -> None:
     run.do("brief", "brief", PID, *c)
     run.do("next_after_brief", "next", PID, *c)
     run.do("export_draft", "export", PID, "--artifact", "brief", *c)
-    run.facts["draft_text"] = (workspace_path(PID) / "08_context_packs" / "exports" / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+    run.facts["draft_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
     run.do("final_refused", "export", PID, "--artifact", "brief", *c, "--final", code=4)
     run.do("consolidate", "extract", PID, *c, "--consolidate", f("consolidation.md"))
     run.do("next_after_consolidate", "next", PID, *c)
@@ -368,14 +369,14 @@ def chain() -> Run:
         run.facts["cid"] = cid
         snapshot(work, tmp_root() / "snap_inventory")
         inventory_to_final(run, work, cid)
-        run.facts["final_text"] = (workspace_path(PID) / "08_context_packs" / "exports" / f"{cid}-project-brief.md").read_text(encoding="utf-8")
-        run.facts["working_brief"] = (workspace_path(PID) / "02_requirements" / cid / "project-brief.md").read_text(encoding="utf-8")
+        run.facts["final_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+        run.facts["working_brief"] = (layout.artifact_path(workspace_path(PID), "requirements_dir") / cid / "project-brief.md").read_text(encoding="utf-8")
         snapshot(work, tmp_root() / "snap_final")
         derive(run, cid)
         run.do("export_draft_after_final", "export", PID, "--artifact", "brief", "--change", cid)
         run.do("next_after_draft_export", "next", PID, "--change", cid)
-        run.facts["with_losing"] = files_with(LOSING, "03_specs", "04_backlog", "05_quality")
-        run.facts["with_decided"] = files_with(DECIDED, "03_specs", "04_backlog", "05_quality")
+        run.facts["with_losing"] = files_with(LOSING, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
+        run.facts["with_decided"] = files_with(DECIDED, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
         snapshot(work, tmp_root() / "snap_done")
     _CHAIN = run
     return run
@@ -570,9 +571,9 @@ def control() -> Run:
     with isolated_flow(work):
         inventory_to_final(run, work, cid)
         derive(run, cid, validate_code=None)
-        run.facts["with_losing"] = files_with(LOSING, "03_specs", "04_backlog", "05_quality")
-        run.facts["with_decided"] = files_with(DECIDED, "03_specs", "04_backlog", "05_quality")
-        run.facts["final_text"] = (workspace_path(PID) / "08_context_packs" / "exports" / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+        run.facts["with_losing"] = files_with(LOSING, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
+        run.facts["with_decided"] = files_with(DECIDED, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
+        run.facts["final_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
     _CONTROL = run
     return run
 
@@ -756,7 +757,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_corrected_fixture_has_no_loser_in_anything_derived(self) -> None:
         self.assertEqual(self.good.facts["with_losing"], [])
         decided = self.good.facts["with_decided"]
-        for expected in ("03_specs/CHG-001/prd.md", "03_specs/CHG-001/specs.md", "04_backlog/US-003.md", "05_quality/CHG-001/TC-003.md"):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, decided)
         self.assertEqual(self.good["validate"].code, 0)
         self.assertEqual(self.good["validate"].json["verdict"], "VALID")
@@ -764,7 +765,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_the_old_wording_carries_the_loser_into_the_derived_files(self) -> None:
         """Control: the defect's shape. The final brief says 1,000,000; the specs, the story and the test case say 5,000,000."""
         losing = self.old.facts["with_losing"]
-        for expected in ("03_specs/CHG-001/prd.md", "03_specs/CHG-001/specs.md", "04_backlog/US-003.md", "05_quality/CHG-001/TC-003.md"):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, losing)
         self.assertIn(f"above {DECIDED}", self.old.facts["final_text"])
         self.assertNotIn(LOSING, self.old.facts["final_text"])

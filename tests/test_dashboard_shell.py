@@ -27,6 +27,8 @@ from sentinel.cli import main
 from sentinel.dashboard import DashboardModelError, collect_dashboard_model, render_dashboard, render_html, validate_dashboard_model
 from sentinel.resources import package_resource
 from tests.test_dashboard import DashboardFixtureMixin
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 FIXED_EPOCH = 1_781_481_600  # 2026-06-15T00:00:00Z
 GOLDEN = Path(__file__).resolve().parent / "fixtures" / "golden" / "dashboard" / "portfolio.html"
@@ -49,7 +51,7 @@ class DashboardProvenanceTests(DashboardFixtureMixin, unittest.TestCase):
     def test_cutoff_is_newest_source_mtime(self) -> None:
         pin_mtimes(self.temp)
         newer = FIXED_EPOCH + 3600
-        gaps = self.temp / "workspaces" / "DASH_CLIENT_WAIT" / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(workspace_path("DASH_CLIENT_WAIT", self.temp), "gaps")
         os.utime(gaps, (newer, newer))
         model = collect_dashboard_model(self.temp)
         expected = datetime.fromtimestamp(newer, timezone.utc).isoformat()
@@ -300,12 +302,12 @@ class DashboardReviewFixTests(DashboardFixtureMixin, unittest.TestCase):
         self.assertEqual(sorted(tracked), on_disk, "a template on disk is not tracked (check .gitignore)")
 
     def test_knowledge_ledger_path_is_relative(self) -> None:
-        ledger = self.temp / "workspaces" / "DASH_CLIENT_WAIT" / "01_discovery" / "knowledge_state.json"
+        ledger = layout.artifact_path(workspace_path("DASH_CLIENT_WAIT", self.temp), "knowledge_state_json")
         ledger.write_text(json.dumps({"summary": {"total": 1, "by_status": {"OPEN": 1}, "by_lens": {}}}), encoding="utf-8")
         text = json.dumps(collect_dashboard_model(self.temp), ensure_ascii=False)
         self.assertNotIn(self.temp.as_posix(), text)
         self.assertNotIn(str(self.temp).replace("\\", "\\\\"), text)
-        self.assertIn("workspaces/DASH_CLIENT_WAIT/01_discovery/knowledge_state.json", text)
+        self.assertIn(f"workspaces/DASH_CLIENT_WAIT/{layout.rel('knowledge_state_json')}", text)
 
     def test_drawer_and_scrim_sit_above_the_sticky_bar(self) -> None:
         css = package_resource("themes", "templates", "dashboard.css").read_text(encoding="utf-8")

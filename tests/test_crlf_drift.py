@@ -25,6 +25,7 @@ from sentinel.health import out_of_cli_edit_warnings
 from sentinel.protocols import snapshot_governed_artifact_hashes
 from sentinel.sources import discover_pending_sources, mark_source_processed
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 def _flip(path: Path, to_crlf: bool) -> None:
@@ -52,8 +53,8 @@ class CrlfFlipTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "EOL", "--brief-version", "1"]), 0)
         self.base = workspace_path("EOL")
-        self.brief = self.base / "02_requirements" / "project-brief.md"
-        self.reqs = self.base / "02_requirements" / "requirements.md"
+        self.brief = layout.artifact_path(self.base, "brief")
+        self.reqs = layout.artifact_path(self.base, "requirements")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_bytes(b"# Brief\r\n\r\nObjective: reduce churn.\r\n")
         self.reqs.write_bytes(b"# Requirements\r\n\r\nREQ-EARS-001: the system shall notify.\r\n")
@@ -70,14 +71,14 @@ class CrlfFlipTests(unittest.TestCase):
         self.assertTrue(any("DRIFTED" in w for w in derived_drift_warnings("EOL")))
 
     def test_source_manifest_ignores_a_line_ending_flip(self) -> None:
-        note = self.base / "07_changes" / "01_meetings" / "kickoff.md"
+        note = layout.artifact_path(self.base, "meetings_dir", name="kickoff.md")
         note.write_bytes(b"# Kickoff\r\n\r\nWe agreed on CSV.\r\n")
         mark_source_processed("EOL", note, "synced")
         _flip(note, to_crlf=False)
         self.assertEqual(discover_pending_sources("EOL"), [])
 
     def test_out_of_cli_edit_ignores_a_line_ending_flip(self) -> None:
-        state_file = self.base / "state.json"
+        state_file = self.base / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
         state["artifact_hashes"] = snapshot_governed_artifact_hashes("EOL")
         state_file.write_text(json.dumps(state), encoding="utf-8")
@@ -87,7 +88,7 @@ class CrlfFlipTests(unittest.TestCase):
         self.assertEqual(len(out_of_cli_edit_warnings("EOL", self.base)), 1)
 
     def test_derived_artifact_without_fingerprint_is_unverifiable(self) -> None:
-        specs = self.base / "03_specs" / "specs.md"
+        specs = layout.artifact_path(self.base, "specs")
         specs.parent.mkdir(parents=True, exist_ok=True)
         specs.write_text("# Specs\n", encoding="utf-8")
         warnings = derived_drift_warnings("EOL")

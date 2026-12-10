@@ -6,6 +6,7 @@ from pathlib import Path
 
 from sentinel.compilers.brief_v2 import render_brief_v2
 from sentinel.cross_checks import rules, run_cross_checks
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -120,8 +121,8 @@ class CompiledBriefTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (base / "02_requirements").mkdir()
-            (base / "02_requirements" / "project-brief.md").write_text(render_brief_v2(inputs())[0], encoding="utf-8")
+            (layout.artifact_path(base, "requirements_dir")).mkdir()
+            (layout.artifact_path(base, "brief")).write_text(render_brief_v2(inputs())[0], encoding="utf-8")
             report = cross_artifact_consistency("X", base)
         ids = {c["id"]: c["status"] for c in report["checks"]}
         self.assertEqual(ids["brief_v2:exclusion_has_destination"], "WARN")

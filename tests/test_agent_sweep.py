@@ -14,6 +14,8 @@ from sentinel.agent_sweep import AGENTIC_ORIGINS, channel_dispositions
 from sentinel.cli import main
 from sentinel.discovery import AnnotationError, validate_agent_gaps
 from sentinel.maturity import maturation_telemetry
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = (
@@ -39,14 +41,14 @@ class ProtocolValidationTests(unittest.TestCase):
     def test_well_formed_payload_passes(self) -> None:
         payload = {
             "gaps": [_gap(blocks=True)],
-            "absent": ["AUSENTE: retention period en 00_raw/portal.md", "ABSENT: report owners in 00_raw/portal.md"],
+            "absent": [f"AUSENTE: retention period en {layout.rel('raw_input', name='portal.md')}", f"ABSENT: report owners in {layout.rel('raw_input', name='portal.md')}"],
             "untouched": ["The billing system migration: out of scope for this pass."],
         }
         self.assertEqual(len(validate_agent_gaps(payload, RAW)), 1)
 
     def test_malformed_absent_is_rejected(self) -> None:
-        for entry in ("retention period is missing", "AUSENTE: retention period", "AUSENTE:  en 00_raw/x.md",
-                      "AUSENTE: ab en 00_raw/x.md", 42):
+        for entry in ("retention period is missing", "AUSENTE: retention period", f"AUSENTE:  en {layout.rel('raw_input', name='x.md')}",
+                      f"AUSENTE: ab en {layout.rel('raw_input', name='x.md')}", 42):
             with self.subTest(entry=entry), self.assertRaises(AnnotationError):
                 validate_agent_gaps({"gaps": [_gap()], "absent": [entry]}, RAW)
         with self.assertRaisesRegex(AnnotationError, "must be a list"):
@@ -89,7 +91,7 @@ class FlowTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "SWP", "--brief-version", "1"]), 0)
             self.assertEqual(main(["ingest", "SWP", "--source", str(raw)]), 0)
-        self.ws = self.temp / "workspaces" / "SWP"
+        self.ws = workspace_path("SWP", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -111,11 +113,11 @@ class FlowTests(unittest.TestCase):
     def test_runtime_writes_the_figures_in_the_sweep_log(self) -> None:
         payload = {
             "gaps": [_gap(blocks=True), _gap(id="GAP-REPORT-OWNER", evidence="operations team", blocks=False)],
-            "absent": ["AUSENTE: retention period en 00_raw/portal.md"],
+            "absent": [f"AUSENTE: retention period en {layout.rel('raw_input', name='portal.md')}"],
             "untouched": ["The billing migration: raised elsewhere."],
         }
         self.assertEqual(self._annotate(payload), 0)
-        log = (self.ws / "01_discovery" / "agent_sweep_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "agent_sweep_log")).read_text(encoding="utf-8")
         self.assertIn("## annotate", log)
         self.assertIn("Findings accepted (runtime count): 2", log)
         self.assertIn("Marked as blocking by the agent: 1 (GAP-DATA-RETENTION)", log)
@@ -123,10 +125,10 @@ class FlowTests(unittest.TestCase):
         self.assertIn("Seen and NOT touched: 1", log)
 
     def test_rejected_payload_merges_nothing(self) -> None:
-        before = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        before = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertEqual(self._annotate({"gaps": [_gap()], "absent": ["nothing here"]}), 3)  # IMP-302: invalid input
-        self.assertEqual((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"), before)
-        self.assertFalse((self.ws / "01_discovery" / "agent_sweep_log.md").exists())
+        self.assertEqual((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"), before)
+        self.assertFalse((layout.artifact_path(self.ws, "agent_sweep_log")).exists())
 
     def test_f7_dispositions_and_false_alarm_rate(self) -> None:
         # IMP-257: distinct questions, or the topic dedup merges them into one row
@@ -148,7 +150,7 @@ class FlowTests(unittest.TestCase):
                                               "undisposed": 1, "false_alarm_rate": 0.5})
 
     def test_disposition_only_on_agentic_gaps(self) -> None:
-        checklist = next(row for row in (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8").splitlines()
+        checklist = next(row for row in (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8").splitlines()
                          if row.startswith("| GAP-"))
         gap_id = checklist.split("|")[1].strip()
         self.assertEqual(self._run(["gaps", "SWP", "--id", gap_id, "--disposition", "accepted"])[0], 3)  # IMP-302: invalid input

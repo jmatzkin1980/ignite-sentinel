@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -116,7 +117,7 @@ class ChangeRequirements(SnapshotWorkspaceCase):
         self.assertFalse(self.rows_path().exists())
 
     def test_ears_ids_continue_after_the_project_rows(self):
-        req = workspace_path("BORR") / "02_requirements" / "requirements.md"
+        req = layout.artifact_path(workspace_path("BORR"), "requirements")
         req.parent.mkdir(parents=True, exist_ok=True)
         with req.open("a", encoding="utf-8") as handle:
             handle.write("\n| REQ-EARS-001 | event | x | `GAP-A` / `CHG-X` |\n| REQ-EARS-002 | event | y | `GAP-B` / `CHG-X` |\n")
@@ -187,7 +188,7 @@ class ChangeRequirements(SnapshotWorkspaceCase):
         res = json.loads(run_ok(["resolve-gaps", "PROJ", "--source", "p.md"]))
         self.assertIn("GAP-ACCEPTANCE", res["closed"])
         self.assertNotIn("delta_findings", res)
-        folder = workspace_path("PROJ") / "02_requirements"
+        folder = layout.artifact_path(workspace_path("PROJ"), "requirements_dir")
         self.assertFalse(list(folder.glob("CHG-*")))
         text = (folder / "requirements.md").read_text(encoding="utf-8")
         self.assertIn("| ID | Pattern | Statement | Source |", text)
@@ -197,7 +198,7 @@ class ChangeRequirements(SnapshotWorkspaceCase):
         run_ok(["init", "PROJ"])
         shutil.copy(FIXTURES / "change_borrador.md", Path("proyecto.md"))
         run_ok(["ingest", "PROJ", "--source", "proyecto.md"])
-        folder = workspace_path("PROJ") / "02_requirements"
+        folder = layout.artifact_path(workspace_path("PROJ"), "requirements_dir")
         with (folder / "requirements.md").open("a", encoding="utf-8") as handle:
             handle.write("\n| REQ-EARS-001 | event | x | `GAP-A` / `CHG-X` |\n")
         change_file = folder / "CHG-001" / "requirements.md"

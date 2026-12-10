@@ -17,6 +17,7 @@ from sentinel.cli import main
 from sentinel.deltas import DeltaStatus, delta_marker, delta_status
 from sentinel.generation import section_delta_entries, sections_by_heading
 from sentinel.discovery.intake import requirement_unit_delta_entries
+from sentinel.core.paths import workspace_path
 
 
 class DeltaEnumTests(unittest.TestCase):
@@ -92,7 +93,7 @@ class AcceptanceDeltaColumnTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "DEMO", "--brief-version", "1"]), 0)
-        self.ws = self.temp / "workspaces" / "DEMO"
+        self.ws = workspace_path("DEMO", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)

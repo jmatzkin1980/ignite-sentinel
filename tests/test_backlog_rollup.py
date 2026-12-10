@@ -11,6 +11,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.status import project_status
 from sentinel.workspace import ensure_workspace, state_path, write_json
+from sentinel.core import layout
 
 
 class BacklogRollupTests(unittest.TestCase):
@@ -19,13 +20,13 @@ class BacklogRollupTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.ws = ensure_workspace("ROLL")
-        (self.ws / "04_backlog").mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(self.ws, "backlog_dir")).mkdir(parents=True, exist_ok=True)
         for story_id, epic_id, title in [
             ("US-001", "EPIC-001", "First value slice"),
             ("US-002", "EPIC-001", "Second value slice"),
             ("US-003", "EPIC-002", "Shared enabler"),
         ]:
-            (self.ws / "04_backlog" / f"{story_id}.md").write_text(
+            (layout.artifact_path(self.ws, "backlog_dir") / f"{story_id}.md").write_text(
                 f"---\nid: {story_id}\nparent_epic: {epic_id}\nstatus: Draft\nowner: \"\"\n---\n\n# {story_id} - {title}\n",
                 encoding="utf-8",
             )
@@ -47,7 +48,7 @@ class BacklogRollupTests(unittest.TestCase):
             },
         )
         write_json(
-            self.ws / "08_context_packs" / "implementation_readiness.json",
+            layout.artifact_path(self.ws, "implementation_readiness"),
             {
                 "stories": [
                     {"story_id": "US-001", "readiness_score": 1.0, "pending": [], "dependencies": [], "source_unit": "SPEC-U-001"},
@@ -64,7 +65,7 @@ class BacklogRollupTests(unittest.TestCase):
     def test_backlog_status_writes_board_and_status_rollup(self):
         self.assertEqual(main(["backlog-status", "ROLL"]), 0)
 
-        board = (self.ws / "04_backlog" / "BACKLOG.md").read_text(encoding="utf-8")
+        board = (layout.artifact_path(self.ws, "backlog_board")).read_text(encoding="utf-8")
         self.assertIn("# Backlog Board - ROLL", board)
         self.assertIn("| EPIC-001 | 2 | 50.0% | 50.0%", board)
         self.assertIn("| EPIC-002 | 1 | 0.0% | 0.0%", board)

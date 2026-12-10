@@ -9,6 +9,7 @@ from sentinel.core.state import read_state
 from sentinel.health import out_of_cli_edit_warnings, run_health
 from sentinel.protocols import snapshot_governed_artifact_hashes
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class ArtifactChecksumUnitTests(unittest.TestCase):
@@ -30,7 +31,7 @@ class ArtifactChecksumFlowTests(unittest.TestCase):
         )
         self.assertEqual(main(["init", "CHK", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "CHK", "--source", str(source)]), 0)
-        self.gaps = workspace_path("CHK") / "01_discovery" / "gaps.md"
+        self.gaps = layout.artifact_path(workspace_path("CHK"), "gaps")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -38,10 +39,10 @@ class ArtifactChecksumFlowTests(unittest.TestCase):
 
     def test_mutating_command_snapshots_governed_hashes(self):
         registered = read_state("CHK").get("artifact_hashes", {})
-        self.assertIn("01_discovery/gaps.md", registered)
+        self.assertIn(layout.rel("gaps"), registered)
         # The snapshot equals a fresh recompute right after CLI generation.
         current = snapshot_governed_artifact_hashes("CHK")
-        self.assertEqual(current["01_discovery/gaps.md"], registered["01_discovery/gaps.md"])
+        self.assertEqual(current[layout.rel("gaps")], registered[layout.rel("gaps")])
 
     def test_clean_workspace_produces_no_out_of_cli_warning(self):
         warnings = run_health("CHK")["warnings"]
@@ -52,7 +53,7 @@ class ArtifactChecksumFlowTests(unittest.TestCase):
         report = run_health("CHK")
         offending = [w for w in report["warnings"] if "edited outside the CLI" in w]
         self.assertEqual(len(offending), 1)
-        self.assertIn("01_discovery/gaps.md", offending[0])
+        self.assertIn(layout.rel("gaps"), offending[0])
         # It only warns; the verdict is not driven DIRTY by an out-of-CLI edit.
         self.assertNotIn("edited outside the CLI", " ".join(report.get("findings", [])))
 
@@ -62,7 +63,7 @@ class ArtifactChecksumFlowTests(unittest.TestCase):
         # IMP-332: the next mutating command no longer clears the warning: either
         # the file is still flagged, or the command changed it and the kept copy is reported.
         self.assertEqual(main(["gaps", "CHK"]), 0)
-        self.assertTrue(any("01_discovery/gaps.md" in w for w in run_health("CHK")["warnings"]))
+        self.assertTrue(any(layout.rel("gaps") in w for w in run_health("CHK")["warnings"]))
 
 
 if __name__ == "__main__":

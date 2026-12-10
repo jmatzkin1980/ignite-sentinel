@@ -18,6 +18,8 @@ from sentinel.brief_integrity import (
     vocabulary_problems,
 )
 from sentinel.compilers.brief_v2 import render_brief_v2
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -139,10 +141,10 @@ class GatingTests(unittest.TestCase):
     def test_v1_briefs_are_never_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (base / "02_requirements").mkdir()
+            (layout.artifact_path(base, "requirements_dir")).mkdir()
             for language in ("en", "es"):
                 golden = (ROOT / "fixtures" / "golden" / language / "project-brief.md").read_text(encoding="utf-8")
-                (base / "02_requirements" / "project-brief.md").write_text(golden, encoding="utf-8")
+                (layout.artifact_path(base, "brief")).write_text(golden, encoding="utf-8")
                 self.assertEqual(brief_v2_integrity_findings(base), [])
 
     def test_vocabulary_variants(self):
@@ -182,9 +184,9 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
                 self.assertEqual(main(["brief", pid, "--brief-version", "2", "--profile", "UI,BAT",
                                        "--genesis", "greenfield"]), 0)
-                base = tmp / "workspaces" / pid
+                base = workspace_path(pid, tmp)
                 self.assertEqual(brief_v2_integrity_findings(base), [])
-                brief = base / "02_requirements" / "project-brief.md"
+                brief = layout.artifact_path(base, "brief")
                 brief.write_text(brief.read_text(encoding="utf-8").replace(
                     "### 2.3 ", "Última actualización: se sumó un rol.\n\n### 2.3 ", 1), encoding="utf-8")
                 result = validate_project(pid)

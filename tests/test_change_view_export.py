@@ -8,6 +8,7 @@ import unittest
 from unittest.mock import patch
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, class_deferred, complete_extraction, run_ok  # noqa: E402
@@ -43,23 +44,23 @@ class ChangeViewExport(SnapshotWorkspaceCase):
 
     def test_export_change_brief_is_a_draft_with_banner(self):
         out = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", CHG]))
-        target = self.base / "08_context_packs" / "exports" / f"{CHG}-project-brief.md"
+        target = layout.artifact_path(self.base, "exports_dir") / f"{CHG}-project-brief.md"
         self.assertTrue(target.exists())
         self.assertEqual(target.as_posix(), out["path"])
         self.assertEqual("draft", out["deliverable"])
         self.assertIn("BORRADOR", target.read_text(encoding="utf-8"))  # the change is in Spanish
-        self.assertFalse((self.base / "08_context_packs" / "exports" / "project-brief.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "exports_dir", name="project-brief.md")).exists())
 
     def test_export_change_brief_final_refused_with_blocking(self):
-        before = tree(self.base / "08_context_packs")
+        before = tree(layout.artifact_path(self.base, "packs_dir"))
         code, err = run_err(["export", "BORR", "--artifact", "brief", "--change", CHG, "--final"])
         self.assertNotEqual(code, 0)
         self.assertIn("pending marks", err)
-        self.assertEqual(before, tree(self.base / "08_context_packs"))
+        self.assertEqual(before, tree(layout.artifact_path(self.base, "packs_dir")))
 
     def test_export_change_gaps_md_and_interview(self):
         run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG])
-        exports = self.base / "08_context_packs" / "exports"
+        exports = layout.artifact_path(self.base, "exports_dir")
         self.assertTrue((exports / f"{CHG}-gaps.md").exists())
         out = json.loads(run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG, "--format", "interview"]))
         target = exports / f"{CHG}-gaps-interview.md"
@@ -81,20 +82,20 @@ class ChangeViewExport(SnapshotWorkspaceCase):
         from sentinel.discovery import build_interview_script
         from sentinel.errors import GateRefusal
 
-        (self.base / "01_discovery" / CHG / "gaps.md").unlink()
+        (layout.artifact_path(self.base, "discovery_dir") / CHG / "gaps.md").unlink()
         with self.assertRaises(GateRefusal) as caught:
             build_interview_script("BORR", change_id=CHG)
-        self.assertIn(f"01_discovery/{CHG}/gaps.md", str(caught.exception))
+        self.assertIn(layout.rel("gaps", change=CHG), str(caught.exception))
 
     def test_export_change_faq_is_the_changes_own(self):
         # IMP-412: the FAQ takes --change (the decided questions of the change), into its own file
         out = json.loads(run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG, "--format", "faq"]))
         self.assertTrue(out["path"].endswith(f"exports/{CHG}-gaps-faq.md"))
-        self.assertFalse((self.base / "08_context_packs" / "exports" / "gaps-faq.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "exports_dir", name="gaps-faq.md")).exists())
 
     def test_view_change_brief_html(self):
         out = json.loads(run_ok(["view", "BORR", "--artifact", "brief", "--change", CHG]))
-        views = self.base / "08_context_packs" / "views"
+        views = layout.artifact_path(self.base, "views_dir")
         self.assertTrue((views / f"{CHG}-brief.html").exists())
         self.assertEqual(str(views / f"{CHG}-brief.html"), out["path"])
         self.assertFalse((views / "brief.html").exists())
@@ -102,12 +103,12 @@ class ChangeViewExport(SnapshotWorkspaceCase):
 
     def test_view_change_gaps_html(self):
         run_ok(["view", "BORR", "--artifact", "gaps", "--change", CHG])
-        views = self.base / "08_context_packs" / "views"
+        views = layout.artifact_path(self.base, "views_dir")
         self.assertTrue((views / f"{CHG}-gaps.html").exists())
         self.assertFalse((views / "gaps.html").exists())
 
     def test_project_exports_untouched(self):
-        exports = self.base / "08_context_packs" / "exports"
+        exports = layout.artifact_path(self.base, "exports_dir")
         exports.mkdir(parents=True, exist_ok=True)
         mine = exports / "project-brief.md"
         mine.write_bytes(b"project export\n")
@@ -169,7 +170,7 @@ class ChangeFinalWithDeferredMarks(SnapshotWorkspaceCase):
             out = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", CHG, "--final"]))
         self.assertEqual("final", out["deliverable"])
         self.assertGreater(int(out["deferred_marks"]), 0)
-        target = workspace_path("BORR") / "08_context_packs" / "exports" / f"{CHG}-project-brief.md"
+        target = layout.artifact_path(workspace_path("BORR"), "exports_dir") / f"{CHG}-project-brief.md"
         self.assertNotIn("BORRADOR", target.read_text(encoding="utf-8"))
 
 

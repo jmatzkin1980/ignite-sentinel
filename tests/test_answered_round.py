@@ -18,6 +18,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -58,8 +60,8 @@ class AnsweredRoundTest(unittest.TestCase):
                 run(["init", pid])
                 run(["ingest", pid, "--source", str(FIXTURE)])
                 run(["brief", pid, "--profile", "UI", "--genesis", "greenfield"])
-                base = tmp / "workspaces" / pid
-                report = base / "02_requirements" / "brief_compile_report.json"
+                base = workspace_path(pid, tmp)
+                report = layout.artifact_path(base, "brief_compile_report")
                 before = json.loads(report.read_text(encoding="utf-8"))
                 round_ = run(["gaps", pid, "--top", "8"])  # IMP-344: every umbrella is open from the first compile
                 resolved = run(["resolve-gaps", pid, "--source", str(ANSWERS)])
@@ -78,13 +80,13 @@ class AnsweredRoundTest(unittest.TestCase):
             # every answered place is settled: no mark points to an answered gap any more
             still = {site["gap"] for site in after["fill_sites"]}
             self.assertFalse(still & set(answered), [s["id"] for s in after["fill_sites"] if s["gap"] in answered])
-            brief = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+            brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8")
             for text in ("Team leads assemble the weekly review by hand", "Weeks run Monday to Sunday",
                          "more than 10 percent of its open tickets", "the ticketing tool remains the system of record",
                          "The first slice is the read-only queue overview"):
                 self.assertIn(text, brief)
             self.assertIn("Out of scope: editing tickets", brief)  # the counterpart completes, it does not replace
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             self.assertEqual(rows["GAP-BRIEF-S1"]["status"], "CLOSED")
             for umbrella in ("GAP-BRIEF-S2", "GAP-BRIEF-S3", "GAP-BRIEF-S4", "GAP-BRIEF-S5"):
                 self.assertEqual(rows[umbrella]["status"], "CLOSED", umbrella)

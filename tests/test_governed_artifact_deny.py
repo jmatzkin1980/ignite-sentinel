@@ -24,6 +24,7 @@ from pathlib import Path
 
 from sentinel import hooks_logic
 from sentinel.hooks_logic import GOVERNED_ARTIFACT_GLOBS, governed_artifact_deny_reason, is_governed_artifact
+from sentinel.core import layout
 
 REPO = Path(__file__).resolve().parents[1]
 CLAUDE_HOOK = REPO / ".claude" / "hooks" / "deny-governed-artifact-write.py"
@@ -31,25 +32,25 @@ CLAUDE_SETTINGS = REPO / ".claude" / "settings.json"
 KILO_CONFIG = REPO / "kilo.jsonc"
 
 GOVERNED_SAMPLES = [
-    "workspaces/DEMO/02_requirements/project-brief.md",
-    "workspaces/DEMO/03_specs/prd.md",
-    "workspaces/DEMO/03_specs/specs.md",
-    "workspaces/DEMO/04_backlog/BACKLOG.md",
-    "workspaces/DEMO/04_backlog/US-001.md",
+    f"workspaces/DEMO/{layout.rel('brief')}",
+    f"workspaces/DEMO/{layout.rel('prd')}",
+    f"workspaces/DEMO/{layout.rel('specs')}",
+    f"workspaces/DEMO/{layout.rel('backlog_board')}",
+    f"workspaces/DEMO/{layout.rel('backlog_item', name='US-001')}",
     r"C:\dev\repo\workspaces\DEMO\03_specs\prd.md",  # windows separators
     # IMP-343: the gap list and the requirement register are command-owned too.
-    "workspaces/DEMO/01_discovery/gaps.md",
-    "workspaces/DEMO/02_requirements/requirements.md",
+    f"workspaces/DEMO/{layout.rel('gaps')}",
+    f"workspaces/DEMO/{layout.rel('requirements')}",
     r"C:\dev\repo\workspaces\DEMO\01_discovery\gaps.md",
 ]
 # IMP-343: what the BA or the agent must still be able to write: raw drops,
 # answer files and the JSON payloads that commands read with --source/--analysis.
 BA_INPUT_SAMPLES = [
-    "workspaces/DEMO/00_raw/client_answers.md",
-    "workspaces/DEMO/07_changes/00_client_responses/answers.md",
-    "workspaces/DEMO/01_discovery/gap_responses.md",
-    "workspaces/DEMO/01_discovery/analysis.json",
-    "workspaces/DEMO/00_raw/05_interactions/gap-answers.md",
+    f"workspaces/DEMO/{layout.rel('raw_input', name='client_answers.md')}",
+    f"workspaces/DEMO/{layout.rel('answers_dir', name='answers.md')}",
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='gap_responses.md')}",
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='analysis.json')}",
+    f"workspaces/DEMO/{layout.rel('raw_interactions', name='gap-answers.md')}",
     "input/interactions/gap-answers.md",
     "input/client_requirement/gap_responses.md",
     "input/composition.json",
@@ -57,9 +58,9 @@ BA_INPUT_SAMPLES = [
     "input/self-review.json",
 ]
 NOT_GOVERNED_SAMPLES = BA_INPUT_SAMPLES + [
-    "workspaces/DEMO/01_discovery/gaps_old.md",
-    "workspaces/DEMO/02_requirements/other.md",
-    "workspaces/DEMO/03_specs/units/SPEC-U-001.md",  # nested, not top-level 03_specs/*.md
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='gaps_old.md')}",
+    f"workspaces/DEMO/{layout.rel('requirements_dir', name='other.md')}",
+    f"workspaces/DEMO/{layout.rel('units_dir', name='SPEC-U-001.md')}",  # nested, not top-level 03_specs/*.md
     "sentinel/cli.py",
     "README.md",
     "input/client_requirement/raw.md",
@@ -129,7 +130,7 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
 
     def test_denies_gaps_write_naming_the_gap_commands(self):
         # IMP-343: an agent editing gaps.md by hand bypasses the gap gates.
-        result = self._run({"tool_name": "Write", "tool_input": {"file_path": "workspaces/DEMO/01_discovery/gaps.md"}})
+        result = self._run({"tool_name": "Write", "tool_input": {"file_path": f"workspaces/DEMO/{layout.rel('gaps')}"}})
         decision = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
         self.assertIn("/resolve-gaps", decision["permissionDecisionReason"])
@@ -137,7 +138,7 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
 
     def test_denies_requirement_register_edit(self):
         result = self._run(
-            {"tool_name": "Edit", "tool_input": {"file_path": "workspaces/DEMO/02_requirements/requirements.md"}}
+            {"tool_name": "Edit", "tool_input": {"file_path": f"workspaces/DEMO/{layout.rel('requirements')}"}}
         )
         decision = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
@@ -242,11 +243,11 @@ class OneGovernedList(unittest.TestCase):
 
     def test_reason_names_the_owning_command(self):
         expected = {
-            "workspaces/DEMO/01_discovery/gaps.md": "`/resolve-gaps`",
-            "workspaces/DEMO/02_requirements/requirements.md": "`/ingest`",
-            "workspaces/DEMO/02_requirements/project-brief.md": "`/brief`",
-            "workspaces/DEMO/03_specs/prd.md": "`/specs`",
-            "workspaces/DEMO/04_backlog/US-001.md": "`/backlog`",
+            f"workspaces/DEMO/{layout.rel('gaps')}": "`/resolve-gaps`",
+            f"workspaces/DEMO/{layout.rel('requirements')}": "`/ingest`",
+            f"workspaces/DEMO/{layout.rel('brief')}": "`/brief`",
+            f"workspaces/DEMO/{layout.rel('prd')}": "`/specs`",
+            f"workspaces/DEMO/{layout.rel('backlog_item', name='US-001')}": "`/backlog`",
         }
         for path, command in expected.items():
             reason = governed_artifact_deny_reason("Edit", path)

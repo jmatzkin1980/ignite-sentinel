@@ -19,6 +19,8 @@ from pathlib import Path
 
 from sentinel import plugin_package as pp
 from sentinel.adapters import CANONICAL_SKILLS_DIR, RUNTIME_INVOCATION, SKILL_OVERLAYS
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -176,13 +178,13 @@ class BundledRuntimeTests(unittest.TestCase):
     def test_launcher_runs_the_bundled_package_and_writes_into_the_project(self) -> None:
         result = self._run([str(self.plugin / "launcher.py"), "init", "DEMO"])
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue((self.project / "workspaces" / "DEMO").is_dir())
+        self.assertTrue((workspace_path("DEMO", self.project)).is_dir())
         self.assertFalse((self.plugin / "workspaces").exists(), "state must never land in the plugin folder")
 
     def test_hook_from_the_plugin_denies_a_governed_write(self) -> None:
         payload = json.dumps({
             "tool_name": "Write",
-            "tool_input": {"file_path": str(self.project / "workspaces" / "DEMO" / "03_specs" / "x.md")},
+            "tool_input": {"file_path": str(layout.artifact_path(workspace_path("DEMO", self.project), "specs_dir", name="x.md"))},
         })
         result = self._run([str(self.plugin / "hooks" / "deny-governed-artifact-write.py")], payload)
         self.assertEqual(result.returncode, 0, result.stderr)

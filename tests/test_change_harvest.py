@@ -8,6 +8,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, place_harvest_docs, run_ok  # noqa: E402
@@ -68,10 +69,10 @@ class ChangeHarvest(SnapshotWorkspaceCase):
         rows = parse_gap_rows(change_gaps_path(self.base, self.change_id).read_text(encoding="utf-8"))
         self.assertIn(out["gaps_opened"][0], {row["id"] for row in rows})
         self.assertTrue(out["gaps_opened"][0].startswith("GAP-HRV-"))
-        self.assertFalse((self.base / "01_discovery" / "gaps.md").exists())
-        self.assertTrue((self.base / "01_discovery" / self.change_id / "gap_elicitation.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
+        self.assertTrue((layout.artifact_path(self.base, "discovery_dir") / self.change_id / "gap_elicitation.json").exists())
         self.assertIn("gap_counts", list_changes("BORR")[self.change_id])
-        record = json.loads((self.base / "01_discovery" / "harvest.json").read_text(encoding="utf-8"))
+        record = json.loads((layout.artifact_path(self.base, "harvest_json")).read_text(encoding="utf-8"))
         self.assertEqual(record["docs"], ["manual-compras"])
 
     def test_change_harvest_does_not_duplicate_gaps_on_rerun(self):
@@ -84,11 +85,11 @@ class ChangeHarvest(SnapshotWorkspaceCase):
         code, err = run_err(["harvest", "BORR", "--source", self.write("h.md", HARVEST)])
         self.assertNotEqual(code, 0)
         self.assertIn(f"--change {self.change_id}", err)
-        self.assertFalse((self.base / "01_discovery" / "harvest.json").exists())
-        self.assertFalse((self.base / "00_raw" / "02_technology_context" / "harvest").exists())
+        self.assertFalse((layout.artifact_path(self.base, "harvest_json")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "raw_harvest_dir")).exists())
 
     def test_change_only_refusal_follows_the_project_language(self):
-        state_file = self.base / "state.json"
+        state_file = self.base / layout.rel("state")
         original = state_file.read_text(encoding="utf-8")
         try:
             for language, expected in (("es", "sólo tiene cambios: los gaps del harvest necesitan un cambio"),
@@ -103,7 +104,7 @@ class ChangeHarvest(SnapshotWorkspaceCase):
             state_file.write_text(original, encoding="utf-8")
 
     def test_harvest_gaps_use_the_change_language_not_the_project_language(self):
-        state_file = self.base / "state.json"
+        state_file = self.base / layout.rel("state")
         original = state_file.read_text(encoding="utf-8")
         try:
             state = json.loads(original)
@@ -122,25 +123,25 @@ class ChangeHarvest(SnapshotWorkspaceCase):
     def test_repo_only_harvest_writes_no_docs_key(self):
         text = "## B0 Inventory\n- repo: compras-api — services/compras\n\n## B1 A\n- [HECHO compras-api:src/app.py] Flask.\n"
         run_ok(["harvest", "BORR", "--source", self.write("h.md", text), "--change", self.change_id])
-        record = json.loads((self.base / "01_discovery" / "harvest.json").read_text(encoding="utf-8"))
+        record = json.loads((layout.artifact_path(self.base, "harvest_json")).read_text(encoding="utf-8"))
         self.assertNotIn("docs", record)
 
     def test_invalid_block_with_change_writes_nothing(self):
-        before = (self.base / "state.json").read_text(encoding="utf-8")
+        before = (self.base / layout.rel("state")).read_text(encoding="utf-8")
         gaps_before = change_gaps_path(self.base, self.change_id).read_text(encoding="utf-8")
         code, err = run_err(["harvest", "BORR", "--source", self.write("h.md", BAD), "--change", self.change_id])
         self.assertNotEqual(code, 0)
         self.assertIn("fantasma", err)
-        self.assertFalse((self.base / "01_discovery" / "harvest.json").exists())
-        self.assertFalse((self.base / "00_raw" / "02_technology_context" / "harvest").exists())
-        self.assertEqual((self.base / "state.json").read_text(encoding="utf-8"), before)
+        self.assertFalse((layout.artifact_path(self.base, "harvest_json")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "raw_harvest_dir")).exists())
+        self.assertEqual((self.base / layout.rel("state")).read_text(encoding="utf-8"), before)
         self.assertEqual(change_gaps_path(self.base, self.change_id).read_text(encoding="utf-8"), gaps_before)
 
     def test_unknown_change_is_refused(self):
         code, err = run_err(["harvest", "BORR", "--source", self.write("h.md", HARVEST), "--change", "CHG-999"])
         self.assertNotEqual(code, 0)
         self.assertIn("CHG-999 no es un cambio abierto de BORR", err)
-        self.assertFalse((self.base / "01_discovery" / "harvest.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "harvest_json")).exists())
 
 
 class McpHarvestChange(unittest.TestCase):

@@ -25,6 +25,7 @@ from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, question_verdict, workdir
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
+from sentinel.core import layout
 
 FX2A = ROOT / "tests" / "fixtures" / "h28_2a"
 FX2B = ROOT / "tests" / "fixtures" / "h28_2b"
@@ -55,7 +56,7 @@ class _Replace(_ProjectCoverage):
         return ok("ingest", P, "--source", name, "--replace").json["replaced"]
 
     def requirements(self) -> str:
-        return (self.ws / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(self.ws, "requirements")).read_text(encoding="utf-8")
 
     def row_text(self, gap_id: str) -> str:
         return json.dumps(next(r for r in gap_rows() if r["id"] == gap_id), ensure_ascii=False)

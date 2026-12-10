@@ -12,6 +12,8 @@ from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
 from sentinel.knowledge.metabolism import associative_impact_candidates
 from sentinel.sync import render_associative_findings, render_impact, sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class _StubStatus:
@@ -51,7 +53,7 @@ def _chunk_row(text: str, score: float, *, chunk_id: str = "CH-1") -> dict:
         "chunk_id": chunk_id,
         "trace_ids": ["DISC-1"],
         "read_plan": {
-            "source_path": "workspaces/X/01_discovery/assumptions.md",
+            "source_path": f"workspaces/X/{layout.rel('assumptions')}",
             "section_path": "Governed Assumptions",
             "line_start": 10,
             "line_end": 14,
@@ -70,7 +72,7 @@ class AssociativeCandidateUnitTests(unittest.TestCase):
         self.assertEqual(finding["kind"], "associative")
         self.assertEqual(finding["score"], 0.41)
         self.assertEqual(finding["why_retrieved"], "semantic similarity")
-        self.assertEqual(finding["citation"]["source_path"], "workspaces/X/01_discovery/assumptions.md")
+        self.assertEqual(finding["citation"]["source_path"], f"workspaces/X/{layout.rel('assumptions')}")
         self.assertEqual(finding["citation"]["line_start"], 10)
         # The retrieval is scoped to the governed assumption register.
         self.assertEqual(broker.calls[0]["artifact_type"], "assumption_register")
@@ -123,7 +125,7 @@ class AssociativeRenderTests(unittest.TestCase):
                     "reason": "posible impacto por similitud semántica",
                     "score": 0.41,
                     "citation": {
-                        "source_path": "workspaces/X/01_discovery/assumptions.md",
+                        "source_path": f"workspaces/X/{layout.rel('assumptions')}",
                         "section_path": "Governed Assumptions",
                         "line_start": 10,
                         "line_end": 14,
@@ -136,7 +138,7 @@ class AssociativeRenderTests(unittest.TestCase):
         self.assertIn("## Associative Impact Candidates (BA review)", report)
         self.assertIn("nothing is auto-invalidated", report)
         self.assertIn("`ASM-RISK-TAXONOMY` (sim 0.41)", report)
-        self.assertIn("workspaces/X/01_discovery/assumptions.md", report)
+        self.assertIn(f"workspaces/X/{layout.rel('assumptions')}", report)
         self.assertIn("L10-14", report)
 
 
@@ -159,8 +161,8 @@ class AssociativeMetabolismIntegrationTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "ASSOC", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ASSOC", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "ASSOC"
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        self.ws = workspace_path("ASSOC", self.temp)
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         self.gap_id = next(gap["id"] for gap in gaps if gap.get("id") != "NONE")
         source = self.temp / "assumptions.json"
         source.write_text(
@@ -202,10 +204,10 @@ class AssociativeMetabolismIntegrationTests(unittest.TestCase):
         # Hash mode (no semantic embedder) → deterministic behavior, no findings.
         self.assertEqual(metabolism["associative_findings"], [])
         self.assertEqual(metabolism["invalidated_assumptions"], [])
-        self.assertIn("ASSUMED", (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8"))
-        self.assertNotIn("INVALIDATED", (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8"))
+        self.assertIn("ASSUMED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
+        self.assertNotIn("INVALIDATED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
 
-        report = next((self.ws / "07_changes").rglob("*impact_report.md")).read_text(encoding="utf-8")
+        report = next((layout.artifact_path(self.ws, "changes_root")).rglob("*impact_report.md")).read_text(encoding="utf-8")
         self.assertIn("## Associative Impact Candidates (BA review)", report)
 
 

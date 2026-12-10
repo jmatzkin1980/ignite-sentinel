@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.deliverables import DeliverableNotReady, domain_pack_warnings, gate, pending_count, with_banner
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -48,7 +49,7 @@ class DomainPackTests(unittest.TestCase):
     def test_when_to_read_and_single_owner(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            folder = base / "00_raw" / "02_technology_context"
+            folder = layout.artifact_path(base, "raw_technology_context")
             folder.mkdir(parents=True)
             (folder / "good.md").write_text("---\nwhen_to_read: before designing the API\n---\n# API\n- Owner: Platform team\n", encoding="utf-8")
             (folder / "bad.md").write_text("# Data\n- Owner: Data team, Security\n", encoding="utf-8")

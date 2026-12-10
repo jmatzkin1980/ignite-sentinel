@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.doctor import REQUIRED_CODEX_SKILLS
+from sentinel.core import layout
 
 REPO = Path(__file__).resolve().parents[1]
 SKILL = "sentinel-brownfield-harvest"
@@ -35,7 +36,7 @@ class BrownfieldHarvestSkillTests(unittest.TestCase):
             "[DIVERGENCIA repo:file]",
             "## B0 Inventory",
             "/harvest PROJECT_ID",
-            "00_raw/02_technology_context",
+            layout.rel("raw_technology_context"),
             "local-first",
         ):
             self.assertIn(anchor, text, f"brownfield-harvest skill missing contract anchor: {anchor!r}")

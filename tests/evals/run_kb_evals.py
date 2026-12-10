@@ -101,6 +101,7 @@ def _backend_env(backend: str):
 def build_workspace(root: Path, layout: dict[str, Any]) -> str:
     """Create the fixture workspace under `root` (the cwd while it runs) and index it."""
     from sentinel.cli import main
+    from sentinel.core import layout as core_layout
     from sentinel.core.io import write_json
     from sentinel.core.paths import workspace_path
     from sentinel.memory import reindex_workspace
@@ -145,7 +146,7 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
         "registry": [registry[key] for key in sorted(registry)],
         "next_source_number": int(layout["next_source_number"]),
     }
-    write_json(base / "00_raw" / "source_manifest.json", manifest)
+    write_json(core_layout.artifact_path(base, "source_manifest"), manifest)
     reindex_workspace(project_id, full=True)
     return project_id
 

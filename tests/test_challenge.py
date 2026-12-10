@@ -22,6 +22,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.discovery import AnnotationError, apply_challenge, parse_gap_rows, validate_agent_gaps
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Expense Approval\n\n"
@@ -63,7 +65,7 @@ class ChallengeLifecycleTests(unittest.TestCase):
         self.src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "CHL", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "CHL", "--source", str(self.src)]), 0)
-        self.ws = self.temp / "workspaces" / "CHL"
+        self.ws = workspace_path("CHL", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -84,19 +86,19 @@ class ChallengeLifecycleTests(unittest.TestCase):
         self.assertIn("GAP-GOVERNANCE-CONSTRAINTS", result["merged"])
 
         # gap merged with origin challenge in the trace table
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-GOVERNANCE-CONSTRAINTS"))
         self.assertEqual(parse_gap_rows(row)[0].get("origin"), "challenge", row)
 
         # challenge_report.md exists, names the lens, technique, and pre-mortem
-        report = (self.ws / "01_discovery" / "challenge_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "challenge_report")).read_text(encoding="utf-8")
         self.assertIn("Challenge Report", report)
         self.assertIn("Lens: `compliance`", report)
         self.assertIn("pre-mortem", report)
         self.assertIn("auditor rejected the trail", report)
 
         # traceability: challenge_report node + edges
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "challenge_report"', graph)
         self.assertIn('"relation": "challenged_by"', graph)
 
@@ -107,7 +109,7 @@ class ChallengeLifecycleTests(unittest.TestCase):
     def test_origin_survives_gaps_regeneration(self):
         apply_challenge("CHL", self._write({"gaps": [_finding()]}))
         self.assertEqual(main(["gaps", "CHL"]), 0)
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-GOVERNANCE-CONSTRAINTS"))
         self.assertEqual(parse_gap_rows(row)[0].get("origin"), "challenge", row)
 

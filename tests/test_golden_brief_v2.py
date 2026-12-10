@@ -20,6 +20,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from golden_normalize import normalize  # noqa: E402
@@ -48,7 +50,7 @@ def _generate(language: str) -> dict[str, str]:
                 answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                 assert main(["resolve-gaps", pid, "--source", str(answer)]) == 0
             assert main(["brief", pid, "--profile", "UI", "--genesis", "greenfield"]) == 0  # IMP-26w: v2 is the default
-        base = tmp / "workspaces" / pid / "02_requirements"
+        base = layout.artifact_path(workspace_path(pid, tmp), "requirements_dir")
         report = json.loads((base / "brief_compile_report.json").read_text(encoding="utf-8"))
         return {
             "project-brief.md": normalize((base / "project-brief.md").read_text(encoding="utf-8"), pid),

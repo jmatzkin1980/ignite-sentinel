@@ -10,6 +10,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.compilers.specs import spec_unit_snapshot, spec_unit_statement
 from sentinel.validation import validate_project
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -68,7 +70,7 @@ class CrossArtifactConsistencyTests(unittest.TestCase):
         self.assertEqual(main(["resolve-gaps", project_id, "--source", str(self.answers)]), 0)
         self.assertEqual(main(["brief", project_id]), 0)
         self.assertEqual(main(["specs", project_id]), 0)
-        return self.temp / "workspaces" / project_id
+        return workspace_path(project_id, self.temp)
 
     def prepare_handoff_project(self, project_id: str = "CONSISTENT_HANDOFF") -> Path:
         raw = self.temp / f"{project_id.lower()}-handoff-raw.md"
@@ -82,7 +84,7 @@ class CrossArtifactConsistencyTests(unittest.TestCase):
         self.assertEqual(main(["specs", project_id]), 0)
         self.assertEqual(main(["backlog", project_id]), 0)
         self.assertEqual(main(["quality", project_id]), 0)
-        return self.temp / "workspaces" / project_id
+        return workspace_path(project_id, self.temp)
 
     def test_validate_reports_clean_cross_artifact_consistency_for_complete_fixture(self):
         self.prepare_project()
@@ -96,9 +98,9 @@ class CrossArtifactConsistencyTests(unittest.TestCase):
 
     def test_synthetic_spec_unit_pointer_inconsistency_warns_without_blocking(self):
         workspace = self.prepare_project("BROKEN_POINTER")
-        unit_path = workspace / "03_specs" / "units" / "SPEC-U-001.md"
+        unit_path = layout.artifact_path(workspace, "units_dir", name="SPEC-U-001.md")
         unit_text = unit_path.read_text(encoding="utf-8")
-        unit_path.write_text(unit_text.replace("03_specs/prd.md#4-functional-requirements", "03_specs/missing.md#4-functional-requirements"), encoding="utf-8")
+        unit_path.write_text(unit_text.replace(layout.rel("specs_dir", name="prd.md#4-functional-requirements"), layout.rel("specs_dir", name="missing.md#4-functional-requirements")), encoding="utf-8")
 
         result = validate_project("BROKEN_POINTER")
 
@@ -126,7 +128,7 @@ class CrossArtifactConsistencyTests(unittest.TestCase):
         workspace = self.prepare_handoff_project("BROKEN_HANDOFF")
         units = spec_unit_snapshot(workspace)
         statement = spec_unit_statement(str(units["SPEC-U-001"]["text"]))
-        story_path = workspace / "04_backlog" / "US-001.md"
+        story_path = layout.artifact_path(workspace, "backlog_item", name="US-001")
         story_text = story_path.read_text(encoding="utf-8")
         story_path.write_text(
             story_text.replace(

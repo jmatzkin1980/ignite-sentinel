@@ -23,6 +23,8 @@ from sentinel.discovery import parse_gap_rows
 from sentinel.health import run_health
 from sentinel.maturity import generate_project_brief, maturity_metrics
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = (
@@ -234,7 +236,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "ASM", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ASM", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "ASM"
+        self.ws = workspace_path("ASM", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -246,7 +248,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         return path
 
     def _resolve_blocking_gaps(self) -> None:
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         blocks = []
         for gap in gaps:
             if gap.get("severity") not in {"critical", "high"}:
@@ -268,7 +270,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         self.assertEqual(result["accepted"], ["ASM-TECH-METRICS-SOURCE"])
         self.assertIn("knowledge_state", result)
 
-        assumptions_md = (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8")
+        assumptions_md = (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8")
         self.assertIn("ASM-TECH-METRICS-SOURCE", assumptions_md)
         self.assertIn("Technology Lead", assumptions_md)
 
@@ -279,17 +281,17 @@ class AssumptionLifecycleTests(unittest.TestCase):
             projection["assumptions"][0]["basis_quote"],
             "The dashboard reads queue metrics from the existing support metrics service.",
         )
-        projection_path = self.ws / "08_context_packs" / "assumptions_projection.json"
+        projection_path = layout.artifact_path(self.ws, "assumptions_projection")
         persisted = json.loads(projection_path.read_text(encoding="utf-8"))
         self.assertEqual(persisted["assumptions"], projection["assumptions"])
         self.assertEqual(project_status("ASM")["assumptions_projection"]["assumed"], 1)
         self.assertEqual(run_health("ASM")["assumptions_projection"]["assumed"], 1)
 
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "assumption_register"', graph)
         self.assertIn('"relation": "basis_for_assumption"', graph)
 
-        ledger = json.loads((self.ws / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+        ledger = json.loads((layout.artifact_path(self.ws, "knowledge_state_json")).read_text(encoding="utf-8"))
         unit = next(unit for unit in ledger["units"] if unit["statement"].startswith("The dashboard will provisionally"))
         self.assertEqual(unit["status"], "ASSUMED")
         self.assertEqual(unit["evidence"]["quote"], "The dashboard reads queue metrics from the existing support metrics service.")
@@ -319,7 +321,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
             )
         # Proposing a cheapest test never mutates the assumption: it stays ASSUMED.
         self.assertEqual(projection["assumptions"][0]["status"], "ASSUMED")
-        register = (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8")
+        register = (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8")
         self.assertIn("## Cheapest validation candidates", register)
         self.assertIn("technical spike", register)
 
@@ -327,7 +329,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         self.assertEqual(main(["assume", "ASM", "--source", str(self._write({"assumptions": [_assumption()]}))]), 0)
         brief = generate_project_brief("ASM")
         self.assertFalse(brief["blocked"])
-        brief_text = (self.ws / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        brief_text = (layout.artifact_path(self.ws, "brief")).read_text(encoding="utf-8")
         self.assertIn("governed assumption: `ASM-TECH-METRICS-SOURCE`", brief_text)
         # D-10 (0.43.0): RAW is English, so the workspace is English and the brief titles are English
         self.assertIn("### Governed Assumptions", brief_text)
@@ -336,7 +338,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         self._resolve_blocking_gaps()
         self.assertEqual(main(["maturity", "ASM"]), 0)
         self.assertEqual(main(["specs", "ASM"]), 0)
-        prd_text = (self.ws / "03_specs" / "prd.md").read_text(encoding="utf-8")
+        prd_text = (layout.artifact_path(self.ws, "prd")).read_text(encoding="utf-8")
         self.assertIn("ASM-TECH-METRICS-SOURCE", prd_text)
         self.assertIn("Technology Lead", prd_text)
         self.assertIn("GAP-TECH-DATA-SOURCE", prd_text)
@@ -352,7 +354,7 @@ class AssumptionLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(result["assumption_summary"]["by_risk_category"], {"feasibility": 1})
 
-        assumptions_md = (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8")
+        assumptions_md = (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8")
         self.assertIn("## Feasibility", assumptions_md)
         self.assertIn("Risk Category", assumptions_md)
 

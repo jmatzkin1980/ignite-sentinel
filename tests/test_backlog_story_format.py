@@ -15,6 +15,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.compilers.backlog import render_story_narrative
 from sentinel.core.paths import config_path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -109,13 +111,13 @@ class BacklogStoryFormatTests(SnapshotWorkspaceCase):
 
     def _mature(self, pid: str) -> Path:
         self.assertEqual(pid, self.PID)
-        return self.temp / "workspaces" / pid
+        return workspace_path(pid, self.temp)
 
     def _epic(self, workspace: Path) -> str:
-        return (workspace / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
 
     def _story(self, workspace: Path) -> str:
-        return (workspace / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace, "backlog_item", name="US-001")).read_text(encoding="utf-8")
 
     def test_default_is_user_story_and_flag_switches_to_job(self):
         pid = self.PID

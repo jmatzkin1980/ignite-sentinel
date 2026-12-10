@@ -8,13 +8,14 @@ import unittest
 from pathlib import Path
 
 from sentinel.domain_context import respondent_profile_from_domain_context
+from sentinel.core import layout
 
 
 class RespondentProfileDomainContextTests(unittest.TestCase):
     def setUp(self):
         self.tmpdir = tempfile.mkdtemp(prefix="domain_context_test_")
         self.base = Path(self.tmpdir)
-        self.context_dir = self.base / "00_raw" / "02_technology_context"
+        self.context_dir = layout.artifact_path(self.base, "raw_technology_context")
         self.context_dir.mkdir(parents=True)
 
     def tearDown(self):

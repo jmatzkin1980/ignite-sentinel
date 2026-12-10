@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -27,7 +28,7 @@ SCOPE_ANSWER = "\n".join([
     "- Estado de decisión: confirmado",
     "",
 ])
-SAD = "00_raw/06_baseline/sad-compras.md"
+SAD = layout.rel("raw_baseline", name="sad-compras.md")
 SAD_TEXT = (
     "# SAD Compras\n\nEl servicio de compras responde en menos de\n   dos segundos al percentil 95 en horario pico.\n"
     "Los datos se retienen durante siete años.\n"
@@ -113,10 +114,10 @@ class ByBaseline(Base):
         self.assertStays(row, "literal")
 
     def test_path_outside_00_raw_or_escaping_stays_answered(self):
-        for path in ("state.json", "00_raw/../state.json", "../state.json", str(workspace_path(self.project) / "state.json")):
+        for path in (layout.rel("state"), f"{layout.rel('sources_root')}/../state.json", "../state.json", str(workspace_path(self.project) / layout.rel("state"))):
             with self.subTest(path=path):
                 row = self.resolve_and_row("GAP-TECH-NFR", answer(cite(path, "state of the project is recorded here")))
-                self.assertStays(row, "00_raw")
+                self.assertStays(row, layout.rel("sources_root"))
 
     def test_citing_a_change_note_stays_answered(self):
         note = get_change(self.project, "CHG-001")["source"]
@@ -129,15 +130,15 @@ class ByBaseline(Base):
             with self.subTest(name=name):
                 if name == "bin.md":
                     self.load_baseline(name, data)  # registered, so the finding is about the content
-                    path, needle = f"00_raw/06_baseline/{name}", "binario"
+                    path, needle = layout.rel("raw_baseline", name=name), "binario"
                 else:  # /sources --load refuses non-UTF-8 text, and a registered one makes resolve-gaps raise
-                    self.put(f"00_raw/{name}", data)
-                    path, needle = f"00_raw/{name}", ""
+                    self.put(layout.rel("raw_input", name=name), data)
+                    path, needle = layout.rel("raw_input", name=name), ""
                 row = self.resolve_and_row("GAP-TECH-NFR", answer(cite(path)), load=(name != "bin.md"))
                 self.assertStays(row, needle)
 
     def test_missing_file_and_missing_parts_stay_answered(self):
-        for evidence in (cite("00_raw/no-existe.md"), f"`{SAD}`", f'"{QUOTE}"', "ver el SAD"):
+        for evidence in (cite(layout.rel("raw_input", name="no-existe.md")), f"`{SAD}`", f'"{QUOTE}"', "ver el SAD"):
             with self.subTest(evidence=evidence):
                 row = self.resolve_and_row("GAP-TECH-NFR", answer(evidence))
                 self.assertStays(row, "")
@@ -162,9 +163,9 @@ class ScopeByBaseline(Base):
 
     def snapshot(self) -> tuple:
         base = workspace_path(self.project)
-        folder = base / "07_changes" / "00_client_responses"
+        folder = layout.artifact_path(base, "answers_dir")
         copies = sorted(p.name for p in folder.iterdir()) if folder.is_dir() else []
-        return (copies, (base / "state.json").read_bytes(), change_gaps_path(base, "CHG-001").read_bytes())
+        return (copies, (base / layout.rel("state")).read_bytes(), change_gaps_path(base, "CHG-001").read_bytes())
 
     def test_scope_by_baseline_without_border_is_rejected_before_any_write(self):
         # a change whose scope is still open: build a fresh one in this class
@@ -205,7 +206,7 @@ class ProjectPath(SnapshotWorkspaceCase):
         (base / SAD).write_text(SAD_TEXT, encoding="utf-8")
         Path("resp.md").write_text(answer(cite(), closure=closure, gap="GAP-OBJECTIVE"), encoding="utf-8")
         out = json.loads(run_ok(["resolve-gaps", "PRJ", "--source", "resp.md"]))
-        rows = parse_gap_rows((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))
         return next(r for r in rows if r["id"] == "GAP-OBJECTIVE"), out["closure_findings"]
 
     def test_project_path_by_baseline_does_not_close(self):
@@ -214,7 +215,7 @@ class ProjectPath(SnapshotWorkspaceCase):
         self.assertTrue(any("sólo vale en un cambio" in f for f in findings), findings)
 
     def test_project_path_by_baseline_note_follows_the_project_language(self):
-        state_file = workspace_path("PRJ") / "state.json"
+        state_file = workspace_path("PRJ") / layout.rel("state")
         original = state_file.read_text(encoding="utf-8")
         try:
             for language, expected in (("en", "by_baseline only applies within a change (--change)"),

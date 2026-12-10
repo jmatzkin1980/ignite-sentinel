@@ -23,6 +23,7 @@ from tests.guide_paths import ROOT, expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, ok, question_verdict, stage
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+from sentinel.core import layout
 
 FXS = ROOT / "tests" / "fixtures" / "h28_2b_sources"
 
@@ -75,12 +76,12 @@ class _Superseded:
         ok("backlog", P)
 
     def replaced_units(self) -> list[str]:
-        return sorted(path.stem for path in (self.ws / "03_specs" / "units").glob("SPEC-U-*.md")
+        return sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")
                       if "replaced_by:" in path.read_text(encoding="utf-8"))
 
     def unit_of(self, rule: str) -> str:
         """The text of the spec unit that cites `rule`."""
-        return next(text for path in sorted((self.ws / "03_specs" / "units").glob("SPEC-U-*.md"))
+        return next(text for path in sorted((layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md"))
                     if rule in (text := path.read_text(encoding="utf-8")))
 
     def omission_gaps(self) -> list[tuple[str, str]]:

@@ -21,6 +21,8 @@ from sentinel.core.graph import nodes_by_type
 from sentinel.mcp import describe_tools, run_cli
 from sentinel.status import project_next, project_status
 from sentinel.sync import sync_change
+from sentinel.core.paths import workspace_path
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = "# Billing Portal\n\nFinance users review monthly invoices before approval. Approval must be logged.\n"
@@ -143,7 +145,7 @@ class NextTests(unittest.TestCase):
 
     def test_next_is_read_only(self) -> None:
         # Like /status, the command protocol logs the call (last_command*, command_log, updated_at); nothing else moves.
-        state = self.temp / "workspaces" / "NXT" / "state.json"
+        state = workspace_path("NXT", self.temp) / layout.rel("state")
         strip = lambda data: {k: v for k, v in data.items() if not k.startswith(("last_command", "command_log", "updated_at"))}
         before = strip(json.loads(state.read_text(encoding="utf-8")))
         _run(["next", "NXT"])

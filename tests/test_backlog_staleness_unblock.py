@@ -21,6 +21,8 @@ from unittest import mock
 
 from sentinel.cli import main
 from sentinel.health import run_health
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase  # noqa: E402
@@ -61,11 +63,11 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
     @classmethod
     def build_workspace(cls) -> None:
         work = Path.cwd()
-        ws = work / "workspaces" / PROJECT
+        ws = workspace_path(PROJECT, work)
         (work / "raw.md").write_text(RAW, encoding="utf-8")
         ok(["init", PROJECT, "--brief-version", "1"])
         ok(["ingest", PROJECT, "--source", str(work / "raw.md")])
-        gaps = (ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(ws, "gaps")).read_text(encoding="utf-8")
         blocks = [
             f"### {gid}\n"
             f"- Answer: Confirmed by the sponsor: operational detail, thresholds and owner for {gid} are defined in the workshop minutes.\n"
@@ -91,7 +93,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
         # Move the knowledge change, and the artifacts generated before it, into
         # the past, so a regeneration in the same second still counts as later
         # (timestamps have one-second granularity).
-        state_file = ws / "state.json"
+        state_file = ws / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
         artifacts = state["knowledge_staleness"]["downstream_artifacts"]
         assert artifacts, "the sync must mark downstream artifacts stale"
@@ -104,7 +106,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
         assert run_health(PROJECT)["verdict"] == "DIRTY"
 
     def _ws(self) -> Path:
-        return self.temp / "workspaces" / PROJECT
+        return workspace_path(PROJECT, self.temp)
 
     def test_backlog_regenerates_the_stale_backlog_and_health_returns_clean(self) -> None:
         # The brief and specs are stale too: /backlog names the order of the fix.
@@ -124,7 +126,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
         self.assertIn("Run /backlog, then /quality.", err)
 
         ok(["backlog", PROJECT])
-        state = json.loads((self._ws() / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self._ws() / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["health"], "CLEAN")
         report = run_health(PROJECT)
         self.assertFalse([f for f in report["findings"] if STALENESS in f], report["findings"])
@@ -134,7 +136,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
     def test_another_finding_still_refuses_backlog(self) -> None:
         ok(["brief", PROJECT])
         ok(["specs", PROJECT])
-        backlog = self._ws() / "04_backlog" / "BACKLOG.md"
+        backlog = layout.artifact_path(self._ws(), "backlog_board")
         before = backlog.stat().st_mtime
         with mock.patch("sentinel.health.has_blocking_open_gap", return_value=True):
             code, err = run(["backlog", PROJECT])
@@ -146,7 +148,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
         self.assertIn("2. Knowledge changed after BACKLOG.md, implementation_readiness.json were generated. "
                       "Run /backlog.", err)
         self.assertEqual(backlog.stat().st_mtime, before, "a refused /backlog writes nothing")
-        state = json.loads((self._ws() / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self._ws() / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["health"], "DIRTY")
 
 

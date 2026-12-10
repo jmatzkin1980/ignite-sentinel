@@ -19,6 +19,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.decisions import validate_cited_decisions
 from sentinel.discovery import AnnotationError
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 GROUNDING = (
@@ -116,8 +118,8 @@ class SupersessionLifecycleTest(unittest.TestCase):
         self.assertEqual(main(["ingest", "ADR", "--source", str(fixture)]), 0)
         self.assertEqual(main(["maturity", "ADR"]), 0)
         self.assertEqual(main(["specs", "ADR"]), 0)
-        self.base = self.temp / "workspaces" / "ADR"
-        prd = self.base / "03_specs" / "prd.md"
+        self.base = workspace_path("ADR", self.temp)
+        prd = layout.artifact_path(self.base, "prd")
         self.quote = next(
             line.strip() for line in prd.read_text(encoding="utf-8").splitlines() if "billing" in line.lower()
         )
@@ -171,7 +173,7 @@ class SupersessionLifecycleTest(unittest.TestCase):
         self.assertEqual(main(["self-review", "ADR", "--source", str(source)]), 0)
 
         # The register renders every decision, its ADR-grade fields, and the supersession.
-        register = (self.base / "03_specs" / "self_review" / "decision_register.md").read_text(encoding="utf-8")
+        register = (layout.artifact_path(self.base, "self_review_dir", name="decision_register.md")).read_text(encoding="utf-8")
         self.assertIn("DEC-SCOPE-DRAFT", register)
         self.assertIn("DEC-SCOPE-FINAL", register)
         self.assertIn("Supersedes: `DEC-SCOPE-DRAFT`", register)
@@ -179,7 +181,7 @@ class SupersessionLifecycleTest(unittest.TestCase):
         self.assertIn("Considered options:", register)
         self.assertIn("**Defer billing**", register)
 
-        report = (self.base / "03_specs" / "self_review" / "self_review_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.base, "self_review_dir", name="self_review_report.md")).read_text(encoding="utf-8")
         self.assertIn("`DEC-SCOPE-FINAL` supersedes `DEC-SCOPE-DRAFT`", report)
 
     def test_supersession_keeps_original_archived_source_intact(self):
@@ -193,7 +195,7 @@ class SupersessionLifecycleTest(unittest.TestCase):
             "evidence": self.quote,
         })
         self.assertEqual(main(["self-review", "ADR", "--source", str(first)]), 0)
-        archive = self.base / "03_specs" / "self_review" / "sr1.json"
+        archive = layout.artifact_path(self.base, "self_review_dir", name="sr1.json")
         archived_before = archive.read_text(encoding="utf-8")
 
         second = self._write_source("sr2.json", {
@@ -212,7 +214,7 @@ class SupersessionLifecycleTest(unittest.TestCase):
         # stays byte-identical; the new decision only records the supersession.
         self.assertEqual(archive.read_text(encoding="utf-8"), archived_before)
         self.assertIn("DEC-SYNC-V1", archived_before)
-        register = (self.base / "03_specs" / "self_review" / "decision_register.md").read_text(encoding="utf-8")
+        register = (layout.artifact_path(self.base, "self_review_dir", name="decision_register.md")).read_text(encoding="utf-8")
         self.assertIn("Supersedes: `DEC-SYNC-V1`", register)
 
 

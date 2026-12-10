@@ -19,6 +19,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class StakeholdersProtocolTests(unittest.TestCase):
@@ -37,11 +39,11 @@ class StakeholdersProtocolTests(unittest.TestCase):
     def test_stakeholders_leaves_a_protocol_log_entry(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["stakeholders", "PROTO"]), 0)
-        base = self.tmp / "workspaces" / "PROTO"
-        log = base / "06_traceability" / "command_protocol_log.md"
+        base = workspace_path("PROTO", self.tmp)
+        log = layout.artifact_path(base, "command_protocol_log")
         self.assertTrue(log.exists())
         self.assertIn("stakeholders", log.read_text(encoding="utf-8"))
-        state = json.loads((base / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((base / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["last_command"], "stakeholders")
         self.assertIn("artifact_hashes", state)
 

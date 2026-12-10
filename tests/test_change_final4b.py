@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, review_stale_stories, run_ok  # noqa: E402
@@ -45,12 +46,12 @@ class ChangeOnChangeStory(SnapshotWorkspaceCase):
         run_ok(["specs", "MIX", "--change", second])
         new = json.loads(run_ok(["backlog", "MIX", "--change", second]))
         self.assertEqual(new["change_requests"], new["stories"])
-        front = parse_frontmatter((base / "04_backlog" / f"{original}.md").read_text(encoding="utf-8"))
+        front = parse_frontmatter((layout.artifact_path(base, "backlog_dir") / f"{original}.md").read_text(encoding="utf-8"))
         self.assertEqual(front["modificada_por"], new["stories"])
         self.assertEqual(front["change"], self.first)
         self.assertIn({"from": new["stories"][0], "to": original, "relation": "modifies"}, load_graph("MIX")["edges"])
         run_ok(["backlog", "MIX", "--change", self.first])
-        again = parse_frontmatter((base / "04_backlog" / f"{original}.md").read_text(encoding="utf-8"))
+        again = parse_frontmatter((layout.artifact_path(base, "backlog_dir") / f"{original}.md").read_text(encoding="utf-8"))
         self.assertEqual(again["modificada_por"], new["stories"])
         self.assertEqual(again["status"], "Done")
 
@@ -58,14 +59,14 @@ class ChangeOnChangeStory(SnapshotWorkspaceCase):
         run_ok(["backlog", "MIX", "--change", self.first])
         res = json.loads(run_ok(["backlog", "MIX", "--change", self.first]))
         self.assertEqual(res["stale"], [])
-        recorded = read_json(workspace_path("MIX") / "state.json", {})["changes"][self.first]["backlog"]["stale"]
+        recorded = read_json(workspace_path("MIX") / layout.rel("state"), {})["changes"][self.first]["backlog"]["stale"]
         self.assertEqual(recorded, ["US-001", "US-002"])
 
     def test_project_backlog_summary_counts_change_items(self):
         run_ok(["backlog", "MIX", "--change", self.first])
         review_stale_stories("MIX")  # D-06: the change staled US-001 and US-002; the BA reviews them before the project /backlog
         run_ok(["backlog", "MIX"])
-        pack = read_json(workspace_path("MIX") / "08_context_packs" / "implementation_readiness.json", {})
+        pack = read_json(layout.artifact_path(workspace_path("MIX"), "implementation_readiness"), {})
         self.assertEqual(pack["summary"]["stories_total"], len(pack["stories"]))
         self.assertGreater(len(pack["stories"]), 2)
 
@@ -82,7 +83,7 @@ class ChangeBacklogOptions(SnapshotWorkspaceCase):
         run_ok(["specs", "BORR", "--change", cid])
 
     def report_path(self) -> Path:
-        return workspace_path("BORR") / "03_specs" / self.cid / "change_specs_report.json"
+        return layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid / "change_specs_report.json"
 
     def test_delta_changed_in_place_makes_specs_stale(self):
         path = change_requirements_path(workspace_path("BORR"), self.cid)
@@ -111,9 +112,9 @@ class ChangeBacklogOptions(SnapshotWorkspaceCase):
         with self.assertRaises(InputError) as caught:
             compile_change_backlog("BORR", self.cid, with_task_seeds=True)
         self.assertIn("--with-task-seeds", str(caught.exception))
-        self.assertFalse((workspace_path("BORR") / "04_backlog" / "EPIC-CHG-001.md").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "backlog_item", name="EPIC-CHG-001")).exists())
         res = json.loads(run_ok(["backlog", "BORR", "--change", self.cid, "--story-format", "job"]))
-        text = (workspace_path("BORR") / "04_backlog" / f"{res['stories'][0]}.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("BORR"), "backlog_dir") / f"{res['stories'][0]}.md").read_text(encoding="utf-8")
         self.assertIn("## Job Story", text)
 
 

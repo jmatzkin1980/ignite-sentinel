@@ -8,19 +8,20 @@ import unittest
 from pathlib import Path
 
 from tests.evals.run_discovery_evals import backlog_derivation_status
+from sentinel.core import layout
 
 
 class BacklogEvalMetricsTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp())
-        (self.temp / "04_backlog").mkdir(parents=True)
-        (self.temp / "08_context_packs").mkdir(parents=True)
+        (layout.artifact_path(self.temp, "backlog_dir")).mkdir(parents=True)
+        (layout.artifact_path(self.temp, "packs_dir")).mkdir(parents=True)
 
     def tearDown(self):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _write_readiness(self, stories: list[dict]) -> None:
-        (self.temp / "08_context_packs" / "implementation_readiness.json").write_text(
+        (layout.artifact_path(self.temp, "implementation_readiness")).write_text(
             json.dumps({"stories": stories}, indent=2),
             encoding="utf-8",
         )
@@ -35,7 +36,7 @@ class BacklogEvalMetricsTests(unittest.TestCase):
                 }
             ]
         )
-        (self.temp / "04_backlog" / "US-001.md").write_text(
+        (layout.artifact_path(self.temp, "backlog_item", name="US-001")).write_text(
             "# US-001\n\n[PENDING INPUT]\n\n## Functional Slice\n\n- Slicing pattern: Workflow Step / Happy Path.\n",
             encoding="utf-8",
         )
@@ -67,7 +68,7 @@ class BacklogEvalMetricsTests(unittest.TestCase):
                 }
             ]
         )
-        (self.temp / "04_backlog" / "US-001.md").write_text(
+        (layout.artifact_path(self.temp, "backlog_item", name="US-001")).write_text(
             "# US-001\n\n## Functional Slice\n\n- Slicing pattern: Workflow Step / Happy Path.\n",
             encoding="utf-8",
         )
@@ -97,7 +98,7 @@ class BacklogEvalMetricsTests(unittest.TestCase):
                 }
             ]
         )
-        (self.temp / "04_backlog" / "US-001.md").write_text(
+        (layout.artifact_path(self.temp, "backlog_item", name="US-001")).write_text(
             "# US-001\n\n## Functional Slice\n\n- Slicing pattern: Workflow Step / Happy Path.\n",
             encoding="utf-8",
         )

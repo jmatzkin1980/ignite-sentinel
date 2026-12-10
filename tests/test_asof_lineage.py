@@ -10,6 +10,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.knowledge.ledger import as_of, current_units, lineage
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 # Explicit, well-separated timestamps in the ledger's UTC ISO-8601 shape. utc_now()
 # strips microseconds, so real-time events in one second would collide; hand-crafted
@@ -26,7 +27,7 @@ class AsOfUnitTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "ASOF", "--brief-version", "1"]), 0)
-        self.json_path = workspace_path("ASOF") / "01_discovery" / "knowledge_state.json"
+        self.json_path = layout.artifact_path(workspace_path("ASOF"), "knowledge_state_json")
         self.json_path.write_text(
             json.dumps(
                 {
@@ -112,7 +113,7 @@ class AsOfIntegrationTests(unittest.TestCase):
         self.assertEqual(main(["init", "AIN", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "AIN", "--source", str(source)]), 0)
         self.payload = json.loads(
-            (workspace_path("AIN") / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("AIN"), "knowledge_state_json")).read_text(encoding="utf-8")
         )
 
     def tearDown(self) -> None:

@@ -20,6 +20,8 @@ import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tools"))
@@ -64,7 +66,7 @@ class CleanLocalRepoTests(unittest.TestCase):
         self.temp_root.mkdir()
         self.repo.mkdir()
         _git(self.repo, "init", "-q")
-        _touch(self.repo / ".gitignore", GITIGNORE)
+        _touch(self.repo / layout.rel("workspace_gitignore"), GITIGNORE)
         _touch(self.repo / "sentinel" / "core.py", "print('tracked')")
         _touch(self.repo / "workspaces" / "_template" / ".gitkeep", "")
         _git(self.repo, "add", ".")
@@ -79,7 +81,7 @@ class CleanLocalRepoTests(unittest.TestCase):
         # Protected: never candidates.
         _touch(self.repo / ".venv" / "Lib" / "__pycache__" / "x.pyc")
         _touch(self.repo / "docs" / "evolution" / "notes.md")
-        _touch(self.repo / "workspaces" / "ACME" / "01_discovery" / "gaps.md")
+        _touch(layout.artifact_path(workspace_path("ACME", self.repo), "gaps"))
 
     def _plan(self, **kwargs):
         kwargs.setdefault("temp_root", self.temp_root)
@@ -114,7 +116,7 @@ class CleanLocalRepoTests(unittest.TestCase):
             "sentinel/core.py",
             ".venv/Lib/__pycache__/x.pyc",
             "docs/evolution/notes.md",
-            "workspaces/ACME/01_discovery/gaps.md",
+            f"workspaces/ACME/{layout.rel('gaps')}",
             "workspaces/_template/.gitkeep",
             "tests/evals/reports/discovery_eval_2026-06-03.json",
         ):
@@ -129,9 +131,9 @@ class CleanLocalRepoTests(unittest.TestCase):
         listed = [c for c in self._plan(include_workspaces=True).candidates if c.group == "workspace"]
         self.assertEqual([c.path.name for c in listed], ["ACME"])
         clean_local.apply(listed, confirm=lambda candidate: False)
-        self.assertTrue((self.repo / "workspaces" / "ACME").exists())
+        self.assertTrue((workspace_path("ACME", self.repo)).exists())
         clean_local.apply(listed, confirm=lambda candidate: True)
-        self.assertFalse((self.repo / "workspaces" / "ACME").exists())
+        self.assertFalse((workspace_path("ACME", self.repo)).exists())
         self.assertTrue((self.repo / "workspaces" / "_template").exists())
 
     def test_workspaces_are_skipped_without_interactive_confirmation(self) -> None:
@@ -140,7 +142,7 @@ class CleanLocalRepoTests(unittest.TestCase):
         with patch.object(sys, "stdin", io.StringIO("ACME\n")), contextlib.redirect_stdout(io.StringIO()):
             deleted, _ = clean_local.apply(listed)
         self.assertEqual(deleted, [])
-        self.assertTrue((self.repo / "workspaces" / "ACME").exists())
+        self.assertTrue((workspace_path("ACME", self.repo)).exists())
 
     def test_non_git_directory_yields_no_repo_candidates(self) -> None:
         plain = self.temp_root.parent / "plain"
@@ -165,21 +167,21 @@ class CleanLocalTempTests(unittest.TestCase):
         return base
 
     def test_only_old_sentinel_shaped_tempdirs_are_candidates(self) -> None:
-        self._make("tmpabc123", ["raw.md", "workspaces/ACME/00_raw/x.md", "workspaces/ACME/01_discovery/gaps.md"])
-        self._make("sentinel_eval_xyz", ["workspaces/EVAL/00_raw/a.md", "workspaces/EVAL/01_discovery/b.md"])
-        self._make("tmpmomtest", ["01_discovery/gaps.md"])
-        (self.root / "tmpemptydisc" / "01_discovery").mkdir(parents=True)
+        self._make("tmpabc123", ["raw.md", f"workspaces/ACME/{layout.rel('raw_input', name='x.md')}", f"workspaces/ACME/{layout.rel('gaps')}"])
+        self._make("sentinel_eval_xyz", [f"workspaces/EVAL/{layout.rel('raw_input', name='a.md')}", f"workspaces/EVAL/{layout.rel('discovery_dir', name='b.md')}"])
+        self._make("tmpmomtest", [layout.rel("gaps")])
+        (layout.artifact_path(self.root / "tmpemptydisc", "discovery_dir")).mkdir(parents=True)
         os.utime(self.root / "tmpemptydisc", (OLD, OLD))
-        self._make("tmpdiscextra", ["01_discovery/gaps.md", "01_discovery/other.md"])
-        self._make("tmpfresh", ["workspaces/NEW/00_raw/a.md", "workspaces/NEW/01_discovery/b.md"], old=False)
-        self._make("tmpforeign", ["workspaces/X/00_raw/a.md", "workspaces/X/01_discovery/b.md", "node_modules/pkg/i.js"])
+        self._make("tmpdiscextra", [layout.rel("gaps"), layout.rel("discovery_dir", name="other.md")])
+        self._make("tmpfresh", [f"workspaces/NEW/{layout.rel('raw_input', name='a.md')}", f"workspaces/NEW/{layout.rel('discovery_dir', name='b.md')}"], old=False)
+        self._make("tmpforeign", [f"workspaces/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/X/{layout.rel('discovery_dir', name='b.md')}", "node_modules/pkg/i.js"])
         self._make("tmpother", ["something.txt"])
-        self._make("otherprefix", ["workspaces/X/00_raw/a.md", "workspaces/X/01_discovery/b.md"])
+        self._make("otherprefix", [f"workspaces/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/X/{layout.rel('discovery_dir', name='b.md')}"])
         names = sorted(c.path.name for c in clean_local.temp_candidates(self.root, min_age_hours=24))
         self.assertEqual(names, ["sentinel_eval_xyz", "tmpabc123", "tmpemptydisc", "tmpmomtest"])
 
     def test_report_format_mentions_dry_run_and_total(self) -> None:
-        self._make("tmpmomtest", ["01_discovery/gaps.md"])
+        self._make("tmpmomtest", [layout.rel("gaps")])
         result = clean_local.PlanResult(candidates=clean_local.temp_candidates(self.root, min_age_hours=24))
         text = clean_local.format_plan(result, apply=False)
         self.assertIn("dry-run", text)

@@ -14,6 +14,8 @@ from pathlib import Path
 from sentinel import brief_model
 from sentinel.brief_schema import load_brief_schema
 from sentinel.maturity import brief_section_readiness
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 GOLDEN = ROOT / "fixtures" / "golden"
@@ -44,7 +46,7 @@ def legacy_lens_bodies(text: str) -> dict[str, str]:
 
 def legacy_status(body: str) -> tuple[str, int]:
     pending = (not body.strip()) or any(marker in body for marker in _LEGACY_MARKERS)
-    return ("pending" if pending else "populated", body.count("00_raw/") + body.count("`GAP-") + body.count("`CHG-"))
+    return ("pending" if pending else "populated", body.count(f"{layout.rel('sources_root')}/") + body.count("`GAP-") + body.count("`CHG-"))
 
 
 class V1CharacterizationTests(unittest.TestCase):
@@ -233,18 +235,18 @@ class V2WorkspaceTests(unittest.TestCase):
                     answer = tmp / f"answer-{index}.md"
                     answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                     self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
-                brief = tmp / "workspaces" / pid / "02_requirements" / "project-brief.md"
+                brief = layout.artifact_path(workspace_path(pid, tmp), "brief")
                 brief.parent.mkdir(parents=True, exist_ok=True)
                 brief.write_text(v2_text(pid), encoding="utf-8")
                 for command in ("maturity", "brief", "specs"):
                     self.assertEqual(main([command, pid]), 0, command)
                 model = collect_artifact_model(pid, "brief")
             self.assertEqual(brief.read_text(encoding="utf-8"), v2_text(pid), "the v1 compiler must not overwrite v2")
-            state = read_workspace_state(tmp / "workspaces" / pid)
+            state = read_workspace_state(workspace_path(pid, tmp))
             readiness = state["maturity_metrics"]["brief_section_readiness"]
             self.assertEqual(readiness["brief_version"], 2)
             self.assertEqual(readiness["coverage_score"], 0.857)
-            self.assertTrue((tmp / "workspaces" / pid / "03_specs" / "specs.md").exists())
+            self.assertTrue((layout.artifact_path(workspace_path(pid, tmp), "specs")).exists())
             self.assertGreaterEqual(len(model["citations"]), 6)
             self.assertTrue(any("5.11" in section["title"] for section in model["sections"]))
         finally:

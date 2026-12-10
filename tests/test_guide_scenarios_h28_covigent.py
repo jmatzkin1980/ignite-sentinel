@@ -21,6 +21,7 @@ from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.guide_paths import ROOT
 from tests.test_guide_scenarios_inc9d_coverage import _ChangeCoverage, _ProjectCoverage, coverage_answer
+from sentinel.core import layout
 
 FX2A = ROOT / "tests" / "fixtures" / "h28_2a"
 
@@ -62,7 +63,7 @@ class _KeptRule(_ProjectCoverage):
         self.regenerate()
 
     def story_of(self, unit: str) -> str:
-        readiness = json.loads((workspace_path(P) / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(workspace_path(P), "implementation_readiness")).read_text(encoding="utf-8"))
         return next(str(s["story_id"]) for s in readiness.get("stories", []) if s.get("source_unit") == unit)
 
     # --- the scenarios -----------------------------------------------------------------------------------------------

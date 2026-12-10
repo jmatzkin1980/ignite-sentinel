@@ -10,6 +10,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -26,7 +28,7 @@ class DefaultVersionTests(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def state(self, pid):
-        return json.loads((self.tmp / "workspaces" / pid / "state.json").read_text(encoding="utf-8"))
+        return json.loads((workspace_path(pid, self.tmp) / layout.rel("state")).read_text(encoding="utf-8"))
 
     def test_init_defaults_to_v2_and_the_flag_keeps_v1(self):
         from sentinel.brief_schema import brief_settings
@@ -38,7 +40,7 @@ class DefaultVersionTests(unittest.TestCase):
         self.assertEqual(self.state("NEWV2")["brief_settings"], {"brief_version": 2})
         self.assertEqual(self.state("KEEPV1")["brief_settings"], {"brief_version": 1})
         # a workspace from before IMP-26w has no brief_settings and reads as v1
-        legacy = self.tmp / "workspaces" / "NEWV2" / "state.json"
+        legacy = workspace_path("NEWV2", self.tmp) / layout.rel("state")
         data = self.state("NEWV2")
         data.pop("brief_settings")
         legacy.write_text(json.dumps(data), encoding="utf-8")
@@ -61,14 +63,14 @@ class DefaultVersionTests(unittest.TestCase):
                 answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                 self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
             self.assertEqual(main(["brief", pid]), 0)
-            base = self.tmp / "workspaces" / pid
-            gaps = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+            base = workspace_path(pid, self.tmp)
+            gaps = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
             self.assertRegex(gaps, r"\| `?GAP-BRIEF-PROFILE`? \|[^\n]*\| critical \| OPEN \|")
             self.assertEqual(self.state(pid)["readiness_stage"], "CLIENT_RESPONSE_NEEDED")
             self.assertNotEqual(main(["specs", pid]), 0)  # blocked until the BA confirms
 
             self.assertEqual(main(["brief", pid, "--profile", "UI", "--genesis", "greenfield"]), 0)
-            brief = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+            brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8")
             self.assertTrue(brief.startswith("<!-- sentinel-artifact: v2 -->"))
             self.assertEqual(main(["specs", pid]), 0)
 

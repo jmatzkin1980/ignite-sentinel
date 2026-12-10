@@ -26,6 +26,7 @@ from sentinel.diagrams import (
 )
 from sentinel.doctor import vendored_mermaid_check
 from sentinel.shell import VIEW_CSP
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 BRIEF = ROOT / "fixtures" / "golden" / "brief_v2" / "en" / "project-brief.md"
@@ -185,8 +186,8 @@ class ViewTests(unittest.TestCase):
         os.chdir(self.tmp.name)
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.base = Path("workspaces") / "P"
-        (self.base / "02_requirements" / "project-brief.md").write_text(synthetic_brief(), encoding="utf-8")
-        self.page = self.base / "08_context_packs" / "views" / "diagrams.html"
+        (layout.artifact_path(self.base, "brief")).write_text(synthetic_brief(), encoding="utf-8")
+        self.page = layout.artifact_path(self.base, "views_dir", name="diagrams.html")
 
     def tearDown(self) -> None:
         os.chdir(self.old)
@@ -225,20 +226,20 @@ class ViewTests(unittest.TestCase):
         self.assertNotIn("/*! mermaid", page)
 
     def test_a_v1_workspace_is_refused(self) -> None:
-        (self.base / "02_requirements" / "project-brief.md").write_text("# Project Brief\n\n## 1. Overview\n\nx\n", encoding="utf-8")
+        (layout.artifact_path(self.base, "brief")).write_text("# Project Brief\n\n## 1. Overview\n\nx\n", encoding="utf-8")
         code, out = self.cli("view", "P", "--artifact", "diagrams")
         self.assertEqual(code, 3, out)
         self.assertIn("reads the v2 brief", out)
 
     def test_without_a_brief_it_is_a_gate_with_a_next_step(self) -> None:
         # IMP-367: was a plain ValueError (exit 3) with a lower-case "(run /brief)"
-        (self.base / "02_requirements" / "project-brief.md").unlink()
+        (layout.artifact_path(self.base, "brief")).unlink()
         code, out = self.cli("view", "P", "--artifact", "diagrams")
         self.assertEqual(code, 4, out)
         self.assertIn("next step: Run /brief P first.", out)
 
     def test_the_series_card(self) -> None:
-        series = self.base / "02_requirements" / "series"
+        series = layout.artifact_path(self.base, "series_dir")
         series.mkdir(parents=True, exist_ok=True)
         (series / "partition.json").write_text(json.dumps({
             "status": "confirmed", "releases": ["r1", "r2", "r3"], "waves": SERIES_WAVES,

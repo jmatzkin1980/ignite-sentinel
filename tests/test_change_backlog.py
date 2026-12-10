@@ -8,6 +8,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli, run_ok  # noqa: E402
@@ -27,7 +28,7 @@ PROJECT_TRACE = ("REQ-001", "PRD-001", "SPEC-001")
 
 
 def backlog_dir(project: str) -> Path:
-    return workspace_path(project) / "04_backlog"
+    return layout.artifact_path(workspace_path(project), "backlog_dir")
 
 
 def story(project: str, story_id: str) -> str:
@@ -35,11 +36,11 @@ def story(project: str, story_id: str) -> str:
 
 
 def readiness(project: str) -> dict:
-    return read_json(workspace_path(project) / "08_context_packs" / "implementation_readiness.json", {})
+    return read_json(layout.artifact_path(workspace_path(project), "implementation_readiness"), {})
 
 
 def state(project: str) -> dict:
-    return read_json(workspace_path(project) / "state.json", {})
+    return read_json(workspace_path(project) / layout.rel("state"), {})
 
 
 class ChangeBacklog(SnapshotWorkspaceCase):
@@ -152,12 +153,12 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.run_backlog()
         files = ["EPIC-CHG-001.md", "US-001.md", "US-002.md"]
         before = {n: (backlog_dir("BORR") / n).read_text(encoding="utf-8") for n in files}
-        context = (workspace_path("BORR") / "08_context_packs" / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
+        context = (layout.artifact_path(workspace_path("BORR"), "packs_dir") / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
         self.run_backlog()
         self.run_backlog()
         for name, text in before.items():
             self.assertEqual((backlog_dir("BORR") / name).read_text(encoding="utf-8"), text, name)
-        after = (workspace_path("BORR") / "08_context_packs" / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
+        after = (layout.artifact_path(workspace_path("BORR"), "packs_dir") / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
         self.assertEqual(after, context)
 
     def test_rerun_removes_superseded_story_keeps_ids(self):
@@ -179,10 +180,10 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.assertEqual(third["stories"], ["US-001", "US-002"])  # the ADDED story takes the extra unit, the MODIFIED one is back
 
     def test_refuses_without_change_specs(self):
-        (workspace_path("BORR") / "03_specs" / self.cid / "specs.md").unlink()
+        (layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid / "specs.md").unlink()
         with self.assertRaises(GateRefusal) as caught:
             compile_change_backlog("BORR", self.cid)
-        self.assertIn("03_specs/CHG-001/specs.md", str(caught.exception))
+        self.assertIn(layout.rel("specs", change="CHG-001"), str(caught.exception))
         self.assertEqual(caught.exception.next_step, f"/specs BORR --change {self.cid}")
         run_ok(["specs", "BORR", "--change", self.cid])
         for path in units_dir("BORR").glob("SPEC-U-*.md"):
