@@ -82,7 +82,7 @@ class ChangeViewExport(SnapshotWorkspaceCase):
         from sentinel.discovery import build_interview_script
         from sentinel.errors import GateRefusal
 
-        (layout.artifact_path(self.base, "discovery_dir") / CHG / "gaps.md").unlink()
+        (layout.artifact_path(self.base, "gaps", change=CHG)).unlink()
         with self.assertRaises(GateRefusal) as caught:
             build_interview_script("BORR", change_id=CHG)
         self.assertIn(layout.rel("gaps", change=CHG), str(caught.exception))

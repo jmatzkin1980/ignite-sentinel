@@ -70,7 +70,7 @@ class ChangeHarvest(SnapshotWorkspaceCase):
         self.assertIn(out["gaps_opened"][0], {row["id"] for row in rows})
         self.assertTrue(out["gaps_opened"][0].startswith("GAP-HRV-"))
         self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
-        self.assertTrue((layout.artifact_path(self.base, "discovery_dir") / self.change_id / "gap_elicitation.json").exists())
+        self.assertTrue((layout.artifact_path(self.base, "gap_elicitation", change=self.change_id)).exists())
         self.assertIn("gap_counts", list_changes("BORR")[self.change_id])
         record = json.loads((layout.artifact_path(self.base, "harvest_json")).read_text(encoding="utf-8"))
         self.assertEqual(record["docs"], ["manual-compras"])

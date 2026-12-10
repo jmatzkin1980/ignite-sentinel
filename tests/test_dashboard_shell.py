@@ -61,7 +61,7 @@ class DashboardProvenanceTests(DashboardFixtureMixin, unittest.TestCase):
         model = collect_dashboard_model(self.temp)
         sources = {item["path"]: item["sha256"] for item in model["provenance"]["sources"]}
         for project_id in ("DASH_BACKLOG_READY", "DASH_CLIENT_WAIT"):
-            path = f"workspaces/{project_id}/state.json"
+            path = f"workspaces/{project_id}/{layout.rel('state')}"
             digest = content_fingerprint((self.temp / path).read_bytes())
             self.assertEqual(sources[path], digest)
 

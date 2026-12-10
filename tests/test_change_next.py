@@ -52,7 +52,7 @@ def set_change(project: str, cid: str = CID, **fields) -> None:
 
 
 def requirements_path(project: str = "BORR") -> Path:
-    return layout.artifact_path(workspace_path(project), "requirements_dir") / CID / "requirements.md"
+    return layout.artifact_path(workspace_path(project), "requirements", change=CID)
 
 
 class ChangeNextSequence(SnapshotWorkspaceCase):
@@ -130,7 +130,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         waive_crosses("BORR", CID)
         load_baseline("BORR")
         run_ok(["brief", "BORR", "--change", CID])
-        report = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / CID / "change_brief_report.json"
+        report = layout.artifact_path(workspace_path("BORR"), "change_brief_report", change=CID)
         self.assertEqual(json.loads(report.read_text(encoding="utf-8"))["blocking_open"], 3)
         self.assertEqual(step()["key"], "lenses")
         answer("BORR", CID, "a.md", ALL_ANSWERS)
@@ -159,7 +159,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
     def test_specs_report_without_functionalities_goes_back_to_specs(self):
         """IMP-416: a report of 0.31 (no functionalities) is old: /next asks for /specs again."""
         self.test_each_row_of_the_table_in_order()
-        path = layout.artifact_path(workspace_path("BORR"), "specs_dir") / CID / "change_specs_report.json"
+        path = layout.artifact_path(workspace_path("BORR"), "change_specs_report", change=CID)
         report = json.loads(path.read_text(encoding="utf-8"))
         del report["functionalities"]
         path.write_text(json.dumps(report), encoding="utf-8")
@@ -181,7 +181,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         self.test_each_row_of_the_table_in_order()
         self.assertEqual(step()["key"], "done")
         base = workspace_path("BORR")
-        story = layout.artifact_path(base, "backlog_dir") / f"{_change_story_ids(base, CID)[0]}.md"
+        story = layout.artifact_path(base, "backlog_item", name=_change_story_ids(base, CID)[0])
         story.write_text(story.read_text(encoding="utf-8") + "\nNota del equipo.\n", encoding="utf-8")
         self.assertEqual(step()["key"], "quality")
         run_ok(["quality", "BORR", "--change", CID])

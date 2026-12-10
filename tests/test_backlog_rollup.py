@@ -26,7 +26,7 @@ class BacklogRollupTests(unittest.TestCase):
             ("US-002", "EPIC-001", "Second value slice"),
             ("US-003", "EPIC-002", "Shared enabler"),
         ]:
-            (layout.artifact_path(self.ws, "backlog_dir") / f"{story_id}.md").write_text(
+            (layout.artifact_path(self.ws, "backlog_item", name=story_id)).write_text(
                 f"---\nid: {story_id}\nparent_epic: {epic_id}\nstatus: Draft\nowner: \"\"\n---\n\n# {story_id} - {title}\n",
                 encoding="utf-8",
             )

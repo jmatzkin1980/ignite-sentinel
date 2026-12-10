@@ -170,7 +170,7 @@ class ChangeSurfacesFlow(SnapshotWorkspaceCase):
         self.assertTrue(rows and all(r["surfaces"] for r in rows))
         run_ok(["specs", "BORR", "--change", cid])
         base = workspace_path("BORR")
-        units = sorted((layout.artifact_path(base, "specs_dir") / cid / "units").glob("SPEC-U-*.md"))
+        units = sorted((layout.artifact_path(base, "units_dir", change=cid)).glob("SPEC-U-*.md"))
         self.assertTrue(units)
         by_unit = {}
         for unit in units:

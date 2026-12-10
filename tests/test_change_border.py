@@ -185,7 +185,7 @@ class ChangeBorder(SnapshotWorkspaceCase):
         self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
         self.assertFalse((layout.artifact_path(self.base, "gap_elicitation")).exists())
         self.assertFalse((layout.artifact_path(self.base, "decisions")).exists())
-        self.assertTrue((layout.artifact_path(self.base, "discovery_dir") / self.change_id / "gap_elicitation.json").exists())
+        self.assertTrue((layout.artifact_path(self.base, "gap_elicitation", change=self.change_id)).exists())
 
     def test_change_guide_shows_the_border_format_without_an_example_answer(self):
         text = self.change_gaps_text()

@@ -27,6 +27,7 @@ from sentinel.diagrams import (
 from sentinel.doctor import vendored_mermaid_check
 from sentinel.shell import VIEW_CSP
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 BRIEF = ROOT / "fixtures" / "golden" / "brief_v2" / "en" / "project-brief.md"
@@ -185,7 +186,7 @@ class ViewTests(unittest.TestCase):
         self.tmp = tempfile.TemporaryDirectory()
         os.chdir(self.tmp.name)
         self.assertEqual(self.cli("init", "P")[0], 0)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P")
         (layout.artifact_path(self.base, "brief")).write_text(synthetic_brief(), encoding="utf-8")
         self.page = layout.artifact_path(self.base, "views_dir", name="diagrams.html")
 

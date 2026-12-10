@@ -684,7 +684,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         nxt = ok("next", P).json
         self.assertEqual(nxt["key"], "resolve_blocking")
         self.assertIn('key `resolve_blocking`', section(WRONG, h))
-        gaps = (layout.artifact_path(Path("workspaces") / P, "gaps")).read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path(P), "gaps")).read_text(encoding="utf-8")
         block = gaps.split("### GAP-USERS", 1)[1].split("### GAP-", 1)[0] if "### GAP-USERS" in gaps else gaps
         self.assertIn("OPEN", block.upper())
 
@@ -699,7 +699,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
 
     def test_hand_edit_is_a_warning_only(self) -> None:
         h = "Someone edited a generated file by hand"
-        brief = layout.artifact_path(Path("workspaces") / P, "brief")
+        brief = layout.artifact_path(workspace_path(P), "brief")
         brief.write_text(brief.read_text(encoding="utf-8") + "\nhand edit\n", encoding="utf-8")
         health = ok("health", P).json
         self.assertEqual(health["verdict"], "CLEAN")
@@ -710,7 +710,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
 
     def test_deleted_brief_is_regenerated_by_its_command(self) -> None:
         h = "A file was deleted or is corrupted"
-        brief = layout.artifact_path(Path("workspaces") / P, "brief")
+        brief = layout.artifact_path(workspace_path(P), "brief")
         brief.unlink()
         health = ok("health", P).json
         self.assertEqual(health["verdict"], "DIRTY")
@@ -728,7 +728,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
 
     def test_broken_or_missing_state_names_the_backup(self) -> None:
         h = "A file was deleted or is corrupted"
-        state = Path("workspaces") / P / layout.rel("state")
+        state = workspace_path(P) / layout.rel("state")
         good = state.read_text(encoding="utf-8")
         state.write_text(good + "x", encoding="utf-8")
         res = cli("status", P)
@@ -741,7 +741,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertEqual(res.code, 3)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", res.err)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", section(WRONG, h))
-        shutil.copy(state.parent / layout.rel("sentinel_dir") / "state.json.bak", state)
+        shutil.copy(layout.artifact_path(state.parent, "state_backup"), state)
         self.assertEqual(ok("status", P).json["project_id"], P)
 
 
@@ -755,7 +755,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         ok("quality", P)
 
     def exports(self) -> Path:
-        return layout.artifact_path(Path("workspaces") / P, "exports_dir")
+        return layout.artifact_path(workspace_path(P), "exports_dir")
 
     def test_brief_draft_then_final_refusal(self) -> None:
         res = ok("export", P, "--artifact", "brief", "--format", "md").json
@@ -809,7 +809,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         self.assertIn("--domain is required when exporting context-request.", res.err)
 
     def test_views_land_in_views_folder(self) -> None:
-        views = layout.artifact_path(Path("workspaces") / P, "views_dir")
+        views = layout.artifact_path(workspace_path(P), "views_dir")
         for name in ("prd", "brief", "backlog", "specs", "gaps"):
             res = ok("view", P, "--artifact", name).json
             self.assertEqual(res["artifact"], name)
@@ -818,10 +818,10 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         self.assertIn(f"workspaces/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html", section(DELIVER, "Build a view"))
 
     def test_view_is_read_only_deterministic_and_has_no_absolute_paths(self) -> None:
-        governed = [layout.artifact_path(Path("workspaces") / P, "prd"), layout.artifact_path(Path("workspaces") / P, "brief")]
+        governed = [layout.artifact_path(workspace_path(P), "prd"), layout.artifact_path(workspace_path(P), "brief")]
         before = [hashlib.sha256(p.read_bytes()).hexdigest() for p in governed]
         ok("view", P, "--artifact", "prd")
-        page = layout.artifact_path(Path("workspaces") / P, "views_dir", name="prd.html")
+        page = layout.artifact_path(workspace_path(P), "views_dir", name="prd.html")
         first = page.read_bytes()
         ok("view", P, "--artifact", "prd")
         self.assertEqual(first, page.read_bytes())

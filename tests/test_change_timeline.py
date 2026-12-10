@@ -18,6 +18,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class ChangeTimelineTests(unittest.TestCase):
@@ -83,7 +84,7 @@ class ChangeTimelineTests(unittest.TestCase):
 
     def test_timeline_is_read_only_and_persists_no_pack(self) -> None:
         self._index("CHG-001", "change", iteration=1)
-        packs_dir = layout.artifact_path(Path("workspaces") / "TL", "packs_dir")
+        packs_dir = layout.artifact_path(workspace_path("TL"), "packs_dir")
         before = set(packs_dir.glob("*.json")) if packs_dir.exists() else set()
         timeline = self.broker.build_change_timeline()
         after = set(packs_dir.glob("*.json")) if packs_dir.exists() else set()

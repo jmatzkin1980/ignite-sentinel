@@ -89,11 +89,11 @@ class ChangeFlow(SnapshotWorkspaceCase):
         self.assertGreater(project_total, counts["total"])
         # The change brief: 9 sections, the three blocking gaps listed in section 9.
         brief_out = json.loads(run_ok(["brief", "BORR", "--change", cid]))
-        brief_path = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "project-brief.md"
+        brief_path = layout.artifact_path(workspace_path("BORR"), "brief", change=cid)
         self.assertTrue(brief_path.exists())
         brief_text = brief_path.read_text(encoding="utf-8")
         self.assertEqual(9, len(re.findall(r"^## ", brief_text, flags=re.M)))
-        report = json.loads((layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "change_brief_report.json").read_text(encoding="utf-8"))
+        report = json.loads((layout.artifact_path(workspace_path("BORR"), "change_brief_report", change=cid)).read_text(encoding="utf-8"))
         self.assertEqual(3, report["blocking_open"])
         section9 = brief_text.split("## 9.", 1)[1]
         for gap_id in ("GAP-OBJECTIVE", "GAP-USERS", "GAP-ACCEPTANCE"):
@@ -106,7 +106,7 @@ class ChangeFlow(SnapshotWorkspaceCase):
         # IMP-402: the extraction (inventory, proposals, confirmation) comes after the lenses and before the brief.
         complete_extraction("BORR", cid)
         run_ok(["brief", "BORR", "--change", cid])
-        report = json.loads((layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "change_brief_report.json").read_text(encoding="utf-8"))
+        report = json.loads((layout.artifact_path(workspace_path("BORR"), "change_brief_report", change=cid)).read_text(encoding="utf-8"))
         self.assertEqual(0, report["blocking_open"])
         export_final_brief("BORR", cid)  # IMP-406: the final export closes Discovery before the specs
         specs_out = json.loads(run_ok(["specs", "BORR", "--change", cid]))
@@ -115,9 +115,9 @@ class ChangeFlow(SnapshotWorkspaceCase):
         self.assertEqual(specs_out["report"]["by_delta"], SPEC_BY_DELTA)
         self.assertEqual(specs_out["units"], ["SPEC-U-001", "SPEC-U-002", "SPEC-U-003"])
         self.assertEqual(specs_out["preserved"], ["REQ-EARS-001", "REQ-EARS-005"])
-        reqs = (layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "requirements.md").read_text(encoding="utf-8")
+        reqs = (layout.artifact_path(workspace_path("BORR"), "requirements", change=cid)).read_text(encoding="utf-8")
         self.assertRegex(reqs, r"\| REQ-EARS-001 \| event \| UNCHANGED \| Cuando el usuario envía un alta completa, el sistema debe continuar validando todos los campos obligatorios\.")
-        specs_md = (layout.artifact_path(workspace_path("BORR"), "specs_dir") / cid / "specs.md").read_text(encoding="utf-8")
+        specs_md = (layout.artifact_path(workspace_path("BORR"), "specs", change=cid)).read_text(encoding="utf-8")
         self.assertIn("continuar validando todos los campos obligatorios", specs_md.split("Comportamiento preservado", 1)[1])
         self.assertFalse((layout.artifact_path(workspace_path("BORR"), "prd")).exists())
         # /backlog --change: two stories (the units grouped by functionality) under EPIC-CHG-001; no project stories, so no change requests and nothing Stale.
@@ -156,10 +156,10 @@ class ChangeFlow(SnapshotWorkspaceCase):
         self.assertEqual(next_out["key"], "done")
         self.assertIn("La extracción cubre 1 de 1", next_out["text"])
         self.assertEqual(next_out["warnings"], [])
-        final_brief = (layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "project-brief.md").read_text(encoding="utf-8")
+        final_brief = (layout.artifact_path(workspace_path("BORR"), "brief", change=cid)).read_text(encoding="utf-8")
         self.assertNotIn("PENDIENTE DE EXTRACCIÓN", final_brief)
         # at `done` the compiled brief owes nothing to the extraction
-        report = json.loads((layout.artifact_path(workspace_path("BORR"), "requirements_dir") / cid / "change_brief_report.json").read_text(encoding="utf-8"))
+        report = json.loads((layout.artifact_path(workspace_path("BORR"), "change_brief_report", change=cid)).read_text(encoding="utf-8"))
         self.assertEqual(report["extraction_pending"], [])
         self.assertIn(json.loads(run_ok(["doctor"]))["verdict"], {"PASS", "WARN"})
         status = json.loads(run_ok(["status", "BORR"]))

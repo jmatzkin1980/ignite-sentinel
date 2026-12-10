@@ -34,7 +34,7 @@ def edit(path: Path, old: str, new: str) -> None:
 
 
 def story_path(story_id: str = "US-001") -> Path:
-    return layout.artifact_path(workspace_path("BORR"), "backlog_dir") / f"{story_id}.md"
+    return layout.artifact_path(workspace_path("BORR"), "backlog_item", name=story_id)
 
 
 def checks(result: dict) -> dict:
@@ -123,7 +123,7 @@ class ChangeValidation(SnapshotWorkspaceCase):
         self.assertFalse(any("US-001" in f and "REQ-EARS-002" in f for f in result["findings"]))
 
     def test_row_without_surface(self):
-        path = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / CID / "requirements.md"
+        path = layout.artifact_path(workspace_path("BORR"), "requirements", change=CID)
         text = path.read_text(encoding="utf-8").replace("| - | Tabla de proveedores |", "| - |  |", 1)
         path.write_text(text, encoding="utf-8")
         result = validate_change("BORR", CID)
@@ -134,7 +134,7 @@ class ChangeValidation(SnapshotWorkspaceCase):
         self.assertRegex(finding, r"GAP-[A-Z-]+")
 
     def test_row_with_surface_outside_the_border(self):
-        path = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / CID / "requirements.md"
+        path = layout.artifact_path(workspace_path("BORR"), "requirements", change=CID)
         text = path.read_text(encoding="utf-8").replace("| - | Tabla de proveedores |", "| - | Pantalla Fantasma |", 1)
         path.write_text(text, encoding="utf-8")
         result = validate_change("BORR", CID)

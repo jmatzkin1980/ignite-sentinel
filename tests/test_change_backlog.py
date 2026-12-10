@@ -153,12 +153,12 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.run_backlog()
         files = ["EPIC-CHG-001.md", "US-001.md", "US-002.md"]
         before = {n: (backlog_dir("BORR") / n).read_text(encoding="utf-8") for n in files}
-        context = (layout.artifact_path(workspace_path("BORR"), "packs_dir") / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
+        context = (layout.artifact_path(workspace_path("BORR"), "backlog_generation", change=self.cid)).read_text(encoding="utf-8")
         self.run_backlog()
         self.run_backlog()
         for name, text in before.items():
             self.assertEqual((backlog_dir("BORR") / name).read_text(encoding="utf-8"), text, name)
-        after = (layout.artifact_path(workspace_path("BORR"), "packs_dir") / self.cid / "backlog_generation.json").read_text(encoding="utf-8")
+        after = (layout.artifact_path(workspace_path("BORR"), "backlog_generation", change=self.cid)).read_text(encoding="utf-8")
         self.assertEqual(after, context)
 
     def test_rerun_removes_superseded_story_keeps_ids(self):
@@ -180,7 +180,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.assertEqual(third["stories"], ["US-001", "US-002"])  # the ADDED story takes the extra unit, the MODIFIED one is back
 
     def test_refuses_without_change_specs(self):
-        (layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid / "specs.md").unlink()
+        (layout.artifact_path(workspace_path("BORR"), "specs", change=self.cid)).unlink()
         with self.assertRaises(GateRefusal) as caught:
             compile_change_backlog("BORR", self.cid)
         self.assertIn(layout.rel("specs", change="CHG-001"), str(caught.exception))

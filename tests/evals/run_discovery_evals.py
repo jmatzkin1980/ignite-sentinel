@@ -52,8 +52,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from report_store import write_report  # noqa: E402
 from sentinel.cli import main  # noqa: E402
 from sentinel.core import layout  # noqa: E402
-from sentinel.core.paths import workspace_path  # noqa: E402
-from sentinel.core.paths import resolve_in_workspace  # noqa: E402
+from sentinel.core.paths import resolve_in_workspace, workspace_path  # noqa: E402
 from sentinel.discovery import parse_gap_rows  # noqa: E402
 from sentinel.core.state import read_workspace_state  # noqa: E402  IMP-300: state.json + .sentinel/derived
 

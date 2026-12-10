@@ -86,7 +86,7 @@ class _ProjectCoverage:
         return self.regenerate()
 
     def unit_text(self, number: int) -> str:
-        return (layout.artifact_path(self.ws, "units_dir") / f"SPEC-U-{number:03d}.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(self.ws, "units_dir", name=f"SPEC-U-{number:03d}.md")).read_text(encoding="utf-8")
 
     def replaced_units(self) -> list[str]:
         return sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")

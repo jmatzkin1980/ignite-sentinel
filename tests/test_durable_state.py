@@ -81,7 +81,7 @@ class DurableStateTests(unittest.TestCase):
 
         self.assertEqual(_run(["status", PROJECT])[0], 0)
 
-        backup = self.workspace / layout.rel("sentinel_dir") / "state.json.bak-0.9.0"
+        backup = layout.artifact_path(self.workspace, "state_backup_090")
         self.assertEqual(backup.read_bytes(), original)
         durable = _raw(state_path(PROJECT))
         self.assertEqual(durable["schema_version"], SCHEMA_VERSION)
@@ -116,7 +116,7 @@ class DurableStateTests(unittest.TestCase):
             return json.loads(text)
 
         before = status()
-        shutil.rmtree(self.workspace / layout.rel("sentinel_dir") / "derived")
+        shutil.rmtree(layout.artifact_path(self.workspace, "derived_state").parent)
         after = status()
         self.assertEqual(after, before)
 

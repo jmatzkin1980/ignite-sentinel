@@ -50,7 +50,7 @@ class DashboardFixtureMixin:
                 path.write_text(content, encoding="utf-8")
             if project_id == "DASH_BACKLOG_READY":
                 for story_id in ("US-001", "US-002"):
-                    (layout.artifact_path(base, "backlog_dir") / f"{story_id}.md").write_text(
+                    (layout.artifact_path(base, "backlog_item", name=story_id)).write_text(
                         f"---\nparent_epic: EPIC-001\nstatus: Ready\n---\n# {story_id} - Synthetic story\n",
                         encoding="utf-8",
                     )

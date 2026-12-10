@@ -34,6 +34,7 @@ from sentinel.core.graph import load_graph
 from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, ok, stage
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -63,7 +64,7 @@ def point_refinement_at_its_unit(name: str, change_id: str) -> None:
     path = Path("input") / name
     draft = json.loads(path.read_text(encoding="utf-8"))
     quote = draft["proposals"][0]["citations"][0]
-    units = sorted((layout.artifact_path(Path("workspaces") / P, "specs_dir") / change_id / "units").glob("SPEC-U-*.md"))
+    units = sorted((layout.artifact_path(workspace_path(P), "units_dir", change=change_id)).glob("SPEC-U-*.md"))
     draft["proposals"][0]["source_units"] = [next(u.stem for u in units if quote in u.read_text(encoding="utf-8"))]
     path.write_text(json.dumps(draft, indent=2), encoding="utf-8")
 

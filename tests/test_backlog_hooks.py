@@ -64,7 +64,7 @@ class BacklogHooksTests(SnapshotWorkspaceCase):
 
         changed_unit = source_units[0]
         unchanged_unit = source_units[1]
-        changed_path = layout.artifact_path(self.ws, "units_dir") / f"{changed_unit}.md"
+        changed_path = layout.artifact_path(self.ws, "units_dir", name=f"{changed_unit}.md")
         self.assertEqual(main(["sync", "HOOKS", "--source", str(changed_path), "--note", "spec unit changed"]), 0)
 
         state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))

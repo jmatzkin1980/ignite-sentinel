@@ -31,7 +31,7 @@ class ChangeIngest(SnapshotWorkspaceCase):
         return workspace_path("BORR")
 
     def test_opens_a_change_with_only_the_scope_round(self):
-        rows = parse_gap_rows((layout.artifact_path(self.base, "discovery_dir") / self.out["change_id"] / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.base, "gaps", change=self.out["change_id"])).read_text(encoding="utf-8"))
         self.assertTrue(rows)
         self.assertTrue(set(r["id"] for r in rows) <= set(SCOPE_ROUND_IDS))
         self.assertTrue(all(r["parent"].strip("`") == self.out["change_id"] for r in rows))

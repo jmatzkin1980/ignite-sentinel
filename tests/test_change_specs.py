@@ -48,7 +48,7 @@ PROJECT_EARS = ("When queue metrics are available, the system shall display open
 
 
 def units_dir(project: str, cid: str = "CHG-001") -> Path:
-    return layout.artifact_path(workspace_path(project), "specs_dir") / cid / "units"
+    return layout.artifact_path(workspace_path(project), "units_dir", change=cid)
 
 
 def unit_files(project: str, cid: str = "CHG-001") -> list[str]:
@@ -110,7 +110,7 @@ class ChangeSpecs(SnapshotWorkspaceCase):
     def test_unchanged_rows_are_listed_as_preserved_not_units(self):
         res = json.loads(run_ok(["specs", "BORR", "--change", self.cid]))
         self.assertEqual(len(res["preserved"]), 1)
-        specs_md = (layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid / "specs.md").read_text(encoding="utf-8")
+        specs_md = (layout.artifact_path(workspace_path("BORR"), "specs", change=self.cid)).read_text(encoding="utf-8")
         self.assertIn("Comportamiento preservado", specs_md)
         self.assertIn(res["preserved"][0], specs_md)
         self.assertIn("continuar validando", specs_md)
@@ -126,11 +126,11 @@ class ChangeSpecs(SnapshotWorkspaceCase):
             self.assertEqual(nodes[targets[0]]["type"], "ears_requirement")
 
     def test_refuses_without_change_brief(self):
-        (layout.artifact_path(workspace_path("BORR"), "requirements_dir") / self.cid / "project-brief.md").unlink()
+        (layout.artifact_path(workspace_path("BORR"), "brief", change=self.cid)).unlink()
         with self.assertRaises(GateRefusal) as caught:
             compile_change_specs("BORR", self.cid)
         self.assertIn("/brief BORR --change CHG-001", caught.exception.next_step)
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid).exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir", change=self.cid)).exists())
 
     def test_refuses_for_unknown_change(self):
         with self.assertRaises(GateRefusal):
@@ -143,16 +143,16 @@ class ChangeSpecs(SnapshotWorkspaceCase):
         with self.assertRaises(GateRefusal) as caught:
             compile_change_specs("BORR", self.cid)
         self.assertIn("/resolve-gaps BORR --change CHG-001", caught.exception.next_step)
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid).exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir", change=self.cid)).exists())
 
     def test_refuses_without_unit_rows(self):
-        rows = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / self.cid / "requirements.md"
+        rows = layout.artifact_path(workspace_path("BORR"), "requirements", change=self.cid)
         kept = [ln for ln in rows.read_text(encoding="utf-8").splitlines() if "| ADDED |" not in ln and "| MODIFIED |" not in ln]
         rows.write_text("\n".join(kept) + "\n", encoding="utf-8")
         with self.assertRaises(GateRefusal) as caught:
             compile_change_specs("BORR", self.cid)
         self.assertIn("GAP-ACCEPTANCE", caught.exception.next_step)
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid).exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir", change=self.cid)).exists())
 
     def test_rerun_keeps_ids_and_appends_new(self):
         first = json.loads(run_ok(["specs", "BORR", "--change", self.cid]))
@@ -177,7 +177,7 @@ class ChangeSpecs(SnapshotWorkspaceCase):
         (question,) = change_questions("BORR", self.cid)
         res = answer("BORR", self.cid, "q.md", coverage_answer("es", question, "A"))
         self.assertEqual(len(res["coverage"][0]["replaced"]), 1)
-        rows = layout.artifact_path(workspace_path("BORR"), "requirements_dir") / self.cid / "requirements.md"
+        rows = layout.artifact_path(workspace_path("BORR"), "requirements", change=self.cid)
         old_id = res["coverage"][0]["replaced"][0]
         old_unit = json.loads(registry_path("BORR").read_text(encoding="utf-8"))["families"]["SPEC-U"]["issued"][old_id]
         self.assertIn(old_unit, first["units"])
@@ -242,12 +242,12 @@ class ChangeSpecs(SnapshotWorkspaceCase):
         self.assertEqual(code, 4)
         self.assertIn("--change CHG-001", err.getvalue() + out.getvalue())
         self.assertNotIn("Run /ingest first", err.getvalue() + out.getvalue())
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid).exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir", change=self.cid)).exists())
 
     def test_release_with_change_needs_a_confirmed_series(self):
         code, _ = run_cli(["specs", "BORR", "--change", self.cid, "--release", "r1"])
         self.assertEqual(code, 4)  # IMP-429: /specs takes --release with --change; no series, no derivation
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir") / self.cid / "r1").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "specs_dir", change=self.cid, release="r1")).exists())
 
 
 class ChangeSpecsWithProject(SnapshotWorkspaceCase):

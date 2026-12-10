@@ -370,7 +370,7 @@ def chain() -> Run:
         snapshot(work, tmp_root() / "snap_inventory")
         inventory_to_final(run, work, cid)
         run.facts["final_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
-        run.facts["working_brief"] = (layout.artifact_path(workspace_path(PID), "requirements_dir") / cid / "project-brief.md").read_text(encoding="utf-8")
+        run.facts["working_brief"] = (layout.artifact_path(workspace_path(PID), "brief", change=cid)).read_text(encoding="utf-8")
         snapshot(work, tmp_root() / "snap_final")
         derive(run, cid)
         run.do("export_draft_after_final", "export", PID, "--artifact", "brief", "--change", cid)

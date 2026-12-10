@@ -47,7 +47,7 @@ class ChangeBriefCli(SnapshotWorkspaceCase):
     def test_brief_change_writes_only_the_change_brief(self):
         out = json.loads(run_ok(["brief", "BORR", "--change", self.change_id]))
         self.assertEqual(self.change_id, out["change_id"])
-        self.assertTrue((layout.artifact_path(self.base, "requirements_dir") / self.change_id / "project-brief.md").exists())
+        self.assertTrue((layout.artifact_path(self.base, "brief", change=self.change_id)).exists())
         self.assertFalse((layout.artifact_path(self.base, "brief")).exists())
 
     def test_unknown_change_is_refused(self):
