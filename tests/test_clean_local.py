@@ -136,6 +136,15 @@ class CleanLocalRepoTests(unittest.TestCase):
         self.assertFalse((workspace_path("ACME", self.repo)).exists())
         self.assertTrue((self.repo / "workspaces" / "_template").exists())
 
+    def test_a_flat_legacy_workspace_with_a_sentinel_folder_stays_a_candidate(self) -> None:
+        """M3 (Task 9 review): a refused v2 command leaves `workspaces/<pid>/.sentinel/cache/lock` in a flat 0.5x
+        folder; it is still a project, not a client folder (no client marker)."""
+        _touch(self.repo / "workspaces" / "OLD" / "state.json")
+        _touch(self.repo / "workspaces" / "OLD" / ".sentinel" / "cache" / "lock")
+        listed = [c.path.name for c in self._plan(include_workspaces=True).candidates if c.group == "workspace"]
+        self.assertIn("OLD", listed)
+        self.assertIn("ACME", listed)
+
     def test_workspaces_are_skipped_without_interactive_confirmation(self) -> None:
         listed = [c for c in self._plan(include_workspaces=True).candidates if c.group == "workspace"]
         # Default confirm refuses without a TTY (patched so the suite never blocks on input()).

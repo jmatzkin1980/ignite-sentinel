@@ -41,6 +41,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests" / "evals"))
 import report_store  # noqa: E402
 
+sys.path.insert(0, str(REPO_ROOT))
+from sentinel.core.paths import is_client_dir  # noqa: E402
+
 PROTECTED_PARTS = {".venv", ".git", "docs", "node_modules"}
 ROOT_DIR_PATTERNS = ("dist", "build", "*.egg-info", "PATHFINDER-*")
 ROOT_FILE_PATTERNS = ("*.pyz", "dashboard.html")
@@ -183,10 +186,10 @@ def _project_dirs(workspaces: Path) -> list[Path]:
         if not entry.is_dir() or entry.is_symlink() or entry.name == "_template":
             continue
         projects = entry / "projects"
-        if not (projects.is_dir() or (entry / ".sentinel").is_dir()):
-            found.append(entry)
-        elif projects.is_dir():  # a client folder: its projects
+        if is_client_dir(entry) and projects.is_dir():  # a client folder: its projects
             found.extend(p for p in sorted(projects.iterdir()) if p.is_dir() and not p.is_symlink())
+        elif not is_client_dir(entry):  # a flat 0.5x project, even one holding a `.sentinel/` (themes, a refused lock)
+            found.append(entry)
     return found
 
 
