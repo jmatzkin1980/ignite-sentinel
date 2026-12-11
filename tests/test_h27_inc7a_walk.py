@@ -43,7 +43,7 @@ class Inc7aWalk(SyncCase):
         run_ok(["cross", PID, "--change", CID, "--kind", "diseno", "--claims", str(claims)])
         from sentinel.crosses import crosses_dir
 
-        report = (crosses_dir(workspace_path(PID), CID) / "crosses.md").read_text(encoding="utf-8")
+        report = layout.artifact_path(workspace_path(PID), "crosses_report_change", change=CID).read_text(encoding="utf-8")
         self.assertTrue(f"(derivado de {origin})" in report or f"(derived from {origin})" in report)
         # the change inventories its prototype and writes a manual for one screen
         run_ok(["prototype", PID, "--inventory", "--change", CID])
@@ -54,9 +54,8 @@ class Inc7aWalk(SyncCase):
         manual.write_text(json.dumps({"prototype": proto["source"], "screens": [
             {"screen": screen["id"], "purpose": "Review the approvals from {{" + screen["elements"][0]["id"] + "}}."}]}), encoding="utf-8")
         run_ok(["prototype", PID, "--manual", "--source", str(manual), "--change", CID])
-        base = layout.artifact_path(workspace_path(PID), "prototype_dir", change=CID)
-        self.assertTrue((base / "inventory.json").is_file())
-        self.assertTrue((base / "manual.md").is_file())
+        self.assertTrue(layout.artifact_path(workspace_path(PID), "prototype_inventory_json", change=CID).is_file())
+        self.assertTrue(layout.artifact_path(workspace_path(PID), "prototype_manual_md", change=CID).is_file())
         # the diagrams of the change, with no project brief
         run_ok(["view", PID, "--artifact", "diagrams", "--change", CID])
         self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir") / f"{CID}-diagrams.html").is_file())

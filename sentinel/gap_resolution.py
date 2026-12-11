@@ -12,7 +12,7 @@ from .coverage_question import (
     PREFIX as COVERAGE_PREFIX, apply_answers, coverage_note, flat_statement, move_conflicts, opened_since, recount, screen_overlap, screen_rows, snapshot,
 )
 from .ears import classify_ears
-from .gaps import ASSUMED_CLOSURE, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
+from .gaps import ASSUMED_CLOSURE, change_elicitation_path, CHANGE_CLOSURE_REASONS, PRE_DECIDED, gap_option_labels, option_markers, CLOSURE_CITES, CLOSURE_REASONS, DECISION_KIND, NON_GOAL_KIND, REOPEN_FALSE_PREMISE, brief_section_for_gap, count_gaps, parse_gap_responses, parse_gap_rows, prd_section_for_gap, readiness_stage_after_gap_change, render_gaps
 from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .secrets_scan import sanitize_text
@@ -192,7 +192,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     language = project_language(project_id)
     if change_id:
         language = change_lang
-        write_text(gaps_path, render_gaps(project_id, resolution_results["gaps"], req_id, language, gaps_path.with_name("gap_elicitation.json")))
+        write_text(gaps_path, render_gaps(project_id, resolution_results["gaps"], req_id, language, change_elicitation_path(gaps_path, change_id)))
     else:
         write_text(gaps_path, render_gaps(project_id, resolution_results["gaps"], req_id, language))
 

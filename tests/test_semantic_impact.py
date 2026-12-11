@@ -19,6 +19,8 @@ class SemanticImpactTest(unittest.TestCase):
         self.old_cwd = Path.cwd()
         os.chdir(self.temp)
         self.ws = ensure_workspace("IMPACT")
+        for key in ("requirements", "gaps", "prd", "specs"):
+            layout.artifact_path(self.ws, key).parent.mkdir(parents=True, exist_ok=True)
         (layout.artifact_path(self.ws, "requirements")).write_text("# Requirements\n\nREQ-001 baseline.\n", encoding="utf-8")
         (layout.artifact_path(self.ws, "gaps")).write_text(render_gaps("IMPACT", [], "REQ-001"), encoding="utf-8")
         (layout.artifact_path(self.ws, "prd")).write_text("# PRD\n\nDashboard scope.\n", encoding="utf-8")

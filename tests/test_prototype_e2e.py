@@ -71,8 +71,8 @@ def run_chain() -> dict[str, str]:
                 code, out = cli(*argv)
                 if code != 0:
                     raise AssertionError(f"{argv}: {out}")
-            folder = layout.artifact_path(base, "prototype_dir")
-            return {name: (folder / name).read_text(encoding="utf-8") for name in VIEWS}
+            keys = {"inventory.md": "prototype_inventory_md", "trace.md": "prototype_trace_md", "manual.md": "prototype_manual_md"}
+            return {name: layout.artifact_path(base, keys[name]).read_text(encoding="utf-8") for name in VIEWS}
         finally:
             os.chdir(old)
 

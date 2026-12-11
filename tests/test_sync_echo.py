@@ -20,6 +20,7 @@ from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
 from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, WORKSPACE_INPUT_DIRS, discover_pending_sources, iter_source_files
 from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
 from sentinel.core.paths import workspace_path
 
 REPO = Path(__file__).resolve().parents[1]
@@ -78,7 +79,7 @@ class SyncDoesNotEchoTests(unittest.TestCase):
     def test_a_client_file_dropped_in_a_bucket_is_still_picked_up(self) -> None:
         dropped = layout.artifact_path(self.ws, "meetings_dir", name="kickoff.md")
         dropped.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(self._pending(), [f"workspaces/ECHO/{layout.rel('meetings_dir', name='kickoff.md')}"])
+        self.assertEqual(self._pending(), [workspace_citation("ECHO", dropped)])
 
     def test_sentinel_output_names_are_never_candidates(self) -> None:
         folder = self.temp / "bucket"
@@ -102,7 +103,14 @@ class SentinelWritersGuard(unittest.TestCase):
                    "layout.py"}
 
     def test_no_new_writer_into_scanned_buckets(self) -> None:
-        buckets = [d.split("/", 1)[1] for d in WORKSPACE_INPUT_DIRS if d.startswith(f"{layout.rel('changes_root')}/")]
+        # the 0.5x bucket names, and the v2 bucket paths (bare v2 names such as `meetings` are too common to grep)
+        buckets = []
+        for mode in ("legacy", "v2"):
+            with layout.active(mode):
+                for key in ("answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir"):
+                    folder = layout.rel(key)
+                    if folder not in layout.DOORS:
+                        buckets.append(folder.split("/", 1)[1] if mode == "legacy" else folder)
         pattern = re.compile("|".join(re.escape(b) for b in buckets))
         writers = set()
         for path in (REPO / "sentinel").rglob("*.py"):

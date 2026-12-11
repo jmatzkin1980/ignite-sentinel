@@ -3,6 +3,7 @@ from __future__ import annotations
 from copy import deepcopy
 from hashlib import sha256
 import re
+from pathlib import Path
 from typing import Any
 
 from ..core import layout
@@ -16,15 +17,45 @@ from .prd import ears_trace_ids
 from .specs import read_spec_units
 
 
-# The folders (layout keys) each domain reads. In v2 `changes_root` is `1_sources` itself, as wide as the other keys together:
-# the folder-keyed collision of ruling R17, owned by Task 9.
-DOMAIN_CONTEXT_KEYS = {
+# The folders (layout keys) each domain reads. The 0.5x `changes_root` (`07_changes`) held the client responses,
+# meetings, mail and domain updates; in v2 it is `1_sources` itself, as wide as the other keys together (ruling R17),
+# so v2 names those four folders, and the domain-updates one (the root of `1_sources`) gives only its loose files.
+_LEGACY_DOMAIN_CONTEXT_KEYS = {
     "Product": ("raw_client_requirement", "raw_business_context", "raw_interactions", "changes_root"),
     "Technology": ("raw_technology_context",),
     "Design": ("raw_design_context",),
     "Quality": ("raw_quality_context",),
     "Delivery": ("changes_root",),
 }
+_CHANGE_INPUT_KEYS = ("answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir")
+
+
+def domain_context_keys() -> dict[str, tuple[str, ...]]:
+    """The layout keys each domain's context snapshot reads, in the active layout."""
+    if layout.ACTIVE == "legacy":
+        return dict(_LEGACY_DOMAIN_CONTEXT_KEYS)
+    return {
+        "Product": ("raw_client_requirement", "raw_business_context", "raw_interactions", *_CHANGE_INPUT_KEYS),
+        "Technology": ("raw_technology_context",),
+        "Design": ("raw_design_context",),
+        "Quality": ("raw_quality_context",),
+        "Delivery": _CHANGE_INPUT_KEYS,
+    }
+
+
+DOMAIN_CONTEXT_KEYS = domain_context_keys()
+
+
+def _domain_files(base: Path, keys: tuple[str, ...]) -> list[Path]:
+    """The files under the folders of ``keys``; a folder that is the root of the sources gives only its loose files."""
+    root = layout.sources_dir(base)
+    found: list[Path] = []
+    for path in layout.outermost(layout.artifact_path(base, key) for key in keys):
+        if not path.exists():
+            continue
+        items = path.glob("*") if (layout.ACTIVE != "legacy" and path == root) else path.rglob("*")
+        found += sorted(items)
+    return found
 
 BACKLOG_STORY_SEEDS = [
     {
@@ -1284,22 +1315,19 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
     domains: dict[str, Any] = {}
     all_hash = sha256()
     regeneration = layout.artifact_path(base, "regeneration_dir")
-    for domain, keys in DOMAIN_CONTEXT_KEYS.items():
+    for domain, keys in domain_context_keys().items():
         files: list[dict[str, str]] = []
         domain_hash = sha256()
-        for path in layout.outermost(layout.artifact_path(base, key) for key in keys):
-            if not path.exists():
+        for item in _domain_files(base, keys):
+            if regeneration in item.parents:
                 continue
-            for item in sorted(path.rglob("*")):
-                if regeneration in item.parents:
-                    continue
-                if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
-                    text = item.read_text(encoding="utf-8")
-                    digest = sha256(text.encode("utf-8")).hexdigest()
-                    relative = item.relative_to(base).as_posix()
-                    files.append({"path": relative, "hash": digest})
-                    domain_hash.update(relative.encode("utf-8"))
-                    domain_hash.update(digest.encode("utf-8"))
+            if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
+                text = item.read_text(encoding="utf-8")
+                digest = sha256(text.encode("utf-8")).hexdigest()
+                relative = item.relative_to(base).as_posix()
+                files.append({"path": relative, "hash": digest})
+                domain_hash.update(relative.encode("utf-8"))
+                domain_hash.update(digest.encode("utf-8"))
         aggregate = domain_hash.hexdigest() if files else "empty"
         domains[domain] = {"aggregate_hash": aggregate, "file_count": len(files), "files": files}
         all_hash.update(domain.encode("utf-8"))

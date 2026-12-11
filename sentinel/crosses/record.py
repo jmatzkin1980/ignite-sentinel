@@ -16,7 +16,7 @@ from ..core.io import read_json, write_json, write_text
 from ..core.text import unique_path
 from ..core.time import utc_now
 from ..errors import InputError
-from ..gaps import count_gaps, parse_gap_rows, render_gaps
+from ..gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from ..workspace import update_state, workspace_path
 from . import cross_path, crosses_dir, display_kind, normalize_kind
 from .claims import TAG_NAMES, cross_sources, parse_claims, validate_claims
@@ -185,7 +185,7 @@ def _save_change_gaps(project_id: str, change_id: str | None, path: Path, rows: 
         counts = count_gaps(rows)
         update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
         return
-    write_text(path, render_gaps(project_id, rows, change_id, language, path.with_name("gap_elicitation.json")))
+    write_text(path, render_gaps(project_id, rows, change_id, language, change_elicitation_path(path, change_id)))
     updated = {k: dict(v) for k, v in list_changes(project_id).items()}
     updated[change_id]["gap_counts"] = count_gaps(rows)
     update_state(project_id, changes=updated)

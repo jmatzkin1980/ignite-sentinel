@@ -342,7 +342,10 @@ def _refuse_event_id(project_id: str, change_id: str) -> None:
     if change_id in changes:
         return
     for node in load_graph(project_id).get("nodes", []):
-        if node.get("id") == change_id and _in_folder(str(node.get("path") or ""), layout.rel("changes_root")):
+        node_path = str(node.get("path") or "")
+        # v2: `changes_root` is `1_sources`, and every change has its own `4_changes/<id>/1_sources` (ruling R17)
+        in_project_inputs = _in_folder(node_path, layout.rel("changes_root")) and layout.DOORS[3] not in Path(node_path).parts
+        if node.get("id") == change_id and in_project_inputs:
             first = next(iter(changes.values()), None)
             es = (change_language(project_id, first) if first else "es") == "es"
             known = ", ".join(sorted(changes))

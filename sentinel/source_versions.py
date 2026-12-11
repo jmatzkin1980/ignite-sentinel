@@ -138,7 +138,7 @@ def check_change_versions(project_id: str, change_id: str, write: bool = True) -
     """
     from .changes import change_gaps_path, change_language, list_changes
     from .core.io import write_text
-    from .gaps import count_gaps, parse_gap_rows, render_gaps
+    from .gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
     from .sources import load_source_manifest
     from .workspace import update_state, workspace_path
 
@@ -207,7 +207,7 @@ def check_change_versions(project_id: str, change_id: str, write: bool = True) -
         result["opened"] = [g["id"] for g in added]
         if added:
             rows = [*existing, *added]
-            write_text(path, render_gaps(project_id, rows, change_id, language, path.with_name("gap_elicitation.json")))
+            write_text(path, render_gaps(project_id, rows, change_id, language, change_elicitation_path(path, change_id)))
             updated = {k: dict(v) for k, v in list_changes(project_id).items()}
             updated[change_id]["gap_counts"] = count_gaps(rows)
             update_state(project_id, changes=updated)

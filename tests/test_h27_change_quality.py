@@ -269,7 +269,7 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         generate_quality("BORR", change_id="CHG-001")
         folder = layout.artifact_path(workspace_path("BORR"), "quality_dir", change="CHG-001")
         case = (folder / "TC-001.md").read_text(encoding="utf-8")
-        audit = (folder / "backlog_readiness_audit.md").read_text(encoding="utf-8")
+        audit = layout.artifact_path(workspace_path("BORR"), "readiness_audit", change="CHG-001").read_text(encoding="utf-8")
         self.assertTrue(case.startswith("# Casos de prueba - US-"), case[:80])
         self.assertTrue(audit.startswith("# Auditoría de preparación del backlog - BORR / CHG-001"), audit[:80])
         for text in (case, audit):
@@ -288,7 +288,7 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         generate_quality("BORR", change_id="CHG-001")
         folder = layout.artifact_path(workspace_path("BORR"), "quality_dir", change="CHG-001")
         self.assertTrue((folder / "TC-001.md").read_text(encoding="utf-8").startswith("# Test Case Set - US-"))
-        audit = (folder / "backlog_readiness_audit.md").read_text(encoding="utf-8")
+        audit = layout.artifact_path(workspace_path("BORR"), "readiness_audit", change="CHG-001").read_text(encoding="utf-8")
         self.assertTrue(audit.startswith("# Backlog Readiness Audit - BORR / CHG-001"))
 
     def test_change_quality_refusals(self):

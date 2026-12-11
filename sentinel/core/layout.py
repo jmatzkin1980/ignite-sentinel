@@ -504,6 +504,18 @@ def folder_name(key: str, **kw: Any) -> str:
     return rel(key, **kw).rstrip("/").rsplit("/", 1)[-1]
 
 
+def folder_table(pairs: Iterable[tuple[str, Any]], *, bare: bool = True) -> dict[str, Any]:
+    """A folder -> value table from ``(layout key, value)`` pairs, the first pair of a folder winning (ruling R17).
+
+    In v2 several keys share one folder (the role folders of a change live in the kind folders of ``1_sources/``;
+    ``changes_root`` is ``1_sources`` itself), so the order of ``pairs`` decides: project kinds first, role and
+    catch-all keys after. ``bare`` keys the table by the folder's own name (``folder_name``), else by ``rel``."""
+    table: dict[str, Any] = {}
+    for key, value in pairs:
+        table.setdefault(folder_name(key) if bare else rel(key), value)
+    return table
+
+
 def init_dirs() -> list[str]:
     """The folders ``/init`` creates in the active layout, each once, in order.
 

@@ -226,7 +226,7 @@ def generate_quality(project_id: str, override_source: Path | None = None, chang
         gate_story = story_for_gate(story, story_text, readiness_item)
         update_story_gate_state(project_id, story["id"], evaluate_story_gates(project_id, gate_story, readiness_item))
 
-    audit_path = out_dir / "backlog_readiness_audit.md"
+    audit_path = layout.artifact_path(base, "readiness_audit", change=change_id)  # 2_work/quality in v2, not beside the TCs
     write_text(audit_path, render_backlog_audit(project_id, stories, quality_results, language, change_id))
     audit_id = add_node(project_id, "QA", "backlog_readiness_audit", audit_path, "Backlog readiness audit", domain="quality")
     for story in stories:

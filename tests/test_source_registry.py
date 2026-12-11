@@ -29,6 +29,7 @@ from sentinel.sources import (
 )
 from sentinel.status import project_status
 from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
 from sentinel.core.paths import workspace_path
 
 RAW = (
@@ -83,7 +84,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         self.assertEqual(rows[0]["lifecycle"], "closed")
         self.assertEqual(rows[0]["validity"], "current")
         self.assertEqual(rows[0]["paths"], ["raw.md"])
-        self.assertEqual(rows[0]["copies"], [f"workspaces/REG/{layout.rel('raw_input', name='raw.md')}"])
+        self.assertEqual(rows[0]["copies"], [workspace_citation("REG", layout.rel('raw_input', name='raw.md'))])
         log = source_log_path("REG").read_text(encoding="utf-8")
         self.assertIn("| F-01 |", log)
         self.assertIn("GENERATED", log)

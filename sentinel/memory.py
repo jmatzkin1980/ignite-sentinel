@@ -34,19 +34,23 @@ RECENCY_WEIGHT = 0.15
 COVERAGE_WEIGHT = 0.05
 DEFAULT_MODEL2VEC_MODEL = "minishlab/potion-multilingual-128M"
 DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-CONTEXT_FOLDERS = {
-    layout.rel("raw_client_requirement"): ("raw_context", "product"),
-    layout.rel("raw_business_context"): ("business_context", "business"),
-    layout.rel("raw_technology_context"): ("technology_context", "technical"),
-    layout.rel("raw_design_context"): ("design_context", "design"),
-    layout.rel("raw_quality_context"): ("quality_context", "quality"),
-    layout.rel("raw_interactions"): ("interaction_context", "product"),
-    layout.rel("raw_baseline"): ("baseline_context", "technical"),
-    layout.rel("raw_prior_plan"): ("prior_plan_context", "product"),
-    layout.rel("raw_new_design"): ("design_context", "design"),
-    layout.rel("raw_change_request"): ("raw_context", "product"),
-    layout.rel("changes_root"): ("change_context", "product"),
-}
+# The source folders memory indexes as context, by layout key, project kinds first: in v2 the role folders share the
+# kind folders and `changes_root` is `1_sources` itself, so the first pair of a folder wins and a file is indexed by the
+# most specific folder that holds it (ruling R17).
+CONTEXT_FOLDER_KEYS = (
+    ("raw_client_requirement", ("raw_context", "product")),
+    ("raw_business_context", ("business_context", "business")),
+    ("raw_technology_context", ("technology_context", "technical")),
+    ("raw_design_context", ("design_context", "design")),
+    ("raw_quality_context", ("quality_context", "quality")),
+    ("raw_interactions", ("interaction_context", "product")),
+    ("raw_baseline", ("baseline_context", "technical")),
+    ("raw_prior_plan", ("prior_plan_context", "product")),
+    ("raw_new_design", ("design_context", "design")),
+    ("raw_change_request", ("raw_context", "product")),
+    ("changes_root", ("change_context", "product")),
+)
+CONTEXT_FOLDERS = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
 INDEXABLE_SUFFIXES = {".md", ".txt", ".html", ".htm"}
 # IMP-336: graph nodes whose file is a copy of client material (the /ingest raw copy,
 # a /sync or /resolve-gaps change copy); memory indexes them behind the injection shield.
@@ -2005,6 +2009,18 @@ def get_multi_domain_context(query: str, project_id: str, iteration_min: int = 1
     }
 
 
+def _context_folders(base: Path) -> dict[str, tuple[str, str]]:
+    """The context folders of the active layout; in v2 also each change's `1_sources/` (the 0.5x copy of a change
+    request sat under `07_changes/`, which `changes_root` already covered)."""
+    folders = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
+    if layout.ACTIVE != "legacy":
+        for change in sorted((Path(base) / layout.DOORS[3]).glob("CHG-*")):
+            if change.is_dir():
+                folders.setdefault(layout.sources_dir(base, change=change.name).relative_to(base).as_posix(),
+                                   ("change_context", "product"))
+    return folders
+
+
 def index_context_folders(
     project_id: str, broker: ContextBroker | None = None, full: bool = False, mark: bool = True
 ) -> dict[str, list[str]]:
@@ -2079,13 +2095,17 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
         if owner is not None and owner != artifact_id:
             continue
         by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
-    for relative, (artifact_type, domain) in CONTEXT_FOLDERS.items():
+    folders = _context_folders(base)
+    for relative, (artifact_type, domain) in folders.items():
         folder = base / relative
         if not folder.exists():
             continue
+        deeper = [base / other for other in folders if other != relative and other.startswith(relative + "/")]
         for path in sorted(folder.rglob("*")):
             if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
                 continue
+            if any(inner in path.parents for inner in deeper):
+                continue  # the most specific folder indexes it (v2: `1_sources` holds the kind folders)
             artifact_id = context_artifact_id(project_id, path)
             node_id = node_by_key.get(memory_key(project_id, path))
             if node_id and node_id != artifact_id and node_id in in_memory:
