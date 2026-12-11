@@ -267,7 +267,7 @@ _PATH_CANDIDATE_RE = re.compile(r"(?:[A-Za-z][\w+.-]*://)?(?:[/\\]{2})?[\w.:~-]+
 _PATH_ROOT_RE = re.compile(r"^(?:[A-Za-z][\w+.-]*://|[A-Za-z]:[/\\]|[/\\]{2}\w)")
 _PATH_EXTENSION_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,5}$")
 _PATH_PREFIXES = frozenset(
-    {"workspaces", ".sentinel", *layout.DOORS}
+    {"workspaces", layout.STATE.split("/", 1)[0], *layout.DOORS}
     | {entry.legacy.split("/", 1)[0] for entry in layout.CATALOG.values() if entry.legacy[:1].isdigit()}
 )
 
