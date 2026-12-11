@@ -10,6 +10,7 @@ from tests import test_guide_scenarios_change as C
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
 from tests.test_inc9c_series_decisions import confirmed_series
 from sentinel.core import layout
+from sentinel.release_scope import mirror_workspace
 
 _BACKEND = JsonBackend()
 
@@ -58,7 +59,7 @@ class TestReleaseFeedback(unittest.TestCase):
             self.assertTrue(report.is_file(), "the release's report is under 05_implementation_feedback/r1/")
             self.assertEqual(Path(res.json["report"]).resolve(), report.resolve())
             self.assertIn("IFB-001", report.read_text(encoding="utf-8"))
-            mirror_state = json.loads((layout.artifact_path(workspace_path(P), "series_work_dir", name="r1/workspaces") / P / layout.rel("state"))
+            mirror_state = json.loads((mirror_workspace(workspace_path(P), P, "r1") / layout.rel("state"))
                                       .read_text(encoding="utf-8"))
             self.assertEqual(list(mirror_state["implementation_feedback"]["findings"]), ["IFB-001"])
 

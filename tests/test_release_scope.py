@@ -16,7 +16,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
-from sentinel.release_scope import remap, scoped_argv
+from sentinel.release_scope import mirror_workspace, remap, scoped_argv
 from sentinel.core import layout
 from sentinel.core.paths import workspace_path
 
@@ -43,7 +43,7 @@ class PureTests(unittest.TestCase):
 
     def test_remap_points_to_the_release_folders(self) -> None:
         root = Path("C:/repo") if os.name == "nt" else Path("/repo")
-        mirror = (layout.artifact_path(workspace_path("P", root), "series_work_dir", name="r2/workspaces/P")).resolve()
+        mirror = mirror_workspace(workspace_path("P", root), "P", "r2").resolve()
         text = (f"{mirror.as_posix()}/{layout.rel('prd')} · `{layout.rel('specs')}` · {layout.rel('backlog_item', name='US-001')} · "
                 f"{layout.rel('brief')}")
         out = remap(text, "P", "r2", root)
@@ -151,12 +151,13 @@ class ReleaseScopeFlow(unittest.TestCase):
             release_scope._ACTIVE.pop("release", None)
 
     def test_printed_paths_point_to_the_release(self) -> None:
-        self.assertIn(layout.rel("backlog_dir"), self.out["backlog --release r1"])
-        self.assertNotIn(layout.rel("series_work_dir"), self.out["backlog --release r1"])
+        printed = self.out["backlog --release r1"].replace("\\\\", "/")  # JSON-escaped Windows paths
+        self.assertIn(layout.rel("backlog_dir", release="r1"), printed)
+        self.assertNotIn(layout.rel("series_work_dir"), printed)
 
     def test_acceptance_freeze_stays_in_the_release(self) -> None:
         code = self.cli("story-status", "NOVA", "--release", "r1", "--story", "US-001", "--set", "Ready")
-        mirror_state = json.loads((layout.artifact_path(self.base, "series_work_dir", name="r1/workspaces/NOVA/state.json")).read_text(encoding="utf-8"))
+        mirror_state = json.loads((mirror_workspace(self.base, "NOVA", "r1") / layout.rel("state")).read_text(encoding="utf-8"))
         main_state = json.loads((self.base / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(code, 0, self.out["story-status --release r1 --story US-001 --set Ready"])
         self.assertNotIn("US-001", main_state.get("acceptance_criteria_freezes", {}))

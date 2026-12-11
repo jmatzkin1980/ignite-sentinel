@@ -30,6 +30,7 @@ class PromotionEventUnitTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "PROMO", "--brief-version", "1"]), 0)
         self.json_path = layout.artifact_path(workspace_path("PROMO"), "knowledge_state_json")
+        self.json_path.parent.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)

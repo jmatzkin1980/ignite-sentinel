@@ -84,7 +84,7 @@ class MoveTests(unittest.TestCase):
                         "--ba", "Bea", "--tech", "Platform", *extra)
 
     def changes(self) -> list[dict]:
-        path = self.series / "scope_changes.json"
+        path = layout.artifact_path(self.base, "series_dir", name="scope_changes.json")
         return json.loads(path.read_text(encoding="utf-8"))["changes"] if path.exists() else []
 
     def gap_status(self, gap: str) -> str | None:
@@ -103,7 +103,7 @@ class MoveTests(unittest.TestCase):
         self.assertRegex(change["date"], r"^\d{4}-\d\d-\d\d$")
         self.assertEqual((change["unit"], change["from"], change["to"], change["finding"]), ("C-04", SKETCH, "r1", "F-01"))
         self.assertIn("| C-04 | sketch:status tracking | r1 |", (self.series / "scope_changes.md").read_text(encoding="utf-8"))
-        partition = json.loads((self.series / "partition.json").read_text(encoding="utf-8"))
+        partition = json.loads(layout.artifact_path(self.base, "series_partition").read_text(encoding="utf-8"))
         self.assertEqual(partition["confirmed_by"], {"ba": "Bea", "technical_team": "Platform"})
         r1 = (layout.artifact_path(self.base, "brief", release="r1")).read_text(encoding="utf-8")
         self.assertIn("`C-02` Claim status tracking", r1)  # local id in r1
@@ -112,12 +112,12 @@ class MoveTests(unittest.TestCase):
 
     def test_round_trip_is_refused_until_a_criterion_decides_it(self) -> None:
         self.assertEqual(self.move("C-04", SKETCH, "r1")[0], 0)
-        before = (self.series / "proposal.json").read_bytes()
+        before = layout.artifact_path(self.base, "series_proposal").read_bytes()
         code, out = self.move("C-04", "r1", SKETCH)
         self.assertNotEqual(code, 0)
         self.assertIn("round trip", out)
         self.assertEqual(self.gap_status(CRITERION_GAP_ID), "OPEN")
-        self.assertEqual((self.series / "proposal.json").read_bytes(), before)
+        self.assertEqual(layout.artifact_path(self.base, "series_proposal").read_bytes(), before)
         self.assertEqual(len(self.changes()), 1)
         self.assertNotEqual(self.move("C-04", "r1", SKETCH, "--criterion", "C9")[0], 0)  # not written
         code, out = self.move("C-04", "r1", SKETCH, "--criterion", "C1")

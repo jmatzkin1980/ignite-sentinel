@@ -78,11 +78,13 @@ REPORT = {
 
 def _workspace(tmp: str, report: dict | None) -> Path:
     base = Path(tmp)
-    folder = layout.artifact_path(base, "requirements_dir")
-    folder.mkdir(parents=True)
-    (folder / "project-brief.md").write_text(BRIEF_V2, encoding="utf-8")
+    brief = layout.artifact_path(base, "brief")
+    brief.parent.mkdir(parents=True)
+    brief.write_text(BRIEF_V2, encoding="utf-8")
     if report is not None:
-        (folder / "brief_compile_report.json").write_text(json.dumps(report), encoding="utf-8")
+        path = layout.artifact_path(base, "brief_compile_report")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(report), encoding="utf-8")
     return base
 
 

@@ -20,10 +20,22 @@ from .workspace import read_json, state_path, update_state, utc_now, workspace_p
 
 DECISION_RISKS = {"low", "med", "medium", "high"}
 REVERSIBILITY_VALUES = {"easy", "moderate", "hard-to-reverse", "irreversible"}
-GROUNDING_GLOBS = tuple(
-    f"{layout.rel(key)}/**/*.md"
-    for key in ("discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir")
-)
+_GROUNDING_KEYS = ("discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir")
+
+
+def grounding_globs() -> tuple[str, ...]:
+    """The Markdown a cited decision may quote: what Sentinel derived (not the raw sources, not the /sync buckets).
+
+    The 0.5x folders hold the changes' artifacts too (``01_discovery/CHG-001/``...); in v2 those are the doors
+    ``2_work`` and ``3_deliverables`` of the project and of each change, plus the packs cache."""
+    if layout.ACTIVE == "legacy":
+        return tuple(f"{layout.rel(key)}/**/*.md" for key in _GROUNDING_KEYS)
+    doors = (layout.DOORS[1], layout.DOORS[2])
+    return (*(f"{door}/**/*.md" for door in doors), *(f"{layout.DOORS[3]}/*/{door}/**/*.md" for door in doors),
+            f"{layout.rel('packs_dir')}/**/*.md")
+
+
+GROUNDING_GLOBS = grounding_globs()
 
 
 def load_decision_source(source: Path, *, label: str) -> dict[str, Any]:
@@ -160,7 +172,7 @@ def parse_supersedes(item: dict[str, Any], decision_id: str) -> str:
 def workspace_grounding_text(base: Path) -> str:
     paths: list[Path] = []
     seen: set[str] = set()
-    for pattern in GROUNDING_GLOBS:
+    for pattern in grounding_globs():
         for path in sorted(base.glob(pattern)):
             if not path.is_file():
                 continue

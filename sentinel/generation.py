@@ -276,12 +276,10 @@ def _generate_specs(project_id: str) -> dict[str, object]:
     brief_path = layout.artifact_path(base, "brief")
     source_path = brief_path if brief_path.exists() else req_path
     req_text = source_path.read_text(encoding="utf-8")
-    raw_dir = layout.artifact_path(base, "sources_root")
     raw_parts = []
-    if raw_dir.exists():
-        for raw_file in sorted(raw_dir.rglob("*")):
-            if raw_file.is_file() and raw_file.suffix.lower() in {".md", ".txt"}:
-                raw_parts.append(raw_file.read_text(encoding="utf-8", errors="ignore"))
+    for raw_file in layout.raw_source_files(base):
+        if raw_file.suffix.lower() in {".md", ".txt"}:
+            raw_parts.append(raw_file.read_text(encoding="utf-8", errors="ignore"))
     evidence_text = "\n\n".join(raw_parts) or req_text
     context = get_multi_domain_context(req_text, project_id)
     generation_context = build_specs_generation_context(project_id, req_text)

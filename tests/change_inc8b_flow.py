@@ -21,7 +21,9 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
 from release_project_flow import ROOT, normalized_sha256  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 from sentinel.core.io import forget_read_snapshots  # noqa: E402
+from sentinel.core.paths import workspace_path  # noqa: E402
 from sentinel.memory import ContextBroker  # noqa: E402
 
 PID = "BASE"
@@ -38,8 +40,15 @@ Metric: reduce manual preparation by 30 percent in the first release month.
 """
 EARS = "When queue metrics are available, the system shall display open risk queues."
 OBJECTIVE = "Objective: let operations leads review risk queues before the daily meeting."
-GLOBS = ("03_specs/prd.md", "03_specs/compositions/*", "04_backlog/EPIC-001.md", "04_backlog/US-*.md",
-         "04_backlog/refinements/*", "07_changes/05_implementation_feedback/*")
+
+
+def output_globs() -> tuple[str, ...]:
+    """The outputs hashed, in the active layout (a folder's JSON lives under `.sentinel/state` in v2)."""
+    def folder(key: str) -> list[str]:
+        return list(dict.fromkeys((f"{layout.rel(key)}/*", f"{layout.rel(key, name='x.json').rsplit('/', 1)[0]}/*")))
+
+    return (layout.rel("prd"), *folder("compositions_dir"), layout.rel("backlog_item", name="EPIC-001"),
+            f"{layout.rel('backlog_dir')}/US-*.md", *folder("refinements_dir"), *folder("feedback_dir"))
 
 
 ISOLATED_ENV = ("SENTINEL_MEMORY_BACKEND", "SENTINEL_MODEL2VEC_MODEL", "SENTINEL_SENTENCE_TRANSFORMERS_MODEL", "SENTINEL_HOME",
@@ -72,10 +81,10 @@ def build_project_outputs(work: Path) -> None:
 
 def _build_project_outputs(work: Path) -> None:
     ws = build_matured_workspace(PID, RAW, gap_acceptance_answer(EARS), backlog=False)
-    (ws / "00_raw" / "02_technology_context" / "tech.md").write_text(
+    (layout.artifact_path(ws, "raw_technology_context", name="tech.md")).write_text(
         "Execution commands: run pytest. Critical surfaces: risk dashboard module and queue metrics API. "
         "Engineering practices: preserve trace IDs and validate queue failures.", encoding="utf-8")
-    (ws / "00_raw" / "04_quality_context" / "quality.md").write_text(
+    (layout.artifact_path(ws, "raw_quality_context", name="quality.md")).write_text(
         "Quality evidence: fail-to-pass, pass-to-pass and acceptance evidence must cover queue metrics.", encoding="utf-8")
     run_ok(["reindex", PID])
     run_ok(["backlog", PID])
@@ -102,15 +111,15 @@ def _build_project_outputs(work: Path) -> None:
         run_ok([command, PID, "--source", str(path)])
 
 
-def project_output_hashes(work: Path, only: tuple[str, ...] = GLOBS) -> dict[str, str]:
-    base = work / "workspaces" / PID
+def project_output_hashes(work: Path, only: tuple[str, ...] | None = None) -> dict[str, str]:
+    base = workspace_path(PID, work)
     tokens = []
     for root, token in ((ROOT.parent, "<REPO>"), (work, "<WORK>"), (base, "<WORK>")):
         for value in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:
             tokens.append((value, token))
     tokens.sort(key=lambda item: -len(item[0]))
     found = {}
-    for pattern in only:
+    for pattern in only or output_globs():
         for path in sorted(base.glob(pattern)):
             if path.is_file():
                 found[path.relative_to(base).as_posix()] = normalized_sha256(path.read_bytes(), tokens)

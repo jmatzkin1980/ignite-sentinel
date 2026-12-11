@@ -110,9 +110,10 @@ class PayloadCommandTests(unittest.TestCase):
         self.write(layout.rel("backlog_item", name="US-001"), "# US-001 - Review risk queues\n\n| AC-001 | functional |\n")
         self.write(layout.rel("units_dir", name="SPEC-U-001.md"), f"# SPEC-U-001 - Risk queue review\n\n{QUOTE}\n")
 
-    def assert_clean(self, archive_dir: str, payload: Path) -> None:
-        # gate overrides archive as `<gate>-<name>.json`
-        archives = [p for p in (self.ws / archive_dir).glob("*.json") if p.name.endswith(payload.name)]
+    def assert_clean(self, archive_key: str, payload: Path) -> None:
+        # gate overrides archive as `<gate>-<name>.json`; a JSON payload goes where its key puts JSON (v2: `.sentinel/state`)
+        archive_dir = layout.artifact_path(self.ws, archive_key, name=payload.name).parent
+        archives = [p for p in archive_dir.glob("*.json") if p.name.endswith(payload.name)]
         self.assertEqual(len(archives), 1, f"archived copy of {payload.name} in {archive_dir}")
         archive = archives[0]
         archived = archive.read_text(encoding="utf-8")
@@ -149,7 +150,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_assumptions("P342", source)
         self.assertEqual(result["accepted"], ["ASM-001", "ASM-002"])
-        self.assert_clean(layout.rel("assumptions_payload_dir"), source)
+        self.assert_clean("assumptions_payload_dir", source)
         register = (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8")
         self.assertIn("<NEUTRALIZADO:override>", register)
 
@@ -166,7 +167,7 @@ class PayloadCommandTests(unittest.TestCase):
                            "consequences": [HOSTILE]}],
         })
         apply_self_review("P342", source)
-        self.assert_clean(layout.rel("self_review_dir"), source)
+        self.assert_clean("self_review_dir", source)
 
     def test_gate_override_decisions(self) -> None:
         from sentinel.decisions import register_gate_override
@@ -177,7 +178,7 @@ class PayloadCommandTests(unittest.TestCase):
              "consequences": [HOSTILE, f"Rotate {STRIPE} later."]},
         ]})
         register_gate_override("P342", "quality", source, verdict="FAIL", findings=["quality gate failed"])
-        self.assert_clean(layout.rel("gate_overrides_dir"), source)
+        self.assert_clean("gate_overrides_dir", source)
 
     def test_compose(self) -> None:
         from sentinel.prd import apply_prd_composition
@@ -189,7 +190,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]}]})
         result = apply_prd_composition("P342", source)
         self.assertEqual(result["accepted"], ["COMP-001"])
-        self.assert_clean(layout.rel("compositions_dir"), source)
+        self.assert_clean("compositions_dir", source)
 
     def test_compose_citation_of_a_flagged_source_line_still_validates(self) -> None:
         from sentinel.prd import apply_prd_composition, render_prd_compositions
@@ -238,7 +239,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_backlog_refinement("P342", source)
         self.assertEqual(result["accepted"], ["BREF-001", "BREF-002"])
-        self.assert_clean(layout.rel("refinements_dir"), source)
+        self.assert_clean("refinements_dir", source)
 
     def test_implementation_feedback(self) -> None:
         from sentinel.implementation_feedback import apply_implementation_feedback
@@ -252,7 +253,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_implementation_feedback("P342", source)
         self.assertEqual(result["accepted"], ["IFB-001", "IFB-002"])
-        self.assert_clean(layout.rel("feedback_dir"), source)
+        self.assert_clean("feedback_dir", source)
 
 
 if __name__ == "__main__":

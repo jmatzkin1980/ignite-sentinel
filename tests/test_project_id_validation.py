@@ -161,9 +161,9 @@ class ReviewFixTests(_TempRoot):
     def test_doctor_flags_collisions_reserved_names_and_state_mismatch(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "acme").mkdir(parents=True)
-        (workspace_path("CON_", self.tmp)).mkdir()
-        (workspace_path("OTHER", self.tmp)).mkdir()
+        (workspace_path("acme", self.tmp)).mkdir(parents=True)
+        (workspace_path("CON_", self.tmp)).mkdir(parents=True)
+        (workspace_path("OTHER", self.tmp) / layout.rel("state")).parent.mkdir(parents=True)
         (workspace_path("OTHER", self.tmp) / layout.rel("state")).write_text('{"project_id": "different"}', encoding="utf-8")
         result = project_ids_check(self.tmp)
         self.assertEqual(result["status"], "WARN")
@@ -173,8 +173,8 @@ class ReviewFixTests(_TempRoot):
         from sentinel.dashboard import collect_dashboard_model
 
         self.assertEqual(self.run_cli("init", "GOOD")[0], 0)
-        bad = self.tmp / "workspaces" / "has.dot"
-        bad.mkdir()
+        bad = self.tmp / "workspaces" / layout.DEFAULT_CLIENT / "projects" / "has.dot"
+        (bad / layout.rel("state")).parent.mkdir(parents=True)
         (bad / layout.rel("state")).write_text('{"project_id": "has.dot"}', encoding="utf-8")
         ids = [ws["project_id"] for ws in collect_dashboard_model(self.tmp)["workspaces"]]
         self.assertEqual(ids, ["GOOD"])

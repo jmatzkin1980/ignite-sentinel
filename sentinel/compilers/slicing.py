@@ -973,9 +973,8 @@ def build_new_surface_enabler_specs(
 def cross_cutting_enabler_evidence(project_id: str) -> str:
     base = workspace_path(project_id)
     chunks: list[str] = []
-    raw_path = layout.artifact_path(base, "sources_root")
-    for item in sorted(raw_path.rglob("*")) if raw_path.exists() else []:
-        if item.is_file() and item.suffix.lower() in {".md", ".txt"}:
+    for item in layout.raw_source_files(base):
+        if item.suffix.lower() in {".md", ".txt"}:
             chunks.append(item.read_text(encoding="utf-8"))
     text = "\n".join(chunks).lower()
     loose_preconditions = ("herramienta interna accesible", "internal tool accessible", "ambiente disponible", "environment available")

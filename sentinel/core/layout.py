@@ -516,6 +516,21 @@ def folder_table(pairs: Iterable[tuple[str, Any]], *, bare: bool = True) -> dict
     return table
 
 
+def raw_source_files(base: Path) -> list[Path]:
+    """The files of the client's raw sources, sorted: what the 0.5x ``00_raw/`` held.
+
+    v2: ``1_sources/`` without what the 0.5x layout kept under ``07_changes/`` (the answers and meetings folders and
+    the loose files at the root, the domain updates /sync drops there)."""
+    root = artifact_path(base, "sources_root")
+    if not root.is_dir():
+        return []
+    if ACTIVE == "legacy":
+        return sorted(path for path in root.rglob("*") if path.is_file())
+    skipped = [artifact_path(base, key) for key in ("answers_dir", "meetings_dir")]
+    return sorted(path for path in root.rglob("*") if path.is_file() and path.parent != root
+                  and not any(folder == path.parent or folder in path.parents for folder in skipped))
+
+
 def init_dirs() -> list[str]:
     """The folders ``/init`` creates in the active layout, each once, in order.
 

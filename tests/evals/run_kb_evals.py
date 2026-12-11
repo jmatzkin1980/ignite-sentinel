@@ -53,6 +53,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "kb_golden" / "compras"
 from sentinel.memory import CURRENT_STATUSES as RUNTIME_CURRENT_STATUSES  # noqa: E402
+from sentinel.core.paths import workspace_citation, workspace_relative  # noqa: E402
 
 # What a default retrieve serves as current (the runtime set, `contradicted` included),
 # plus a missing status and the legacy "current": a hit that says nothing about being replaced.
@@ -126,7 +127,7 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
         reg = entry.get("registry")
         if not reg:
             continue
-        key = f"workspaces/{project_id}/{entry['dest']}"
+        key = workspace_citation(project_id, entry["dest"])
         digest = file_hash(target)
         sources[key] = {
             "path": key, "hash": digest, "size": target.stat().st_size, "mtime": 0, "status": "synced",
@@ -152,9 +153,7 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
 
 
 def _relative_source(project_id: str, citation: str) -> str:
-    prefix = f"workspaces/{project_id}/"
-    text = str(citation or "").replace("\\", "/")
-    return text[len(prefix):] if text.startswith(prefix) else text
+    return workspace_relative(project_id, citation)
 
 
 def _section_ok(item: dict[str, Any], section_path: str) -> bool:

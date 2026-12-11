@@ -83,6 +83,7 @@ class ReadinessModelTests(unittest.TestCase):
             {"id": "CHK-WAVE-03", "stories": []},
         ]}
         (layout.artifact_path(self.ws, "packs_dir")).mkdir(parents=True, exist_ok=True)
+        layout.artifact_path(self.ws, "slice_plan_json").parent.mkdir(parents=True, exist_ok=True)
         (layout.artifact_path(self.ws, "slice_plan_json")).write_text(json.dumps(plan), encoding="utf-8")
 
     def _items(self, model: dict) -> dict:

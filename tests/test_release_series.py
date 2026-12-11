@@ -122,7 +122,7 @@ class SeriesTests(unittest.TestCase):
     def test_recompiling_the_same_brief_is_identical(self) -> None:
         self.confirm(VALID["payload"])
         before = {p: p.read_bytes() for p in sorted(self.base.joinpath(layout.rel("requirements_dir")).rglob("*.md"))}
-        (self.series / "series_map.json").unlink()  # force a recompile
+        layout.artifact_path(self.base, "series_map").unlink()  # force a recompile
         self.assertEqual(refresh_series_if_stale("P")["status"], "compiled")
         self.assertEqual({p: p.read_bytes() for p in before}, before)
 

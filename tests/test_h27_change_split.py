@@ -128,8 +128,8 @@ class ChangeConfirmTest(ChangeSplitCase):
 
     def _maps(self) -> tuple[dict, dict]:
         series = layout.artifact_path(self.base(), "series_dir", change=CID)
-        return (json.loads((series / "series_map.json").read_text(encoding="utf-8")),
-                json.loads((series / "partition.json").read_text(encoding="utf-8")))
+        return (json.loads(layout.artifact_path(self.base(), "series_map", change=CID).read_text(encoding="utf-8")),
+                json.loads(layout.artifact_path(self.base(), "series_partition", change=CID).read_text(encoding="utf-8")))
 
     def test_confirm_pins_the_brief_despite_the_client_gap(self) -> None:
         """I1: the series' own gap is not a change of the brief."""
