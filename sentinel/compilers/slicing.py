@@ -15,7 +15,7 @@ from ..workspace import workspace_path
 from .backlog import build_agent_execution_contract, build_domain_context_coverage, read_plan_for_row
 from .prd import ears_trace_ids
 from .specs import read_spec_units
-from ..source_registry import declared_role_files
+from ..source_registry import declared_role_files, row_workspace_paths
 
 
 # H29a (spec §3.1, §8): each domain's context snapshot groups the files of the project's `1_sources/` by the kind of
@@ -46,13 +46,10 @@ def _source_files_by_kind(project_id: str, base: Path) -> dict[str, list[Path]]:
     if not root.is_dir():
         return {}
     by_key: dict[str, str] = {}
-    markers = (base.as_posix() + "/", f"/projects/{base.name}/")
     for row in load_source_manifest(project_id).get("registry", []):
-        for value in row.get("paths") or []:
-            text = str(value).replace("\\", "/")
-            marker = next((m for m in markers if m in text), None)
-            if marker and row.get("kind"):
-                by_key[text.split(marker, 1)[1]] = str(row["kind"])
+        if row.get("kind"):
+            for relative in row_workspace_paths(project_id, row):
+                by_key[relative] = str(row["kind"])
     grouped: dict[str, list[Path]] = {}
     for path in sorted(root.rglob("*")):
         if not path.is_file():

@@ -59,19 +59,29 @@ def declared_role_files(project_id: str, base: Path) -> dict[str, str]:
     from .sources import load_source_manifest
 
     out: dict[str, str] = {}
-    markers = (base.as_posix() + "/", f"/projects/{base.name}/")
     for row in load_source_manifest(project_id).get("registry", []):
         events = row.get("events") or []
         change_request = bool(events) and events[0].get("via") == "change_ingested"
         role = None if is_harvested(row) else (row.get("role") or ("pedido" if change_request else None))
         if not role:
             continue
-        for value in [*(row.get("paths") or []), *(row.get("copies") or [])]:
-            text = str(value).replace("\\", "/")
-            marker = next((m for m in markers if m in text), None)
-            if marker:
-                out[text.split(marker, 1)[1]] = str(role)
+        for relative in row_workspace_paths(project_id, row):
+            out[relative] = str(role)
     return out
+
+
+def row_workspace_paths(project_id: str, row: dict[str, Any]) -> list[str]:
+    """The row's paths and copies that lie inside the project's workspace, relative to it (`1_sources/request/a.md`);
+    a path outside the workspace (an outside original) is left out."""
+    from .core.paths import workspace_relative
+
+    found: list[str] = []
+    for value in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+        text = str(value).replace("\\", "/")
+        relative = workspace_relative(project_id, text)
+        if relative != text and relative not in found:
+            found.append(relative)
+    return found
 
 
 class SourceRegistryError(ValueError):
