@@ -75,7 +75,7 @@ class PrdCase(SnapshotWorkspaceCase):
         return layout.artifact_path(workspace_path(PID), "specs_dir", change=CID)
 
     def prd(self) -> str:
-        return (self.folder() / "prd.md").read_text(encoding="utf-8")
+        return layout.artifact_path(workspace_path(PID), "prd", change=CID).read_text(encoding="utf-8")
 
     def report(self) -> dict:
         return json.loads((layout.artifact_path(workspace_path(PID), "change_specs_report", change=CID)).read_text(encoding="utf-8"))
@@ -109,7 +109,7 @@ class Prd(PrdCase):
         out = self.specs()
         self.assertIn("--final", out["prd_skipped"])
         self.assertIn("prd.md pendiente", out["prd_skipped"])
-        self.assertFalse((self.folder() / "prd.md").exists())
+        self.assertFalse(layout.artifact_path(workspace_path(PID), "prd", change=CID).exists())
         self.assertIn("--final", self.report()["prd_skipped"])
         self.assertEqual(specs_currency(PID, CID), "current")
         run_ok(["export", PID, "--artifact", "brief", "--change", CID, "--final"])

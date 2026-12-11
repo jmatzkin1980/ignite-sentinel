@@ -120,7 +120,7 @@ class Mature(SnapshotWorkspaceCase):
         self.assertIn("Corré /extract MAD --change CHG-001", err)
         self.assertNotIn("todavía no extrae", err)
         self.assertNotIn("domain marks", err)
-        self.assertFalse((layout.artifact_path(workspace_path("MAD"), "exports_dir") / f"{CID}-project-brief.md").exists())
+        self.assertFalse(layout.artifact_path(workspace_path("MAD"), "sealed_change_brief", change=CID).exists())
         set_change("MAD", language="en")
         code, err = run_err(["export", "MAD", "--artifact", "brief", "--change", CID, "--final"])
         self.assertNotEqual(code, 0)
@@ -131,7 +131,7 @@ class Mature(SnapshotWorkspaceCase):
         out = json.loads(run_ok(["export", "MAD", "--artifact", "brief", "--change", CID]))
         self.assertEqual(out["deliverable"], "draft")
         self.assertEqual(out["extraction_pending"], ["2", "4"])
-        target = layout.artifact_path(workspace_path("MAD"), "exports_dir") / f"{CID}-project-brief.md"
+        target = layout.artifact_path(workspace_path("MAD"), "change_export", change=CID, name="project-brief.md")
         text = target.read_text(encoding="utf-8")
         self.assertIn("BORRADOR", text)
         self.assertIn("Además, el contenido del pedido todavía no está extraído en §2, §4.", text)

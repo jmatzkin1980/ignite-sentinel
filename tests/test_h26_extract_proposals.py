@@ -112,7 +112,7 @@ class Recording(ProposalsCase):
         self.assertEqual(rn02["status"], "proposed")
         self.assertEqual(rn02["statements"][1]["surfaces"], ["Tabla de proveedores"])
         self.assertEqual(rn02["statements"][0]["surfaces"], ["Aprobación por monto"])
-        self.assertTrue((extraction_dir(base, CID) / "submitted" / "001-propuestas_ejemplo.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "extraction_submitted_dir", change=CID) / "001-propuestas_ejemplo.md").is_file())
         self.assertEqual(stored["items"]["SEC-objetivo"]["brief_section"], 2)
         self.assertEqual(stored["items"]["RN-04"]["flags"][0]["kind"], "contradiccion")
         shas = {e["id"]: e["sha"] for e in load_inventory(base, CID)["elements"]}
@@ -124,7 +124,7 @@ class Recording(ProposalsCase):
         self.assertEqual(build_inventory(PID, CID)["stale_proposals"], ["RN-02"])
         # a second submission gets the next number
         self.submit(block("RN-06", "- Tratamiento: descarte", "- Motivo: x", EXTERIOR))
-        self.assertTrue((extraction_dir(base, CID) / "submitted" / "002-p.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "extraction_submitted_dir", change=CID) / "002-p.md").is_file())
 
     def test_quote_rules(self):
         short = block("RN-02", "- Tratamiento: descarte", "- Motivo: x", '- Cita: "requiere aprobación"')

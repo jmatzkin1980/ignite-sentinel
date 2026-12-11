@@ -344,7 +344,8 @@ _ENTRIES: tuple[Entry, ...] = (
        f"{STATE}/discovery/assumptions_projection.json"),
     _d("views_dir", "08_context_packs/views", "3_deliverables/views", "both"),
     _d("exports_dir", "08_context_packs/exports", "3_deliverables/exports", "release"),
-    _f("change_export", "08_context_packs/exports/{change}-{name}", "3_deliverables/exports/{change}-{name}", "change"),
+    # v2: in the change's own folder, without the redundant `CHG-nnn-` prefix
+    _f("change_export", "08_context_packs/exports/{change}-{name}", "3_deliverables/exports/{name}", "change"),
     _f("sealed_change_brief", "08_context_packs/exports/{change}-project-brief.md",
        "3_deliverables/brief/sealed/{change}-project-brief.md", "change"),
     _d("requests_dir", "08_context_packs/requests", "2_work/context_requests", "release"),

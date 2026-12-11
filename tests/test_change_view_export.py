@@ -44,7 +44,7 @@ class ChangeViewExport(SnapshotWorkspaceCase):
 
     def test_export_change_brief_is_a_draft_with_banner(self):
         out = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", CHG]))
-        target = layout.artifact_path(self.base, "exports_dir") / f"{CHG}-project-brief.md"
+        target = layout.artifact_path(self.base, "change_export", change=CHG, name="project-brief.md")
         self.assertTrue(target.exists())
         self.assertEqual(target.as_posix(), out["path"])
         self.assertEqual("draft", out["deliverable"])
@@ -170,7 +170,7 @@ class ChangeFinalWithDeferredMarks(SnapshotWorkspaceCase):
             out = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", CHG, "--final"]))
         self.assertEqual("final", out["deliverable"])
         self.assertGreater(int(out["deferred_marks"]), 0)
-        target = layout.artifact_path(workspace_path("BORR"), "exports_dir") / f"{CHG}-project-brief.md"
+        target = layout.artifact_path(workspace_path("BORR"), "sealed_change_brief", change=CHG)
         self.assertNotIn("BORRADOR", target.read_text(encoding="utf-8"))
 
 

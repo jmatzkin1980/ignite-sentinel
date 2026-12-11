@@ -328,7 +328,7 @@ def inventory_to_final(run: Run, work: Path, cid: str) -> None:
     run.do("brief", "brief", PID, *c)
     run.do("next_after_brief", "next", PID, *c)
     run.do("export_draft", "export", PID, "--artifact", "brief", *c)
-    run.facts["draft_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+    run.facts["draft_text"] = layout.artifact_path(workspace_path(PID), "change_export", change=cid, name="project-brief.md").read_text(encoding="utf-8")
     run.do("final_refused", "export", PID, "--artifact", "brief", *c, "--final", code=4)
     run.do("consolidate", "extract", PID, *c, "--consolidate", f("consolidation.md"))
     run.do("next_after_consolidate", "next", PID, *c)
@@ -369,7 +369,7 @@ def chain() -> Run:
         run.facts["cid"] = cid
         snapshot(work, tmp_root() / "snap_inventory")
         inventory_to_final(run, work, cid)
-        run.facts["final_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+        run.facts["final_text"] = layout.artifact_path(workspace_path(PID), "sealed_change_brief", change=cid).read_text(encoding="utf-8")
         run.facts["working_brief"] = (layout.artifact_path(workspace_path(PID), "brief", change=cid)).read_text(encoding="utf-8")
         snapshot(work, tmp_root() / "snap_final")
         derive(run, cid)
@@ -573,7 +573,7 @@ def control() -> Run:
         derive(run, cid, validate_code=None)
         run.facts["with_losing"] = files_with(LOSING, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
         run.facts["with_decided"] = files_with(DECIDED, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
-        run.facts["final_text"] = (layout.artifact_path(workspace_path(PID), "exports_dir") / f"{cid}-project-brief.md").read_text(encoding="utf-8")
+        run.facts["final_text"] = layout.artifact_path(workspace_path(PID), "sealed_change_brief", change=cid).read_text(encoding="utf-8")
     _CONTROL = run
     return run
 

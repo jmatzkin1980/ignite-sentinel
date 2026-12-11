@@ -64,7 +64,7 @@ class CoherenceRecord(CrossCase):
         self.assertEqual(result["state"], "done")
         folder = coherence_dir(workspace_path(PID), CID)
         self.assertIn(gap_id, (folder / "coherence.md").read_text(encoding="utf-8"))
-        record = json.loads((folder / "coherence.json").read_text(encoding="utf-8"))
+        record = json.loads(layout.artifact_path(workspace_path(PID), "coherence_json", change=CID).read_text(encoding="utf-8"))
         self.assertEqual(record["status"], "done")
         self.assertEqual(record["gaps"], [gap_id])
         self.assertTrue((workspace_path(PID) / record["submitted"]).is_file())

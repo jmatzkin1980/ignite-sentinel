@@ -191,7 +191,7 @@ class ReleaseCase(ChangeReleaseCase):
         """C-02: the guide of the series of a change is exported like the other deliverables of a change."""
         code, out, err = run_all(["export", REL_PID, "--artifact", "release-guide", "--change", CID])
         self.assertEqual(code, 0, err)
-        target = layout.artifact_path(workspace_path(REL_PID), "exports_dir") / f"{CID}-release-guide.md"
+        target = layout.artifact_path(workspace_path(REL_PID), "change_export", change=CID, name="release-guide.md")
         self.assertTrue(target.is_file())
         self.assertEqual(json.loads(out)["path"], target.as_posix())
 
