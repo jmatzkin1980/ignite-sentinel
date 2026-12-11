@@ -20,6 +20,7 @@ from unittest import mock
 from sentinel.cli import main
 from sentinel.release_move import CRITERION_GAP_ID, ReleaseSplitError, plan_move
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 VALID = json.loads((ROOT / "fixtures" / "evals" / "partition" / "valid-partition.json").read_text(encoding="utf-8"))

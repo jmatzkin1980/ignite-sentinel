@@ -24,6 +24,7 @@ from sentinel.release_split import (
 )
 from sentinel.split_proposal import FINDING_CODES
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))

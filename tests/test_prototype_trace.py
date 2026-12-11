@@ -18,6 +18,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.prototype_trace import FINDING_CODES, STATES, validate_trace
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))

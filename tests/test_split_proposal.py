@@ -20,6 +20,7 @@ from sentinel.cli import main
 from sentinel.release_split_model import RELEASE_TYPES
 from sentinel.split_proposal import FINDING_CODES, STRENGTHS, SplitProposalError, validate_proposal
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))

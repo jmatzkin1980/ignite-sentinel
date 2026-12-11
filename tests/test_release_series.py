@@ -18,6 +18,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.release_series import assign_owners, compile_release_brief, refresh_series_if_stale, render_index
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "evals" / "partition" / "valid-partition.json"
 VALID = json.loads(FIXTURE.read_text(encoding="utf-8"))

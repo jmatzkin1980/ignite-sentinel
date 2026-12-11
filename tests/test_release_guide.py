@@ -23,6 +23,7 @@ from unittest.mock import patch
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 FX = ROOT / "fixtures" / "synthetic_series"
@@ -37,7 +38,7 @@ class ReleaseGuideFlow(unittest.TestCase):
         os.chdir(cls.tmp.name)
         cls.patch = patch.object(ContextBroker, "_connect_lancedb", lambda self: None)
         cls.patch.start()
-        cls.base = Path("workspaces") / P
+        cls.base = workspace_path(P)
         cls.series = layout.artifact_path(cls.base, "series_dir")
         # IMP-320: a later /ingest must say --replace (the behavior this flow was built on).
         steps = [["init", P]] + [["ingest", P, "--source", str(FX / n)] + (["--replace"] if i else [])

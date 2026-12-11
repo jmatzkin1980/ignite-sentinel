@@ -18,6 +18,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 PROTOTYPE = ROOT / "fixtures" / "synthetic_prototype" / "claims-portal.html"

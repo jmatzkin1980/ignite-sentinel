@@ -17,6 +17,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.prototype import extract_inventory
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_prototype" / "claims-portal.html"
 HTML = FIXTURE.read_text(encoding="utf-8")

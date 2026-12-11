@@ -19,6 +19,7 @@ from sentinel.cli import main
 from sentinel.prototype import extract_inventory
 from sentinel.prototype_manual import FINDING_CODES, render_manual, validate_manual
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 PROTOTYPE = ROOT / "fixtures" / "synthetic_prototype" / "claims-portal.html"

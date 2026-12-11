@@ -12,6 +12,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.cli import main
+from sentinel.core.paths import workspace_path
 from sentinel.memory import ContextBroker
 
 ROOT = Path(__file__).resolve().parent
@@ -44,7 +45,7 @@ def run_release_flow(work: Path) -> None:
                 code, text = _cli(argv)
                 if code:
                     raise AssertionError(f"{argv}: {text[-500:]}")
-            base = Path("workspaces") / P
+            base = workspace_path(P)
             evidence = work / "evidence.md"
             evidence.write_text("Synthetic evidence of r1.\n", encoding="utf-8")
             for sid in sorted(p.stem for p in (base / "04_backlog" / "r1").glob("US-*.md")):

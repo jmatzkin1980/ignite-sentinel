@@ -19,6 +19,7 @@ from sentinel import split as sp
 from sentinel.cli import main
 from sentinel.release_split_model import load_release_split_model
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 MARKER = "<!-- sentinel-artifact: v2 -->"
 TITLES = {
