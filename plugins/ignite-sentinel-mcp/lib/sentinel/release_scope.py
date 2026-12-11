@@ -57,7 +57,7 @@ _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_j
 _NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
 # IMP-441 (D-29): the feedback outputs of the mirror go to their release form; the project's own are not copied into the mirror
 _FEEDBACK_DIR_KEY, _FEEDBACK_FILE_KEY = "feedback_dir", "feedback_gaps"
-# R22: the change-scoped outputs the 0.5x output folders carried back (`03_specs/CHG-001/`, `08_context_packs/exports/`)
+# R22: the change-scoped outputs the 0.5x output folders carried back (the specs and the exports folders)
 _CHANGE_OUTPUT_FILE_KEYS = ("change_specs_report", "sealed_change_brief")
 # H29a: the files the 0.5x layout kept under the requirements folder, apart from the brief (series, prototype)
 _REQUIREMENTS_PEER_KEYS = ("series_partition", "scope_changes_md", "prototype_inventory_json", "prototype_inventory_md",
@@ -206,7 +206,7 @@ def output_pairs(rid: str) -> list[tuple[str, str, bool]]:
 
 def change_output_pairs(mirror: Path, rid: str) -> list[tuple[str, str, bool]]:
     """R22: the outputs a change holds in the mirror, to the change's release form. The 0.5x output folders carried a
-    change's files inside them (`03_specs/CHG-001/...` -> `03_specs/rN/CHG-001/...`); H29a keeps a change in its own
+    change's files inside them (`<specs>/CHG-001/...` -> `<specs>/rN/CHG-001/...`); H29a keeps a change in its own
     folders (`4_changes/CHG-001/`, `.sentinel/state/changes/CHG-001/`), so each output pair gets its change form. None
     in the 0.5x layout, where the folder pairs already carry them."""
     if layout.ACTIVE == "legacy":
