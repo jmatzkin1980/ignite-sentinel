@@ -100,7 +100,7 @@ class CrossArtifactConsistencyTests(unittest.TestCase):
         workspace = self.prepare_project("BROKEN_POINTER")
         unit_path = layout.artifact_path(workspace, "units_dir", name="SPEC-U-001.md")
         unit_text = unit_path.read_text(encoding="utf-8")
-        unit_path.write_text(unit_text.replace(layout.rel("specs_dir", name="prd.md#4-functional-requirements"), layout.rel("specs_dir", name="missing.md#4-functional-requirements")), encoding="utf-8")
+        unit_path.write_text(unit_text.replace(layout.rel("prd") + "#4-functional-requirements", layout.rel("specs_dir", name="missing.md#4-functional-requirements")), encoding="utf-8")
 
         result = validate_project("BROKEN_POINTER")
 

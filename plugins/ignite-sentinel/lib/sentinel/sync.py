@@ -624,12 +624,6 @@ def _change_route_key(source: Path) -> tuple[str, bool]:
     return "domain_updates_dir", False
 
 
-def change_route(source: Path) -> tuple[str, bool]:
-    """The folder name a change goes to (the bare segment, as `KIND_BY_FOLDER` names it), and whether its path named it."""
-    key, matched = _change_route_key(source)
-    return layout.folder_name(key), matched
-
-
 def change_target_dir(base: Path, source: Path) -> Path:
     target = layout.artifact_path(base, _change_route_key(source)[0])
     target.mkdir(parents=True, exist_ok=True)
@@ -643,13 +637,14 @@ def routed_source_kind(source: Path) -> str | None:
     precedence rule could ever settle a contradiction it took part in. When its
     path named the routing (a "meeting" or "mail" file), that is its kind.
     """
-    from .source_registry import KIND_BY_FOLDER
+    from .source_registry import SOURCE_KIND_KEYS
     from .sources import source_key
 
     # The path as the registry keys it (relative to the project root when it can be), so a
-    # temp or home folder name ("tmpmail3x", "/home/client") never decides the kind.
-    folder, matched = change_route(Path(source_key(source)))
-    return KIND_BY_FOLDER.get(folder) if matched else None
+    # temp or home folder name ("tmpmail3x", "/home/client") never decides the kind. By the routing key, not the
+    # folder: in v2 the domain-updates folder is `1_sources` itself and mail shares `conversations` (ruling R17).
+    key, matched = _change_route_key(Path(source_key(source)))
+    return dict(SOURCE_KIND_KEYS).get(key) if matched else None
 
 
 AUTHORITY_HINT = (

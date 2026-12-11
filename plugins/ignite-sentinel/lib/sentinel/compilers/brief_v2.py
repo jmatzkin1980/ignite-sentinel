@@ -893,7 +893,7 @@ def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> 
     manifest = read_json(manifest_path, {}) or {}
     registry = [row for row in manifest.get("registry", []) if isinstance(row, dict) and row.get("id")]
     raw_sources = []
-    raw_dir = layout.artifact_path(base, "sources_root")
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     for pattern in ("*.md", "*.txt"):
         for path in sorted(raw_dir.glob(pattern)) if raw_dir.exists() else []:
             source = next((row["id"] for row in registry if path.name in [Path(p).name for p in row.get("paths", [])]), "")
@@ -909,7 +909,7 @@ def collect_inputs(project_id: str, settings: dict[str, Any], language: str) -> 
     assumptions = [{"id": a["id"], "statement": a["statement"], "status": a.get("status", ""),
                     "closes_gap": a.get("closes_gap", "")}
                    for a in assumption_rows(read("assumptions.md"))]
-    ledger = read_json(discovery / "statement_ledger.json", {}) or {}
+    ledger = read_json(layout.artifact_path(base, "statement_ledger"), {}) or {}
     open_ids = {g["id"] for g in gaps if str(g.get("status", "")).upper() != "CLOSED"}
     contradictions = []
     for item in ledger.get("contradictions", []) if isinstance(ledger, dict) else []:

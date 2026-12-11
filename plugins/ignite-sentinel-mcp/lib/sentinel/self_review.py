@@ -145,9 +145,10 @@ def self_review_grounding_text(base: Path) -> str:
     units = layout.artifact_path(base, "units_dir")
     if units.exists():
         paths.extend(sorted(units.glob("*.md")))
-    context = layout.artifact_path(base, "packs_dir")
-    if context.exists():
-        paths.extend(sorted(context.glob("**/*.md")))
+    # the 0.5x packs folder held the context-request packs and the exports too; v2 keeps them in their own folders
+    for context in layout.outermost(layout.artifact_path(base, key) for key in ("packs_dir", "requests_dir", "exports_dir")):
+        if context.exists():
+            paths.extend(sorted(context.glob("**/*.md")))
     chunks: list[str] = []
     for path in paths:
         try:

@@ -147,7 +147,7 @@ class FullChange(SnapshotWorkspaceCase):
         s5 = sections(text)[5]
         self.assertIn(
             "Ya existe: «responde en menos de dos segundos al percentil 95 en horario pico» "
-            "(`00_raw/06_baseline/sad-compras.md`, GAP-TECH-NFR)",
+            f"(`{layout.rel('raw_baseline', name='sad-compras.md')}`, GAP-TECH-NFR)",
             s5,
         )
         self.assertIn(f"`{layout.rel('raw_baseline', name='manual-compras.md')}`", s5)
@@ -315,6 +315,7 @@ class ValidateSkipsChanges(SnapshotWorkspaceCase):
         self.assertEqual(validate_structured_citations(base), [])
         # The same text in a project v2 brief is still flagged: only CHG folders are skipped.
         project_brief = layout.artifact_path(base, "brief")
+        project_brief.parent.mkdir(parents=True, exist_ok=True)
         project_brief.write_text(text, encoding="utf-8")
         findings = validate_structured_citations(base)
         self.assertTrue(findings)

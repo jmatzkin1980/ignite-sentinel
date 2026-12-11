@@ -68,7 +68,8 @@ class SourceLoad(SnapshotWorkspaceCase):
         after = sorted(p.name for p in (layout.artifact_path(workspace_path("BORR"), "sources_root")).rglob("*") if p.is_file())
         self.assertTrue(result["in_place"])
         self.assertEqual(before, after)
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "raw_baseline")).exists())
+        if layout.rel("raw_baseline") != layout.rel("raw_technology_context"):  # v2: the baseline is the technology folder
+            self.assertFalse((layout.artifact_path(workspace_path("BORR"), "raw_baseline")).exists())
         self.assertIn(layout.rel("raw_technology_context", name="sad-a-mano.md"), result["path"])
 
     def test_load_rejects_harvest_copy(self):

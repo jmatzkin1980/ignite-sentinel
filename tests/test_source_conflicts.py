@@ -81,7 +81,7 @@ class PureTests(unittest.TestCase):
 
     def test_sentinel_outputs_are_own_artifacts(self) -> None:
         self.assertEqual(default_authority("external", f"workspaces/X/{layout.rel('brief')}"), "own_artifact")
-        self.assertEqual(default_authority("meeting", f"workspaces/X/{layout.rel('meetings_dir', name='acta_impact_report.md')}"), "own_artifact")
+        self.assertEqual(default_authority("meeting", f"workspaces/X/{layout.rel('sync_report_file', name='acta_impact_report.md')}"), "own_artifact")
         self.assertEqual(default_authority("meeting", f"workspaces/X/{layout.rel('meetings_dir', name='acta.md')}"), "minutes")
         self.assertEqual(default_authority("external", "input/requirements.md"), "unclassified")
 

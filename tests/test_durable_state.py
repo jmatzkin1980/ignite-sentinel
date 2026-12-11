@@ -56,6 +56,7 @@ class DurableStateTests(unittest.TestCase):
         ]
         state.update(extra)
         shutil.rmtree(self.workspace / layout.rel("sentinel_dir"), ignore_errors=True)
+        state_path(PROJECT).parent.mkdir(parents=True, exist_ok=True)
         state_path(PROJECT).write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")
         return state
 
@@ -103,6 +104,7 @@ class DurableStateTests(unittest.TestCase):
     def test_a_newer_schema_is_refused_and_left_untouched(self) -> None:
         state = _raw(state_path(PROJECT))
         state["schema_version"] = SCHEMA_VERSION + 1
+        state_path(PROJECT).parent.mkdir(parents=True, exist_ok=True)
         state_path(PROJECT).write_text(json.dumps(state), encoding="utf-8")
         before = state_path(PROJECT).read_bytes()
         self.assertEqual(_run(["status", PROJECT])[0], EXIT_INPUT)

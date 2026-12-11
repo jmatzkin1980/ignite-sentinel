@@ -47,8 +47,20 @@ def authorities() -> tuple[str, ...]:
     return tuple(routing_data()["authorities"])
 
 
+def _is_legacy_citation(key: str) -> bool:
+    """A 0.5x citation (`workspaces/<id>/0N_.../`): a registry written before the flip keeps its own reading."""
+    return bool(re.search(r"(?:^|/)workspaces/[^/]+/(?:0[1-6]_[^/]+|07_changes)/", key.replace("\\", "/")))
+
+
 def is_own_artifact_key(key: str) -> bool:
     """A path Sentinel wrote: a governed artifact folder or a generated change report."""
+    from .core import layout
+
+    if layout.ACTIVE == "v2" and not _is_legacy_citation(key):
+        text = key.replace("\\", "/")
+        if not re.search(r"(?:^|/)workspaces/[^/]+/projects/[^/]+/", text):
+            text = re.sub(r"^(?:.*/)?workspaces/[^/]+/", "", text)  # a flat citation (`workspaces/<id>/...`)
+        return layout.is_own_artifact(text)
     return bool(re.search(routing_data()["own_artifact_path_pattern"], key.replace("\\", "/")))
 
 

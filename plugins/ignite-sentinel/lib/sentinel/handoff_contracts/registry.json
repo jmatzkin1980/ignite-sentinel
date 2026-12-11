@@ -5,7 +5,7 @@
       "id": "discovery_to_brief_minimum",
       "edge": "discovery->brief",
       "description": "Minimum discovery facts that should survive into the project brief before downstream specs.",
-      "artifact": "02_requirements/project-brief.md",
+      "artifact_key": "brief",
       "required_fields": [
         {
           "id": "objective",

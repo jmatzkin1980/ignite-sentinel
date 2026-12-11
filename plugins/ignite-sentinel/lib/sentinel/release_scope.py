@@ -221,9 +221,25 @@ def _is_input_node(relative: str) -> bool:
     if any(_under(relative, root) for root in _release_form_roots()):
         return False
     requirements = layout.rel("requirements_dir")
-    if _under(relative, layout.rel("sources_root")) or _under(relative, layout.rel("discovery_dir")):
+    if _under(relative, layout.rel("sources_root")) or any(_under(relative, form) for form in _discovery_forms()):
         return True
     return _under(relative, requirements) and relative.count("/") == requirements.count("/") + 1
+
+
+def _discovery_forms() -> tuple[str, ...]:
+    """The discovery work: the 0.5x discovery folder; in v2 that folder is the whole `2_work` door, so the v2 forms of
+    the keys the 0.5x layout kept under it (a file or a folder each), not the other stages' work."""
+    folder = layout.CATALOG["discovery_dir"].legacy
+    if layout.ACTIVE == "legacy":
+        return (folder,)
+    forms = set()
+    for entry in layout.CATALOG.values():
+        if entry.legacy.split("/", 1)[0] == folder and entry.key != "discovery_dir":
+            for form in (entry.v2, entry.v2_json):
+                head = (form or "").split("{", 1)[0].rstrip("/")
+                if head and "{" not in (form or "") and head not in layout.DOORS:
+                    forms.add(head)
+    return tuple(sorted(forms))
 
 
 def _sync_graph(main_graph: dict[str, Any], mirror_graph: dict[str, Any], relative_path: Any) -> dict[str, Any]:

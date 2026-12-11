@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from ..core import layout
 from ..core.markdown import table_cell
@@ -83,6 +84,17 @@ def meanwhile_markdown(gap: dict[str, str], language: str) -> str:
     where = f" — {'aparece en' if language == 'es' else 'appears in'} {meanwhile['where']}" if meanwhile.get("where") else ""
     label = "Mientras tanto (inferido, a ratificar):" if language == "es" else "Meanwhile (inferred, to ratify):"
     return f"\n{label} {meanwhile['statement']} (`{meanwhile['assumption']}`){where}\n"
+
+
+def change_elicitation_path(gaps_path: Path, change_id: str) -> Path:
+    """Where the elicitation JSON of a change's ``gaps.md`` goes: beside it in the 0.5x layout, under
+    ``.sentinel/state/changes/<id>/`` in v2 (the workspace is what precedes the change's ``gaps`` path)."""
+    tail = layout.rel("gaps", change=change_id)
+    posix = Path(gaps_path).as_posix()
+    if posix.endswith(tail):
+        head = posix[: -len(tail)].rstrip("/")
+        return layout.artifact_path(Path(head) if head else Path("."), "gap_elicitation", change=change_id)
+    return Path(gaps_path).with_name("gap_elicitation.json")
 
 
 def write_gap_elicitation(project_id: str, gaps: list[dict[str, str]], language: str, path=None) -> None:

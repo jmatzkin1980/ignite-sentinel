@@ -23,7 +23,7 @@ from test_mcp_parity import _tools  # noqa: E402
 
 CID = "CHG-001"
 # What every command, /status included, records about itself; no artifact.
-BOOKKEEPING = {layout.rel("state"), "state.json.bak", "command_log.jsonl", "command_protocol_log.md"}
+BOOKKEEPING = {Path(layout.rel("state")).name, "state.json.bak", "command_log.jsonl", "command_protocol_log.md"}
 BRIEF = layout.rel("brief", change=CID)
 
 

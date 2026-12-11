@@ -270,10 +270,10 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
                         continue
                     relative = path.relative_to(base).as_posix()
                     live = "\n".join(line for line in text.splitlines() if not _DELIVERED.search(line))
-                    release = re.search(rf"/{re.escape(change_id)}/(r\d+)/", relative)
+                    release = layout.release_of(relative, change_id)
                     started = path.name.startswith("US-") and lifecycle.get(path.stem, {}).get("status") in (
                         "Done", "In Progress", "In Review")
-                    if (release and release.group(1) in closed) or started or not _holds(token, live):
+                    if (release and release in closed) or started or not _holds(token, live):
                         review.append(relative)
                     else:
                         derived.append(relative)

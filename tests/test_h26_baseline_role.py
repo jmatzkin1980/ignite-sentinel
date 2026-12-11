@@ -47,6 +47,15 @@ def cite(path: str) -> str:
     return f'`{path}` "{QUOTE}"'
 
 
+
+def _harvest_rejection() -> str:
+    """Why a harvest copy cannot close by_baseline: v2 keeps it in `2_work/` (outside `1_sources/`), 0.5x in the raw folder."""
+    harvest, sources = layout.rel("raw_harvest_dir", name="x"), layout.rel("sources_root")
+    return "lectura de Sentinel" if harvest.startswith(sources + "/") else f"no está bajo {sources}/"
+
+
+HARVEST_REJECTION = _harvest_rejection()
+
 class BaselineRole(SnapshotWorkspaceCase):
     @classmethod
     def build_workspace(cls):
@@ -96,7 +105,7 @@ class BaselineRole(SnapshotWorkspaceCase):
         copies = sorted(p for p in folder.iterdir() if p.is_file())
         self.assertTrue(copies)
         rel = layout.rel("raw_harvest_dir", name=copies[0].name)
-        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', "lectura de Sentinel")
+        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', HARVEST_REJECTION)
         row, findings = self.resolve(f'`{rel}` "responde en menos de dos segundos al percentil 95"')
         self.assertNotIn("--load", " ".join(findings))
 
@@ -131,7 +140,7 @@ class BaselineRole(SnapshotWorkspaceCase):
         self.assertIn("lectura de Sentinel", err)
         row = next(r for r in load_source_manifest(PROJECT)["registry"] if r["id"] == source_id)
         self.assertNotIn("role", row)
-        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', "lectura de Sentinel")
+        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', HARVEST_REJECTION)
 
     def test_harvest_row_role_cannot_be_set_with_id(self):  # final review 1b
         source_id, rel = self._harvest()
@@ -141,7 +150,7 @@ class BaselineRole(SnapshotWorkspaceCase):
         self.assertTrue("lectura de Sentinel" in err or "reading by Sentinel" in err, err)
         row = next(r for r in load_source_manifest(PROJECT)["registry"] if r["id"] == source_id)
         self.assertNotIn("role", row)
-        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', "lectura de Sentinel")
+        self.assertRejected(f'`{rel}` "responde en menos de dos segundos al percentil 95"', HARVEST_REJECTION)
 
     def test_rejects_retired_baseline_with_replacement(self):  # final review 12
         old = self.load("sad-vieja.md", "linea_de_base")

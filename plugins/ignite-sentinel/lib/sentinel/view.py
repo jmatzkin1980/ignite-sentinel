@@ -171,7 +171,7 @@ def collect_artifact_model(project_id: str, artifact: str, change_id: str | None
             "cutoff": datetime.fromtimestamp(int(path.stat().st_mtime), timezone.utc).isoformat(),
             "source_sha256": content_fingerprint(path.read_bytes()),
         },
-        "source_path": f"workspaces/{project_id}/{relative}",
+        "source_path": workspace_citation(project_id, relative),
         "source_relative_path": relative,
         "source_line_count": len(text.splitlines()),
         "sections": sections,
@@ -528,11 +528,16 @@ def display_path(project_id: str, raw_path: str) -> str:
         # and resolving it would glue it under cwd. Keep only the file name (IMP-246).
         return PureWindowsPath(text).name if windows_abs else PurePosixPath(text).name
     candidate = Path(text)
-    root = workspace_path(project_id).resolve().parent.parent
+    root = _repo_root_of(workspace_path(project_id).resolve())
     try:
         return candidate.resolve().relative_to(root).as_posix()
     except (ValueError, OSError):
         return candidate.name
+
+
+def _repo_root_of(workspace: Path) -> Path:
+    """The folder that holds ``workspaces/``: the workspace may be flat (0.5x) or ``<client>/projects/<pid>`` (H29a)."""
+    return next((p.parent for p in workspace.parents if p.name == "workspaces"), workspace.parent.parent)
 
 
 def relativize_text(project_id: str, text: str) -> str:
@@ -542,7 +547,7 @@ def relativize_text(project_id: str, text: str) -> str:
     The governed Markdown is not touched; only the copy embedded in the page becomes relative.
     """
     workspace = workspace_path(project_id)
-    roots = {workspace.resolve().parent.parent, workspace.absolute().parent.parent}
+    roots = {_repo_root_of(workspace.resolve()), _repo_root_of(workspace.absolute())}
     forms = set()
     for root in roots:  # both spellings of the root (8.3 short names, junctions; IMP-246)
         forms |= {str(root), root.as_posix(), str(root).replace("\\", "/")}

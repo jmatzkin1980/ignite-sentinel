@@ -201,7 +201,7 @@ class ChangeRequirements(SnapshotWorkspaceCase):
         folder = layout.artifact_path(workspace_path("PROJ"), "requirements_dir")
         with (folder / "requirements.md").open("a", encoding="utf-8") as handle:
             handle.write("\n| REQ-EARS-001 | event | x | `GAP-A` / `CHG-X` |\n")
-        change_file = folder / "CHG-001" / "requirements.md"
+        change_file = layout.artifact_path(workspace_path("PROJ"), "requirements", change="CHG-001")
         change_file.parent.mkdir(parents=True)
         change_file.write_text("| REQ-EARS-002 | event | y | `GAP-B` |\n| REQ-EARS-003 | event | z | `GAP-C` |\n", encoding="utf-8")
         one = ("Cuando el comprador guarda el alta incompleta, el sistema debe conservar los datos cargados.")

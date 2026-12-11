@@ -135,7 +135,7 @@ def refresh_glossary(project_id: str) -> list[dict[str, Any]]:
     manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
     registry = [row for row in manifest.get("registry", []) if isinstance(row, dict) and row.get("id")]
     raw_sources = []
-    raw_dir = layout.artifact_path(base, "sources_root")
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     for pattern in ("*.md", "*.txt"):
         for path in sorted(raw_dir.glob(pattern)) if raw_dir.exists() else []:
             source = next((row["id"] for row in registry if path.name in [Path(p).name for p in row.get("paths", [])]), "")

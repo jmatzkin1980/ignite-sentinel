@@ -50,10 +50,10 @@ def _generate(language: str) -> dict[str, str]:
                 answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                 assert main(["resolve-gaps", pid, "--source", str(answer)]) == 0
             assert main(["brief", pid, "--profile", "UI", "--genesis", "greenfield"]) == 0  # IMP-26w: v2 is the default
-        base = layout.artifact_path(workspace_path(pid, tmp), "requirements_dir")
-        report = json.loads((base / "brief_compile_report.json").read_text(encoding="utf-8"))
+        home = workspace_path(pid, tmp)
+        report = json.loads(layout.artifact_path(home, "brief_compile_report").read_text(encoding="utf-8"))
         return {
-            "project-brief.md": normalize((base / "project-brief.md").read_text(encoding="utf-8"), pid),
+            "project-brief.md": normalize(layout.artifact_path(home, "brief").read_text(encoding="utf-8"), pid),
             "brief_compile_report.json": normalize(json.dumps(report, ensure_ascii=False, indent=2) + "\n", pid),
         }
     finally:

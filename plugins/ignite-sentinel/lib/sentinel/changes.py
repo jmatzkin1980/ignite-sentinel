@@ -16,7 +16,7 @@ from .core.graph import add_node
 from .core.io import write_text
 from .core.time import utc_now
 from .errors import GateRefusal, InputError
-from .gaps import count_gaps, parse_gap_rows, render_gaps
+from .gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from .injection import shield_source
 from .core.text import unique_path
 from .core.words import display_role, localize_words
@@ -299,7 +299,7 @@ def merge_change_gaps(project_id: str, change_id: str, gaps: list[dict], evidenc
     merged = merge_gaps_by_topic(existing, gaps)
     apply_prior_decisions(project_id, change_id, merged["added"],  # IMP-410
                           {g["id"]: candidate_from_gap(g, [str(i) for i in evidence_ids]) for g in merged["added"]})
-    write_text(path, render_gaps(project_id, merged["gaps"], change_id, language, path.with_name("gap_elicitation.json")))
+    write_text(path, render_gaps(project_id, merged["gaps"], change_id, language, change_elicitation_path(path, change_id)))
     counts = count_gaps(merged["gaps"])
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = counts
@@ -322,7 +322,7 @@ def reopen_change_gap(project_id: str, change_id: str, gap_id: str) -> bool:
         return False
     current.update(status="OPEN", resolution_note="")
     write_text(path, render_gaps(project_id, rows, change_id, change_language(project_id, change),
-                                 path.with_name("gap_elicitation.json")))
+                                 change_elicitation_path(path, change_id)))
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = count_gaps(rows)
     update_state(project_id, changes=changes)
@@ -390,7 +390,7 @@ def ingest_change(project_id: str, source: Path) -> dict:
     # check of the lens checklist); once it is closed, /health no longer scans the request (`change_metric_governed_files`)
     gaps += [gap for gap in detect_gaps(text, context) if gap["id"] == "GAP-METRIC-SOURCE"]
     gaps_path = change_gaps_path(base, change_id)
-    write_text(gaps_path, render_gaps(project_id, gaps, change_id, language, gaps_path.with_name("gap_elicitation.json")))
+    write_text(gaps_path, render_gaps(project_id, gaps, change_id, language, change_elicitation_path(gaps_path, change_id)))
 
     changes = dict(list_changes(project_id))
     changes[change_id] = {
@@ -746,7 +746,7 @@ def regenerate_change_gaps(project_id: str, change_id: str, prune: bool = False)
             rows = [r for r in rows if not (
                 r["id"] in moot and str(r.get("origin", "")).strip("`") != "cross"
                 and str(r.get("status", "OPEN")).strip("`").upper() == "OPEN")]
-    write_text(gaps_path, render_gaps(project_id, rows, change_id, language, gaps_path.with_name("gap_elicitation.json")))
+    write_text(gaps_path, render_gaps(project_id, rows, change_id, language, change_elicitation_path(gaps_path, change_id)))
     counts = count_gaps(rows)
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = counts

@@ -97,6 +97,9 @@ def _is_client_dir(entry: Path) -> bool:
     return (entry / layout.CLIENT_MARKER).is_file()
 
 
+is_client_dir = _is_client_dir  # public name for the portfolio scans (/doctor)
+
+
 def _client_dirs(workspaces_dir: Path) -> list[Path]:
     """The client folders under ``workspaces/``, ``_own`` first."""
     try:
@@ -105,6 +108,24 @@ def _client_dirs(workspaces_dir: Path) -> list[Path]:
         return []
     clients = [entry for entry in entries if _is_client_dir(entry)]
     return sorted(clients, key=lambda entry: (entry.name != layout.DEFAULT_CLIENT, entry.name))
+
+
+def project_dirs(root: Path | None = None) -> list[Path]:
+    """Every project folder under ``workspaces/``, for the scans of the whole portfolio (/dashboard, /doctor, /setup).
+
+    The projects of each client (``workspaces/<client>/projects/<pid>``, ``_own`` first, by name), then the flat 0.5x
+    folders (``workspaces/<pid>`` holding a root ``state.json``), which only ``/migrate`` acts on. Not the template.
+    """
+    workspaces_dir = (root or repo_root()) / "workspaces"
+    found: list[Path] = []
+    for client in _client_dirs(workspaces_dir):
+        projects = client / "projects"
+        with suppress(OSError):
+            found.extend(sorted((entry for entry in projects.iterdir() if entry.is_dir()), key=lambda e: e.name.lower()))
+    with suppress(OSError):
+        found.extend(sorted((entry for entry in workspaces_dir.iterdir()
+                             if entry.is_dir() and (entry / _LEGACY_STATE).is_file()), key=lambda e: e.name.lower()))
+    return found
 
 
 def workspace_path(project_id: str, root: Path | None = None) -> Path:

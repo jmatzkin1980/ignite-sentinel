@@ -346,7 +346,7 @@ def render_index(project_id: str, payload: dict[str, Any], partition: dict[str, 
     for r in releases:
         rid = _s(r.get("id"))
         deps = ", ".join(_s(e.get("release")) for e in _dicts(r.get("depends_on"))) or copy["nothing"]
-        out.append(f"| {rid} | {_s(r.get('name'))} | {_s(r.get('type'))} | {int(r.get('wave', 0) or 0)} | {_s(r.get('goal'))} | {deps} | `{layout.rel('brief', release=rid)}` |")
+        out.append(f"| {rid} | {_s(r.get('name'))} | {_s(r.get('type'))} | {int(r.get('wave', 0) or 0)} | {_s(r.get('goal'))} | {deps} | `{layout.rel('brief', change=change_id, release=rid)}` |")
     out += ["", f"## {copy['waves']}", ""]
     for wave, ids in (partition.get("waves") or {}).items():
         out.append(f"- {copy['wave'].format(n=wave)}: {', '.join(ids)}")

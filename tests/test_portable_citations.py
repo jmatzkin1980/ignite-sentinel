@@ -118,10 +118,12 @@ class WorkspaceCitationTests(unittest.TestCase):
         from sentinel.core.paths import workspace_citation
 
         root = Path("C:/repo")
-        self.assertEqual(workspace_citation("P", f"C:/repo/workspaces/P/{layout.rel('prd')}", root), f"workspaces/P/{layout.rel('prd')}")
-        self.assertEqual(workspace_citation("P", "/old/clone/workspaces/P/a.md", root), "workspaces/P/a.md")
-        self.assertEqual(workspace_citation("P", layout.rel("prd"), root), f"workspaces/P/{layout.rel('prd')}")
-        self.assertEqual(workspace_citation("P", "workspaces/P/a.md", root), "workspaces/P/a.md")
+        home = f"workspaces/{layout.DEFAULT_CLIENT}/projects/P"  # v2: a project with no folder yet is cited under `_own`
+        self.assertEqual(workspace_citation("P", f"C:/repo/workspaces/P/{layout.rel('prd')}", root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", f"C:/repo/{home}/{layout.rel('prd')}", root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", "/old/clone/workspaces/P/a.md", root), f"{home}/a.md")
+        self.assertEqual(workspace_citation("P", layout.rel("prd"), root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", "workspaces/P/a.md", root), f"{home}/a.md")
         self.assertEqual(workspace_citation("P", "C:/elsewhere/notes.md", root), "C:/elsewhere/notes.md")
         self.assertEqual(workspace_citation("P", "", root), "")
 

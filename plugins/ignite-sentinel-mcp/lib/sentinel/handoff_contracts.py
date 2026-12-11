@@ -4,6 +4,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json
 from .resources import read_package_json
 
@@ -54,7 +55,9 @@ def normalize_handoff_contract_registry(data: Any) -> dict[str, Any]:
                 "id": contract_id,
                 "edge": edge,
                 "description": str(contract.get("description", "")).strip(),
-                "artifact": str(contract.get("artifact", "")).strip(),
+                # H29a: a layout key (`artifact_key`) names the artifact in either layout; a literal path stays as written
+                "artifact": layout.rel(str(contract["artifact_key"]).strip()) if contract.get("artifact_key")
+                else str(contract.get("artifact", "")).strip(),
                 "existing_check": str(contract.get("existing_check", "")).strip(),
                 "required_fields": normalize_required_fields(contract.get("required_fields", [])),
             }

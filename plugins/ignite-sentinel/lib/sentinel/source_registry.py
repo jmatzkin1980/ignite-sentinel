@@ -40,22 +40,26 @@ REGISTERING_STATUSES = {"initial_ingested", "change_ingested", "synced", "gap_re
 COPY_STATUSES = {"raw_copy", "change_copy", "gap_response_copy"}
 VALIDITY_VALUES = ("current", "superseded", "retired", "expired")
 LIFECYCLE_VALUES = ("open", "closed")
-# Folder name -> source kind. The repo `input/` folders use the same names without the number.
-KIND_BY_FOLDER = {
-    layout.folder_name("raw_client_requirement"): "client_requirement",
-    layout.folder_name("raw_business_context"): "business_context",
-    layout.folder_name("raw_technology_context"): "technology_context",
-    layout.folder_name("raw_design_context"): "design_context",
-    layout.folder_name("raw_quality_context"): "quality_context",
-    layout.folder_name("raw_interactions"): "interaction",
-    layout.folder_name("raw_baseline"): "baseline",
-    layout.folder_name("raw_prior_plan"): "prior_plan",
-    layout.folder_name("raw_new_design"): "new_design",
-    layout.folder_name("raw_change_request"): "client_requirement",
-    layout.folder_name("answers_dir"): "client_response",
-    layout.folder_name("meetings_dir"): "meeting",
-    layout.folder_name("mail_slack_dir"): "mail_slack",
-    layout.folder_name("domain_updates_dir"): "domain_update",
+# The layout keys of the source folders and their kind, project kinds first: in v2 the role folders of a change
+# (baseline, prior plan, new design, change request) and the mail/Slack folder share a kind folder, whose first
+# pair wins (ruling R17); the role itself carries the difference (`KIND_BY_ROLE`).
+SOURCE_KIND_KEYS = (
+    ("raw_client_requirement", "client_requirement"),
+    ("raw_business_context", "business_context"),
+    ("raw_technology_context", "technology_context"),
+    ("raw_design_context", "design_context"),
+    ("raw_quality_context", "quality_context"),
+    ("raw_interactions", "interaction"),
+    ("raw_baseline", "baseline"),
+    ("raw_prior_plan", "prior_plan"),
+    ("raw_new_design", "new_design"),
+    ("raw_change_request", "client_requirement"),
+    ("answers_dir", "client_response"),
+    ("meetings_dir", "meeting"),
+    ("mail_slack_dir", "mail_slack"),
+    ("domain_updates_dir", "domain_update"),
+)
+_INPUT_FOLDER_KINDS = {
     "client_requirement": "client_requirement",
     "business_context": "business_context",
     "technology_context": "technology_context",
@@ -63,6 +67,17 @@ KIND_BY_FOLDER = {
     "quality_context": "quality_context",
     "interactions": "interaction",
 }
+
+
+def kind_by_folder() -> dict[str, str]:
+    """Folder name -> source kind in the active layout; the repo `input/` folders use the 0.5x names without the number."""
+    table = layout.folder_table(SOURCE_KIND_KEYS)
+    for folder, kind in _INPUT_FOLDER_KINDS.items():
+        table.setdefault(folder, kind)
+    return table
+
+
+KIND_BY_FOLDER = kind_by_folder()
 # IMP-400: the role a source plays in a change (brownfield path). Rows of the project path
 # never carry one; the harvest is Sentinel's reading and has no role.
 SOURCE_ROLES = ("pedido", "linea_de_base", "plan_previo", "diseno_nuevo")
@@ -72,6 +87,9 @@ ROLE_FOLDERS = {
     "plan_previo": layout.rel("raw_prior_plan"),
     "diseno_nuevo": layout.rel("raw_new_design"),
 }
+# The kind a declared role stands for, whatever folder its file sits in (in v2 a baseline shares `1_sources/technology`).
+KIND_BY_ROLE = {"pedido": "client_requirement", "linea_de_base": "baseline", "plan_previo": "prior_plan",
+                "diseno_nuevo": "new_design"}
 _ROLE_BY_KIND = {
     "baseline": "linea_de_base",
     "business_context": "linea_de_base",

@@ -13,6 +13,7 @@ from sentinel.core.paths import resolve_in_workspace
 from sentinel.traceability import load_graph
 from sentinel.core import layout
 from sentinel.core.paths import workspace_path
+from sentinel.core.paths import workspace_citation
 
 
 RAW = """# Operations Risk Dashboard
@@ -162,7 +163,7 @@ class DynamicBacklogDerivationTests(unittest.TestCase):
         )
         stale_anchor = stories["US-004"]["execution_contract"]["critical_surfaces"]["anchor"]
         # IMP-308: anchors cite `workspaces/<id>/...`, openable from the repo root.
-        self.assertTrue(stale_anchor["source_path"].startswith(f"workspaces/{workspace.name}/"), stale_anchor["source_path"])
+        self.assertTrue(stale_anchor["source_path"].startswith(workspace_citation(workspace.name, ".") + "/"), stale_anchor["source_path"])
         stale_anchor_path = resolve_in_workspace(workspace.name, stale_anchor["source_path"])
         self.assertTrue(stale_anchor_path.exists())
         anchor_lines = stale_anchor_path.read_text(encoding="utf-8").splitlines()

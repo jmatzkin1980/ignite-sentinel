@@ -615,7 +615,7 @@ def build_cards(project_id: str, text: str, language: str, *, asis: list[dict[st
 
 
 def _file_fingerprint(base: Path, project_id: str, path: Path) -> dict[str, str]:
-    return {"path": f"workspaces/{project_id}/{path.relative_to(base).as_posix()}", "sha256": content_fingerprint(path.read_bytes())}
+    return {"path": workspace_citation(project_id, path.relative_to(base).as_posix()), "sha256": content_fingerprint(path.read_bytes())}
 
 
 def _change_diagrams_input(project_id: str, change_id: str) -> tuple[list[dict[str, Any]], str, list[dict[str, str]], list[Path]]:

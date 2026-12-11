@@ -142,12 +142,15 @@ def change_requirements_path(base: Path, change_id: str | None) -> Path:
 
 
 def known_change_ids(base: Path) -> list[str]:
-    """The changes of a workspace: the ones in its state, plus (0.5x layout) any folder of a change not in the state."""
+    """The changes of a workspace: the ones in its state, plus any folder of a change (with its requirements) not in it."""
     from .core.io import read_json
 
     found = {str(cid) for cid in (read_json(layout.artifact_path(base, "state"), {}).get("changes") or {})}
     if layout.ACTIVE == "legacy":
         found |= {path.parent.name for path in layout.artifact_path(base, "requirements_dir").glob("CHG-*/requirements.md")}
+    else:  # v2: a change folder under `4_changes/` that holds its requirements
+        found |= {folder.name for folder in (Path(base) / layout.DOORS[3]).glob("CHG-*")
+                  if layout.artifact_path(base, "requirements", change=folder.name).is_file()}
     return sorted(found)
 
 

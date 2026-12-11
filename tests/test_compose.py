@@ -123,14 +123,16 @@ class ComposeLifecycleTests(unittest.TestCase):
                 "paragraphs": [{"text": "Now stale.", "citations": ["removed evidence"]}],
             }
         ]
-        (comp_dir / "accepted_blocks.json").write_text(json.dumps(accepted), encoding="utf-8")
+        accepted_path = layout.artifact_path(self.ws, "accepted_blocks")
+        accepted_path.parent.mkdir(parents=True, exist_ok=True)
+        accepted_path.write_text(json.dumps(accepted), encoding="utf-8")
         prd_path = layout.artifact_path(self.ws, "prd")
         prd = prd_path.read_text(encoding="utf-8")
 
         rendered = render_prd_compositions("COMP", prd)
 
         self.assertNotIn("Now stale.", rendered)
-        report = (comp_dir / "regeneration_report.md").read_text(encoding="utf-8")
+        report = layout.artifact_path(self.ws, "composition_regeneration_report").read_text(encoding="utf-8")
         self.assertIn("discarded", report.lower())
         self.assertIn("citation not found verbatim", report)
 

@@ -26,6 +26,7 @@ from .source_registry import (
     is_harvested,
     open_row,
     registry_summary,
+    KIND_BY_ROLE,
     ROLE_FOLDERS,
     SOURCE_ROLES,
     role_is_declared,
@@ -319,9 +320,12 @@ def load_source(
         set_derived(row, derived_from)
     if reliability:  # H27 inc 7a: declared on load, or on a reload of the same file (the row is `reused`)
         set_reliability(row, reliability)
-    if row_authority(row) == "unclassified":
-        by_role = default_authority(source_kind(f"{ROLE_FOLDERS[role]}/x"), "")
-        if by_role != "unclassified":
+    # In v2 a role folder is a kind folder shared with the project path (a baseline sits in `1_sources/technology`):
+    # a kind that only the folder gave yields to the role's own (ruling R17).
+    folder_kind = not row.get("authority") and str(row.get("kind") or "") == source_kind(f"{ROLE_FOLDERS[role]}/x")
+    if row_authority(row) == "unclassified" or folder_kind:
+        by_role = default_authority(KIND_BY_ROLE[role], "")
+        if by_role not in ("unclassified", row_authority(row)):
             set_authority(row, by_role)
     save_source_manifest(project_id, manifest)
     if change_id:
