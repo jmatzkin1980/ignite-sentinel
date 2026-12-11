@@ -270,7 +270,6 @@ class TestMigrateReviewFocus(_Legacy):
 class TestLegacyGuard(_Legacy):
     """H29-24: only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` run on a workspace that is not migrated (B10)."""
 
-    @expected_defect("H29-24")
     def test_other_commands_stop_with_exit_3_and_say_migrate(self) -> None:
         for command in ("gaps", "sources", "brief", "validate", "health", "maturity"):
             res = cli(command, PID)
@@ -278,7 +277,6 @@ class TestLegacyGuard(_Legacy):
             self.assertIn("/migrate", res.err, command)
             self.assertIn("0.5x layout", res.err, command)
 
-    @expected_defect("H29-24")
     def test_status_and_next_return_only_the_legacy_notice_and_the_migrate_step(self) -> None:
         status = cli("status", PID)
         self.assertEqual(status.code, 0, status.err[-300:])

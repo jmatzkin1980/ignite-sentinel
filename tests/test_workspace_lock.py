@@ -32,7 +32,8 @@ sys.path.insert(0, {repo!r})
 from pathlib import Path
 from sentinel.core.lock import command_scope
 from sentinel.core.state import read_state, update_state
-workspace = Path("workspaces") / {project!r}
+from sentinel.core.paths import workspace_path
+workspace = workspace_path({project!r})
 for _ in range({rounds}):
     with command_scope("worker", workspace):
         counter = read_state({project!r})["counter"]
@@ -45,7 +46,8 @@ import sys, time
 sys.path.insert(0, {repo!r})
 from pathlib import Path
 from sentinel.core.lock import command_scope
-with command_scope("ingest", Path("workspaces") / {project!r}):
+from sentinel.core.paths import workspace_path
+with command_scope("ingest", workspace_path({project!r})):
     print("held", flush=True)
     time.sleep({seconds})
 """
@@ -63,8 +65,9 @@ class _Workspace(unittest.TestCase):
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
         self.workspace = workspace_path(PROJECT, self.root)
-        self.workspace.mkdir(parents=True)
-        (self.workspace / layout.rel("state")).write_text(json.dumps({"counter": 0}), encoding="utf-8")
+        (self.workspace / layout.rel("state")).parent.mkdir(parents=True)
+        (self.workspace / layout.rel("state")).write_text(json.dumps({"counter": 0, "layout_version": layout.LAYOUT_VERSION}),
+                                                          encoding="utf-8")
         self.env = {**os.environ, "SENTINEL_LOCK_TIMEOUT": "60", "PYTHONDONTWRITEBYTECODE": "1"}
 
     def tearDown(self) -> None:

@@ -97,6 +97,6 @@ INC9C_LEDGER = {
     # H29-24 legacy guard, H29-25 answer snapshot, H29-26 in-place redaction and non-text, H29-27 client and _own,
     # H29-28 indexes + /status and /next, H29-29 /doctor and /health checks, H29-30 change material in 4_changes/.
     "H29-15": "open", "H29-16": "open", "H29-17": "open", "H29-18": "open", "H29-19": "open", "H29-20": "open",
-    "H29-21": "open", "H29-22": "open", "H29-23": "open", "H29-24": "open", "H29-25": "open", "H29-26": "open",
+    "H29-21": "open", "H29-22": "open", "H29-23": "open", "H29-24": "fixed", "H29-25": "open", "H29-26": "open",
     "H29-27": "open", "H29-28": "open", "H29-29": "open", "H29-30": "open",
 }

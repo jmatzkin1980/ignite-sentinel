@@ -20,7 +20,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.core.graph import load_graph
-from tests.guide_paths import ROOT
+from tests.guide_paths import ROOT, expected_defect
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
 
 _BACKEND = JsonBackend()
@@ -70,16 +70,19 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         unpack_legacy(self.dir)
         Path("input").mkdir(exist_ok=True)
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_the_fixture_holds_the_four_ghost_events(self) -> None:
         """Control: the 0.47.0 graph is what the build recorded (four kinds of events numbered CHG)."""
         self.assertEqual(event_and_change_nodes(), EXPECTED["nodes"])
         ghosts = {node_type for node_id, node_type in EXPECTED["nodes"].items() if node_id.startswith("CHG-") and node_id != CHANGE}
         self.assertEqual(ghosts, {"change", "backlog_refinement", "story_staleness", "acceptance_criteria_delta"})
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_validate_reads_old_chg_events_as_valid(self) -> None:
         res = cli("validate", P)
         self.assertEqual((res.code, res.json["verdict"]), (0, "VALID"), res.json.get("findings"))
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_health_is_what_0_47_0_said(self) -> None:
         """Same verdict and the same findings, read by their first sentence (0.48.0 reworded the next step of a semantic
         review; 2d changes no finding)."""
@@ -88,17 +91,20 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         first = lambda findings: [line.split(". ")[0] for line in findings]  # noqa: E731
         self.assertEqual(first(res.json["findings"]), first(EXPECTED["health"]["findings"]))
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_the_pending_review_of_0_47_0_is_recorded_by_its_id(self) -> None:
         ok("trace", P, "--reviewed", PENDING_REVIEW, "--reason", "checked: the quarterly review changes no story")
         findings = " ".join(cli("health", P).json["findings"])
         self.assertNotIn(PENDING_REVIEW, findings)
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_an_old_ghost_number_is_not_a_change(self) -> None:
         """`CHG-003` was an answer record of 0.47.0: asking for it as a change is refused and lists the real change."""
         res = cli("status", P, "--change", "CHG-003")
         self.assertEqual(res.code, 4, res.out[-400:])
         self.assertIn(CHANGE, res.err)
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_the_next_change_does_not_reuse_a_number(self) -> None:
         """P3: nothing renumbered; the next change is the highest CHG + 1, ghosts included (CHG-007 -> CHG-008)."""
         shutil.copy(INC9B / "change_request_en.md", "input/new-change.md")
@@ -106,11 +112,13 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         res = ok("ingest", P, "--source", "input/new-change.md", "--change")
         self.assertEqual(res.json["change_id"], f"CHG-{highest + 1:03d}")
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_a_story_status_after_the_upgrade_is_an_event(self) -> None:
         res = ok("story-status", P, "--story", "US-001", "--set", "Ready")  # US-001 is Stale since 0.47.0
         self.assertRegex(res.json["event_id"], r"^EVT-\d{3}$")
         self.assertEqual([n for n in event_and_change_nodes() if n.startswith("CHG-") and n not in EXPECTED["nodes"]], [])
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_an_answer_to_the_old_change_after_the_upgrade_is_an_event(self) -> None:
         """The next `/resolve-gaps --change` of the 0.47.0 change records an EVT event; `change_id` is still the change."""
         shutil.copy(INC9B / "change_modify_answers_en.md", "input/again.md")
@@ -120,6 +128,7 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         self.assertNotIn("resolution_id", res.json)
         self.assertEqual([n for n, t in event_and_change_nodes().items() if n.startswith("CHG-") and n not in EXPECTED["nodes"]], [])
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_status_names_the_last_event(self) -> None:
         """`last_event_id` (the value may be an old id); `last_change_id` was removed in 0.51.0."""
         status = ok("status", P, "--full").json

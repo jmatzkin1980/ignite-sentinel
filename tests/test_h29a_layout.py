@@ -1,6 +1,6 @@
 """H29a R-a (Task 1): `sentinel/core/layout.py`, the one resolver of workspace paths, and the kind registry.
 
-The resolver is active in the 0.5x layout until the flip (Task 9); the v2 cases switch it with `layout.active("v2")`.
+The resolver speaks v2 since the flip (Task 9); the 0.5x cases switch it with `layout.active("legacy")`.
 Task 3: the workspace resolution of `core/paths.py` (flat 0.5x or under a client), and the lists derived from the table.
 """
 from __future__ import annotations
@@ -74,17 +74,22 @@ class TestKinds(unittest.TestCase):
             self.assertEqual(layout.sources_dir(base, "unsorted"), base / "1_sources")
             self.assertEqual(layout.sources_dir(base, "request", change="CHG-001"),
                              base / "4_changes" / "CHG-001" / "1_sources" / "request")
-        self.assertEqual(layout.sources_dir(base, "technology"), base / "00_raw" / "02_technology_context")
-        self.assertEqual(layout.sources_dir(base, "request", change="CHG-001"), base / "00_raw" / "09_request")
+        with layout.active("legacy"):
+            self.assertEqual(layout.sources_dir(base, "technology"), base / "00_raw" / "02_technology_context")
+            self.assertEqual(layout.sources_dir(base, "request", change="CHG-001"), base / "00_raw" / "09_request")
         with self.assertRaises(layout.LayoutError):
             layout.sources_dir(base, "nope")
 
 
 class TestRel(unittest.TestCase):
-    def test_active_is_legacy(self) -> None:
-        self.assertEqual(layout.ACTIVE, "legacy")
+    def test_active_is_v2(self) -> None:
+        self.assertEqual(layout.ACTIVE, "v2")
 
-    def test_rel_legacy_is_todays_path(self) -> None:
+    def test_rel_legacy_is_the_0_5x_path(self) -> None:
+        with layout.active("legacy"):
+            self._legacy_paths()
+
+    def _legacy_paths(self) -> None:
         self.assertEqual(layout.rel("gaps"), "01_discovery/gaps.md")
         self.assertEqual(layout.rel("gaps", change="CHG-002"), "01_discovery/CHG-002/gaps.md")
         self.assertEqual(layout.rel("source_manifest"), "00_raw/source_manifest.json")
@@ -118,14 +123,19 @@ class TestRel(unittest.TestCase):
             self.assertEqual(layout.rel("change_index", change="CHG-001"), "4_changes/CHG-001/CHANGE.md")
             self.assertEqual(layout.rel("discovery_dir", name="x.json"), ".sentinel/state/discovery/x.json")
             self.assertEqual(layout.change_root(Path("ws"), "CHG-001"), Path("ws") / "4_changes" / "CHG-001")
-        self.assertEqual(layout.ACTIVE, "legacy")
+        self.assertEqual(layout.ACTIVE, "v2")
 
     def test_rel_refusals(self) -> None:
         for call in (lambda: layout.rel("nope"), lambda: layout.rel("decisions", change="CHG-002"),
                      lambda: layout.rel("gaps", release="r1"), lambda: layout.rel("consolidation_control_md"),
                      lambda: layout.rel("backlog_item"), lambda: layout.rel("gaps", change="X-1"),
                      lambda: layout.rel("project_readme"), lambda: layout.change_root(Path("ws"), "CHG-001")):
-            with self.subTest(call=call), self.assertRaises(layout.LayoutError):
+            with self.subTest(call=call), layout.active("legacy"), self.assertRaises(layout.LayoutError):
+                call()
+        for call in (lambda: layout.rel("nope"), lambda: layout.rel("decisions", change="CHG-002"),
+                     lambda: layout.rel("gaps", release="r1"), lambda: layout.rel("consolidation_control_md"),
+                     lambda: layout.rel("backlog_item"), lambda: layout.rel("gaps", change="X-1")):
+            with self.subTest(v2=call), self.assertRaises(layout.LayoutError):
                 call()
 
     def test_catalog_shapes(self) -> None:
@@ -149,7 +159,8 @@ class TestInverse(unittest.TestCase):
                 continue
             for kwargs in _sample_kwargs(entry):
                 with self.subTest(key=entry.key, **kwargs):
-                    path = layout.rel(entry.key, **kwargs)
+                    with layout.active("legacy"):
+                        path = layout.rel(entry.key, **kwargs)
                     found = layout.key_for_legacy(path)
                     self.assertIsNotNone(found, path)
                     key, change, release, name = found
@@ -336,7 +347,8 @@ class TestV2Paths(unittest.TestCase):
         self.assertEqual(unmapped, [])
 
     def test_change_ids_in_any_case(self) -> None:
-        self.assertEqual(layout.rel("gaps", change="chg-002"), "01_discovery/CHG-002/gaps.md")
+        with layout.active("legacy"):
+            self.assertEqual(layout.rel("gaps", change="chg-002"), "01_discovery/CHG-002/gaps.md")
         self.assertEqual(layout.key_for_legacy("03_specs/chg-002/specs.md"), ("specs", "CHG-002", None, None))
         with layout.active("v2"):
             self.assertEqual(layout.rel("gaps", change="chg-002"), "4_changes/CHG-002/2_work/gaps.md")
@@ -386,13 +398,15 @@ class TestWorkspaceResolution(unittest.TestCase):
     def test_flat_workspace_in_legacy(self) -> None:
         from sentinel.workspace import ensure_workspace
 
-        base = ensure_workspace("PROV_ALTA", self.root)
+        with layout.active("legacy"):
+            base = ensure_workspace("PROV_ALTA", self.root)
         self.assertEqual(base, self.root / "workspaces" / "PROV_ALTA")
         self.assertEqual(workspace_path("PROV_ALTA", self.root), base)
         self.assertEqual(project_client("PROV_ALTA", self.root), layout.DEFAULT_CLIENT)
 
     def test_creation_path_follows_the_active_layout(self) -> None:
-        self.assertEqual(workspace_path("PROV_ALTA", self.root), self.root / "workspaces" / "PROV_ALTA")
+        with layout.active("legacy"):
+            self.assertEqual(workspace_path("PROV_ALTA", self.root), self.root / "workspaces" / "PROV_ALTA")
         with layout.active("v2"):
             self.assertEqual(workspace_path("PROV_ALTA", self.root),
                              self.root / "workspaces" / "_own" / "projects" / "PROV_ALTA")
@@ -412,13 +426,15 @@ class TestWorkspaceResolution(unittest.TestCase):
 
     def test_a_folder_without_the_marker_is_not_a_client(self) -> None:
         (self.root / "workspaces" / "OTRO" / "projects" / "PROV_PORTAL").mkdir(parents=True)
-        self.assertEqual(workspace_path("PROV_PORTAL", self.root), self.root / "workspaces" / "PROV_PORTAL")
+        self.assertEqual(workspace_path("PROV_PORTAL", self.root),
+                         self.root / "workspaces" / layout.DEFAULT_CLIENT / "projects" / "PROV_PORTAL")
         self.assertEqual(project_client("PROV_PORTAL", self.root), layout.DEFAULT_CLIENT)
 
     def test_a_client_project_wins_over_a_flat_folder(self) -> None:
         from sentinel.workspace import ensure_workspace
 
-        ensure_workspace("PROV_ALTA", self.root)
+        with layout.active("legacy"):
+            ensure_workspace("PROV_ALTA", self.root)  # a flat 0.5x folder
         forget_workspace("PROV_ALTA")
         project = _client(self.root, "COMPRAS") / "projects" / "PROV_ALTA"
         project.mkdir(parents=True)
@@ -454,7 +470,9 @@ class TestWorkspaceResolution(unittest.TestCase):
 
         project = _client(self.root, "COMPRAS") / "projects" / "PROV_PORTAL"
         project.mkdir(parents=True)
-        ensure_workspace("PROV_ALTA", self.root)
+        with layout.active("legacy"):
+            ensure_workspace("PROV_ALTA", self.root)  # a flat 0.5x folder
+        forget_workspace("PROV_ALTA")
         nested_cite = "workspaces/COMPRAS/projects/PROV_PORTAL"
         for value in (f"{nested_cite}/2_work/gaps.md", "workspaces/PROV_PORTAL/2_work/gaps.md",
                       (project / "2_work" / "gaps.md").as_posix(), "D:/old/workspaces/PROV_PORTAL/2_work/gaps.md",
@@ -505,25 +523,29 @@ class TestDerivedFromTheTable(unittest.TestCase):
     def test_workspace_dirs_come_from_layout(self) -> None:
         from sentinel.workspace import WORKSPACE_DIRS
 
-        self.assertEqual(WORKSPACE_DIRS, [layout.rel(key) for key in layout.INIT_DIR_KEYS])
         self.assertEqual(WORKSPACE_DIRS, layout.init_dirs())
-        with layout.active("v2"):
-            self.assertTrue(all(not layout._LEGACY_TOP_RE.match(path) for path in layout.init_dirs()))
+        self.assertTrue(all(not layout._LEGACY_TOP_RE.match(path) for path in layout.init_dirs()))
+        with layout.active("legacy"):
+            self.assertEqual(layout.init_dirs(), list(dict.fromkeys(layout.rel(key) for key in layout.INIT_DIR_KEYS)))
 
     def test_governed_globs_match_layout(self) -> None:
         """R2: governed_artifacts keeps literal globs (the deny hook loads it without the package); they must be the
-        layout's own paths in the active (legacy) layout. Task 9 flips them with the layout."""
-        from sentinel.governed_artifacts import WORKSPACE_GLOBS
+        layout's own paths in v2 (Task 9), plus the same artifacts in the 0.5x layout until /migrate."""
+        from sentinel.governed_artifacts import LEGACY_GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 
-        expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),
+        expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"), layout.rel("prd").rsplit("/", 1)[0] + "/*.md",
                     layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
         self.assertEqual(WORKSPACE_GLOBS, expected)
+        with layout.active("legacy"):
+            legacy = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),
+                      layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
+        self.assertEqual(tuple(glob for glob, _ in LEGACY_GOVERNED_ARTIFACTS), legacy)
 
     def test_language_sensitive_dirs_match_layout(self) -> None:
         """R2 again: the hook's language reminder folders are literals in governed_artifacts (no sentinel.core import)."""
         from sentinel.governed_artifacts import LANGUAGE_SENSITIVE_DIRS
 
-        expected = tuple(layout.rel(key) for key in ("discovery_dir", "requirements_dir", "changes_root"))
+        expected = (layout.rel("discovery_dir"), layout.rel("requirements_dir"), layout.DOORS[3])
         self.assertEqual(LANGUAGE_SENSITIVE_DIRS, expected)
 
     def test_hooks_logic_does_not_import_core(self) -> None:
@@ -545,9 +567,10 @@ class TestProjectAudit(unittest.TestCase):
             return _project_has_audit("PROV_ALTA", Path(tmp) / "workspaces" / "PROV_ALTA", graph)
 
     def test_legacy(self) -> None:
-        self.assertTrue(self._has(layout.rel("readiness_audit")))
-        self.assertTrue(self._has("D:/old/workspaces/PROV_ALTA/" + layout.rel("readiness_audit")))
-        self.assertFalse(self._has(layout.rel("readiness_audit", change="CHG-001")))
+        with layout.active("legacy"):
+            self.assertTrue(self._has(layout.rel("readiness_audit")))
+            self.assertTrue(self._has("D:/old/workspaces/PROV_ALTA/" + layout.rel("readiness_audit")))
+            self.assertFalse(self._has(layout.rel("readiness_audit", change="CHG-001")))
 
     def test_v2_change_audit_is_not_the_project_audit(self) -> None:
         with layout.active("v2"):
@@ -560,8 +583,9 @@ class TestProjectAudit(unittest.TestCase):
 
 class TestFolderName(unittest.TestCase):
     def test_last_segment_of_the_active_form(self) -> None:
-        self.assertEqual(layout.folder_name("raw_baseline"), "06_baseline")
-        self.assertEqual(layout.folder_name("meetings_dir"), "01_meetings")
+        with layout.active("legacy"):
+            self.assertEqual(layout.folder_name("raw_baseline"), "06_baseline")
+            self.assertEqual(layout.folder_name("meetings_dir"), "01_meetings")
         with layout.active("v2"):
             self.assertEqual(layout.folder_name("meetings_dir"), "meetings")
 

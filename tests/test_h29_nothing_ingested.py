@@ -11,6 +11,7 @@ import unittest
 from sentinel.core.paths import state_path
 from sentinel.core.state import nothing_ingested
 from tests.inc9d_support import FX, stage, JsonBackend, cli, ok, next_step, workdir
+from tests.guide_paths import expected_defect
 from tests.test_h28_2d_legacy import unpack_legacy
 
 _BACKEND = JsonBackend()
@@ -73,6 +74,7 @@ class TestChangeOnlyWorkspace(unittest.TestCase):
 
 
 class TestLegacyFixtureUnchanged(unittest.TestCase):
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_specs_on_the_047_workspace_is_not_a_before_ingest_refusal(self) -> None:
         with workdir() as folder:
             unpack_legacy(folder)

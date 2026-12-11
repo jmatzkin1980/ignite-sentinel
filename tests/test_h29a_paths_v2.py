@@ -19,8 +19,9 @@ CHG = "CHG-001"
 
 class TestReleaseIds(unittest.TestCase):
     def test_a_dotted_release_renders_in_both_layouts(self) -> None:
-        self.assertEqual(layout.rel("specs_dir", change=CHG, release="r1.1"), "03_specs/CHG-001/r1.1")
-        self.assertEqual(layout.rel("release_stories", change=CHG, release="r2"), "04_backlog/CHG-001/r2/stories.md")
+        with layout.active("legacy"):
+            self.assertEqual(layout.rel("specs_dir", change=CHG, release="r1.1"), "03_specs/CHG-001/r1.1")
+            self.assertEqual(layout.rel("release_stories", change=CHG, release="r2"), "04_backlog/CHG-001/r2/stories.md")
         with layout.active("v2"):
             self.assertEqual(layout.rel("specs_dir", change=CHG, release="r1.1"),
                              "4_changes/CHG-001/3_deliverables/releases/R1.1/specs")
@@ -151,9 +152,10 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
     def test_the_change_specs_paths_follow_the_release(self) -> None:
         from sentinel.compilers.change_backlog import _specs_path, _units_path
 
-        self.assertEqual(_specs_path(CHG), "03_specs/CHG-001/specs.md")
-        self.assertEqual(_specs_path(CHG, "r1"), "03_specs/CHG-001/r1/specs.md")
-        self.assertEqual(_units_path(CHG, "r1"), "03_specs/CHG-001/r1/units")
+        with layout.active("legacy"):
+            self.assertEqual(_specs_path(CHG), "03_specs/CHG-001/specs.md")
+            self.assertEqual(_specs_path(CHG, "r1"), "03_specs/CHG-001/r1/specs.md")
+            self.assertEqual(_units_path(CHG, "r1"), "03_specs/CHG-001/r1/units")
         with layout.active("v2"):
             self.assertEqual(_specs_path(CHG), "4_changes/CHG-001/3_deliverables/specs/specs.md")
             self.assertEqual(_specs_path(CHG, "r1"), "4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md")
@@ -209,8 +211,9 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
     def test_the_requirements_source_of_a_change_is_in_the_change_folder(self) -> None:
         from sentinel.compilers.prd import requirements_source_ref
 
-        self.assertEqual(requirements_source_ref("requirements.md"), "02_requirements/requirements.md")
-        self.assertEqual(requirements_source_ref("CHG-001/project-brief.md"), "02_requirements/CHG-001/project-brief.md")
+        with layout.active("legacy"):
+            self.assertEqual(requirements_source_ref("requirements.md"), "02_requirements/requirements.md")
+            self.assertEqual(requirements_source_ref("CHG-001/project-brief.md"), "02_requirements/CHG-001/project-brief.md")
         with layout.active("v2"):
             self.assertEqual(requirements_source_ref("requirements.md"), "3_deliverables/brief/requirements.md")
             self.assertEqual(requirements_source_ref("CHG-001/project-brief.md"),
@@ -235,7 +238,8 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
 
         plan = {"phases": {"enabler_phase": [], "implementation_waves": []}, "checkpoints": [], "pre_handoff_gate": {},
                 "summary": {"stories_total": 0, "enablers_total": 0, "value_stories_total": 0, "waves_total": 0}}
-        legacy = render_slice_plan("P", plan)
+        with layout.active("legacy"):
+            legacy = render_slice_plan("P", plan)
         self.assertIn("`04_backlog/US-NNN.md`", legacy)
         self.assertIn("`08_context_packs/implementation_readiness.json`", legacy)
         with layout.active("v2"):
@@ -314,7 +318,8 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             "split_assessment_json": ("01_discovery/split_assessment.json", ".sentinel/state/series/split_assessment.json"),
         }
         for key, (legacy, v2) in wanted.items():
-            self.assertEqual(series_file(BASE, key).as_posix(), f"ws/{legacy}", key)
+            with layout.active("legacy"):
+                self.assertEqual(series_file(BASE, key).as_posix(), f"ws/{legacy}", key)
             with layout.active("v2"):
                 self.assertEqual(series_file(BASE, key).as_posix(), f"ws/{v2}", key)
         with layout.active("v2"):  # the series of a change: state under .sentinel/state/changes, the rest in its folder
@@ -330,8 +335,9 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             return SeriesScope(project_id="P", change_id=change, base=BASE, brief_text="", brief_sha256="", brief_label="",
                                series_dir=BASE, assessment_dir=BASE, gaps_path=BASE, language="en")
 
-        self.assertEqual(scope(None).release_brief("r2").as_posix(), "ws/02_requirements/r2/project-brief.md")
-        self.assertEqual(scope(CHG).release_brief("r2").as_posix(), f"ws/02_requirements/{CHG}/r2/project-brief.md")
+        with layout.active("legacy"):
+            self.assertEqual(scope(None).release_brief("r2").as_posix(), "ws/02_requirements/r2/project-brief.md")
+            self.assertEqual(scope(CHG).release_brief("r2").as_posix(), f"ws/02_requirements/{CHG}/r2/project-brief.md")
         with layout.active("v2"):
             self.assertEqual(scope(None).release_brief("r2").as_posix(), "ws/3_deliverables/releases/R2/project-brief.md")
             self.assertEqual(scope(CHG).release_brief("r2").as_posix(),
@@ -341,9 +347,10 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
     def test_the_release_outputs_pair_the_mirror_with_the_release_form(self) -> None:
         from sentinel.release_scope import output_pairs
 
-        self.assertEqual([(a, b) for a, b, _ in output_pairs("r2")],
-                         [("03_specs", "03_specs/r2"), ("04_backlog", "04_backlog/r2"), ("05_quality", "05_quality/r2"),
-                          ("06_traceability", "06_traceability/r2"), ("08_context_packs", "08_context_packs/r2")])
+        with layout.active("legacy"):
+            self.assertEqual([(a, b) for a, b, _ in output_pairs("r2")],
+                             [("03_specs", "03_specs/r2"), ("04_backlog", "04_backlog/r2"), ("05_quality", "05_quality/r2"),
+                              ("06_traceability", "06_traceability/r2"), ("08_context_packs", "08_context_packs/r2")])
         with layout.active("v2"):
             pairs = {a: b for a, b, _ in output_pairs("r2")}
             self.assertEqual(pairs["3_deliverables/specs"], "3_deliverables/releases/R2/specs")
@@ -371,7 +378,8 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
     def test_the_mirror_nests_the_workspace_of_the_project(self) -> None:
         from sentinel.release_scope import mirror_workspace
 
-        self.assertEqual(mirror_workspace(BASE, "P", "r1").as_posix(), "ws/.series_work/r1/workspaces/P")
+        with layout.active("legacy"):
+            self.assertEqual(mirror_workspace(BASE, "P", "r1").as_posix(), "ws/.series_work/r1/workspaces/P")
         with layout.active("v2"):
             self.assertEqual(mirror_workspace(BASE, "P", "r1").as_posix(),
                              "ws/.sentinel/cache/series/r1/workspaces/_own/projects/P")
@@ -382,7 +390,8 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
         root = Path("C:/repo") if os.name == "nt" else Path("/repo")
         text = ("`03_specs/specs.md` · 04_backlog/US-001.md · 02_requirements/project-brief.md · "
                 "07_changes/05_implementation_feedback/x.md")
-        out = remap(text, "P", "r2", root)
+        with layout.active("legacy"):
+            out = remap(text, "P", "r2", root)
         self.assertEqual(out, "`03_specs/r2/specs.md` · 04_backlog/r2/US-001.md · 02_requirements/r2/project-brief.md · "
                               "07_changes/05_implementation_feedback/r2/x.md")
         with layout.active("v2"):
@@ -566,15 +575,17 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             finally:
                 os.chdir(old)
             self.assertEqual(layout.rel("requests_dir"), "2_work/context_requests")
-        self.assertEqual(layout.rel("requests_dir"), "08_context_packs/requests")
+        with layout.active("legacy"):
+            self.assertEqual(layout.rel("requests_dir"), "08_context_packs/requests")
 
     def test_the_synthetic_area_follows_the_layout(self) -> None:
         from sentinel.synthetic_datasets import references_synthetic, synthetic_dir
 
-        self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/08_context_packs/synthetic")
+        with layout.active("legacy"):
+            self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/08_context_packs/synthetic")
         with layout.active("v2"):
             self.assertEqual(synthetic_dir(BASE).as_posix(), "ws/3_deliverables/synthetic")
-        self.assertTrue(references_synthetic("see 08_context_packs/synthetic/x.csv"))
+        self.assertTrue(references_synthetic("see 3_deliverables/synthetic/x.csv"))
 
     def test_the_synthetic_guard_scans_the_prd_and_the_release_deliverables_in_v2(self) -> None:
         from sentinel.synthetic_datasets import governed_lifecycle_dirs, in_synthetic_area
@@ -587,8 +598,9 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertNotIn("3_deliverables/synthetic", dirs)
             self.assertFalse(in_synthetic_area("3_deliverables/releases/R1/specs/specs.md"))
             self.assertTrue(in_synthetic_area("3_deliverables/releases/R1/synthetic/manifest.md"))
-        self.assertNotIn("3_deliverables/prd", governed_lifecycle_dirs())
-        self.assertFalse(in_synthetic_area("03_specs/synthetic/x.md"))  # the 0.5x layout scanned everything it listed
+        with layout.active("legacy"):
+            self.assertNotIn("3_deliverables/prd", governed_lifecycle_dirs())
+            self.assertFalse(in_synthetic_area("03_specs/synthetic/x.md"))  # the 0.5x layout scanned everything it listed
 
     def test_the_prototype_files_read_and_write_the_same_keys(self) -> None:
         from sentinel.prototype import PrototypeError, load_inventory

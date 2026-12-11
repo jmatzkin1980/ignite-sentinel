@@ -62,7 +62,7 @@ class SearchOrderTests(_LocalThemesBase):
         self.assertEqual(theme["name"], "acme")
 
     def test_workspace_theme_wins_over_home(self) -> None:
-        workspace_dir = self.tmp / "ws" / layout.rel("sentinel_dir") / "themes"
+        workspace_dir = self.tmp / "ws" / layout.rel("themes_dir")
         self.write(self.home_themes, self.brand(label="Home"))
         self.write(workspace_dir, self.brand(label="Workspace"))
         theme = themes.load_theme("acme", search_dirs=[workspace_dir, self.home_themes])
@@ -81,7 +81,7 @@ class SearchOrderTests(_LocalThemesBase):
 
     def test_user_theme_dirs_for_a_workspace(self) -> None:
         dirs = themes.user_theme_dirs(workspace=self.tmp / "ws")
-        self.assertEqual(dirs, [self.tmp / "ws" / layout.rel("sentinel_dir") / "themes", self.home_themes])
+        self.assertEqual(dirs, [self.tmp / "ws" / layout.rel("themes_dir"), self.home_themes])
 
 
 class ProvenanceTests(_LocalThemesBase):
@@ -201,7 +201,7 @@ class LegacyWorkspaceGitignoreTests(_LocalThemesBase):
         from sentinel.doctor import user_themes_check
 
         base = self._legacy_workspace()
-        self.write(base / layout.rel("sentinel_dir") / "themes", self.brand())
+        self.write(base / layout.rel("themes_dir"), self.brand())
         result = user_themes_check(self.tmp)
         self.assertEqual(result["status"], "WARN")
         self.assertIn(layout.rel("workspace_gitignore"), result["detail"])
@@ -224,7 +224,7 @@ class SurfaceTests(_LocalThemesBase):
 
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "LOCALTHEME", "--brief-version", "1"]), 0)
-        self.write(workspace_path("LOCALTHEME") / layout.rel("sentinel_dir") / "themes", self.brand(label="Workspace"))
+        self.write(workspace_path("LOCALTHEME") / layout.rel("themes_dir"), self.brand(label="Workspace"))
         self.write(self.home_themes, self.brand(label="Home"))
         theme, theme_arg, warning = resolve_view_theme("LOCALTHEME", "acme")
         self.assertEqual((theme["label"], theme_arg, warning), ("Workspace", "acme", None))
@@ -311,7 +311,7 @@ class ReviewFixTests(_LocalThemesBase):
         self.assertNotIn(str(self.tmp), str(ctx.exception))
 
     def test_gitignore_append_keeps_line_endings_and_detects_variants(self) -> None:
-        from sentinel.workspace import ensure_local_themes_ignored
+        from sentinel.workspace import LOCAL_THEMES_IGNORE_RULE, ensure_local_themes_ignored
 
         lf = self.tmp / "lf.gitignore"
         lf.write_bytes(b"a/\nb/\n")
@@ -321,9 +321,11 @@ class ReviewFixTests(_LocalThemesBase):
         crlf = self.tmp / "crlf.gitignore"
         crlf.write_bytes(b"a/\r\nb/\r\n")
         ensure_local_themes_ignored(crlf)
-        self.assertNotIn(b"\n.sentinel/\n", crlf.read_bytes().replace(b"\r\n", b"\r\n"))
-        self.assertTrue(crlf.read_bytes().endswith(b".sentinel/\r\n"))
-        for variant in (b"/.sentinel/\n", b".sentinel\n", b".sentinel/*\n", b"\xef\xbb\xbf.sentinel/\n"):
+        rule = LOCAL_THEMES_IGNORE_RULE.encode("ascii")  # `.sentinel/cache/` (H29a), `.sentinel/` in the 0.5x layout
+        self.assertNotIn(b"\n" + rule + b"\n", crlf.read_bytes())
+        self.assertTrue(crlf.read_bytes().endswith(rule + b"\r\n"))
+        folder = rule.rstrip(b"/")
+        for variant in (b"/" + folder + b"/\n", folder + b"\n", folder + b"/*\n", b"\xef\xbb\xbf" + folder + b"/\n"):
             path = self.tmp / "variant.gitignore"
             path.write_bytes(variant)
             with self.subTest(variant=variant):
