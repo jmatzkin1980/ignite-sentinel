@@ -437,6 +437,8 @@ def _run_project_command(args) -> int:
                 result = sync_change(args.project_id, Path(args.source), args.note, digest=args.digest, kind=args.kind)
             else:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
+            if result.get("kind_notice"):  # H29a: --kind on a file already in 1_sources/ is not applied
+                print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors
                 for synced in result.get("changes", [result]):
                     notice = (synced.get("prose_review") or {}).get("notice")
@@ -914,6 +916,8 @@ def _run_project_command(args) -> int:
                 raise ValueError("/sources needs --id F-NN to change a row (--role and --kind go with --id F-NN or --load PATH)")
             else:
                 result = list_sources(args.project_id)
+            if isinstance(result, dict) and result.get("kind_notice"):  # H29a: --kind on a file in 1_sources/ is not applied
+                print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
             print_json(result)
         elif args.command == "export":
             from .export import export_artifact

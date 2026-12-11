@@ -205,6 +205,72 @@ class TestReclassifyKeepsReferences(unittest.TestCase):
             self.assertTrue(moved["paths"][0].endswith("1_sources/product/request_alta_en.md"), moved["paths"])
 
 
+class TestReviewEdges(unittest.TestCase):
+    """Review 10a, minors 4-7: each in its own small workspace."""
+
+    def setUp(self) -> None:
+        from tests.test_guide_scenarios_project import workdir
+
+        self._work = workdir()
+        self._work.__enter__()
+        self.addCleanup(self._work.__exit__, None, None, None)
+        self.base = init_project()
+        self.outside = Path(tempfile.mkdtemp(prefix="sentinel_h29a_edges_out_"))
+        self.addCleanup(shutil.rmtree, self.outside, True)
+
+    def open_change(self) -> str:
+        shutil.copy(FX / CHANGE_REQUEST, self.outside / CHANGE_REQUEST)
+        return ok("ingest", PA, "--source", str(self.outside / CHANGE_REQUEST), "--change").json["change_id"]
+
+    def test_a_kind_for_a_file_already_in_1_sources_is_reported_not_applied(self) -> None:
+        from tests.test_guide_scenarios_project import cli
+
+        ingest_request(self.base)
+        note = drop(self.base, "1_sources/meetings/acta.md", "# Acta\n\nSe acordo validar el CUIT.\n")
+        res = cli("sync", PA, "--source", str(note), "--kind", "conversations")
+        self.assertEqual(res.code, 0, res.err)
+        self.assertIn("--kind conversations", res.err)
+        self.assertIn("--kind conversations", json.loads(res.out)["kind_notice"])
+        self.assertIn(f"/sources {PA} --id", res.err)
+        self.assertEqual(_row(registry(), "1_sources/meetings/acta.md")["kind"], "meetings")
+
+    def test_an_unsorted_source_is_cited_by_no_cross(self) -> None:
+        from sentinel.crosses.claims import cross_sources
+
+        change = self.open_change()
+        loose = drop(self.base, "1_sources/prototipo-suelto.md", "# Prototipo\n\nPantalla de alta.\n")
+        placed = drop(self.base, f"4_changes/{change}/1_sources/design/prototipo.md", "# Prototipo\n\nPantalla de alta v2.\n")
+        unsorted_id = ok("sources", PA, "--load", str(loose), "--role", "diseno_nuevo", "--change", change).json["source_id"]
+        design_id = ok("sources", PA, "--load", str(placed), "--role", "diseno_nuevo", "--change", change).json["source_id"]
+        self.assertEqual(next(r for r in registry() if r["id"] == unsorted_id)["kind"], "unsorted")
+        diseno = cross_sources(PA, change)["diseno"]
+        self.assertIn(design_id, diseno)
+        self.assertNotIn(unsorted_id, diseno)
+
+    def test_project_reuse_never_lands_on_a_change_file(self) -> None:
+        from sentinel.core.state import read_state
+
+        change = self.open_change()
+        shutil.copy(FX / CHANGE_REQUEST, self.outside / "pedido-proyecto.md")  # the same text, as the project's request
+        ok("ingest", PA, "--source", str(self.outside / "pedido-proyecto.md"))
+        raw = str(read_state(PA)["artifacts"]["raw_input"])
+        self.assertNotIn("4_changes", raw)
+        self.assertTrue((self.base / "1_sources" / "request" / "pedido-proyecto.md").is_file(), raw)
+        self.assertEqual([p.name for p in (self.base / "4_changes" / change / "1_sources" / "request").iterdir()],
+                         [CHANGE_REQUEST])
+
+    def test_a_request_dropped_in_another_change_folder_is_refused(self) -> None:
+        from tests.test_guide_scenarios_project import cli
+
+        dropped = drop(self.base, f"4_changes/CHG-002/1_sources/request/{CHANGE_REQUEST}", FX / CHANGE_REQUEST)
+        res = cli("ingest", PA, "--source", str(dropped), "--change")
+        self.assertEqual(res.code, 4, res.err)
+        self.assertIn("CHG-002", res.err)
+        self.assertIn("CHG-001", res.err)
+        self.assertFalse((self.base / "4_changes" / "CHG-001").exists() and any((self.base / "4_changes" / "CHG-001").rglob("*.md")))
+        self.assertEqual(registry(), [])
+
+
 class TestNoSubstringRouting(unittest.TestCase):
     def test_no_substring_routing_left(self) -> None:
         """The path-guessing tables and functions of 0.5x are gone from `sentinel/` (spec §3.2.4)."""

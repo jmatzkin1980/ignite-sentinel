@@ -22,7 +22,7 @@ from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
 from .source_formats import read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import (already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, open_staged_row,
+from .sources import (already_loaded_source, discover_source_novelty, in_place_kind_notice, mark_source_processed, open_source_row, open_staged_row,
                       record_duplicate_source, source_row, stage_source)
 from .core import layout
 from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
@@ -194,7 +194,9 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         prose_notice={"event_id": change_id, "notice": prose["notice"]} if prose["notice"] else {},
         **suspicious_links_state(project_id, change_id, suspicious_links),
     )
+    kind_notice = in_place_kind_notice(project_id, source, kind, source_id)
     return {
+        **({"kind_notice": kind_notice} if kind_notice else {}),
         "event_id": change_id,  # D-08: the id of this /sync event (EVT-nnn); no change was opened, `--change` ids are CHG-nnn
         "source_id": source_id,
         "source_authority": source_authority_report(project_id, source_id),

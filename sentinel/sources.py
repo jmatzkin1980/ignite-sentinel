@@ -201,14 +201,14 @@ def check_kind(kind: str | None, language: str = "en") -> str:
 def _registered_file(project_id: str, source: Path, change: str | None = None) -> Path | None:
     """The file in `1_sources/` already registered for this content (Review Focus 4: one row, no second copy).
 
-    A source headed for a change's own folder reuses only a file of that change: two changes may start from the same
-    text, and each keeps its own request."""
+    A source headed for a change's own folder reuses only a file of that change, and one headed for the project only a
+    project file: two changes may start from the same text, and each keeps its own request (review 10a, minor 6)."""
     base = workspace_path(project_id)
     row = row_for_content(load_source_manifest(project_id), file_hash(source))
     for candidate in [*(row or {}).get("paths", []), *(row or {}).get("copies", [])]:
         found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
         if found.is_file() and _inside(found, base) and in_sources(project_id, found):
-            if change is not None and layout.change_for_path(found.as_posix()) != change:
+            if layout.change_for_path(found.as_posix()) != change:
                 continue
             return found
     return None
@@ -451,7 +451,25 @@ def load_source(
         result["derived_from"] = derived_from
     if reliability:
         result["reliability"] = reliability
+    notice = in_place_kind_notice(project_id, source, kind, source_id)
+    if notice:
+        result["kind_notice"] = notice
     return result
+
+
+def in_place_kind_notice(project_id: str, source: Path, kind: str | None, source_id: str) -> str | None:
+    """`--kind` on a file already in `1_sources/`: the folder is its kind (spec §3.2.1), so a different `--kind` changes
+    nothing; say so and name the command that does (review 10a, minor 4). None when it agrees or no `--kind` was given."""
+    if not kind or not in_sources(project_id, source):
+        return None
+    folder = layout.kind_for_path(source.resolve().relative_to(workspace_path(project_id).resolve()).as_posix())
+    if folder == kind:
+        return None
+    return _text(_language(project_id),
+                 f"--kind {kind} no se aplicó: {source.name} ya está en 1_sources/ con el kind de su carpeta ({folder}). "
+                 f"Para cambiarlo: /sources {project_id} --id {source_id} --kind {kind}",
+                 f"--kind {kind} was not applied: {source.name} already sits in 1_sources/ with its folder's kind ({folder}). "
+                 f"To change it: /sources {project_id} --id {source_id} --kind {kind}")
 
 
 def _check_reliability(role: str, reliability: str, language: str) -> None:

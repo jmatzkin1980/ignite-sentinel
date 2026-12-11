@@ -362,6 +362,23 @@ def ingest_change(project_id: str, source: Path) -> dict:
                 f"{source.name} ya está abierto como {open_id} en {project_id}",
                 next_step=f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo.",
             )
+    if in_place_key is not None:
+        # review 10a (minor 7): a request dropped in a change's folder belongs to that change (spec §5); a folder that is
+        # not the id this change takes would leave the change's request in another change's folder: refused, nothing written
+        from .core.text import project_language
+
+        folder_change = layout.change_for_path(source.resolve().relative_to(base.resolve()).as_posix())
+        es = project_language(project_id) == "es"
+        if folder_change is not None and folder_change != planned:
+            raise GateRefusal(
+                f"{source.name} está en la carpeta de {folder_change}, pero este cambio será {planned}" if es
+                else f"{source.name} sits in the folder of {folder_change}, but this change will be {planned}",
+                next_step=(f"Mové el archivo a {layout.rel('raw_change_request', change=planned, name=source.name)} "
+                           f"(o pasalo desde afuera) y corré /ingest {project_id} --source PATH --change de nuevo."
+                           if es else
+                           f"Move it to {layout.rel('raw_change_request', change=planned, name=source.name)} (or pass it "
+                           f"from outside) and run /ingest {project_id} --source PATH --change again."),
+            )
     staged = stage_source(project_id, source, "request", planned)
     raw_target = Path(staged["target"])
     own_source = raw_target.resolve().relative_to(base.resolve()).as_posix()
