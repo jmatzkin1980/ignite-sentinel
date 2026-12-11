@@ -129,6 +129,18 @@ class PathTextIsNotLexicalEvidence(unittest.TestCase):
         self.assertEqual(lexical_text(r"see C:\\work\\x.md and 1_sources/request/a.md now").split(), ["see", "and", "now"])
         self.assertEqual(lexical_text("no path here: users and goals."), "no path here: users and goals.")
 
+    def test_content_words_joined_by_a_slash_are_not_paths(self) -> None:
+        """Rereview R24: only real paths go (an extension, a workspace/layout prefix, a drive, UNC or URL)."""
+        from sentinel.memory import lexical_text, tokenize
+
+        for text in ("crear/editar/eliminar pedidos", "Admin/Supervisor", "and/or", "Usuario/a", "TCP/IP", "24/7",
+                     "10/12/2026"):
+            self.assertEqual(tokenize(lexical_text(text)), tokenize(text), text)
+        for text in ("workspaces/_own/projects/P/3_deliverables/brief/project-brief.md", "3_deliverables/specs",
+                     "00_raw/09_request/pedido.md", ".sentinel/state/graph.json", "docs/notes.md",
+                     "C:/work/x", "\\\\server\\share\\file", "https://example.org/a/b"):
+            self.assertEqual(tokenize(lexical_text(text)), [], text)
+
 
 if __name__ == "__main__":
     unittest.main()

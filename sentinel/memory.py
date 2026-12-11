@@ -258,14 +258,30 @@ def tokenize(text: str) -> list[str]:
 
 # R24 (H29a): a path cited in a chunk (`workspaces/_own/projects/P/3_deliverables/brief/project-brief.md`) is not
 # evidence; its segments counted as lexical tokens, so the lexical score of a chunk moved with the length of the
-# workspace path (a v2 path has more segments than a 0.5x one). Two or more segments joined by one or two
-# slashes or backslashes (a JSON-escaped Windows path).
-PATH_TEXT_RE = re.compile(r"[\w.:-]+(?:[/\\]{1,2}[\w.-]+)+[/\\]?")
+# workspace path (a v2 path has more segments than a 0.5x one). A slash-joined token is a path only when (a) its last
+# segment has a file extension, (b) it starts with a workspace or layout folder (`workspaces/`, a door, `.sentinel/`,
+# a 0.5x numbered folder), or (c) it starts with a drive letter, a UNC prefix or a URL scheme. Content words joined by a
+# slash (`crear/editar/eliminar`, `Admin/Supervisor`, `and/or`, `TCP/IP`, `24/7`, `10/12/2026`) stay (rereview R24).
+# One or two separators: a JSON-escaped Windows path doubles its backslashes.
+_PATH_CANDIDATE_RE = re.compile(r"(?:[A-Za-z][\w+.-]*://)?(?:[/\\]{2})?[\w.:~-]+(?:[/\\]{1,2}[\w.~-]+)+[/\\]?")
+_PATH_ROOT_RE = re.compile(r"^(?:[A-Za-z][\w+.-]*://|[A-Za-z]:[/\\]|[/\\]{2}\w)")
+_PATH_EXTENSION_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,5}$")
+_PATH_PREFIXES = frozenset(
+    {"workspaces", ".sentinel", *layout.DOORS}
+    | {entry.legacy.split("/", 1)[0] for entry in layout.CATALOG.values() if entry.legacy[:1].isdigit()}
+)
+
+
+def _is_path_text(token: str) -> bool:
+    if _PATH_ROOT_RE.match(token):
+        return True
+    segments = [segment for segment in re.split(r"[/\\]+", token) if segment]
+    return bool(segments) and (segments[0] in _PATH_PREFIXES or bool(_PATH_EXTENSION_RE.search(segments[-1])))
 
 
 def lexical_text(text: str) -> str:
     """The text lexical scoring reads: the chunk without the paths it cites."""
-    return PATH_TEXT_RE.sub(" ", text)
+    return _PATH_CANDIDATE_RE.sub(lambda match: " " if _is_path_text(match.group(0)) else match.group(0), text)
 
 
 def text_vector(text: str) -> Counter[str]:
