@@ -156,7 +156,7 @@ class TestBriefToPrdContinuity(unittest.TestCase):
             base = workspace_path(P)
             readiness = ok("brief", P).json["brief_section_readiness"]["sections"]
             self.assertEqual(readiness["2"]["status"], "partial")  # some filled, some pending: not empty
-            (layout.artifact_path(base, "specs_dir")).mkdir(exist_ok=True)
+            (layout.artifact_path(base, "prd")).parent.mkdir(parents=True, exist_ok=True)
             (layout.artifact_path(base, "prd")).write_text("# PRD\n\n## 1. Executive Summary\n\n[PENDING INPUT]\n", encoding="utf-8")
             checks, warnings = [], []
             check_brief_prd_continuity(P, base, checks, warnings)

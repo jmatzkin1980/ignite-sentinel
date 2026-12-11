@@ -203,8 +203,8 @@ class LongRequestWalk(unittest.TestCase):
         self.assertEqual(next_step()["key"], "export_final")
 
         # 10. the final export: ten v2 headings, sealed, the table as is and the new surface marked
-        run_ok(["export", PID, "--artifact", "brief", "--change", CID, "--final"])
-        exported = next((layout.artifact_path(base, "exports_dir")).glob(f"{CID}-*brief*.md"))
+        result = json.loads(run_ok(["export", PID, "--artifact", "brief", "--change", CID, "--final"]))
+        exported = Path(result["path"])
         text = exported.read_text(encoding="utf-8")
         positions = [text.index(heading) for heading in HEADINGS]
         self.assertEqual(positions, sorted(positions))

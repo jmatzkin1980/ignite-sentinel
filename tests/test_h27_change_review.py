@@ -83,12 +83,12 @@ class Annotate(ReviewCase):
         self.assertEqual(result["change_id"], CID)
         row = self.rows(change_gaps_path(self.base, CID))["GAP-APROBACION-AUSENCIA"]
         self.assertEqual(row["origin"], "agent")
-        folder = layout.artifact_path(self.base, "discovery_dir", change=CID)
-        self.assertTrue((folder / "agent_annotation_log.md").is_file())
-        self.assertTrue((folder / "annotations" / "a.json").is_file())
+        log = layout.artifact_path(self.base, "agent_annotation_log", change=CID)
+        self.assertTrue(log.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "annotations_dir", change=CID, name="a.json").is_file())
         self.assertFalse((layout.artifact_path(self.base, "agent_annotation_log")).exists())
         self.assertEqual(project_gaps.read_bytes(), before)
-        self.assertIn("Anotación", (folder / "agent_annotation_log.md").read_text(encoding="utf-8"))
+        self.assertIn("Anotación", log.read_text(encoding="utf-8"))
 
     def test_project_annotate_unchanged(self):
         run_ok(["annotate", PID, "--source", self.payload("p.json", finding(evidence=RAW_QUOTE))])
@@ -105,10 +105,10 @@ class Scrutinize(ReviewCase):
         self.assertEqual(result["change_id"], CID)
         row = self.rows(change_gaps_path(self.base, CID))["GAP-APROBACION-AUSENCIA"]
         self.assertEqual(row["origin"], "scrutiny")
-        folder = layout.artifact_path(self.base, "discovery_dir", change=CID)
-        self.assertTrue((folder / "scrutiny_report.md").is_file())
-        self.assertTrue((folder / "scrutiny" / "s.json").is_file())
-        self.assertIn("Informe de Scrutiny", (folder / "scrutiny_report.md").read_text(encoding="utf-8"))
+        report = layout.artifact_path(self.base, "scrutiny_report", change=CID)
+        self.assertTrue(report.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "scrutiny_dir", change=CID, name="s.json").is_file())
+        self.assertIn("Informe de Scrutiny", report.read_text(encoding="utf-8"))
         self.assertEqual(ledger.exists(), existed)
         if existed:
             self.assertEqual(ledger.stat().st_mtime_ns, before)

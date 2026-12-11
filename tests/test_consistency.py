@@ -239,10 +239,11 @@ CHG_ID = re.compile(r"(?<![A-Z-])CHG-\d+")
 
 
 def open_changes(directory: Path) -> set[str]:
-    """The changes a workspace really has: one folder per change in `01_discovery` or `02_requirements`."""
+    """The changes a workspace really has: one folder per change (v2 `4_changes/`; 0.5x `01_discovery` or `02_requirements`)."""
     base = workspace_path(PID, directory)
     found: set[str] = set()
-    for folder in (layout.rel("discovery_dir"), layout.rel("requirements_dir")):
+    folders = (layout.DOORS[3],) if layout.ACTIVE == "v2" else (layout.rel("discovery_dir"), layout.rel("requirements_dir"))
+    for folder in folders:
         if (base / folder).is_dir():
             found.update(path.name for path in (base / folder).iterdir() if re.fullmatch(r"CHG-\d+", path.name))
     return found

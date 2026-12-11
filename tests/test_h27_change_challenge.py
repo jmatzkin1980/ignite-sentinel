@@ -85,13 +85,13 @@ class Sink(ChallengeCase):
 
     def test_report_and_archive_under_change(self):
         result = self.challenge()
-        folder = layout.artifact_path(self.base, "discovery_dir", change=CID)
-        self.assertTrue((folder / "challenge_report.md").is_file())
-        self.assertTrue((folder / "challenges" / "c.json").is_file())
+        report = layout.artifact_path(self.base, "challenge_report", change=CID)
+        self.assertTrue(report.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "challenges_dir", change=CID, name="c.json").is_file())
         self.assertFalse((layout.artifact_path(self.base, "challenge_report")).exists())
-        self.assertEqual(Path(result["challenge_report"]), (folder / "challenge_report.md"))
+        self.assertEqual(Path(result["challenge_report"]), report)
         self.assertEqual(Path(result["path"]), change_gaps_path(self.base, CID))
-        report = (folder / "challenge_report.md").read_text(encoding="utf-8")
+        report = report.read_text(encoding="utf-8")
         self.assertIn("Informe de Challenge", report)
 
     def test_blocking_finding_sends_next_to_lenses(self):

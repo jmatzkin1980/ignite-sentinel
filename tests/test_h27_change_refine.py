@@ -62,9 +62,8 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         result = json.loads(out)
         self.assertEqual(result["accepted"], ["BREF-001"])
         self.assertEqual(result["change_id"], CID)
-        folder = layout.artifact_path(self.base, "refinements_dir", change=CID)
-        self.assertTrue((folder / "accepted_refinements.json").is_file())
-        report = (folder / "refinement_report.md").read_text(encoding="utf-8")
+        self.assertTrue(layout.artifact_path(self.base, "accepted_refinements", change=CID).is_file())
+        report = layout.artifact_path(self.base, "refinement_report", change=CID).read_text(encoding="utf-8")
         self.assertTrue(report.startswith("# Backlog Refinement Report - BORR / CHG-001"))
         self.assertIn("## Agent Backlog Refinements", (layout.artifact_path(self.base, "backlog_item", name="EPIC-CHG-001")).read_text(encoding="utf-8"))
         state = read_json(self.base / layout.rel("state"), {})
@@ -247,7 +246,8 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
         self.assertIn("source unit does not exist", report)
         after = {p.relative_to(self.base).as_posix(): p.read_bytes() for p in (layout.artifact_path(self.base, "backlog_dir")).rglob("*") if p.is_file()}
         added = set(after) - set(before)
-        self.assertEqual(added, {layout.rel("refinement_report", change=self.cid)})
+        report_rel = layout.rel("refinement_report", change=self.cid)  # v2: the report is in the change's 2_work, not the backlog
+        self.assertEqual(added, {report_rel} if report_rel.startswith(layout.rel("backlog_dir") + "/") else set())
         self.assertEqual({k: v for k, v in after.items() if k in before}, before)
         self.assertNotIn("refinements", get_change("MIX", self.cid))
 

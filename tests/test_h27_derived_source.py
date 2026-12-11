@@ -17,6 +17,7 @@ from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.source_versions import check_change_versions  # noqa: E402
 from sentinel.sources import load_source_manifest, source_log_path  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 PID = "DERV"
 CID = "CHG-001"
@@ -129,9 +130,7 @@ class DerivedCitationTests(DerivedCase):
         return path
 
     def crosses_text(self) -> str:
-        from sentinel.crosses import crosses_dir
-
-        return (crosses_dir(workspace_path(PID), CID) / "crosses.md").read_text(encoding="utf-8")
+        return layout.artifact_path(workspace_path(PID), "crosses_report_change", change=CID).read_text(encoding="utf-8")
 
     def test_crosses_md_shows_origin(self):
         from sentinel.crosses.record import record_cross

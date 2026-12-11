@@ -50,7 +50,7 @@ class Inc7dWalk(SyncCase):
         return workspace_path(PID)
 
     def stories(self, rid: str) -> list[str]:
-        index = layout.artifact_path(self.base(), "backlog_dir", change=CID) / rid / "stories.md"  # an index of links, never copies
+        index = layout.artifact_path(self.base(), "release_stories", change=CID, release=rid)  # an index of links, never copies
         return sorted(set(re.findall(r"\[(US-\d+)\]", index.read_text(encoding="utf-8"))))
 
     def build_and_close(self, rid: str) -> None:
@@ -72,13 +72,12 @@ class Inc7dWalk(SyncCase):
         self.assertTrue(mine)
         self.build_and_close("r1")
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        folder = layout.artifact_path(self.base(), "specs_dir", change=CID)
-        text = (folder / "r2" / "specs.md").read_text(encoding="utf-8")
+        text = layout.artifact_path(self.base(), "specs", change=CID, release="r2").read_text(encoding="utf-8")
         block = text.split("## Comportamiento preservado", 1)[1]
         for uid in specs1["units"]:
             self.assertIn(uid, block)  # r1 stays preserved, never a unit of r2
-            self.assertFalse((folder / "r2" / "units" / f"{uid}.md").exists())
-        self.assertTrue((folder / "r1" / "specs.md").is_file())  # and r1's own derivation is kept
+            self.assertFalse(layout.artifact_path(self.base(), "units_dir", change=CID, release="r2", name=f"{uid}.md").exists())
+        self.assertTrue(layout.artifact_path(self.base(), "specs", change=CID, release="r1").is_file())  # and r1's own derivation is kept
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
         guide = (layout.artifact_path(self.base(), "release_guide", change=CID)).read_text(encoding="utf-8")
         rows = {line.split("|")[1].split()[0]: line for line in guide.splitlines() if re.match(r"^\| r\d", line)}
