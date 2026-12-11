@@ -18,13 +18,9 @@ from .core.time import utc_now
 from .errors import GateRefusal, InputError
 from .gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from .injection import shield_source
-from .core.text import unique_path
 from .core.words import display_role, localize_words
 from .lens_registry import SURFACE_TYPES, load_lens_checks
-from .secrets_scan import ingest_source, pii_report_enabled
-from .source_formats import read_source, target_suffix
-from .source_registry import ROLE_FOLDERS
-from .sources import declare_source_role, mark_source_processed, open_source_row
+from .sources import declare_source_role, in_sources, mark_source_processed, open_source_row, open_staged_row, source_key, stage_source
 from .workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 SCOPE_ROUND_IDS: tuple[str, ...] = ("GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE", "GAP-PRODUCT-ASIS-TOBE")
@@ -351,30 +347,32 @@ def ingest_change(project_id: str, source: Path) -> dict:
 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
-    natural = base / ROLE_FOLDERS["pedido"] / f"{source.stem}{target_suffix(source)}"
-    natural.parent.mkdir(parents=True, exist_ok=True)
+    # H29a (spec §5): the change's request lives in its own folder, `4_changes/CHG-NNN/1_sources/request/`. The id the
+    # graph gives the change node next is the folder it is copied into (a request dropped in `1_sources/` stays put).
+    from .core.graph import load_graph
+    from .ids import CHANGE_PREFIX, next_id
+
+    planned = next_id(CHANGE_PREFIX, [str(node.get("id", "")) for node in load_graph(project_id).get("nodes", [])])
     # The id comes from the source path (add_node dedups on it): a second --change with the
     # same file would overwrite the open change's answers, border and gaps. Refuse before writing.
+    in_place_key = source_key(source) if in_sources(project_id, source) else None
     for open_id, entry in list_changes(project_id).items():
-        if (entry.get("source") in (layout.rel("raw_input", name=natural.name), f'{layout.rel("raw_change_request")}/{natural.name}')
-                or entry.get("origin") == source.name):
+        if (entry.get("origin") == source.name
+                or (in_place_key and entry.get("source") == source.resolve().relative_to(base.resolve()).as_posix())):
             raise GateRefusal(
                 f"{source.name} ya está abierto como {open_id} en {project_id}",
                 next_step=f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo.",
             )
-    # A raw copy that is not this change's own (the project's input, a baseline source) is never overwritten.
-    raw_target = unique_path(natural)
-    own_source = raw_target.relative_to(base).as_posix()
-    extracted = read_source(source, media_stem=raw_target.stem)
-    source_id = open_source_row(project_id, source, "change_ingested")
+    staged = stage_source(project_id, source, "request", planned)
+    raw_target = Path(staged["target"])
+    own_source = raw_target.resolve().relative_to(base.resolve()).as_posix()
+    source_id = open_staged_row(project_id, staged, source, "change_ingested")
     declare_source_role(project_id, source_id, "pedido")  # IMP-400: the note is the request
     config = load_config(project_id)
-    text, _sanitized = ingest_source(base, source, raw_target, pii_report_enabled(config), extracted)
-    text, _injection_ids = shield_source(base, source.name, text)
+    text, _injection_ids = shield_source(base, source.name, staged["text"])
     language = resolve_project_language(config.get("project_language", "auto"), text)
     context = load_domain_context(base)
-    mark_source_processed(project_id, source, "change_ingested", source_id=source_id)
-    mark_source_processed(project_id, raw_target, "raw_copy", source_id=source_id)
+    mark_source_processed(project_id, raw_target, "change_ingested", source_id=source_id)
     change_id = add_node(project_id, "CHG", "change", raw_target, source.stem, status="open", domain="product")
     # IMP-406: the request is indexed now, so /health does not flag the change as missing from memory.
     from .memory import ContextBroker
@@ -839,6 +837,31 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
     return None
 
 
+def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
+    """The file a by_baseline citation names (ruling R1): a path under `1_sources/` of the project or of a change, or a
+    0.5x raw-sources path written before `/migrate` that is the alias of a registered row (its current file)."""
+    from .source_registry import row_for_path
+    from .sources import load_source_manifest
+
+    try:
+        target = (base / rel).resolve()
+        relative = target.relative_to(base.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+    if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
+        return target
+    row = row_for_path(load_source_manifest(project_id), rel)
+    for key in (row or {}).get("paths") or []:
+        found = (Path(key) if Path(key).is_absolute() else Path.cwd() / key).resolve()
+        try:
+            inside = layout.is_under_sources(found.relative_to(base.resolve()).as_posix())
+        except ValueError:
+            inside = False
+        if inside and found.is_file():
+            return found
+    return None
+
+
 def validate_baseline_citation(base: Path, project_id: str, change_id: str, evidence: str) -> str | None:
     """None when the evidence cites a baseline file and quotes it literally; else the finding, in the change's language.
 
@@ -862,16 +885,11 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
         )
     rel = path_match.group(1).strip()
     quote = _squash(quote_match.group(1) if quote_match.group(1) is not None else quote_match.group(2))
-    try:
-        raw_root = layout.artifact_path(base, "sources_root").resolve()
-        target = (base / rel).resolve()
-        inside = target.is_relative_to(raw_root) and target != raw_root
-    except (OSError, ValueError):
-        inside = False
-    if not inside:
+    target = _baseline_target(project_id, base, rel)
+    if target is None:
         return msg(
-            f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace.",
-            f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/.",
+            f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace (del proyecto o de un cambio).",
+            f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/ (of the project or of a change).",
         )
     notes = set()
     for entry in changes.values():

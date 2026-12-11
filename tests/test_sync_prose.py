@@ -146,7 +146,7 @@ class SyncProseTests(unittest.TestCase):
                 "target_quote": "come from the legacy billing system"}
 
     def sync_with(self, candidates: list[dict[str, str]]) -> dict:
-        code, out, err = run(["sync", PID, "--source", str(self.note), "--analysis", str(self.analysis(candidates))])
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--analysis", str(self.analysis(candidates))])
         self.assertEqual(code, 0, err)
         return json.loads(out)
 
@@ -154,7 +154,7 @@ class SyncProseTests(unittest.TestCase):
 
     def test_prose_note_reports_what_was_not_interpreted_and_hints_the_closed_gap(self) -> None:
         assumptions_before = (layout.artifact_path(self.ws, "assumptions")).read_bytes()
-        code, out, err = run(["sync", PID, "--source", str(self.note)])
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers"])
         self.assertEqual(code, 0, err)
         review = json.loads(out)["prose_review"]
         self.assertGreater(review["uninterpreted_lines"], 0)
@@ -176,14 +176,14 @@ class SyncProseTests(unittest.TestCase):
             "- Owner / source: Collections lead\n- Evidence or reference: mail\n- Decision status: pending\n",
             encoding="utf-8",
         )
-        code, out, err = run(["sync", PID, "--source", str(answers)])
+        code, out, err = run(["sync", PID, "--source", str(answers), "--kind", "answers"])
         self.assertEqual(code, 0, err)
         review = json.loads(out)["prose_review"]
         self.assertEqual(review["uninterpreted_lines"], 0)
         self.assertEqual(review["notice"], "")
 
     def test_digest_lists_the_hint_in_its_own_section(self) -> None:
-        code, out, err = run(["sync", PID, "--source", str(self.note), "--digest"])
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--digest"])
         self.assertEqual(code, 0, err)
         digest = Path(json.loads(out)["interaction_digest"]["digest_path"]).read_text(encoding="utf-8")
         self.assertIn("(f) Possible Changes To What Was Confirmed", digest)
@@ -220,7 +220,7 @@ class SyncProseTests(unittest.TestCase):
         changes_before = sorted(p.as_posix() for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*") if p.is_file())
         bad_note = {**self.reopen_candidate(), "note_quote": "The board approved a refund flow"}
         bad_target = {**self.invalidate_candidate(), "target_quote": "records are typed by hand"}
-        code, out, err = run(["sync", PID, "--source", str(self.note),
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers",
                               "--analysis", str(self.analysis([bad_note, bad_target]))])
         self.assertEqual(code, 3)
         self.assertIn(self.scope_gap, err)
@@ -232,7 +232,7 @@ class SyncProseTests(unittest.TestCase):
 
     def test_target_in_the_wrong_state_is_refused(self) -> None:
         wrong = {**self.reopen_candidate(), "target": self.held_gap}  # still open
-        code, _, err = run(["sync", PID, "--source", str(self.note), "--analysis", str(self.analysis([wrong]))])
+        code, _, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--analysis", str(self.analysis([wrong]))])
         self.assertEqual(code, 3)
         self.assertIn(self.held_gap, err)
 

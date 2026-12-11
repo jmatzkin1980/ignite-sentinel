@@ -18,7 +18,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
-from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, WORKSPACE_INPUT_DIRS, discover_pending_sources, iter_source_files
+from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, discover_pending_sources, iter_source_files
 from sentinel.core import layout
 from sentinel.core.paths import workspace_citation
 from sentinel.core.paths import workspace_path
@@ -59,8 +59,8 @@ class SyncDoesNotEchoTests(unittest.TestCase):
     def test_sync_with_digest_leaves_nothing_pending(self) -> None:
         meeting = self.temp / "meeting-notes.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(main(["sync", "ECHO", "--source", str(meeting), "--digest"]), 0)
-        self.assertTrue(list((layout.artifact_path(self.ws, "changes_root")).rglob("*_interaction_digest.md")))
+        self.assertEqual(main(["sync", "ECHO", "--source", str(meeting), "--kind", "meetings", "--digest"]), 0)
+        self.assertTrue(list((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*_interaction_digest.md")))
         self.assertEqual(self._pending(), [])
 
     def test_resolve_gaps_leaves_nothing_pending(self) -> None:

@@ -299,7 +299,8 @@ def load_source(
 
     H29a (spec §3.2): a file in `1_sources/` (of the project or a change) is registered in place, whatever its kind; a
     file from outside is copied once into the folder of `kind`, or of the role's default kind (`pedido` -> request,
-    `linea_de_base` -> technology, `plan_previo` -> product, `diseno_nuevo` -> design). Kind and role are orthogonal.
+    `linea_de_base` -> technology, `plan_previo` -> product, `diseno_nuevo` -> design): the change's own folder for a
+    kind with a change role (request, design), the project's for the rest (spec §5). Kind and role are orthogonal.
     The same content reuses its F-NN row and its file.
     """
     from .changes import get_change, list_changes
@@ -381,7 +382,11 @@ def load_source(
         )
 
     reused = existing is not None
-    staged = stage_source(project_id, source, kind or layout.DEFAULT_KIND_BY_ROLE[role], change_id, language)
+    kind = kind or layout.DEFAULT_KIND_BY_ROLE[role]
+    # Spec §5: a document that belongs only to the change (its request, its new design: the kinds with a change role,
+    # §3.6) goes to the change's folder; the as-is baseline and prior plans are project context, shared by every change.
+    home = change_id if change_id and layout.kinds()[kind].default_role else None
+    staged = stage_source(project_id, source, kind, home, language)
     target = Path(staged["target"])
     if staged["copied"]:
         shield_source(base, source.name, staged["text"])
@@ -788,8 +793,7 @@ def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
     """`/sources --id F-NN --kind KIND` (spec §3.2.3): move the row's file into the folder of `kind` (of the same
     change, when it sits in one), keep the old path as an alias and set the row's kind. The authority follows the new
     kind only when it was the old kind's default (a person's `--authority` stays)."""
-    import os
-
+    from .core.io import copy_file, remove
     from .core.text import unique_path
     from .errors import InputError
 
@@ -809,8 +813,8 @@ def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
     moved = current
     if layout.kind_for_path(relative) != kind:
         target = unique_path(layout.sources_dir(base, kind, layout.change_for_path(relative)) / current.name)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        os.replace(current, target)
+        copy_file(current, target)  # through core.io: copied, then the old file removed (never lost halfway)
+        remove(current)
         moved = target
         attach_alias(row, source_key(moved))
         records = manifest.setdefault("sources", {})

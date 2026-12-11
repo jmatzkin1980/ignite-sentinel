@@ -254,11 +254,11 @@ class Briefed(SnapshotWorkspaceCase):
     def test_same_file_sync_twice(self):
         """A-10: the same file twice is one change: the second answer says where it is already loaded."""
         source = self.note("minuta_comite.md")
-        first = json.loads(run_ok(["sync", "ALTA", "--source", source]))
+        first = json.loads(run_ok(["sync", "ALTA", "--source", source, "--kind", "answers"]))
         copies = sorted(p.name for p in (layout.artifact_path(self.base, "meetings_dir")).glob("minuta_comite*.md"))
         last_change = read_json(self.base / layout.rel("state"), {}).get("last_change_id")
         forget_read_snapshots()
-        second = json.loads(run_ok(["sync", "ALTA", "--source", source]))
+        second = json.loads(run_ok(["sync", "ALTA", "--source", source, "--kind", "answers"]))
         self.assertEqual(second["already_loaded"], {"source_id": first["source_id"], "event_id": first["event_id"]})
         self.assertNotIn("change_id", second)
         self.assertEqual(sorted(p.name for p in (layout.artifact_path(self.base, "meetings_dir")).glob("minuta_comite*.md")), copies)
@@ -273,7 +273,7 @@ class Briefed(SnapshotWorkspaceCase):
 
     def test_regeneration_without_applied_change_keeps_review(self):
         """A-01 (Q1): brief, specs and backlog regenerated from the same answers do not clear the semantic-change review."""
-        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_comite.md")]))
+        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_comite.md"), "--kind", "meetings"]))
         change = first["event_id"]
         self.assertEqual(self.health()["verdict"], "DIRTY")
         self.regenerate()
@@ -287,7 +287,7 @@ class Briefed(SnapshotWorkspaceCase):
 
     def test_regeneration_with_applied_answer_clears_review(self):
         """A-01 (Q1): an answer applied from that change (### GAP-...) and then regenerated leaves the project CLEAN."""
-        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_con_respuesta.md")]))
+        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_con_respuesta.md"), "--kind", "meetings"]))
         self.assertIn("GAP-BUSINESS-RULES", first["sync_closed_gaps"])
         self.assertEqual(self.health()["verdict"], "DIRTY")
         self.regenerate()
@@ -295,7 +295,7 @@ class Briefed(SnapshotWorkspaceCase):
 
     def test_same_second_regeneration_clears_review(self):
         """I-1: sync then brief, specs and backlog back to back (same wall-clock second) do not leave /backlog refused."""
-        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_con_respuesta.md")]))
+        first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_con_respuesta.md"), "--kind", "meetings"]))
         self.assertIn("GAP-BUSINESS-RULES", first["sync_closed_gaps"])
         marker = read_json(self.base / layout.rel("state"), {})["suspicious_trace_links"]
         self.assertIsInstance(marker.get("recorded_at_ns"), int)
@@ -319,7 +319,7 @@ class Briefed(SnapshotWorkspaceCase):
 
     def test_prose_notice_on_stderr(self):
         """A-01: a note that changes nothing says so on stderr, and /next repeats it."""
-        code, out, err = run_all(["sync", "ALTA", "--source", self.note("nota_sponsor.md")])
+        code, out, err = run_all(["sync", "ALTA", "--source", self.note("nota_sponsor.md"), "--kind", "answers"])
         self.assertEqual(code, 0, err)
         self.assertIn(f"sentinel warning: {NOTICE}", err)
         self.assertIn(NOTICE, json.loads(out)["prose_review"]["notice"])

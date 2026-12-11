@@ -305,7 +305,7 @@ class TestFieldConsistency(unittest.TestCase):
                 "resolve-gaps": ["resolve-gaps", PID, "--source", "input/answers_alta_round2_en.md"],
                 "story-status": ["story-status", PID, "--story", "US-001", "--set", "Ready"],
                 "implementation-feedback": ["implementation-feedback", PID, "--source", "input/feedback_alta_en.json"],
-                "sync": ["sync", PID, "--source", "input/minutes_committee_en.md"],
+                "sync": ["sync", PID, "--source", "input/minutes_committee_en.md", "--kind", "meetings"],
                 "status": ["status", PID],
                 "next": ["next", PID],
             }

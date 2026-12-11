@@ -189,7 +189,7 @@ class ShieldTests(_Workspace):
 
     def test_sync_keeps_hidden_instructions_out_of_memory(self) -> None:
         ingest("Y351", self.source("req.md", BASE))
-        result = sync_change("Y351", self.source("mail.md", HIDDEN_DOC), "mail")
+        result = sync_change("Y351", self.source("mail.md", HIDDEN_DOC), "mail", kind="conversations")
         self.assertEqual(len(result["injection_signals"]), 3)
         self.assert_shielded("Y351")
 

@@ -109,7 +109,7 @@ class ProjectConfirmTests(unittest.TestCase):
                 Path("b.md").write_text(Path("a.md").read_text(encoding="utf-8").replace("5.000.000", "3.000.000"), encoding="utf-8")
                 run_ok(["init", "TVCP"])
                 run_ok(["ingest", "TVCP", "--source", "a.md"])
-                run_ok(["sync", "TVCP", "--source", "b.md"])
+                run_ok(["sync", "TVCP", "--source", "b.md", "--kind", "answers"])
                 ids = [r["id"] for r in json.loads(run_ok(["sources", "TVCP"]))["registry"]]
                 self.assertEqual(len(ids), 2)
                 result = json.loads(run_ok(["sources", "TVCP", "--id", ids[0], "--superseded-by", ids[1], "--reason", "v2"]))

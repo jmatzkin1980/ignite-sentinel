@@ -259,14 +259,12 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
                 self.assertEqual(len(warnings), 1, mode)
                 self.assertTrue(warnings[0].startswith(f"{folder}/sad.md:"), warnings)
 
-    def test_the_domain_snapshot_folders_resolve_in_both_layouts(self) -> None:
-        from sentinel.compilers.slicing import DOMAIN_CONTEXT_KEYS
+    def test_the_domain_snapshot_kinds_are_kinds_of_the_registry(self) -> None:
+        from sentinel.compilers.slicing import domain_kinds
 
-        for mode in ("legacy", "v2"):
-            with layout.active(mode):
-                for keys in DOMAIN_CONTEXT_KEYS.values():
-                    for key in keys:
-                        self.assertTrue(layout.rel(key), (mode, key))
+        for kinds in domain_kinds().values():
+            for kind in kinds:
+                self.assertIn(kind, layout.kinds())
 
     def test_a_rejected_quote_in_our_own_report_is_not_evidence(self) -> None:
         from sentinel.backlog.refinement import backlog_refinement_evidence_text

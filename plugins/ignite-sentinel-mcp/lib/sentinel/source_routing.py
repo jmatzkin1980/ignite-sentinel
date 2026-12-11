@@ -77,7 +77,17 @@ def default_authority(kind: str, key: str = "") -> str:
     name = Path(key).name.lower()
     if name and re.search(data["example_name_pattern"], name):
         return "example"
-    return str(data["authority_by_kind"].get(kind, "unclassified"))
+    from .core import layout
+
+    spec = layout.kinds().get(kind)
+    if spec is not None:  # H29a: the kind registry (spec §3.1) is the one table of default authorities
+        return spec.authority
+    return str(data["authority_by_kind"].get(kind, "unclassified"))  # a 0.5x kind, read only from a legacy row
+
+
+def role_authority(role: str) -> str:
+    """The authority a declared change role gives a row that has none of its own (spec §3.1: `by_role`)."""
+    return str(routing_data()["authority_by_role"].get(role, "unclassified"))
 
 
 def row_authority(row: dict[str, Any]) -> str:
@@ -87,7 +97,7 @@ def row_authority(row: dict[str, Any]) -> str:
     kind = str(row.get("kind", "external"))
     events = row.get("events") or []
     if kind == "external" and events and events[0].get("via") in {"initial_ingested", "change_ingested"}:
-        kind = "client_requirement"  # /ingest takes the client requirement, wherever the file sits
+        kind = "request"  # /ingest takes the client requirement, wherever the file sits
     return default_authority(kind, (row.get("paths") or [""])[0])
 
 
@@ -208,9 +218,13 @@ def resolve_precedence(scope: str, candidates: list[dict[str, str]], config: dic
     data = routing_data()
     excluded: list[dict[str, str]] = []
     eligible: list[dict[str, str]] = []
+    from .core import layout
+
     for candidate in candidates:
         authority = candidate["authority"]
-        if authority in data["never_authority"]:
+        if candidate.get("kind") == layout.UNSORTED:  # H29a (spec §3.2.3): not sorted yet, out of precedence
+            excluded.append({**candidate, "why": "unsorted: give it a kind with /sources --id F-NN --kind KIND"})
+        elif authority in data["never_authority"]:
             excluded.append({**candidate, "why": "echo: an own artifact is never an authority"})
         elif authority in data["only_in_scope"] and scope not in data["only_in_scope"][authority]:
             excluded.append({**candidate, "why": f"{authority} only has authority in {', '.join(data['only_in_scope'][authority])}"})

@@ -43,8 +43,8 @@ def walk_to_contradiction_closed() -> str:
     ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
     shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")  # GAP-USERS, GAP-ACCEPTANCE: /specs may run
     ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
-    ok("sync", P, "--source", "input/minutes_threshold.md")
-    ok("sync", P, "--source", "input/client_threshold.md")
+    ok("sync", P, "--source", "input/minutes_threshold.md", "--kind", "meetings")
+    ok("sync", P, "--source", "input/client_threshold.md", "--kind", "answers")
     contradictions = [str(r["id"]) for r in gap_rows() if str(r["id"]).startswith("GAP-CTR-")]
     assert len(contradictions) == 1, contradictions
     gap = contradictions[0]

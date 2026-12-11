@@ -126,7 +126,7 @@ class _ReleaseWalk:
         return ok("next", P).json["key"], status["next_action"]["key"], board, status["health"], ok("health", P).json["verdict"]
 
     def test_the_question_survives_replace_and_superseding_and_every_surface_names_it(self) -> None:
-        ok("sync", P, "--source", "input/minutes_prose.md")
+        ok("sync", P, "--source", "input/minutes_prose.md", "--kind", "meetings")
         self.regenerate()
         opened = [gap for gap, status in coverage_gaps() if status == "OPEN"]
         self.assertEqual(len(opened), 1, "the prose minute opened no question")
@@ -138,7 +138,7 @@ class _ReleaseWalk:
             ok("resolve-gaps", P, "--source", saved)
         self.assertEqual(self.regenerate().get("replaced_stories", {}), {}, "re-applying the saved answers replaced a story")
         Path("input/minutes_v2.md").write_text(Path("input/minutes_prose.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
-        ok("sync", P, "--source", "input/minutes_v2.md")
+        ok("sync", P, "--source", "input/minutes_v2.md", "--kind", "meetings")
         rows = ok("sources", P).json["registry"]
         source = {Path(row["paths"][0]).name: str(row["id"]) for row in rows if row.get("paths")}
         result = ok("sources", P, "--id", source["minutes_prose.md"], "--superseded-by", source["minutes_v2.md"],

@@ -45,7 +45,7 @@ class _Superseded:
         ok("init", P)
         ok("ingest", P, "--source", f"input/{cls.request[0]}")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers_v1.md")
+        ok("sync", P, "--source", "input/answers_v1.md", "--kind", "answers")
         ok("specs", P)
         ok("backlog", P)
 
@@ -61,7 +61,7 @@ class _Superseded:
     def supersede(self, second: str = "answers_v2", *, synced: bool = False) -> dict:
         """Sync `second` (unless `synced`), then say it is the new version of answers v1; returns the `/sources` result."""
         if not synced:
-            ok("sync", P, "--source", f"input/{second}.md")
+            ok("sync", P, "--source", f"input/{second}.md", "--kind", "answers")
         old, new = self.source_of("answers_v1.md"), self.source_of(f"{second}.md")
         return ok("sources", P, "--id", old, "--superseded-by", new, "--reason", "version 2 of the workshop answers").json
 
@@ -104,7 +104,7 @@ class _Superseded:
     # --- the scenarios -----------------------------------------------------------------------------------------------
 
     def test_superseding_opens_the_question_for_the_gap_the_new_version_leaves_out(self) -> None:
-        ok("sync", P, "--source", "input/answers_v2.md")
+        ok("sync", P, "--source", "input/answers_v2.md", "--kind", "answers")
         self.regenerate()
         before = self.replaced_units()
         result = self.supersede(synced=True)

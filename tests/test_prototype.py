@@ -124,7 +124,7 @@ class CommandTests(unittest.TestCase):
         Path("notes.md").write_text("Meeting notes about the claims portal, with enough words.\n", encoding="utf-8")
         self.assertEqual(self.cli("ingest", "P", "--source", "notes.md")[0], 0)
         Path("claims-portal.html").write_text(HTML, encoding="utf-8")
-        code, out = self.cli("sync", "P", "--source", "claims-portal.html")
+        code, out = self.cli("sync", "P", "--source", "claims-portal.html", "--kind", "design")
         self.assertEqual(code, 0, out)
         code, out = self.cli("prototype", "P", "--inventory")
         self.assertEqual(code, 0, out)

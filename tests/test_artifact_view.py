@@ -190,7 +190,7 @@ class ArtifactViewTest(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(
-            main(["sync", "FEEDBACK", "--source", str(sync_export), "--note", "Artifact review feedback"]),
+            main(["sync", "FEEDBACK", "--source", str(sync_export), "--kind", "answers", "--note", "Artifact review feedback"]),
             0,
         )
         state = json.loads((workspace_path("FEEDBACK", self.temp) / layout.rel("state")).read_text(encoding="utf-8"))

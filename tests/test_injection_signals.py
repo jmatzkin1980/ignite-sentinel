@@ -91,7 +91,7 @@ class RegisterTests(_Workspace):
 
     def test_sync_continues_the_numbering(self) -> None:
         ingest("INJ", self.source("req.md", BASE + SEEDED["override"] + "\n"))
-        result = sync_change("INJ", self.source("mail.md", "Client mail: " + SEEDED["governance_tampering"] + "\n"), "mail")
+        result = sync_change("INJ", self.source("mail.md", "Client mail: " + SEEDED["governance_tampering"] + "\n"), "mail", kind="conversations")
         self.assertEqual(result["injection_signals"], ["INJ-002"])
 
     def test_embedded_instruction_does_not_change_compiler_output(self) -> None:

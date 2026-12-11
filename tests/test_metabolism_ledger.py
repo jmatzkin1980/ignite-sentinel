@@ -101,7 +101,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
 
     def test_sync_structured_response_confirms_gap_and_updates_ledger(self) -> None:
         self._assume()
-        result = sync_change("METAB", self._answer("sync-answer.md"), "client sent structured answer")
+        result = sync_change("METAB", self._answer("sync-answer.md"), "client sent structured answer", kind="answers")
 
         self.assertIn(self.gap_id, result["sync_closed_gaps"])
         self.assertIn("ASM-RISK-TAXONOMY", result["knowledge_metabolism"]["validated_assumptions"])
@@ -120,7 +120,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
             "ASM-RISK-TAXONOMY is invalidated: the current queue risk taxonomy cannot use the legacy manual labels.",
             encoding="utf-8",
         )
-        result = sync_change("METAB", change, "taxonomy replacement")
+        result = sync_change("METAB", change, "taxonomy replacement", kind="answers")
 
         metabolism = result["knowledge_metabolism"]
         self.assertIn("ASM-RISK-TAXONOMY", metabolism["invalidated_assumptions"])

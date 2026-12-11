@@ -58,7 +58,7 @@ class RetiredSourceMemoryTests(unittest.TestCase):
         _run(["ingest", "RET", "--source", str(raw)])
         wrong = self.temp / "wrong.md"
         wrong.write_text(WRONG, encoding="utf-8")
-        self.source_id = _run(["sync", "RET", "--source", str(wrong)])["source_id"]
+        self.source_id = _run(["sync", "RET", "--source", str(wrong), "--kind", "answers"])["source_id"]
         self.ws = workspace_path("RET", self.temp)
 
     def tearDown(self) -> None:

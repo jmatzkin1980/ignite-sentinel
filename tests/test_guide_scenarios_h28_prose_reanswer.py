@@ -58,7 +58,7 @@ class _ProseReanswer:
 
     # --- helpers -----------------------------------------------------------------------------------------------------
     def sync(self, name: str) -> dict:
-        result = ok("sync", P, "--source", f"input/{name}.md").json
+        result = ok("sync", P, "--source", f"input/{name}.md", "--kind", "answers").json
         self.regenerate()
         return result
 
@@ -169,7 +169,7 @@ class _BeforeBacklog:
         ok("resolve-gaps", P, "--source", "input/answers.md")
 
     def test_before_the_first_backlog_it_asks_and_stamps_nothing(self) -> None:
-        ok("sync", P, "--source", "input/minutes_prose.md")
+        ok("sync", P, "--source", "input/minutes_prose.md", "--kind", "meetings")
         ok("resolve-gaps", P, "--source", "input/prose_reanswer.md")
         self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"], "one question, asked once for both prose re-answers")
         state = json.loads((workspace_path(P) / layout.rel("state")).read_text(encoding="utf-8"))

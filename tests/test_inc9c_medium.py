@@ -153,7 +153,7 @@ class ReplacedRule(unittest.TestCase):
 
     def new_rule(self) -> dict:
         P, ok = self.P, self.ok
-        sync = ok("sync", P, "--source", "input/board-note.md", "--analysis", "input/change-analysis.json").json
+        sync = ok("sync", P, "--source", "input/board-note.md", "--kind", "answers", "--analysis", "input/change-analysis.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/acceptance-answer.md")
         # H29-02 (0.52.0, SC-02): the new answer asks "replace or complement?" instead of pairing by position; the BA's

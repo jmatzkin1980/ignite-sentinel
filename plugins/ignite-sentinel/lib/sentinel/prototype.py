@@ -204,7 +204,9 @@ def _html_sources(project_id: str, only: str = "", change_id: str | None = None)
             continue
         if held is not None and (str(row.get("id")) not in held or row_role(row) != "diseno_nuevo"):
             continue
-        copies = [c for c in row.get("copies") or [] if str(c).lower().endswith(HTML_SUFFIXES)]
+        # H29a: the registered file is the row's path (dropped in place or copied once); a 0.5x row kept a copy
+        files = [str(c) for c in [*(row.get("copies") or []), *(row.get("paths") or [])] if str(c).lower().endswith(HTML_SUFFIXES)]
+        copies = [c for c in files if not Path(c).is_absolute()] or files
         if copies and (only or str(row.get("validity", "current")) == "current"):
             rows.append({"id": str(row["id"]), "copy": str(copies[0]), "validity": row.get("validity")})
     return sorted(rows, key=lambda r: r["id"])

@@ -89,7 +89,7 @@ class BacklogStalenessUnblockTests(SnapshotWorkspaceCase):
         ok(["specs", PROJECT])
         ok(["backlog", PROJECT])
         (work / "contradiction.md").write_text(CONTRADICTION, encoding="utf-8")
-        ok(["sync", PROJECT, "--source", str(work / "contradiction.md"), "--note", "contradiction.md"])
+        ok(["sync", PROJECT, "--source", str(work / "contradiction.md"), "--kind", "answers", "--note", "contradiction.md"])
         # Move the knowledge change, and the artifacts generated before it, into
         # the past, so a regeneration in the same second still counts as later
         # (timestamps have one-second granularity).

@@ -142,7 +142,7 @@ class ImpactMatrixFlowTests(unittest.TestCase):
     def _sync_meeting(self, digest: bool = False) -> dict:
         path = layout.artifact_path(self.ws, "meetings_dir", name="weekly.md")
         path.write_text(MEETING, encoding="utf-8")
-        return _run(["sync", "IMX", "--source", str(path)] + (["--digest"] if digest else []))
+        return _run(["sync", "IMX", "--source", str(path), "--kind", "answers"] + (["--digest"] if digest else []))
 
     def test_a_new_row_gets_authority_and_routed_cells(self) -> None:
         self.assertEqual(self._row("F-01")["authority"], "client_document")

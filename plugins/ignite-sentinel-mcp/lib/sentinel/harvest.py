@@ -148,8 +148,6 @@ def harvest_doc_paths(text: str) -> dict[str, str]:
 def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, str], change_id: str | None) -> None:
     """B-37: a `doc:` of B0 that points into the workspace's raw-sources folder is a document the workspace has (loaded
     with /sources or /sync); a harvest that cites one it does not have is rejected before anything is written."""
-    from .source_registry import ROLE_FOLDERS
-
     missing = []
     for name, path in doc_paths.items():
         target = base / path
@@ -160,7 +158,8 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
     if not missing:
         return
     first = missing[0][1]
-    role = next((r for r, folder in ROLE_FOLDERS.items() if first.startswith(folder + "/")), "")
+    kind = layout.kind_for_path(first)  # the role whose outside files default to this kind folder (spec §3.2.2)
+    role = next((r for r, default in layout.DEFAULT_KIND_BY_ROLE.items() if default == kind), "")
     where = f" --change {change_id}" if change_id else ""
     from .core.text import project_language
     from .core.words import localize_words

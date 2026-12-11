@@ -40,7 +40,7 @@ class ChangeIngest(SnapshotWorkspaceCase):
 
     def test_state_entry_shape(self):
         entry = list_changes("BORR")[self.out["change_id"]]
-        self.assertEqual(entry["source"], layout.rel("raw_change_request", name="pedido.md"))
+        self.assertEqual(entry["source"], layout.rel("raw_change_request", change="CHG-001", name="pedido.md"))
         self.assertEqual(entry["round"], "scope")
         self.assertEqual(entry["border"], [])
         self.assertIsNone(entry["border_confirmed_at"])

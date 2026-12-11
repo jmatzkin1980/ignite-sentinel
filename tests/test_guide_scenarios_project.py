@@ -673,7 +673,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
     def test_semantic_change_blocks_until_reviewed(self) -> None:
         h = "refuse while health is DIRTY"
         ok("quality", P)
-        sync = ok("sync", P, "--source", "input/minutes_committee_en.md").json
+        sync = ok("sync", P, "--source", "input/minutes_committee_en.md", "--kind", "meetings").json
         chg = sync["event_id"]
         self.assertRegex(chg, r"^EVT-\d{3}$")
         health = ok("health", P).json

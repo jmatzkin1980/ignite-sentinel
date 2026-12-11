@@ -88,7 +88,23 @@ def _normalize_for_match(text: str) -> str:
 
 
 def raw_input_text(base: Path) -> str:
-    """Concatenate the raw client input copied into the sources folder (top level only)."""
+    """The project's raw client input: the file `/ingest` registered (`artifacts.raw_input` of the state).
+
+    H29a: the request folder also holds what the client sends later (and the requests of earlier `--replace` runs), so
+    the folder is no longer "the raw input". A workspace whose state names no file (none ingested) falls back to the
+    top level of the request folder."""
+    raw = str(read_json(layout.artifact_path(base, "state"), {}).get("artifacts", {}).get("raw_input") or "")
+    if raw:
+        path = Path(raw) if Path(raw).is_absolute() else Path.cwd() / raw
+        if not path.is_file() and (base / raw).is_file():
+            path = base / raw
+        if not path.is_file():
+            return ""
+        if path.suffix.lower() in (".md", ".txt", ".html", ".htm"):
+            return path.read_text(encoding="utf-8")
+        from ..source_formats import read_source
+
+        return read_source(path).text  # a .docx registered in place: its extraction
     raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     chunks: list[str] = []
     if raw_dir.exists():

@@ -242,7 +242,7 @@ class DedupeTests(BrokerCase):
         (self.temp / "minutes.md").write_text(MINUTES, encoding="utf-8")
         _run(["init", self.project_id, "--brief-version", "1"])
         _run(["ingest", self.project_id, "--source", str(self.temp / "raw.md")])
-        self.source_id = _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md")])["source_id"]
+        self.source_id = _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md"), "--kind", "meetings"])["source_id"]
         self.ws = workspace_path(self.project_id)
         # `minutes*.md` also matches minutes_impact_report.md, and a directory listing is only ordered on NTFS: name the copy
         self.copy = next((layout.artifact_path(self.ws, "changes_root")).rglob("minutes.md"))
@@ -337,8 +337,8 @@ class EventTimeTests(BrokerCase):
         (self.temp / "beta.md").write_text("# Beta note\n\n- The beta decision about invoices.\n", encoding="utf-8")
         _run(["init", self.project_id, "--brief-version", "1"])
         _run(["ingest", self.project_id, "--source", str(self.temp / "raw.md")])
-        self.alpha_id = _run(["sync", self.project_id, "--source", str(self.temp / "alpha.md")])["source_id"]
-        self.beta_id = _run(["sync", self.project_id, "--source", str(self.temp / "beta.md")])["source_id"]
+        self.alpha_id = _run(["sync", self.project_id, "--source", str(self.temp / "alpha.md"), "--kind", "answers"])["source_id"]
+        self.beta_id = _run(["sync", self.project_id, "--source", str(self.temp / "beta.md"), "--kind", "answers"])["source_id"]
         self.ws = workspace_path(self.project_id)
         self.manifest_path = layout.artifact_path(self.ws, "source_manifest")
 

@@ -166,11 +166,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         path_check(root, "installers/install.sh", "Unix portable installer"),
         path_check(root, "installers/sentinel.ps1", "Windows portable Sentinel launcher"),
         path_check(root, "installers/sentinel.sh", "Unix portable Sentinel launcher"),
-        path_check(root, "input", "input folder scaffold"),
-        path_check(root, "input/client_requirement", "input client requirement scaffold"),
-        path_check(root, "input/technology_context", "input technology context scaffold"),
-        path_check(root, "input/design_context", "input design context scaffold"),
-        path_check(root, "input/interactions", "input interactions scaffold"),
+        leftover_input_check(root),
         workspace_template_check(root),
         write_check(root),
         *codex_skill_checks(root),
@@ -235,6 +231,20 @@ def python_check() -> dict[str, str]:
     if sys.version_info >= (3, 10):
         return {"name": "python>=3.10", "status": "PASS", "detail": sys.version.split()[0]}
     return {"name": "python>=3.10", "status": "FAIL", "detail": sys.version.split()[0]}
+
+
+def leftover_input_check(root: Path) -> dict[str, str]:
+    """H29a (spec §3.3): the repo `input/` folder is gone; files still in it are not read by any command."""
+    folder = root / "input"
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")) if folder.is_dir() else []
+    if not files:
+        return {"name": "leftover input folder", "status": "PASS", "detail": "no input/ folder with files"}
+    return {
+        "name": "leftover input folder",
+        "status": "WARN",
+        "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with "
+                   "/sources PROJECT_ID --load PATH --kind KIND (or drop it in the project's 1_sources/<kind>/ and run /sync)"),
+    }
 
 
 def path_check(root: Path, relative: str, label: str) -> dict[str, str]:

@@ -198,7 +198,7 @@ class AssociativeMetabolismIntegrationTests(unittest.TestCase):
             "severity matrix the operations team began using this quarter.",
             encoding="utf-8",
         )
-        result = sync_change("ASSOC", change, "operations update")
+        result = sync_change("ASSOC", change, "operations update", kind="answers")
         metabolism = result["knowledge_metabolism"]
 
         # Hash mode (no semantic embedder) → deterministic behavior, no findings.

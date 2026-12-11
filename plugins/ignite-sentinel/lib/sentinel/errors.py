@@ -61,6 +61,13 @@ class InputError(SentinelError, RuntimeError):
     code = EXIT_INPUT
 
 
+class UsageError(SentinelError, ValueError):
+    """A command given without an option it needs (H29a: a file from outside the workspace without `--kind`): exit 2,
+    like an argparse error."""
+
+    code = EXIT_USAGE
+
+
 class GateRefusal(SentinelError, RuntimeError):
     code = EXIT_GATE
 

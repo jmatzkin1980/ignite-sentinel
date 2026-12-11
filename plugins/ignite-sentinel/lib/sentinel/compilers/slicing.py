@@ -18,50 +18,49 @@ from .specs import read_spec_units
 from ..source_registry import declared_role_files
 
 
-# The folders (layout keys) each domain reads. The 0.5x `changes_root` (`07_changes`) held the client responses,
-# meetings, mail and domain updates; in v2 it is `1_sources` itself, as wide as the other keys together (ruling R17),
-# so v2 names those four folders, and the domain-updates one (the root of `1_sources`) gives only its loose files.
-_LEGACY_DOMAIN_CONTEXT_KEYS = {
-    "Product": ("raw_client_requirement", "raw_business_context", "raw_interactions", "changes_root"),
-    "Technology": ("raw_technology_context",),
-    "Design": ("raw_design_context",),
-    "Quality": ("raw_quality_context",),
-    "Delivery": ("changes_root",),
-}
-_CHANGE_INPUT_KEYS = ("answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir")
+# H29a (spec §3.1, §8): each domain's context snapshot groups the files of the project's `1_sources/` by the kind of
+# their F-NN row (`row.kind`, stored at registration; the folder's kind for a file not registered yet), and each kind
+# feeds the backlog domain of its memory domain. `regulations` (memory domain `compliance`, lens business) feeds Product:
+# the snapshot domains are the delivery teams the stories are built for, and none of them is a compliance team; its
+# lens is business. Delivery reads what arrives during the project: answers, meetings, conversations and unsorted files.
+_SNAPSHOT_DOMAIN = {"product": "Product", "business": "Product", "compliance": "Product", "technical": "Technology",
+                    "design": "Design", "quality": "Quality"}
+SNAPSHOT_DOMAINS = ("Product", "Technology", "Design", "Quality", "Delivery")
 
 
-def domain_context_keys() -> dict[str, tuple[str, ...]]:
-    """The layout keys each domain's context snapshot reads, in the active layout."""
-    if layout.ACTIVE == "legacy":
-        return dict(_LEGACY_DOMAIN_CONTEXT_KEYS)
-    return {
-        "Product": ("raw_client_requirement", "raw_business_context", "raw_interactions", *_CHANGE_INPUT_KEYS),
-        "Technology": ("raw_technology_context",),
-        "Design": ("raw_design_context",),
-        "Quality": ("raw_quality_context",),
-        "Delivery": _CHANGE_INPUT_KEYS,
-    }
+def domain_kinds() -> dict[str, tuple[str, ...]]:
+    """The kinds of `1_sources/` each domain's context snapshot reads (from `layout.kinds()`)."""
+    found: dict[str, list[str]] = {domain: [] for domain in SNAPSHOT_DOMAINS}
+    for kind, spec in layout.kinds().items():
+        found[_SNAPSHOT_DOMAIN[spec.domain]].append(kind)
+        if spec.lens == "interactions" or kind == layout.UNSORTED:
+            found["Delivery"].append(kind)
+    return {domain: tuple(kinds) for domain, kinds in found.items()}
 
 
-DOMAIN_CONTEXT_KEYS = domain_context_keys()
+def _source_files_by_kind(project_id: str, base: Path) -> dict[str, list[Path]]:
+    """The files under the project's `1_sources/`, grouped by the kind of their row (or of their folder)."""
+    from ..sources import load_source_manifest
 
-
-def _domain_files(base: Path, keys: tuple[str, ...]) -> list[Path]:
-    """The files under the folders of ``keys``; a folder that is the root of the sources gives only its loose files.
-
-    In v2 the root of the sources (`domain_updates_dir`) holds every other source folder, so it is read apart and never
-    folds the rest into it."""
     root = layout.sources_dir(base)
-    paths = [layout.artifact_path(base, key) for key in keys]
-    loose = layout.ACTIVE != "legacy" and root in paths
-    found: list[Path] = []
-    for path in layout.outermost(p for p in paths if not (loose and p == root)):
-        if path.exists():
-            found += sorted(path.rglob("*"))
-    if loose and root.exists():
-        found += sorted(item for item in root.glob("*") if item.is_file())
-    return list(dict.fromkeys(found))
+    if not root.is_dir():
+        return {}
+    by_key: dict[str, str] = {}
+    markers = (base.as_posix() + "/", f"/projects/{base.name}/")
+    for row in load_source_manifest(project_id).get("registry", []):
+        for value in row.get("paths") or []:
+            text = str(value).replace("\\", "/")
+            marker = next((m for m in markers if m in text), None)
+            if marker and row.get("kind"):
+                by_key[text.split(marker, 1)[1]] = str(row["kind"])
+    grouped: dict[str, list[Path]] = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(base).as_posix()
+        kind = by_key.get(relative) or layout.kind_for_path(relative) or layout.UNSORTED
+        grouped.setdefault(kind, []).append(path)
+    return grouped
 
 
 BACKLOG_STORY_SEEDS = [
@@ -1320,15 +1319,13 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
     base = workspace_path(project_id)
     domains: dict[str, Any] = {}
     all_hash = sha256()
-    regeneration = layout.artifact_path(base, "regeneration_dir")
-    with_role = declared_role_files(project_id, base)  # v2: kept out by role, not by folder (ruling R17)
-    for domain, keys in domain_context_keys().items():
+    with_role = declared_role_files(project_id, base)  # kept out by role, not by folder (ruling R17)
+    by_kind = _source_files_by_kind(project_id, base)
+    for domain, kinds in domain_kinds().items():
         files: list[dict[str, str]] = []
         domain_hash = sha256()
-        for item in _domain_files(base, keys):
-            if regeneration in item.parents:
-                continue
-            if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
+        for item in sorted({path for kind in kinds for path in by_kind.get(kind, [])}):
+            if item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
                 relative = item.relative_to(base).as_posix()
                 if relative in with_role:
                     continue

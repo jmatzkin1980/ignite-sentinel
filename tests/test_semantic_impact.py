@@ -75,7 +75,7 @@ class SemanticImpactTest(unittest.TestCase):
         change = self.temp / "semantic-change.md"
         change.write_text("The dashboard is no longer in scope; replace it with a workflow export instead.", encoding="utf-8")
 
-        result = sync_change("IMPACT", change, "semantic scope change")
+        result = sync_change("IMPACT", change, "semantic scope change", kind="answers")
 
         links = result["suspicious_trace_links"]
         self.assertGreaterEqual(len(links), 2)

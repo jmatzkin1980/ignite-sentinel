@@ -32,7 +32,7 @@ class PhantomChangeIdTests(SnapshotWorkspaceCase):
     def test_project_sync_prints_no_change_id(self) -> None:
         note = self.temp / "minutes.md"
         note.write_text("Subject: Review cadence: weekly\n\nThe team met.\n", encoding="utf-8")
-        out = self._json(["sync", "PHANT", "--source", str(note)])
+        out = self._json(["sync", "PHANT", "--source", str(note), "--kind", "answers"])
         self.assertNotIn("change_id", out)
         self.assertRegex(out["event_id"], EVENT)
         self.assertNotIn("CHG-", json.dumps(out))
@@ -40,7 +40,7 @@ class PhantomChangeIdTests(SnapshotWorkspaceCase):
     def test_validate_accepts_the_event_node(self) -> None:
         note = self.temp / "minutes.md"
         note.write_text("Subject: Review cadence: weekly"+chr(10), encoding="utf-8")
-        run_ok(["sync", "PHANT", "--source", str(note)])
+        run_ok(["sync", "PHANT", "--source", str(note), "--kind", "answers"])
         code, out = run_cli(["validate", "PHANT"])
         self.assertNotIn("prefix does not match", out)
 
@@ -64,7 +64,7 @@ class PhantomChangeIdTests(SnapshotWorkspaceCase):
         # `--change` keeps its CHG-nnn; the project events before it (EVT-nnn) are not changes
         note = self.temp / "minutes.md"
         note.write_text("Subject: Review cadence: weekly\n\nThe team met.\n", encoding="utf-8")
-        event = self._json(["sync", "PHANT", "--source", str(note)])["event_id"]
+        event = self._json(["sync", "PHANT", "--source", str(note), "--kind", "answers"])["event_id"]
         request = self.temp / "request.md"
         request.write_text("# Change\nAdd a weekly digest of the risk queues.\n", encoding="utf-8")
         out = self._json(["ingest", "PHANT", "--source", str(request), "--change"])

@@ -77,8 +77,8 @@ class LifecycleMixin:
             (cls.template / "new.md").write_text(NEW, encoding="utf-8")
             _run(["init", PID, "--brief-version", "1"])
             _run(["ingest", PID, "--source", str(cls.template / "raw.md")])
-            cls.old_id = _run(["sync", PID, "--source", str(cls.template / "old.md")])["source_id"]
-            cls.new_id = _run(["sync", PID, "--source", str(cls.template / "new.md")])["source_id"]
+            cls.old_id = _run(["sync", PID, "--source", str(cls.template / "old.md"), "--kind", "answers"])["source_id"]
+            cls.new_id = _run(["sync", PID, "--source", str(cls.template / "new.md"), "--kind", "answers"])["source_id"]
         finally:
             os.chdir(cls.old_cwd)
 

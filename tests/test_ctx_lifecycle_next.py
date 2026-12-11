@@ -64,7 +64,7 @@ class LifecycleTests(unittest.TestCase):
         reply = self.temp / layout.folder_name("meetings_dir") / "tech-reply.md"
         reply.parent.mkdir()
         reply.write_text(f"# Reply to {self.ctx}\n\nThe stack is Postgres and Python.\n", encoding="utf-8")
-        result = sync_change("CTXL", reply, "tech reply")
+        result = sync_change("CTXL", reply, "tech reply", kind="answers")
         self.assertEqual(result["answered_context_requests"], [self.ctx])
         self.assertEqual(self._status(), "answered")
         history = load_ctx_lifecycle("CTXL")[self.ctx]["history"]
@@ -73,13 +73,13 @@ class LifecycleTests(unittest.TestCase):
 
         again = self.temp / layout.folder_name("meetings_dir") / "tech-reply-2.md"
         again.write_text(f"# More on {self.ctx}\n", encoding="utf-8")
-        self.assertEqual(sync_change("CTXL", again, "more")["answered_context_requests"], [])  # only active moves
+        self.assertEqual(sync_change("CTXL", again, "more", kind="answers")["answered_context_requests"], [])  # only active moves
 
     def test_a_change_that_does_not_cite_it_leaves_it_alone(self) -> None:
         other = self.temp / layout.folder_name("meetings_dir") / "other.md"
         other.parent.mkdir()
         other.write_text("# Notes\n\nCTX-0999 and XCTX-001 are not this request.\n", encoding="utf-8")
-        self.assertEqual(sync_change("CTXL", other, "x")["answered_context_requests"], [])
+        self.assertEqual(sync_change("CTXL", other, "x", kind="answers")["answered_context_requests"], [])
         self.assertEqual(self._status(), "active")
 
     def test_transitions(self) -> None:

@@ -187,7 +187,7 @@ class _ProseWithOpenQuestion:
         _ProjectCoverage.build_workspace.__func__(cls)
         shutil.copy(FX2C / f"minutes_prose_{cls.language}.md", "input/minutes.md")
         ok("resolve-gaps", P, "--source", "input/one-rule.md")
-        ok("sync", P, "--source", "input/minutes.md")
+        ok("sync", P, "--source", "input/minutes.md", "--kind", "meetings")
 
     def question(self) -> str:
         found = [gap for gap, status in coverage_gaps() if status == "OPEN"]
@@ -243,7 +243,7 @@ class _ProseAndSuperseded:
         ok("init", P)
         ok("ingest", P, "--source", "input/request.md")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers_v1.md")
+        ok("sync", P, "--source", "input/answers_v1.md", "--kind", "answers")
         ok("specs", P)
         ok("backlog", P)
 
@@ -260,18 +260,18 @@ class _ProseAndSuperseded:
         return sorted(i for i, e in questions(P).items() if e.get("status") == "open" and e.get("key") == gap)
 
     def test_prose_first_then_the_new_version_asks_once(self) -> None:
-        ok("sync", P, "--source", "input/answers_v2_prose.md")
+        ok("sync", P, "--source", "input/answers_v2_prose.md", "--kind", "answers")
         first = self.open_about("GAP-BUSINESS-RULES")
         self.assertEqual(len(first), 1)
         self.supersede("answers_v2_prose.md")
         self.assertEqual(self.open_about("GAP-BUSINESS-RULES"), first, "a second question about the same rule was opened")
 
     def test_the_new_version_first_then_prose_asks_once(self) -> None:
-        ok("sync", P, "--source", "input/minutes.md")  # answers GAP-ACCEPTANCE only: the new version of v1 leaves the rule out
+        ok("sync", P, "--source", "input/minutes.md", "--kind", "meetings")  # answers GAP-ACCEPTANCE only: the new version of v1 leaves the rule out
         self.supersede("minutes.md")
         first = self.open_about("GAP-BUSINESS-RULES")
         self.assertEqual(len(first), 1)
-        ok("sync", P, "--source", "input/answers_v2_prose.md")
+        ok("sync", P, "--source", "input/answers_v2_prose.md", "--kind", "answers")
         self.assertEqual(self.open_about("GAP-BUSINESS-RULES"), first, "a second question about the same rule was opened")
 
 

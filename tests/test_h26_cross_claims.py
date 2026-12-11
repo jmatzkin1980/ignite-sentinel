@@ -163,11 +163,12 @@ class Validate(SnapshotWorkspaceCase):
         self.assertEqual(len(result), 5)
         divergence = result[4]
         pedido = divergence["citations"][0]
-        self.assertEqual(pedido["path"], layout.rel("raw_change_request", name="pedido.md"))
-        text = (layout.artifact_path(workspace_path(PID), "raw_change_request", name="pedido.md")).read_text(encoding="utf-8").splitlines()
+        self.assertEqual(pedido["path"], layout.rel("raw_change_request", change="CHG-001", name="pedido.md"))
+        text = (layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido.md")).read_text(encoding="utf-8").splitlines()
         self.assertIn("RN-02", text[pedido["line"] - 1])
         design = divergence["citations"][1]
-        self.assertTrue(design["path"].startswith(f"{layout.rel('sources_root')}/"))
+        # H29a Task 10a: a new design loaded from outside is the change's own source (`4_changes/CHG-001/1_sources/design/`)
+        self.assertTrue(design["path"].startswith("4_changes/CHG-001/1_sources/design/"), design["path"])
         self.assertEqual(design["line"], 9)
         result, errors = validate_claims(PID, CID, "contradicciones", self.claims("cruce_contradicciones.md"))
         self.assertEqual(errors, [])

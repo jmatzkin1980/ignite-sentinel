@@ -203,6 +203,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         "source_format": {"kind": extracted.kind, "images": len(extracted.images),
                           "comments": extracted.comments, "warning": extracted.warning},
         "impact_report_id": impact_id,
+        "impact_report": str(impact_path.as_posix()),
         "source": str(source.as_posix()),
         "path": str(target.as_posix()),
         "affected": affected,
@@ -615,12 +616,19 @@ AUTHORITY_HINT = (
 )
 
 
+UNSORTED_HINT = (
+    "{source_id} sits at the root of 1_sources/ (kind `unsorted`): it is indexed, but out of cross-reads and precedence. "
+    "Say what it is: /sources {project_id} --id {source_id} --kind KIND (the file moves into that folder)."
+)
+
+
 def source_authority_report(project_id: str, source_id: str) -> dict[str, object]:
     row = source_row(project_id, source_id) or {}
     authority = str(row.get("authority") or "unclassified")
     report: dict[str, object] = {"source_id": source_id, "authority": authority}
     if authority == "unclassified":
-        report["next_step"] = AUTHORITY_HINT.format(project_id=project_id, source_id=source_id)
+        hint = UNSORTED_HINT if row.get("kind") == layout.UNSORTED else AUTHORITY_HINT
+        report["next_step"] = hint.format(project_id=project_id, source_id=source_id)
     return report
 
 

@@ -373,7 +373,7 @@ def sync_change_scope(
     """`/sync --change`: load the new source of a change by role, confirm its version and re-cross what it touched."""
     from .core.io import forget_read_snapshots
     from .readiness_verdict import change_next_step
-    from .source_registry import ROLE_FOLDERS, mark_pending_version, normalize_role
+    from .source_registry import mark_pending_version, normalize_role
     from .sources import discover_source_novelty, iter_source_files, load_source, save_source_manifest, update_source
 
     _refuse_event_id(project_id, change_id)
@@ -399,8 +399,10 @@ def sync_change_scope(
     if source is not None:
         targets.append((source, str(role)))
     else:
-        for folder_role, folder in ROLE_FOLDERS.items():
-            files = iter_source_files(base / folder)
+        # H29a: the change's own kind folders first, then the project's (shared by every change): a kind a role
+        # defaults to (spec §3.2.2) is where a file of that role is looked for.
+        for folder_role, kind in layout.DEFAULT_KIND_BY_ROLE.items():
+            files = [*iter_source_files(layout.sources_dir(base, kind, change_id)), *iter_source_files(layout.sources_dir(base, kind))]
             for item in discover_source_novelty(project_id, paths=files)["pending"]:
                 if _belongs_elsewhere(project_id, change_id, str(item["key"])):
                     continue  # the role folders are shared: a file of another change is not this change's news

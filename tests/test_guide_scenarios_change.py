@@ -484,7 +484,7 @@ def retire_and_stale() -> Run:
         run.do("specs", "specs", PID)
         run.do("backlog", "backlog", PID)
         run.do("health_before", "health", PID)
-        sync = run.do("sync", "sync", PID, "--source", f("minutes.md"))
+        sync = run.do("sync", "sync", PID, "--source", f("minutes.md"), "--kind", "meetings")
         source, change = sync.json["source_id"], sync.json["event_id"]
         run.facts.update(source=source, change=change)
         run.do("health_after_sync", "health", PID)

@@ -176,7 +176,7 @@ class SecretPathTests(_Workspace):
 
     def test_sync_source_keeps_credentials_out_of_memory_and_retrieve(self) -> None:
         ingest("S336", self.source("req.md", BASE))
-        result = sync_change("S336", self.source("meeting.md", "Client meeting notes.\n" + SECRET_DOC), "meeting")
+        result = sync_change("S336", self.source("meeting.md", "Client meeting notes.\n" + SECRET_DOC), "meeting", kind="meetings")
         self.assertEqual(result["secret_redactions"], 4)
         everything = self.workspace_text("S336")
         retrieved = self.retrieved_text("S336", SECRET_QUERY)
@@ -235,7 +235,7 @@ class InjectionShieldTests(_Workspace):
 
     def test_sync_then_full_reindex_stays_shielded(self) -> None:
         ingest("Y336", self.source("req.md", BASE))
-        result = sync_change("Y336", self.source("mail.md", HOSTILE_DOC), "mail")
+        result = sync_change("Y336", self.source("mail.md", HOSTILE_DOC), "mail", kind="conversations")
         self.assertGreaterEqual(len(result["injection_signals"]), 3)
         self.assert_shielded("Y336")
         reindex_workspace("Y336", full=True)
@@ -243,7 +243,7 @@ class InjectionShieldTests(_Workspace):
 
     def test_shielded_source_is_still_retrievable(self) -> None:
         ingest("K336", self.source("req.md", BASE))
-        sync_change("K336", self.source("mail.md", HOSTILE_DOC), "mail")
+        sync_change("K336", self.source("mail.md", HOSTILE_DOC), "mail", kind="conversations")
         reindex_workspace("K336", full=True)
         self.assertIn("queue risk per team", self.retrieved_text("K336", "dashboard queue risk per team"))
 

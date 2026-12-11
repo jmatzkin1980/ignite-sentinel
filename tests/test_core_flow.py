@@ -295,7 +295,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["ingest", "NOVA", "--source", str(complete)]), 0)
         self.assertEqual(main(["specs", "NOVA"]), 0)
         self.assertEqual(main(["backlog", "NOVA"]), 0)
-        self.assertEqual(main(["sync", "NOVA", "--source", str(change), "--note", "client follow-up"]), 0)
+        self.assertEqual(main(["sync", "NOVA", "--source", str(change), "--kind", "answers", "--note", "client follow-up"]), 0)
         graph = (layout.artifact_path(workspace_path("NOVA", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "change"', graph)
         self.assertIn('"relation": "may_impact"', graph)
@@ -369,7 +369,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         update = self.temp / "input" / "design_context" / "prototype-update.html"
         update.parent.mkdir(parents=True)
         update.write_text("<html><body>Empty state copy for no risk queues.</body></html>", encoding="utf-8")
-        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--note", "design prototype update"]), 0)
+        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--kind", "answers", "--note", "design prototype update"]), 0)
         manifest = json.loads((layout.artifact_path(workspace_path("HTML", self.temp), "source_manifest")).read_text(encoding="utf-8"))
         self.assertIn("input/design_context/prototype-update.html", manifest["sources"])
         synced_copy = layout.artifact_path(workspace_path("HTML", self.temp), "domain_updates_dir", name="prototype-update.html")
@@ -386,7 +386,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
             "New note: the dashboard should improve operational throughput by 40 percent.",
             encoding="utf-8",
         )
-        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(change), "--note", "late metric uncertainty"]), 0)
+        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(change), "--kind", "answers", "--note", "late metric uncertainty"]), 0)
         after = (layout.artifact_path(workspace_path("SYNCGAP", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("| sync |", after.lower())
         self.assertIn("GAP-METRIC-SOURCE", after)
@@ -397,7 +397,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
             "Another note: the dashboard should improve operational throughput by 40 percent.",
             encoding="utf-8",
         )
-        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(same_gap_again), "--note", "duplicate uncertainty"]), 0)
+        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(same_gap_again), "--kind", "answers", "--note", "duplicate uncertainty"]), 0)
         final = (layout.artifact_path(workspace_path("SYNCGAP", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertEqual(final.count("GAP-METRIC-SOURCE"), after.count("GAP-METRIC-SOURCE"))
 
@@ -955,7 +955,7 @@ Second section paragraph.
         regen_dir = layout.artifact_path(workspace_path("REGEN", self.temp), "regeneration_dir")
         self.assertFalse(regen_dir.exists())  # first generation: no diff
 
-        self.assertEqual(main(["sync", "REGEN", "--source", str(change), "--note", "client follow-up"]), 0)
+        self.assertEqual(main(["sync", "REGEN", "--source", str(change), "--kind", "answers", "--note", "client follow-up"]), 0)
         raw_dir = layout.artifact_path(workspace_path("REGEN", self.temp), "raw_client_requirement")
         (raw_dir / "follow-up-note.md").write_text(
             "The client confirms the dashboard must also flag SLA breach risk by queue before standup.",

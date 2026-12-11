@@ -648,6 +648,17 @@ def kind_for_path(rel_path: str) -> str | None:
     return UNSORTED
 
 
+def change_for_path(rel_path: str) -> str | None:
+    """The change (``CHG-NNN``) whose folder ``4_changes/CHG-NNN/`` holds ``rel_path``, or None (project level)."""
+    match = _CHANGE_PREFIX_RE.match(_project_relative(rel_path))
+    return match.group(0).rstrip("/").rsplit("/", 1)[-1].upper() if match else None
+
+
+def is_under_sources(rel_path: str) -> bool:
+    """``rel_path`` sits in ``1_sources/`` of the project or of a change (where a dropped file is registered in place)."""
+    return kind_for_path(rel_path) is not None
+
+
 def is_own_artifact(rel_path: str) -> bool:
     """A path Sentinel wrote (echo, never authority): ``2_work/``, ``3_deliverables/`` (of the project or a change)
     or ``.sentinel/``. Replaces ``own_artifact_path_pattern`` (spec §4)."""

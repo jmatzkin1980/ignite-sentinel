@@ -81,7 +81,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
 
     def scope_cut(self) -> str:
         (self.temp / "scope-cut.md").write_text(SCOPE_CUT, encoding="utf-8")
-        result = ok(["sync", PROJECT, "--source", str(self.temp / "scope-cut.md"), "--note", "steering decision"])
+        result = ok(["sync", PROJECT, "--source", str(self.temp / "scope-cut.md"), "--kind", "answers", "--note", "steering decision"])
         self.assertTrue(result["suspicious_trace_links"], "the change words must flag the trace links")
         return str(result["event_id"])
 
@@ -143,7 +143,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
     def test_a_neutral_sync_does_not_wipe_a_pending_review(self) -> None:
         change = self.scope_cut()
         (self.temp / "note.md").write_text("Minutes: the team met and agreed the agenda.\n", encoding="utf-8")
-        ok(["sync", PROJECT, "--source", str(self.temp / "note.md"), "--note", "minutes"])
+        ok(["sync", PROJECT, "--source", str(self.temp / "note.md"), "--kind", "answers", "--note", "minutes"])
         findings = [f for f in run_health(PROJECT)["findings"] if SEMANTIC in f]
         self.assertEqual(len(findings), 1)
         self.assertIn(change, findings[0])

@@ -171,7 +171,7 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         ok("quality", P)
         r = cls.r
         ok("story-status", P, "--story", "US-001", "--set", "Ready")  # freezes its criteria
-        sync = ok("sync", P, "--source", "input/sync_note_board_en.md", "--analysis", "input/sync_analysis_board_en.json").json
+        sync = ok("sync", P, "--source", "input/sync_note_board_en.md", "--kind", "answers", "--analysis", "input/sync_analysis_board_en.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/sync_answer_acceptance_en.md")  # the second acceptance answer
         # H29-02 (0.52.0, SC-02): the second answer asks "replace or complement?"; the page's walk answers A (replace)
@@ -186,7 +186,7 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         ok("backlog-status", P)
         ok("trace", P, "--reviewed", sync["event_id"], "--reason", "the board note was applied as the second acceptance answer")
         r["refine"] = ok("refine-backlog", P, "--source", "input/refinement_alta_en.json").json
-        r["sync"] = ok("sync", P, "--source", "input/sync_unit_note_en.md").json
+        r["sync"] = ok("sync", P, "--source", "input/sync_unit_note_en.md", "--kind", "answers").json
         r["status"] = ok("status", P, "--full").json
         try:
             from sentinel.mcp import run_cli

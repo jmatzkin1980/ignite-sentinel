@@ -108,7 +108,7 @@ class InvalidateNotDeleteIntegrationTests(unittest.TestCase):
             "ASM-RISK-TAXONOMY is no longer valid; the queue risk taxonomy was replaced by a new severity matrix.",
             encoding="utf-8",
         )
-        result = sync_change("IND", change, "taxonomy replaced")
+        result = sync_change("IND", change, "taxonomy replaced", kind="answers")
         metabolism = result["knowledge_metabolism"]
         self.assertIn("ASM-RISK-TAXONOMY", metabolism["invalidated_assumptions"])
         # The prior ASSUMED unit is preserved in append-only history, not deleted.

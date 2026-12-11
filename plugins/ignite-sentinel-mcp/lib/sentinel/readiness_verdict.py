@@ -423,6 +423,11 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                          "file and run /resolve-gaps. Until then both rules are held pending and build no story.",
                          "/resolve-gaps {pid} --source PATH"),
     "brief": ("Generate the Project Brief", "Run /brief PROJECT_ID.", "/brief {pid}"),
+    # H29a (spec §3.2.3): an unsorted source (root of 1_sources/) is indexed but out of cross-reads and precedence
+    "unsorted_source": ("Give an unsorted source its kind",
+                        "{id} sits at the root of 1_sources/ (unsorted): it is indexed, but no cross-read or precedence "
+                        "rule reads it. Say what it is with /sources --id {id} --kind KIND; the file moves into that folder.",
+                        "/sources {pid} --id {id} --kind KIND"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
                       "The project brief is missing although the project is past it; regenerate it before going on.",
@@ -467,6 +472,27 @@ OVERLAP_TEXT = {
            "extraída) u `Opción: C` (dos reglas distintas, se conservan las dos) bajo cada pregunta en un archivo de "
            "respuestas y corré /resolve-gaps. Hasta entonces las dos reglas quedan pendientes y no arman historias."),
 }
+UNSORTED_TEXT = {
+    "en": (NEXT_STEPS["unsorted_source"][0], NEXT_STEPS["unsorted_source"][1]),
+    "es": ("Darle su kind a una fuente sin clasificar",
+           "{id} está en la raíz de 1_sources/ (sin clasificar): se indexa, pero ningún cruce ni regla de precedencia la "
+           "lee. Decí qué es con /sources --id {id} --kind KIND; el archivo se mueve a esa carpeta."),
+}
+
+
+def first_unsorted_source(project_id: str) -> str | None:
+    """The first current F-NN row of kind `unsorted` whose file is still at the root of `1_sources/` (spec §3.2.3)."""
+    from .sources import load_source_manifest
+
+    for row in load_source_manifest(project_id).get("registry", []):
+        if row.get("kind") == layout.UNSORTED and row.get("validity", "current") == "current":
+            for key in row.get("paths") or []:
+                path = Path(key) if Path(key).is_absolute() else Path.cwd() / key
+                if path.is_file() and layout.kind_for_path(str(key)) == layout.UNSORTED:
+                    return str(row["id"])
+    return None
+
+
 POST_BRIEF_STAGES = {"READY_FOR_SPECS", "SPECS_BELOW_THRESHOLD", "READY_FOR_BACKLOG"}
 
 
@@ -580,8 +606,11 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     # IMP-448: `/next` and `/status` read the same result: DIRTY if and only if a line blocks (a transient line never does).
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
+    unsorted_id: str | None = None
     if nothing_ingested(project_id, state):
         key = "ingest"
+    elif (unsorted_id := first_unsorted_source(project_id)):
+        key = "unsorted_source"  # H29a (spec §3.2.3): a file waiting at the root of 1_sources/ is given a kind first
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"
     elif (overlap_ids := open_overlap_question_ids(project_id)):
@@ -627,6 +656,10 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     if key == "overlap_question":
         title, text = OVERLAP_TEXT[project_language(project_id)]
         text = text.format(ids=", ".join(overlap_ids))
+    if key == "unsorted_source":
+        title, text = UNSORTED_TEXT[project_language(project_id)]
+        text = text.format(id=unsorted_id)
+        command = command.replace("{id}", str(unsorted_id))
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):

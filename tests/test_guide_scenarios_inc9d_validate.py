@@ -81,7 +81,7 @@ class TestValidateTexts(SnapshotWorkspaceCase):
             build_to_backlog("pedido_alta.md", "respuestas_alta.md", FX_ES)
             stage(["minuta_comite.md"], FX_ES)
             ok("quality", P)
-            ok("sync", P, "--source", "input/minuta_comite.md")  # a semantic change: /health lists a blocker
+            ok("sync", P, "--source", "input/minuta_comite.md", "--kind", "meetings")  # a semantic change: /health lists a blocker
         finally:
             os.chdir(old)
         shutil.copytree(cls._es_work, cls._es_snapshot)

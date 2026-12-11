@@ -97,7 +97,7 @@ class _RetiredBySupersededSource:
         ok("init", P)
         ok("ingest", P, "--source", f"input/{cls.request[0]}")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers/workshop-v1.md")
+        ok("sync", P, "--source", "input/answers/workshop-v1.md", "--kind", "meetings")
         ok("specs", P)
         if cls.backlog:
             ok("backlog", P)
@@ -107,7 +107,7 @@ class _RetiredBySupersededSource:
         v2 = (f"Version 2 of the Purchasing workshop answers.\n\n- Delta: REMOVED {marker} (the draft reminder is dropped)\n\n"
               + answer_block("GAP-USERS", t["users_v2"], "workshop 2026-11-29"))
         Path("input/answers/workshop-v2.md").write_text(v2, encoding="utf-8")
-        ok("sync", P, "--source", "input/answers/workshop-v2.md")
+        ok("sync", P, "--source", "input/answers/workshop-v2.md", "--kind", "meetings")
         rows = ok("sources", P).json["registry"]
         ids = {Path(path).name: str(row["id"]) for row in rows for path in row["paths"]}
         result = ok("sources", P, "--id", ids["workshop-v1.md"], "--superseded-by", ids["workshop-v2.md"],
@@ -315,8 +315,8 @@ class TestReplacedAndDrafts(unittest.TestCase):
         ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
         Path("input/answers/v1.md").write_text(REANSWER_V1, encoding="utf-8")
         Path("input/answers/v2.md").write_text(REANSWER_V2, encoding="utf-8")
-        ok("sync", P, "--source", "input/answers/v1.md")
-        ok("sync", P, "--source", "input/answers/v2.md")
+        ok("sync", P, "--source", "input/answers/v1.md", "--kind", "answers")
+        ok("sync", P, "--source", "input/answers/v2.md", "--kind", "answers")
         (question, _status), = coverage_gaps()
         Path("input/coverage-answer.md").write_text(coverage_answer("en", question, option), encoding="utf-8")
         ok("resolve-gaps", P, "--source", "input/coverage-answer.md")

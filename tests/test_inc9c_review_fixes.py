@@ -64,7 +64,7 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
         self.ws = workspace_path(P, self.dir)
 
     def second_acceptance_answer(self) -> None:
-        sync = ok("sync", P, "--source", "input/board-note.md", "--analysis", "input/change-analysis.json").json
+        sync = ok("sync", P, "--source", "input/board-note.md", "--kind", "answers", "--analysis", "input/change-analysis.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/acceptance-answer.md")
 

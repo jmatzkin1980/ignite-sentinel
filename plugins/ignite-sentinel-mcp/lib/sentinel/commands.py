@@ -182,6 +182,8 @@ def _sync(p: argparse.ArgumentParser) -> None:
                                     "confirm the version and re-cross what it touched")
     p.add_argument("--role", help="H27: with --change and --source: request|baseline|prior_plan|new_design (the Spanish keys pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
     p.add_argument("--supersedes", help="H27: with --change and --source: the F-NN row this source replaces")
+    p.add_argument("--kind", help="H29a: with --source from outside the workspace, the 1_sources/ folder it is copied to "
+                                  "(request, answers, meetings, conversations, design, technology, regulations, product, quality)")
 
 
 def _scrutinize(p: argparse.ArgumentParser) -> None:
@@ -304,6 +306,10 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
                    help="with --change and --reason, the change has no baseline to load")
     p.add_argument("--keep-single", action="store_true", dest="keep_single",
                    help="with --change and --reason, the BA decides the change stays one change")
+    # H29a (spec §3.2): the kind of 1_sources/ a file goes to (--load from outside) or moves to (--id F-NN)
+    p.add_argument("--kind", help="request, answers, meetings, conversations, design, technology, regulations, product or "
+                                  "quality: with --load, the folder an outside file is copied to (default: the role's); "
+                                  "with --id F-NN, moves the row's file to that folder")
 
 
 def _export(p: argparse.ArgumentParser) -> None:

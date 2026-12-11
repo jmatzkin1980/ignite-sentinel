@@ -149,7 +149,7 @@ class PromotionEventIntegrationTests(unittest.TestCase):
         )
         from sentinel.sync import sync_change
 
-        sync_change("PIN", change, "taxonomy replaced")
+        sync_change("PIN", change, "taxonomy replaced", kind="answers")
         events = promotion_events("PIN")
         statuses = [e["status"] for e in events if e["origin_ref"] == "ASM-RISK-TAXONOMY"]
         self.assertEqual(statuses, ["promoted", "revoked"])

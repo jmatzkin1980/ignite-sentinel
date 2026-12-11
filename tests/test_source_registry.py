@@ -92,8 +92,8 @@ class SourceRegistryFlowTests(unittest.TestCase):
     def test_two_syncs_over_the_same_source_do_not_duplicate_the_row(self) -> None:
         meeting = self.temp / "meeting.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        first = _run(["sync", "REG", "--source", str(meeting)])
-        second = _run(["sync", "REG", "--source", str(meeting)])
+        first = _run(["sync", "REG", "--source", str(meeting), "--kind", "meetings"])
+        second = _run(["sync", "REG", "--source", str(meeting), "--kind", "meetings"])
         self.assertEqual(first["source_id"], "F-02")
         self.assertEqual(second["source_id"], "F-02")
         # IMP-435 (A-10): the same content again is the change it already was; the second sync writes nothing.
@@ -162,12 +162,12 @@ class SourceRegistryFlowTests(unittest.TestCase):
         _run(["sources", "REG", "--id", "F-01", "--retire", "--reason", "client withdrew the document"])
         meeting = self.temp / "meeting.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(_run(["sync", "REG", "--source", str(meeting)])["source_id"], "F-02")
+        self.assertEqual(_run(["sync", "REG", "--source", str(meeting), "--kind", "meetings"])["source_id"], "F-02")
 
     def test_validity_changes_are_validated(self) -> None:
         meeting = self.temp / "meeting.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        _run(["sync", "REG", "--source", str(meeting)])
+        _run(["sync", "REG", "--source", str(meeting), "--kind", "meetings"])
         bad = [
             {"retire": True},  # no reason
             {"retire": True, "reason": "dead", "replacement": "F-09"},
@@ -189,7 +189,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
     def test_retire_with_replacement_and_who_delivered(self) -> None:
         meeting = self.temp / "meeting.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        _run(["sync", "REG", "--source", str(meeting)])
+        _run(["sync", "REG", "--source", str(meeting), "--kind", "meetings"])
         result = _run(["sources", "REG", "--id", "F-01", "--retire", "--replacement", "F-02", "--reason", "old draft", "--from", "Ops Lead"])
         self.assertEqual(result["row"]["validity"], "retired")
         self.assertEqual(result["row"]["replacement"], "F-02")

@@ -351,9 +351,8 @@ def ingest_change(project_id: str, source: Path) -> dict:
     # graph gives the change node next is the folder it is copied into (a request dropped in `1_sources/` stays put).
     from .core.graph import load_graph
     from .ids import CHANGE_PREFIX, next_id
-    from .traceability import existing_ids
 
-    planned = next_id(CHANGE_PREFIX, existing_ids(load_graph(project_id)))
+    planned = next_id(CHANGE_PREFIX, [str(node.get("id", "")) for node in load_graph(project_id).get("nodes", [])])
     # The id comes from the source path (add_node dedups on it): a second --change with the
     # same file would overwrite the open change's answers, border and gaps. Refuse before writing.
     in_place_key = source_key(source) if in_sources(project_id, source) else None

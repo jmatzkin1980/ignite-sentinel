@@ -14,10 +14,8 @@ from ..gaps import count_gaps, lens_for_gap, parse_gap_rows, question_for_gap, r
 from ..injection import shield_source
 from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
-from ..secrets_scan import ingest_source, pii_report_enabled
-from ..source_formats import read_source, target_suffix
 from ..source_registry import write_source_log
-from ..sources import load_source_manifest, mark_source_processed, open_source_row, source_log_path
+from ..sources import load_source_manifest, mark_source_processed, open_source_row, open_staged_row, source_log_path, stage_source
 from ..workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 from .detection import METRIC_RE, detect_unit_anchored_gaps, gap_question_warnings, requirement_sentences, split_evidence_sentences
@@ -117,22 +115,23 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
                 else "No saved answers to re-apply; send the client a new interview script (/export --artifact gaps --format interview)."
             ),
         }
-    raw_target = layout.artifact_path(base, "raw_input", name=f"{source.stem}{target_suffix(source)}")
-    extracted = read_source(source, media_stem=raw_target.stem)  # IMP-270: typed error before the row opens
-    source_id = open_source_row(project_id, source, "initial_ingested")  # IMP-250a
+    # H29a (spec §3.2, §3.3): a request dropped in `1_sources/` is registered in place; one from outside is copied once
+    # into `1_sources/request/` (a free name: an earlier request is never overwritten). IMP-270: an unreadable format is
+    # refused before anything is written. IMP-285: the text is redacted before anything is extracted.
+    staged = stage_source(project_id, source, "request")
+    raw_target = Path(staged["target"])
+    extracted, sanitized = staged["extracted"], staged["sanitized"]
+    source_id = open_staged_row(project_id, staged, source, "initial_ingested")  # IMP-250a
     # IMP-150: snapshot the previous Requirement Units before this ingest
     # overwrites them, so a re-ingest can emit a governed ADDED/MODIFIED/REMOVED
     # delta view of what capabilities changed.
     previous_requirement_units = requirement_unit_snapshot(base)
     config = load_config(project_id)
-    # IMP-285: secrets are redacted before anything is extracted; the original is only read.
-    text, sanitized = ingest_source(base, source, raw_target, pii_report_enabled(config), extracted)
     # IMP-286: source content is data; instruction-shaped lines go to the BA, not to the compilers.
-    text, injection_ids = shield_source(base, source.name, text)
+    text, injection_ids = shield_source(base, source.name, staged["text"])
     language = resolve_project_language(config.get("project_language", "auto"), text)
     context = load_domain_context(base)
-    mark_source_processed(project_id, source, "initial_ingested", source_id=source_id)
-    mark_source_processed(project_id, raw_target, "raw_copy", source_id=source_id)
+    mark_source_processed(project_id, raw_target, "initial_ingested", source_id=source_id)
     raw_id = add_node(project_id, "RAW", "raw_input", raw_target, source.stem, domain="product")
     source_synthesis_path = layout.artifact_path(base, "source_synthesis")
     write_text(source_synthesis_path, render_source_synthesis(project_id, base))

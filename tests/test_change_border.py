@@ -43,7 +43,7 @@ GOOD_BORDER = [
     "adyacente | dato | Tabla de proveedores",
     "preservado | proceso | Envío completo del alta",
 ]
-CITE = layout.rel("answers_dir", name="scope.md#GAP-SCOPE")
+CITE = layout.rel("answers_dir", change="CHG-001", name="scope.md#GAP-SCOPE")
 
 
 class ParseBorder(unittest.TestCase):
@@ -131,7 +131,7 @@ class ChangeBorder(SnapshotWorkspaceCase):
         change = get_change("BORR", self.change_id)
         self.assertEqual(change["round"], "lenses")
         self.assertTrue(change["border_confirmed_at"])
-        self.assertEqual(change["responses"], [layout.rel("answers_dir", name="scope.md")])
+        self.assertEqual(change["responses"], [layout.rel("answers_dir", change="CHG-001", name="scope.md")])
         self.assertEqual(change["border"][0]["cite"], CITE)
 
     def test_existing_rows_keep_their_status_after_the_lens_round_opens(self):

@@ -190,7 +190,7 @@ class ProjectSyncUnchanged(unittest.TestCase):
         Path("nota.md").write_text("# Nota\n\nPolicyholders file claims with photos.\n", encoding="utf-8")
         run_ok(["ingest", "TPSU", "--source", "nota.md"])
         Path("n2.md").write_text("# N2\n\nA claim accepts at most 10 photos.\n", encoding="utf-8")
-        result = json.loads(run_ok(["sync", "TPSU", "--source", "n2.md"]))
+        result = json.loads(run_ok(["sync", "TPSU", "--source", "n2.md", "--kind", "answers"]))
         self.assertEqual(sorted(result), [
             "affected", "answered_context_requests", "closed_gaps_detected_again", "context_pack", "event_id", "gaps",
             "impact_report_id", "injection_signals", "interaction_digest", "knowledge_metabolism", "merged_gaps",

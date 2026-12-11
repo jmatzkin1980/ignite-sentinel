@@ -126,7 +126,7 @@ class TestBacklogRefusalsInc9d(SnapshotWorkspaceCase):
     def test_d36_digest_text_names_the_closed_gap(self) -> None:
         line = "The target users or personas are explicit now: the Purchasing analysts are the target users of the form."
         Path("input/minutes_users.md").write_text(f"# Follow-up minutes\n\n{line}\n", encoding="utf-8")
-        digest = ok("sync", P, "--source", "input/minutes_users.md", "--digest").json["interaction_digest"]
+        digest = ok("sync", P, "--source", "input/minutes_users.md", "--kind", "meetings", "--digest").json["interaction_digest"]
         text = Path(digest["digest_path"]).read_text(encoding="utf-8")
         self.assertIn("already closed", text)
         self.assertIn("GAP-USERS", text)

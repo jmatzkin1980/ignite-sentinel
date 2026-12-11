@@ -186,7 +186,11 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(docx.read_bytes(), original)  # the original is only read
         rows = self._manifest()["registry"]
         self.assertEqual(len(rows), 1)
-        self.assertTrue(rows[0]["paths"][0].endswith("brief-cliente.docx"))
+        # H29a (spec §3.2.2): the row is the one copy in `1_sources/request/`; the outside file is only its origin
+        self.assertEqual(len(rows[0]["paths"]), 1)
+        self.assertTrue(rows[0]["paths"][0].endswith(layout.rel("raw_input", name="brief-cliente.md")), rows[0]["paths"])
+        self.assertTrue(any(key.endswith("brief-cliente.docx") and record.get("source_id") == rows[0]["id"]
+                            for key, record in self._manifest()["sources"].items()))
 
     def test_docx_secrets_are_redacted_like_any_source(self) -> None:
         fake_key = "AKIA" + "IOSFODNN7EXAMPLE"  # split so the doctor's tracked-files scan stays clean
@@ -204,7 +208,7 @@ class FlowTests(unittest.TestCase):
             self.assertEqual(main(["ingest", "DOC", "--source", str(self._seed())]), 0)
         (self.temp / layout.folder_name("meetings_dir")).mkdir()
         meeting = build_docx(self.temp / layout.folder_name("meetings_dir") / "acta.docx")
-        result = sync_change("DOC", meeting, "acta en word")
+        result = sync_change("DOC", meeting, "acta en word", kind="meetings")
         self.assertEqual(result["source_format"]["comments"], 1)
         self.assertTrue(Path(result["path"]).name.endswith(".md"))
         rows_before = len(self._manifest()["registry"])
@@ -212,12 +216,12 @@ class FlowTests(unittest.TestCase):
         broken = self.temp / layout.folder_name("meetings_dir") / "rota.docx"
         broken.write_bytes(b"not a zip")
         with self.assertRaises(DocxError):
-            sync_change("DOC", broken, "rota")
+            sync_change("DOC", broken, "rota", kind="answers")
         self.assertEqual(len(self._manifest()["registry"]), rows_before)  # no open row left behind
         err = io.StringIO()
         from contextlib import redirect_stderr
         with redirect_stderr(err), redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["sync", "DOC", "--source", str(broken)]), 3)  # IMP-302: invalid input
+            self.assertEqual(main(["sync", "DOC", "--source", str(broken), "--kind", "answers"]), 3)  # IMP-302: invalid input
         self.assertIn("not a valid .docx", err.getvalue())
 
     def _seed(self) -> Path:

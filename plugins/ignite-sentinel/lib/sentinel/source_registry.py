@@ -40,85 +40,30 @@ REGISTERING_STATUSES = {"initial_ingested", "change_ingested", "synced", "gap_re
 COPY_STATUSES = {"raw_copy", "change_copy", "gap_response_copy"}
 VALIDITY_VALUES = ("current", "superseded", "retired", "expired")
 LIFECYCLE_VALUES = ("open", "closed")
-# The layout keys of the source folders and their kind, project kinds first: in v2 the role folders of a change
-# (baseline, prior plan, new design, change request) and the mail/Slack folder share a kind folder, whose first
-# pair wins (ruling R17); the role itself carries the difference (`KIND_BY_ROLE`).
-SOURCE_KIND_KEYS = (
-    ("raw_client_requirement", "client_requirement"),
-    ("raw_business_context", "business_context"),
-    ("raw_technology_context", "technology_context"),
-    ("raw_design_context", "design_context"),
-    ("raw_quality_context", "quality_context"),
-    ("raw_interactions", "interaction"),
-    ("raw_baseline", "baseline"),
-    ("raw_prior_plan", "prior_plan"),
-    ("raw_new_design", "new_design"),
-    ("raw_change_request", "client_requirement"),
-    ("answers_dir", "client_response"),
-    ("meetings_dir", "meeting"),
-    ("mail_slack_dir", "mail_slack"),
-    ("domain_updates_dir", "domain_update"),
-)
-_INPUT_FOLDER_KINDS = {
-    "client_requirement": "client_requirement",
-    "business_context": "business_context",
-    "technology_context": "technology_context",
-    "design_context": "design_context",
-    "quality_context": "quality_context",
-    "interactions": "interaction",
-}
-
-
-def kind_by_folder() -> dict[str, str]:
-    """Folder name -> source kind in the active layout; the repo `input/` folders use the 0.5x names without the number."""
-    table = layout.folder_table(SOURCE_KIND_KEYS)
-    for folder, kind in _INPUT_FOLDER_KINDS.items():
-        table.setdefault(folder, kind)
-    return table
-
-
-KIND_BY_FOLDER = kind_by_folder()
 # IMP-400: the role a source plays in a change (brownfield path). Rows of the project path
 # never carry one; the harvest is Sentinel's reading and has no role.
 SOURCE_ROLES = ("pedido", "linea_de_base", "plan_previo", "diseno_nuevo")
-ROLE_FOLDERS = {
-    "pedido": layout.rel("raw_change_request"),
-    "linea_de_base": layout.rel("raw_baseline"),
-    "plan_previo": layout.rel("raw_prior_plan"),
-    "diseno_nuevo": layout.rel("raw_new_design"),
-}
-# The kind a declared role stands for, whatever folder its file sits in (in v2 a baseline shares `1_sources/technology`).
-KIND_BY_ROLE = {"pedido": "client_requirement", "linea_de_base": "baseline", "plan_previo": "prior_plan",
-                "diseno_nuevo": "new_design"}
-_ROLE_BY_KIND = {
-    "baseline": "linea_de_base",
-    "business_context": "linea_de_base",
-    "technology_context": "linea_de_base",
-    "prior_plan": "plan_previo",
-    "new_design": "diseno_nuevo",
-    "design_context": "diseno_nuevo",
-}
+# H29a (spec §3.6): a row whose role came from the kind folder of a change (`request` -> pedido, `design` ->
+# diseno_nuevo) carries `role_origin: folder`; a role declared with `--role` overrides it without a refusal.
+ROLE_FROM_FOLDER = "folder"
 
 
 def declared_role_files(project_id: str, base: Path) -> dict[str, str]:
-    """v2: the files (relative to the project) of sources loaded with a role, and the role: a declared role, or `pedido`
-    for the copy `/ingest` made of a request.
+    """The files (relative to the project) of sources that play a role in a change, and the role: a declared role (or
+    the default role of a change's kind folder), or `pedido` for the request `/ingest --change` registered.
 
-    The 0.5x layout kept each role in its own raw folder (baseline, prior plan, new design, request) and the ingested copy
-    loose in the raw root, apart from the kind folders; v2 files them by kind (a baseline sits in `1_sources/technology`, an ingested
-    request in `1_sources/request`), so a folder no longer tells a baseline from technology context: the role does
-    (ruling R17). Empty in the 0.5x layout, where the folder still tells them apart.
+    v2 files every source by kind (a baseline sits in `1_sources/technology`), so a folder no longer tells a baseline
+    from technology context: the role does (ruling R17). The project's own request (`/ingest` without `--change`) plays
+    no change role: dropped in `1_sources/request/` and ingested in place, it is still the Product context it was.
     """
-    if layout.ACTIVE == "legacy":
-        return {}
     from .sources import load_source_manifest
 
     out: dict[str, str] = {}
     markers = (base.as_posix() + "/", f"/projects/{base.name}/")
     for row in load_source_manifest(project_id).get("registry", []):
         events = row.get("events") or []
-        ingested = bool(events) and events[0].get("via") in ("change_ingested", "initial_ingested")
-        role = None if is_harvested(row) else (row.get("role") or ("pedido" if ingested else None))
+        change_request = bool(events) and events[0].get("via") == "change_ingested"
+        role = None if is_harvested(row) else (row.get("role") or ("pedido" if change_request else None))
         if not role:
             continue
         for value in [*(row.get("paths") or []), *(row.get("copies") or [])]:
@@ -149,7 +94,8 @@ def harvest_role_message(name: str, language: str) -> str:
 
 
 def row_role(row: dict[str, Any]) -> str | None:
-    """The declared role, else the one the row's history and kind imply (None if none).
+    """The declared role (or the default role of the change kind folder it was registered in), else `pedido` for an
+    ingested request; None otherwise. The kind alone implies no role (spec §3.5: kind and role are orthogonal).
 
     A harvested row has no role, even if one was declared on it (IMP-400 final review).
     """
@@ -160,7 +106,7 @@ def row_role(row: dict[str, Any]) -> str | None:
     events = row.get("events") or []
     if events and events[0].get("via") in ("change_ingested", "initial_ingested"):
         return "pedido"
-    return _ROLE_BY_KIND.get(str(row.get("kind")))
+    return None
 
 
 def set_role(row: dict[str, Any], role: str, language: str = "en") -> None:
@@ -173,6 +119,12 @@ def set_role(row: dict[str, Any], role: str, language: str = "en") -> None:
     if is_harvested(row):
         raise SourceRegistryError(harvest_role_message(str(row.get("id") or "?"), language))
     row["role"] = role
+    row.pop("role_origin", None)  # declared now: no longer the folder's default
+
+
+def role_is_from_folder(row: dict[str, Any]) -> bool:
+    """The row's role is only the default of the change kind folder it was registered in (spec §3.6)."""
+    return row.get("role_origin") == ROLE_FROM_FOLDER
 
 
 RELIABILITY_VALUES = ("documental", "codigo", "mixta")
@@ -192,10 +144,20 @@ def set_derived(row: dict[str, Any], origin_id: str) -> None:
 
 
 def source_kind(key: str) -> str:
-    for part in reversed(Path(key).parts[:-1]):
-        if part in KIND_BY_FOLDER:
-            return KIND_BY_FOLDER[part]
-    return "external"
+    """The kind a path declares by its folder (spec §3.2): `1_sources/<kind>/` of the project or a change, `unsorted`
+    at the root of `1_sources/` or in an unknown subfolder, `external` outside `1_sources/`. Read once, when the row
+    opens (`open_row`); the row keeps it and never re-derives it from the path."""
+    return layout.kind_for_path(key) or "external"
+
+
+def folder_role(key: str) -> str | None:
+    """The default role of the change kind folder `key` sits in (spec §3.6: `request` -> pedido, `design` ->
+    diseno_nuevo), or None: a project-level file, and every other kind, has no role until one is declared."""
+    if layout.change_for_path(key) is None:
+        return None
+    kind = layout.kind_for_path(key)
+    spec = layout.kinds().get(kind) if kind else None
+    return spec.default_role if spec is not None else None
 
 
 def format_source_id(number: int) -> str:
@@ -252,7 +214,7 @@ def _max_number(rows: list[dict[str, Any]]) -> int:
 
 
 def _new_row(source_id: str, digest: str, key: str, at: str) -> dict[str, Any]:
-    return {
+    row = {
         "id": source_id,
         "hash": digest,
         "kind": source_kind(key),
@@ -275,6 +237,10 @@ def _new_row(source_id: str, digest: str, key: str, at: str) -> dict[str, Any]:
         "authority": None,
         "impact": None,
     }
+    role = folder_role(key)
+    if role:  # spec §3.6: "folder declares, row stores"
+        row.update(role=role, role_origin=ROLE_FROM_FOLDER)
+    return row
 
 
 def find_row(manifest: dict[str, Any], source_id: str) -> dict[str, Any] | None:
@@ -283,6 +249,27 @@ def find_row(manifest: dict[str, Any], source_id: str) -> dict[str, Any] | None:
 
 def row_for_hash(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
     return next((row for row in manifest.get("registry", []) if row.get("hash") == digest), None)
+
+
+def row_for_path(manifest: dict[str, Any], path: str) -> dict[str, Any] | None:
+    """The row one of whose paths (current path or alias) is `path`: the same key, or a key ending in it (a citation
+    relative to the project, such as a 0.5x raw-sources path that `/migrate` kept as an alias). Windows separators
+    and letter case do not matter."""
+    wanted = str(path).replace("\\", "/").strip("/").casefold()
+    if not wanted:
+        return None
+    for row in manifest.get("registry", []):
+        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+            text = str(key).replace("\\", "/").casefold()
+            if text == wanted or text.endswith("/" + wanted):
+                return row
+    return None
+
+
+def row_for_content(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
+    """The row of this content: its hash, or the hash of the outside file its redacted copy came from (`origin_hash`)."""
+    return row_for_hash(manifest, digest) or next(
+        (row for row in manifest.get("registry", []) if row.get("origin_hash") == digest), None)
 
 
 def open_row(manifest: dict[str, Any], key: str, digest: str, via: str, event_id: str | None = None) -> dict[str, Any]:

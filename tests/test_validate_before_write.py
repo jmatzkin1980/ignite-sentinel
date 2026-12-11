@@ -71,12 +71,12 @@ class ValidateBeforeWriteTests(unittest.TestCase):
         changes_before = sorted(p.name for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*"))
         err = io.StringIO()
         with redirect_stdout(io.StringIO()), redirect_stderr(err):
-            self.assertEqual(main(["sync", "VBW", "--source", str(folder)]), 3)
+            self.assertEqual(main(["sync", "VBW", "--source", str(folder), "--kind", "answers"]), 3)
         self.assertIn("--source must be a file, not a folder", err.getvalue())
         self.assertIn("one file at a time", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
         self.assertEqual(sorted(p.name for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*")), changes_before)
-        self.assertEqual(quiet_main(["sync", "VBW", "--source", str(folder), "--analysis", str(folder / "a.md")]), 3)
+        self.assertEqual(quiet_main(["sync", "VBW", "--source", str(folder), "--kind", "answers", "--analysis", str(folder / "a.md")]), 3)
 
     def test_utf16_answers_are_refused_and_leave_nothing(self):
         path = self.temp / "answers.md"

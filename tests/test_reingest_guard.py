@@ -84,7 +84,7 @@ class ReingestGuardTests(SnapshotWorkspaceCase):
 
     def test_sync_adds_the_file_and_keeps_the_answer(self):
         self.assertIn("GAP-ACCEPTANCE", self.gaps_text())
-        run_ok(["sync", PROJECT, "--source", str(self.temp / "context.md")])
+        run_ok(["sync", PROJECT, "--source", str(self.temp / "context.md"), "--kind", "answers"])
         text = self.gaps_text()
         block = text.split("### GAP-ACCEPTANCE", 1)[1].split("### ", 1)[0]
         self.assertNotIn("Status: `OPEN`", block)

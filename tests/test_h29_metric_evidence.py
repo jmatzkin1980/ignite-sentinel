@@ -43,7 +43,7 @@ def start() -> None:
     Path("input/answers/metric.md").write_text(ANSWER, encoding="utf-8")
     ok("init", P)
     ok("ingest", P, "--source", "input/request_alta_en.md")
-    ok("sync", P, "--source", "input/meetings/workshop-minutes.md")
+    ok("sync", P, "--source", "input/meetings/workshop-minutes.md", "--kind", "meetings")
 
 
 class TestMetricInClientEvidence(unittest.TestCase):

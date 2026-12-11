@@ -112,8 +112,8 @@ class FlowTests(unittest.TestCase):
         return {row["id"]: row for row in rows if row.get("id") != "NONE"}
 
     def test_contradictory_minutes_anchor_both_and_block_without_choosing(self) -> None:
-        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-1.md", "# Acta 1\n\nEl plazo de entrega es de 30 días.\n"), "acta 1")
-        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-2.md", "# Acta 2\n\nEl plazo de entrega es de 60 días.\n"), "acta 2")
+        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-1.md", "# Acta 1\n\nEl plazo de entrega es de 30 días.\n"), "acta 1", kind="meetings")
+        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-2.md", "# Acta 2\n\nEl plazo de entrega es de 60 días.\n"), "acta 2", kind="meetings")
         conflicts = result["source_conflicts"]
         self.assertEqual(len(conflicts["contradictions"]), 1)
         self.assertEqual(conflicts["cited_not_delivered"], [])
@@ -129,14 +129,14 @@ class FlowTests(unittest.TestCase):
         self.assertEqual(item["interim"]["status"], "unresolved")
         self.assertEqual(len(item["statements"]), 2)
 
-        again = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-3.md", "# Acta 3\n\nEl plazo de entrega es de 90 días.\n"), "acta 3")
+        again = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-3.md", "# Acta 3\n\nEl plazo de entrega es de 90 días.\n"), "acta 3", kind="meetings")
         self.assertEqual(again["source_conflicts"]["contradictions"], [])  # same topic, same gap
         self.assertEqual(len(load_ledger("CTR")["contradictions"][0]["statements"]), 3)
 
     def test_an_unclassified_side_is_named_with_the_command_to_classify_it(self) -> None:
         # IMP-370: two unclassified notes never resolved and the note said only "a person decides".
-        first = sync_change("CTR", self._file("notes/a.md", "# A\n\nEl plazo de entrega es de 30 días.\n"), "a")
-        second = sync_change("CTR", self._file("notes/b.md", "# B\n\nEl plazo de entrega es de 60 días.\n"), "b")
+        first = sync_change("CTR", self._file("notes/a.md", "# A\n\nEl plazo de entrega es de 30 días.\n"), "a", kind="answers")
+        second = sync_change("CTR", self._file("notes/b.md", "# B\n\nEl plazo de entrega es de 60 días.\n"), "b", kind="answers")
         self.assertEqual(first["source_authority"]["authority"], "unclassified")
         gap = self._gaps()[second["source_conflicts"]["contradictions"][0]]
         ids = [first["source_id"], second["source_id"]]
@@ -147,8 +147,8 @@ class FlowTests(unittest.TestCase):
         self.assertIn("has no source kind", report)
 
     def test_interim_value_follows_precedence(self) -> None:
-        sync_change("CTR", self._file(f"{layout.folder_name('raw_technology_context')}/tl.md", "# TL\n\nEl plazo de entrega es de 45 días.\n"), "tl")
-        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl plazo de entrega es de 30 días.\n"), "acta")
+        sync_change("CTR", self._file(f"{layout.folder_name('raw_technology_context')}/tl.md", "# TL\n\nEl plazo de entrega es de 45 días.\n"), "tl", kind="technology")
+        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl plazo de entrega es de 30 días.\n"), "acta", kind="meetings")
         item = load_ledger("CTR")["contradictions"][0]
         self.assertEqual(item["scope"], "business")
         self.assertEqual(item["interim"]["status"], "resolved")
@@ -160,8 +160,8 @@ class FlowTests(unittest.TestCase):
     def test_built_direction_marks_interim_with_warning(self) -> None:
         config = self.ws / layout.rel("config")
         config.write_text(config.read_text(encoding="utf-8") + "\nvalidation_direction: built\n", encoding="utf-8")
-        sync_change("CTR", self._file(f"{layout.folder_name('raw_technology_context')}/tl.md", "# TL\n\nEl plazo de entrega es de 45 días.\n"), "tl")
-        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl plazo de entrega es de 30 días.\n"), "acta")
+        sync_change("CTR", self._file(f"{layout.folder_name('raw_technology_context')}/tl.md", "# TL\n\nEl plazo de entrega es de 45 días.\n"), "tl", kind="technology")
+        sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl plazo de entrega es de 30 días.\n"), "acta", kind="meetings")
         self.assertEqual(load_ledger("CTR")["contradictions"][0]["interim"]["mark"], "⚠")
 
     def test_echo_adds_no_facts_and_cannot_close(self) -> None:
@@ -173,7 +173,7 @@ class FlowTests(unittest.TestCase):
             "- Estado de decisión: confirmado\n",
             encoding="utf-8",
         )
-        result = sync_change("CTR", echo, "echo")
+        result = sync_change("CTR", echo, "echo", kind="answers")
         self.assertTrue(result["source_conflicts"]["echo"])
         self.assertEqual(load_ledger("CTR")["statements"], [])
         gap = self._gaps()[gap_id]
@@ -192,14 +192,14 @@ class FlowTests(unittest.TestCase):
         self.assertNotIn(gap_id, resolution["closed"])
         self.assertEqual(self._gaps()[gap_id]["resolution_note"], UNVALIDATED_SOURCE_NOTE)
 
-        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/draft.md", "# Draft - not validated\n\nEl plazo de entrega es de 15 días.\n"), "draft")
+        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/draft.md", "# Draft - not validated\n\nEl plazo de entrega es de 15 días.\n"), "draft", kind="meetings")
         self.assertTrue(result["source_conflicts"]["unvalidated"])
         self.assertEqual(result["source_conflicts"]["facts"], 0)
         self.assertEqual(result["source_conflicts"]["proposals"], 1)
         self.assertEqual(result["source_conflicts"]["contradictions"], [])
 
     def test_new_technical_name_is_a_proposal_until_ratified(self) -> None:
-        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl servicio de cobro es `billingGateway`.\n"), "acta")
+        result = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nEl servicio de cobro es `billingGateway`.\n"), "acta", kind="meetings")
         self.assertEqual(result["source_conflicts"]["proposals"], 1)
         statement = load_ledger("CTR")["statements"][0]
         self.assertEqual(statement["reason"], "new-technical-name")
@@ -207,7 +207,7 @@ class FlowTests(unittest.TestCase):
     def test_cited_document_never_delivered_opens_a_gap_with_who_to_ask(self) -> None:
         main(["sources", "CTR", "--id", "F-01", "--from", "Ana (cliente)"])
         source = self._file(f"{layout.folder_name('meetings_dir')}/acta.md", "# Acta\n\nSegún el contrato de API de pagos, los reintentos son tres.\n")
-        result = sync_change("CTR", source, "acta")
+        result = sync_change("CTR", source, "acta", kind="meetings")
         self.assertEqual(len(result["source_conflicts"]["cited_not_delivered"]), 1)
         gap = self._gaps()[result["source_conflicts"]["cited_not_delivered"][0]]
         self.assertEqual(gap["origin"], "cited_not_delivered")
@@ -215,8 +215,8 @@ class FlowTests(unittest.TestCase):
         self.assertIn("source silence", gap["description"])
 
         delivered = self._file(f"{layout.folder_name('raw_technology_context')}/contrato-api-pagos.md", "# Contrato\n\nPOST /pagos\n")
-        sync_change("CTR", delivered, "contract")
-        later = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-2.md", "# Acta 2\n\nSegún el contrato de API de pagos, ok.\n"), "acta 2")
+        sync_change("CTR", delivered, "contract", kind="technology")
+        later = sync_change("CTR", self._file(f"{layout.folder_name('meetings_dir')}/acta-2.md", "# Acta 2\n\nSegún el contrato de API de pagos, ok.\n"), "acta 2", kind="meetings")
         self.assertEqual(later["source_conflicts"]["cited_not_delivered"], [])
 
     def test_schema_origin_enum_matches_code(self) -> None:

@@ -567,7 +567,7 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
                   "### GAP-USERS\n- Answer: Purchasing analysts register suppliers; the Head of Purchasing approves.\n"
                   "- Owner / source: Head of Purchasing\n- Evidence or reference: workshop 2026-12-09\n- Decision status: confirmed\n")
             Path("input/v2.md").write_text(v2, encoding="utf-8")
-            ok("sync", P, "--source", "input/v2.md")
+            ok("sync", P, "--source", "input/v2.md", "--kind", "answers")
             rows = ok("sources", P).json["registry"]
             ids = {Path(path).name: str(row["id"]) for row in rows for path in row["paths"]}
             done = ok("sources", P, "--id", ids[first.name], "--superseded-by", ids["v2.md"], "--reason", "version 2 of the workshop answers").json

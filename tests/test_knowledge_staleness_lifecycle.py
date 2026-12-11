@@ -103,7 +103,7 @@ class KnowledgeStalenessLifecycleTests(unittest.TestCase):
     def _sync_note(self, name: str, text: str):
         note = self.temp / name
         note.write_text(text, encoding="utf-8")
-        self.assertEqual(main(["sync", self.project, "--source", str(note), "--note", name]), 0)
+        self.assertEqual(main(["sync", self.project, "--source", str(note), "--kind", "answers", "--note", name]), 0)
 
     def _staleness_findings(self) -> list[str]:
         report = run_health(self.project)

@@ -151,7 +151,7 @@ class IngestRedactionTests(_Workspace):
         ingest("SECSYNC", self._clean_source())
         change = self.temp / "meeting.md"
         change.write_text("Client meeting: new login rule. Staging access " + SEEDED["url_credentials"] + "\n", encoding="utf-8")
-        result = sync_change("SECSYNC", change, "meeting")
+        result = sync_change("SECSYNC", change, "meeting", kind="meetings")
         self.assertEqual(result["secret_redactions"], 1)
         self.assertNotIn(SEEDED["url_credentials"], self.workspace_text("SECSYNC"))
         self.assertIn(SEEDED["url_credentials"], change.read_text(encoding="utf-8"))

@@ -62,8 +62,8 @@ class TestFormFieldsAreNotStatements(unittest.TestCase):
             Path("input/answers/v2.md").write_text(V2, encoding="utf-8")
             ok("init", P)
             ok("ingest", P, "--source", "input/request_alta_en.md")
-            ok("sync", P, "--source", "input/answers/v1.md")
-            ok("sync", P, "--source", "input/answers/v2.md")
+            ok("sync", P, "--source", "input/answers/v1.md", "--kind", "answers")
+            ok("sync", P, "--source", "input/answers/v2.md", "--kind", "answers")
             report = layout.artifact_path(workspace_path(P), "contradictions")
             text = report.read_text(encoding="utf-8").lower() if report.exists() else ""
             for word in ("evidence or reference", "owner / source", "decision status"):

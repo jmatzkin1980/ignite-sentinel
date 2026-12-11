@@ -476,6 +476,7 @@ def build_server():
         keep_single: bool = False,
         derived_from: str = "",
         reliability: str = "",
+        kind: str = "",
     ) -> dict:
         # IMP-333: every option is forwarded; the CLI refuses the combinations it does not take
         # (a change without id, report or precedence with anything else).
@@ -484,7 +485,7 @@ def build_server():
             replacement=replacement, expire=expire, topic=topic, current=current, close=close, reason=reason,
             authority=authority, cell=cell, mark=mark, precedence=precedence, between=between, report=report, load=load, role=role,
             change=change, no_baseline=no_baseline, keep_single=keep_single, derived_from=derived_from,
-            reliability=reliability)])
+            reliability=reliability, kind=kind)])
 
     @tool(name="sentinel_extract", description=TOOL_DESCRIPTIONS["extract"])
     def sentinel_extract(
@@ -533,7 +534,7 @@ def build_server():
 
     @tool(name="sentinel_sync", description=TOOL_DESCRIPTIONS["sync"])
     def sentinel_sync(project_id: str, source: str = "", note: str = "", digest: bool = False,
-                      analysis: str = "", change: str = "", role: str = "", supersedes: str = "") -> dict:
+                      analysis: str = "", change: str = "", role: str = "", supersedes: str = "", kind: str = "") -> dict:
         arguments = ["sync", project_id]
         if change:
             arguments += ["--change", change]
@@ -543,6 +544,8 @@ def build_server():
             arguments += ["--supersedes", supersedes]
         if source:
             arguments += ["--source", source]
+        if kind:
+            arguments += ["--kind", kind]
         if analysis:
             arguments += ["--analysis", analysis]
         if note:
