@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .core import layout
-from .core.graph import upsert_node
+from .core.graph import add_node
 from .core.io import write_text
 from .core.time import utc_now
 from .errors import GateRefusal, InputError
@@ -372,7 +372,7 @@ def ingest_change(project_id: str, source: Path) -> dict:
     language = resolve_project_language(config.get("project_language", "auto"), text)
     context = load_domain_context(base)
     mark_source_processed(project_id, raw_target, "change_ingested", source_id=source_id)
-    change_id = upsert_node(project_id, planned, "change", raw_target, source.stem, status="open", domain="product")
+    change_id = add_node(project_id, "CHG", "change", raw_target, source.stem, status="open", domain="product")  # = planned
     # IMP-406: the request is indexed now, so /health does not flag the change as missing from memory.
     from .memory import ContextBroker
 

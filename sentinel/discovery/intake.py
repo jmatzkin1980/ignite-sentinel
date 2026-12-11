@@ -68,15 +68,18 @@ def _point_at_reopened(project_id: str, replaced: dict, before_rows: list[dict[s
 
 
 def _supersede_previous_request(project_id: str, previous_raw: str, source_id: str) -> None:
-    """H29a: `/ingest --replace` keeps the previous request file (a free name, never overwritten), so its row is
-    superseded by the new one; otherwise both would read as the project's request. The decided rules are reconciled by
-    the replace itself (`reconcile_replace`), not by the cascade of `/sources --superseded-by`."""
-    from ..source_registry import row_for_path, update_row
+    """H29a: `/ingest --replace` with a new version of the same file (same outside path, new content: the new row is its
+    `pending_version_of`) keeps the previous copy (a free name, never overwritten), so the previous row is superseded;
+    0.5x overwrote that copy in place. A replace by another file (a series of requests) supersedes nothing, as before.
+    The decided rules are reconciled by the replace itself (`reconcile_replace`), not by `/sources --superseded-by`."""
+    from ..source_registry import find_row, row_for_path, update_row
     from ..sources import save_source_manifest
 
     manifest = load_source_manifest(project_id)
     previous = row_for_path(manifest, previous_raw)
-    if previous is None or str(previous.get("id")) == source_id or previous.get("validity", "current") != "current":
+    new = find_row(manifest, source_id)
+    if (previous is None or new is None or str(new.get("pending_version_of") or "") != str(previous.get("id"))
+            or previous.get("validity", "current") != "current"):
         return
     update_row(manifest, str(previous["id"]), superseded_by=source_id, reason="/ingest --replace")
     save_source_manifest(project_id, manifest)
