@@ -56,8 +56,9 @@ class TestReanswerAsks(unittest.TestCase):
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
         shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")  # GAP-USERS, GAP-ACCEPTANCE: /specs may run
         ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
-        ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md")
-        self.v2 = ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md").json
+        kind = ["--kind", "answers"] if self.channel == "sync" else []  # H29a: /sync of an outside file names its kind
+        ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md", *kind)
+        self.v2 = ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md", *kind).json
 
     def rule_id(self, words: str) -> str:
         text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")

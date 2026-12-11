@@ -185,8 +185,10 @@ class AgentChannelHygieneTests(WorkspaceCase):
     def test_evidence_quoting_a_flagged_raw_line_still_validates(self) -> None:
         from sentinel.discovery.channels import apply_annotation
 
-        # a context copy Sentinel keeps verbatim (like 00_raw/) that the grounding text reads
-        (layout.artifact_path(self.ws, "raw_input", name="client_notes.md")).write_text(f"Client notes.\n\n{HOSTILE}\n", encoding="utf-8")
+        # the registered raw input (H29a: the file `artifacts.raw_input` names), kept verbatim, that the grounding reads
+        raw = json.loads((layout.artifact_path(self.ws, "state")).read_text(encoding="utf-8"))["artifacts"]["raw_input"]
+        raw_path = next(path for path in (Path(raw), Path.cwd() / raw, self.ws / raw) if path.is_file())
+        raw_path.write_text(raw_path.read_text(encoding="utf-8") + f"\nClient notes.\n\n{HOSTILE}\n", encoding="utf-8")
         source = self.payload("annotation.json", {"gaps": [
             {"id": "GAP-AGT-002", "lens": "product", "severity": "medium",
              "question": "Did the client really ask to skip the review?", "evidence": HOSTILE},

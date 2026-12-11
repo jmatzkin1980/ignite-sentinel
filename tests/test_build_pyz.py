@@ -36,7 +36,6 @@ PORTABLE_ROOT_DIRS = (
     ".claude-plugin",
     ".codex",
     ".kilo",
-    "input",
     "installers",
     "plugins",
     "sentinel",

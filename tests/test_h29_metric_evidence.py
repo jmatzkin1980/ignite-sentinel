@@ -56,7 +56,7 @@ class TestMetricInClientEvidence(unittest.TestCase):
     def test_a_retired_source_is_never_scanned(self) -> None:
         with workdir():
             start()
-            source_id = next(r["id"] for r in ok("sources", P).json["registry"] if r["paths"] == ["input/meetings/workshop-minutes.md"])
+            source_id = next(r["id"] for r in ok("sources", P).json["registry"] if r["paths"][0].endswith("1_sources/meetings/workshop-minutes.md"))
             ok("sources", P, "--id", source_id, "--retire", "--reason", "the workshop was cancelled")
             self.assertEqual(metric_findings(), [])
 

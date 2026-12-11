@@ -597,8 +597,11 @@ _ABSOLUTE = re.compile(r"^(?:[A-Za-z]:)?[/\\]")
 def display_source_path(path: object) -> str:
     """IMP-435 (B-08): how a deliverable shows a source path. A source inside the working folder keeps its relative key;
     one outside it (stored absolute) shows only its file name, so no machine path or user name travels in a deliverable.
-    The key itself (`source_manifest.json`, `paths`) does not change."""
+    The key itself (`source_manifest.json`, `paths`) does not change. H29a: a file registered in `1_sources/` (the copy
+    of an outside file is now the row's path) shows its file name too, as the outside file did; its F-NN tells it apart."""
     text = str(path)
+    if layout.is_under_sources(text):
+        return text.replace("\\", "/").rsplit("/", 1)[-1]
     return text.replace("\\", "/").rsplit("/", 1)[-1] if _ABSOLUTE.match(text) else text
 
 

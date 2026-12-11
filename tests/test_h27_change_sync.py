@@ -191,9 +191,10 @@ class ProjectSyncUnchanged(unittest.TestCase):
         run_ok(["ingest", "TPSU", "--source", "nota.md"])
         Path("n2.md").write_text("# N2\n\nA claim accepts at most 10 photos.\n", encoding="utf-8")
         result = json.loads(run_ok(["sync", "TPSU", "--source", "n2.md", "--kind", "answers"]))
+        # H29a Task 10a: `impact_report` names where the report went (`2_work/sync_reports/`, never a sources folder)
         self.assertEqual(sorted(result), [
             "affected", "answered_context_requests", "closed_gaps_detected_again", "context_pack", "event_id", "gaps",
-            "impact_report_id", "injection_signals", "interaction_digest", "knowledge_metabolism", "merged_gaps",
+            "impact_report", "impact_report_id", "injection_signals", "interaction_digest", "knowledge_metabolism", "merged_gaps",
             "path", "prose_review", "secret_redactions", "skipped_existing_gaps", "source", "source_authority",
             "source_conflicts", "source_format", "source_id", "staleness", "suspicious_trace_links", "sync_closed_gaps"])
         self.assertFalse(list((layout.artifact_path(workspace_path("TPSU"), "discovery_dir")).rglob("sync_report.md")))

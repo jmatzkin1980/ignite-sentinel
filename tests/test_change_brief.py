@@ -73,7 +73,7 @@ HARVEST = """# Harvest
 - [DIVERGENCIA compras-api:README.md] El README dice v2; el codigo sirve rutas v1.
 """
 HARVEST_OOC = HARVEST + "- [FUERA DEL CÓDIGO owners] Quien es dueño de la integración de compras.\n"
-CITE = re.compile(r"GAP-[A-Z0-9-]+|`" + re.escape(layout.rel("sources_root")) + "/|`"
+CITE = re.compile(r"GAP-[A-Z0-9-]+|`" + re.escape(layout.rel("sources_root")) + "/|`4_changes/CHG-\\d+/1_sources/|`"
                   + re.escape(layout.rel("gaps", change="CHG-999")).replace("999", r"\d+") + r"`|\b[\w.-]+:[\w./-]+|#GAP-SCOPE|harvest\.json")
 
 
@@ -135,7 +135,7 @@ class FullChange(SnapshotWorkspaceCase):
     def test_border_lists_zones_with_citations(self):
         text, _ = self.brief()
         s = sections(text)
-        cite = layout.rel("answers_dir", name="scope.md#GAP-SCOPE")
+        cite = f"4_changes/CHG-001/{layout.rel('answers_dir', name='scope.md#GAP-SCOPE')}"  # H29a: the change's answers
         self.assertIn(f'pantalla — Botón "Guardar borrador" en el alta de proveedores ({cite})', s[3])
         self.assertIn("endpoint — Envío actual del alta de proveedores (", s[3])
         self.assertNotIn("Envío completo del alta", s[3])

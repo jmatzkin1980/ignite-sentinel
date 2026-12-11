@@ -325,8 +325,9 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["specs", "NOVA"]), 0)
         self.assertEqual(main(["backlog", "NOVA"]), 0)
 
-        interactions = self.temp / "input" / "interactions"
-        interactions.mkdir(parents=True)
+        # H29a Task 10a: a note dropped in the project's `1_sources/<kind>/` is found by /sync and registered in place
+        interactions = layout.sources_dir(workspace_path("NOVA", self.temp), "answers")
+        interactions.mkdir(parents=True, exist_ok=True)
         response = interactions / "client-gap-response.md"
         response.write_text(
             "Client confirms target users are support leads. New concern: dashboard export scope remains undefined.",
@@ -337,7 +338,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         manifest = json.loads(
             (layout.artifact_path(workspace_path("NOVA", self.temp), "source_manifest")).read_text(encoding="utf-8")
         )
-        self.assertIn("input/interactions/client-gap-response.md", manifest["sources"])
+        self.assertTrue(any(key.endswith("1_sources/answers/client-gap-response.md") for key in manifest["sources"]), manifest["sources"])
         graph = (layout.artifact_path(workspace_path("NOVA", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "change"', graph)
 
@@ -369,10 +370,10 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         update = self.temp / "input" / "design_context" / "prototype-update.html"
         update.parent.mkdir(parents=True)
         update.write_text("<html><body>Empty state copy for no risk queues.</body></html>", encoding="utf-8")
-        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--kind", "answers", "--note", "design prototype update"]), 0)
+        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--kind", "design", "--note", "design prototype update"]), 0)
         manifest = json.loads((layout.artifact_path(workspace_path("HTML", self.temp), "source_manifest")).read_text(encoding="utf-8"))
         self.assertIn("input/design_context/prototype-update.html", manifest["sources"])
-        synced_copy = layout.artifact_path(workspace_path("HTML", self.temp), "domain_updates_dir", name="prototype-update.html")
+        synced_copy = layout.sources_dir(workspace_path("HTML", self.temp), "design") / "prototype-update.html"
         self.assertTrue(synced_copy.exists())
 
     def test_sync_materializes_only_new_missing_gaps(self) -> None:

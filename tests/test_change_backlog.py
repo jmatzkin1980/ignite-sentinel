@@ -309,7 +309,9 @@ class ChangeBacklogWithProject(SnapshotWorkspaceCase):
             self.assertEqual((backlog_dir("MIX") / name).read_text(encoding="utf-8"), text)
         self.assertEqual(state("MIX")["story_lifecycle"]["US-004"]["status"], "Draft")
         items = {i["story_id"] for i in readiness("MIX")["stories"]}
-        self.assertTrue({"US-003", "US-004", "US-005"} <= items)
+        # H29a Task 10a: the change's request and answers live in `4_changes/CHG-001/1_sources/`, so the project's backlog
+        # no longer reads them as project signal (0.5x added a persistence enabler, US-005, from the change's text)
+        self.assertTrue({"US-001", "US-002", "US-003", "US-004"} <= items, items)
 
 
 if __name__ == "__main__":

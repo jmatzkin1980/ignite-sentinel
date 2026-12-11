@@ -213,7 +213,11 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         self.assertNotEqual(main(["sources", "IMX", "--precedence", "business"]), 0)
 
     def test_closing_report_by_recipient_and_ready_to_delete(self) -> None:
-        source_id = self._sync_meeting()["source_id"]
+        # H29a Task 10a: what may be let go of is an outside original copied into `1_sources/`; a dropped file is the source
+        dropped_id = self._sync_meeting()["source_id"]
+        outside = self.temp / "weekly-outside.md"
+        outside.write_text(MEETING.replace("weekly", "weekly outside") + "\nOne more line from outside.\n", encoding="utf-8")
+        source_id = _run(["sync", "IMX", "--source", str(outside), "--kind", "meetings"])["source_id"]
         report = _run(["sources", "IMX", "--report"])
         text = Path(report["closing_report"]).read_text(encoding="utf-8")
         self.assertIn("## For the BA", text)
@@ -222,9 +226,15 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         self.assertIn("3 cell(s) pending", not_ready[source_id])
         for cell in ("brief/business", "requirements/functional", "gaps/open"):
             update_source("IMX", source_id, cell=cell, mark="updated")
+        for cell in ("brief/business", "requirements/functional", "gaps/open"):
+            update_source("IMX", dropped_id, cell=cell, mark="updated")
         report = _run(["sources", "IMX", "--report"])
-        self.assertIn(source_id, [item["source_id"] for item in report["ready_to_delete"]])
-        # The report never deletes: the original is still there.
+        ready = {item["source_id"]: item["paths"] for item in report["ready_to_delete"]}
+        self.assertEqual(ready.get(source_id), ["weekly-outside.md"])
+        not_ready = {item["source_id"]: item["missing"] for item in report["not_ready"]}
+        self.assertIn("no outside original", " ".join(not_ready[dropped_id]))
+        # The report never deletes: the original and the dropped file are still there.
+        self.assertTrue(outside.exists())
         self.assertTrue((layout.artifact_path(self.ws, "meetings_dir", name="weekly.md")).exists())
         self.assertNotEqual(main(["sources", "IMX", "--report", "--id", source_id]), 0)
 

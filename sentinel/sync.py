@@ -25,7 +25,7 @@ from .source_conflicts import closing_block_note, scan_source_conflicts
 from .sources import (already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, open_staged_row,
                       record_duplicate_source, source_row, stage_source)
 from .core import layout
-from .core.graph import add_edge, add_node, children_of, count_by_type, load_graph, save_graph
+from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
 from .core.io import append_text, write_text
 from .core.text import project_language, unique_path
 from .core.time import utc_now_ns
@@ -59,7 +59,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     # IMP-250a: the F-NN row opens before the cross and closes when it finishes.
     source_id = open_staged_row(project_id, staged, source, "synced")
     text, injection_ids = shield_source(base, source.name, staged["text"])  # IMP-286
-    change_id = add_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
+    change_id = add_run_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
 
     affected = impacted_nodes(project_id)
     blast_radius = summarize_impact(project_id, affected)

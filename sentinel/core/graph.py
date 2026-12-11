@@ -26,6 +26,25 @@ def add_node(
     return traceability.add_node(project_id, prefix, artifact_type, path, title, status=status, domain=domain)
 
 
+def add_run_node(
+    project_id: str,
+    prefix: str,
+    artifact_type: str,
+    path: Path,
+    title: str,
+    status: str = "active",
+    domain: str = "product",
+) -> str:
+    """The node of one run (an EVT of /sync or /resolve-gaps, the CHG of /ingest --change): always a new id.
+
+    `add_node` keeps one node per path; since H29a a file in `1_sources/` is read again where it is, so a second run over
+    the same file is still a second event, never the first one rewritten."""
+    from ..ids import next_id
+
+    node_id = next_id(prefix, traceability.existing_ids(load_graph(project_id)))
+    return upsert_node(project_id, node_id, artifact_type, path, title, status=status, domain=domain)
+
+
 def upsert_node(
     project_id: str,
     node_id: str,

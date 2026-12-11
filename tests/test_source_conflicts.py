@@ -107,6 +107,12 @@ class FlowTests(unittest.TestCase):
         path.write_text(text, encoding="utf-8")
         return path
 
+    def _drop(self, name: str, text: str) -> Path:
+        path = layout.sources_dir(self.ws) / name  # the root of `1_sources/`: unsorted
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8")
+        return path
+
     def _gaps(self) -> dict[str, dict[str, str]]:
         rows = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         return {row["id"]: row for row in rows if row.get("id") != "NONE"}
@@ -135,8 +141,9 @@ class FlowTests(unittest.TestCase):
 
     def test_an_unclassified_side_is_named_with_the_command_to_classify_it(self) -> None:
         # IMP-370: two unclassified notes never resolved and the note said only "a person decides".
-        first = sync_change("CTR", self._file("notes/a.md", "# A\n\nEl plazo de entrega es de 30 días.\n"), "a", kind="answers")
-        second = sync_change("CTR", self._file("notes/b.md", "# B\n\nEl plazo de entrega es de 60 días.\n"), "b", kind="answers")
+        # H29a Task 10a: an unsorted note (dropped at the root of `1_sources/`) is the one with no kind
+        first = sync_change("CTR", self._drop("a.md", "# A\n\nEl plazo de entrega es de 30 días.\n"), "a")
+        second = sync_change("CTR", self._drop("b.md", "# B\n\nEl plazo de entrega es de 60 días.\n"), "b")
         self.assertEqual(first["source_authority"]["authority"], "unclassified")
         gap = self._gaps()[second["source_conflicts"]["contradictions"][0]]
         ids = [first["source_id"], second["source_id"]]

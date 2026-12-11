@@ -78,7 +78,7 @@ class RetiredSourceMemoryTests(unittest.TestCase):
 
     def _copy(self) -> Path:
         row = next(row for row in load_source_manifest("RET")["registry"] if row["id"] == self.source_id)
-        return self.temp / row["copies"][0]
+        return self.temp / (row["copies"] or row["paths"])[0]  # H29a: an outside file's copy is the row's path
 
     def test_before_retiring_the_source_feeds_memory(self) -> None:
         self.assertTrue(self._hits())

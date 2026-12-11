@@ -42,6 +42,7 @@ from .source_routing import (
     cascade_impact,
     closing_report,
     default_authority,
+    is_own_artifact_key,
     find_row_or_raise,
     role_authority,
     mark_cell,
@@ -197,13 +198,18 @@ def check_kind(kind: str | None, language: str = "en") -> str:
     return kind
 
 
-def _registered_file(project_id: str, source: Path) -> Path | None:
-    """The file in `1_sources/` already registered for this content (Review Focus 4: one row, no second copy)."""
+def _registered_file(project_id: str, source: Path, change: str | None = None) -> Path | None:
+    """The file in `1_sources/` already registered for this content (Review Focus 4: one row, no second copy).
+
+    A source headed for a change's own folder reuses only a file of that change: two changes may start from the same
+    text, and each keeps its own request."""
     base = workspace_path(project_id)
     row = row_for_content(load_source_manifest(project_id), file_hash(source))
     for candidate in [*(row or {}).get("paths", []), *(row or {}).get("copies", [])]:
         found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
         if found.is_file() and _inside(found, base) and in_sources(project_id, found):
+            if change is not None and layout.change_for_path(found.as_posix()) != change:
+                continue
             return found
     return None
 
@@ -222,8 +228,9 @@ def stage_source(project_id: str, source: Path, kind: str | None, change: str | 
 
     base = workspace_path(project_id)
     pii = pii_report_enabled(load_config(project_id))
-    in_place = in_sources(project_id, source)
-    target = source if in_place else _registered_file(project_id, source)
+    # a file Sentinel wrote is read where it is, never copied: it is an echo, not a source (IMP-251)
+    in_place = in_sources(project_id, source) or is_own_artifact_key(source_key(source))
+    target = source if in_place else _registered_file(project_id, source, change)
     if target is not None:
         extracted = read_source(target)
         sanitized = sanitize_text(base, target.name, extracted.text, pii)

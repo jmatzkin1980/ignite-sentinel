@@ -115,7 +115,8 @@ class BaselineRole(SnapshotWorkspaceCase):
 
     def test_rejects_diseno_nuevo(self):
         self.load("diseno.md", "diseno_nuevo")
-        self.assertRejected(cite(layout.rel("raw_new_design", name="diseno.md")), "diseno_nuevo")
+        # H29a Task 10a: a new design loaded from outside is the change's own source (`4_changes/CHG-001/1_sources/design/`)
+        self.assertRejected(cite(f"4_changes/CHG-001/{layout.rel('raw_new_design', name='diseno.md')}"), "diseno_nuevo")
 
     def test_rejects_superseded_baseline(self):
         old = self.load("sad-vieja.md", "linea_de_base")
@@ -180,16 +181,17 @@ class BaselineRole(SnapshotWorkspaceCase):
         self.assertNotEqual(row.get("closure_reason"), "by_baseline")
         self.assertIn(f"was replaced by {new['source_id']}: cite the current one", " ".join(findings))
 
-    def test_accepts_registered_inferred_baseline(self):
+    def test_a_technology_file_without_a_role_is_no_baseline(self):
+        """H29a (spec §3.2.5): kind and role are orthogonal. 0.5x inferred `linea_de_base` from the baseline folder; in v2
+        that folder is the `technology` kind, which implies no role: the row needs `--role linea_de_base`."""
         folder = layout.artifact_path(workspace_path(PROJECT), "raw_technology_context")
         (folder / "sad-registrada.md").write_text(SAD_TEXT, encoding="utf-8")
-        # /sync refuses a change-only workspace, so open the row the way /sync does: no declared role.
         open_source_row(PROJECT, folder / "sad-registrada.md", "synced", fallback_kind="technology_context")
         row = next(r for r in load_source_manifest(PROJECT)["registry"]
                    if any(p.endswith(layout.rel("raw_technology_context", name="sad-registrada.md")) for p in r["paths"]))
         self.assertNotIn("role", row)
-        row_, findings = self.resolve(cite(layout.rel("raw_technology_context", name="sad-registrada.md")))
-        self.assertEqual(row_["status"], "CLOSED", findings)
+        self.assertRejected(cite(layout.rel("raw_technology_context", name="sad-registrada.md")),
+                            "no está registrada como línea de base")
 
     def test_rejects_registered_row_without_a_role(self):
         folder = layout.artifact_path(workspace_path(PROJECT), "raw_quality_context")

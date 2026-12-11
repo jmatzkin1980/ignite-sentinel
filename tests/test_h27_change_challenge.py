@@ -145,7 +145,7 @@ class Grounding(ChallengeCase):
 
     def test_request_in_09_request_is_citable(self):
         self.assertFalse(list((layout.artifact_path(self.base, "sources_root")).glob("pedido*")))
-        self.assertTrue(list((layout.artifact_path(self.base, "raw_change_request")).glob("pedido*")))
+        self.assertTrue(list((layout.artifact_path(self.base, "raw_change_request", change=CID)).glob("pedido*")))
         self.assertIn(EVIDENCE, change_grounding_text(PID, CID))
         self.assertEqual(self.challenge()["merged"], ["GAP-APROBACION-AUSENCIA"])
 

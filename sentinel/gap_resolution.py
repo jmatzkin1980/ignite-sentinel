@@ -19,7 +19,7 @@ from .secrets_scan import sanitize_text
 from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unvalidated_trigger
 from .sources import mark_source_processed, open_source_row, open_staged_row, settle_answer_rerun, source_row
 from .core import layout
-from .core.graph import add_edge, add_node, load_graph, save_graph
+from .core.graph import add_edge, add_node, add_run_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
 from .core.markdown import split_table_row, table_cell
 from .core.text import project_language, unique_path
@@ -102,7 +102,7 @@ def _stage_answers(project_id: str, base: Path, source: Path, text: str, redacte
 
     if in_sources(project_id, source):
         return {"target": source, "in_place": True, "copied": False}
-    existing = _registered_file(project_id, source)
+    existing = _registered_file(project_id, source, change_id)
     if existing is not None:
         return {"target": existing, "in_place": False, "copied": False}
     target = unique_path(layout.sources_dir(base, "answers", change_id) / f"{source.stem}.md")
@@ -178,7 +178,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     req_id = change_id or (existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001")
 
     # D-40 / IMP-451: the record of a /resolve-gaps is an event (EVT-nnn), with or without `--change`; only /ingest --change numbers CHG
-    record_id = add_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
+    record_id = add_run_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
     # IMP-250b / IMP-251: an example, an own artifact (echo) or a source that declares
     # itself not validated never closes a rule; its confirmed answers stay ANSWERED.
     # IMP-382: the border's surface names ("Guardar borrador") are not a claim that the source is a draft.

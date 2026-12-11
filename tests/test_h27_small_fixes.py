@@ -111,15 +111,15 @@ class WithIdsRequest(TempCase):
 class RequestFolder(WithIdsRequest):
     def test_ingest_change_stores_request_under_09_request(self):
         raw = layout.artifact_path(workspace_path(PID), "sources_root")
-        self.assertTrue((layout.artifact_path(workspace_path(PID), "raw_change_request", name="pedido_ids.md")).is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido_ids.md")).is_file())
         self.assertFalse((raw / "pedido_ids.md").exists())
-        self.assertEqual(list_changes(PID)["CHG-001"]["source"], layout.rel("raw_change_request", name="pedido_ids.md"))
+        self.assertEqual(list_changes(PID)["CHG-001"]["source"], layout.rel("raw_change_request", change="CHG-001", name="pedido_ids.md"))
         run_ok(["sources", PID, "--load", "pedido_ids.md", "--role", "pedido", "--change", "CHG-001"])
         status = json.loads(run_ok(["status", PID, "--change", "CHG-001"]))
         self.assertEqual(len(status["sources"]["by_role"]["pedido"]), 1)
 
     def test_old_workspace_root_copy_still_reads(self):
-        stored = layout.artifact_path(workspace_path(PID), "raw_change_request", name="pedido_ids.md")
+        stored = layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido_ids.md")
         old = layout.artifact_path(workspace_path(PID), "raw_input", name="pedido_ids.md")  # v2: the same folder
         if old != stored:
             shutil.move(str(stored), str(old))

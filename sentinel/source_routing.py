@@ -271,16 +271,31 @@ def row_delta(row: dict[str, Any], manifest: dict[str, Any]) -> DeltaStatus:
     return DeltaStatus.ADDED
 
 
-def deletable(row: dict[str, Any], exists) -> tuple[bool, list[str]]:
-    """Three conditions: extraction saved, every cell closed, row closed."""
+def row_originals(row: dict[str, Any], manifest: dict[str, Any]) -> list[str]:
+    """The originals a row may let go of: the outside files copied into `1_sources/` (H29a, records `outside_origin`).
+
+    A 0.5x row with copies names its originals in `paths`. A file registered in place has none: it is the source."""
+    if row.get("copies"):
+        return list(row.get("paths", []))
+    return [key for key, record in (manifest.get("sources") or {}).items()
+            if isinstance(record, dict) and record.get("status") == "outside_origin"
+            and record.get("source_id") == row.get("id")]
+
+
+def deletable(row: dict[str, Any], exists, originals: list[str] | None = None) -> tuple[bool, list[str]]:
+    """Three conditions: extraction saved, every cell closed, row closed; and an outside original to let go of."""
     missing: list[str] = []
-    if not any(exists(copy) for copy in row.get("copies", [])):
+    saved = row.get("copies") or ([] if originals is None else row.get("paths", []))
+    originals = list(row.get("paths", [])) if originals is None else originals
+    if not any(exists(path) for path in saved):
         missing.append("no saved extraction")
     if pending_cells(row):
         missing.append(f"{len(pending_cells(row))} cell(s) pending")
     if row.get("lifecycle") != "closed":
         missing.append("row still open")
-    if not any(exists(path) for path in row.get("paths", [])):
+    if not originals:
+        missing.append("no outside original: the file in 1_sources is the source")
+    elif not any(exists(path) for path in originals):
         missing.append("original already gone")
     return (not missing, missing)
 
@@ -302,8 +317,9 @@ def closing_report(manifest: dict[str, Any], exists) -> dict[str, Any]:
             })
         if row.get("migrated") and not row.get("impact"):
             continue
-        ok, missing = deletable(row, exists)
-        entry = {"source_id": row["id"], "paths": [p for p in row.get("paths", []) if exists(p)]}
+        originals = row_originals(row, manifest)
+        ok, missing = deletable(row, exists, originals)
+        entry = {"source_id": row["id"], "paths": [p for p in originals if exists(p)]}
         if ok:
             ready.append(entry)
         else:
