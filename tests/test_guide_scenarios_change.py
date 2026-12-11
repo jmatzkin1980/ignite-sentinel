@@ -115,6 +115,14 @@ def restore(snap: Path, work: Path) -> None:
     shutil.copytree(snap, work)
 
 
+def derived_folders(cid: str) -> list[str]:
+    """The folders of the derived pieces (PRD, specs, stories, test cases): the project's and, in v2, the change's own."""
+    keys = ("specs_dir", "backlog_dir", "quality_dir")
+    found = [layout.rel(key) for key in keys] + [layout.rel(key, change=cid) for key in keys]
+    found += [str(Path(layout.rel("prd", change=cid)).parent.as_posix())]
+    return [f for f in dict.fromkeys(found) if not any(f != o and f.startswith(o + "/") for o in found)]
+
+
 def files_with(needle: str, *folders: str) -> list[str]:
     """Relative paths, under the workspace (current folder), of the files in `folders` that contain `needle`."""
     base = workspace_path(PID)
@@ -375,8 +383,8 @@ def chain() -> Run:
         derive(run, cid)
         run.do("export_draft_after_final", "export", PID, "--artifact", "brief", "--change", cid)
         run.do("next_after_draft_export", "next", PID, "--change", cid)
-        run.facts["with_losing"] = files_with(LOSING, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
-        run.facts["with_decided"] = files_with(DECIDED, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
+        run.facts["with_losing"] = files_with(LOSING, *derived_folders(cid))
+        run.facts["with_decided"] = files_with(DECIDED, *derived_folders(cid))
         snapshot(work, tmp_root() / "snap_done")
     _CHAIN = run
     return run
@@ -571,8 +579,8 @@ def control() -> Run:
     with isolated_flow(work):
         inventory_to_final(run, work, cid)
         derive(run, cid, validate_code=None)
-        run.facts["with_losing"] = files_with(LOSING, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
-        run.facts["with_decided"] = files_with(DECIDED, layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir"))
+        run.facts["with_losing"] = files_with(LOSING, *derived_folders(cid))
+        run.facts["with_decided"] = files_with(DECIDED, *derived_folders(cid))
         run.facts["final_text"] = layout.artifact_path(workspace_path(PID), "sealed_change_brief", change=cid).read_text(encoding="utf-8")
     _CONTROL = run
     return run
@@ -710,7 +718,7 @@ class TestChangeChain(ScenarioCase):
 
     def test_draft_after_final_goes_to_its_own_file(self) -> None:
         draft = self.step("export_draft_after_final").json
-        self.assertTrue(draft["path"].endswith(f"{self.cid}-project-brief-draft.md"), draft["path"])
+        self.assertTrue(draft["path"].endswith(layout.rel("change_export", change=self.cid, name="project-brief-draft.md")), draft["path"])
         self.assertEqual(draft["deliverable"], "draft")
         self.assertIn("-project-brief-draft.md", page_text("consolidate"))
         self.assertEqual(self.step("next_after_draft_export").json["key"], "done")

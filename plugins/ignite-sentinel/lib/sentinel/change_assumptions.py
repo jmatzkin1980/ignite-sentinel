@@ -61,7 +61,8 @@ def change_grounding_exclusions(base: Path, change_id: str) -> tuple[Path, ...]:
     """What an assumption of a change cannot quote: its own register, its lateral, its archive and the answer files
     /resolve-gaps kept (the agent's own words). One list for `/assume --change` and for the `supuesto` bridge."""
     return (change_assumptions_path(base, change_id), assumptions_meta_path(base, change_id),
-            layout.artifact_path(base, "assumptions_payload_dir", change=change_id), layout.artifact_path(base, "answers_dir", change=change_id))
+            layout.artifact_path(base, "assumptions_payload_dir", change=change_id), layout.artifact_path(base, "answers_dir", change=change_id),
+            layout.artifact_path(base, "answers_dir"))  # v2: /resolve-gaps --change still keeps its file with the project's
 
 
 def literal_quote(text: str) -> str:

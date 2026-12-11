@@ -101,7 +101,7 @@ class Control(test_h27_consolidation.ConsolidationCase):
         self.assertIn("### RN-02", todo)
         self.assertIn(f"- Decisión: {self.dis}", todo)
         self.assertIn("- Líneas: 31-31", todo)
-        self.assertTrue(path.with_suffix(".json").is_file())
+        self.assertTrue(layout.artifact_path(workspace_path(PID), "consolidation_control_json", change=CID).is_file())
         self.submit_text(self.rep())
         forget_read_snapshots()
         status = json.loads(run_ok(["status", PID, "--change", CID]))

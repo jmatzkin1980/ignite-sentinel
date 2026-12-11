@@ -71,14 +71,14 @@ class AltaCase(SnapshotWorkspaceCase):
     def test_refinement_target_gone_reported(self):
         """A target story that no longer exists is named in the report, and /backlog warns on stderr."""
         run_ok(["refine-backlog", "ALTA", "--source", write_refine("refine.json", [self.proposal()])])
-        folder = layout.artifact_path(self.base, "refinements_dir")
-        accepted = json.loads((folder / "accepted_refinements.json").read_text(encoding="utf-8"))
+        accepted_path = layout.artifact_path(self.base, "accepted_refinements")
+        accepted = json.loads(accepted_path.read_text(encoding="utf-8"))
         accepted[0]["target_stories"] = ["US-099"]
-        (folder / "accepted_refinements.json").write_text(json.dumps(accepted), encoding="utf-8")
+        accepted_path.write_text(json.dumps(accepted), encoding="utf-8")
         forget_read_snapshots()
         code, _out, err = run_err(["backlog", "ALTA"])
         self.assertEqual(code, 0, err)
-        report = (folder / "rerender_report.md").read_text(encoding="utf-8")
+        report = layout.artifact_path(self.base, "rerender_report").read_text(encoding="utf-8")
         self.assertIn("US-099", report)
         self.assertIn("BREF-001", report)
         self.assertIn("sentinel warning:", err)

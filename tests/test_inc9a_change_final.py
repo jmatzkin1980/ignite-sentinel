@@ -53,14 +53,14 @@ class DoneChange(SnapshotWorkspaceCase):
 
     def test_plain_export_keeps_final(self):
         """B-06: `/export --artifact brief --change` without `--final` does not rewrite the sealed final."""
-        final = self.exports() / f"{BORR_CID}-project-brief.md"
+        final = layout.artifact_path(workspace_path("BORR"), "sealed_change_brief", change=BORR_CID)
         self.assertTrue(final.is_file())
         before = sha_of(final)
         forget_read_snapshots()
         self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "done")
         forget_read_snapshots()
         result = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", BORR_CID]))
-        draft = self.exports() / f"{BORR_CID}-project-brief-draft.md"
+        draft = layout.artifact_path(workspace_path("BORR"), "change_export", change=BORR_CID, name="project-brief-draft.md")
         self.assertTrue(draft.is_file())
         self.assertEqual(Path(result["path"]).name, draft.name)
         self.assertEqual(result["deliverable"], "draft")

@@ -1143,7 +1143,7 @@ Second section paragraph.
         self.assertIn('"type": "identity_seed"', graph)
         self.assertIn('"type": "decision"', graph)
         self.assertIn('"relation": "confirms"', graph)
-        report_files = list((layout.artifact_path(base, "answers_dir")).glob("*_gap_resolution_report.md"))
+        report_files = list(layout.artifact_path(base, "answer_report", name="x.md").parent.glob("*_gap_resolution_report.md"))
         self.assertTrue(report_files)
 
     def test_brief_context_request_status_export_and_retrieve_filters(self) -> None:

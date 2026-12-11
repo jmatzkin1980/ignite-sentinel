@@ -205,7 +205,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         coverage_choices = apply_answers(project_id, resolution_results["closed"])
         move_conflicts(resolution_results, coverage_choices, project_id)
 
-    report_path = unique_path(target_dir / f"{source.stem}_gap_resolution_report.md")
+    report_path = unique_path(layout.artifact_path(base, "answer_report", name=f"{source.stem}_gap_resolution_report.md"))
+    report_path.parent.mkdir(parents=True, exist_ok=True)  # v2: Sentinel's report goes to 2_work, never beside the answers
     write_text(report_path, render_resolution_report(project_id, record_id, resolution_results))
     report_id = add_node(project_id, "DEC", "gap_resolution_report", report_path, "Gap resolution report", status="active")
     add_edge(project_id, record_id, report_id, "produces")

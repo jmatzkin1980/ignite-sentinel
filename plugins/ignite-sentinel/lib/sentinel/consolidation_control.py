@@ -191,7 +191,14 @@ def _derived_files(project_id: str, change_id: str) -> list[Path]:
 
     base = workspace_path(project_id)
     found: list[Path] = [layout.artifact_path(base, "requirements", change=change_id), layout.artifact_path(base, "backlog_item", name=f"EPIC-{change_id}")]
-    for folder in (layout.artifact_path(base, "specs_dir", change=change_id), layout.artifact_path(base, "backlog_dir", change=change_id), layout.artifact_path(base, "quality_dir", change=change_id)):
+    from .core.io import read_json
+
+    partition = read_json(layout.artifact_path(base, "series_partition", change=change_id), None)
+    releases = [str(r) for r in (partition.get("releases") or [])] if isinstance(partition, dict) else []
+    keys = ("specs_dir", "backlog_dir", "quality_dir")
+    folders = [layout.artifact_path(base, key, change=change_id) for key in keys]
+    folders += [layout.artifact_path(base, key, change=change_id, release=rid) for rid in releases for key in keys]
+    for folder in layout.outermost(folders):  # v2: a release's folders sit beside the change's, not inside them
         found += sorted(folder.rglob("*.md")) if folder.is_dir() else []
     if layout.artifact_path(base, "backlog_dir").is_dir():
         for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):

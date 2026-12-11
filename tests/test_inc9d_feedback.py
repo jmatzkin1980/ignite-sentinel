@@ -55,7 +55,7 @@ class TestReleaseFeedback(unittest.TestCase):
             self.series_with_r1()
             res = ok("implementation-feedback", P, "--release", "r1", "--source", FIRST)
             self.assertEqual(res.json["accepted"], ["IFB-001"])
-            report = feedback_dir() / "r1" / "feedback_report.md"
+            report = layout.artifact_path(workspace_path(P), "feedback_report", release="r1")
             self.assertTrue(report.is_file(), "the release's report is under 05_implementation_feedback/r1/")
             self.assertEqual(Path(res.json["report"]).resolve(), report.resolve())
             self.assertIn("IFB-001", report.read_text(encoding="utf-8"))

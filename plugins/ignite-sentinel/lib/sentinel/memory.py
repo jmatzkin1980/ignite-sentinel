@@ -2112,7 +2112,10 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
                 duplicates.append(artifact_id)
                 continue
             client_source = str(path.resolve()) not in own_outputs
-            text = path.read_text(encoding="utf-8")
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue  # not UTF-8 text: never indexed (v2: any file a person drops in `1_sources/` is in a context folder)
             stored = memory_text(project_id, text, client_source)
             digest = content_hash(stored)
             first = by_hash.get(digest) if stored.strip() else None

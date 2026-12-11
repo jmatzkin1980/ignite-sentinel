@@ -122,7 +122,7 @@ class SpanishNextStepWalk(unittest.TestCase):
 class ReadyToBuildTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp())
-        (layout.artifact_path(self.temp, "requirements_dir")).mkdir()
+        (layout.artifact_path(self.temp, "requirements_dir")).mkdir(parents=True)
 
     def tearDown(self):
         shutil.rmtree(self.temp, ignore_errors=True)

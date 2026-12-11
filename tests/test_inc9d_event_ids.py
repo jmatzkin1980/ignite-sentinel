@@ -71,6 +71,7 @@ class TestSavedAnswersAndFindings(unittest.TestCase):
             folder.mkdir(parents=True)
             for name in ("a.md", "b.md", "a_gap_resolution_report.md"):
                 (folder / name).write_text("x", encoding="utf-8")
+            (base / layout.rel("state")).parent.mkdir(parents=True, exist_ok=True)
             (base / layout.rel("state")).write_text(json.dumps(
                 {"changes": {"CHG-001": {"responses": [layout.rel("answers_dir", name="b.md")]}}}), encoding="utf-8")
             self.assertEqual([Path(p).name for p in saved_response_files(base)], ["a.md"])

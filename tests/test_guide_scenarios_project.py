@@ -188,18 +188,38 @@ EXPECT = {
 }
 
 
+def guide_form(text: str) -> str:
+    """The text as the user guide still writes it: the 0.5x paths, until Task 14b rewrites the pages for v2.
+
+    The CLI side of every comparison stays the v2 text; only the page side goes through this."""
+    if layout.ACTIVE != "v2":
+        return text
+    text = re.sub(r"workspaces/[^/\s]+/projects/", "workspaces/", text)
+    pairs: dict[str, str] = {}
+    for key in layout.CATALOG:
+        try:
+            new = layout.rel(key)
+            with layout.active("legacy"):
+                old = layout.rel(key)
+        except layout.LayoutError:
+            continue
+        pairs.setdefault(new, old)
+    pattern = "|".join(re.escape(new) for new in sorted(pairs, key=len, reverse=True))
+    return re.sub(pattern, lambda m: pairs[m.group(0)], text)
+
+
 class GuideCase(unittest.TestCase):
     """The double comparison against EXPECT."""
 
     def check(self, scenario: str, field: str, actual) -> None:
         value, page, heading, needle = EXPECT[scenario][field]
         self.assertEqual(actual, value, f"{scenario}.{field}: the CLI disagrees with the expected value")
-        self.assertIn(needle, section(page, heading), f"{scenario}.{field}: the guide no longer shows {needle!r}")
+        self.assertIn(guide_form(needle), section(page, heading), f"{scenario}.{field}: the guide no longer shows {needle!r}")
 
     def refused(self, res: Res, code: int, needle: str, page: str, heading: str) -> None:
         self.assertEqual(res.code, code, res.err)
         self.assertIn(needle, res.err)
-        self.assertIn(needle, section(page, heading), "the guide no longer shows this refusal")
+        self.assertIn(guide_form(needle), section(page, heading), "the guide no longer shows this refusal")
 
 
 class _Folder(GuideCase):
@@ -511,7 +531,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
                           "--source ANSWERS, then /specs ALTA_PROV. (skill: sentinel-project-brief)", res.err)
             self.assertEqual(cli("view", P, "--artifact", "diagrams").code, 4)
             res = cli("view", P, "--artifact", "diagrams")
-            self.refused(res, 4, f"/view diagrams needs the brief: workspaces/ALTA_PROV/{layout.rel('brief')} does "
+            self.refused(res, 4, f"/view diagrams needs the brief: {workspace_citation(P, layout.rel('brief'))} does "
                          "not exist.", "Another prerequisite is missing")
             self.assertIn("Run /brief ALTA_PROV first.", res.err)
 
@@ -707,7 +727,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertEqual(health["findings"], [])
         self.assertTrue(any(f"Governed artifact edited outside the CLI: {layout.rel('requirements_dir', name='project-brief.md.')}" in w
                             for w in health["warnings"]), health["warnings"])
-        self.assertIn(f"Governed artifact edited outside the CLI: {layout.rel('requirements_dir', name='project-brief.md.')}", section(WRONG, h))
+        self.assertIn(guide_form(f"Governed artifact edited outside the CLI: {layout.rel('requirements_dir', name='project-brief.md.')}"), section(WRONG, h))
 
     def test_deleted_brief_is_regenerated_by_its_command(self) -> None:
         h = "A file was deleted or is corrupted"
@@ -717,7 +737,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertEqual(health["verdict"], "DIRTY")
         needle = f"REQ-002 points to a path that does not exist: {layout.rel('requirements_dir', name='project-brief.md.')}"
         self.assertIn(needle, health["findings"])
-        self.assertIn(needle, section(WRONG, h))
+        self.assertIn(guide_form(needle), section(WRONG, h))
         val = cli("validate", P)
         self.assertEqual(val.code, 5)
         self.assertTrue(any("REQ-002 points to missing artifact" in f for f in val.json["findings"]))
@@ -817,7 +837,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
             self.assertEqual(res["artifact"], name)
             self.assertEqual(res["theme"], "neutral")
             self.assertTrue((views / f"{name}.html").is_file(), name)
-        self.assertIn(f"workspaces/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html", section(DELIVER, "Build a view"))
+        self.assertIn(guide_form(f"workspaces/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html"), section(DELIVER, "Build a view"))
 
     def test_view_is_read_only_deterministic_and_has_no_absolute_paths(self) -> None:
         governed = [layout.artifact_path(workspace_path(P), "prd"), layout.artifact_path(workspace_path(P), "brief")]
@@ -850,7 +870,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         self.assertIn("/view --artifact borde goes with --change CHG-NNN", res.err)
         res = cli("view", P, "--artifact", "release-guide")
         self.assertEqual(res.code, 4)
-        self.assertIn(f"Artifact not generated yet for /view: workspaces/ALTA_PROV/{layout.rel('release_guide')}", res.err)
+        self.assertIn(f"Artifact not generated yet for /view: {workspace_citation(P, layout.rel('release_guide'))}", res.err)
         self.assertIn("next step: /next ALTA_PROV", res.err)  # IMP-441 (D-21): the generic step is the bare command
         self.assertIn("Artifact not generated yet for /view", section(DELIVER, "Artifact views"))
 

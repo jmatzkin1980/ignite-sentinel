@@ -73,7 +73,7 @@ class TestTexts(unittest.TestCase):
     def _brief(self, body: str) -> Path:
         base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, base, True)
-        (layout.artifact_path(base, "requirements_dir")).mkdir()
+        (layout.artifact_path(base, "requirements_dir")).mkdir(parents=True)
         (layout.artifact_path(base, "brief")).write_text(body, encoding="utf-8")
         return base
 

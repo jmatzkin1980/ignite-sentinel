@@ -73,7 +73,7 @@ class SyncDoesNotEchoTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(main(["resolve-gaps", "ECHO", "--source", str(response)]), 0)
-        self.assertTrue(list((layout.artifact_path(self.ws, "changes_root")).rglob("*_gap_resolution_report.md")))
+        self.assertTrue(list(layout.artifact_path(self.ws, "answer_report", name="x.md").parent.glob("*_gap_resolution_report.md")))
         self.assertEqual(self._pending(), [])
 
     def test_a_client_file_dropped_in_a_bucket_is_still_picked_up(self) -> None:

@@ -123,7 +123,7 @@ class TestReanswerAsks(unittest.TestCase):
             three, five = self.rule_id("3 working days"), self.rule_id("5 working days")
             base = layout.artifact_path(workspace_path(P), "specs_dir")
             specs = (base / "specs.md").read_text(encoding="utf-8")
-            prd = (base / "prd.md").read_text(encoding="utf-8")
+            prd = layout.artifact_path(workspace_path(P), "prd").read_text(encoding="utf-8")
             confirmed = specs.split("## Confirmed EARS Requirements", 1)[1].split("\n## ", 1)[0]
             for rule in (three, five):
                 self.assertNotIn(rule, confirmed, f"{rule} is listed as confirmed while {question} is open")
