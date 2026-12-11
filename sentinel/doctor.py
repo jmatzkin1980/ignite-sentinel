@@ -116,6 +116,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         network_isolation_check(),
         project_ids_check(root),
         workspace_portability_check(root),
+        leftover_input_check(root),
         write_check(root),
         memory_dependency_check(),
         semantic_embedder_check(),
@@ -242,8 +243,8 @@ def leftover_input_check(root: Path) -> dict[str, str]:
     return {
         "name": "leftover input folder",
         "status": "WARN",
-        "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with "
-                   "/sources PROJECT_ID --load PATH --kind KIND (or drop it in the project's 1_sources/<kind>/ and run /sync)"),
+        "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with /sources --load "
+                   "(`/sources PROJECT_ID --load PATH --kind KIND`), or drop it in the project's 1_sources/<kind>/ and run /sync"),
     }
 
 

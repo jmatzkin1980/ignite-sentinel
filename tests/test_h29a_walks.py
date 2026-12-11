@@ -449,7 +449,6 @@ def doctor_checks() -> list[dict]:
 
 
 class TestDoctorLayoutChecks(unittest.TestCase):
-    @expected_defect("H29-29")
     def test_a_leftover_input_folder_is_a_warning_that_points_to_sources_load(self) -> None:
         with workdir():
             init_project()
