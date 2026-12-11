@@ -58,7 +58,7 @@ def run_chain() -> dict[str, str]:
                 code, out = cli(*argv)
                 if code != 0:
                     raise AssertionError(f"{argv}: {out}")
-            base = Path("workspaces") / "P"
+            base = workspace_path("P", Path("."))
             (layout.artifact_path(base, "brief")).write_text(TRACE["brief"], encoding="utf-8")
             rows = [{"id": g, "lens": "design", "severity": "medium", "status": "OPEN", "description": "synthetic gap",
                      "question": "Which?", "evidence_mention": "§4.1", "origin": "agent", "resolution_note": ""}

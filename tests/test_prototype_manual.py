@@ -97,7 +97,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.assertEqual(self.cli("ingest", "P", "--source", "claims-portal.html")[0], 0)
         self.assertEqual(self.cli("prototype", "P", "--inventory")[0], 0)
-        self.view = layout.artifact_path(Path("workspaces") / "P", "prototype_manual_md")
+        self.view = layout.artifact_path(workspace_path("P", Path(".")), "prototype_manual_md")
 
     def tearDown(self) -> None:
         os.chdir(self.old)

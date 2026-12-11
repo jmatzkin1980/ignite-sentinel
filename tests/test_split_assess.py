@@ -177,7 +177,7 @@ class RunAssessTests(unittest.TestCase):
         from sentinel.brief_schema import set_brief_settings
 
         set_brief_settings("P", profiles=["UI"], genesis="greenfield", brief_version=2)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P", Path("."))
 
     def tearDown(self) -> None:
         os.chdir(self.old)

@@ -60,7 +60,7 @@ class ReleaseScopeFlow(unittest.TestCase):
         cls.old = os.getcwd()
         cls.tmp = tempfile.TemporaryDirectory()
         os.chdir(cls.tmp.name)
-        cls.base = Path("workspaces") / "NOVA"
+        cls.base = workspace_path("NOVA", Path("."))
         cls.out = {}
         cls.cli("init", "NOVA", "--brief-version", "1")
         cls.cli("ingest", "NOVA", "--source", str(ROOT / "fixtures" / "complete_requirement.md"))

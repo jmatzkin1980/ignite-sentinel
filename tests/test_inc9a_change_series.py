@@ -86,7 +86,7 @@ class SeriesCase(FinalCase):
         return json.loads(out)
 
     def stories(self, rid: str) -> list[str]:
-        index = layout.artifact_path(workspace_path(PID), "backlog_dir", change=CID) / rid / "stories.md"
+        index = layout.artifact_path(workspace_path(PID), "release_stories", change=CID, release=rid)
         return sorted(set(re.findall(r"\[(US-\d+)\]", index.read_text(encoding="utf-8"))))
 
     def build_and_close(self, rid: str) -> None:

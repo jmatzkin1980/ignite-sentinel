@@ -76,7 +76,7 @@ class CommandTests(unittest.TestCase):
         self.old = os.getcwd()
         self.tmp = tempfile.TemporaryDirectory()
         os.chdir(self.tmp.name)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P", Path("."))
 
     def tearDown(self) -> None:
         os.chdir(self.old)

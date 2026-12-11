@@ -174,7 +174,7 @@ class ConfirmTests(unittest.TestCase):
         os.chdir(self.tmp.name)
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "P"]), 0)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P", Path("."))
         self.brief = layout.artifact_path(self.base, "brief")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text(VALID["brief"], encoding="utf-8")

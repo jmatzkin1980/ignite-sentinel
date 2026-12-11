@@ -99,7 +99,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.assertEqual(self.cli("ingest", "P", "--source", "claims-portal.html")[0], 0)
         self.assertEqual(self.cli("prototype", "P", "--inventory")[0], 0)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P", Path("."))
         brief = layout.artifact_path(self.base, "brief")
         brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import render_gaps

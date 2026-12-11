@@ -39,7 +39,7 @@ class StateRecoveryTests(unittest.TestCase):
         self.assertEqual(_run(["ingest", PROJECT, "--source", str(raw)])[0], 0)
         self.workspace = workspace_path(PROJECT)
         self.state = state_path(PROJECT)
-        self.backup = self.workspace / layout.rel("sentinel_dir") / "state.json.bak"
+        self.backup = self.workspace / layout.rel("state_backup")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
