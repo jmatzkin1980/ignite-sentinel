@@ -83,8 +83,12 @@ class SourceRegistryFlowTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in rows], ["F-01"])
         self.assertEqual(rows[0]["lifecycle"], "closed")
         self.assertEqual(rows[0]["validity"], "current")
-        self.assertEqual(rows[0]["paths"], ["raw.md"])
-        self.assertEqual(rows[0]["copies"], [workspace_citation("REG", layout.rel('raw_input', name='raw.md'))])
+        # H29a Task 10a: an outside file is copied once into `1_sources/request/`; that copy is the source (its row's
+        # path) and the outside origin is a record in the manifest, not a row path
+        self.assertEqual(rows[0]["paths"], [workspace_citation("REG", layout.rel('raw_input', name='raw.md'))])
+        self.assertEqual(rows[0]["copies"], [])
+        origin = load_source_manifest("REG")["sources"]["raw.md"]
+        self.assertEqual((origin["status"], origin["source_id"]), ("outside_origin", "F-01"))
         log = source_log_path("REG").read_text(encoding="utf-8")
         self.assertIn("| F-01 |", log)
         self.assertIn("GENERATED", log)
@@ -240,11 +244,13 @@ class SourceRegistryMigrationTests(unittest.TestCase):
         self.assertEqual(manifest["next_source_number"], 3)
         self.assertNotIn("source_id", manifest["sources"][IMPACT_KEY])
 
-    def test_kind_comes_from_the_bucket(self) -> None:
-        self.assertEqual(source_kind(f"workspaces/P/{layout.rel('meetings_dir', name='a.md')}"), "meeting")
-        self.assertEqual(source_kind("input/client_requirement/a.md"), "client_requirement")
+    def test_kind_comes_from_the_folder(self) -> None:
+        """H29a Task 10a: the kind is the `1_sources/<kind>/` folder (of the project or a change); else `external`."""
+        self.assertEqual(source_kind("workspaces/_own/projects/P/1_sources/meetings/a.md"), "meetings")
+        self.assertEqual(source_kind("workspaces/_own/projects/P/4_changes/CHG-001/1_sources/design/a.md"), "design")
+        self.assertEqual(source_kind("workspaces/_own/projects/P/1_sources/a.md"), "unsorted")
+        self.assertEqual(source_kind("input/client_requirement/a.md"), "external")
         self.assertEqual(source_kind("elsewhere/a.md"), "external")
-
 
 if __name__ == "__main__":
     unittest.main()

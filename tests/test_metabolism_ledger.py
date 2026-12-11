@@ -108,7 +108,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
         gaps_text = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertIn(f"| {self.gap_id} |", gaps_text)
         self.assertIn("| CLOSED |", gaps_text)
-        impact_reports = list((layout.artifact_path(self.ws, "changes_root")).rglob("*impact_report.md"))
+        impact_reports = list((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*impact_report.md"))
         self.assertTrue(impact_reports)
         self.assertIn("Knowledge Ledger Metabolism", impact_reports[0].read_text(encoding="utf-8"))
 

@@ -83,7 +83,7 @@ class SemanticImpactTest(unittest.TestCase):
         suspicious_edges = [edge for edge in graph["edges"] if edge.get("suspicious")]
         self.assertTrue(suspicious_edges)
         self.assertTrue(all(edge["review_status"] == "needs-ba-review" for edge in suspicious_edges))
-        report = next((layout.artifact_path(self.ws, "changes_root")).rglob("*impact_report.md")).read_text(encoding="utf-8")
+        report = next((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*impact_report.md")).read_text(encoding="utf-8")
         self.assertIn("## Suspicious Trace Links", report)
         self.assertIn("semantic-change-cue", report)
         matrix = write_traceability_matrix("IMPACT").read_text(encoding="utf-8")

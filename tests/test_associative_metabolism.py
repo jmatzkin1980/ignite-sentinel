@@ -207,7 +207,7 @@ class AssociativeMetabolismIntegrationTests(unittest.TestCase):
         self.assertIn("ASSUMED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
         self.assertNotIn("INVALIDATED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
 
-        report = next((layout.artifact_path(self.ws, "changes_root")).rglob("*impact_report.md")).read_text(encoding="utf-8")
+        report = next((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*impact_report.md")).read_text(encoding="utf-8")
         self.assertIn("## Associative Impact Candidates (BA review)", report)
 
 
