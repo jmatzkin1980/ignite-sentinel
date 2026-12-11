@@ -114,7 +114,6 @@ class TestGoldenWalkTree(SharedBuild):
 
 # --- H29-16 ----------------------------------------------------------------------------------------------------------
 class TestKindByFolder(unittest.TestCase):
-    @expected_defect("H29-16")
     def test_each_kind_folder_declares_kind_and_authority_and_sources_lists_nine_rows(self) -> None:
         with workdir():
             base = init_project()
@@ -139,7 +138,6 @@ class TestKindByFolder(unittest.TestCase):
 
 # --- H29-17 ----------------------------------------------------------------------------------------------------------
 class TestUnsortedSources(unittest.TestCase):
-    @expected_defect("H29-17")
     def test_a_root_file_is_unsorted_asked_for_and_moved_by_kind(self) -> None:
         with workdir():
             base = init_project()
@@ -186,7 +184,6 @@ class TestUnsortedSources(unittest.TestCase):
 
 # --- H29-18 ----------------------------------------------------------------------------------------------------------
 class TestOutsideFileNeedsKind(unittest.TestCase):
-    @expected_defect("H29-18")
     def test_an_outside_file_without_kind_is_refused_and_with_kind_is_copied_once(self) -> None:
         with workdir():
             base = init_project()

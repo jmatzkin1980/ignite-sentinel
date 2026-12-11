@@ -17,7 +17,7 @@ from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .secrets_scan import sanitize_text
 from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unvalidated_trigger
-from .sources import mark_source_processed, open_source_row, settle_answer_rerun, source_row
+from .sources import mark_source_processed, open_source_row, open_staged_row, settle_answer_rerun, source_row
 from .core import layout
 from .core.graph import add_edge, add_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
@@ -94,6 +94,25 @@ def unknown_gap_id_finding(project_id: str, gap_id: str, language: str) -> str:
     return table["es" if language == "es" else "en"].format(gap_id=gap_id, project_id=project_id)
 
 
+def _stage_answers(project_id: str, base: Path, source: Path, text: str, redacted: int,
+                   change_id: str | None) -> dict[str, object]:
+    """Where an answers file is registered: in place under `1_sources/`, the file already registered for the same
+    content, or one copy (redacted text when it had secrets) in the answers folder of the project or of the change."""
+    from .sources import _registered_file, file_hash, in_sources
+
+    if in_sources(project_id, source):
+        return {"target": source, "in_place": True, "copied": False}
+    existing = _registered_file(project_id, source)
+    if existing is not None:
+        return {"target": existing, "in_place": False, "copied": False}
+    target = unique_path(layout.sources_dir(base, "answers", change_id) / f"{source.stem}.md")
+    if redacted:
+        write_text(target, text)
+    else:
+        copy_file(source, target)
+    return {"target": target, "in_place": False, "copied": True, "origin_hash": file_hash(source)}
+
+
 def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
     from .changes import without_border_block
 
@@ -131,17 +150,15 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         scope_border = _validate_change_border(
             gaps_path, text, baseline_errors, change_language(project_id, get_change(project_id, change_id), text)
         )
-    source_id = open_source_row(project_id, source, "gap_resolved")  # IMP-250a
-    target_dir = layout.artifact_path(base, "answers_dir")
-    target_dir.mkdir(parents=True, exist_ok=True)
-    target = unique_path(target_dir / f"{source.stem}.md")
     # IMP-336: the same redaction as /ingest and /sync before the answers are stored or parsed.
     sanitized = sanitize_text(base, source.name, text)
     if sanitized.redactions:
         text = sanitized.text
-        write_text(target, text)
-    else:
-        copy_file(source, target)
+    # H29a (spec §3.2): an answers file in `1_sources/` is registered in place; one from outside is copied once into
+    # `1_sources/answers/`, the change's own (`4_changes/CHG-NNN/1_sources/answers/`) with --change.
+    staged = _stage_answers(project_id, base, source, text, sanitized.redactions, change_id)
+    target = Path(staged["target"])
+    source_id = open_staged_row(project_id, staged, source, "gap_resolved")  # IMP-250a
     responses = parse_gap_responses(text)
     _flag_baseline(responses, baseline_errors)
     delta_findings: list[dict[str, str]] = []
@@ -268,9 +285,8 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     broker.index_artifact(record_id, "change", target, text, trace_ids=[record_id], client_source=True)
     broker.index_artifact(report_id, "gap_resolution_report", report_path, report_path.read_text(encoding="utf-8"), trace_ids=[record_id, report_id])
     reindex_workspace(project_id)
-    mark_source_processed(project_id, source, "gap_resolved", record_id, source_id=source_id)
+    mark_source_processed(project_id, target, "gap_resolved", record_id, source_id=source_id)
     rerun_of = settle_answer_rerun(project_id, source_id)
-    mark_source_processed(project_id, target, "gap_response_copy", record_id, source_id=source_id)
     mark_source_processed(project_id, report_path, "gap_resolution_report", report_id)
 
     update_state(
@@ -565,9 +581,8 @@ def _finish_change_resolution(
     broker.index_artifact(record_id, "change", target, text, trace_ids=[record_id], client_source=True)
     broker.index_artifact(report_id, "gap_resolution_report", report_path, report_path.read_text(encoding="utf-8"), trace_ids=[record_id, report_id])
     reindex_workspace(project_id)
-    mark_source_processed(project_id, source, "gap_resolved", record_id, source_id=source_id)
+    mark_source_processed(project_id, target, "gap_resolved", record_id, source_id=source_id)
     rerun_of = settle_answer_rerun(project_id, source_id)
-    mark_source_processed(project_id, target, "gap_response_copy", record_id, source_id=source_id)
     mark_source_processed(project_id, report_path, "gap_resolution_report", report_id)
     from .change_coherence import refresh_coherence
 

@@ -3,7 +3,6 @@ from __future__ import annotations
 from .errors import GateRefusal  # IMP-302: typed errors
 
 import re
-import shutil
 from pathlib import Path
 
 from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
@@ -21,20 +20,21 @@ from .gap_resolution import (
 from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
-from .secrets_scan import ingest_source, pii_report_enabled
-from .source_formats import read_source, target_suffix
+from .source_formats import read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, record_duplicate_source, source_row
+from .sources import (already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, open_staged_row,
+                      record_duplicate_source, source_row, stage_source)
 from .core import layout
 from .core.graph import add_edge, add_node, children_of, count_by_type, load_graph, save_graph
 from .core.io import append_text, write_text
 from .core.text import project_language, unique_path
 from .core.time import utc_now_ns
 from .ids import EVENT_PREFIX
-from .workspace import load_config, read_json, state_path, update_state, utc_now, workspace_path
+from .workspace import read_json, state_path, update_state, utc_now, workspace_path
 
 
-def sync_change(project_id: str, source: Path, note: str = "", digest: bool = False, reload: bool = False) -> dict[str, object]:
+def sync_change(project_id: str, source: Path, note: str = "", digest: bool = False, reload: bool = False,
+                kind: str | None = None) -> dict[str, object]:
     base = workspace_path(project_id)
     if not base.exists():
         raise GateRefusal(f"Workspace not found: {project_id}")
@@ -47,15 +47,18 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
                             if project_language(project_id) == "es" else
                             f"{source.name} is already loaded as {loaded['source_id']} ({loaded['event_id']}); nothing was written.")}
 
-    target_dir = change_target_dir(base, source)
-    target = unique_path(target_dir / f"{source.stem}{target_suffix(source)}")
-    # IMP-270: read (and reject an unreadable format) before the F-NN row opens.
-    extracted = read_source(source, media_stem=target.stem)
+    # H29a (spec §3.2): a file in `1_sources/` is registered in place, with the kind of its folder; one from outside
+    # needs `kind` and is copied once into that folder (without it, refused with the list of kinds). IMP-270: an
+    # unreadable format is refused before anything is written; IMP-285: the same redaction as /ingest.
+    staged = stage_source(project_id, source, kind, language=project_language(project_id))
+    target = Path(staged["target"])
+    extracted, sanitized = staged["extracted"], staged["sanitized"]
+    # Sentinel's reports of this sync go to its working folder, never beside the sources (spec §3.4).
+    target_dir = layout.artifact_path(base, "sync_reports_dir")
+    target_dir.mkdir(parents=True, exist_ok=True)
     # IMP-250a: the F-NN row opens before the cross and closes when it finishes.
-    source_id = open_source_row(project_id, source, "synced", fallback_kind=routed_source_kind(source))
-    # IMP-285: same redaction as /ingest before the change is analyzed or stored.
-    text, sanitized = ingest_source(base, source, target, pii_report_enabled(load_config(project_id)), extracted)
-    text, injection_ids = shield_source(base, source.name, text)  # IMP-286
+    source_id = open_staged_row(project_id, staged, source, "synced")
+    text, injection_ids = shield_source(base, source.name, staged["text"])  # IMP-286
     change_id = add_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
 
     affected = impacted_nodes(project_id)
@@ -175,8 +178,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         max_chars=1600,
         global_budget_chars=4000,
     )
-    mark_source_processed(project_id, source, "synced", change_id, source_id=source_id, impacted=affected)
-    mark_source_processed(project_id, target, "change_copy", change_id, source_id=source_id)
+    mark_source_processed(project_id, target, "synced", change_id, source_id=source_id, impacted=affected)
     mark_source_processed(project_id, impact_path, "impact_report", impact_id)
     if interaction_digest:
         # IMP-293: the digest outputs are Sentinel's own; record them so they are
@@ -223,7 +225,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
 
 
 def sync_change_with_analysis(
-    project_id: str, source: Path, analysis: Path, note: str = "", digest: bool = False
+    project_id: str, source: Path, analysis: Path, note: str = "", digest: bool = False, kind: str | None = None
 ) -> dict[str, object]:
     """IMP-337 (337b): validate the agent's change analysis BEFORE anything is written,
     then run the normal /sync and open one blocking GAP-CHG per valid candidate."""
@@ -237,7 +239,7 @@ def sync_change_with_analysis(
     data = load_change_analysis(analysis)
     note_text = read_source(source).text
     candidates = validate_change_analysis(project_id, data, note_text)
-    result = sync_change(project_id, source, note, digest=digest, reload=True)  # the analysis is new input on a note
+    result = sync_change(project_id, source, note, digest=digest, reload=True, kind=kind)  # the analysis is new input on a note
     result["change_analysis"] = apply_change_analysis(
         project_id, analysis, data, candidates,
         change_id=str(result["event_id"]), source_id=str(result["source_id"]), note_text=note_text,
@@ -604,47 +606,6 @@ def reopened_closed_gap_ids(base: Path, detected_gaps: list[dict[str, str]]) -> 
     closed = {gap["id"] for gap in existing if str(gap.get("status", "")).upper() == "CLOSED"}
     detected = {gap["id"] for gap in detected_gaps}
     return sorted(closed & detected)
-
-
-def _change_route_key(source: Path) -> tuple[str, bool]:
-    """The layout key of the folder a change goes to, and whether its path named it.
-
-    False means no keyword matched and the change fell into the domain-updates
-    folder by default, which says nothing about what kind of source it is.
-    """
-    normalized = source.as_posix().lower()
-    if "technology_context" in normalized or "design_context" in normalized or "quality_context" in normalized:
-        return "domain_updates_dir", True
-    if "meeting" in normalized or "minuta" in normalized or "minutes" in normalized:
-        return "meetings_dir", True
-    if "mail" in normalized or "slack" in normalized:
-        return "mail_slack_dir", True
-    if "interaction" in normalized or "client" in normalized or "response" in normalized:
-        return "answers_dir", True
-    return "domain_updates_dir", False
-
-
-def change_target_dir(base: Path, source: Path) -> Path:
-    target = layout.artifact_path(base, _change_route_key(source)[0])
-    target.mkdir(parents=True, exist_ok=True)
-    return target
-
-
-def routed_source_kind(source: Path) -> str | None:
-    """IMP-370: the source kind the /sync routing implies (meeting, mail_slack...), or None.
-
-    A file outside the known input folders used to stay `unclassified`, so no
-    precedence rule could ever settle a contradiction it took part in. When its
-    path named the routing (a "meeting" or "mail" file), that is its kind.
-    """
-    from .source_registry import SOURCE_KIND_KEYS
-    from .sources import source_key
-
-    # The path as the registry keys it (relative to the project root when it can be), so a
-    # temp or home folder name ("tmpmail3x", "/home/client") never decides the kind. By the routing key, not the
-    # folder: in v2 the domain-updates folder is `1_sources` itself and mail shares `conversations` (ruling R17).
-    key, matched = _change_route_key(Path(source_key(source)))
-    return dict(SOURCE_KIND_KEYS).get(key) if matched else None
 
 
 AUTHORITY_HINT = (

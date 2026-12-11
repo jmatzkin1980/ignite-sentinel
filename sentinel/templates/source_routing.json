@@ -35,6 +35,12 @@
     "domain_update": "client_document",
     "external": "unclassified"
   },
+  "authority_by_role": {
+    "pedido": "client_document",
+    "linea_de_base": "built",
+    "plan_previo": "spec",
+    "diseno_nuevo": "prototype"
+  },
   "kinds": {
     "request": {
       "folder": "request",

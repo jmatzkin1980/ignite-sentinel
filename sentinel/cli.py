@@ -415,8 +415,10 @@ def _run_project_command(args) -> int:
         elif args.command == "sync":
             from .sync import sync_change, sync_change_with_analysis, sync_pending_sources
 
+            if args.kind and not args.source:
+                raise ValueError("/sync --kind goes with --source FILE (a file from outside the workspace)")
             if args.change:
-                if args.analysis or args.digest:
+                if args.analysis or args.digest or args.kind:
                     raise ValueError("/sync --change takes --source, --role, --supersedes and --note")
                 from .change_sync import sync_change_scope
 
@@ -430,9 +432,9 @@ def _run_project_command(args) -> int:
 
                     raise InputError("/sync --analysis needs --source NOTE: the analysis cites the note it reads.")
                 result = sync_change_with_analysis(args.project_id, Path(args.source), Path(args.analysis),
-                                                   args.note, digest=args.digest)
+                                                   args.note, digest=args.digest, kind=args.kind)
             elif args.source:
-                result = sync_change(args.project_id, Path(args.source), args.note, digest=args.digest)
+                result = sync_change(args.project_id, Path(args.source), args.note, digest=args.digest, kind=args.kind)
             else:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors
@@ -867,17 +869,25 @@ def _run_project_command(args) -> int:
                 from .sources import keep_single_change
 
                 result = keep_single_change(args.project_id, args.change, args.reason or "")
+            elif args.load and args.kind and not (args.role or args.change or args.derived_from or args.reliability):
+                # H29a (spec §3.2.2): a file with a kind and no change role is a /sync of that file
+                if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):
+                    raise ValueError("/sources --load takes only --role, --change, --kind, --derived-from and --reliability")
+                from .sync import sync_change
+
+                result = sync_change(args.project_id, Path(args.load), kind=args.kind)
             elif args.load or args.change:
                 # IMP-400: --load PATH --role ROLE [--change CHG] registers a source with its role.
                 if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):
-                    raise ValueError("/sources --load takes only --role, --change, --derived-from and --reliability")
+                    raise ValueError("/sources --load takes only --role, --change, --kind, --derived-from and --reliability")
                 if not args.load:
                     raise ValueError("/sources --change goes with --load PATH --role ROLE")
                 if not args.role:
                     raise ValueError("/sources --load needs --role pedido|linea_de_base|plan_previo|diseno_nuevo" if project_language(args.project_id) == "es"
                                      else "/sources --load needs --role request|baseline|prior_plan|new_design (pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
                 result = load_source(args.project_id, Path(args.load), args.role, args.change,
-                                     derived_from=args.derived_from or None, reliability=args.reliability or None)
+                                     derived_from=args.derived_from or None, reliability=args.reliability or None,
+                                     kind=args.kind or None)
                 result = {**result, "message": load_message(args.project_id, result)}
             elif args.precedence or args.between:
                 if not (args.precedence and args.between):
@@ -891,10 +901,17 @@ def _run_project_command(args) -> int:
                 if args.source_id or role_option or any(value for value in changes.values()):
                     raise ValueError("/sources --report takes no other option")
                 result = write_closing_report(args.project_id)
+            elif args.source_id and args.kind:
+                # H29a (spec §3.2.3): --id F-NN --kind KIND moves the row's file to that kind folder
+                if role_option or any(value for value in changes.values()):
+                    raise ValueError("/sources --id F-NN --kind KIND takes no other option")
+                from .sources import reclassify
+
+                result = reclassify(args.project_id, args.source_id, args.kind)
             elif args.source_id:
                 result = update_source(args.project_id, args.source_id, role=role_option, **changes)
-            elif role_option or any(value for value in changes.values()):
-                raise ValueError("/sources needs --id F-NN to change a row (--role goes with --id F-NN or --load PATH)")
+            elif role_option or args.kind or any(value for value in changes.values()):
+                raise ValueError("/sources needs --id F-NN to change a row (--role and --kind go with --id F-NN or --load PATH)")
             else:
                 result = list_sources(args.project_id)
             print_json(result)

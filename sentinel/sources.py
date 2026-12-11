@@ -21,15 +21,16 @@ from .source_registry import (
     display_role,
     set_role,
     find_row,
+    mark_pending_version,
     row_role,
     harvest_role_message,
     is_harvested,
     open_row,
     registry_summary,
-    KIND_BY_ROLE,
-    ROLE_FOLDERS,
     SOURCE_ROLES,
     role_is_declared,
+    role_is_from_folder,
+    row_for_content,
     row_for_hash,
     source_kind,
     update_row,
@@ -42,6 +43,7 @@ from .source_routing import (
     closing_report,
     default_authority,
     find_row_or_raise,
+    role_authority,
     mark_cell,
     render_closing_report,
     resolve_precedence,
@@ -62,21 +64,6 @@ SENTINEL_OUTPUT_SUFFIXES: tuple[str, ...] = (
     "_gap_response_proposed.md",
     "_gap_resolution_report.md",
 )
-REPO_INPUT_DIRS = [
-    "input/client_requirement",
-    "input/business_context",
-    "input/technology_context",
-    "input/design_context",
-    "input/quality_context",
-    "input/interactions",
-]
-WORKSPACE_INPUT_DIRS = [
-    layout.rel(key) for key in (
-        "raw_client_requirement", "raw_business_context", "raw_technology_context", "raw_design_context",
-        "raw_quality_context", "raw_interactions", "answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir",
-    )
-]
-
 
 def source_manifest_path(project_id: str) -> Path:
     return layout.artifact_path(workspace_path(project_id), "source_manifest")
@@ -183,6 +170,118 @@ def _inside(path: Path, folder: Path) -> bool:
         return False
 
 
+def in_sources(project_id: str, path: Path) -> bool:
+    """H29a (spec §3.3): `path` sits in `1_sources/` of the project or of one of its changes, where a dropped file is
+    the registered source itself (registered in place, never copied)."""
+    base = workspace_path(project_id)
+    if not _inside(path, base):
+        return False
+    return layout.is_under_sources(path.resolve().relative_to(base.resolve()).as_posix())
+
+
+def kinds_message(language: str, what: str = "") -> str:
+    """The refusal of a file from outside the workspace that came with no kind (spec §3.2.4), with the kind list."""
+    names = [kind for kind in layout.kinds() if kind != layout.UNSORTED]
+    lead = what + ": " if what else ""
+    if language == "es":
+        return f"{lead}un archivo de afuera del workspace necesita --kind KIND; kinds: {', '.join(names)}"
+    return f"{lead}a file from outside the workspace needs --kind KIND; kinds: {', '.join(names)}"
+
+
+def check_kind(kind: str | None, language: str = "en") -> str:
+    """A kind a file can be placed in (`unsorted` is where a file waits, never a destination)."""
+    from .errors import UsageError
+
+    if not kind or kind not in layout.kinds() or kind == layout.UNSORTED:
+        raise UsageError(kinds_message(language, f"--kind {kind}" if kind else ""))
+    return kind
+
+
+def _registered_file(project_id: str, source: Path) -> Path | None:
+    """The file in `1_sources/` already registered for this content (Review Focus 4: one row, no second copy)."""
+    base = workspace_path(project_id)
+    row = row_for_content(load_source_manifest(project_id), file_hash(source))
+    for candidate in [*(row or {}).get("paths", []), *(row or {}).get("copies", [])]:
+        found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
+        if found.is_file() and _inside(found, base) and in_sources(project_id, found):
+            return found
+    return None
+
+
+def stage_source(project_id: str, source: Path, kind: str | None, change: str | None = None,
+                 language: str = "en") -> dict[str, Any]:
+    """Where `source` is registered and the text to read from it (spec §3.2, §3.3).
+
+    In `1_sources/` (project or change): the file itself, never copied. From outside: the file already registered
+    for the same content, or one copy (redacted, `unique_path`) in the folder of `kind` (of `change` when given);
+    without a kind the file is refused with the list of kinds. Reads before writing, so an unreadable format leaves
+    nothing behind. The text is redacted in memory; an in-place file is not rewritten here (spec §3.3, Task 10b).
+    """
+    from .secrets_scan import ingest_source, pii_report_enabled, sanitize_text
+    from .source_formats import read_source
+
+    base = workspace_path(project_id)
+    pii = pii_report_enabled(load_config(project_id))
+    in_place = in_sources(project_id, source)
+    target = source if in_place else _registered_file(project_id, source)
+    if target is not None:
+        extracted = read_source(target)
+        sanitized = sanitize_text(base, target.name, extracted.text, pii)
+        text = sanitized.text.replace("\r\n", "\n").replace("\r", "\n")
+        return {"target": target, "in_place": in_place, "copied": False, "text": text, "sanitized": sanitized,
+                "extracted": extracted}
+    target = place_outside_path(project_id, source, check_kind(kind, language), change)
+    extracted = read_source(source, media_stem=target.stem)
+    text, sanitized = ingest_source(base, source, target, pii, extracted)
+    return {"target": target, "in_place": False, "copied": True, "text": text, "sanitized": sanitized,
+            "extracted": extracted, "origin_hash": file_hash(source)}
+
+
+def place_outside_path(project_id: str, source: Path, kind: str, change: str | None = None) -> Path:
+    """The free name the copy of an outside `source` takes in the folder of `kind` (spec §3.2.2)."""
+    from .core.text import unique_path
+    from .source_formats import target_suffix
+
+    folder = layout.sources_dir(workspace_path(project_id), kind, change)
+    return unique_path(folder / f"{source.stem}{target_suffix(source)}")
+
+
+def place_outside_file(project_id: str, source: Path, kind: str, change: str | None = None) -> Path:
+    """Copy a file from outside the workspace once into `1_sources/<kind>/` (of `change` when given) and return the
+    copy; content already registered returns its file and copies nothing (Review Focus 4)."""
+    return Path(stage_source(project_id, source, check_kind(kind), change)["target"])
+
+
+def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: str, event_id: str | None = None) -> str:
+    """Open the F-NN row of a staged source on its registered file (`stage_source`) and return its id.
+
+    A copy of an outside file keeps what made the outside file that source: the hash it had (`origin_hash`, when the
+    copy was redacted) and its path, so the same outside path passed again with new content is a candidate new
+    version of that row, as before H29a (the copy itself takes a free name each time)."""
+    target = Path(staged["target"])
+    source_id = open_source_row(project_id, target, via, event_id)
+    if staged.get("in_place"):
+        return source_id
+    manifest = load_source_manifest(project_id)
+    row = find_row(manifest, source_id)
+    origin_key = source_key(source)
+    records = manifest.setdefault("sources", {})
+    previous_id = (records.get(origin_key) or {}).get("source_id")
+    if row is not None:
+        origin = staged.get("origin_hash")
+        if origin and row.get("hash") != origin:
+            row["origin_hash"] = origin
+        previous = find_row(manifest, str(previous_id)) if previous_id else None
+        if (staged.get("copied") and previous is not None and str(previous["id"]) != source_id
+                and previous.get("validity", "current") == "current"):
+            mark_pending_version(manifest, row, str(previous["id"]))
+    if staged.get("copied") or origin_key not in records:
+        records[origin_key] = {"path": origin_key, "status": "outside_origin", "source_id": source_id,
+                               "copied_to": source_key(target), "last_seen_at": utc_now()}
+    save_source_manifest(project_id, manifest)
+    return source_id
+
+
 def _text(language: str, es: str, en: str) -> str:
     return es if language == "es" else localize_words(en, language)  # H29-10: an English workspace is told English role words
 
@@ -194,19 +293,20 @@ def load_source(
     change_id: str | None = None,
     derived_from: str | None = None,
     reliability: str | None = None,
+    kind: str | None = None,
 ) -> dict[str, Any]:
     """IMP-400: register `source` with the role it plays in a change.
 
-    A file outside the raw-sources folder gets a redacted copy in the role's folder; a context file already
-    inside it is registered in place. The same content reuses its F-NN row.
+    H29a (spec §3.2): a file in `1_sources/` (of the project or a change) is registered in place, whatever its kind; a
+    file from outside is copied once into the folder of `kind`, or of the role's default kind (`pedido` -> request,
+    `linea_de_base` -> technology, `plan_previo` -> product, `diseno_nuevo` -> design). Kind and role are orthogonal.
+    The same content reuses its F-NN row and its file.
     """
     from .changes import get_change, list_changes
-    from .core.text import unique_path
     from .errors import InputError
     from .injection import shield_source
-    from .memory import CONTEXT_FOLDERS, _sentinel_output_paths, index_context_folders
-    from .secrets_scan import ingest_source, pii_report_enabled
-    from .source_formats import read_source, target_suffix
+    from .memory import _sentinel_output_paths, index_context_folders
+    from .source_formats import read_source
     from .workspace import ensure_workspace, update_state
 
     language = _load_language(project_id, change_id)
@@ -229,6 +329,8 @@ def load_source(
                 "/sources --role pedido goes with --change CHG-NNN.",
             ),
         )
+    if kind is not None:
+        check_kind(kind, language)
     if change_id:
         get_change(project_id, change_id)
     if derived_from:
@@ -240,7 +342,6 @@ def load_source(
 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
-    raw = layout.artifact_path(base, "sources_root")
     key = source_key(source)
     resolved = source.resolve()
     own = {str(Path(item).resolve()) for item in _sentinel_output_paths(project_id)}
@@ -252,11 +353,11 @@ def load_source(
     ):
         raise _harvest_refusal(source.name, language)
 
-    in_place = any(_inside(source, base / folder) for folder in CONTEXT_FOLDERS if folder.startswith(layout.rel("sources_root") + "/"))
+    in_place = in_sources(project_id, source)
     if in_place:
         read_source(source)  # a file Sentinel cannot read is refused before any row exists (SourceFormatError)
     manifest = load_source_manifest(project_id)
-    existing = row_for_hash(manifest, file_hash(source))
+    existing = row_for_content(manifest, file_hash(source))
     if existing is not None and is_harvested(existing):  # the same content as a harvest draft
         raise _harvest_refusal(source.name, language)
     if derived_from and existing is not None and str(existing["id"]) == derived_from:
@@ -267,7 +368,8 @@ def load_source(
             f"{existing['id']} ya deriva de {existing['derived_from']}; no se cambia a {derived_from}",
             f"{existing['id']} already derives from {existing['derived_from']}; it is not changed to {derived_from}",
         ))
-    if existing is not None and role_is_declared(existing) and existing["role"] != role:
+    if (existing is not None and role_is_declared(existing) and not role_is_from_folder(existing)
+            and existing["role"] != role):
         raise InputError(
             _text(
                 language,
@@ -278,40 +380,20 @@ def load_source(
             )
         )
 
-    def make_copy(source_id_for_copy: str | None) -> tuple[Path, str]:
-        copy = unique_path(base / ROLE_FOLDERS[role] / f"{source.stem}{target_suffix(source)}")
-        config = load_config(project_id)
-        extracted = read_source(source, media_stem=copy.stem)
-        source_id = source_id_for_copy or open_source_row(project_id, source, "role_loaded")
-        text, _sanitized = ingest_source(base, source, copy, pii_report_enabled(config), extracted)
-        shield_source(base, source.name, text)
-        return copy, source_id
-
     reused = existing is not None
+    staged = stage_source(project_id, source, kind or layout.DEFAULT_KIND_BY_ROLE[role], change_id, language)
+    target = Path(staged["target"])
+    if staged["copied"]:
+        shield_source(base, source.name, staged["text"])
     if reused:
         source_id = str(existing["id"])
-        target = source if in_place else None
-        if in_place:  # the hand-copied path joins the row it duplicates
-            mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
-        if target is None:  # the content already has a copy in the workspace: no second one
-            for candidate in [*existing.get("copies", []), *existing.get("paths", [])]:
-                found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
-                if found.is_file() and _inside(found, raw):
-                    target = found
-                    break
-        if target is None:  # registered, but no copy left: make one
-            target, _ = make_copy(source_id)
-            mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
-    elif in_place:
-        target = source
-        source_id = open_source_row(project_id, source, "role_loaded")
-        mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
+        if in_place or staged["copied"]:  # the hand-dropped path (or a new copy of a row left with none) joins its row
+            mark_source_processed(project_id, target, "role_loaded", source_id=source_id)
     else:
-        target, source_id = make_copy(None)
-        mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
-        mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
+        source_id = open_staged_row(project_id, staged, source, "role_loaded")
+        mark_source_processed(project_id, target, "role_loaded", source_id=source_id)
 
-    # A declared role overwrites an inferred one; the role's folder gives the row its authority
+    # A declared role overwrites an inferred one; the role gives the row its authority
     # (built / spec / prototype) unless a person or the routing already set one.
     manifest = load_source_manifest(project_id)
     row = find_row(manifest, source_id)
@@ -320,11 +402,11 @@ def load_source(
         set_derived(row, derived_from)
     if reliability:  # H27 inc 7a: declared on load, or on a reload of the same file (the row is `reused`)
         set_reliability(row, reliability)
-    # In v2 a role folder is a kind folder shared with the project path (a baseline sits in `1_sources/technology`):
-    # a kind that only the folder gave yields to the role's own (ruling R17).
-    folder_kind = not row.get("authority") and str(row.get("kind") or "") == source_kind(f"{ROLE_FOLDERS[role]}/x")
-    if row_authority(row) == "unclassified" or folder_kind:
-        by_role = default_authority(KIND_BY_ROLE[role], "")
+    # A kind folder is shared by the project path and the roles (a baseline sits in `1_sources/technology`): an
+    # authority that only the kind gave yields to the role's own (spec §3.1, `by_role`; ruling R17).
+    kind_default = not row.get("authority") or row.get("authority") == default_authority(str(row.get("kind") or ""), "")
+    if row_authority(row) == "unclassified" or kind_default:
+        by_role = role_authority(role)
         if by_role not in ("unclassified", row_authority(row)):
             set_authority(row, by_role)
     save_source_manifest(project_id, manifest)
@@ -344,6 +426,7 @@ def load_source(
     result = {
         "source_id": source_id,
         "role": role,
+        "kind": str(row.get("kind") or ""),
         "path": source_key(target),
         "change_id": change_id,
         "reused": reused,
@@ -546,7 +629,7 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
     """IMP-435 (A-10): the F-NN row and the /sync event a file with this very content was already synced as, or None.
 
     The same reconnection `/sync` without `--source` makes (`duplicate_content`), for `/sync --source FILE`."""
-    row = row_for_hash(load_source_manifest(project_id), file_hash(path))
+    row = row_for_content(load_source_manifest(project_id), file_hash(path))
     if row is None:
         return None
     for event in reversed(row.get("events") or []):
@@ -690,7 +773,7 @@ def source_precedence(project_id: str, scope: str, source_ids: list[str]) -> dic
     if len(source_ids) < 2:
         raise SourceRegistryError("--between needs at least two source ids, for example F-01,F-03.")
     candidates = [
-        {"id": row["id"], "authority": row_authority(row)}
+        {"id": row["id"], "authority": row_authority(row), "kind": str(row.get("kind") or "")}
         for row in (find_row_or_raise(manifest, source_id) for source_id in source_ids)
     ]
     result = resolve_precedence(scope, candidates, load_config(project_id))
@@ -701,15 +784,64 @@ def source_row(project_id: str, source_id: str) -> dict[str, Any] | None:
     return find_row(load_source_manifest(project_id), source_id)
 
 
+def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
+    """`/sources --id F-NN --kind KIND` (spec §3.2.3): move the row's file into the folder of `kind` (of the same
+    change, when it sits in one), keep the old path as an alias and set the row's kind. The authority follows the new
+    kind only when it was the old kind's default (a person's `--authority` stays)."""
+    import os
+
+    from .core.text import unique_path
+    from .errors import InputError
+
+    language = _language(project_id)
+    check_kind(kind, language)
+    manifest = load_source_manifest(project_id)
+    row = find_row_or_raise(manifest, source_id)
+    base = workspace_path(project_id)
+    current = next((Path(p) if Path(p).is_absolute() else Path.cwd() / p for p in reversed(row.get("paths") or [])
+                    if (Path(p) if Path(p).is_absolute() else Path.cwd() / p).is_file()
+                    and in_sources(project_id, Path(p) if Path(p).is_absolute() else Path.cwd() / p)), None)
+    if current is None:
+        raise InputError(_text(language, f"{source_id} no tiene un archivo en 1_sources/ para mover",
+                               f"{source_id} has no file in 1_sources/ to move"))
+    old_kind = str(row.get("kind") or "")
+    relative = current.resolve().relative_to(base.resolve()).as_posix()
+    moved = current
+    if layout.kind_for_path(relative) != kind:
+        target = unique_path(layout.sources_dir(base, kind, layout.change_for_path(relative)) / current.name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.replace(current, target)
+        moved = target
+        attach_alias(row, source_key(moved))
+        records = manifest.setdefault("sources", {})
+        if source_key(current) in records:
+            records[source_key(moved)] = {**records[source_key(current)], "path": source_key(moved)}
+    if not row.get("authority") or row.get("authority") == default_authority(old_kind, ""):
+        new_authority = default_authority(kind, "")
+        if new_authority != row.get("authority"):
+            set_authority(row, new_authority)
+    row["kind"] = kind
+    save_source_manifest(project_id, manifest)
+    return {"project_id": project_id, "row": row, "from_kind": old_kind, "path": source_key(moved),
+            "summary": registry_summary(manifest), "source_log": source_log_path(project_id).as_posix()}
+
+
+def source_roots(project_id: str) -> list[Path]:
+    """`1_sources/` of the project and of each of its changes (`4_changes/CHG-NNN/1_sources/`): the only folders the
+    scan reads (spec §3.3; the repo `input/` folder is gone)."""
+    base = workspace_path(project_id)
+    roots = [layout.sources_dir(base)]
+    changes_home = layout.change_root(base, "CHG-001").parent
+    if changes_home.is_dir():
+        roots += [layout.sources_dir(base, change=folder.name.upper()) for folder in sorted(changes_home.iterdir())
+                  if folder.is_dir() and layout.change_for_path(f"{changes_home.name}/{folder.name}/x")]
+    return roots
+
+
 def scan_candidate_sources(project_id: str) -> list[Path]:
     candidates: list[Path] = []
-    for relative in REPO_INPUT_DIRS:
-        candidates.extend(iter_source_files(Path.cwd() / relative))
-
-    base = workspace_path(project_id)
-    for relative in WORKSPACE_INPUT_DIRS:
-        candidates.extend(iter_source_files(base / relative))
-
+    for root in source_roots(project_id):
+        candidates.extend(iter_source_files(root))
     unique: dict[str, Path] = {}
     for path in candidates:
         unique[source_key(path)] = path
