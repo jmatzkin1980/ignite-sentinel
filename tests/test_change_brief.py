@@ -73,7 +73,8 @@ HARVEST = """# Harvest
 - [DIVERGENCIA compras-api:README.md] El README dice v2; el codigo sirve rutas v1.
 """
 HARVEST_OOC = HARVEST + "- [FUERA DEL CÓDIGO owners] Quien es dueño de la integración de compras.\n"
-CITE = re.compile(r"GAP-[A-Z0-9-]+|`00_raw/|`01_discovery/CHG-\d+/gaps\.md`|\b[\w.-]+:[\w./-]+|#GAP-SCOPE|harvest\.json")
+CITE = re.compile(r"GAP-[A-Z0-9-]+|`" + re.escape(layout.rel("sources_root")) + "/|`"
+                  + re.escape(layout.rel("gaps", change="CHG-999")).replace("999", r"\d+") + r"`|\b[\w.-]+:[\w./-]+|#GAP-SCOPE|harvest\.json")
 
 
 def _build(*, scope: str | None = SCOPE_ANSWER, baseline: bool = True, extra: str | None = None,

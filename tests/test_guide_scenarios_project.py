@@ -26,6 +26,7 @@ from sentinel.cli import main
 from tests.guide_paths import ROOT, expected_defect, page_text
 from tests.helpers import SnapshotWorkspaceCase
 from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
 from sentinel.core.paths import workspace_path
 
 FX = ROOT / "tests" / "fixtures" / "inc9b"
@@ -733,15 +734,16 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         state.write_text(good + "x", encoding="utf-8")
         res = cli("status", P)
         self.assertEqual(res.code, 3)
-        self.assertIn("workspaces/ALTA_PROV/state.json is not valid JSON:", res.err)
-        self.assertIn("The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.", res.err)
+        cite = workspace_citation(P, state)
+        self.assertIn(f"{cite} is not valid JSON:", res.err)
+        self.assertIn(f"The state before the last update is in {workspace_citation(P, layout.artifact_path(workspace_path(P), 'state_backup'))}.", res.err)
         self.assertIn("is not valid JSON", section(WRONG, h))
         state.unlink()
         res = cli("status", P)
         self.assertEqual(res.code, 3)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", res.err)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", section(WRONG, h))
-        shutil.copy(layout.artifact_path(state.parent, "state_backup"), state)
+        shutil.copy(layout.artifact_path(workspace_path(P), "state_backup"), state)
         self.assertEqual(ok("status", P).json["project_id"], P)
 
 

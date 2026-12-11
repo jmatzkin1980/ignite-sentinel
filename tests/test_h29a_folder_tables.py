@@ -6,6 +6,7 @@ In v2 several layout keys share one folder (the role folders of a change live in
 """
 from __future__ import annotations
 
+import re
 import unittest
 from pathlib import Path
 
@@ -82,6 +83,28 @@ class TestFolderTables(unittest.TestCase):
             self.assertEqual(routed_source_kind(Path("notes/mail_thread.md")), "mail_slack")
             self.assertEqual(routed_source_kind(Path("notes/minuta.md")), "meeting")
             self.assertIsNone(routed_source_kind(Path("notes/random.md")))
+
+
+class TestWriterReaderKeys(unittest.TestCase):
+    """A JSON file under a folder key whose JSON goes elsewhere in v2 (`v2_json`) is named with `name=`, never joined by
+    hand: a hand join writes beside the Markdown while the reader looks in `.sentinel/state` (the Task 9 flip bugs)."""
+
+    JOIN = re.compile(r'artifact_path\([^()]*"(\w+)"[^()]*\)\)?\s*/\s*f?"[^"]*\.jsonl?"')
+    BESIDE = re.compile(r'\.with_name\(\s*f?"[^"]*\.jsonl?"')
+    ALLOWED_BESIDE = {"render.py"}  # gaps/render.py: the fallback for a gaps.md outside any workspace
+
+    def test_no_hand_join_of_json_under_a_v2_json_folder(self):
+        root = Path(__file__).resolve().parents[1] / "sentinel"
+        found = []
+        for path in sorted(root.rglob("*.py")):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                for match in self.JOIN.finditer(line):
+                    entry = layout.CATALOG.get(match.group(1))
+                    if entry is not None and entry.v2_json:
+                        found.append(f"{path.name}:{number}")
+                if self.BESIDE.search(line) and path.name not in self.ALLOWED_BESIDE:
+                    found.append(f"{path.name}:{number}")
+        self.assertEqual(found, [])
 
 
 if __name__ == "__main__":

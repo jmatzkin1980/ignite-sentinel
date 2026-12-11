@@ -858,5 +858,8 @@ def is_legacy_workspace(base: Path) -> bool:
         return False
     if base.parent.name == "workspaces" and base.name != TEMPLATE_DIR:
         return True
-    data = read_json(v2_state, {}) or {}
+    try:
+        data = read_json(v2_state, {}) or {}
+    except ValueError:  # an unreadable v2 state is not a 0.5x workspace: the command's state reader names the fix
+        return False
     return not (isinstance(data, dict) and data.get("layout_version") == LAYOUT_VERSION)

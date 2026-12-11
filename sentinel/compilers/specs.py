@@ -232,10 +232,10 @@ def spec_unit_relative_path(unit: dict[str, Any] | None) -> str:
     if not unit:
         return ""
     path = Path(str(unit.get("path", ""))).as_posix()
-    marker = layout.rel("specs_dir") + "/"
-    if marker in path:
-        return path[path.index(marker) :]
-    return path
+    # workspace-relative from the specs folder; v2: a change's unit keeps its `4_changes/<id>/` prefix
+    markers = [layout.rel("specs_dir") + "/", *([layout.DOORS[3] + "/"] if layout.ACTIVE != "legacy" else [])]
+    found = [index for marker in markers for index in [path.find(marker)] if index == 0 or (index > 0 and path[index - 1] == "/")]
+    return path[min(found):] if found else path
 
 
 def write_spec_unit_delta_report(

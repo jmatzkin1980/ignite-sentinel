@@ -248,8 +248,15 @@ def validate_semantic_artifacts(project_id: str, base: Path, graph: dict) -> lis
 _UNITS_LABEL = layout.rel("units_dir") + "/"
 _SPECS_LABEL = layout.rel("specs_dir") + "/"
 _BACKLOG_LABEL = layout.rel("backlog_dir") + "/"
-# the domain context folders of the sources (`0*_context`, IMP-272)
-_DOMAIN_PACKS_LABEL = layout.rel("sources_root") + "/0*_context/"
+
+
+def _domain_packs_label() -> str:
+    """The domain context folders of the sources (IMP-272): `0*_context` in 0.5x, the four kind folders in v2."""
+    if layout.ACTIVE == "legacy":
+        return layout.rel("sources_root") + "/0*_context/"
+    from .deliverables import _DOMAIN_KEYS
+
+    return f"{layout.rel('sources_root')}/{{{','.join(layout.folder_name(key) for key in _DOMAIN_KEYS)}}}/"
 
 EVIDENCE_MARKERS = (
     "| P-E",
@@ -608,9 +615,9 @@ def check_domain_packs(
 
     issues = domain_pack_warnings(base)
     checks.append({"id": "domain_packs", "status": "WARN" if issues else "PASS", "layer": "domain packs",
-                   "artifact": _DOMAIN_PACKS_LABEL, "issues": len(issues)})
+                   "artifact": _domain_packs_label(), "issues": len(issues)})
     for issue in issues:
-        add_consistency_warning(warnings, "domain_packs", "domain packs", _DOMAIN_PACKS_LABEL, issue,
+        add_consistency_warning(warnings, "domain_packs", "domain packs", _domain_packs_label(), issue,
                                 f"python -m sentinel /context-request {project_id} --domain <domain>")
 
 

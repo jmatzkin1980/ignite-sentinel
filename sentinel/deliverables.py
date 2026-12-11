@@ -121,16 +121,31 @@ _OWNER_RE = re.compile(r"(?im)^\s*[-*]?\s*(?:owner|dueño|responsable)\s*:\s*(?P
 _DOMAIN_KEYS = ("raw_business_context", "raw_technology_context", "raw_design_context", "raw_quality_context")
 
 
+def _role_loaded_files(base: Path) -> set[str]:
+    """Workspace-relative paths of the sources loaded with a role (`/sources --role`): not domain packs."""
+    from .core.io import read_json
+    from .core.paths import workspace_relative
+
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
+    found: set[str] = set()
+    for row in manifest.get("registry") or []:
+        if isinstance(row, dict) and row.get("role"):
+            found |= {workspace_relative(base.name, p) for p in [*(row.get("paths") or []), *(row.get("copies") or [])]}
+    return found
+
+
 def domain_pack_warnings(base: Path) -> list[str]:
     """Delivered domain context files without `when_to_read` or with a shared owner on a fact."""
     warnings: list[str] = []
-    for key in _DOMAIN_KEYS:
-        root = layout.artifact_path(base, key)
+    role_files = _role_loaded_files(base)
+    for root in layout.outermost(layout.artifact_path(base, key) for key in _DOMAIN_KEYS):
         if not root.exists():
             continue
         for path in sorted(root.rglob("*.md")):
-            text = path.read_text(encoding="utf-8", errors="ignore")
             rel = path.relative_to(base).as_posix()
+            if rel in role_files:  # v2: a change's baseline/prior plan/new design shares the kind folder (ruling R17)
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
             front = _FRONTMATTER_RE.match(text)
             if not front or not re.search(r"(?m)^when_to_read\s*:\s*\S", front.group("body")):
                 warnings.append(f"{rel}: no `when_to_read:` in its frontmatter; say when an agent should read it.")

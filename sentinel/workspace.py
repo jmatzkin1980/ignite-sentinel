@@ -237,8 +237,11 @@ def ensure_release_paths_ignored(gitignore_file: Path) -> bool:
     """IMP-361: append the release-mirror and release-view rules to a pre-existing workspace .gitignore.
 
     Same contract as ``ensure_local_themes_ignored``: append-only, idempotent, only the
-    missing rules are added. Returns True when something was added.
+    missing rules are added. Returns True when something was added. v2 (H29a): the mirrors live under
+    ``.sentinel/cache/``, so the workspace rules of the spec are the policy (``ensure_workspace_rules_ignored``).
     """
+    if layout.ACTIVE != "legacy":
+        return ensure_workspace_rules_ignored(gitignore_file)
     raw = gitignore_file.read_bytes()
     lines = {line.strip().lstrip(chr(0xFEFF)) for line in raw.decode("utf-8", errors="replace").splitlines()}
     missing = [rule for rule in RELEASE_IGNORE_RULES if not (_RELEASE_RULE_VARIANTS[rule] & lines)]
