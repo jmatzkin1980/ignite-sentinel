@@ -50,6 +50,8 @@ workspaces/*
 # copies live in each project's own .gitignore for un-ignored projects).
 dashboard.html
 **/3_deliverables/views/*.html
+**/3_deliverables/**/views/*.html
+**/3_deliverables/**/synthetic/
 # Local evolution/operational memory: not published to the public repo
 docs/
 # Maintainer-local agent memory (resume pointers, process notes): never published

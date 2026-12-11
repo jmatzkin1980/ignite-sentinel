@@ -31,9 +31,10 @@ class WorkspaceGitignore(unittest.TestCase):
             self.assertTrue(gitignore.exists())
             text = gitignore.read_text(encoding="utf-8")
             self.assertEqual(text, WORKSPACE_GITIGNORE)
-            # H29a (spec section 2 rule 4): exactly these three rules
+            # H29a (spec section 2 rule 4) plus ruling R21: the release and change forms of views and synthetic data
             self.assertEqual([line for line in text.splitlines() if line and not line.startswith("#")],
-                             [f"{layout.CACHE}/", layout.rel("views_dir", name="*.html"), f"{layout.rel('synthetic_dir')}/"])
+                             [f"{layout.CACHE}/", layout.rel("views_dir", name="*.html"), f"{layout.rel('synthetic_dir')}/",
+                              "**/3_deliverables/**/views/*.html", "**/3_deliverables/**/synthetic/"])
 
     def test_release_mirrors_and_the_memory_index_sit_in_the_ignored_cache(self) -> None:
         # IMP-361: the release mirror is a full workspace copy (raw sources included); H29a puts it, the memory
@@ -58,11 +59,39 @@ class WorkspaceGitignore(unittest.TestCase):
 
             for relative in (layout.rel("series_work_dir", name="r1/workspaces/_own/projects/GITIGN/" + layout.rel("raw_input", name="req.md")),
                              layout.rel("views_dir", name="prd.html"), layout.rel("memory_json"),
-                             layout.rel("synthetic_dir", name="customers.csv")):
+                             layout.rel("synthetic_dir", name="customers.csv"),
+                             # IMP-361 / R21: release and change views and synthetic data embed client content
+                             layout.rel("views_dir", release="r1", name="prd.html"),
+                             layout.rel("views_dir", release="r1.2", name="backlog.html"),
+                             layout.rel("views_dir", change="CHG-001", name="prd.html"),
+                             layout.rel("views_dir", change="CHG-001", release="r1", name="prd.html"),
+                             layout.rel("synthetic_dir", release="r1", name="customers.csv")):
                 self.assertTrue(ignored(relative), relative)
             for relative in (layout.rel("prd", release="r1"), layout.rel("raw_input", name="req.md"), layout.rel("state"),
                              layout.rel("gaps"), layout.rel("brief")):
                 self.assertFalse(ignored(relative), relative)
+
+    def test_the_rules_ignore_every_view_and_synthetic_form(self) -> None:
+        """R21: the literal forms the review pinned, through git itself (the user's own matcher)."""
+        git = shutil.which("git")
+        if not git:
+            self.skipTest("git not installed")
+        with tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            subprocess.run([git, "init", "-q", str(base)], check=True)
+            (base / ".gitignore").write_text(WORKSPACE_GITIGNORE, encoding="utf-8")
+
+            def ignored(relative: str) -> bool:
+                return subprocess.run(
+                    [git, "-C", str(base), "check-ignore", "-q", "--no-index", relative], check=False
+                ).returncode == 0
+
+            for relative in ("3_deliverables/views/x.html", "3_deliverables/releases/R1/views/x.html",
+                             "3_deliverables/releases/R1.2/views/x.html", "4_changes/CHG-001/3_deliverables/views/x.html",
+                             "4_changes/CHG-001/3_deliverables/releases/R1/views/x.html",
+                             "3_deliverables/releases/R1/synthetic/", "3_deliverables/releases/R1/synthetic/data.csv"):
+                self.assertTrue(ignored(relative), relative)
+            self.assertFalse(ignored("3_deliverables/brief/project-brief.md"))
 
     def test_an_existing_workspace_gitignore_gets_the_missing_rules_once(self) -> None:
         old = (
@@ -76,7 +105,8 @@ class WorkspaceGitignore(unittest.TestCase):
             ensure_workspace("OLDIGN", root=Path(tmp))
             raw = (base / layout.rel("workspace_gitignore")).read_bytes()
             self.assertTrue(raw.startswith(old.encode("ascii")))  # append-only
-            self.assertTrue(raw.endswith(b".sentinel/cache/\r\n3_deliverables/views/*.html\r\n"))  # the synthetic rule was there
+            self.assertTrue(raw.endswith(b".sentinel/cache/\r\n3_deliverables/views/*.html\r\n"
+                                         b"**/3_deliverables/**/views/*.html\r\n**/3_deliverables/**/synthetic/\r\n"))  # the synthetic rule was there
             self.assertFalse(ensure_workspace_rules_ignored(base / layout.rel("workspace_gitignore")))  # idempotent
             self.assertEqual((base / layout.rel("workspace_gitignore")).read_bytes(), raw)
 
