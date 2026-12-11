@@ -35,7 +35,8 @@ def add_run_node(
     status: str = "active",
     domain: str = "product",
 ) -> str:
-    """The node of one run (an EVT of /sync or /resolve-gaps, the CHG of /ingest --change): always a new id.
+    """The node of one run (the EVT of a /sync or a /resolve-gaps): always a new id. (`/ingest --change` numbers its CHG
+    with `add_node` in changes.py, the one place that numbers a change.)
 
     `add_node` keeps one node per path; since H29a a file in `1_sources/` is read again where it is, so a second run over
     the same file is still a second event, never the first one rewritten."""

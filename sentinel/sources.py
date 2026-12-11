@@ -796,6 +796,45 @@ def source_row(project_id: str, source_id: str) -> dict[str, Any] | None:
     return find_row(load_source_manifest(project_id), source_id)
 
 
+def _repoint_moved_file(project_id: str, old: Path, new: Path) -> None:
+    """After `reclassify` moved a file: every graph node and every state reference (`artifacts.raw_input`, a change's
+    `source` / `responses`) that named the old file names the new one, in the same form (absolute, repo-relative or
+    workspace-relative). Otherwise /health finds nodes pointing at a missing file and the raw input reads empty."""
+    from .core.graph import load_graph, save_graph
+    from .core.paths import is_absolute_path, workspace_relative
+    from .core.state import read_state, write_state
+
+    old_rel = workspace_relative(project_id, old.as_posix())
+    new_rel = workspace_relative(project_id, new.as_posix())
+
+    def repoint(value: Any) -> Any:
+        if not isinstance(value, str) or old.name not in value or workspace_relative(project_id, value) != old_rel:
+            return value
+        if is_absolute_path(value):
+            return new.as_posix()
+        return source_key(new) if value.replace("\\", "/").startswith("workspaces/") else new_rel
+
+    def walk(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return repoint(value)
+
+    graph = load_graph(project_id)
+    changed = False
+    for node in graph.get("nodes", []):
+        path = repoint(node.get("path"))
+        if path != node.get("path"):
+            node["path"], changed = path, True
+    if changed:
+        save_graph(project_id, graph)
+    state = read_state(project_id, {})
+    repointed = walk(state)
+    if repointed != state:
+        write_state(project_id, repointed)
+
+
 def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
     """`/sources --id F-NN --kind KIND` (spec §3.2.3): move the row's file into the folder of `kind` (of the same
     change, when it sits in one), keep the old path as an alias and set the row's kind. The authority follows the new
@@ -823,10 +862,12 @@ def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
         copy_file(current, target)  # through core.io: copied, then the old file removed (never lost halfway)
         remove(current)
         moved = target
-        attach_alias(row, source_key(moved))
+        # the new file is the row's path; the old one stays as an alias (a citation of it still resolves to the row)
+        row["paths"] = [source_key(moved), *[p for p in row.get("paths") or [] if p != source_key(moved)]]
         records = manifest.setdefault("sources", {})
         if source_key(current) in records:
             records[source_key(moved)] = {**records[source_key(current)], "path": source_key(moved)}
+        _repoint_moved_file(project_id, current, moved)
     if not row.get("authority") or row.get("authority") == default_authority(old_kind, ""):
         new_authority = default_authority(kind, "")
         if new_authority != row.get("authority"):

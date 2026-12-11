@@ -7,6 +7,7 @@ the tests read it. Expected paths are v2 literals.
 from __future__ import annotations
 
 import ast
+import json
 import os
 import shutil
 import tempfile
@@ -176,6 +177,32 @@ class TestKindsByFolder(KindsWorkspace):
         save_source_manifest(PA, manifest)
         self.assertIsNone(validate_baseline_citation(base, PA, self.change, f"`{legacy}` {quote}"))
         self.assertIsNotNone(validate_baseline_citation(base, PA, self.change, f"`00_raw/06_baseline/otro.md` {quote}"))
+
+
+class TestReclassifyKeepsReferences(unittest.TestCase):
+    """Review 10a (Important 1): `/sources --id F-NN --kind K` moves the file; the graph and the state follow it."""
+
+    def test_moved_files_leave_no_dangling_reference(self) -> None:
+        from sentinel.discovery.channels import raw_input_text
+        from tests.test_guide_scenarios_project import cli, workdir
+
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            drop(base, "1_sources/nota.md", "# Nota\n\nEl alta pide el CUIT del proveedor.\n")
+            ok("sync", PA)
+            rows = registry()
+            note = _row(rows, "1_sources/nota.md")["id"]
+            request = _row(rows, "1_sources/request/request_alta_en.md")["id"]
+            ok("sources", PA, "--id", note, "--kind", "conversations")
+            ok("sources", PA, "--id", request, "--kind", "product")
+            self.assertTrue((base / "1_sources" / "conversations" / "nota.md").is_file())
+            self.assertTrue((base / "1_sources" / "product" / "request_alta_en.md").is_file())
+            findings = json.loads(cli("health", PA).out)["findings"]
+            self.assertFalse([f for f in findings if "does not exist" in f], findings)
+            self.assertIn((FX / "request_alta_en.md").read_text(encoding="utf-8").splitlines()[0], raw_input_text(base))
+            moved = next(r for r in registry() if r["id"] == request)
+            self.assertTrue(moved["paths"][0].endswith("1_sources/product/request_alta_en.md"), moved["paths"])
 
 
 class TestNoSubstringRouting(unittest.TestCase):
