@@ -67,6 +67,21 @@ def _point_at_reopened(project_id: str, replaced: dict, before_rows: list[dict[s
                                  + ", ".join(naming or saved))
 
 
+def _supersede_previous_request(project_id: str, previous_raw: str, source_id: str) -> None:
+    """H29a: `/ingest --replace` keeps the previous request file (a free name, never overwritten), so its row is
+    superseded by the new one; otherwise both would read as the project's request. The decided rules are reconciled by
+    the replace itself (`reconcile_replace`), not by the cascade of `/sources --superseded-by`."""
+    from ..source_registry import row_for_path, update_row
+    from ..sources import save_source_manifest
+
+    manifest = load_source_manifest(project_id)
+    previous = row_for_path(manifest, previous_raw)
+    if previous is None or str(previous.get("id")) == source_id or previous.get("validity", "current") != "current":
+        return
+    update_row(manifest, str(previous["id"]), superseded_by=source_id, reason="/ingest --replace")
+    save_source_manifest(project_id, manifest)
+
+
 def ingest(project_id: str, source: Path, replace: bool = False, change: bool = False) -> dict[str, str]:
     if change:
         # IMP-382: a change opens beside the project; replacing the primary requirement is another act.
@@ -122,6 +137,8 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     raw_target = Path(staged["target"])
     extracted, sanitized = staged["extracted"], staged["sanitized"]
     source_id = open_staged_row(project_id, staged, source, "initial_ingested")  # IMP-250a
+    if replaced is not None and existing_raw:
+        _supersede_previous_request(project_id, str(existing_raw), source_id)
     # IMP-150: snapshot the previous Requirement Units before this ingest
     # overwrites them, so a re-ingest can emit a governed ADDED/MODIFIED/REMOVED
     # delta view of what capabilities changed.

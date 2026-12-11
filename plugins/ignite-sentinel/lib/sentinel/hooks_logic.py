@@ -91,17 +91,12 @@ def _path_arg(args) -> str:
 
 
 def _under_local_root(normalized: str) -> bool:
-    return (
-        "/workspaces/" in normalized
-        or normalized.startswith("workspaces/")
-        or "/input/" in normalized
-        or normalized.startswith("input/")
-    )
+    return "/workspaces/" in normalized or normalized.startswith("workspaces/")  # H29a: no repo `input/` staging area
 
 
 def local_first_warning(path: str) -> str | None:
     """Non-blocking reminder when a file looks like workspace content but sits
-    outside the governed ``workspaces/`` tree (or the ``input/`` staging area).
+    outside the governed ``workspaces/`` tree.
 
     Anchored to the workspace-layout signature (a door or an ``NN_`` folder) rather than a repo name,
     so it survives repo renames and does not false-fire on the framework's own
