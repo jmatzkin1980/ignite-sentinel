@@ -557,10 +557,10 @@ def workspaces_ignored_check(root: Path) -> dict[str, str]:
 
     A tracked file outside `_template/` and `.gitkeep` is a WARN, not a FAIL: in a
     private project repo the owner may un-ignore their workspace on purpose
-    (`!workspaces/<ID>/`, see .gitignore), but in a public repo it is a leak.
+    (`!workspaces/<CLIENT>/`, see .gitignore), but in a public repo it is a leak.
     """
     label = "workspaces/ is ignored by git"
-    probe = f"workspaces/__sentinel_probe__/{layout.rel('raw_input', name='source.md')}"
+    probe = f"workspaces/__probe__/projects/__probe__/{layout.rel('raw_input', name='source.md')}"
     result = _git(root, "check-ignore", "-q", "--no-index", probe)
     if result is None or result.returncode not in (0, 1):
         return {"name": label, "status": "WARN", "detail": "not a git checkout (or git unavailable); ignore rules not checked"}
@@ -767,6 +767,9 @@ def kilo_agent_metadata_checks(root: Path) -> list[dict[str, str]]:
     return checks
 
 
+TEMPLATE_PROJECT = "_project"  # the project folder of the template client
+
+
 def workspace_template_check(root: Path) -> dict[str, str]:
     """IMP-175 (E1): the versioned `workspaces/_template` scaffold must match the
     `WORKSPACE_DIRS` list that `/init` actually builds from — the single source of
@@ -775,9 +778,12 @@ def workspace_template_check(root: Path) -> dict[str, str]:
     while `/doctor` path-checked a third, partial subset.
     """
     label = "workspace template scaffold"
-    base = root / "workspaces" / "_template"
+    # H29a: a client-shaped skeleton (`_template/projects/_project/`), with no client marker
+    base = root / "workspaces" / layout.TEMPLATE_DIR / "projects" / TEMPLATE_PROJECT
     if not base.is_dir():
         return {"name": label, "status": "FAIL", "detail": f"{base} missing"}
+    if (root / "workspaces" / layout.TEMPLATE_DIR / layout.CLIENT_MARKER).exists():
+        return {"name": label, "status": "FAIL", "detail": f"the template carries {layout.CLIENT_MARKER}; it is not a client"}
     dirs = layout.init_dirs()  # `workspace.WORKSPACE_DIRS`
     missing = [relative for relative in dirs if not (base / relative).is_dir()]
     if missing:
@@ -1086,7 +1092,7 @@ def user_themes_check(root: Path) -> dict[str, str]:  # noqa: C901
     workspaces = root / "workspaces"
     findings: list[str] = []
     if workspaces.is_dir():
-        for workspace in sorted(path for path in workspaces.iterdir() if path.is_dir()):
+        for workspace in _workspace_folders(root):
             local = layout.artifact_path(workspace, "themes_dir")
             folders.append(local)
             gitignore = layout.artifact_path(workspace, "workspace_gitignore")
@@ -1147,6 +1153,19 @@ def vendored_mermaid_check(root: Path) -> dict[str, str]:
     return {"name": name, "status": "FAIL", "detail": f"{detail} ({'/'.join(('sentinel',) + VENDOR_DIR)})"}
 
 
+def _workspace_folders(root: Path) -> list[Path]:
+    """H29a: the project folders of every client, then any other folder straight under ``workspaces/`` (a flat
+    0.5x workspace, or a stray folder whose name the ids check reports). Never a client folder or the template."""
+    from .core.paths import is_client_dir, project_dirs
+
+    found = project_dirs(root)
+    workspaces = root / "workspaces"
+    if workspaces.is_dir():
+        found += sorted(path for path in workspaces.iterdir()
+                        if path.is_dir() and path not in found and path.name != layout.TEMPLATE_DIR and not is_client_dir(path))
+    return found
+
+
 def project_ids_check(root: Path) -> dict[str, str]:
     """IMP-243: list existing workspaces whose folder name is not a valid PROJECT_ID.
 
@@ -1160,12 +1179,12 @@ def project_ids_check(root: Path) -> dict[str, str]:
     workspaces = root / "workspaces"
     if not workspaces.is_dir():
         return {"name": name, "status": "PASS", "detail": "no workspaces"}
-    folders = sorted(path for path in workspaces.iterdir() if path.is_dir() and path.name != "_template")
+    folders = _workspace_folders(root)
     findings: list[str] = []
     invalid = [path.name for path in folders if not is_valid_project_id(path.name)]
     if invalid:
         findings.append("rename to a valid PROJECT_ID (letters, digits, '_' or '-'; no Windows device names): " + ", ".join(invalid))
-    escaping = [path.name for path in folders if path.resolve().parent != workspaces.resolve()]
+    escaping = [path.name for path in folders if path.resolve().parent != path.parent.resolve()]
     if escaping:
         findings.append("resolve outside workspaces/ (symlink or junction): " + ", ".join(escaping))
     by_fold: dict[str, list[str]] = {}
@@ -1214,7 +1233,7 @@ def workspace_portability_check(root: Path) -> dict[str, str]:
             return None
 
     findings: list[str] = []
-    for folder in sorted(path for path in workspaces.iterdir() if path.is_dir() and path.name != "_template"):
+    for folder in _workspace_folders(root):
         if not is_valid_project_id(folder.name):
             continue  # workspace ids check reports it
         problem = state_problem(folder)  # IMP-331: a missing or unreadable state stops every command

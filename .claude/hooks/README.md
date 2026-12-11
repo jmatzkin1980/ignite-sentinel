@@ -1,9 +1,12 @@
 # Ignite Sentinel governed-artifact hooks
 
-Governed artifacts — `workspaces/*/01_discovery/gaps.md`,
-`workspaces/*/02_requirements/requirements.md`,
-`workspaces/*/02_requirements/project-brief.md`, `workspaces/*/03_specs/*.md`,
-`workspaces/*/04_backlog/*.md` — are regenerated only through their owning
+Governed artifacts — under each project folder `workspaces/*/projects/*/`:
+`2_work/gaps.md`, `3_deliverables/brief/requirements.md`,
+`3_deliverables/brief/project-brief.md`, `3_deliverables/prd/*.md`,
+`3_deliverables/specs/*.md`, `3_deliverables/backlog/*.md` (and, in a flat 0.5x
+workspace `workspaces/*/` not migrated yet, `01_discovery/gaps.md`,
+`02_requirements/requirements.md`, `02_requirements/project-brief.md`,
+`03_specs/*.md`, `04_backlog/*.md`) — are regenerated only through their owning
 command (the list and the owners live in `sentinel/governed_artifacts.py`, which
 `/health`'s hand-edit check reads too). Invariant #1:
 mutate only via the CLI. Two complementary layers enforce this in the editor,
@@ -59,14 +62,14 @@ checksum check (IMP-147) and the phase-close self-correction inside the runtime
 
 Tier 1 (deny), in a session opened at the repo root:
 
-1. In a scratch workspace, try to `Edit` `workspaces/<ID>/03_specs/prd.md` by hand.
+1. In a scratch workspace, try to `Edit` `workspaces/_own/projects/<ID>/3_deliverables/prd/prd.md` by hand.
 2. The `PreToolUse` hook must **deny** the edit with a message pointing at `/specs`.
 3. Regenerating via `/specs` still works (the CLI is not a `Write`/`Edit` tool).
 
 Tier 3 (verifier):
 
 1. Copy the example block into `.claude/settings.local.json`.
-2. Edit `workspaces/<ID>/02_requirements/project-brief.md` introducing a claim with
+2. Edit `workspaces/_own/projects/<ID>/3_deliverables/brief/project-brief.md` introducing a claim with
    no citation, assumption, or pending marker.
 3. The hook must spawn `ignite-verifier` and the report must flag the uncited
    claim (`BLOCKED: …`) recommending the governed command.

@@ -107,6 +107,8 @@ def main(argv: list[str] | None = None) -> int:
         # IMP-299: one command at a time per workspace (exit 6 after a bounded wait).
         workspace = command_workspace(args)
         with command_scope(args.command, workspace):
+            if workspace is not None and layout.is_legacy_workspace(workspace):
+                return legacy_workspace_guard(args, argv)  # H29a (B10): a 0.5x workspace runs only what leads to /migrate
             if workspace is not None and layout.artifact_path(workspace, "state").is_file():
                 from .core.state import migrate_state
 
@@ -114,6 +116,46 @@ def main(argv: list[str] | None = None) -> int:
             return run_command(args, argv)
     except Exception as exc:
         return report_error(exc)
+
+
+# H29a (B10, spec §9): on a workspace in the 0.5x layout only these commands run; /status and /next say only that.
+LEGACY_ALLOWED = frozenset({"migrate", "doctor", "dashboard", "status", "next"})
+TEXT_LEGACY = {
+    "es": {"refusal": "este workspace usa el layout 0.5x; corré /migrate {project} [--apply]",
+           "notice": "Este workspace usa el layout 0.5x (carpetas numeradas 0x_). Ningún otro comando corre hasta migrarlo.",
+           "step": "Próximo paso: /migrate {project} (muestra el reporte) y después /migrate {project} --apply."},
+    "en": {"refusal": "this workspace uses the 0.5x layout; run /migrate {project} [--apply]",
+           "notice": "This workspace uses the 0.5x layout (numbered 0x_ folders). No other command runs until it is migrated.",
+           "step": "Next step: /migrate {project} (shows the report), then /migrate {project} --apply."},
+}
+
+
+def _legacy_language(workspace: Path) -> str:
+    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there)."""
+    from .core.io import read_json
+
+    try:
+        data = read_json(Path(workspace) / layout.CATALOG["state"].legacy, {}) or {}
+    except ValueError:
+        data = {}
+    return "es" if isinstance(data, dict) and data.get("project_language") == "es" else "en"
+
+
+def legacy_workspace_guard(args, argv: list[str]) -> int:
+    """B10: `/status` and `/next` print the legacy notice and the `/migrate` step without reading any artifact;
+    `/doctor`, `/dashboard` and `/migrate` run as usual; every other command exits 3 with the spec §9 message."""
+    from .core.paths import workspace_path
+    from .errors import InputError
+
+    project = args.project_id
+    text = TEXT_LEGACY[_legacy_language(workspace_path(project))]
+    if args.command in ("status", "next"):
+        print(text["notice"])
+        print(text["step"].format(project=project))
+        return EXIT_OK
+    if args.command in LEGACY_ALLOWED:
+        return run_command(args, argv)
+    raise InputError(text["refusal"].format(project=project), next_step=f"/migrate {project}")
 
 
 def command_workspace(args) -> Path | None:

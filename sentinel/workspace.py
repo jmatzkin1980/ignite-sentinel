@@ -93,6 +93,7 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
             project_id,
             {
                 "project_id": project_id,
+                "layout_version": layout.LAYOUT_VERSION,  # H29a: a v2 workspace (absent = the 0.5x layout, /migrate)
                 "phase": "initialized",
                 "created_at": utc_now(),
                 "updated_at": utc_now(),
@@ -118,9 +119,11 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
     gitignore_file = layout.artifact_path(base, "workspace_gitignore")
     if not gitignore_file.exists():
         write_text(gitignore_file, workspace_gitignore())
-    else:
+    elif layout.ACTIVE == "legacy":
         ensure_local_themes_ignored(gitignore_file)
         ensure_release_paths_ignored(gitignore_file)
+    else:
+        ensure_workspace_rules_ignored(gitignore_file)
     if not memory_path(project_id, root).exists():
         write_json(memory_path(project_id, root), {"chunks": [], "artifacts": [], "trace_edges": []})
     if not source_manifest_path(project_id, root).exists():
@@ -140,7 +143,9 @@ _CONTEXT_FOLDER_KEYS = ("raw_client_requirement", "raw_business_context", "raw_t
 
 def default_config(project_id: str) -> str:
     domains = "\n".join(f"  - {domain}" for domain in DEFAULT_DOMAINS)
-    context_folders = "".join(f"\n    - {layout.rel(key)}" for key in _CONTEXT_FOLDER_KEYS)
+    # H29a (B5): the kind table of 1_sources/ replaces `memory.context_folders`; only the 0.5x config lists them.
+    context_folders = ("\n  context_folders:" + "".join(f"\n    - {layout.rel(key)}" for key in _CONTEXT_FOLDER_KEYS)
+                       if layout.ACTIVE == "legacy" else "")
     return f"""project_id: {project_id}
 version: 0.1.0
 project_language: auto
@@ -166,8 +171,7 @@ memory:
   provider: lancedb-hybrid
   lancedb_optional: true
   fallback: json-hybrid
-  embedding: local-hash
-  context_folders:{context_folders}
+  embedding: local-hash{context_folders}
 """
 
 
@@ -213,6 +217,20 @@ _RELEASE_RULE_VARIANTS = {
     _RELEASE_VIEWS_RULE: {f"{lead}{_PACKS}/{release}/views/{tail}" for lead in ("", "/") for release in ("r*", "*")
                           for tail in ("*.html", "") if release == "r*" or tail},
 }
+
+
+def ensure_workspace_rules_ignored(gitignore_file: Path) -> bool:
+    """H29a (spec §2 rule 4): append the missing rules of ``WORKSPACE_GITIGNORE`` to a pre-existing workspace
+    .gitignore. Append-only and idempotent like the 0.5x helpers below; the user's own lines are never touched.
+    Returns True when something was added."""
+    raw = gitignore_file.read_bytes()
+    lines = {line.strip().lstrip(chr(0xFEFF)) for line in raw.decode("utf-8", errors="replace").splitlines()}
+    missing = [rule for rule in layout.WORKSPACE_GITIGNORE_V2
+               if not (_folder_rule_variants(rule.rstrip("/")) | {rule, "/" + rule}) & lines]
+    if not missing:
+        return False
+    _append_ignore_block(gitignore_file, raw, "# H29a: reconstructible or regenerable paths stay out of git.", missing)
+    return True
 
 
 def ensure_release_paths_ignored(gitignore_file: Path) -> bool:

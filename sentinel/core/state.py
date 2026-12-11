@@ -61,16 +61,16 @@ def state_problem(workspace: Path) -> str | None:
     path = layout.artifact_path(workspace, "state")
     if not path.exists():
         if state_backup_path(workspace).is_file():
-            return f"state.json is missing; a backup is at {layout.rel('state_backup')}"
+            return f"{layout.rel('state')} is missing; a backup is at {layout.rel('state_backup')}"
         if workspace_has_artifacts(workspace):
-            return "state.json is missing and there is no backup"
+            return f"{layout.rel('state')} is missing and there is no backup"
         return None
     try:
         data = read_json(path, None)
     except ValueError as exc:
-        return f"state.json is not valid JSON ({getattr(exc, 'msg', exc)})"
+        return f"{layout.rel('state')} is not valid JSON ({getattr(exc, 'msg', exc)})"
     if not isinstance(data, dict):
-        return "state.json is not a JSON object"
+        return f"{layout.rel('state')} is not a JSON object"
     return None
 
 

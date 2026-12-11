@@ -9,9 +9,9 @@ this list, so they always agree:
 - ``/health`` (``sentinel.protocols``) snapshots their checksums after each
   mutating command and flags a later hand edit (IMP-147, IMP-332).
 
-Globs are relative to ``workspaces/PROJECT_ID/``. ``*`` matches one path
-segment, so ``03_specs/*.md`` covers ``03_specs/prd.md`` and not
-``03_specs/units/SPEC-U-001.md``. Raw drops, answer files and the JSON inputs
+Globs are relative to the project folder (``workspaces/<CLIENT>/projects/PROJECT_ID/``,
+H29a layout). ``*`` matches one path segment, so ``3_deliverables/specs/*.md`` covers
+``3_deliverables/specs/specs.md`` and not ``3_deliverables/specs/units/SPEC-U-001.md``. Raw drops, answer files and the JSON inputs
 that commands read with ``--source`` or ``--analysis`` are not on the list:
 the BA and the agent write those.
 
@@ -23,14 +23,25 @@ from __future__ import annotations
 # (glob relative to the workspace, the commands that own the file)
 GOVERNED_ARTIFACTS: tuple[tuple[str, str], ...] = (
     (
-        "01_discovery/gaps.md",
+        "2_work/gaps.md",
         "`/ingest`, `/gaps` and `/resolve-gaps` (and the commands that add gaps, "
         "such as `/annotate`, `/challenge`, `/scrutinize`, `/harvest`, `/sync` and `/self-review`)",
     ),
-    ("02_requirements/requirements.md", "`/ingest` and `/resolve-gaps` (and `/specs` for its retired or replaced EARS rules section)"),
-    ("02_requirements/project-brief.md", "`/brief`"),
-    ("03_specs/*.md", "`/specs` (and `/compose` for the PRD)"),
-    ("04_backlog/*.md", "`/backlog`, `/refine-backlog` and `/story-status`"),
+    ("3_deliverables/brief/requirements.md", "`/ingest` and `/resolve-gaps` (and `/specs` for its retired or replaced EARS rules section)"),
+    ("3_deliverables/brief/project-brief.md", "`/brief`"),
+    ("3_deliverables/prd/*.md", "`/specs` (and `/compose` for the PRD)"),
+    ("3_deliverables/specs/*.md", "`/specs`"),
+    ("3_deliverables/backlog/*.md", "`/backlog`, `/refine-backlog` and `/story-status`"),
+)
+
+# The same artifacts in a 0.5x workspace (`workspaces/<pid>/`, flat): until the user runs `/migrate`, the deny
+# hooks keep refusing a hand edit there too. `/health` reads only the v2 list (a legacy workspace runs no command).
+LEGACY_GOVERNED_ARTIFACTS: tuple[tuple[str, str], ...] = (
+    ("01_discovery/gaps.md", GOVERNED_ARTIFACTS[0][1]),
+    ("02_requirements/requirements.md", GOVERNED_ARTIFACTS[1][1]),
+    ("02_requirements/project-brief.md", GOVERNED_ARTIFACTS[2][1]),
+    ("03_specs/*.md", GOVERNED_ARTIFACTS[3][1]),
+    ("04_backlog/*.md", GOVERNED_ARTIFACTS[5][1]),
 )
 
 # Workspace-relative globs, in list order.
@@ -38,4 +49,4 @@ WORKSPACE_GLOBS: tuple[str, ...] = tuple(glob for glob, _ in GOVERNED_ARTIFACTS)
 
 # Workspace folders whose human-facing artifacts must match `project_language` (the hook reminds it). Literal for the
 # same reason as the globs (R2); tests/test_h29a_layout.py checks them against sentinel.core.layout.
-LANGUAGE_SENSITIVE_DIRS: tuple[str, ...] = ("01_discovery", "02_requirements", "07_changes")
+LANGUAGE_SENSITIVE_DIRS: tuple[str, ...] = ("2_work", "3_deliverables/brief", "4_changes")

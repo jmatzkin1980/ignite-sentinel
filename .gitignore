@@ -31,11 +31,11 @@ input/**
 #
 # Using Ignite in your OWN (typically private) project repo? Your matured
 # workspace IS the versionable source of truth (see AGENTS.md / CLAUDE.md). To
-# version it and collaborate over GitHub, un-ignore your project by adding, per
-# project, BELOW these lines:
-#     !workspaces/<YOUR_PROJECT_ID>/
-# that project's own workspaces/<ID>/.gitignore then keeps memory indexes and
-# generated HTML out. Do not delete the blanket rule wholesale in a fork you push
+# version it and collaborate over GitHub, un-ignore your client folder (projects
+# under no client live in _own) by adding, per client, BELOW these lines:
+#     !workspaces/<YOUR_CLIENT>/
+# each project's own workspaces/<CLIENT>/projects/<ID>/.gitignore then keeps
+# .sentinel/cache/ and generated HTML out. Do not delete the blanket rule wholesale in a fork you push
 # publicly.
 workspaces/*
 !workspaces/.gitkeep
@@ -47,9 +47,9 @@ workspaces/*
 .sentinel_doctor_write_test
 # Portfolio dashboard + per-artifact HTML views: regenerable and may embed client
 # content, so ignored repo-wide as a maintainer-safe default (workspace-scoped
-# copies also live in workspaces/_template/.gitignore for un-ignored projects).
+# copies live in each project's own .gitignore for un-ignored projects).
 dashboard.html
-**/08_context_packs/views/*.html
+**/3_deliverables/views/*.html
 # Local evolution/operational memory: not published to the public repo
 docs/
 # Maintainer-local agent memory (resume pointers, process notes): never published
