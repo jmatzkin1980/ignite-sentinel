@@ -157,9 +157,9 @@ class Series(SeriesCase):
         self.assertEqual(code, 0, (out, err))
         forget_read_snapshots()
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        folder = layout.artifact_path(workspace_path(PID), "specs_dir", change=CID)
-        self.assertTrue((folder / "r2" / "units" / f"{unit}.md").is_file())
-        self.assertFalse((folder / "r1" / "units" / f"{unit}.md").exists())
+        base = workspace_path(PID)
+        self.assertTrue((layout.artifact_path(base, "units_dir", change=CID, release="r2") / f"{unit}.md").is_file())
+        self.assertFalse((layout.artifact_path(base, "units_dir", change=CID, release="r1") / f"{unit}.md").exists())
         self.assertNotEqual(self.step()["key"], "series_closed_units")
 
     def test_unit_already_routed_says_so(self):

@@ -939,7 +939,7 @@ Second section paragraph.
         self.assertGreater(counts["blocking_open"], 0)
         gaps_md = (layout.artifact_path(workspace_path("NUAN", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("ANSWERED", gaps_md)
-        report_files = list((layout.artifact_path(workspace_path("NUAN", self.temp), "answers_dir")).glob("*report*.md"))
+        report_files = list(layout.artifact_path(workspace_path("NUAN", self.temp), "answer_report", name="x.md").parent.glob("*report*.md"))
         report_text = report_files[0].read_text(encoding="utf-8")
         self.assertIn("Answered (Awaiting Confirmation)", report_text)
         self.assertIn("confirmed-but-vague", report_text)

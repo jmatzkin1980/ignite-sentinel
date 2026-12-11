@@ -85,7 +85,10 @@ def release_output_hashes(work: Path) -> dict[str, str]:
              *layout.artifact_path(base, "backlog_dir", release="r1").rglob("*"), *series.glob("*")]
     if layout.ACTIVE != "legacy":  # v2: the series JSON is state, its index and guide are deliverables (H29a)
         files += [*layout.artifact_path(base, "series_partition").parent.glob("*"),
-                  layout.artifact_path(base, "series_index"), layout.artifact_path(base, "release_guide")]
+                  layout.artifact_path(base, "series_index"), layout.artifact_path(base, "release_guide"),
+                  layout.artifact_path(base, "prd", release="r1")]  # 0.5x: the release PRD sat in its specs folder
+        assessment = {layout.artifact_path(base, "split_assessment_md"), layout.artifact_path(base, "split_assessment_json")}
+        files = [f for f in files if f not in assessment]  # 0.5x kept the assessment in 01_discovery, not hashed
     tokens = []
     for root, token in ((ROOT.parent, "<REPO>"), (work, "<WORK>"), (base, "<WORK>")):
         for value in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:

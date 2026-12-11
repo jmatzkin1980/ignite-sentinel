@@ -28,6 +28,7 @@ from sentinel.dashboard import DashboardModelError, collect_dashboard_model, ren
 from sentinel.resources import package_resource
 from tests.test_dashboard import DashboardFixtureMixin
 from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
 from sentinel.core.paths import workspace_path
 
 FIXED_EPOCH = 1_781_481_600  # 2026-06-15T00:00:00Z
@@ -303,11 +304,12 @@ class DashboardReviewFixTests(DashboardFixtureMixin, unittest.TestCase):
 
     def test_knowledge_ledger_path_is_relative(self) -> None:
         ledger = layout.artifact_path(workspace_path("DASH_CLIENT_WAIT", self.temp), "knowledge_state_json")
+        ledger.parent.mkdir(parents=True, exist_ok=True)
         ledger.write_text(json.dumps({"summary": {"total": 1, "by_status": {"OPEN": 1}, "by_lens": {}}}), encoding="utf-8")
         text = json.dumps(collect_dashboard_model(self.temp), ensure_ascii=False)
         self.assertNotIn(self.temp.as_posix(), text)
         self.assertNotIn(str(self.temp).replace("\\", "\\\\"), text)
-        self.assertIn(f"workspaces/DASH_CLIENT_WAIT/{layout.rel('knowledge_state_json')}", text)
+        self.assertIn(workspace_citation("DASH_CLIENT_WAIT", layout.rel("knowledge_state_json"), self.temp), text)
 
     def test_drawer_and_scrim_sit_above_the_sticky_bar(self) -> None:
         css = package_resource("themes", "templates", "dashboard.css").read_text(encoding="utf-8")

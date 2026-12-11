@@ -48,8 +48,14 @@ def authorities() -> tuple[str, ...]:
 
 
 def _is_legacy_citation(key: str) -> bool:
-    """A 0.5x citation (`workspaces/<id>/0N_.../`): a registry written before the flip keeps its own reading."""
-    return bool(re.search(r"(?:^|/)workspaces/[^/]+/(?:0[1-6]_[^/]+|07_changes)/", key.replace("\\", "/")))
+    """A 0.5x citation (`workspaces/<id>/<0.5x folder>/`): a registry written before the flip keeps its own reading."""
+    from .core import layout
+
+    # the 0.5x top folders Sentinel wrote (the raw root held client material, which is never an own artifact)
+    folders = {entry.legacy.split("/", 1)[0] for entry in layout.CATALOG.values() if entry.legacy and "/" in entry.legacy}
+    folders = {f for f in folders if f[:1].isdigit()} - {layout.CATALOG["sources_root"].legacy}
+    pattern = r"(?:^|/)workspaces/[^/]+/(?:" + "|".join(sorted(re.escape(f) for f in folders)) + ")/"
+    return bool(re.search(pattern, key.replace("\\", "/")))
 
 
 def is_own_artifact_key(key: str) -> bool:

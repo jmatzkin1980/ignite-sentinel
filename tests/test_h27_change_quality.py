@@ -47,7 +47,8 @@ def project_quality_hashes(work: Path) -> dict[str, str]:
             tokens.append((value, token))
     tokens.sort(key=lambda item: -len(item[0]))
     found = {}
-    for path in sorted((layout.artifact_path(base, "quality_dir")).rglob("*")):
+    files = [*layout.artifact_path(base, "quality_dir").rglob("*"), layout.artifact_path(base, "readiness_audit")]  # v2: the audit is work
+    for path in sorted(dict.fromkeys(files)):
         if path.is_file():
             found[path.relative_to(base).as_posix()] = normalized_sha256(path.read_bytes(), tokens)
     return found

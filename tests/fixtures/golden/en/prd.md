@@ -6,16 +6,16 @@
 
 This PRD expands the mature discovery brief into a human-readable product document for Business, Product, Technology, Design, Quality, and Delivery. It must explain what will be implemented, why it matters, how success is measured, and which evidence justifies each downstream decision.
 
-- Mature source: `02_requirements/project-brief.md`
-- Discovery handoff: `02_requirements/project-brief.md` when present
+- Mature source: `3_deliverables/brief/project-brief.md`
+- Discovery handoff: `3_deliverables/brief/project-brief.md` when present
 - Trace anchors: `REQ-001`, `PRD-001`
-- Context pack used: `08_context_packs/specs_generation.json`
+- Context pack used: `.sentinel/state/specs/specs_generation.json`
 
 ### Problem / Pain
 
-- Initiative: Operations Risk Dashboard _(source: `00_raw/`)_
-- Outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `00_raw/`)_
-- KPI: `30 percent` from "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
+- Initiative: Operations Risk Dashboard _(source: `1_sources/`)_
+- Outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `1_sources/`)_
+- KPI: `30 percent` from "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `1_sources/`)_
 
 ### Expected Outcome
 
@@ -26,8 +26,8 @@ The outcome above is compiled from source evidence. Any missing outcome or measu
 ### In Scope
 
 - `[PENDING INPUT]` - resolve `GAP-PRODUCT-ASIS-TOBE` before treating this section as evidence-backed.
-- In scope: "In scope: read-only risk dashboard for open queues." _(source: `00_raw/`)_
-- Out of scope: "Out of scope: editing cases." _(source: `00_raw/`)_
+- In scope: "In scope: read-only risk dashboard for open queues." _(source: `1_sources/`)_
+- Out of scope: "Out of scope: editing cases." _(source: `1_sources/`)_
 
 ### Out of Scope
 
@@ -41,8 +41,8 @@ Items not backed by the brief, confirmed seeds, decisions, or retrieved domain c
 
 | ID | Persona Evidence | Source |
 | --- | --- | --- |
-| P-01 | Objective: let operations leads review risk queues before the daily meeting. | `REQ-001`, `00_raw/` |
-| P-02 | Users: operations leads. | `REQ-001`, `00_raw/` |
+| P-01 | Objective: let operations leads review risk queues before the daily meeting. | `REQ-001`, `1_sources/` |
+| P-02 | Users: operations leads. | `REQ-001`, `1_sources/` |
 
 # [PROJECT_ID] - Core Requirements
 
@@ -82,7 +82,7 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 
 | KPI ID | Description | Target | Measurement Method | Source |
 | --- | --- | --- | --- | --- |
-| KPI-01 | Metric: reduce manual preparation by 30 percent in the first release month. | 30 percent | Confirmed evidence or gap response | `REQ-001`, `00_raw/` |
+| KPI-01 | Metric: reduce manual preparation by 30 percent in the first release month. | 30 percent | Confirmed evidence or gap response | `REQ-001`, `1_sources/` |
 
 # [PROJECT_ID] - Jobs Traceability
 
@@ -139,7 +139,7 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 | ID | Assumption | Impact if Wrong | Source Basis | Status |
 | --- | --- | --- | --- | --- |
 | ASM-01 | Details absent from confirmed evidence remain pending and must not be silently converted into backlog scope. | Rework and loss of trust. | Sentinel guardrail | Active |
-| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `08_context_packs/specs_generation.json` | Active |
+| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `.sentinel/state/specs/specs_generation.json` | Active |
 
 ### 9b. Risk Register
 
@@ -202,14 +202,14 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 
 | PRD / Specs Need | Lenses | Trace | Context Pack |
 | --- | --- | --- | --- |
-| strategic_foundation | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| personas | business, product, design | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| functional_requirements | product, quality | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| jtbd_traceability | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| execution_plan | delivery, technical | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| governance | compliance, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
+| strategic_foundation | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| personas | business, product, design | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| functional_requirements | product, quality | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| jtbd_traceability | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| execution_plan | delivery, technical | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| governance | compliance, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
 
 ### Proposed Next Meeting Agenda
 
@@ -224,8 +224,8 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 | --- | --- |
 | Version | 1.0 |
 | Mode | GENERATED_FROM_SENTINEL |
-| Source | `02_requirements/project-brief.md` |
-| Context Pack | `08_context_packs/specs_generation.json` |
+| Source | `3_deliverables/brief/project-brief.md` |
+| Context Pack | `.sentinel/state/specs/specs_generation.json` |
 
 ## Decisions Made
 

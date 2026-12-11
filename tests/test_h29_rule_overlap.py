@@ -651,7 +651,7 @@ class TestOverlapFinalWave(Walk, unittest.TestCase):
             decisions = layout.artifact_path(workspace_path(P), "decisions")
             self.assertTrue(decisions.is_file(), "the accepted answer of the same file wrote no decisions.md")
             self.assertNotIn(clashed[0], decisions.read_text(encoding="utf-8"))
-            reports = list((layout.artifact_path(workspace_path(P), "answers_dir")).glob("clash*_report.md"))
+            reports = list(layout.artifact_path(workspace_path(P), "answer_report", name="x.md").parent.glob("clash*_report.md"))
             self.assertTrue(reports)
             text = reports[0].read_text(encoding="utf-8")
             closed_section = text.split("Open", 1)[0]

@@ -1099,8 +1099,10 @@ def backlog_anchor_status(ws: Path, value_stories: list[dict], backlog_key: dict
     mismatches = []
     valid = 0
     for anchor in anchors:
-        # IMP-308: anchors cite `workspaces/<id>/...`; read them against this workspace.
-        source_path = resolve_in_workspace(ws.name, str(anchor.get("source_path", "")), ws.parent.parent)
+        # IMP-308: anchors cite the workspace (`workspaces/<client>/projects/<id>/...` in v2); read them against this
+        # workspace, whose root is the folder that holds `workspaces/`.
+        root = next(parent.parent for parent in ws.parents if parent.name == "workspaces")
+        source_path = resolve_in_workspace(ws.name, str(anchor.get("source_path", "")), root)
         line_start = int(anchor.get("line_start", 0) or 0)
         line_end = int(anchor.get("line_end", 0) or 0)
         if not source_path.exists():

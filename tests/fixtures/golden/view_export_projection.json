@@ -73,8 +73,8 @@
     "section_path": "Backlog Board - [PROJECT_ID] > Board By Status > Stale"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/04_backlog/BACKLOG.md",
-  "source_relative_path": "04_backlog/BACKLOG.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/backlog/BACKLOG.md",
+  "source_relative_path": "3_deliverables/backlog/BACKLOG.md"
  },
  "en/brief": {
   "artifact": "brief",
@@ -749,8 +749,8 @@
     "section_path": "Project Brief - [PROJECT_ID] > 11. Domain Context Pack Requests"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/02_requirements/project-brief.md",
-  "source_relative_path": "02_requirements/project-brief.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/brief/project-brief.md",
+  "source_relative_path": "3_deliverables/brief/project-brief.md"
  },
  "en/gaps": {
   "artifact": "gaps",
@@ -1480,8 +1480,8 @@
     "section_path": "Discovery Gaps - [PROJECT_ID] > Resolution Trace"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/01_discovery/gaps.md",
-  "source_relative_path": "01_discovery/gaps.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/2_work/gaps.md",
+  "source_relative_path": "2_work/gaps.md"
  },
  "en/prd": {
   "artifact": "prd",
@@ -2113,8 +2113,8 @@
     "section_path": "Session Audit Trail > Decisions Made"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/03_specs/prd.md",
-  "source_relative_path": "03_specs/prd.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/prd/prd.md",
+  "source_relative_path": "3_deliverables/prd/prd.md"
  },
  "en/specs": {
   "artifact": "specs",
@@ -2334,8 +2334,8 @@
     "section_path": "Project Brief - [PROJECT_ID] > Traceability"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/03_specs/specs.md",
-  "source_relative_path": "03_specs/specs.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/specs/specs.md",
+  "source_relative_path": "3_deliverables/specs/specs.md"
  },
  "es/backlog": {
   "artifact": "backlog",
@@ -2411,8 +2411,8 @@
     "section_path": "Backlog Board - [PROJECT_ID] > Board By Status > Stale"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/04_backlog/BACKLOG.md",
-  "source_relative_path": "04_backlog/BACKLOG.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/backlog/BACKLOG.md",
+  "source_relative_path": "3_deliverables/backlog/BACKLOG.md"
  },
  "es/brief": {
   "artifact": "brief",
@@ -3087,8 +3087,8 @@
     "section_path": "Project Brief - [PROJECT_ID] > 11. Domain Context Pack Requests"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/02_requirements/project-brief.md",
-  "source_relative_path": "02_requirements/project-brief.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/brief/project-brief.md",
+  "source_relative_path": "3_deliverables/brief/project-brief.md"
  },
  "es/gaps": {
   "artifact": "gaps",
@@ -3818,8 +3818,8 @@
     "section_path": "Gaps de Discovery - [PROJECT_ID] > Trazabilidad de resolución"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/01_discovery/gaps.md",
-  "source_relative_path": "01_discovery/gaps.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/2_work/gaps.md",
+  "source_relative_path": "2_work/gaps.md"
  },
  "es/prd": {
   "artifact": "prd",
@@ -4451,8 +4451,8 @@
     "section_path": "Session Audit Trail > Decisions Made"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/03_specs/prd.md",
-  "source_relative_path": "03_specs/prd.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/prd/prd.md",
+  "source_relative_path": "3_deliverables/prd/prd.md"
  },
  "es/specs": {
   "artifact": "specs",
@@ -4672,7 +4672,7 @@
     "section_path": "Project Brief - [PROJECT_ID] > Traceability"
    }
   ],
-  "source_path": "workspaces/[PROJECT_ID]/03_specs/specs.md",
-  "source_relative_path": "03_specs/specs.md"
+  "source_path": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/specs/specs.md",
+  "source_relative_path": "3_deliverables/specs/specs.md"
  }
 }

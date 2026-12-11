@@ -508,7 +508,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
             res = cli("gaps", P, "--top", "5")
             self.assertEqual(res.code, 4)
             self.assertIn(f"Cannot plan a round before /ingest creates {layout.rel('discovery_dir', name='gaps.md.')}", res.err)
-            self.assertIn(f"Cannot plan a round before /ingest creates {layout.rel('discovery_dir', name='gaps.md.')}", section(THIN, THIN_H))
+            self.assertIn(guide_form(f"Cannot plan a round before /ingest creates {layout.rel('discovery_dir', name='gaps.md.')}"), section(THIN, THIN_H))
             mat = ok("maturity", P).json
             self.assertEqual((mat["readiness"], mat["blocking_gaps"]), ("BLOCKED", []))
 

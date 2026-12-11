@@ -3,16 +3,16 @@
 ## Spec Contract
 
 - Purpose: provide an agent-friendly execution contract for backlog generation.
-- Human PRD: `03_specs/prd.md`
-- Mature source: `02_requirements/project-brief.md`
+- Human PRD: `3_deliverables/prd/prd.md`
+- Mature source: `3_deliverables/brief/project-brief.md`
 - Trace anchors: `REQ-001`, `PRD-001`, `SPEC-001`
-- Context pack: `08_context_packs/specs_generation.json`
+- Context pack: `.sentinel/state/specs/specs_generation.json`
 - Rule: agents must retrieve focused context before expanding backlog slices. Do not reread the whole workspace unless the retrieval pack is insufficient.
-- Unit rule: execution detail lives in `03_specs/units/SPEC-U-NNN.md`; this file is the index and handoff contract.
+- Unit rule: execution detail lives in `3_deliverables/specs/units/SPEC-U-NNN.md`; this file is the index and handoff contract.
 
 ## Requirement Snapshot
 
-The mature requirement remains authoritative in `02_requirements/project-brief.md`. This spec keeps only the execution signals agents need before progressive disclosure.
+The mature requirement remains authoritative in `3_deliverables/brief/project-brief.md`. This spec keeps only the execution signals agents need before progressive disclosure.
 
 # Project Brief - [PROJECT_ID]
 
@@ -22,26 +22,26 @@ Depth principle: the brief should be complete enough to guide domain work withou
 
 ## 1. Identity and Value
 
-Initiative: Operations Risk Dashboard _(source: `00_raw/`)_
+Initiative: Operations Risk Dashboard _(source: `1_sources/`)_
 
 Main pain:
 - Domains: product, functional, quality
 
 Outcome and metrics:
-- Expected outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `00_raw/`)_
-- Metric: `30 percent` — "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
+- Expected outcome: "Objective: let operations leads review risk queues before the daily meeting." _(source: `1_sources/`)_
+- Metric: `30 percent` — "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `1_sources/`)_
 
 ## 2. Business Lens: Actors and Needs
 
-- Objective: let operations leads review risk queues before the daily meeting. _(source: `00_raw/`)_
-- Users: operations leads. _(source: `00_raw/`)_
+- Objective: let operations leads review risk queues before the daily meeting. _(source: `1_sources/`)_
+- Users: operations leads. _(source: `1_sources/`)_
 
 ## 3. Product Lens: Process and Journey
 
-- Current state (as-is): "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `00_raw/`)_
+- Current state (as-is): "Metric: reduce manual preparation by 30 percent in the first release month." _(source: `1_sources/`)_
 - Target process (to-be): tracked by `GAP-PRODUCT-ASIS-TOBE`.
-- In scope: "In scope: read-only risk dashboard for open queues." _(source: `00_raw/`)_
-- Out of scope: "Out of scope: editing cases." _(source: `00_raw/`)_
+- In scope: "In scope: read-only risk dashboard for open queues." _(source: `1_sources/`)_
+- Out of scope: "Out of scope: editing cases." _(source: `1_sources/`)_
 
 ### Non-Goals
 
@@ -75,16 +75,16 @@ Sweet spot: identify affected journeys, screens, decisions, states, and UX const
 
 | Unit ID | Execution Slice | EARS Trace | File |
 | --- | --- | --- | --- |
-| `SPEC-U-001` | When queue metrics are available, the system shall display open risk queues. | `REQ-EARS-001` | `03_specs/units/SPEC-U-001.md` |
-| `SPEC-U-002` | When a case breaches SLA, the system shall flag the queue as high risk. | `REQ-EARS-002` | `03_specs/units/SPEC-U-002.md` |
-| `SPEC-U-003` | When a queue has no open cases, the system shall hide risk indicators. | `REQ-EARS-003` | `03_specs/units/SPEC-U-003.md` |
-| `SPEC-U-004` | While risk data is stale, the system shall show a stale data warning. | `REQ-EARS-004` | `03_specs/units/SPEC-U-004.md` |
-| `SPEC-U-005` | If the metrics service is unavailable, then the system shall show risk status unknown. | `REQ-EARS-005` | `03_specs/units/SPEC-U-005.md` |
-| `SPEC-U-006` | Where audit logging is enabled, the system shall record dashboard access. | `REQ-EARS-006` | `03_specs/units/SPEC-U-006.md` |
+| `SPEC-U-001` | When queue metrics are available, the system shall display open risk queues. | `REQ-EARS-001` | `3_deliverables/specs/units/SPEC-U-001.md` |
+| `SPEC-U-002` | When a case breaches SLA, the system shall flag the queue as high risk. | `REQ-EARS-002` | `3_deliverables/specs/units/SPEC-U-002.md` |
+| `SPEC-U-003` | When a queue has no open cases, the system shall hide risk indicators. | `REQ-EARS-003` | `3_deliverables/specs/units/SPEC-U-003.md` |
+| `SPEC-U-004` | While risk data is stale, the system shall show a stale data warning. | `REQ-EARS-004` | `3_deliverables/specs/units/SPEC-U-004.md` |
+| `SPEC-U-005` | If the metrics service is unavailable, then the system shall show risk status unknown. | `REQ-EARS-005` | `3_deliverables/specs/units/SPEC-U-005.md` |
+| `SPEC-U-006` | Where audit logging is enabled, the system shall record dashboard access. | `REQ-EARS-006` | `3_deliverables/specs/units/SPEC-U-006.md` |
 
 ## Confirmed EARS Requirements
 
-These rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
+These rows are parsed from `3_deliverables/brief/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
 
 | ID | EARS Pattern | Testable Statement | Source |
 | --- | --- | --- | --- |
@@ -99,14 +99,14 @@ These rows are parsed from `02_requirements/requirements.md` and remain source-o
 
 | PRD / Specs Need | Lenses | Trace | Context Pack |
 | --- | --- | --- | --- |
-| strategic_foundation | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| personas | business, product, design | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| functional_requirements | product, quality | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| jtbd_traceability | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| execution_plan | delivery, technical | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| governance | compliance, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
+| strategic_foundation | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| personas | business, product, design | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| functional_requirements | product, quality | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| jtbd_traceability | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| execution_plan | delivery, technical | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| governance | compliance, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
 
 ## Retrieval Plan For Backlog Agents
 
@@ -146,6 +146,6 @@ Backlog seeds are derived from evidence-backed spec units. If no unit exists, ba
 - EARS requirements: `REQ-EARS-001`, `REQ-EARS-002`, `REQ-EARS-003`, `REQ-EARS-004`, `REQ-EARS-005`, `REQ-EARS-006`
 - Parent PRD: `PRD-001`
 - Spec units: `SPEC-U-001`, `SPEC-U-002`, `SPEC-U-003`, `SPEC-U-004`, `SPEC-U-005`, `SPEC-U-006`
-- Mature brief: `02_requirements/project-brief.md` when present
-- Context pack: `08_context_packs/specs_generation.json`
+- Mature brief: `3_deliverables/brief/project-brief.md` when present
+- Context pack: `.sentinel/state/specs/specs_generation.json`
 - Downstream artifacts: epics, user stories, acceptance criteria, tests, and traceability matrix.

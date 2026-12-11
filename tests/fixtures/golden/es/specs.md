@@ -3,16 +3,16 @@
 ## Spec Contract
 
 - Purpose: provide an agent-friendly execution contract for backlog generation.
-- Human PRD: `03_specs/prd.md`
-- Mature source: `02_requirements/project-brief.md`
+- Human PRD: `3_deliverables/prd/prd.md`
+- Mature source: `3_deliverables/brief/project-brief.md`
 - Trace anchors: `REQ-001`, `PRD-001`, `SPEC-001`
-- Context pack: `08_context_packs/specs_generation.json`
+- Context pack: `.sentinel/state/specs/specs_generation.json`
 - Rule: agents must retrieve focused context before expanding backlog slices. Do not reread the whole workspace unless the retrieval pack is insufficient.
-- Unit rule: execution detail lives in `03_specs/units/SPEC-U-NNN.md`; this file is the index and handoff contract.
+- Unit rule: execution detail lives in `3_deliverables/specs/units/SPEC-U-NNN.md`; this file is the index and handoff contract.
 
 ## Requirement Snapshot
 
-The mature requirement remains authoritative in `02_requirements/project-brief.md`. This spec keeps only the execution signals agents need before progressive disclosure.
+The mature requirement remains authoritative in `3_deliverables/brief/project-brief.md`. This spec keeps only the execution signals agents need before progressive disclosure.
 
 # Project Brief - [PROJECT_ID]
 
@@ -22,25 +22,25 @@ Depth principle: the brief should be complete enough to guide domain work withou
 
 ## 1. Identidad y Valor
 
-Iniciativa: Tablero de riesgo operativo _(fuente: `00_raw/`)_
+Iniciativa: Tablero de riesgo operativo _(fuente: `1_sources/`)_
 
 Dolor principal:
 - Domains: product, functional, quality
 
 Resultado y métricas:
-- Resultado esperado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `00_raw/`)_
-- Métrica: `30 por ciento` — "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `00_raw/`)_
+- Resultado esperado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `1_sources/`)_
+- Métrica: `30 por ciento` — "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `1_sources/`)_
 
 ## 2. Lente de Negocio: Actores y Necesidades
 
-- Usuarios: lideres de operaciones. _(fuente: `00_raw/`)_
+- Usuarios: lideres de operaciones. _(fuente: `1_sources/`)_
 
 ## 3. Lente de Producto: Proceso y Journey
 
-- Situación actual (as-is): "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `00_raw/`)_
+- Situación actual (as-is): "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `1_sources/`)_
 - Proceso objetivo (to-be): se rastrea en `GAP-PRODUCT-ASIS-TOBE`.
-- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `00_raw/`)_
-- Out of scope: "Fuera de alcance: editar casos." _(fuente: `00_raw/`)_
+- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `1_sources/`)_
+- Out of scope: "Fuera de alcance: editar casos." _(fuente: `1_sources/`)_
 
 ### No-Objetivos (Non-Goals)
 
@@ -74,16 +74,16 @@ Sweet spot: identify affected journeys, screens, decisions, states, and UX const
 
 | Unit ID | Execution Slice | EARS Trace | File |
 | --- | --- | --- | --- |
-| `SPEC-U-001` | Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas. | `REQ-EARS-001` | `03_specs/units/SPEC-U-001.md` |
-| `SPEC-U-002` | Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto. | `REQ-EARS-002` | `03_specs/units/SPEC-U-002.md` |
-| `SPEC-U-003` | Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo. | `REQ-EARS-003` | `03_specs/units/SPEC-U-003.md` |
-| `SPEC-U-004` | Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos. | `REQ-EARS-004` | `03_specs/units/SPEC-U-004.md` |
-| `SPEC-U-005` | Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido. | `REQ-EARS-005` | `03_specs/units/SPEC-U-005.md` |
-| `SPEC-U-006` | Donde el registro de auditoria este habilitado, el sistema debe registrar el acceso al tablero. | `REQ-EARS-006` | `03_specs/units/SPEC-U-006.md` |
+| `SPEC-U-001` | Cuando haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas. | `REQ-EARS-001` | `3_deliverables/specs/units/SPEC-U-001.md` |
+| `SPEC-U-002` | Cuando un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto. | `REQ-EARS-002` | `3_deliverables/specs/units/SPEC-U-002.md` |
+| `SPEC-U-003` | Cuando una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo. | `REQ-EARS-003` | `3_deliverables/specs/units/SPEC-U-003.md` |
+| `SPEC-U-004` | Mientras los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos obsoletos. | `REQ-EARS-004` | `3_deliverables/specs/units/SPEC-U-004.md` |
+| `SPEC-U-005` | Si el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo desconocido. | `REQ-EARS-005` | `3_deliverables/specs/units/SPEC-U-005.md` |
+| `SPEC-U-006` | Donde el registro de auditoria este habilitado, el sistema debe registrar el acceso al tablero. | `REQ-EARS-006` | `3_deliverables/specs/units/SPEC-U-006.md` |
 
 ## Confirmed EARS Requirements
 
-These rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
+These rows are parsed from `3_deliverables/brief/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
 
 | ID | EARS Pattern | Testable Statement | Source |
 | --- | --- | --- | --- |
@@ -98,14 +98,14 @@ These rows are parsed from `02_requirements/requirements.md` and remain source-o
 
 | PRD / Specs Need | Lenses | Trace | Context Pack |
 | --- | --- | --- | --- |
-| strategic_foundation | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| personas | business, product, design | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| functional_requirements | product, quality | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| jtbd_traceability | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| execution_plan | delivery, technical | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| governance | compliance, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
+| strategic_foundation | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| personas | business, product, design | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| functional_requirements | product, quality | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| jtbd_traceability | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| execution_plan | delivery, technical | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| governance | compliance, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
 
 ## Retrieval Plan For Backlog Agents
 
@@ -145,6 +145,6 @@ Backlog seeds are derived from evidence-backed spec units. If no unit exists, ba
 - EARS requirements: `REQ-EARS-001`, `REQ-EARS-002`, `REQ-EARS-003`, `REQ-EARS-004`, `REQ-EARS-005`, `REQ-EARS-006`
 - Parent PRD: `PRD-001`
 - Spec units: `SPEC-U-001`, `SPEC-U-002`, `SPEC-U-003`, `SPEC-U-004`, `SPEC-U-005`, `SPEC-U-006`
-- Mature brief: `02_requirements/project-brief.md` when present
-- Context pack: `08_context_packs/specs_generation.json`
+- Mature brief: `3_deliverables/brief/project-brief.md` when present
+- Context pack: `.sentinel/state/specs/specs_generation.json`
 - Downstream artifacts: epics, user stories, acceptance criteria, tests, and traceability matrix.

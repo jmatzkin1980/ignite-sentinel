@@ -43,6 +43,18 @@ def normalized_sha256(data: bytes, tokens: list[tuple[str, str]]) -> str:
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
+def series_files(base: Path) -> list[Path]:
+    """What the series writes: the assessment, the series folder, the release briefs (v2 adds the series state and the
+    deliverable index and guide, which 0.5x kept in the series folder)."""
+    files = [layout.artifact_path(base, "split_assessment_md"), layout.artifact_path(base, "split_assessment_json"),
+             *layout.artifact_path(base, "series_dir").rglob("*")]
+    files += list(base.glob(layout.rel("brief", release="r1").replace("r1", "r*").replace("R1", "R*")))
+    if layout.ACTIVE != "legacy":
+        files += [*layout.artifact_path(base, "series_partition").parent.glob("*"),
+                  layout.artifact_path(base, "series_index"), layout.artifact_path(base, "release_guide")]
+    return list(dict.fromkeys(files))
+
+
 def run_project_flow(work: Path) -> None:
     """The flow of tests/test_series_e2e.py up to `/split --confirm`."""
     fx = CHAIN.fixture
@@ -110,8 +122,7 @@ class ProjectScopeTest(unittest.TestCase):
         """RF 3: the same run as Task 0 gives the sha256 recorded before the refactor."""
         base = workspace_path(P)
         found = {}
-        files = list((layout.artifact_path(base, "discovery_dir")).glob("split_assessment.*")) + list((layout.artifact_path(base, "series_dir")).rglob("*")) \
-            + list(base.glob(layout.rel("requirements_dir", name="r*/project-brief.md")))
+        files = series_files(base)
         tokens = []
         for root, token in ((ROOT.parent, "<REPO>"), (self.work, "<WORK>"), (base, "<WORK>")):
             for value in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:

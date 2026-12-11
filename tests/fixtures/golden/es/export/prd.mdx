@@ -2,7 +2,7 @@ export const sentinelExport =
 {
   "project_id": "[PROJECT_ID]",
   "artifact": "prd",
-  "source": "workspaces/[PROJECT_ID]/03_specs/prd.md",
+  "source": "workspaces/_own/projects/[PROJECT_ID]/3_deliverables/prd/prd.md",
   "source_sha256": "[SHA256]",
   "block_catalog": [
     "section",
@@ -48,10 +48,10 @@ block: block-003 type=section lines=5-13 path=[PROJECT_ID] - Strategic Foundatio
 
 This PRD expands the mature discovery brief into a human-readable product document for Business, Product, Technology, Design, Quality, and Delivery. It must explain what will be implemented, why it matters, how success is measured, and which evidence justifies each downstream decision.
 
-- Mature source: `02_requirements/project-brief.md`
-- Discovery handoff: `02_requirements/project-brief.md` when present
+- Mature source: `3_deliverables/brief/project-brief.md`
+- Discovery handoff: `3_deliverables/brief/project-brief.md` when present
 - Trace anchors: `REQ-001`, `PRD-001`
-- Context pack used: `08_context_packs/specs_generation.json`
+- Context pack used: `.sentinel/state/specs/specs_generation.json`
 
 
 {/*
@@ -59,9 +59,9 @@ block: block-004 type=section lines=14-19 path=[PROJECT_ID] - Strategic Foundati
 */}
 ### Problem / Pain
 
-- Iniciativa: Tablero de riesgo operativo _(fuente: `00_raw/`)_
-- Resultado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `00_raw/`)_
-- KPI: `30 por ciento` from "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `00_raw/`)_
+- Iniciativa: Tablero de riesgo operativo _(fuente: `1_sources/`)_
+- Resultado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `1_sources/`)_
+- KPI: `30 por ciento` from "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `1_sources/`)_
 
 
 {/*
@@ -84,8 +84,8 @@ block: block-007 type=section lines=26-31 path=[PROJECT_ID] - Strategic Foundati
 ### In Scope
 
 - `[PENDING INPUT]` - resolver `GAP-PRODUCT-ASIS-TOBE` before treating this section as evidence-backed.
-- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `00_raw/`)_
-- Out of scope: "Fuera de alcance: editar casos." _(fuente: `00_raw/`)_
+- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `1_sources/`)_
+- Out of scope: "Fuera de alcance: editar casos." _(fuente: `1_sources/`)_
 
 
 {/*
@@ -111,7 +111,7 @@ block: block-010 type=section lines=40-45 path=[PROJECT_ID] - Strategic Foundati
 
 | ID | Persona Evidence | Source |
 | --- | --- | --- |
-| P-01 | Usuarios: lideres de operaciones. | `REQ-001`, `00_raw/` |
+| P-01 | Usuarios: lideres de operaciones. | `REQ-001`, `1_sources/` |
 
 
 {/*
@@ -175,7 +175,7 @@ block: block-016 type=section lines=80-85 path=[PROJECT_ID] - Core Requirements 
 
 | KPI ID | Description | Target | Measurement Method | Source |
 | --- | --- | --- | --- | --- |
-| KPI-01 | Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release. | 30 por ciento | Confirmed evidence or gap response | `REQ-001`, `00_raw/` |
+| KPI-01 | Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release. | 30 por ciento | Confirmed evidence or gap response | `REQ-001`, `1_sources/` |
 
 
 {/*
@@ -276,7 +276,7 @@ block: block-027 type=section lines=136-142 path=[PROJECT_ID] - Execution Plan >
 | ID | Assumption | Impact if Wrong | Source Basis | Status |
 | --- | --- | --- | --- | --- |
 | ASM-01 | Details absent from confirmed evidence remain pending and must not be silently converted into backlog scope. | Rework and loss of trust. | Sentinel guardrail | Active |
-| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `08_context_packs/specs_generation.json` | Active |
+| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `.sentinel/state/specs/specs_generation.json` | Active |
 
 
 {/*
@@ -387,14 +387,14 @@ block: block-039 type=section lines=200-212 path=[PROJECT_ID] - Governance > Out
 
 | PRD / Specs Need | Lenses | Trace | Context Pack |
 | --- | --- | --- | --- |
-| strategic_foundation | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| personas | business, product, design | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| functional_requirements | product, quality | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| jtbd_traceability | business, product | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| execution_plan | delivery, technical | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| governance | compliance, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
-| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `08_context_packs/specs_generation.json` |
+| strategic_foundation | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| personas | business, product, design | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| functional_requirements | product, quality | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| nfr_kpi | technical, quality, compliance, business | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| jtbd_traceability | business, product | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| execution_plan | delivery, technical | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| governance | compliance, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
+| backlog_handoff | product, quality, delivery | REQ-001, REQ-003 | `.sentinel/state/specs/specs_generation.json` |
 
 
 {/*
@@ -417,8 +417,8 @@ block: block-041 type=section lines=220-228 path=Session Audit Trail
 | --- | --- |
 | Version | 1.0 |
 | Mode | GENERATED_FROM_SENTINEL |
-| Source | `02_requirements/project-brief.md` |
-| Context Pack | `08_context_packs/specs_generation.json` |
+| Source | `3_deliverables/brief/project-brief.md` |
+| Context Pack | `.sentinel/state/specs/specs_generation.json` |
 
 
 {/*

@@ -1,6 +1,6 @@
 # Preguntas resueltas (FAQ) - [PROJECT_ID]
 
-Vista derivada READ-ONLY de los gaps ya cerrados: cada pregunta es un gap elicitado y cada respuesta es su cierre CONFIRMADO, citado textualmente desde las tablas de seeds/decisiones (`01_discovery/`). Solo aparecen gaps confirmados; los gaps abiertos nunca figuran como respondidos. Esta FAQ NO reemplaza a `01_discovery/gaps.md` (la fuente de verdad) y no cierra ningun gap.
+Vista derivada READ-ONLY de los gaps ya cerrados: cada pregunta es un gap elicitado y cada respuesta es su cierre CONFIRMADO, citado textualmente desde las tablas de seeds/decisiones (`2_work/`). Solo aparecen gaps confirmados; los gaps abiertos nunca figuran como respondidos. Esta FAQ NO reemplaza a `2_work/gaps.md` (la fuente de verdad) y no cierra ningun gap.
 
 ### P1. Señal de aceptación
 

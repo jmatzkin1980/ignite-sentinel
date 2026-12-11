@@ -15,6 +15,7 @@ from ..workspace import workspace_path
 from .backlog import build_agent_execution_contract, build_domain_context_coverage, read_plan_for_row
 from .prd import ears_trace_ids
 from .specs import read_spec_units
+from ..source_registry import declared_role_files
 
 
 # The folders (layout keys) each domain reads. The 0.5x `changes_root` (`07_changes`) held the client responses,
@@ -47,15 +48,21 @@ DOMAIN_CONTEXT_KEYS = domain_context_keys()
 
 
 def _domain_files(base: Path, keys: tuple[str, ...]) -> list[Path]:
-    """The files under the folders of ``keys``; a folder that is the root of the sources gives only its loose files."""
+    """The files under the folders of ``keys``; a folder that is the root of the sources gives only its loose files.
+
+    In v2 the root of the sources (`domain_updates_dir`) holds every other source folder, so it is read apart and never
+    folds the rest into it."""
     root = layout.sources_dir(base)
+    paths = [layout.artifact_path(base, key) for key in keys]
+    loose = layout.ACTIVE != "legacy" and root in paths
     found: list[Path] = []
-    for path in layout.outermost(layout.artifact_path(base, key) for key in keys):
-        if not path.exists():
-            continue
-        items = path.glob("*") if (layout.ACTIVE != "legacy" and path == root) else path.rglob("*")
-        found += sorted(items)
-    return found
+    for path in layout.outermost(p for p in paths if not (loose and p == root)):
+        if path.exists():
+            found += sorted(path.rglob("*"))
+    if loose and root.exists():
+        found += sorted(item for item in root.glob("*") if item.is_file())
+    return list(dict.fromkeys(found))
+
 
 BACKLOG_STORY_SEEDS = [
     {
@@ -1314,6 +1321,7 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
     domains: dict[str, Any] = {}
     all_hash = sha256()
     regeneration = layout.artifact_path(base, "regeneration_dir")
+    with_role = declared_role_files(project_id, base)  # v2: kept out by role, not by folder (ruling R17)
     for domain, keys in domain_context_keys().items():
         files: list[dict[str, str]] = []
         domain_hash = sha256()
@@ -1321,9 +1329,11 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
             if regeneration in item.parents:
                 continue
             if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
+                relative = item.relative_to(base).as_posix()
+                if relative in with_role:
+                    continue
                 text = item.read_text(encoding="utf-8")
                 digest = sha256(text.encode("utf-8")).hexdigest()
-                relative = item.relative_to(base).as_posix()
                 files.append({"path": relative, "hash": digest})
                 domain_hash.update(relative.encode("utf-8"))
                 domain_hash.update(digest.encode("utf-8"))

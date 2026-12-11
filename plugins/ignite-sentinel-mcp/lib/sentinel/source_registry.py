@@ -100,6 +100,35 @@ _ROLE_BY_KIND = {
 }
 
 
+def declared_role_files(project_id: str, base: Path) -> dict[str, str]:
+    """v2: the files (relative to the project) of sources loaded with a role, and the role: a declared role, or `pedido`
+    for the copy `/ingest` made of a request.
+
+    The 0.5x layout kept each role in its own raw folder (baseline, prior plan, new design, request) and the ingested copy
+    loose in the raw root, apart from the kind folders; v2 files them by kind (a baseline sits in `1_sources/technology`, an ingested
+    request in `1_sources/request`), so a folder no longer tells a baseline from technology context: the role does
+    (ruling R17). Empty in the 0.5x layout, where the folder still tells them apart.
+    """
+    if layout.ACTIVE == "legacy":
+        return {}
+    from .sources import load_source_manifest
+
+    out: dict[str, str] = {}
+    markers = (base.as_posix() + "/", f"/projects/{base.name}/")
+    for row in load_source_manifest(project_id).get("registry", []):
+        events = row.get("events") or []
+        ingested = bool(events) and events[0].get("via") in ("change_ingested", "initial_ingested")
+        role = None if is_harvested(row) else (row.get("role") or ("pedido" if ingested else None))
+        if not role:
+            continue
+        for value in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+            text = str(value).replace("\\", "/")
+            marker = next((m for m in markers if m in text), None)
+            if marker:
+                out[text.split(marker, 1)[1]] = str(role)
+    return out
+
+
 class SourceRegistryError(ValueError):
     """A `/sources` request that would leave the registry inconsistent."""
 

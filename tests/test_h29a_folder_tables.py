@@ -76,6 +76,41 @@ class TestFolderTables(unittest.TestCase):
         with layout.active("legacy"):
             self.assertIn("changes_root", domain_context_keys()["Delivery"])
 
+    def test_v2_domain_files_keep_the_kind_folders_under_the_sources_root(self):
+        """The domain-updates folder is `1_sources` itself: it adds its loose files and never folds the kind folders
+        into it (the flip bug: Product read only the loose files and lost the request)."""
+        import tempfile
+        from sentinel.compilers.slicing import _domain_files
+
+        with layout.active("v2"), tempfile.TemporaryDirectory() as tmp:
+            base = Path(tmp)
+            for rel in ("1_sources/request/pedido.md", "1_sources/answers/a.md", "1_sources/nota.md",
+                        "1_sources/technology/sad.md"):
+                (base / rel).parent.mkdir(parents=True, exist_ok=True)
+                (base / rel).write_text("x", encoding="utf-8")
+            found = {p.relative_to(base).as_posix() for p in _domain_files(base, domain_context_keys()["Product"]) if p.is_file()}
+        self.assertEqual(found, {"1_sources/request/pedido.md", "1_sources/answers/a.md", "1_sources/nota.md"})
+
+    def test_v2_role_files_name_the_role_not_the_folder(self):
+        """A baseline shares `1_sources/technology` in v2; the registry's role keeps it apart (0.5x: `00_raw/06_baseline`)."""
+        from unittest.mock import patch
+        from sentinel.source_registry import declared_role_files
+
+        base = Path("workspaces/_own/projects/P")
+        registry = {"registry": [
+            {"id": "F-01", "role": "linea_de_base", "paths": ["C:/x/sad.md"],
+             "copies": ["workspaces/_own/projects/P/1_sources/technology/sad.md"], "events": [{"via": "loaded"}]},
+            {"id": "F-02", "paths": ["pedido.md"], "copies": ["workspaces/_own/projects/P/1_sources/request/pedido.md"],
+             "events": [{"via": "initial_ingested"}]},
+            {"id": "F-03", "paths": ["workspaces/_own/projects/P/1_sources/technology/arq.md"], "copies": [],
+             "events": [{"via": "loaded"}]},
+        ]}
+        with layout.active("v2"), patch("sentinel.sources.load_source_manifest", return_value=registry):
+            self.assertEqual(declared_role_files("P", base), {"1_sources/technology/sad.md": "linea_de_base",
+                                                             "1_sources/request/pedido.md": "pedido"})
+        with layout.active("legacy"):
+            self.assertEqual(declared_role_files("P", base), {})
+
     def test_routed_kind_is_by_routing_key(self):
         from sentinel.sync import routed_source_kind
 

@@ -51,6 +51,9 @@ CONTEXT_FOLDER_KEYS = (
     ("changes_root", ("change_context", "product")),
 )
 CONTEXT_FOLDERS = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
+# v2: a source loaded with a role is indexed as its role's kind, whatever kind folder holds it (ruling R17).
+ROLE_CONTEXT_KEYS = {"pedido": "raw_change_request", "linea_de_base": "raw_baseline", "plan_previo": "raw_prior_plan",
+                     "diseno_nuevo": "raw_new_design"}
 INDEXABLE_SUFFIXES = {".md", ".txt", ".html", ".htm"}
 # IMP-336: graph nodes whose file is a copy of client material (the /ingest raw copy,
 # a /sync or /resolve-gaps change copy); memory indexes them behind the injection shield.
@@ -2096,7 +2099,11 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             continue
         by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     folders = _context_folders(base)
-    for relative, (artifact_type, domain) in folders.items():
+    from .source_registry import declared_role_files
+
+    with_role = declared_role_files(project_id, base)
+    kind_of_key = dict(CONTEXT_FOLDER_KEYS)
+    for relative, (folder_type, folder_domain) in folders.items():
         folder = base / relative
         if not folder.exists():
             continue
@@ -2106,6 +2113,8 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
                 continue
             if any(inner in path.parents for inner in deeper):
                 continue  # the most specific folder indexes it (v2: `1_sources` holds the kind folders)
+            role = with_role.get(path.relative_to(base).as_posix())
+            artifact_type, domain = kind_of_key[ROLE_CONTEXT_KEYS[role]] if role in ROLE_CONTEXT_KEYS else (folder_type, folder_domain)
             artifact_id = context_artifact_id(project_id, path)
             node_id = node_by_key.get(memory_key(project_id, path))
             if node_id and node_id != artifact_id and node_id in in_memory:

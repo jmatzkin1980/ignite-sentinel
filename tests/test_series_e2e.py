@@ -50,8 +50,12 @@ class Case:
     releases: tuple[str, ...]
 
     def compared(self) -> tuple[str, ...]:
-        return (layout.rel("series_dir"), *(layout.rel("requirements_dir", release=rid) for rid in self.releases),
-                *(f"{folder}/{rid}" for folder in (layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir")) for rid in self.releases))
+        """The folders read: the series folder and the folders of the series index, the guide and each release's files."""
+        files = [layout.rel("series_index"), layout.rel("release_guide")]
+        files += [layout.rel(key, release=rid) for rid in self.releases
+                  for key in ("brief", "prd", "specs", "slice_plan_md", "readiness_audit")]
+        folders = [layout.rel("series_dir"), *(Path(rel).parent.as_posix() for rel in files)]
+        return tuple(dict.fromkeys(f for f in folders if not any(f.startswith(o + "/") for o in folders)))
 
 
 CHAIN = Case(ROOT / "fixtures" / "synthetic_series", ("requirement.md", "approval_notes.md", "payment_notes.md"),

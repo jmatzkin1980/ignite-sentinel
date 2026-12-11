@@ -2,7 +2,7 @@
 
 The prose is the agent's; the interface's words come from the prototype inventory, quoted as the screen shows them.
 
-## F-01 — `00_raw/claims-portal.html`
+## F-01 — `1_sources/request/claims-portal.html`
 
 ### S1 Outside any screen
 
