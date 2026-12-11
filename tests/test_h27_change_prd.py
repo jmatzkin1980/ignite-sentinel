@@ -78,7 +78,7 @@ class PrdCase(SnapshotWorkspaceCase):
         return (self.folder() / "prd.md").read_text(encoding="utf-8")
 
     def report(self) -> dict:
-        return json.loads((self.folder() / "change_specs_report.json").read_text(encoding="utf-8"))
+        return json.loads((layout.artifact_path(workspace_path(PID), "change_specs_report", change=CID)).read_text(encoding="utf-8"))
 
     def specs(self) -> dict:
         forget_read_snapshots()
@@ -130,7 +130,7 @@ class Prd(PrdCase):
     def test_old_report_reads_as_before(self):
         export_final_brief(PID, CID)
         self.specs()
-        path = self.folder() / "change_specs_report.json"
+        path = layout.artifact_path(workspace_path(PID), "change_specs_report", change=CID)
         report = self.report()
         report.pop("prd")
         path.write_text(json.dumps(report), encoding="utf-8")

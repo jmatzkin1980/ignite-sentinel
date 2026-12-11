@@ -121,7 +121,8 @@ class CompiledBriefTests(unittest.TestCase):
 
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (layout.artifact_path(base, "requirements_dir")).mkdir()
+            (layout.artifact_path(base, "requirements_dir")).mkdir(parents=True)
+            layout.artifact_path(base, "brief").parent.mkdir(parents=True, exist_ok=True)
             (layout.artifact_path(base, "brief")).write_text(render_brief_v2(inputs())[0], encoding="utf-8")
             report = cross_artifact_consistency("X", base)
         ids = {c["id"]: c["status"] for c in report["checks"]}

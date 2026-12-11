@@ -242,7 +242,7 @@ class Inventory(TouchedCase):
         path = inventory_path(workspace_path(PID), CID)
         inventory = read_json(path, {})
         sha = next(e["sha"] for e in inventory["elements"] if e["id"] == "RN-02")
-        write_json(extraction_dir(workspace_path(PID), CID) / "proposals.json",
+        write_json(layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="proposals.json"),
                    {"items": {"RN-02": {"element_sha": sha, "status": "confirmed"}}})
         old = self.ids()["pedido"]
         new = self.load_v2()

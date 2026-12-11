@@ -711,7 +711,7 @@ def markdown_cell(value: str) -> str:
 
 
 def raw_sources_for_synthesis(base: Path) -> list[Path]:
-    raw_dir = layout.artifact_path(base, "sources_root")
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     if not raw_dir.exists():
         return []
     return [

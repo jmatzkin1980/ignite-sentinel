@@ -22,6 +22,7 @@ from sentinel.extraction.proposals import (  # noqa: E402
     validate_proposal,
 )
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures" / "change_extraction"
 EXAMPLE = FIXTURES / "propuestas_ejemplo.md"
@@ -106,7 +107,7 @@ class Recording(ProposalsCase):
         self.assertEqual(result["recorded"], ["HU-01", "RN-02", "RN-04", "SEC-objetivo", "RN-06"])
         self.assertEqual(result["flagged"], ["RN-04"])
         base = workspace_path(PID)
-        stored = json.loads((extraction_dir(base, CID) / "proposals.json").read_text(encoding="utf-8"))
+        stored = json.loads((layout.artifact_path(base, "extraction_dir", change=CID, name="proposals.json")).read_text(encoding="utf-8"))
         rn02 = stored["items"]["RN-02"]
         self.assertEqual(rn02["status"], "proposed")
         self.assertEqual(rn02["statements"][1]["surfaces"], ["Tabla de proveedores"])
@@ -119,7 +120,7 @@ class Recording(ProposalsCase):
         # the inventory reads this shape: nothing is stale, and a changed sha is
         self.assertEqual(build_inventory(PID, CID)["stale_proposals"], [])
         stored["items"]["RN-02"]["element_sha"] = "0" * 16
-        (extraction_dir(base, CID) / "proposals.json").write_text(json.dumps(stored), encoding="utf-8")
+        (layout.artifact_path(base, "extraction_dir", change=CID, name="proposals.json")).write_text(json.dumps(stored), encoding="utf-8")
         self.assertEqual(build_inventory(PID, CID)["stale_proposals"], ["RN-02"])
         # a second submission gets the next number
         self.submit(block("RN-06", "- Tratamiento: descarte", "- Motivo: x", EXTERIOR))
@@ -236,7 +237,7 @@ class Recording(ProposalsCase):
     def test_confirmed_rows_survive_a_correction(self):
         record_proposals(PID, CID, EXAMPLE)
         base = workspace_path(PID)
-        path = extraction_dir(base, CID) / "proposals.json"
+        path = layout.artifact_path(base, "extraction_dir", change=CID, name="proposals.json")
         data = json.loads(path.read_text(encoding="utf-8"))
         data["items"]["RN-06"].update({"status": "confirmed", "rows": ["REQ-1"]})
         path.write_text(json.dumps(data), encoding="utf-8")
@@ -286,7 +287,7 @@ class Recording(ProposalsCase):
 
 class Refusals(ProposalsCase):
     def test_missing_inventory(self):
-        (extraction_dir(workspace_path(PID), CID) / "inventory.json").unlink()
+        (layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="inventory.json")).unlink()
         with self.assertRaises(GateRefusal) as caught:
             record_proposals(PID, CID, EXAMPLE)
         self.assertIn("/extract", str(caught.exception))

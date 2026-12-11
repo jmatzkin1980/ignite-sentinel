@@ -28,6 +28,7 @@ class AsOfUnitTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "ASOF", "--brief-version", "1"]), 0)
         self.json_path = layout.artifact_path(workspace_path("ASOF"), "knowledge_state_json")
+        self.json_path.parent.mkdir(parents=True, exist_ok=True)
         self.json_path.write_text(
             json.dumps(
                 {

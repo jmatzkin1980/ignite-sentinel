@@ -187,6 +187,7 @@ class ViewTests(unittest.TestCase):
         os.chdir(self.tmp.name)
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.base = workspace_path("P")
+        layout.artifact_path(self.base, "brief").parent.mkdir(parents=True, exist_ok=True)
         (layout.artifact_path(self.base, "brief")).write_text(synthetic_brief(), encoding="utf-8")
         self.page = layout.artifact_path(self.base, "views_dir", name="diagrams.html")
 
@@ -227,6 +228,7 @@ class ViewTests(unittest.TestCase):
         self.assertNotIn("/*! mermaid", page)
 
     def test_a_v1_workspace_is_refused(self) -> None:
+        layout.artifact_path(self.base, "brief").parent.mkdir(parents=True, exist_ok=True)
         (layout.artifact_path(self.base, "brief")).write_text("# Project Brief\n\n## 1. Overview\n\nx\n", encoding="utf-8")
         code, out = self.cli("view", "P", "--artifact", "diagrams")
         self.assertEqual(code, 3, out)
@@ -240,15 +242,16 @@ class ViewTests(unittest.TestCase):
         self.assertIn("next step: Run /brief P first.", out)
 
     def test_the_series_card(self) -> None:
-        series = layout.artifact_path(self.base, "series_dir")
-        series.mkdir(parents=True, exist_ok=True)
-        (series / "partition.json").write_text(json.dumps({
+        partition = layout.artifact_path(self.base, "series_partition")
+        proposal = layout.artifact_path(self.base, "series_proposal")
+        partition.parent.mkdir(parents=True, exist_ok=True)
+        partition.write_text(json.dumps({
             "status": "confirmed", "releases": ["r1", "r2", "r3"], "waves": SERIES_WAVES,
             "closed": {"r1": {"date": "2026-11-01", "evidence": "check.md"}},
         }), encoding="utf-8")
         releases = [{"id": r["id"], "name": r["name"], "type": r["type"], "wave": 1 if r["id"] == "r1" else 2,
                      "depends_on": [{**d, "why": "synthetic"} for d in r["depends_on"]]} for r in SERIES_RELEASES]
-        (series / "proposal.json").write_text(json.dumps({"proposal": {"releases": releases}}), encoding="utf-8")
+        proposal.write_text(json.dumps({"proposal": {"releases": releases}}), encoding="utf-8")
         cards = {c["id"]: c for c in build_cards("P", synthetic_brief(), "en")}
         self.assertEqual(cards["series"]["mermaid"], (GOLDEN / "series.mmd").read_text(encoding="utf-8"))
         self.assertEqual([c["text"] for c in cards["series"]["chips"]], ["r1 · closed", "r2 · open", "r3 · waiting on a dependency"])

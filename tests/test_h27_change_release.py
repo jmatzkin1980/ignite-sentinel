@@ -604,13 +604,13 @@ class SeriesRefreshAndValidateTest(ReleaseFlowCase):
 
     def test_series_refreshes_when_the_change_text_changes(self) -> None:
         run_ok(["specs", PID, "--change", CID])
-        before = (self.series() / "series_map.json").read_bytes()
+        before = (layout.artifact_path(self.base(), "series_map", change=CID)).read_bytes()
         Path("mas.md").write_text(_answer("GAP-BACKEND-SURFACE", "Cuando el comprador completa el alta, el sistema debe guardar y notificar al proveedor.",
                                           "MODIFIED", "Alta de proveedores"), encoding="utf-8")
         run_ok(["resolve-gaps", PID, "--source", "mas.md", "--change", CID])
         run_ok(["brief", PID, "--change", CID])
         forget_read_snapshots()
-        self.assertNotEqual((self.series() / "series_map.json").read_bytes(), before)
+        self.assertNotEqual((layout.artifact_path(self.base(), "series_map", change=CID)).read_bytes(), before)
         code, found = self.validate()
         self.assertFalse([f for f in found["findings"] if "desactualizada" in f], found["findings"])
 
@@ -632,7 +632,7 @@ class SeriesRefreshAndValidateTest(ReleaseFlowCase):
         run_ok(["specs", PID, "--change", CID])
         code, found = self.validate()
         self.assertFalse([f for f in found["findings"] if "desactualizada" in f], found["findings"])  # a fresh series is not stale
-        path = self.series() / "series_map.json"
+        path = layout.artifact_path(self.base(), "series_map", change=CID)
         data = json.loads(path.read_text(encoding="utf-8"))
         data["brief_sha256"] = "0" * 64
         path.write_text(json.dumps(data), encoding="utf-8")

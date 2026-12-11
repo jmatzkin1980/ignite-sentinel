@@ -141,9 +141,10 @@ class GatingTests(unittest.TestCase):
     def test_v1_briefs_are_never_checked(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            (layout.artifact_path(base, "requirements_dir")).mkdir()
+            (layout.artifact_path(base, "requirements_dir")).mkdir(parents=True)
             for language in ("en", "es"):
                 golden = (ROOT / "fixtures" / "golden" / language / "project-brief.md").read_text(encoding="utf-8")
+                layout.artifact_path(base, "brief").parent.mkdir(parents=True, exist_ok=True)
                 (layout.artifact_path(base, "brief")).write_text(golden, encoding="utf-8")
                 self.assertEqual(brief_v2_integrity_findings(base), [])
 

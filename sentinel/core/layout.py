@@ -136,6 +136,8 @@ _ENTRIES: tuple[Entry, ...] = (
     # --- sources: 00_raw and the input folders of 07_changes (spec §3.1, §9) ---
     _d("sources_root", "00_raw", "1_sources", tail=False),
     _f("raw_input", "00_raw/{name}", "1_sources/request/{name}"),
+    # the folder of the /ingest copies (`raw_input`): what "the raw input" of a project is read from
+    _d("raw_inputs_dir", "00_raw", "1_sources/request", tail=False, invertible=False),
     # the images /ingest extracts from a .docx next to its Markdown copy (`<stem>_media/`), moved with that copy
     _f("raw_input_media", "00_raw/{name}", "1_sources/request/{name}", name_rule=(r"[^/]+_media/.+", len("_media/"))),
     _d("raw_client_requirement", "00_raw/00_client_requirement", "1_sources/request"),

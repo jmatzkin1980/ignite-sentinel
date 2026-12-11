@@ -88,7 +88,14 @@ def compile_report_for(source: Path) -> dict[str, Any] | None:
 
     if source.name != "project-brief.md":
         return None
-    path = source.parent / REPORT_NAME
+    # the brief of a workspace (a project's or a release mirror's): its report is that workspace's compile report
+    # (`.sentinel/state/brief/` in H29a, next to the brief in the 0.5x layout); any other brief: the file next to it
+    brief_parts = Path(layout.rel("brief")).parts
+    parts = Path(source).parts
+    if tuple(part.lower() for part in parts[-len(brief_parts):]) == tuple(part.lower() for part in brief_parts):
+        path = layout.artifact_path(Path(*parts[:-len(brief_parts)]), "brief_compile_report")
+    else:
+        path = source.parent / REPORT_NAME
     report = read_json(path, None) if path.exists() else None
     return report if isinstance(report, dict) else None
 

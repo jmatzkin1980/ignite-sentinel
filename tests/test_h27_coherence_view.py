@@ -21,6 +21,7 @@ from sentinel.cross_review import _body as body  # noqa: E402
 from sentinel.crosses.record import record_cross  # noqa: E402
 from sentinel.health import collect_health  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 
 class CoherenceView(CrossCase):
@@ -49,12 +50,12 @@ class CoherenceView(CrossCase):
             self.assertIsNotNone(found, place)
             for needle in needles:
                 self.assertIn(needle, found, (place, needle))
-        self.assertEqual(json.loads((coherence_dir(workspace_path(PID), CID) / "checks.json")
+        self.assertEqual(json.loads((layout.artifact_path(workspace_path(PID), "coherence_dir", change=CID, name="checks.json"))
                                     .read_text(encoding="utf-8"))["unplaced"], [])
 
     def test_checks_subset(self):
         self.view()
-        checks = json.loads((coherence_dir(workspace_path(PID), CID) / "checks.json").read_text(encoding="utf-8"))
+        checks = json.loads((layout.artifact_path(workspace_path(PID), "coherence_dir", change=CID, name="checks.json")).read_text(encoding="utf-8"))
         self.assertEqual([c["id"] for c in checks["checks"]], list(CHANGE_CROSS_CHECKS))
         rules = next(c for c in checks["checks"] if c["id"] == "rules_have_steps")
         self.assertEqual(rules["status"], "WARN")

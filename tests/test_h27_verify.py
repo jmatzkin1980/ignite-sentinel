@@ -23,6 +23,7 @@ from sentinel.extraction.verify import parse_verify_results, verification_status
 from sentinel.readiness_verdict import change_next_step  # noqa: E402
 from sentinel.status import change_status  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 LARGO = FIXTURES / "change_extraction" / "pedido_largo.md"
@@ -61,11 +62,11 @@ class Verify(SnapshotWorkspaceCase):
         forget_read_snapshots()  # the work folder keeps its path between tests; what an earlier test read is gone
 
     def proposals_bytes(self) -> bytes:
-        return (extraction_dir(workspace_path(PID), CID) / "proposals.json").read_bytes()
+        return (layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="proposals.json")).read_bytes()
 
     def runs(self) -> list[dict]:
         forget_read_snapshots()
-        return read_json(extraction_dir(workspace_path(PID), CID) / "verification.json", {})["runs"]
+        return read_json(layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="verification.json"), {})["runs"]
 
     def results(self, sample: list[str], overrides: dict[str, str] | None = None, name: str = "results.md") -> Path:
         verdicts = {element_id: "igual" for element_id in sample} | (overrides or {})

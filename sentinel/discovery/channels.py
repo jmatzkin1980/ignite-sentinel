@@ -89,7 +89,7 @@ def _normalize_for_match(text: str) -> str:
 
 def raw_input_text(base: Path) -> str:
     """Concatenate the raw client input copied into the sources folder (top level only)."""
-    raw_dir = layout.artifact_path(base, "sources_root")
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     chunks: list[str] = []
     if raw_dir.exists():
         for pattern in ("*.md", "*.txt", "*.html", "*.htm"):
@@ -433,7 +433,7 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
             raise GateRefusal(f"Cannot annotate before /ingest creates {layout.rel('gaps')}.")
         raw_text = raw_input_text(base)
         if not raw_text.strip():
-            raise GateRefusal(f"No raw input found under {layout.rel('sources_root')}/ to ground the annotation against.")
+            raise GateRefusal(f"No raw input found under {layout.rel('raw_inputs_dir')}/ to ground the annotation against.")
 
     data = load_agent_annotation(source)
     agent_gaps = validate_agent_gaps(data, raw_text)
@@ -680,7 +680,7 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
             raise GateRefusal(f"Cannot challenge before /ingest creates {layout.rel('gaps')}.")
         raw_text = raw_input_text(base)
         if not raw_text.strip():
-            raise GateRefusal(f"No raw input found under {layout.rel('sources_root')}/ to ground the challenge against.")
+            raise GateRefusal(f"No raw input found under {layout.rel('raw_inputs_dir')}/ to ground the challenge against.")
 
     data = load_agent_annotation(source)
     challenge_gaps = validate_agent_gaps(data, raw_text, origin="challenge")

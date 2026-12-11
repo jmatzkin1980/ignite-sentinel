@@ -16,6 +16,7 @@ class BacklogEvalMetricsTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         (layout.artifact_path(self.temp, "backlog_dir")).mkdir(parents=True)
         (layout.artifact_path(self.temp, "packs_dir")).mkdir(parents=True)
+        layout.artifact_path(self.temp, "implementation_readiness").parent.mkdir(parents=True, exist_ok=True)
 
     def tearDown(self):
         shutil.rmtree(self.temp, ignore_errors=True)

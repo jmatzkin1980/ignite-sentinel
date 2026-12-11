@@ -556,11 +556,11 @@ def render_change_brief(inputs: dict[str, Any]) -> tuple[str, dict[str, Any]]:
 def compile_change_brief(project_id: str, change_id: str) -> dict[str, Any]:
     inputs = collect_change_brief_inputs(project_id, change_id)
     text, report = render_change_brief(inputs)
-    folder = layout.artifact_path(workspace_path(project_id), "requirements_dir", change=change_id)
-    path = folder / BRIEF_NAME
+    base = workspace_path(project_id)
+    path = layout.artifact_path(base, "brief", change=change_id)
     pending_total = count_pending_marks(text).total
     write_text(path, text)
-    write_json(folder / REPORT_NAME, report)
+    write_json(layout.artifact_path(base, "change_brief_report", change=change_id), report)
     from ..consolidation_control import write_consolidation_control
 
     write_consolidation_control(project_id, change_id)  # IMP-414: the internal worksheet follows the brief

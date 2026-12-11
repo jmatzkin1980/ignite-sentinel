@@ -189,7 +189,7 @@ class Lines(SnapshotWorkspaceCase):
         self.submit(block(P4, "- Tratamiento: seccion", "- Líneas: 85-98", "- Resumen: tabla de estados",
                           "- Seccion: proceso", Q4))
         confirm_item(PID, CID, P4)
-        data = read_json(extraction_dir(workspace_path(PID), CID) / "sections.json", {})
+        data = read_json(layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="sections.json"), {})
         entry = data["entries"][0]
         self.assertEqual(entry["summary"], "tabla de estados")
         self.assertNotIn("text", entry)
@@ -217,7 +217,7 @@ class Lines(SnapshotWorkspaceCase):
 
     def test_old_proposal_without_lines_is_invalid_at_confirm(self):
         self.submit(block(P4, "- Tratamiento: seccion", "- Líneas: 85-98", "- Seccion: proceso", Q4))
-        path = extraction_dir(workspace_path(PID), CID) / "proposals.json"
+        path = layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="proposals.json")
         forget_read_snapshots()
         data = read_json(path, None)
         for key in ("lines", "reading", "missing_lines"):

@@ -15,6 +15,10 @@ def _skill_text() -> str:
     return (REPO / ".codex" / "skills" / SKILL / "SKILL.md").read_text(encoding="utf-8-sig")
 
 
+with layout.active("legacy"):
+    _LEGACY_SYNTHETIC = layout.rel("synthetic_dir")
+
+
 class HandoffDatasetsSkillTests(unittest.TestCase):
     def test_registered_in_doctor_required_skills(self):
         self.assertIn(SKILL, REQUIRED_CODEX_SKILLS)
@@ -29,7 +33,7 @@ class HandoffDatasetsSkillTests(unittest.TestCase):
             "## Rules",
             "## Anti-patterns",
             "SYNTHETIC — not evidence",
-            layout.rel("synthetic_dir"),
+            _LEGACY_SYNTHETIC,  # the 0.5x folder until Task 14a rewrites the skill text for the H29a layout
             layout.rel("workspace_gitignore"),
             "no_synthetic_citation",
             "never cited",

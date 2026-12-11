@@ -148,7 +148,7 @@ class TestOverruledValue(unittest.TestCase):
             (layout.artifact_path(base, "specs_dir", change=cid, release="r1")).mkdir(parents=True)
             (layout.artifact_path(base, "specs", change=cid, release="r1")).write_text(f"The threshold is {LOSING}.\n", encoding="utf-8")
             series_dir(base, cid).mkdir(parents=True, exist_ok=True)
-            write_json(series_dir(base, cid) / "partition.json", {"status": "confirmed", "releases": ["r1"], "closed": {"r1": {}}})
+            write_json(layout.artifact_path(base, "series_dir", change=cid, name="partition.json"), {"status": "confirmed", "releases": ["r1"], "closed": {"r1": {}}})
             closed = layout.rel("specs", change=cid, release="r1")
             found = losing_values(C.PID, cid)[0]
             self.assertIn(closed, found["review"])

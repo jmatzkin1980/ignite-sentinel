@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, place_harvest_docs, run_ok  # noqa: E402
 
+from sentinel.core import layout  # noqa: E402
 from sentinel.changes import confirm_border, list_changes, parse_border  # noqa: E402
 from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.crosses import crosses_dir  # noqa: E402
@@ -51,7 +52,7 @@ class SurfaceCase(SnapshotWorkspaceCase):
         return self.candidates()["No hay una bandeja de aprobaciones de altas para la jefatura."]["id"]
 
     def report(self) -> str:
-        return (crosses_dir(workspace_path(PID), CID) / "crosses.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace_path(PID), "crosses_report_change", change=CID)).read_text(encoding="utf-8")
 
 
 class Harvest(SurfaceCase):

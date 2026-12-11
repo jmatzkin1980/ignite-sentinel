@@ -73,8 +73,8 @@
       "readiness_stage": "CLIENT_RESPONSE_NEEDED"
     },
     "expected_missing_artifacts": [
-      "03_specs/specs.md",
-      "04_backlog/implementation_readiness.json"
+      "3_deliverables/specs/specs.md",
+      ".sentinel/state/backlog/implementation_readiness.json"
     ],
     "blocked_commands": [
       {

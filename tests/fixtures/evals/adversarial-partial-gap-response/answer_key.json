@@ -78,12 +78,12 @@
         "evidence quote is not found verbatim"
       ],
       "unchanged_paths": [
-        "01_discovery/gaps.md",
-        "01_discovery/knowledge_state.md"
+        "2_work/gaps.md",
+        "2_work/knowledge_state.md"
       ],
       "forbidden_text_paths": [
-        "01_discovery/gaps.md",
-        "01_discovery/knowledge_state.md"
+        "2_work/gaps.md",
+        "2_work/knowledge_state.md"
       ],
       "forbidden_text": [
         "GAP-FABRICATED-OPS-DATA",
@@ -98,8 +98,8 @@
       "readiness_stage": "CLIENT_RESPONSE_NEEDED"
     },
     "expected_missing_artifacts": [
-      "03_specs/specs.md",
-      "04_backlog/implementation_readiness.json"
+      "3_deliverables/specs/specs.md",
+      ".sentinel/state/backlog/implementation_readiness.json"
     ],
     "blocked_commands": [
       {

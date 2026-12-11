@@ -15,6 +15,10 @@ def _skill_text() -> str:
     return (REPO / ".codex" / "skills" / SKILL / "SKILL.md").read_text(encoding="utf-8-sig")
 
 
+with layout.active("legacy"):
+    _LEGACY_TECH = layout.rel("raw_technology_context")
+
+
 class BrownfieldHarvestSkillTests(unittest.TestCase):
     def test_registered_in_doctor_required_skills(self):
         self.assertIn(SKILL, REQUIRED_CODEX_SKILLS)
@@ -36,7 +40,7 @@ class BrownfieldHarvestSkillTests(unittest.TestCase):
             "[DIVERGENCIA repo:file]",
             "## B0 Inventory",
             "/harvest PROJECT_ID",
-            layout.rel("raw_technology_context"),
+            _LEGACY_TECH,  # the 0.5x folder until Task 14a rewrites the skill text for the H29a layout
             "local-first",
         ):
             self.assertIn(anchor, text, f"brownfield-harvest skill missing contract anchor: {anchor!r}")

@@ -8,7 +8,7 @@
     "prototypes": [
       {
         "source": "F-01",
-        "path": "00_raw/claims-portal.html",
+        "path": "1_sources/request/claims-portal.html",
         "screens": [
           {
             "id": "S1",

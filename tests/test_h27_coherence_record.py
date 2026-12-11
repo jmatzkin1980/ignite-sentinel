@@ -20,6 +20,7 @@ from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.crosses.record import record_cross  # noqa: E402
 from sentinel.memory import ContextBroker  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 FIXTURE = CROSSES / "coherencia_pantalla_sin_endpoint.json"
 QUESTION = "¿Qué endpoint alimenta la bandeja de aprobaciones?"
@@ -79,7 +80,7 @@ class CoherenceRecord(CrossCase):
         self.assertIn("Cruces rechazados:", err)
         self.assertIn("is not verbatim at §4.1", err)
         self.assertEqual(before, self.gaps_text())
-        self.assertFalse((coherence_dir(workspace_path(PID), CID) / "coherence.json").exists())
+        self.assertFalse((layout.artifact_path(workspace_path(PID), "coherence_dir", change=CID, name="coherence.json")).exists())
 
     def test_empty_list_means_read(self):
         self.ready()

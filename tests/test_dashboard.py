@@ -38,11 +38,13 @@ class DashboardFixtureMixin:
             base = ensure_workspace(project_id)
             state = workspace["state"]
             state.setdefault("project_id", project_id)
+            state.setdefault("layout_version", layout.LAYOUT_VERSION)
             state.setdefault("artifacts", {})
             state.setdefault("updated_at", "2026-06-14T12:00:00+00:00")
             write_json(base / layout.rel("state"), state)
             gaps = workspace.get("gaps")
             if gaps:
+                layout.artifact_path(base, "gaps").parent.mkdir(parents=True, exist_ok=True)
                 (layout.artifact_path(base, "gaps")).write_text(gaps, encoding="utf-8")
             for relative, content in workspace.get("documents", {}).items():
                 path = base / relative
@@ -50,6 +52,7 @@ class DashboardFixtureMixin:
                 path.write_text(content, encoding="utf-8")
             if project_id == "DASH_BACKLOG_READY":
                 for story_id in ("US-001", "US-002"):
+                    layout.artifact_path(base, "backlog_item", name=story_id).parent.mkdir(parents=True, exist_ok=True)
                     (layout.artifact_path(base, "backlog_item", name=story_id)).write_text(
                         f"---\nparent_epic: EPIC-001\nstatus: Ready\n---\n# {story_id} - Synthetic story\n",
                         encoding="utf-8",
@@ -79,7 +82,7 @@ class DashboardTest(DashboardFixtureMixin, unittest.TestCase):
         self.assertEqual(waiting["lifecycle"]["index"], LIFECYCLE_STAGES["CLIENT_RESPONSE_NEEDED"]["index"])
         self.assertTrue(waiting["lifecycle"]["blocked"])
         self.assertEqual(len(waiting["gaps_detail"]), 2)
-        self.assertEqual(waiting["documents"][0]["path"], f"workspaces/DASH_CLIENT_WAIT/{layout.rel('requirements')}")
+        self.assertEqual(waiting["documents"][0]["path"], f"workspaces/{layout.DEFAULT_CLIENT}/projects/DASH_CLIENT_WAIT/{layout.rel('requirements')}")
 
         ready = next(workspace for workspace in model["workspaces"] if workspace["project_id"] == "DASH_BACKLOG_READY")
         self.assertEqual(ready["backlog_rollup"]["total_stories"], 2)

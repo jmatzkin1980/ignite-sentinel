@@ -194,6 +194,7 @@ class GapContractTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
+            layout.artifact_path(workspace, "requirements").parent.mkdir(parents=True, exist_ok=True)
             (layout.artifact_path(workspace, "requirements")).write_text(
                 "# Requirements\n\nWhen X, the system shall Y.\n",
                 encoding="utf-8",
