@@ -8,6 +8,8 @@ from unittest import mock
 from sentinel.cli import main
 from sentinel.core.state import read_state
 from sentinel.maturity import generate_project_brief, spec_self_correction_findings
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class SpecSelfCorrectionFindingsTests(unittest.TestCase):
@@ -54,7 +56,7 @@ class SpecSelfCorrectionPhaseCloseTests(unittest.TestCase):
         shutil.rmtree(self.temp)
 
     def write_confirmed_answer(self) -> None:
-        seeds = self.temp / "workspaces" / "SSC" / "01_discovery" / "identity_seeds.md"
+        seeds = layout.artifact_path(workspace_path("SSC", self.temp), "identity_seeds")
         seeds.write_text(
             "# Seeds\n\n"
             "| Seed | Gap | Status | Statement | Source |\n"
@@ -73,7 +75,7 @@ class SpecSelfCorrectionPhaseCloseTests(unittest.TestCase):
     def clear_blocking_gaps(self) -> None:
         # SSC only guards the actual phase close (the advance to READY_FOR_SPECS),
         # so the discrepancy scenario needs a workspace without blocking gaps.
-        gaps = self.temp / "workspaces" / "SSC" / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(workspace_path("SSC", self.temp), "gaps")
         gaps.write_text("# Gaps\n\n| ID | Title | Lens | Severity | Status |\n| --- | --- | --- | --- | --- |\n", encoding="utf-8")
 
     def test_discrepant_brief_aborts_the_phase_close(self):

@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest import mock
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
@@ -52,7 +53,7 @@ class ChangeOnlyCase(SnapshotWorkspaceCase):
         run_ok(["ingest", "ALTAS", "--source", "pedido.md", "--change"])
 
     def set_change_language(self, language: str) -> None:
-        state_file = workspace_path("ALTAS") / "state.json"
+        state_file = workspace_path("ALTAS") / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
         for change in state["changes"].values():
             change["language"] = language

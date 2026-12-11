@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.knowledge.ledger import current_units
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class LedgerBitemporalUnitTests(unittest.TestCase):
@@ -39,7 +41,7 @@ class LedgerBitemporalFlowTests(unittest.TestCase):
         self.assertEqual(main(["init", "BT", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "BT", "--source", str(source)]), 0)
         self.payload = json.loads(
-            (self.temp / "workspaces" / "BT" / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("BT", self.temp), "knowledge_state_json")).read_text(encoding="utf-8")
         )
 
     def tearDown(self) -> None:

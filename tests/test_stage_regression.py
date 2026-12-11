@@ -20,6 +20,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.dashboard import LIFECYCLE_STAGES
 from sentinel.discovery import apply_annotation, next_readiness_stage, parse_gap_rows
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO = Path(__file__).resolve().parents[1]
 SENTINEL = REPO / "sentinel"
@@ -65,7 +67,7 @@ class GapCommandsKeepTheStageTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "STG", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "STG", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "STG"
+        self.ws = workspace_path("STG", self.temp)
         self._close_blocking_gaps()
         self._set_stage("READY_FOR_BACKLOG")
 
@@ -79,10 +81,10 @@ class GapCommandsKeepTheStageTests(unittest.TestCase):
     def _set_stage(self, stage: str) -> None:
         state = self._state()
         state["readiness_stage"] = stage
-        (self.ws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (self.ws / layout.rel("state")).write_text(json.dumps(state), encoding="utf-8")
 
     def _close_blocking_gaps(self) -> None:
-        rows = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         blocking = [r["id"].strip("`") for r in rows if r.get("severity", "").lower() in {"critical", "high"}]
         self.assertTrue(blocking, "fixture should start with blocking gaps")
         response = self.temp / "close.md"

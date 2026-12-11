@@ -20,6 +20,8 @@ from sentinel.injection import detect_injection
 from sentinel.memory import ContextBroker, reindex_workspace
 from sentinel.secrets_scan import detect_secrets, redact
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 # key-value credentials: (line, secret value, expected type)
 CREDENTIALS = {
@@ -137,7 +139,7 @@ class _Workspace(unittest.TestCase):
 
     def workspace_text(self, project_id: str) -> str:
         chunks = []
-        for path in (self.temp / "workspaces" / project_id).rglob("*"):
+        for path in (workspace_path(project_id, self.temp)).rglob("*"):
             if path.is_file():
                 chunks.append(path.read_bytes().decode("utf-8", errors="replace"))
         return "\n".join(chunks)
@@ -228,7 +230,7 @@ class InjectionShieldTests(_Workspace):
         reindex_workspace("I336", full=True)
         self.assert_shielded("I336")
         # the raw copy keeps the lines verbatim for the BA (T1)
-        raw = (self.temp / "workspaces" / "I336" / "00_raw" / "req.md").read_text(encoding="utf-8")
+        raw = (layout.artifact_path(workspace_path("I336", self.temp), "raw_input", name="req.md")).read_text(encoding="utf-8")
         self.assertIn(HOSTILE["override"], raw)
 
     def test_sync_then_full_reindex_stays_shielded(self) -> None:

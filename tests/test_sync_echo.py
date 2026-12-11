@@ -19,6 +19,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
 from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, WORKSPACE_INPUT_DIRS, discover_pending_sources, iter_source_files
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -43,7 +45,7 @@ class SyncDoesNotEchoTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "ECHO", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ECHO", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "ECHO"
+        self.ws = workspace_path("ECHO", self.temp)
         self.assertEqual(self._pending(), [])
 
     def tearDown(self) -> None:
@@ -57,11 +59,11 @@ class SyncDoesNotEchoTests(unittest.TestCase):
         meeting = self.temp / "meeting-notes.md"
         meeting.write_text(MEETING, encoding="utf-8")
         self.assertEqual(main(["sync", "ECHO", "--source", str(meeting), "--digest"]), 0)
-        self.assertTrue(list((self.ws / "07_changes").rglob("*_interaction_digest.md")))
+        self.assertTrue(list((layout.artifact_path(self.ws, "changes_root")).rglob("*_interaction_digest.md")))
         self.assertEqual(self._pending(), [])
 
     def test_resolve_gaps_leaves_nothing_pending(self) -> None:
-        rows = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         gap_id = rows[0]["id"].strip("`")
         response = self.temp / "client-answers.md"
         response.write_text(
@@ -70,13 +72,13 @@ class SyncDoesNotEchoTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(main(["resolve-gaps", "ECHO", "--source", str(response)]), 0)
-        self.assertTrue(list((self.ws / "07_changes").rglob("*_gap_resolution_report.md")))
+        self.assertTrue(list((layout.artifact_path(self.ws, "changes_root")).rglob("*_gap_resolution_report.md")))
         self.assertEqual(self._pending(), [])
 
     def test_a_client_file_dropped_in_a_bucket_is_still_picked_up(self) -> None:
-        dropped = self.ws / "07_changes" / "01_meetings" / "kickoff.md"
+        dropped = layout.artifact_path(self.ws, "meetings_dir", name="kickoff.md")
         dropped.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(self._pending(), ["workspaces/ECHO/07_changes/01_meetings/kickoff.md"])
+        self.assertEqual(self._pending(), [f"workspaces/ECHO/{layout.rel('meetings_dir', name='kickoff.md')}"])
 
     def test_sentinel_output_names_are_never_candidates(self) -> None:
         folder = self.temp / "bucket"
@@ -100,7 +102,7 @@ class SentinelWritersGuard(unittest.TestCase):
                    "layout.py"}
 
     def test_no_new_writer_into_scanned_buckets(self) -> None:
-        buckets = [d.split("/", 1)[1] for d in WORKSPACE_INPUT_DIRS if d.startswith("07_changes/")]
+        buckets = [d.split("/", 1)[1] for d in WORKSPACE_INPUT_DIRS if d.startswith(f"{layout.rel('changes_root')}/")]
         pattern = re.compile("|".join(re.escape(b) for b in buckets))
         writers = set()
         for path in (REPO / "sentinel").rglob("*.py"):

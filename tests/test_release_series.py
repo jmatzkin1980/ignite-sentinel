@@ -17,6 +17,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.release_series import assign_owners, compile_release_brief, refresh_series_if_stale, render_index
+from sentinel.core import layout
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "evals" / "partition" / "valid-partition.json"
 VALID = json.loads(FIXTURE.read_text(encoding="utf-8"))
@@ -70,7 +71,7 @@ class SeriesTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "P"]), 0)
         self.base = Path("workspaces") / "P"
-        self.brief = self.base / "02_requirements" / "project-brief.md"
+        self.brief = layout.artifact_path(self.base, "brief")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import render_gaps
@@ -78,14 +79,14 @@ class SeriesTests(unittest.TestCase):
         rows = [{"id": g, "lens": "business", "severity": "high", "status": "OPEN", "description": "synthetic gap",
                  "question": "Which?", "evidence_mention": "§6.1", "origin": "agent", "resolution_note": ""}
                 for g in VALID["open_gaps"]]
-        gaps = self.base / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(self.base, "gaps")
         gaps.parent.mkdir(parents=True, exist_ok=True)
         gaps.write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
-        manifest = self.base / "00_raw" / "source_manifest.json"
+        manifest = layout.artifact_path(self.base, "source_manifest")
         manifest.parent.mkdir(parents=True, exist_ok=True)
-        manifest.write_text(json.dumps({"registry": [{"id": "F-01", "paths": ["00_raw/syn.md"], "validity": "current"}]}),
+        manifest.write_text(json.dumps({"registry": [{"id": "F-01", "paths": [layout.rel("raw_input", name="syn.md")], "validity": "current"}]}),
                             encoding="utf-8")
-        self.series = self.base / "02_requirements" / "series"
+        self.series = layout.artifact_path(self.base, "series_dir")
 
     def tearDown(self) -> None:
         os.chdir(self.old)
@@ -109,17 +110,17 @@ class SeriesTests(unittest.TestCase):
     def test_confirm_compiles_the_index_and_every_release(self) -> None:
         self.confirm(VALID["payload"])
         for rid in ("r0", "r1", "r2", "r3"):
-            self.assertTrue((self.base / "02_requirements" / rid / "project-brief.md").is_file(), rid)
-        index = self.read("02_requirements/series/index.md")
+            self.assertTrue(layout.artifact_path(self.base, "brief", release=rid).is_file(), rid)
+        index = self.read(layout.rel("series_index"))
         self.assertIn("| r2 | `C-01` | `C-02` |", index)
         self.assertIn("The SAD and the prototype are not split", index)
         self.assertIn("No findings", index)  # integrity and anchors pass on every release
-        report = json.loads(self.read("02_requirements/series/series_report.json"))
+        report = json.loads(self.read(layout.rel("series_report")))
         self.assertEqual((report["status"], report["integrity"], report["unrouted"]), ("compiled", {}, []))
 
     def test_recompiling_the_same_brief_is_identical(self) -> None:
         self.confirm(VALID["payload"])
-        before = {p: p.read_bytes() for p in sorted(self.base.joinpath("02_requirements").rglob("*.md"))}
+        before = {p: p.read_bytes() for p in sorted(self.base.joinpath(layout.rel("requirements_dir")).rglob("*.md"))}
         (self.series / "series_map.json").unlink()  # force a recompile
         self.assertEqual(refresh_series_if_stale("P")["status"], "compiled")
         self.assertEqual({p: p.read_bytes() for p in before}, before)
@@ -132,8 +133,8 @@ class SeriesTests(unittest.TestCase):
         result = refresh_series_if_stale("P")
         self.assertEqual(result["status"], "compiled")
         self.assertIn("➡ not routed to any release: propose the series again: Claim reopening by policyholders.",
-                      self.read("02_requirements/r1/project-brief.md"))
-        index = self.read("02_requirements/series/index.md")
+                      self.read(layout.rel("brief", release="r1")))
+        index = self.read(layout.rel("series_index"))
         self.assertIn("Claim reopening by policyholders. is not routed", index)
         self.assertIn("The brief changed since the confirmation", index)
         self.assertIsNone(refresh_series_if_stale("P"))  # in sync now
@@ -146,8 +147,8 @@ class SeriesTests(unittest.TestCase):
         release(payload, "r1")["contains"].append(unit)
         self.confirm(payload)
         self.assertIn("➡ REATRIBUIDO (reattributed) to r1: Back office adjusters review and approve claims.",
-                      self.read("02_requirements/r2/project-brief.md"))
-        self.assertIn("Back office adjusters review and approve claims.: r2 → r1", self.read("02_requirements/series/index.md"))
+                      self.read(layout.rel("brief", release="r2")))
+        self.assertIn("Back office adjusters review and approve claims.: r2 → r1", self.read(layout.rel("series_index")))
 
     def test_a_v1_brief_blocks_the_series(self) -> None:
         self.confirm(VALID["payload"])
@@ -155,7 +156,7 @@ class SeriesTests(unittest.TestCase):
         result = refresh_series_if_stale("P")
         self.assertEqual(result["status"], "blocked")
         self.assertIn("A43", result["reason"])
-        self.assertEqual(json.loads(self.read("02_requirements/series/series_report.json"))["status"], "blocked")
+        self.assertEqual(json.loads(self.read(layout.rel("series_report")))["status"], "blocked")
 
 
 if __name__ == "__main__":

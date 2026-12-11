@@ -13,6 +13,7 @@ import unittest
 from sentinel.workspace import workspace_path
 from tests.change_inc8b_flow import isolated_flow
 from tests.test_guide_scenarios_project import FX, P, ok, stage, workdir
+from sentinel.core import layout
 
 
 class TestRewriteParity(unittest.TestCase):
@@ -32,9 +33,9 @@ class TestRewriteParity(unittest.TestCase):
             stage([request, answers])
             ok("init", P)
             ok("ingest", P, "--source", f"input/{request}")
-            log = (workspace_path(P) / "07_changes" / "source_log.md").read_text(encoding="utf-8")
+            log = (layout.artifact_path(workspace_path(P), "source_log")).read_text(encoding="utf-8")
             ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-            brief = workspace_path(P) / "02_requirements" / "project-brief.md"
+            brief = layout.artifact_path(workspace_path(P), "brief")
             before = brief.read_text(encoding="utf-8")
             places = ok("resolve-gaps", P, "--source", f"input/{answers}").json["brief_v2"]["rewritten_places"]
             return places, log.splitlines()[0], before

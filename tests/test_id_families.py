@@ -39,6 +39,8 @@ from sentinel.ids import (
     split_release,
 )
 from sentinel.validation import validate_project
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMAS = ROOT / "sentinel" / "schemas"
@@ -234,7 +236,7 @@ class CitationTests(unittest.TestCase):
                 "Según L30-L32 del acta.\n```\ncode.md:5\n```\n"
                 "[[brief § 2.2 # RN-04 — sostiene: alta]]\n")
         self.assertEqual([n for n, _ in line_citations(text)], [4, 4, 5])
-        findings = validate_v2_artifact("03_specs/specs.md", text, self.docs)
+        findings = validate_v2_artifact(layout.rel("specs"), text, self.docs)
         self.assertEqual(sum("cites by line number" in f for f in findings), 3)
         self.assertFalse([f for f in findings if "RN-04" in f])
 
@@ -253,7 +255,7 @@ class ValidateFlowTests(unittest.TestCase):
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "IDS", "--brief-version", "1"]), 0)
             self.assertEqual(main(["ingest", "IDS", "--source", str(raw)]), 0)
-        self.ws = self.temp / "workspaces" / "IDS"
+        self.ws = workspace_path("IDS", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -264,8 +266,8 @@ class ValidateFlowTests(unittest.TestCase):
         self.assertFalse([f for f in result["findings"] if "cites by line number" in f or "cited section" in f])
 
     def test_v2_artifact_findings_reach_validate(self) -> None:
-        (self.ws / "02_requirements" / "project-brief.md").write_text(BRIEF_V2, encoding="utf-8")
-        specs = self.ws / "03_specs" / "specs.md"
+        (layout.artifact_path(self.ws, "brief")).write_text(BRIEF_V2, encoding="utf-8")
+        specs = layout.artifact_path(self.ws, "specs")
         specs.parent.mkdir(parents=True, exist_ok=True)
         specs.write_text(
             f"{MARKER}\n# Specs\n\n"

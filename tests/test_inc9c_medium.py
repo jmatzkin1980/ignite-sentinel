@@ -9,6 +9,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok  # noqa: E402
@@ -140,15 +141,15 @@ class ReplacedRule(unittest.TestCase):
                      ["brief", P, "--profile", "UI", "--genesis", "greenfield"],
                      ["resolve-gaps", P, "--source", "input/answers_alta_en.md"], ["specs", P], ["backlog", P], ["quality", P]):
             ok(*argv)
-        self.ws = self.dir / "workspaces" / P
+        self.ws = workspace_path(P, self.dir)
 
     def state(self) -> dict:
-        return json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        return json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
 
     def set_status(self, story: str, status: str) -> None:
         state = self.state()
         state["story_lifecycle"][story]["status"] = status
-        (self.ws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (self.ws / layout.rel("state")).write_text(json.dumps(state), encoding="utf-8")
 
     def new_rule(self) -> dict:
         P, ok = self.P, self.ok
@@ -168,19 +169,19 @@ class ReplacedRule(unittest.TestCase):
 
     def test_unit_and_story_are_marked_replaced(self) -> None:
         out = self.new_rule()
-        self.assertIn("replaced_by: SPEC-U-002", (self.ws / "03_specs" / "units" / "SPEC-U-001.md").read_text(encoding="utf-8"))
-        self.assertNotIn("replaced_by", (self.ws / "03_specs" / "units" / "SPEC-U-002.md").read_text(encoding="utf-8"))
+        self.assertIn("replaced_by: SPEC-U-002", (layout.artifact_path(self.ws, "units_dir", name="SPEC-U-001.md")).read_text(encoding="utf-8"))
+        self.assertNotIn("replaced_by", (layout.artifact_path(self.ws, "units_dir", name="SPEC-U-002.md")).read_text(encoding="utf-8"))
         self.assertEqual(out["replaced_stories"], {"US-001": "US-002"})
         item = self.state()["story_lifecycle"]["US-001"]
         self.assertEqual((item["status"], item["replaced_by"]), ("Stale", "US-002"))
-        front = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8").split("---")[1]
+        front = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8").split("---")[1]
         self.assertIn("status: Stale", front)
         self.assertIn("replaced_by: US-002", front)
         self.assertEqual(self.state()["story_lifecycle"]["US-002"]["status"], "Draft")
 
     def test_differences_file_lists_old_and_new_criteria(self) -> None:
         self.new_rule()
-        text = (self.ws / "04_backlog" / "acceptance_criteria_deltas.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(self.ws, "ac_deltas")).read_text(encoding="utf-8")
         self.assertIn("US-001", text)
         self.assertIn("US-002", text)
         self.assertIn("Head of Purchasing", text)
@@ -196,7 +197,7 @@ class ReplacedRule(unittest.TestCase):
         out = self.new_rule()
         self.assertEqual(out["replacement_review"], {"US-001": "US-002"})
         self.assertEqual(self.state()["story_lifecycle"]["US-001"]["status"], "In Progress")
-        self.assertIn("US-001", (self.ws / "04_backlog" / "acceptance_criteria_deltas.md").read_text(encoding="utf-8"))
+        self.assertIn("US-001", (layout.artifact_path(self.ws, "ac_deltas")).read_text(encoding="utf-8"))
 
     def test_the_page_shows_what_the_run_printed(self) -> None:
         from tests.guide_paths import page_text

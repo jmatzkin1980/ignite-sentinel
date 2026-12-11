@@ -11,6 +11,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.discovery import AnnotationError, apply_scrutiny, parse_gap_rows, scrutiny_grounding_text, validate_scrutiny_gaps
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Billing Sync\n\n"
@@ -62,8 +64,8 @@ class ScrutinyLifecycleTests(unittest.TestCase):
         self.src = self.temp / "raw.md"
         self.src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "SCR", "--brief-version", "1"]), 0)
-        self.ws = self.temp / "workspaces" / "SCR"
-        tech_dir = self.ws / "00_raw" / "02_technology_context"
+        self.ws = workspace_path("SCR", self.temp)
+        tech_dir = layout.artifact_path(self.ws, "raw_technology_context")
         tech_dir.mkdir(parents=True, exist_ok=True)
         (tech_dir / "billing.md").write_text(TECH_CONTEXT, encoding="utf-8")
         self.assertEqual(main(["ingest", "SCR", "--source", str(self.src)]), 0)
@@ -85,16 +87,16 @@ class ScrutinyLifecycleTests(unittest.TestCase):
         self.assertIn("GAP-SCRUTINY-BILLING-LATENCY", result["merged"])
         self.assertIn("knowledge_state", result)
 
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-SCRUTINY-BILLING-LATENCY"))
         self.assertEqual(parse_gap_rows(row)[0].get("origin"), "scrutiny", row)
 
-        report = (self.ws / "01_discovery" / "scrutiny_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "scrutiny_report")).read_text(encoding="utf-8")
         self.assertIn("Scrutiny Report", report)
         self.assertIn("Lens: `technical`", report)
         self.assertIn("domain-conflict", report)
 
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "scrutiny_report"', graph)
         self.assertIn('"relation": "scrutinized_by"', graph)
         self.assertIn('"type": "knowledge_ledger"', graph)
@@ -102,7 +104,7 @@ class ScrutinyLifecycleTests(unittest.TestCase):
         state = read_workspace_state(self.ws)
         self.assertGreaterEqual(state["gap_counts"].get("scrutiny_origin", 0), 1)
 
-        ledger = json.loads((self.ws / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+        ledger = json.loads((layout.artifact_path(self.ws, "knowledge_state_json")).read_text(encoding="utf-8"))
         unit = next(unit for unit in ledger["units"] if unit["statement"].startswith("Domain context conflicts"))
         self.assertEqual(unit["status"], "OPEN")
         self.assertEqual(unit["evidence"]["quote"], "only exports invoice status in a nightly batch file")

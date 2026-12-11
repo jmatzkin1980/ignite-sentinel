@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from sentinel import mcp as sentinel_mcp
 from sentinel.commands import REGISTRY, Command, build_parser
+from sentinel.core import layout
 
 
 class _FakeServer:
@@ -201,7 +202,7 @@ class GapElicitationLanguage(unittest.TestCase):
         from sentinel.discovery import render_gaps, unblocks_for_gap
         from sentinel.workspace import state_path, workspace_path, write_json
 
-        gaps_dir = workspace_path("LANG") / "01_discovery"
+        gaps_dir = layout.artifact_path(workspace_path("LANG"), "discovery_dir")
         gaps_dir.mkdir(parents=True)
         # IMP-331: a workspace with artifacts needs its state.json; it carries no language yet.
         write_json(state_path("LANG"), {})

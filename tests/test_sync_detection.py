@@ -19,6 +19,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.sync import detect_sync_gaps
+from sentinel.core import layout
 
 RAW = (
     "# Claims portal\n\n"
@@ -40,8 +41,8 @@ def run(*argv: str) -> tuple[int, str]:
 class DetectSyncGapsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.base = Path(tempfile.mkdtemp())
-        (self.base / "01_discovery").mkdir(parents=True)
-        (self.base / "01_discovery" / "gaps.md").write_text(LEDGER_NOISE, encoding="utf-8")
+        (layout.artifact_path(self.base, "discovery_dir")).mkdir(parents=True)
+        (layout.artifact_path(self.base, "gaps")).write_text(LEDGER_NOISE, encoding="utf-8")
 
     def tearDown(self) -> None:
         shutil.rmtree(self.base, ignore_errors=True)
@@ -65,7 +66,7 @@ class SyncFlowTests(unittest.TestCase):
         Path("raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(run("init", "SYD", "--brief-version", "1")[0], 0)
         self.assertEqual(run("ingest", "SYD", "--source", "raw.md")[0], 0)
-        gaps = Path("workspaces/SYD/01_discovery/gaps.md")
+        gaps = Path(f"workspaces/SYD/{layout.rel('gaps')}")
         gaps.write_text(gaps.read_text(encoding="utf-8") + "\n" + LEDGER_NOISE, encoding="utf-8")
 
     def tearDown(self) -> None:

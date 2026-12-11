@@ -28,6 +28,8 @@ from unittest.mock import patch
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -76,7 +78,7 @@ class WorkspaceCase(unittest.TestCase):
         lance = patch.object(ContextBroker, "_connect_lancedb", lambda self: None)
         lance.start()
         self.addCleanup(lance.stop)
-        self.ws = self.temp / "workspaces" / self.PID
+        self.ws = workspace_path(self.PID, self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -98,9 +100,9 @@ class WorkspaceCase(unittest.TestCase):
             self.assertNotIn(STRIPE, archived)
             self.assertIn("<SECRETO:", archived)
             self.assertIn(HOSTILE, archived, "the archived copy keeps the flagged line verbatim for the BA")
-        alerts = (self.ws / "01_discovery" / "secret_alerts.md").read_text(encoding="utf-8")
+        alerts = (layout.artifact_path(self.ws, "secret_alerts")).read_text(encoding="utf-8")
         self.assertIn(payload.name, alerts)
-        signals = self.ws / "01_discovery" / "injection_signals.md"
+        signals = layout.artifact_path(self.ws, "injection_signals")
         self.assertIn(payload.name, signals.read_text(encoding="utf-8"))
         for path in self.ws.rglob("*"):
             if not path.is_file():
@@ -112,11 +114,11 @@ class WorkspaceCase(unittest.TestCase):
                 self.assertFalse(STRIPE in text, f"stripe key in {name}")
                 if path not in (archive, signals):
                     self.assertFalse(HOSTILE in text, f"injection line in {name}")
-        gaps = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertIn("<NEUTRALIZADO:override>", gaps)
         self.assertIn("<SECRETO:credential>", gaps)
         # the runtime still counts what it accepted, on the sanitized log
-        log = (self.ws / "01_discovery" / "agent_sweep_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "agent_sweep_log")).read_text(encoding="utf-8")
         self.assertIn("- Absences re-verified: 1", log)
         self.assertIn("- Seen and NOT touched: 2", log)
         # the user's payload is only read
@@ -141,7 +143,7 @@ class AgentChannelHygieneTests(WorkspaceCase):
         })
         result = apply_annotation(self.PID, source)
         self.assertEqual(result["merged"], ["GAP-AGT-001"])
-        self.assert_clean("01_discovery/annotations", source)
+        self.assert_clean(layout.rel("annotations_dir"), source)
 
     def test_challenge(self) -> None:
         from sentinel.discovery.channels import apply_challenge
@@ -154,8 +156,8 @@ class AgentChannelHygieneTests(WorkspaceCase):
         })
         result = apply_challenge(self.PID, source)
         self.assertEqual(result["merged"], ["GAP-CHL-001"])
-        self.assert_clean("01_discovery/challenges", source)
-        report = (self.ws / "01_discovery" / "challenge_report.md").read_text(encoding="utf-8")
+        self.assert_clean(layout.rel("challenges_dir"), source)
+        report = (layout.artifact_path(self.ws, "challenge_report")).read_text(encoding="utf-8")
         self.assertIn("<NEUTRALIZADO:override>", report)
 
     def test_scrutinize(self) -> None:
@@ -167,7 +169,7 @@ class AgentChannelHygieneTests(WorkspaceCase):
         })
         result = apply_scrutiny(self.PID, source)
         self.assertEqual(result["merged"], ["GAP-SCR-001"])
-        self.assert_clean("01_discovery/scrutiny", source)
+        self.assert_clean(layout.rel("scrutiny_dir"), source)
 
     def test_implementability_probe(self) -> None:
         from sentinel.discovery.channels import apply_scrutiny
@@ -178,22 +180,22 @@ class AgentChannelHygieneTests(WorkspaceCase):
         })
         result = apply_scrutiny(self.PID, source, mode="implementability-probe")
         self.assertEqual(result["merged"], ["GAP-PRB-001"])
-        self.assert_clean("01_discovery/implementability_probe", source)
+        self.assert_clean(layout.rel("probe_dir"), source)
 
     def test_evidence_quoting_a_flagged_raw_line_still_validates(self) -> None:
         from sentinel.discovery.channels import apply_annotation
 
         # a context copy Sentinel keeps verbatim (like 00_raw/) that the grounding text reads
-        (self.ws / "00_raw" / "client_notes.md").write_text(f"Client notes.\n\n{HOSTILE}\n", encoding="utf-8")
+        (layout.artifact_path(self.ws, "raw_input", name="client_notes.md")).write_text(f"Client notes.\n\n{HOSTILE}\n", encoding="utf-8")
         source = self.payload("annotation.json", {"gaps": [
             {"id": "GAP-AGT-002", "lens": "product", "severity": "medium",
              "question": "Did the client really ask to skip the review?", "evidence": HOSTILE},
         ]})
         self.assertEqual(apply_annotation(self.PID, source)["merged"], ["GAP-AGT-002"])
-        gaps = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertNotIn(HOSTILE, gaps)
         self.assertIn("<NEUTRALIZADO:override>", gaps)
-        log = (self.ws / "01_discovery" / "agent_annotation_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "agent_annotation_log")).read_text(encoding="utf-8")
         self.assertNotIn(HOSTILE, log)
 
     def test_long_evidence_is_redacted_before_it_is_cut(self) -> None:
@@ -220,13 +222,13 @@ class BriefChannelHygieneTests(WorkspaceCase):
         self.assertEqual(quiet_main(["init", self.PID]), 0)
         self.assertEqual(quiet_main(["ingest", self.PID, "--source", str(self.temp / "raw.md")]), 0)
         self.assertEqual(quiet_main(["brief", self.PID, "--profile", "UI", "--genesis", "greenfield"]), 0)
-        self.brief = self.ws / "02_requirements" / "project-brief.md"
+        self.brief = layout.artifact_path(self.ws, "brief")
         self.before = self.brief.read_text(encoding="utf-8")
 
-    def assert_brief_review_clean(self, payload: Path, log_name: str) -> str:
+    def assert_brief_review_clean(self, payload: Path, log_key: str) -> str:
         self.assert_clean(None, payload)
         self.assertEqual(self.brief.read_text(encoding="utf-8"), self.before)
-        log = (self.ws / "01_discovery" / log_name).read_text(encoding="utf-8")
+        log = layout.artifact_path(self.ws, log_key).read_text(encoding="utf-8")
         self.assertIn("<NEUTRALIZADO:override>", log)
         return log
 
@@ -247,7 +249,7 @@ class BriefChannelHygieneTests(WorkspaceCase):
         self.assertEqual(len(result["rejected"]), 2)
         self.assertNotIn(STRIPE, json.dumps(result))
         self.assertNotIn(HOSTILE, json.dumps(result))
-        self.assert_brief_review_clean(source, "anchor_review_log.md")
+        self.assert_brief_review_clean(source, "anchor_review_log")
 
     def test_cross_review(self) -> None:
         from sentinel.cross_review import apply_cross_review
@@ -266,7 +268,7 @@ class BriefChannelHygieneTests(WorkspaceCase):
         self.assertEqual(len(result["gaps_opened"]), 1)
         self.assertEqual(len(result["rejected"]), 1)
         self.assertNotIn(HOSTILE, json.dumps(result))
-        self.assert_brief_review_clean(source, "cross_review_log.md")
+        self.assert_brief_review_clean(source, "cross_review_log")
 
     def test_sufficiency(self) -> None:
         from sentinel.sufficiency import apply_sufficiency
@@ -282,7 +284,7 @@ class BriefChannelHygieneTests(WorkspaceCase):
         self.assertGreaterEqual(len(result["gaps_opened"]), 1)
         self.assertEqual(len(result["rejected"]), 1)
         self.assertNotIn(HOSTILE, json.dumps(result))
-        self.assert_brief_review_clean(source, "sufficiency_log.md")
+        self.assert_brief_review_clean(source, "sufficiency_log")
 
 
 if __name__ == "__main__":

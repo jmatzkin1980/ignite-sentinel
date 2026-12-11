@@ -31,6 +31,8 @@ from sentinel.dashboard import collect_dashboard_model
 from sentinel.discovery import parse_gap_rows
 from sentinel.readiness_verdict import build_readiness_verdict, count_gaps
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO = Path(__file__).resolve().parents[1]
 RAW = (
@@ -74,7 +76,7 @@ class VerdictTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "VRD", "--brief-version", "1"]), 0)
-        self.ws = self.temp / "workspaces" / "VRD"
+        self.ws = workspace_path("VRD", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -86,7 +88,7 @@ class VerdictTests(unittest.TestCase):
         self.assertEqual(main(["ingest", "VRD", "--source", str(src)]), 0)
 
     def _gaps(self) -> list[dict]:
-        return parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        return parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
 
     def _close(self, gap_ids: list[str]) -> None:
         response = self.temp / "close.md"
@@ -115,7 +117,7 @@ class VerdictTests(unittest.TestCase):
 
     def test_counts_honor_the_configured_blocking_severities(self) -> None:
         self._ingest()
-        config = self.ws / "sentinel.config.yaml"
+        config = self.ws / layout.rel("config")
         config.write_text(config.read_text(encoding="utf-8").replace("    - critical\n    - high\n", "    - critical\n"), encoding="utf-8")
         critical = [g for g in self._gaps() if g["severity"].lower() == "critical"]
         self.assertEqual(build_readiness_verdict("VRD")["counts"]["blocking_open"], len(critical))

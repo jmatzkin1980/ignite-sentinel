@@ -18,6 +18,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.core.markdown import split_table_row, table_cell
 from sentinel.discovery import parse_gap_rows
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Reporting Portal\n\n"
@@ -59,7 +61,7 @@ class GapRowIntegrityTests(unittest.TestCase):
         (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "CELLS", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "CELLS", "--source", str(self.temp / "raw.md")]), 0)
-        self.gaps_path = self.temp / "workspaces" / "CELLS" / "01_discovery" / "gaps.md"
+        self.gaps_path = layout.artifact_path(workspace_path("CELLS", self.temp), "gaps")
 
     def tearDown(self):
         os.chdir(self.old_cwd)

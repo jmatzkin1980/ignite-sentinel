@@ -24,6 +24,8 @@ from sentinel.cli import main
 from sentinel.health import run_health
 from sentinel.memory import ContextBroker, apply_pack_disclosure_budget
 from sentinel.protocols import evaluate_needs_context
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).parent
 FIXTURE = ROOT / "fixtures" / "evals" / "support-dashboard" / "requirement.md"
@@ -76,7 +78,7 @@ class FocusPackTests(unittest.TestCase):
             self.broker.index_artifact(
                 f"CHG-{index:03d}",
                 "change",
-                Path(f"07_changes/c{index}.md"),
+                Path(layout.rel("changes_root", name=f"c{index}.md")),
                 f"alpha beta change about metric source and target users {index}",
                 trace_ids=[f"CHG-{index:03d}"],
                 iteration=index + 1,
@@ -98,7 +100,7 @@ class FocusPackTests(unittest.TestCase):
             self.assertNotIn("content", pointer)
             self.assertNotIn("context_text", pointer)
         # IMP-361: one `_focus` suffix, as the docs name it (it used to be sync_focus_focus.json).
-        pack_file = Path("workspaces") / "FP" / "08_context_packs" / "sync_focus.json"
+        pack_file = layout.artifact_path(workspace_path("FP"), "packs_dir", name="sync_focus.json")
         self.assertTrue(pack_file.exists())
         self.assertTrue(pack["path"].endswith("/sync_focus.json"))
         self.assertFalse(pack_file.with_name("sync_focus_focus.json").exists())
@@ -139,7 +141,7 @@ class NeedsContextGateTests(unittest.TestCase):
             self.broker.index_artifact(
                 f"REQ-{index:03d}",
                 "requirement",
-                Path(f"02_requirements/r{index}.md"),
+                Path(layout.rel("requirements_dir", name=f"r{index}.md")),
                 f"requirement statement number {index} with some body text",
                 trace_ids=[f"REQ-{index:03d}"],
             )
@@ -176,7 +178,7 @@ class NeedsContextGateTests(unittest.TestCase):
 
     def test_a_pack_with_the_old_doubled_name_still_clears_the_gate(self) -> None:
         # IMP-361: workspaces written before the rename hold sync_focus_focus.json.
-        packs = Path("workspaces") / "NC" / "08_context_packs"
+        packs = layout.artifact_path(workspace_path("NC"), "packs_dir")
         packs.mkdir(parents=True, exist_ok=True)
         (packs / "sync_focus_focus.json").write_text("{}", encoding="utf-8")
         self.assertTrue(evaluate_needs_context("NC", indexed_chunks=13)["has_focus_pack"])

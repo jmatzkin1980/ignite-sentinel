@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath, PureWindowsPath
 
 from sentinel.cli import main
 from sentinel.core.paths import graph_path, memory_path, resolve_in_workspace, state_path, workspace_path, workspace_relative
+from sentinel.core import layout
 
 PROJECT = "PORTABLE"
 RAW = (
@@ -66,18 +67,18 @@ class WorkspaceRelativeTests(unittest.TestCase):
     def test_paths_inside_the_workspace_become_relative(self) -> None:
         root = Path(tempfile.gettempdir()) / "repo"
         base = workspace_path(PROJECT, root)
-        self.assertEqual(workspace_relative(PROJECT, (base / "03_specs" / "a.md").as_posix(), root), "03_specs/a.md")
-        self.assertEqual(workspace_relative(PROJECT, "03_specs/a.md", root), "03_specs/a.md")
+        self.assertEqual(workspace_relative(PROJECT, (layout.artifact_path(base, "specs_dir", name="a.md")).as_posix(), root), layout.rel("specs_dir", name="a.md"))
+        self.assertEqual(workspace_relative(PROJECT, layout.rel("specs_dir", name="a.md"), root), layout.rel("specs_dir", name="a.md"))
 
     def test_a_path_from_another_copy_of_the_workspace_maps_too(self) -> None:
         root = Path(tempfile.gettempdir()) / "repo"
-        old = f"C:/Users/someone/OneDrive/repo/workspaces/{PROJECT}/02_requirements/project-brief.md"
-        self.assertEqual(workspace_relative(PROJECT, old, root), "02_requirements/project-brief.md")
+        old = f"C:/Users/someone/OneDrive/repo/workspaces/{PROJECT}/{layout.rel('brief')}"
+        self.assertEqual(workspace_relative(PROJECT, old, root), layout.rel("brief"))
         self.assertEqual(workspace_relative(PROJECT, f"/home/u/repo/workspaces/{PROJECT}/x.md", root), "x.md")
         self.assertEqual(workspace_relative(PROJECT, f"workspaces/{PROJECT}/x.md", root), "x.md", "cwd-relative")
         self.assertEqual(
             resolve_in_workspace(PROJECT, old, root),
-            workspace_path(PROJECT, root) / "02_requirements" / "project-brief.md",
+            layout.artifact_path(workspace_path(PROJECT, root), "brief"),
         )
 
     def test_a_path_outside_the_workspace_is_kept(self) -> None:
@@ -108,8 +109,9 @@ class WorkspaceRelativeCostTests(unittest.TestCase):
 
         with mock.patch.object(Path, "resolve", counting):
             for index in range(200):
-                self.assertEqual(workspace_relative(PROJECT, f"{base}/03_specs/s{index}.md", root), f"03_specs/s{index}.md")
-                resolve_in_workspace(PROJECT, f"03_specs/s{index}.md", root)
+                spec_rel = layout.rel("specs_dir", name=f"s{index}.md")
+                self.assertEqual(workspace_relative(PROJECT, f"{base}/{spec_rel}", root), spec_rel)
+                resolve_in_workspace(PROJECT, spec_rel, root)
                 workspace_relative(PROJECT, f"C:/old/workspaces/{PROJECT}/x{index}.md", root)
         self.assertLessEqual(calls, 1)
 
@@ -119,7 +121,7 @@ class WorkspaceRelativeCostTests(unittest.TestCase):
         for value in ("/srv/x.md", "C:/x.md", "c:\\x.md", "\\\\server\\share\\x.md", "//server/share/x.md", "\\\\server\\share"):
             self.assertTrue(is_absolute_path(value), value)
             self.assertEqual(is_absolute_path(value), PurePosixPath(value).is_absolute() or PureWindowsPath(value).is_absolute(), value)
-        for value in ("03_specs/a.md", "C:x.md", "\\x.md", "x", "", "./a.md"):
+        for value in (layout.rel("specs_dir", name="a.md"), "C:x.md", "\\x.md", "x", "", "./a.md"):
             self.assertFalse(is_absolute_path(value), value)
             self.assertEqual(is_absolute_path(value), PurePosixPath(value).is_absolute() or PureWindowsPath(value).is_absolute(), value)
 
@@ -220,7 +222,7 @@ class PortablePathsTests(unittest.TestCase):
         graph = _raw(graph_path(PROJECT))
         outside = (self.temp / "elsewhere" / "notes.md").as_posix()
         graph["nodes"].append({"id": "REQ-900", "type": "requirement", "path": outside, "title": "x", "status": "active", "domain": "product"})
-        graph["nodes"].append({"id": "REQ-901", "type": "requirement", "path": "02_requirements/gone.md", "title": "y", "status": "active", "domain": "product"})
+        graph["nodes"].append({"id": "REQ-901", "type": "requirement", "path": layout.rel("requirements_dir", name="gone.md"), "title": "y", "status": "active", "domain": "product"})
         graph_path(PROJECT).write_text(json.dumps(graph), encoding="utf-8")
 
         findings = _json(["health", PROJECT])["findings"]

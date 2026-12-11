@@ -18,11 +18,12 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.prototype import extract_inventory
 from sentinel.prototype_manual import FINDING_CODES, render_manual, validate_manual
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 PROTOTYPE = ROOT / "fixtures" / "synthetic_prototype" / "claims-portal.html"
 SKILL = ROOT.parent / ".codex" / "skills" / "sentinel-prototype-manual" / "SKILL.md"
-INVENTORY = {"project_id": "P", "prototypes": [{"source": "F-01", "path": "00_raw/claims-portal.html",
+INVENTORY = {"project_id": "P", "prototypes": [{"source": "F-01", "path": layout.rel("raw_input", name="claims-portal.html"),
                                                 **extract_inventory(PROTOTYPE.read_text(encoding="utf-8"))}]}
 MANUAL = {
     "prototype": "F-01",
@@ -95,7 +96,7 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.assertEqual(self.cli("ingest", "P", "--source", "claims-portal.html")[0], 0)
         self.assertEqual(self.cli("prototype", "P", "--inventory")[0], 0)
-        self.view = Path("workspaces") / "P" / "02_requirements" / "prototype" / "manual.md"
+        self.view = layout.artifact_path(Path("workspaces") / "P", "prototype_manual_md")
 
     def tearDown(self) -> None:
         os.chdir(self.old)

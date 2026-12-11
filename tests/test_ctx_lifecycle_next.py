@@ -61,7 +61,7 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(context_request_summary("CTXL")["active"], 1)
 
     def test_sync_citing_the_ctx_marks_it_answered(self) -> None:
-        reply = self.temp / "01_meetings" / "tech-reply.md"
+        reply = self.temp / layout.folder_name("meetings_dir") / "tech-reply.md"
         reply.parent.mkdir()
         reply.write_text(f"# Reply to {self.ctx}\n\nThe stack is Postgres and Python.\n", encoding="utf-8")
         result = sync_change("CTXL", reply, "tech reply")
@@ -71,12 +71,12 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual((history[0]["from"], history[0]["to"]), ("active", "answered"))
         self.assertTrue(history[0]["via"].startswith("sync EVT-"))
 
-        again = self.temp / "01_meetings" / "tech-reply-2.md"
+        again = self.temp / layout.folder_name("meetings_dir") / "tech-reply-2.md"
         again.write_text(f"# More on {self.ctx}\n", encoding="utf-8")
         self.assertEqual(sync_change("CTXL", again, "more")["answered_context_requests"], [])  # only active moves
 
     def test_a_change_that_does_not_cite_it_leaves_it_alone(self) -> None:
-        other = self.temp / "01_meetings" / "other.md"
+        other = self.temp / layout.folder_name("meetings_dir") / "other.md"
         other.parent.mkdir()
         other.write_text("# Notes\n\nCTX-0999 and XCTX-001 are not this request.\n", encoding="utf-8")
         self.assertEqual(sync_change("CTXL", other, "x")["answered_context_requests"], [])

@@ -24,6 +24,7 @@ from unittest.mock import patch
 
 from sentinel import themes
 from sentinel.themes import ThemeError
+from sentinel.core import layout
 
 # A tiny but structurally valid woff2 signature followed by padding: we only embed bytes.
 WOFF2_BYTES = b"wOF2" + b"\x00" * 60
@@ -61,7 +62,7 @@ class SearchOrderTests(_LocalThemesBase):
         self.assertEqual(theme["name"], "acme")
 
     def test_workspace_theme_wins_over_home(self) -> None:
-        workspace_dir = self.tmp / "ws" / ".sentinel" / "themes"
+        workspace_dir = self.tmp / "ws" / layout.rel("sentinel_dir") / "themes"
         self.write(self.home_themes, self.brand(label="Home"))
         self.write(workspace_dir, self.brand(label="Workspace"))
         theme = themes.load_theme("acme", search_dirs=[workspace_dir, self.home_themes])
@@ -80,7 +81,7 @@ class SearchOrderTests(_LocalThemesBase):
 
     def test_user_theme_dirs_for_a_workspace(self) -> None:
         dirs = themes.user_theme_dirs(workspace=self.tmp / "ws")
-        self.assertEqual(dirs, [self.tmp / "ws" / ".sentinel" / "themes", self.home_themes])
+        self.assertEqual(dirs, [self.tmp / "ws" / layout.rel("sentinel_dir") / "themes", self.home_themes])
 
 
 class ProvenanceTests(_LocalThemesBase):
@@ -183,7 +184,7 @@ class LegacyWorkspaceGitignoreTests(_LocalThemesBase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "LEGACY", "--brief-version", "1"]), 0)
         base = workspace_path("LEGACY")
-        (base / ".gitignore").write_text("memory.lancedb/\n", encoding="utf-8")  # pre-IMP-241 content
+        (base / layout.rel("workspace_gitignore")).write_text("memory.lancedb/\n", encoding="utf-8")  # pre-IMP-241 content
         return base
 
     def test_ensure_workspace_appends_the_local_themes_rule(self) -> None:
@@ -192,7 +193,7 @@ class LegacyWorkspaceGitignoreTests(_LocalThemesBase):
         base = self._legacy_workspace()
         ensure_workspace("LEGACY")
         ensure_workspace("LEGACY")
-        text = (base / ".gitignore").read_text(encoding="utf-8")
+        text = (base / layout.rel("workspace_gitignore")).read_text(encoding="utf-8")
         self.assertTrue(text.startswith("memory.lancedb/\n"), "existing rules are kept")
         self.assertEqual(text.count(".sentinel/"), 1)
 
@@ -200,10 +201,10 @@ class LegacyWorkspaceGitignoreTests(_LocalThemesBase):
         from sentinel.doctor import user_themes_check
 
         base = self._legacy_workspace()
-        self.write(base / ".sentinel" / "themes", self.brand())
+        self.write(base / layout.rel("sentinel_dir") / "themes", self.brand())
         result = user_themes_check(self.tmp)
         self.assertEqual(result["status"], "WARN")
-        self.assertIn(".gitignore", result["detail"])
+        self.assertIn(layout.rel("workspace_gitignore"), result["detail"])
 
 
 class SurfaceTests(_LocalThemesBase):
@@ -223,7 +224,7 @@ class SurfaceTests(_LocalThemesBase):
 
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "LOCALTHEME", "--brief-version", "1"]), 0)
-        self.write(workspace_path("LOCALTHEME") / ".sentinel" / "themes", self.brand(label="Workspace"))
+        self.write(workspace_path("LOCALTHEME") / layout.rel("sentinel_dir") / "themes", self.brand(label="Workspace"))
         self.write(self.home_themes, self.brand(label="Home"))
         theme, theme_arg, warning = resolve_view_theme("LOCALTHEME", "acme")
         self.assertEqual((theme["label"], theme_arg, warning), ("Workspace", "acme", None))

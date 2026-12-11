@@ -28,12 +28,15 @@ from sentinel.sources import (
     update_source,
 )
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Reporting Portal\n\n"
     "We need a reporting portal for the operations team. The objective is to "
     "reduce manual work. Data is stored in the legacy billing system.\n"
 )
+IMPACT_KEY = f"workspaces/P/{layout.rel('changes_root', name='x_impact_report.md')}"
 MEETING = (
     "# Weekly sync\n\n"
     "- We decided the portal exports to CSV only.\n"
@@ -59,7 +62,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "REG", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "REG", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "REG"
+        self.ws = workspace_path("REG", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -68,8 +71,8 @@ class SourceRegistryFlowTests(unittest.TestCase):
     def _rows(self) -> list[dict]:
         return load_source_manifest("REG")["registry"]
 
-    def _bucket(self, name: str, folder: str = "01_meetings", text: str = MEETING) -> Path:
-        path = self.ws / "07_changes" / folder / name
+    def _bucket(self, name: str, folder_key: str = "meetings_dir", text: str = MEETING) -> Path:
+        path = layout.artifact_path(self.ws, folder_key) / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
         return path
@@ -80,7 +83,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         self.assertEqual(rows[0]["lifecycle"], "closed")
         self.assertEqual(rows[0]["validity"], "current")
         self.assertEqual(rows[0]["paths"], ["raw.md"])
-        self.assertEqual(rows[0]["copies"], ["workspaces/REG/00_raw/raw.md"])
+        self.assertEqual(rows[0]["copies"], [f"workspaces/REG/{layout.rel('raw_input', name='raw.md')}"])
         log = source_log_path("REG").read_text(encoding="utf-8")
         self.assertIn("| F-01 |", log)
         self.assertIn("GENERATED", log)
@@ -102,7 +105,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
 
     def test_same_source_in_two_paths_is_one_row(self) -> None:
         self._bucket("weekly.md")
-        self._bucket("weekly-forwarded.md", folder="02_mail_slack")
+        self._bucket("weekly-forwarded.md", folder_key="mail_slack_dir")
         result = _run(["sync", "REG"])
         self.assertEqual(result["processed"], 1)
         self.assertEqual(len(result["duplicate_content"]), 1)
@@ -110,7 +113,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         self.assertEqual([row["id"] for row in rows], ["F-01", "F-02"])
         self.assertEqual(len(rows[1]["paths"]), 2)
         # A third copy arriving later joins the row too and is not crossed again.
-        self._bucket("weekly-again.md", folder="00_client_responses")
+        self._bucket("weekly-again.md", folder_key="answers_dir")
         later = _run(["sync", "REG"])
         self.assertEqual(later["processed"], 0)
         self.assertEqual(later["duplicate_content"][0]["source_id"], "F-02")
@@ -206,7 +209,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         self.assertEqual(main(["sources", "REG", "--retire", "--reason", "x"]), 3)  # IMP-302: invalid input
 
     def test_source_log_follows_the_project_language(self) -> None:
-        state_file = self.ws / "state.json"
+        state_file = self.ws / layout.rel("state")
         state = json.loads(state_file.read_text(encoding="utf-8"))
         state["project_language"] = "es"
         state_file.write_text(json.dumps(state), encoding="utf-8")
@@ -223,21 +226,21 @@ class SourceRegistryMigrationTests(unittest.TestCase):
                 "input/b.md": {"hash": "b" * 64, "status": "synced", "event_id": "CHG-2", "last_processed_at": "2026-02-01T00:00:00Z"},
                 "input/a.md": {"hash": "a" * 64, "status": "initial_ingested", "event_id": None, "last_processed_at": "2026-01-01T00:00:00Z"},
                 "input/a-copy.md": {"hash": "a" * 64, "status": "synced", "event_id": "CHG-3", "last_processed_at": "2026-03-01T00:00:00Z"},
-                "workspaces/P/07_changes/01_meetings/b.md": {"hash": "c" * 64, "status": "change_copy", "event_id": "CHG-2"},
-                "workspaces/P/07_changes/x_impact_report.md": {"hash": "d" * 64, "status": "impact_report", "event_id": "DEC-1"},
+                f"workspaces/P/{layout.rel('meetings_dir', name='b.md')}": {"hash": "c" * 64, "status": "change_copy", "event_id": "CHG-2"},
+                IMPACT_KEY: {"hash": "d" * 64, "status": "impact_report", "event_id": "DEC-1"},
             }
         }
         manifest = ensure_registry(legacy)
         rows = manifest["registry"]
         self.assertEqual([row["id"] for row in rows], ["F-01", "F-02"])
         self.assertEqual(rows[0]["paths"], ["input/a.md", "input/a-copy.md"])
-        self.assertEqual(rows[1]["copies"], ["workspaces/P/07_changes/01_meetings/b.md"])
+        self.assertEqual(rows[1]["copies"], [f"workspaces/P/{layout.rel('meetings_dir', name='b.md')}"])
         self.assertTrue(all(row["lifecycle"] == "closed" and row["migrated"] for row in rows))
         self.assertEqual(manifest["next_source_number"], 3)
-        self.assertNotIn("source_id", manifest["sources"]["workspaces/P/07_changes/x_impact_report.md"])
+        self.assertNotIn("source_id", manifest["sources"][IMPACT_KEY])
 
     def test_kind_comes_from_the_bucket(self) -> None:
-        self.assertEqual(source_kind("workspaces/P/07_changes/01_meetings/a.md"), "meeting")
+        self.assertEqual(source_kind(f"workspaces/P/{layout.rel('meetings_dir', name='a.md')}"), "meeting")
         self.assertEqual(source_kind("input/client_requirement/a.md"), "client_requirement")
         self.assertEqual(source_kind("elsewhere/a.md"), "external")
 

@@ -7,6 +7,8 @@ from hashlib import sha256
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer  # noqa: E402
@@ -31,10 +33,10 @@ class StoryStatusTests(SnapshotWorkspaceCase):
 
     def setUp(self):
         super().setUp()
-        self.ws = self.temp / "workspaces" / "STATUS"
+        self.ws = workspace_path("STATUS", self.temp)
 
     def add_peer_story(self, story_id: str, source_unit: str, domain: str | None = None) -> None:
-        readiness_path = self.ws / "08_context_packs" / "implementation_readiness.json"
+        readiness_path = layout.artifact_path(self.ws, "implementation_readiness")
         readiness = json.loads(readiness_path.read_text(encoding="utf-8"))
         peer = {
             **readiness["stories"][0],
@@ -48,11 +50,11 @@ class StoryStatusTests(SnapshotWorkspaceCase):
         readiness["stories"].append(peer)
         readiness_path.write_text(json.dumps(readiness, indent=2, ensure_ascii=False), encoding="utf-8")
 
-        story_text = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story_text = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         story_text = story_text.replace("US-001", story_id).replace("SPEC-U-001", source_unit)
-        (self.ws / "04_backlog" / f"{story_id}.md").write_text(story_text, encoding="utf-8")
+        (layout.artifact_path(self.ws, "backlog_dir") / f"{story_id}.md").write_text(story_text, encoding="utf-8")
 
-        state_path = self.ws / "state.json"
+        state_path = self.ws / layout.rel("state")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["story_lifecycle"][story_id] = {"status": "Draft", "owner": ""}
         state_path.write_text(json.dumps(state, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -63,30 +65,30 @@ class StoryStatusTests(SnapshotWorkspaceCase):
             0,
         )
 
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "Ready")
         self.assertEqual(state["story_lifecycle"]["US-001"]["owner"], "Delivery Lead")
         freeze = state["acceptance_criteria_freezes"]["US-001"]
         self.assertEqual(freeze["version"], 1)
         self.assertEqual(freeze["trigger"], "/story-status --set Ready")
         self.assertTrue(freeze["items"][0]["criterion"].startswith("Given "))
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIn("status: Ready", story)
         self.assertIn('owner: "Delivery Lead"', story)
         self.assertIn("## Lifecycle", story)
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "story_status_change"', graph)
         self.assertIn('"relation": "updates_story_status"', graph)
-        board = (self.ws / "04_backlog" / "BACKLOG.md").read_text(encoding="utf-8")
+        board = (layout.artifact_path(self.ws, "backlog_board")).read_text(encoding="utf-8")
         self.assertIn("# Backlog Board - STATUS", board)
         self.assertIn("| 1 | 1 | 100.0% | 0.0%", board)
-        log = (self.ws / "06_traceability" / "command_protocol_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "command_protocol_log")).read_text(encoding="utf-8")
         self.assertIn("`story-status`", log)
         self.assertFalse(state["story_gates"]["US-001"]["dor"]["passed"])
         self.assertTrue(state["story_gates"]["US-001"]["dor"]["missing"])
 
     def test_strict_backlog_gate_blocks_ready_when_dor_missing(self):
-        config = self.ws / "sentinel.config.yaml"
+        config = self.ws / layout.rel("config")
         config.write_text(
             config.read_text(encoding="utf-8") + "\nbacklog_gate:\n  threshold: 1.0\n  strict: true\n",
             encoding="utf-8",
@@ -96,7 +98,7 @@ class StoryStatusTests(SnapshotWorkspaceCase):
             main(["story-status", "STATUS", "--story", "US-001", "--set", "Ready", "--owner", "Delivery Lead"]),
             4,  # IMP-302: gate refusal
         )
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "Draft")
 
     def test_dod_evidence_is_registered_and_traced(self):
@@ -114,16 +116,16 @@ class StoryStatusTests(SnapshotWorkspaceCase):
             0,
         )
 
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         entries = state["story_acceptance_evidence"]["US-001"]
-        self.assertTrue(entries[0]["path"].startswith("04_backlog/acceptance_evidence/US-001-"))
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        self.assertTrue(entries[0]["path"].startswith(layout.rel("acceptance_evidence_dir", name="US-001-")))
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "story_acceptance_evidence"', graph)
         self.assertIn('"relation": "acceptance_evidence_for"', graph)
 
     def test_story_status_rejects_illegal_transition(self):
         self.assertEqual(main(["story-status", "STATUS", "--story", "US-001", "--set", "Done"]), 3)  # IMP-302: invalid input
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "Draft")
 
     # IMP-369: these two tests asserted the IMP-133 "activity divergence" rule (a story moving
@@ -137,7 +139,7 @@ class StoryStatusTests(SnapshotWorkspaceCase):
         self._assert_peer_untouched()
 
     def test_story_progress_leaves_a_domain_peer_alone(self):
-        readiness = json.loads((self.ws / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(self.ws, "implementation_readiness")).read_text(encoding="utf-8"))
         self.add_peer_story("US-002", "SPEC-U-002", domain=readiness["stories"][0]["domain"])
         self._move_us001_to_in_progress()
         self._assert_peer_untouched()
@@ -150,10 +152,10 @@ class StoryStatusTests(SnapshotWorkspaceCase):
         self.assertEqual(main(["story-status", "STATUS", "--story", "US-001", "--set", "In Progress"]), 0)
 
     def _assert_peer_untouched(self) -> None:
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "In Progress")
         self.assertEqual(state["story_lifecycle"]["US-002"]["status"], "Draft")
-        readiness = json.loads((self.ws / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(self.ws, "implementation_readiness")).read_text(encoding="utf-8"))
         peer_item = next(item for item in readiness["stories"] if item["story_id"] == "US-002")
         self.assertEqual(peer_item["story_status"], "Draft")
         self.assertNotIn("staleness", peer_item)
@@ -181,13 +183,13 @@ class StoryStatusTests(SnapshotWorkspaceCase):
         )
         self.assertEqual(main(["backlog", "STATUS"]), 0)
 
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "Ready")
         self.assertEqual(state["story_lifecycle"]["US-001"]["owner"], "Delivery Lead")
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIn("status: Ready", story)
         self.assertIn('owner: "Delivery Lead"', story)
-        readiness = json.loads((self.ws / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(self.ws, "implementation_readiness")).read_text(encoding="utf-8"))
         self.assertEqual(readiness["stories"][0]["story_status"], "Ready")
         self.assertEqual(readiness["stories"][0]["owner"], "Delivery Lead")
 
@@ -196,7 +198,7 @@ class StoryStatusTests(SnapshotWorkspaceCase):
             main(["story-status", "STATUS", "--story", "US-001", "--set", "Ready", "--owner", "Delivery Lead"]),
             0,
         )
-        state_path = self.ws / "state.json"
+        state_path = self.ws / layout.rel("state")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         frozen = state["acceptance_criteria_freezes"]["US-001"]["items"][0]
         frozen["criterion"] = "Given previous approved behavior, When backlog regenerates, Then the delta is explicit."
@@ -206,22 +208,22 @@ class StoryStatusTests(SnapshotWorkspaceCase):
 
         self.assertEqual(main(["backlog", "STATUS"]), 0)
 
-        report = (self.ws / "04_backlog" / "acceptance_criteria_deltas.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "ac_deltas")).read_text(encoding="utf-8")
         self.assertIn("changed", report)
         self.assertIn("previous approved behavior", report)
         self.assertIn("queue metrics", report)
         state = json.loads(state_path.read_text(encoding="utf-8"))
         self.assertEqual(state["acceptance_criteria_deltas"][-1]["delta_count"], 1)
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "acceptance_criteria_delta"', graph)
 
     def test_story_with_domain_context_passes_dor(self):
-        (self.ws / "00_raw" / "02_technology_context" / "tech.md").write_text(
+        (layout.artifact_path(self.ws, "raw_technology_context", name="tech.md")).write_text(
             "Execution commands: run pytest. Critical surfaces: risk dashboard module and queue metrics API. "
             "Engineering practices: preserve trace IDs and validate queue failures.",
             encoding="utf-8",
         )
-        (self.ws / "00_raw" / "04_quality_context" / "quality.md").write_text(
+        (layout.artifact_path(self.ws, "raw_quality_context", name="quality.md")).write_text(
             "Quality evidence: fail-to-pass, pass-to-pass and acceptance evidence must cover queue metrics.",
             encoding="utf-8",
         )
@@ -232,9 +234,9 @@ class StoryStatusTests(SnapshotWorkspaceCase):
             0,
         )
 
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertTrue(state["story_gates"]["US-001"]["dor"]["passed"])
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIn("**DoR Gate:** Passed.", story)
 
 

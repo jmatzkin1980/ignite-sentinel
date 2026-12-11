@@ -9,6 +9,7 @@ from sentinel.core.paths import workspace_path
 from tests import test_guide_scenarios_change as C
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
 from tests.test_inc9c_series_decisions import confirmed_series
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 
@@ -26,11 +27,11 @@ FIRST, SECOND = "input/feedback_alta_en.json", "input/feedback_alta_second_en.js
 
 
 def state() -> dict:
-    return json.loads((workspace_path(P) / "state.json").read_text(encoding="utf-8"))
+    return json.loads((workspace_path(P) / layout.rel("state")).read_text(encoding="utf-8"))
 
 
 def feedback_dir() -> Path:
-    return workspace_path(P) / "07_changes" / "05_implementation_feedback"
+    return layout.artifact_path(workspace_path(P), "feedback_dir")
 
 
 def write_gap_file(name: str, finding_id: str, summary: str) -> str:
@@ -57,7 +58,7 @@ class TestReleaseFeedback(unittest.TestCase):
             self.assertTrue(report.is_file(), "the release's report is under 05_implementation_feedback/r1/")
             self.assertEqual(Path(res.json["report"]).resolve(), report.resolve())
             self.assertIn("IFB-001", report.read_text(encoding="utf-8"))
-            mirror_state = json.loads((workspace_path(P) / ".series_work" / "r1" / "workspaces" / P / "state.json")
+            mirror_state = json.loads((layout.artifact_path(workspace_path(P), "series_work_dir", name="r1/workspaces") / P / layout.rel("state"))
                                       .read_text(encoding="utf-8"))
             self.assertEqual(list(mirror_state["implementation_feedback"]["findings"]), ["IFB-001"])
 
@@ -86,8 +87,8 @@ class TestReleaseFeedback(unittest.TestCase):
             self.series_with_r1()
             source = write_gap_file("gap_r1.json", "IFB-001", "The tax id registry has no sandbox.")
             ok("implementation-feedback", P, "--release", "r1", "--source", source)
-            self.assertTrue((workspace_path(P) / "01_discovery" / "r1" / "implementation_feedback_gaps.md").is_file())
-            self.assertFalse((workspace_path(P) / "01_discovery" / "implementation_feedback_gaps.md").exists())
+            self.assertTrue((layout.artifact_path(workspace_path(P), "feedback_gaps", release="r1")).is_file())
+            self.assertFalse((layout.artifact_path(workspace_path(P), "feedback_gaps")).exists())
 
 
 class TestAccumulatedReport(unittest.TestCase):
@@ -119,7 +120,7 @@ class TestAccumulatedReport(unittest.TestCase):
             stage(["feedback_alta_en.json", "feedback_alta_second_en.json"])
             build_to_backlog()
             ok("implementation-feedback", P, "--source", FIRST)
-            path = workspace_path(P) / "state.json"
+            path = workspace_path(P) / layout.rel("state")
             data = json.loads(path.read_text(encoding="utf-8"))
             for finding in data["implementation_feedback"]["findings"].values():
                 finding.pop("source_file", None)  # a state written before 0.44.0
@@ -143,7 +144,7 @@ class TestAccumulatedReport(unittest.TestCase):
             findings = state()["implementation_feedback"]["findings"]
             self.assertEqual({findings["IFB-001"]["gap_id"], findings["IFB-002"]["gap_id"]},
                              {"GAP-FEEDBACK-001", "GAP-FEEDBACK-002"})
-            rows = (workspace_path(P) / "01_discovery" / "implementation_feedback_gaps.md").read_text(encoding="utf-8")
+            rows = (layout.artifact_path(workspace_path(P), "feedback_gaps")).read_text(encoding="utf-8")
             self.assertIn("GAP-FEEDBACK-001", rows)
             self.assertIn("GAP-FEEDBACK-002", rows)
 

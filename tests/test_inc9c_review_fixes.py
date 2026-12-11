@@ -10,6 +10,8 @@ from pathlib import Path
 from tests import test_guide_scenarios_change as C
 from tests.test_guide_scenarios_project import FX, P, cli, ok, stage, workdir
 from tests.test_inc9c_series_decisions import confirmed_series
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 _OLD = None
 
@@ -59,7 +61,7 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
                      ["brief", P, "--profile", "UI", "--genesis", "greenfield"],
                      ["resolve-gaps", P, "--source", "input/answers_alta_en.md"]):
             ok(*argv)
-        self.ws = self.dir / "workspaces" / P
+        self.ws = workspace_path(P, self.dir)
 
     def second_acceptance_answer(self) -> None:
         sync = ok("sync", P, "--source", "input/board-note.md", "--analysis", "input/change-analysis.json").json
@@ -67,15 +69,15 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
         ok("resolve-gaps", P, "--source", "input/acceptance-answer.md")
 
     def unit(self, n: int) -> str:
-        return (self.ws / "03_specs" / "units" / f"SPEC-U-{n:03d}.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(self.ws, "units_dir") / f"SPEC-U-{n:03d}.md").read_text(encoding="utf-8")
 
     def status(self, story: str) -> str:
-        return json.loads((self.ws / "state.json").read_text(encoding="utf-8"))["story_lifecycle"][story]["status"]
+        return json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))["story_lifecycle"][story]["status"]
 
     def assert_accumulated(self) -> None:
         self.assertNotIn("replaced_by", self.unit(1))
         self.assertEqual((self.status("US-001"), self.status("US-002")), ("Draft", "Draft"))
-        self.assertFalse((self.ws / "04_backlog" / "acceptance_criteria_deltas.md").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "ac_deltas")).exists())
 
     def test_two_answers_before_the_first_backlog_stay_when_an_unrelated_round_follows(self) -> None:
         self.second_acceptance_answer()
@@ -112,15 +114,15 @@ class TestI2ReplacementIsDecidedAtAnswerTime(unittest.TestCase):
         ok("specs", P)
         ok("backlog", P)
         self.second_acceptance_answer()
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         state.pop("ears_after_backlog", None)
-        (self.ws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (self.ws / layout.rel("state")).write_text(json.dumps(state), encoding="utf-8")
         ok("specs", P)
         self.assertNotIn("replaced_by", self.unit(1))
         self.assertEqual(ok("backlog", P).json.get("replaced_stories", {}), {})
 
     def test_a_story_of_a_change_is_not_the_project_backlog(self) -> None:
-        backlog = self.ws / "04_backlog"
+        backlog = layout.artifact_path(self.ws, "backlog_dir")
         backlog.mkdir(exist_ok=True)
         (backlog / "US-900.md").write_text("---\nid: US-900\nchange: CHG-001\nstatus: Draft\n---\n# A change story\n", encoding="utf-8")
         self.second_acceptance_answer()

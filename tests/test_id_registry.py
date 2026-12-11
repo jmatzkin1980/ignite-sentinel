@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
@@ -28,7 +29,7 @@ def open_change(project: str) -> None:
 
 
 def unit_ids(project: str) -> list[str]:
-    return sorted(p.stem for p in (workspace_path(project) / "03_specs" / "units").glob("SPEC-U-*.md"))
+    return sorted(p.stem for p in (layout.artifact_path(workspace_path(project), "units_dir")).glob("SPEC-U-*.md"))
 
 
 class IdRegistry(SnapshotWorkspaceCase):
@@ -65,13 +66,13 @@ class IdRegistry(SnapshotWorkspaceCase):
 
     def test_first_activation_seeds_existing_project_units(self):
         run_ok(["specs", "REG"])
-        before = {p.stem: p.read_text(encoding="utf-8") for p in (workspace_path("REG") / "03_specs" / "units").glob("*.md")}
+        before = {p.stem: p.read_text(encoding="utf-8") for p in (layout.artifact_path(workspace_path("REG"), "units_dir")).glob("*.md")}
         open_change("REG")
         run_ok(["specs", "REG"])
         self.assertEqual(unit_ids("REG"), ["SPEC-U-001", "SPEC-U-002"])
         data = json.loads(registry_path("REG").read_text(encoding="utf-8"))["families"]["SPEC-U"]
         self.assertEqual(data["issued"], {"REQ-EARS-001": "SPEC-U-001", "REQ-EARS-002": "SPEC-U-002"})
-        after = {p.stem: p.read_text(encoding="utf-8") for p in (workspace_path("REG") / "03_specs" / "units").glob("*.md")}
+        after = {p.stem: p.read_text(encoding="utf-8") for p in (layout.artifact_path(workspace_path("REG"), "units_dir")).glob("*.md")}
         self.assertEqual(before.keys(), after.keys())
 
     def test_project_specs_after_change_ids_do_not_collide(self):

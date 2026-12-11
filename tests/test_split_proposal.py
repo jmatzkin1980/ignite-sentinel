@@ -19,6 +19,7 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.release_split_model import RELEASE_TYPES
 from sentinel.split_proposal import FINDING_CODES, STRENGTHS, SplitProposalError, validate_proposal
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))
@@ -142,7 +143,7 @@ class ApplyTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "P"]), 0)
         self.base = Path("workspaces") / "P"
-        brief = self.base / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(self.base, "brief")
         brief.parent.mkdir(parents=True, exist_ok=True)
         brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import parse_gap_rows, render_gaps
@@ -150,7 +151,7 @@ class ApplyTests(unittest.TestCase):
         rows = [{"id": g, "lens": "business", "severity": "high", "status": "OPEN", "description": "synthetic gap",
                  "question": "Which?", "evidence_mention": "§6.1", "origin": "agent", "resolution_note": ""}
                 for g in VALID["open_gaps"]]
-        gaps = self.base / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(self.base, "gaps")
         gaps.parent.mkdir(parents=True, exist_ok=True)
         gaps.write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
         self.assertEqual({g["id"].strip("`") for g in parse_gap_rows(gaps.read_text(encoding="utf-8"))} & set(VALID["open_gaps"]),
@@ -171,11 +172,11 @@ class ApplyTests(unittest.TestCase):
     def test_valid_proposal_is_stored(self) -> None:
         code, out = self.run_cli(VALID["payload"])
         self.assertEqual(code, 0, out)
-        stored = json.loads((self.base / "02_requirements" / "series" / "proposal.json").read_text(encoding="utf-8"))
+        stored = json.loads((layout.artifact_path(self.base, "series_proposal")).read_text(encoding="utf-8"))
         self.assertEqual(stored["status"], "proposal")
         self.assertEqual([r["id"] for r in stored["summary"]["releases"]], ["r0", "r1", "r2", "r3"])
         self.assertTrue(stored["brief_sha256"])
-        self.assertTrue((self.base / "01_discovery" / "split_assessment.json").exists())  # assessed before proposing
+        self.assertTrue((layout.artifact_path(self.base, "split_assessment_json")).exists())  # assessed before proposing
 
     def test_refused_proposal_reports_every_reason_and_stores_nothing(self) -> None:
         payload = copy.deepcopy(VALID["payload"])
@@ -185,7 +186,7 @@ class ApplyTests(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("empty_release", out)
         self.assertIn("criterion_without_source", out)
-        self.assertFalse((self.base / "02_requirements" / "series" / "proposal.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "series_proposal")).exists())
 
     def test_propose_needs_a_source(self) -> None:
         out = io.StringIO()

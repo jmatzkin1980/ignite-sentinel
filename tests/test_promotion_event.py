@@ -20,6 +20,7 @@ from sentinel.knowledge.ledger import (
 )
 from sentinel.knowledge.metabolism import metabolize_knowledge
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class PromotionEventUnitTests(unittest.TestCase):
@@ -28,7 +29,7 @@ class PromotionEventUnitTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "PROMO", "--brief-version", "1"]), 0)
-        self.json_path = workspace_path("PROMO") / "01_discovery" / "knowledge_state.json"
+        self.json_path = layout.artifact_path(workspace_path("PROMO"), "knowledge_state_json")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -110,7 +111,7 @@ class PromotionEventIntegrationTests(unittest.TestCase):
         self.assertEqual(main(["init", "PIN", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "PIN", "--source", str(raw)]), 0)
         self.ws = workspace_path("PIN")
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         self.gap_id = next(g["id"] for g in gaps if g.get("id") != "NONE")
         src = self.temp / "asm.json"
         src.write_text(json.dumps({"assumptions": [{

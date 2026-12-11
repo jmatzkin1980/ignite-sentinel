@@ -11,6 +11,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -193,7 +194,7 @@ class ErpRequest(SnapshotWorkspaceCase):
         question = brief["brief_settings"]["gap"]["question"]
         self.assertIn(f"/brief ALTA --profile {proposed.group(1)} --genesis {proposed.group(2)}", question)
         self.assertNotIn("UI,REG", question)
-        gaps = (workspace_path("ALTA") / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("ALTA"), "gaps")).read_text(encoding="utf-8")
         self.assertNotIn("PROJECT_ID --profile", gaps)
 
 
@@ -227,7 +228,7 @@ class Briefed(SnapshotWorkspaceCase):
 
     def test_feeding_gaps_exist(self):
         """A-11: /brief and /specs only name gaps that are in gaps.md."""
-        gaps = (self.base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.base, "gaps")).read_text(encoding="utf-8")
         known = set(re.findall(r"GAP-[A-Z0-9-]+", gaps))
 
         def named(node, found):
@@ -254,15 +255,15 @@ class Briefed(SnapshotWorkspaceCase):
         """A-10: the same file twice is one change: the second answer says where it is already loaded."""
         source = self.note("minuta_comite.md")
         first = json.loads(run_ok(["sync", "ALTA", "--source", source]))
-        copies = sorted(p.name for p in (self.base / "07_changes" / "01_meetings").glob("minuta_comite*.md"))
-        last_change = read_json(self.base / "state.json", {}).get("last_change_id")
+        copies = sorted(p.name for p in (layout.artifact_path(self.base, "meetings_dir")).glob("minuta_comite*.md"))
+        last_change = read_json(self.base / layout.rel("state"), {}).get("last_change_id")
         forget_read_snapshots()
         second = json.loads(run_ok(["sync", "ALTA", "--source", source]))
         self.assertEqual(second["already_loaded"], {"source_id": first["source_id"], "event_id": first["event_id"]})
         self.assertNotIn("change_id", second)
-        self.assertEqual(sorted(p.name for p in (self.base / "07_changes" / "01_meetings").glob("minuta_comite*.md")), copies)
-        self.assertFalse((self.base / "07_changes" / "01_meetings" / "minuta_comite-2.md").exists())
-        self.assertEqual(read_json(self.base / "state.json", {}).get("last_change_id"), last_change)
+        self.assertEqual(sorted(p.name for p in (layout.artifact_path(self.base, "meetings_dir")).glob("minuta_comite*.md")), copies)
+        self.assertFalse((layout.artifact_path(self.base, "meetings_dir", name="minuta_comite-2.md")).exists())
+        self.assertEqual(read_json(self.base / layout.rel("state"), {}).get("last_change_id"), last_change)
 
     def regenerate(self) -> None:
         for argv in (["brief", "ALTA"], ["specs", "ALTA"], ["backlog", "ALTA"]):
@@ -296,7 +297,7 @@ class Briefed(SnapshotWorkspaceCase):
         """I-1: sync then brief, specs and backlog back to back (same wall-clock second) do not leave /backlog refused."""
         first = json.loads(run_ok(["sync", "ALTA", "--source", self.note("minuta_con_respuesta.md")]))
         self.assertIn("GAP-BUSINESS-RULES", first["sync_closed_gaps"])
-        marker = read_json(self.base / "state.json", {})["suspicious_trace_links"]
+        marker = read_json(self.base / layout.rel("state"), {})["suspicious_trace_links"]
         self.assertIsInstance(marker.get("recorded_at_ns"), int)
         self.regenerate()
         self.assertEqual(self.health()["verdict"], "CLEAN")
@@ -306,7 +307,7 @@ class Briefed(SnapshotWorkspaceCase):
         from datetime import datetime, timezone
         from sentinel.health import _not_regenerated
 
-        target = self.base / "02_requirements" / "project-brief.md"
+        target = layout.artifact_path(self.base, "brief")
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text("x", encoding="utf-8")
         mtime_ns = target.stat().st_mtime_ns

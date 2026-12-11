@@ -23,6 +23,8 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Iterator
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from change_inc8b_flow import ISOLATED_ENV  # noqa: E402
@@ -69,18 +71,18 @@ def build_alta(work: Path, sources: Path, backend: str | None = "json", until_ba
         for argv in steps:
             run_ok(argv)
         if technical:
-            target = work / "workspaces" / "ALTA" / "00_raw" / "02_technology_context"
+            target = layout.artifact_path(workspace_path("ALTA", work), "raw_technology_context")
             target.mkdir(parents=True, exist_ok=True)
             shutil.copy(FX / "contexto_tecnico_alta.md", target / "contexto_tecnico_alta.md")
             run_ok(["reindex", "ALTA"])
         if until_backlog:
             run_ok(["backlog", "ALTA"])
-    return work / "workspaces" / "ALTA"
+    return workspace_path("ALTA", work)
 
 
 # The command protocol's own record of every command (IMP-300 append-only log, its lock and state backup, the rendered
 # log, and `last_command`, `last_command_at`, `updated_at` in state.json) is the audit trail, not an output: it stays out of the comparison.
-PROTOCOL_RECORD = (".sentinel/", "06_traceability/command_protocol_log.md")
+PROTOCOL_RECORD = (".sentinel/", layout.rel("command_protocol_log"))
 
 
 def tree_state(root: Path) -> dict[str, tuple[str, int]]:
@@ -89,9 +91,9 @@ def tree_state(root: Path) -> dict[str, tuple[str, int]]:
         if not path.is_file():
             continue
         relative = path.relative_to(root).as_posix()
-        if f"/{PROTOCOL_RECORD[0]}" in relative or relative.endswith(PROTOCOL_RECORD[1])                 or (path.name == PROTOCOL_RECORD[1].rsplit("/", 1)[1] and "06_traceability/r" in relative):
+        if f"/{PROTOCOL_RECORD[0]}" in relative or relative.endswith(PROTOCOL_RECORD[1])                 or (path.name == PROTOCOL_RECORD[1].rsplit("/", 1)[1] and layout.rel("traceability_dir", name="r") in relative):
             continue  # also the release mirror's own record (`.series_work/rN/...`) and its copy in `06_traceability/rN/`
-        if path.name == "state.json":
+        if path.name == layout.rel("state"):
             state = json.loads(path.read_text(encoding="utf-8"))
             for key in ("last_command", "last_command_at", "updated_at"):
                 state.pop(key, None)
@@ -110,7 +112,7 @@ class PathIndependence(unittest.TestCase):
             long_ = build_alta(root / "w2", root / "an_external_folder_with_a_much_longer_name" / "nested" / "src",
                                until_backlog=False)
             user = Path.home().name
-            for relative in ("03_specs/specs.md", "02_requirements/project-brief.md", "07_changes/source_log.md"):
+            for relative in (layout.rel("specs"), layout.rel("brief"), layout.rel("source_log")):
                 a = (short / relative).read_bytes()
                 b = (long_ / relative).read_bytes()
                 self.assertEqual(a, b, relative)
@@ -151,24 +153,24 @@ class BackendIndependence(unittest.TestCase):
                 sources = root / "src"
                 json_ws = build_alta(root / "json", sources, "json", technical=technical)
                 lance_ws = build_alta(root / "lance", sources, None, technical=technical)
-                self.assertTrue(any((lance_ws / "memory.lancedb").rglob("*.lance")), "LanceDB was not used")
-                self.assertFalse(any((json_ws / "memory.lancedb").rglob("*.lance")), "the JSON run used LanceDB")
-                stories = sorted(p.name for p in (json_ws / "04_backlog").glob("US-*.md"))
+                self.assertTrue(any((layout.artifact_path(lance_ws, "memory_dir")).rglob("*.lance")), "LanceDB was not used")
+                self.assertFalse(any((layout.artifact_path(json_ws, "memory_dir")).rglob("*.lance")), "the JSON run used LanceDB")
+                stories = sorted(p.name for p in (layout.artifact_path(json_ws, "backlog_dir")).glob("US-*.md"))
                 self.assertTrue(stories)
-                self.assertEqual(stories, sorted(p.name for p in (lance_ws / "04_backlog").glob("US-*.md")))
-                for relative in ["03_specs/prd.md", "03_specs/specs.md", "04_backlog/EPIC-001.md",
-                                 *(f"04_backlog/{name}" for name in stories)]:
+                self.assertEqual(stories, sorted(p.name for p in (layout.artifact_path(lance_ws, "backlog_dir")).glob("US-*.md")))
+                for relative in [layout.rel("prd"), layout.rel("specs"), layout.rel("backlog_item", name="EPIC-001"),
+                                 *(f"{layout.rel('backlog_dir')}/{name}" for name in stories)]:
                     a = (json_ws / relative).read_text(encoding="utf-8")
                     b = (lance_ws / relative).read_text(encoding="utf-8")
                     self.assertEqual(a, b, relative)
                     self.assertNotIn("Retrieved Signal", a, relative)
-                    if relative.startswith("04_backlog/"):
+                    if relative.startswith(f"{layout.rel('backlog_dir')}/"):
                         self.assertNotIn("Anchor:", a, relative)
                         for hit_text in ("ProveedorAltaService", "AprobacionesQueue", "masked in logs"):
                             self.assertNotIn(hit_text, a, relative)
                 if technical:
-                    story = (json_ws / "04_backlog" / stories[0]).read_text(encoding="utf-8")
-                    self.assertIn("| Commands | Confirmed: `execution_commands` in `08_context_packs/backlog_generation.json` |", story)
+                    story = (layout.artifact_path(json_ws, "backlog_dir") / stories[0]).read_text(encoding="utf-8")
+                    self.assertIn(f"| Commands | Confirmed: `execution_commands` in `{layout.rel('backlog_generation')}` |", story)
 
 
 class ReadOnlyCommands(unittest.TestCase):

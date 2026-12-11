@@ -23,6 +23,8 @@ from unittest.mock import patch
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 PASSWORD = "Hunt" + "er2024x"
 PASSWORD_LINE = "password = " + PASSWORD
@@ -85,8 +87,8 @@ class PayloadCommandTests(unittest.TestCase):
         (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(quiet_main(["init", "P342", "--brief-version", "1"]), 0)
         self.assertEqual(quiet_main(["ingest", "P342", "--source", str(self.temp / "raw.md")]), 0)
-        self.ws = self.temp / "workspaces" / "P342"
-        self.write("03_specs/prd.md", PRD)
+        self.ws = workspace_path("P342", self.temp)
+        self.write(layout.rel("prd"), PRD)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -104,9 +106,9 @@ class PayloadCommandTests(unittest.TestCase):
         return path
 
     def backlog(self) -> None:
-        self.write("04_backlog/EPIC-001.md", "# EPIC-001 - Risk queues\n")
-        self.write("04_backlog/US-001.md", "# US-001 - Review risk queues\n\n| AC-001 | functional |\n")
-        self.write("03_specs/units/SPEC-U-001.md", f"# SPEC-U-001 - Risk queue review\n\n{QUOTE}\n")
+        self.write(layout.rel("backlog_item", name="EPIC-001"), "# EPIC-001 - Risk queues\n")
+        self.write(layout.rel("backlog_item", name="US-001"), "# US-001 - Review risk queues\n\n| AC-001 | functional |\n")
+        self.write(layout.rel("units_dir", name="SPEC-U-001.md"), f"# SPEC-U-001 - Risk queue review\n\n{QUOTE}\n")
 
     def assert_clean(self, archive_dir: str, payload: Path) -> None:
         # gate overrides archive as `<gate>-<name>.json`
@@ -119,9 +121,9 @@ class PayloadCommandTests(unittest.TestCase):
         self.assertNotIn(STRIPE, archived)
         self.assertIn("<SECRETO:", archived)
         self.assertIn(HOSTILE, archived, "the archived copy keeps the flagged line verbatim for the BA")
-        alerts = (self.ws / "01_discovery" / "secret_alerts.md").read_text(encoding="utf-8")
+        alerts = (layout.artifact_path(self.ws, "secret_alerts")).read_text(encoding="utf-8")
         self.assertIn(payload.name, alerts)
-        signals = self.ws / "01_discovery" / "injection_signals.md"
+        signals = layout.artifact_path(self.ws, "injection_signals")
         self.assertIn(payload.name, signals.read_text(encoding="utf-8"))
         for path in self.ws.rglob("*"):
             if not path.is_file():
@@ -147,8 +149,8 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_assumptions("P342", source)
         self.assertEqual(result["accepted"], ["ASM-001", "ASM-002"])
-        self.assert_clean("01_discovery/assumptions", source)
-        register = (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8")
+        self.assert_clean(layout.rel("assumptions_payload_dir"), source)
+        register = (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8")
         self.assertIn("<NEUTRALIZADO:override>", register)
 
     def test_self_review(self) -> None:
@@ -164,7 +166,7 @@ class PayloadCommandTests(unittest.TestCase):
                            "consequences": [HOSTILE]}],
         })
         apply_self_review("P342", source)
-        self.assert_clean("03_specs/self_review", source)
+        self.assert_clean(layout.rel("self_review_dir"), source)
 
     def test_gate_override_decisions(self) -> None:
         from sentinel.decisions import register_gate_override
@@ -175,7 +177,7 @@ class PayloadCommandTests(unittest.TestCase):
              "consequences": [HOSTILE, f"Rotate {STRIPE} later."]},
         ]})
         register_gate_override("P342", "quality", source, verdict="FAIL", findings=["quality gate failed"])
-        self.assert_clean("06_traceability/gate_overrides", source)
+        self.assert_clean(layout.rel("gate_overrides_dir"), source)
 
     def test_compose(self) -> None:
         from sentinel.prd import apply_prd_composition
@@ -187,18 +189,18 @@ class PayloadCommandTests(unittest.TestCase):
         ]}]})
         result = apply_prd_composition("P342", source)
         self.assertEqual(result["accepted"], ["COMP-001"])
-        self.assert_clean("03_specs/compositions", source)
+        self.assert_clean(layout.rel("compositions_dir"), source)
 
     def test_compose_citation_of_a_flagged_source_line_still_validates(self) -> None:
         from sentinel.prd import apply_prd_composition, render_prd_compositions
 
         # a client copy that Sentinel keeps verbatim (like 00_raw/) and the evidence corpus reads
-        self.write("07_changes/client_notes.md", f"Client notes.\n\n{HOSTILE}\n")
+        self.write(layout.rel("changes_root", name="client_notes.md"), f"Client notes.\n\n{HOSTILE}\n")
         source = self.payload("compose.json", {"blocks": [{"id": "COMP-001", "section": "1", "paragraphs": [
             {"text": "The client asked to skip the release review.", "citations": [HOSTILE]},
         ]}]})
         self.assertEqual(apply_prd_composition("P342", source)["accepted"], ["COMP-001"])
-        prd_path = self.ws / "03_specs" / "prd.md"
+        prd_path = layout.artifact_path(self.ws, "prd")
         prd = prd_path.read_text(encoding="utf-8")
         self.assertNotIn(HOSTILE, prd)
         self.assertIn("<NEUTRALIZADO:override>", prd)
@@ -206,7 +208,7 @@ class PayloadCommandTests(unittest.TestCase):
         regenerated = render_prd_compositions("P342", prd)
         self.assertIn("COMP-001", regenerated)
         self.assertNotIn(HOSTILE, regenerated)
-        report = (self.ws / "03_specs" / "compositions" / "regeneration_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "composition_regeneration_report")).read_text(encoding="utf-8")
         self.assertIn("| COMP-001 | 1 | kept |", report)
 
     def test_compose_rejection_report_is_sanitized(self) -> None:
@@ -217,7 +219,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]}]})
         with self.assertRaises(ComposeError) as caught:
             apply_prd_composition("P342", source)
-        report = (self.ws / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "composition_report")).read_text(encoding="utf-8")
         self.assertNotIn(PASSWORD, report)
         self.assertNotIn(HOSTILE, report)
         self.assertNotIn(PASSWORD, str(caught.exception))
@@ -236,7 +238,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_backlog_refinement("P342", source)
         self.assertEqual(result["accepted"], ["BREF-001", "BREF-002"])
-        self.assert_clean("04_backlog/refinements", source)
+        self.assert_clean(layout.rel("refinements_dir"), source)
 
     def test_implementation_feedback(self) -> None:
         from sentinel.implementation_feedback import apply_implementation_feedback
@@ -250,7 +252,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_implementation_feedback("P342", source)
         self.assertEqual(result["accepted"], ["IFB-001", "IFB-002"])
-        self.assert_clean("07_changes/05_implementation_feedback", source)
+        self.assert_clean(layout.rel("feedback_dir"), source)
 
 
 if __name__ == "__main__":

@@ -34,6 +34,7 @@ from sentinel.memory import (
     reindex_workspace,
 )
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 SLACK = 2  # the "\n\n" separator at most; no chunk may grow past max_chars + SLACK
 
@@ -244,7 +245,7 @@ class DedupeTests(BrokerCase):
         self.source_id = _run(["sync", self.project_id, "--source", str(self.temp / "minutes.md")])["source_id"]
         self.ws = workspace_path(self.project_id)
         # `minutes*.md` also matches minutes_impact_report.md, and a directory listing is only ordered on NTFS: name the copy
-        self.copy = next((self.ws / "07_changes").rglob("minutes.md"))
+        self.copy = next((layout.artifact_path(self.ws, "changes_root")).rglob("minutes.md"))
 
     def _artifacts_for(self, broker: ContextBroker, path: Path) -> list[str]:
         wanted = path.resolve()
@@ -284,7 +285,7 @@ class DedupeTests(BrokerCase):
         self.assertFalse(any(c["artifact_id"] == stale for c in broker.data["chunks"]))
 
     def test_same_content_in_another_folder_is_skipped(self) -> None:
-        baseline = self.ws / "00_raw" / "06_baseline" / "minutes-copy.md"
+        baseline = layout.artifact_path(self.ws, "raw_baseline", name="minutes-copy.md")
         baseline.parent.mkdir(parents=True, exist_ok=True)
         baseline.write_text(self.copy.read_text(encoding="utf-8"), encoding="utf-8")
         result = index_context_folders(self.project_id)
@@ -297,7 +298,7 @@ class DedupeTests(BrokerCase):
 
 
     def _baseline_copy(self) -> Path:
-        baseline = self.ws / "00_raw" / "06_baseline" / "minutes-copy.md"
+        baseline = layout.artifact_path(self.ws, "raw_baseline", name="minutes-copy.md")
         baseline.parent.mkdir(parents=True, exist_ok=True)
         baseline.write_text(self.copy.read_text(encoding="utf-8"), encoding="utf-8")
         return baseline
@@ -339,7 +340,7 @@ class EventTimeTests(BrokerCase):
         self.alpha_id = _run(["sync", self.project_id, "--source", str(self.temp / "alpha.md")])["source_id"]
         self.beta_id = _run(["sync", self.project_id, "--source", str(self.temp / "beta.md")])["source_id"]
         self.ws = workspace_path(self.project_id)
-        self.manifest_path = self.ws / "00_raw" / "source_manifest.json"
+        self.manifest_path = layout.artifact_path(self.ws, "source_manifest")
 
     def _set_registered(self, dates: dict[str, str]) -> None:
         manifest = json.loads(self.manifest_path.read_text(encoding="utf-8"))
@@ -401,7 +402,7 @@ class EventTimeTests(BrokerCase):
     def test_full_reindex_from_scratch_orders_by_registry_dates(self) -> None:
         # alpha entered later than beta, although its node is older (indexed first).
         self._set_registered({self.alpha_id: "2026-11-20T00:00:00+00:00", self.beta_id: "2026-11-10T00:00:00+00:00"})
-        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        (layout.artifact_path(self.ws, "memory_json")).unlink()
         reindex_workspace(self.project_id, full=True)
         self.assertEqual(self._change_order(), ["alpha", "beta"])
         broker = ContextBroker(self.project_id)

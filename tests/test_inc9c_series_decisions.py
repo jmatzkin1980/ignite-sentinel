@@ -17,6 +17,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from tests import test_guide_scenarios_change as C
 from tests.test_guide_scenarios_project import FX, P, cli, ok, stage, workdir
+from sentinel.core import layout
 
 _OLD = None
 
@@ -46,7 +47,7 @@ OTHER_ANSWER = """### GAP-BUSINESS-RULES
 
 
 def brief_bytes() -> bytes:
-    return (workspace_path(P) / "02_requirements" / "project-brief.md").read_bytes()
+    return (layout.artifact_path(workspace_path(P), "brief")).read_bytes()
 
 
 def confirmed_series() -> None:

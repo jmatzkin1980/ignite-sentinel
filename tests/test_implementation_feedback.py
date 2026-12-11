@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
@@ -27,12 +29,12 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
     @classmethod
     def build_workspace(cls) -> None:
         ws = build_matured_workspace("IFB", RAW, gap_acceptance_answer(EARS), backlog=False)
-        (ws / "00_raw" / "02_technology_context" / "tech.md").write_text(
+        (layout.artifact_path(ws, "raw_technology_context", name="tech.md")).write_text(
             "Execution commands: run pytest. Critical surfaces: risk dashboard module and queue metrics API. "
             "Engineering practices: preserve trace IDs and validate queue failures.",
             encoding="utf-8",
         )
-        (ws / "00_raw" / "04_quality_context" / "quality.md").write_text(
+        (layout.artifact_path(ws, "raw_quality_context", name="quality.md")).write_text(
             "Quality evidence: fail-to-pass, pass-to-pass and acceptance evidence must cover queue metrics.",
             encoding="utf-8",
         )
@@ -41,7 +43,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.ws = self.temp / "workspaces" / "IFB"
+        self.ws = workspace_path("IFB", self.temp)
 
     def _source(self, payload: dict) -> Path:
         path = self.temp / "implementation-feedback.json"
@@ -70,17 +72,17 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
 
         self.assertEqual(main(["implementation-feedback", "IFB", "--source", str(source)]), 0)
 
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         finding = state["implementation_feedback"]["findings"]["IFB-001"]
         self.assertEqual(finding["story_id"], "US-001")
         self.assertEqual(finding["gap_id"], "GAP-FEEDBACK-QUEUE-DETAIL")
         self.assertEqual(state["story_lifecycle"]["US-001"]["status"], "Stale")
         self.assertEqual(state["implementation_feedback"]["open_by_story"]["US-001"], ["IFB-001"])
-        report = (self.ws / "07_changes" / "05_implementation_feedback" / "feedback_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "feedback_report")).read_text(encoding="utf-8")
         self.assertIn("IFB-001", report)
-        gap_report = (self.ws / "01_discovery" / "implementation_feedback_gaps.md").read_text(encoding="utf-8")
+        gap_report = (layout.artifact_path(self.ws, "feedback_gaps")).read_text(encoding="utf-8")
         self.assertIn("GAP-FEEDBACK-QUEUE-DETAIL", gap_report)
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "implementation_feedback"', graph)
         self.assertIn('"type": "implementation_feedback_gap"', graph)
         self.assertIn('"relation": "feedback_from_implementation"', graph)
@@ -91,7 +93,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
         self.assertEqual(main(["story-status", "IFB", "--story", "US-001", "--set", "Ready", "--owner", "Delivery Lead"]), 0)
         self.assertEqual(main(["story-status", "IFB", "--story", "US-001", "--set", "In Progress"]), 0)
         self.assertEqual(main(["story-status", "IFB", "--story", "US-001", "--set", "In Review"]), 0)
-        config = self.ws / "sentinel.config.yaml"
+        config = self.ws / layout.rel("config")
         config.write_text(
             config.read_text(encoding="utf-8") + "\nbacklog_gate:\n  threshold: 1.0\n  strict: true\n",
             encoding="utf-8",
@@ -116,12 +118,12 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
         )
 
         self.assertEqual(main(["implementation-feedback", "IFB", "--source", str(source)]), 3)  # IMP-302: invalid input
-        report = (self.ws / "07_changes" / "05_implementation_feedback" / "feedback_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "feedback_report")).read_text(encoding="utf-8")
         self.assertIn("story does not exist", report)
-        self.assertFalse((self.ws / "04_backlog" / "US-999.md").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "backlog_item", name="US-999")).exists())
 
     def _state(self) -> dict:
-        return json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        return json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
 
     @staticmethod
     def _gap_finding(summary: str, **extra: object) -> dict:
@@ -146,7 +148,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
         self.assertEqual(findings["IFB-001"]["gap_id"], "GAP-FEEDBACK-001")
         self.assertEqual(findings["IFB-002"]["gap_id"], "GAP-FEEDBACK-002")
         self.assertIn("Queue detail source", findings["IFB-001"]["summary"])
-        gaps = (self.ws / "01_discovery" / "implementation_feedback_gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.ws, "feedback_gaps")).read_text(encoding="utf-8")
         self.assertIn("`GAP-FEEDBACK-001`", gaps)
         self.assertIn("`GAP-FEEDBACK-002`", gaps)
 
@@ -163,7 +165,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
                               gap_id="GAP-FEEDBACK-QUEUE", status="resolved"),
         ]})
         self.assertEqual(main(["implementation-feedback", "IFB", "--source", str(resolved)]), 0)
-        gaps = (self.ws / "01_discovery" / "implementation_feedback_gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.ws, "feedback_gaps")).read_text(encoding="utf-8")
         rows = {line.split("|")[1].strip(): line for line in gaps.splitlines() if line.startswith("| `GAP-")}
         self.assertEqual(sorted(rows), ["`GAP-FEEDBACK-001`", "`GAP-FEEDBACK-QUEUE`"])
         self.assertIn("| RESOLVED |", rows["`GAP-FEEDBACK-QUEUE`"])
@@ -181,7 +183,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
         self.assertEqual(main(["implementation-feedback", "IFB", "--source", str(resolved)]), 0)
         findings = self._state()["implementation_feedback"]["findings"]
         self.assertEqual(findings["IFB-001"]["gap_id"], "GAP-FEEDBACK-001")
-        gaps = (self.ws / "01_discovery" / "implementation_feedback_gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(self.ws, "feedback_gaps")).read_text(encoding="utf-8")
         rows = {line.split("|")[1].strip(): line for line in gaps.splitlines() if line.startswith("| `GAP-")}
         self.assertEqual(sorted(rows), ["`GAP-FEEDBACK-001`"])
         self.assertIn("| RESOLVED |", rows["`GAP-FEEDBACK-001`"])
@@ -208,7 +210,7 @@ class ImplementationFeedbackTests(SnapshotWorkspaceCase):
         opened = self._source({"findings": [self._gap_finding("Queue detail source is missing.", id="IFB-QUEUE")]})
         self.assertEqual(main(["implementation-feedback", "IFB", "--source", str(opened)]), 0)
         # a Stale story is a separate DIRTY cause that resolving the feedback does not clear
-        state_file = self.ws / "state.json"
+        state_file = self.ws / layout.rel("state")
         state = self._state()
         state.setdefault("story_lifecycle", {}).setdefault("US-001", {})["status"] = "Stale"
         state_file.write_text(json.dumps(state), encoding="utf-8")

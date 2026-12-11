@@ -22,6 +22,8 @@ from sentinel.core import io as core_io
 from sentinel.core.io import UnconfinedWrite, append_text, copy_file, write_bytes, write_text
 
 from tests.test_path_aliases import make_alias
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -30,13 +32,13 @@ class _Tmp(unittest.TestCase):
     def setUp(self) -> None:
         self.tmp = Path(tempfile.mkdtemp(prefix="sentinel_writer_")).resolve()
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        self.workspace = self.tmp / "workspaces" / "DEMO"
+        self.workspace = workspace_path("DEMO", self.tmp)
         self.workspace.mkdir(parents=True)
 
 
 class ConfinementTests(_Tmp):
     def test_write_inside_the_workspace(self) -> None:
-        target = self.workspace / "01_discovery" / "gaps.md"
+        target = layout.artifact_path(self.workspace, "gaps")
         write_text(target, "# Gaps\n")
         self.assertEqual(target.read_text(encoding="utf-8"), "# Gaps\n")
 
@@ -50,7 +52,7 @@ class ConfinementTests(_Tmp):
     def test_parent_traversal_is_rejected(self) -> None:
         with self.assertRaises(UnconfinedWrite):
             write_text(self.workspace / ".." / "OTHER" / "x.md", "x")
-        self.assertFalse((self.tmp / "workspaces" / "OTHER").exists())
+        self.assertFalse((workspace_path("OTHER", self.tmp)).exists())
 
     def test_path_outside_an_explicit_root_is_rejected(self) -> None:
         outside = self.tmp / "elsewhere" / "x.md"
@@ -59,7 +61,7 @@ class ConfinementTests(_Tmp):
         self.assertFalse(outside.exists())
 
     def test_workspace_cannot_write_into_a_sibling_workspace(self) -> None:
-        sibling = self.tmp / "workspaces" / "OTHER" / "x.md"
+        sibling = workspace_path("OTHER", self.tmp) / "x.md"
         with self.assertRaises(UnconfinedWrite):
             write_text(sibling, "x", root=self.workspace)
 
@@ -105,8 +107,8 @@ class ConfinementTests(_Tmp):
         self.assertEqual(target.read_bytes(), b"a\nb\n")
         source = self.tmp / "source.md"
         source.write_bytes(b"\x00raw")
-        copy_file(source, self.workspace / "00_raw" / "source.md")
-        self.assertEqual((self.workspace / "00_raw" / "source.md").read_bytes(), b"\x00raw")
+        copy_file(source, layout.artifact_path(self.workspace, "raw_input", name="source.md"))
+        self.assertEqual((layout.artifact_path(self.workspace, "raw_input", name="source.md")).read_bytes(), b"\x00raw")
 
 
 class AtomicityTests(_Tmp):

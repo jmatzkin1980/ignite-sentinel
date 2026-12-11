@@ -7,6 +7,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -97,7 +98,7 @@ class _Alta(SnapshotWorkspaceCase):
         super().setUp()
         forget_read_snapshots()
         self.base = workspace_path("ALTA")
-        self.story = self.base / "04_backlog" / "US-001.md"
+        self.story = layout.artifact_path(self.base, "backlog_item", name="US-001")
 
 
 class TestStoriesOfTheRun(_Alta):
@@ -137,7 +138,7 @@ class TestStoriesOfTheRun(_Alta):
         text = self.story.read_text(encoding="utf-8")
         self.assertNotRegex(text.split("## User Story", 1)[1].split("\n## ", 1)[0], r"para que|so that")
         run_ok(["quality", "ALTA"])
-        report = "\n".join(path.read_text(encoding="utf-8") for path in (self.base / "05_quality").rglob("*.md"))
+        report = "\n".join(path.read_text(encoding="utf-8") for path in (layout.artifact_path(self.base, "quality_dir")).rglob("*.md"))
         self.assertNotRegex(report, r"(?i)(benefit|para que|so that)[^\n]*(missing|falta|rejected|rechaz)")
 
 

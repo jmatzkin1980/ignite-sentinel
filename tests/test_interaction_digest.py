@@ -28,6 +28,8 @@ from sentinel.interaction_digest import (
     significant_tokens,
 )
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class ExtractorUnitTests(unittest.TestCase):
@@ -76,7 +78,7 @@ class ExtractorUnitTests(unittest.TestCase):
 
     def test_proposed_response_uses_non_confirming_status(self) -> None:
         text = render_proposed_gap_response(
-            "workspaces/X/07_changes/00_client_responses/mail.md",
+            f"workspaces/X/{layout.rel('answers_dir', name='mail.md')}",
             [{"gap_id": "GAP-X", "quote": "the answer verbatim", "line": 7, "overlap": 4}],
         )
         self.assertIn("### GAP-X", text)
@@ -114,8 +116,8 @@ class DigestEndToEndTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "DIG", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "DIG", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "DIG"
-        gaps = [g for g in parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")) if g.get("id") != "NONE"]
+        self.ws = workspace_path("DIG", self.temp)
+        gaps = [g for g in parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")) if g.get("id") != "NONE"]
         self.gap = gaps[0]
 
     def tearDown(self) -> None:

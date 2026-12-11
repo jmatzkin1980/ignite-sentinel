@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from sentinel import themes
+from sentinel.core import layout
 from sentinel.shell import content_fingerprint
 from sentinel.cli import main
 from sentinel.view import ViewModelError, collect_artifact_model, render_artifact_view, validate_view_model
@@ -255,8 +256,9 @@ class ViewReviewFixTests(_ViewWorkspace):
 
         root = self.temp.resolve()
         for raw in (root.as_posix(), str(root), str(root).replace("\\", "/")):
-            text = f"(Anchor: {raw}/workspaces/{self.project_id}/03_specs/specs.md:1-4)"
-            self.assertEqual(relativize_text(self.project_id, text), f"(Anchor: workspaces/{self.project_id}/03_specs/specs.md:1-4)")
+            specs_rel = layout.rel("specs")
+            text = f"(Anchor: {raw}/workspaces/{self.project_id}/{specs_rel}:1-4)"
+            self.assertEqual(relativize_text(self.project_id, text), f"(Anchor: workspaces/{self.project_id}/{specs_rel}:1-4)")
 
     def test_regenerate_command_does_not_leak_theme_directory(self) -> None:
         theme_path = self.temp / "my themes" / "brand.json"

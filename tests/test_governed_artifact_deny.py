@@ -37,11 +37,11 @@ GOVERNED_SAMPLES = [
     f"workspaces/DEMO/{layout.rel('specs')}",
     f"workspaces/DEMO/{layout.rel('backlog_board')}",
     f"workspaces/DEMO/{layout.rel('backlog_item', name='US-001')}",
-    r"C:\dev\repo\workspaces\DEMO\03_specs\prd.md",  # windows separators
+    "C:\\dev\\repo\\workspaces\\DEMO\\" + layout.rel("prd").replace("/", "\\"),  # windows separators
     # IMP-343: the gap list and the requirement register are command-owned too.
     f"workspaces/DEMO/{layout.rel('gaps')}",
     f"workspaces/DEMO/{layout.rel('requirements')}",
-    r"C:\dev\repo\workspaces\DEMO\01_discovery\gaps.md",
+    "C:\\dev\\repo\\workspaces\\DEMO\\" + layout.rel("gaps").replace("/", "\\"),
 ]
 # IMP-343: what the BA or the agent must still be able to write: raw drops,
 # answer files and the JSON payloads that commands read with --source/--analysis.

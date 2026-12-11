@@ -28,6 +28,7 @@ from sentinel.doctor import (
     discover_surface_contracts,
     surface_contract_registry_check,
 )
+from sentinel.core import layout
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 ISO_DATE = re.compile(r"\A\d{4}-\d{2}-\d{2}\Z")
@@ -158,7 +159,7 @@ class ANewContractIsDetected(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             (root / ".codex" / "__pycache__").mkdir(parents=True)
-            (root / ".codex" / ".gitignore").write_text("x", encoding="utf-8")
+            (root / ".codex" / layout.rel("workspace_gitignore")).write_text("x", encoding="utf-8")
             discovered = discover_surface_contracts(root)
             self.assertEqual(discovered, [])
 

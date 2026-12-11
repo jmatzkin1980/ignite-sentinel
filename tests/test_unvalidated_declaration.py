@@ -14,6 +14,8 @@ from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
 from sentinel.gap_resolution import resolve_gaps
 from sentinel.source_conflicts import declares_unvalidated
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 POSITIVE = {
     "heading": "# Borrador de requerimientos\n\nEl plazo es 30 días.\n",
@@ -65,14 +67,14 @@ class ResolveGapsTests(unittest.TestCase):
         raw.write_text("# Billing Portal\n\nFinance users review monthly invoices before approval.\n", encoding="utf-8")
         self.assertEqual(main(["init", "CTR", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "CTR", "--source", str(raw)]), 0)
-        self.ws = self.temp / "workspaces" / "CTR"
+        self.ws = workspace_path("CTR", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _gaps(self) -> dict[str, dict[str, str]]:
-        rows = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         return {row["id"]: row for row in rows if row.get("id") != "NONE"}
 
     def test_a_save_draft_mention_in_the_opening_lines_still_closes_confirmed_gaps(self) -> None:

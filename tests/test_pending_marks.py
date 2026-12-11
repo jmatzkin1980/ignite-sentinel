@@ -9,6 +9,7 @@ from unittest.mock import patch
 from sentinel.deliverables import DeliverableNotReady, gate
 from sentinel.pending_marks import count_pending_marks
 from sentinel.validation import score_artifact_text, semantic_quality_report
+from sentinel.core import layout
 
 # A brief v2 with 3 real client marks and 1 domain mark in the body, plus a legend
 # that names the vocabulary and summary tables that index the marks.
@@ -77,7 +78,7 @@ REPORT = {
 
 def _workspace(tmp: str, report: dict | None) -> Path:
     base = Path(tmp)
-    folder = base / "02_requirements"
+    folder = layout.artifact_path(base, "requirements_dir")
     folder.mkdir(parents=True)
     (folder / "project-brief.md").write_text(BRIEF_V2, encoding="utf-8")
     if report is not None:

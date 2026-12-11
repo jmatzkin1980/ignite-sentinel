@@ -16,6 +16,7 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.prototype import extract_inventory
+from sentinel.core import layout
 
 FIXTURE = Path(__file__).resolve().parent / "fixtures" / "synthetic_prototype" / "claims-portal.html"
 HTML = FIXTURE.read_text(encoding="utf-8")
@@ -95,14 +96,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(code, 0, out)
         summary = json.loads(out)["prototypes"][0]
         self.assertEqual((summary["source"], summary["screens"]), ("F-01", 4))
-        inventory = (self.base / "02_requirements" / "prototype" / "inventory.json").read_text(encoding="utf-8")
-        view = (self.base / "02_requirements" / "prototype" / "inventory.md").read_text(encoding="utf-8")
+        inventory = (layout.artifact_path(self.base, "prototype_inventory_json")).read_text(encoding="utf-8")
+        view = (layout.artifact_path(self.base, "prototype_inventory_md")).read_text(encoding="utf-8")
         self.assertNotIn(CLOUD_KEY, inventory + view)
         self.assertIn("| S2-E06 | button | Continue |", view)
         self.assertEqual(self.cli("view", "P", "--artifact", "prototype")[0], 0)
-        first = (self.base / "02_requirements" / "prototype" / "inventory.json").read_bytes()
+        first = (layout.artifact_path(self.base, "prototype_inventory_json")).read_bytes()
         self.assertEqual(self.cli("prototype", "P", "--inventory")[0], 0)
-        self.assertEqual((self.base / "02_requirements" / "prototype" / "inventory.json").read_bytes(), first)
+        self.assertEqual((layout.artifact_path(self.base, "prototype_inventory_json")).read_bytes(), first)
 
     def test_without_a_prototype_it_says_so(self) -> None:
         self.assertEqual(self.cli("init", "P")[0], 0)

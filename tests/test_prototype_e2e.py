@@ -17,6 +17,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 PROTOTYPE = ROOT / "fixtures" / "synthetic_prototype" / "claims-portal.html"
@@ -57,11 +58,11 @@ def run_chain() -> dict[str, str]:
                 if code != 0:
                     raise AssertionError(f"{argv}: {out}")
             base = Path("workspaces") / "P"
-            (base / "02_requirements" / "project-brief.md").write_text(TRACE["brief"], encoding="utf-8")
+            (layout.artifact_path(base, "brief")).write_text(TRACE["brief"], encoding="utf-8")
             rows = [{"id": g, "lens": "design", "severity": "medium", "status": "OPEN", "description": "synthetic gap",
                      "question": "Which?", "evidence_mention": "§4.1", "origin": "agent", "resolution_note": ""}
                     for g in TRACE["open_gaps"]]
-            (base / "01_discovery" / "gaps.md").write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
+            (layout.artifact_path(base, "gaps")).write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
             Path("trace.json").write_text(json.dumps(TRACE["payload"]), encoding="utf-8")
             Path("manual.json").write_text(json.dumps(MANUAL), encoding="utf-8")
             for argv in (("prototype", "P", "--trace", "--source", "trace.json"),
@@ -69,7 +70,7 @@ def run_chain() -> dict[str, str]:
                 code, out = cli(*argv)
                 if code != 0:
                     raise AssertionError(f"{argv}: {out}")
-            folder = base / "02_requirements" / "prototype"
+            folder = layout.artifact_path(base, "prototype_dir")
             return {name: (folder / name).read_text(encoding="utf-8") for name in VIEWS}
         finally:
             os.chdir(old)

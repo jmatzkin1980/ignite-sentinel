@@ -29,6 +29,8 @@ from sentinel.source_routing import (
     routing_data,
 )
 from sentinel.sources import load_source_manifest, update_source
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Reporting Portal\n\n"
@@ -101,7 +103,7 @@ class PrecedenceTests(unittest.TestCase):
             resolve_precedence("everything", clash)
 
     def test_example_named_files_are_examples(self) -> None:
-        self.assertEqual(default_authority("quality_context", "x/03_specs/payload-example.md"), "example")
+        self.assertEqual(default_authority("quality_context", f"x/{layout.rel('specs_dir', name='payload-example.md')}"), "example")
         self.assertEqual(default_authority("client_requirement", "x/ejemplo_alta.md"), "example")
         self.assertEqual(default_authority("client_requirement", "x/exemplary-rules.md"), "client_document")
         self.assertEqual(default_authority("meeting", "x/weekly.md"), "minutes")
@@ -128,7 +130,7 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "IMX", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "IMX", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "IMX"
+        self.ws = workspace_path("IMX", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -138,7 +140,7 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         return next(row for row in load_source_manifest("IMX")["registry"] if row["id"] == source_id)
 
     def _sync_meeting(self, digest: bool = False) -> dict:
-        path = self.ws / "07_changes" / "01_meetings" / "weekly.md"
+        path = layout.artifact_path(self.ws, "meetings_dir", name="weekly.md")
         path.write_text(MEETING, encoding="utf-8")
         return _run(["sync", "IMX", "--source", str(path)] + (["--digest"] if digest else []))
 
@@ -223,11 +225,11 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         report = _run(["sources", "IMX", "--report"])
         self.assertIn(source_id, [item["source_id"] for item in report["ready_to_delete"]])
         # The report never deletes: the original is still there.
-        self.assertTrue((self.ws / "07_changes" / "01_meetings" / "weekly.md").exists())
+        self.assertTrue((layout.artifact_path(self.ws, "meetings_dir", name="weekly.md")).exists())
         self.assertNotEqual(main(["sources", "IMX", "--report", "--id", source_id]), 0)
 
     def test_closing_report_follows_project_language(self) -> None:
-        state_path = self.ws / "state.json"
+        state_path = self.ws / layout.rel("state")
         state = json.loads(state_path.read_text(encoding="utf-8"))
         state["project_language"] = "es"
         state_path.write_text(json.dumps(state), encoding="utf-8")
@@ -238,7 +240,7 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         self.assertIn("celda(s) pendiente(s)", text)
 
     def test_an_example_never_closes_a_gap(self) -> None:
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         gap_id = gaps[0]["id"]
         block = (
             f"### {gap_id}\n"
@@ -251,7 +253,7 @@ class ImpactMatrixFlowTests(unittest.TestCase):
         example.write_text(block, encoding="utf-8")
         result = _run(["resolve-gaps", "IMX", "--source", str(example)])
         self.assertNotIn(gap_id, result["closed"])
-        after = {gap["id"]: gap for gap in parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+        after = {gap["id"]: gap for gap in parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))}
         self.assertEqual(after[gap_id]["status"], "ANSWERED")
         # The same answer from a governing source closes it.
         real = self.temp / "answers.md"

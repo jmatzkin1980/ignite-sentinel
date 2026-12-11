@@ -16,6 +16,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = """# Operations Risk Dashboard
 
@@ -41,7 +43,7 @@ class ValidateBeforeWriteTests(unittest.TestCase):
         (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(quiet_main(["init", "VBW", "--brief-version", "1"]), 0)
         self.assertEqual(quiet_main(["ingest", "VBW", "--source", str(self.temp / "raw.md")]), 0)
-        self.ws = self.temp / "workspaces" / "VBW"
+        self.ws = workspace_path("VBW", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -66,68 +68,68 @@ class ValidateBeforeWriteTests(unittest.TestCase):
         folder = self.temp / "notes"
         folder.mkdir()
         (folder / "a.md").write_text("Note a.\n", encoding="utf-8")
-        changes_before = sorted(p.name for p in (self.ws / "07_changes").rglob("*"))
+        changes_before = sorted(p.name for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*"))
         err = io.StringIO()
         with redirect_stdout(io.StringIO()), redirect_stderr(err):
             self.assertEqual(main(["sync", "VBW", "--source", str(folder)]), 3)
         self.assertIn("--source must be a file, not a folder", err.getvalue())
         self.assertIn("one file at a time", err.getvalue())
         self.assertNotIn("Traceback", err.getvalue())
-        self.assertEqual(sorted(p.name for p in (self.ws / "07_changes").rglob("*")), changes_before)
+        self.assertEqual(sorted(p.name for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*")), changes_before)
         self.assertEqual(quiet_main(["sync", "VBW", "--source", str(folder), "--analysis", str(folder / "a.md")]), 3)
 
     def test_utf16_answers_are_refused_and_leave_nothing(self):
         path = self.temp / "answers.md"
         path.write_text("### GAP-ACCEPTANCE\n- Answer: yes\n", encoding="utf-16")
         self.assertEqual(quiet_main(["resolve-gaps", "VBW", "--source", str(path)]), 3)
-        responses = self.ws / "07_changes" / "00_client_responses"
+        responses = layout.artifact_path(self.ws, "answers_dir")
         self.assertEqual(list(responses.glob("*")) if responses.exists() else [], [])
         self.assertIn(quiet_main(["health", "VBW"]), (0, 5))
 
     def test_compose_with_a_list_root_is_invalid_input(self):
-        prd = self.ws / "03_specs" / "prd.md"
+        prd = layout.artifact_path(self.ws, "prd")
         prd.parent.mkdir(parents=True, exist_ok=True)
         prd.write_text("# PRD\n\n## 1. Overview\n\nText.\n", encoding="utf-8")
         self.assertEqual(quiet_main(["compose", "VBW", "--source", str(self.payload("c.json", ["x"]))]), 3)
 
     def test_compose_with_nothing_accepted_writes_nothing(self):
-        prd = self.ws / "03_specs" / "prd.md"
+        prd = layout.artifact_path(self.ws, "prd")
         prd.parent.mkdir(parents=True, exist_ok=True)
         prd.write_text("# PRD\n\n## 1. Overview\n\nText.\n", encoding="utf-8")
         before = prd.read_text(encoding="utf-8")
         bad = self.payload("c.json", {"blocks": [{"id": "COMP-1", "section": "99", "paragraphs": []}, "not a block"]})
-        state_before = (self.ws / "state.json").read_text(encoding="utf-8")
+        state_before = (self.ws / layout.rel("state")).read_text(encoding="utf-8")
         self.assertEqual(quiet_main(["compose", "VBW", "--source", str(bad)]), 3)
-        compositions = self.ws / "03_specs" / "compositions"
+        compositions = layout.artifact_path(self.ws, "compositions_dir")
         # Only the report of why each block was refused: no payload copy, no accepted blocks.
         self.assertEqual(sorted(p.name for p in compositions.iterdir()), ["composition_report.md"])
         self.assertIn("block must be an object", (compositions / "composition_report.md").read_text(encoding="utf-8"))
         self.assertEqual(prd.read_text(encoding="utf-8"), before)
-        self.assertEqual((self.ws / "state.json").read_text(encoding="utf-8"), state_before)
+        self.assertEqual((self.ws / layout.rel("state")).read_text(encoding="utf-8"), state_before)
 
     def test_refinement_with_nothing_accepted_writes_nothing(self):
         # Called directly: on this fake project the CLI's health gate refuses first (exit 4).
         from sentinel.backlog.refinement import BacklogRefinementError, apply_backlog_refinement
 
-        epic = self.ws / "04_backlog" / "EPIC-001.md"
+        epic = layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")
         epic.parent.mkdir(parents=True, exist_ok=True)
         epic.write_text("# EPIC-001\n", encoding="utf-8")
         bad = self.payload("r.json", {"proposals": [{"id": "BREF-1", "kind": "nonsense"}, 7]})
         with self.assertRaises(BacklogRefinementError):
             apply_backlog_refinement("VBW", bad)
-        refinements = self.ws / "04_backlog" / "refinements"
+        refinements = layout.artifact_path(self.ws, "refinements_dir")
         self.assertEqual(sorted(p.name for p in refinements.iterdir()), ["refinement_report.md"])
         self.assertEqual(epic.read_text(encoding="utf-8"), "# EPIC-001\n")
 
     def test_feedback_with_nothing_accepted_writes_nothing(self):
-        epic = self.ws / "04_backlog" / "EPIC-001.md"
+        epic = layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")
         epic.parent.mkdir(parents=True, exist_ok=True)
         epic.write_text("# EPIC-001\n", encoding="utf-8")
         bad = self.payload("f.json", {"findings": [{"id": "IFB-1"}]})
         self.assertEqual(quiet_main(["implementation-feedback", "VBW", "--source", str(bad)]), 3)
-        feedback = self.ws / "07_changes" / "05_implementation_feedback"
+        feedback = layout.artifact_path(self.ws, "feedback_dir")
         self.assertEqual(sorted(p.name for p in feedback.iterdir()), ["feedback_report.md"])
-        self.assertFalse((self.ws / "01_discovery" / "implementation_feedback_gaps.md").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "feedback_gaps")).exists())
 
 
 if __name__ == "__main__":

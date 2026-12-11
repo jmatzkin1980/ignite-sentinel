@@ -15,6 +15,7 @@ from sentinel.core.paths import state_path, workspace_path
 from sentinel.core.state import read_state, update_state
 from sentinel.doctor import workspace_portability_check
 from sentinel.errors import EXIT_INPUT, exit_code_for, next_step_for
+from sentinel.core import layout
 
 PROJECT = "RECOVERY"
 RAW = "# Billing Portal\n\nFinance users review monthly invoices before approval. Approval must be logged.\n"
@@ -38,7 +39,7 @@ class StateRecoveryTests(unittest.TestCase):
         self.assertEqual(_run(["ingest", PROJECT, "--source", str(raw)])[0], 0)
         self.workspace = workspace_path(PROJECT)
         self.state = state_path(PROJECT)
-        self.backup = self.workspace / ".sentinel" / "state.json.bak"
+        self.backup = self.workspace / layout.rel("sentinel_dir") / "state.json.bak"
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -56,7 +57,7 @@ class StateRecoveryTests(unittest.TestCase):
         code, _, err = _run(["status", PROJECT])
         self.assertEqual(code, EXIT_INPUT, err)
         self.assertIn("state.json is missing", err)
-        self.assertIn(".sentinel/state.json.bak", err)
+        self.assertIn(layout.rel("state_backup"), err)
         self.assertIn("next step:", err)
         self.assertFalse(self.state.exists(), "the state must not be rebuilt silently")
 
@@ -76,17 +77,17 @@ class StateRecoveryTests(unittest.TestCase):
         self.state.write_text('{"phase": ', encoding="utf-8")
         code, _, err = _run(["status", PROJECT])
         self.assertEqual(code, EXIT_INPUT, err)
-        self.assertIn("state.json", err)
+        self.assertIn(layout.rel("state"), err)
         self.assertIn("not valid JSON", err)
-        self.assertIn(".sentinel/state.json.bak", err)
+        self.assertIn(layout.rel("state_backup"), err)
         self.assertNotIn("Traceback", err)
 
     def test_a_corrupt_workspace_json_is_reported_with_its_path_and_a_next_step(self) -> None:
-        graph = self.workspace / "06_traceability" / "traceability_graph.json"
+        graph = layout.artifact_path(self.workspace, "graph")
         graph.write_text('{"nodes": [', encoding="utf-8")
         with self.assertRaises(ValueError) as caught:  # still a ValueError for older handlers
             read_json(graph)
-        self.assertIn("06_traceability/traceability_graph.json", str(caught.exception))
+        self.assertIn(layout.rel("graph"), str(caught.exception))
         self.assertIn(PROJECT, str(caught.exception))
         self.assertEqual(exit_code_for(caught.exception), EXIT_INPUT)
         self.assertTrue(next_step_for(caught.exception))

@@ -121,7 +121,7 @@ class AssumptionLifecycle(bridge_tests.Bridge):
         base = workspace_path(PID)
         holders = [p for p in base.rglob("*") if p.is_file() and p.suffix in (".md", ".json", ".txt")
                    and invented in p.read_text(encoding="utf-8", errors="ignore")
-                   and "00_client_responses" not in p.parts and layout.rel("memory_dir") not in p.parts]
+                   and layout.folder_name("answers_dir") not in p.parts and layout.rel("memory_dir") not in p.parts]
         self.assertEqual(holders, [])
         code, out = run_refused(["assume", PID, "--change", CID, "--source", str(self.asm_file(invented, self.dis))])
         self.assertNotEqual(code, 0, out)

@@ -18,6 +18,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.validation import validate_project
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW_ES = """Requerimiento inicial: Tablero de riesgo operativo
@@ -45,7 +47,7 @@ class SpanishPrdValidationTests(unittest.TestCase):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _answer_all_open_gaps(self, project_id: str) -> Path:
-        gaps_text = (self.temp / "workspaces" / project_id / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_text = (layout.artifact_path(workspace_path(project_id, self.temp), "gaps")).read_text(encoding="utf-8")
         gap_ids = list(dict.fromkeys(re.findall(r"\bGAP-[A-Z0-9-]+\b", gaps_text)))
         blocks = []
         for gid in gap_ids:
@@ -69,7 +71,7 @@ class SpanishPrdValidationTests(unittest.TestCase):
         self.assertEqual(main(["brief", project_id]), 0)
         self.assertEqual(main(["specs", project_id]), 0)
 
-        prd_text = (self.temp / "workspaces" / project_id / "03_specs" / "prd.md").read_text(encoding="utf-8")
+        prd_text = (layout.artifact_path(workspace_path(project_id, self.temp), "prd")).read_text(encoding="utf-8")
         self.assertIn("Resumen ejecutivo", prd_text)  # Spanish compiler path exercised
 
         result = validate_project(project_id)

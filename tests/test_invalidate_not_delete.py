@@ -18,6 +18,7 @@ from sentinel.knowledge.ledger import (
 )
 from sentinel.sync import sync_change
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class SupersessionUnitTests(unittest.TestCase):
@@ -26,7 +27,7 @@ class SupersessionUnitTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "SUP", "--brief-version", "1"]), 0)
-        self.json_path = workspace_path("SUP") / "01_discovery" / "knowledge_state.json"
+        self.json_path = layout.artifact_path(workspace_path("SUP"), "knowledge_state_json")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -84,7 +85,7 @@ class InvalidateNotDeleteIntegrationTests(unittest.TestCase):
         self.assertEqual(main(["init", "IND", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "IND", "--source", str(raw)]), 0)
         self.ws = workspace_path("IND")
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         gap_id = next(g["id"] for g in gaps if g.get("id") != "NONE")
         src = self.temp / "asm.json"
         src.write_text(json.dumps({"assumptions": [{
@@ -110,7 +111,7 @@ class InvalidateNotDeleteIntegrationTests(unittest.TestCase):
         metabolism = result["knowledge_metabolism"]
         self.assertIn("ASM-RISK-TAXONOMY", metabolism["invalidated_assumptions"])
         # The prior ASSUMED unit is preserved in append-only history, not deleted.
-        payload = read_json(self.ws / "01_discovery" / "knowledge_state.json", {})
+        payload = read_json(layout.artifact_path(self.ws, "knowledge_state_json"), {})
         history = payload.get("invalidated_units", [])
         self.assertTrue(history)
         entry = history[-1]

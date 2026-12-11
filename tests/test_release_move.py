@@ -19,6 +19,7 @@ from unittest import mock
 
 from sentinel.cli import main
 from sentinel.release_move import CRITERION_GAP_ID, ReleaseSplitError, plan_move
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 VALID = json.loads((ROOT / "fixtures" / "evals" / "partition" / "valid-partition.json").read_text(encoding="utf-8"))
@@ -51,7 +52,7 @@ class MoveTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "P"]), 0)
         self.base = Path("workspaces") / "P"
-        brief = self.base / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(self.base, "brief")
         brief.parent.mkdir(parents=True, exist_ok=True)
         brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import render_gaps
@@ -59,10 +60,10 @@ class MoveTests(unittest.TestCase):
         rows = [{"id": g, "lens": "business", "severity": "high", "status": "OPEN", "description": "synthetic gap",
                  "question": "Which?", "evidence_mention": "§6.1", "origin": "agent", "resolution_note": ""}
                 for g in VALID["open_gaps"]]
-        self.gaps = self.base / "01_discovery" / "gaps.md"
+        self.gaps = layout.artifact_path(self.base, "gaps")
         self.gaps.parent.mkdir(parents=True, exist_ok=True)
         self.gaps.write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
-        self.series = self.base / "02_requirements" / "series"
+        self.series = layout.artifact_path(self.base, "series_dir")
         Path("proposal.json").write_text(json.dumps(VALID["payload"]), encoding="utf-8")
         self.assertEqual(self.cli("--propose", "--source", "proposal.json")[0], 0)
         self.assertEqual(self.cli("--confirm", "--ba", "Ana", "--tech", "Core")[0], 0)
@@ -103,9 +104,9 @@ class MoveTests(unittest.TestCase):
         self.assertIn("| C-04 | sketch:status tracking | r1 |", (self.series / "scope_changes.md").read_text(encoding="utf-8"))
         partition = json.loads((self.series / "partition.json").read_text(encoding="utf-8"))
         self.assertEqual(partition["confirmed_by"], {"ba": "Bea", "technical_team": "Platform"})
-        r1 = (self.base / "02_requirements" / "r1" / "project-brief.md").read_text(encoding="utf-8")
+        r1 = (layout.artifact_path(self.base, "brief", release="r1")).read_text(encoding="utf-8")
         self.assertIn("`C-02` Claim status tracking", r1)  # local id in r1
-        r2 = (self.base / "02_requirements" / "r2" / "project-brief.md").read_text(encoding="utf-8")
+        r2 = (layout.artifact_path(self.base, "brief", release="r2")).read_text(encoding="utf-8")
         self.assertIn("REATRIBUIDO (reattributed) to r1: `C-04` Claim status tracking", r2)
 
     def test_round_trip_is_refused_until_a_criterion_decides_it(self) -> None:

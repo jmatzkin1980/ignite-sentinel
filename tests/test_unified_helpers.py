@@ -14,6 +14,7 @@ from sentinel.core import paths
 from sentinel.knowledge import ledger
 from sentinel.lens_registry import normalize_lens
 from sentinel.shell import provenance_section
+from sentinel.core import layout
 
 
 class NormalizeLensTests(unittest.TestCase):
@@ -87,19 +88,19 @@ class WorkspaceRelativeTests(unittest.TestCase):
     def test_export_targets(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
-            target = paths.workspace_path("P1", root) / "08_context_packs" / "exports" / "a.md"
-            self.assertEqual(paths.workspace_relative("P1", target, root), "08_context_packs/exports/a.md")
+            target = layout.artifact_path(paths.workspace_path("P1", root), "exports_dir", name="a.md")
+            self.assertEqual(paths.workspace_relative("P1", target, root), layout.rel("exports_dir", name="a.md"))
             # old export copy raised ValueError for a relative path or one outside the workspace
-            self.assertEqual(paths.workspace_relative("P1", Path("workspaces/P1/08_context_packs/a.md"), root), "08_context_packs/a.md")
+            self.assertEqual(paths.workspace_relative("P1", Path(f"workspaces/P1/{layout.rel('packs_dir', name='a.md')}"), root), layout.rel("packs_dir", name="a.md"))
             self.assertEqual(paths.workspace_relative("P1", Path("elsewhere/x.md"), root), "elsewhere/x.md")
 
 
 class ProvenanceSectionTests(unittest.TestCase):
     def test_single_source_inline_in_page_language(self) -> None:
         en = provenance_section(language="en", command="python -m sentinel /view P --artifact prd", cutoff="2026-01-01T00:00:00+00:00",
-                                sources=[{"path": "workspaces/P/03_specs/prd.md"}], digest="abc123abc123")
+                                sources=[{"path": f"workspaces/P/{layout.rel('prd')}"}], digest="abc123abc123")
         self.assertIn('<h2 id="provenance-h">Provenance</h2>', en)
-        self.assertIn("<p>Source: <code>workspaces/P/03_specs/prd.md</code> · sha256 <code>abc123abc123</code> · cut-off", en)
+        self.assertIn(f"<p>Source: <code>workspaces/P/{layout.rel('prd')}</code> · sha256 <code>abc123abc123</code> · cut-off", en)
         self.assertIn("(the source file's modification time, not the build time).", en)
         self.assertIn("<p>Regenerate: <code>python -m sentinel /view P --artifact prd</code></p>", en)
         # old view/readiness copies wrote the body in English under a Spanish heading

@@ -13,6 +13,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -59,7 +60,7 @@ class ProjectWalk(SnapshotWorkspaceCase):
         forget_read_snapshots()
         run_ok(["backlog", "ALTA"])
         for name in ("EPIC-001.md", "US-001.md"):
-            text = (base / "04_backlog" / name).read_text(encoding="utf-8")
+            text = (layout.artifact_path(base, "backlog_dir") / name).read_text(encoding="utf-8")
             self.assertEqual(text.count(SECTION), 1, name)
         forget_read_snapshots()
         run_ok(["quality", "ALTA"])
@@ -100,7 +101,7 @@ class ChangeWalk(SeriesCase):
         run_ok(["quality", PID, "--change", CID])
         step = self.step()
         self.assertEqual(step["key"], "done", step)
-        final = workspace_path(PID) / "02_requirements" / CID
+        final = layout.artifact_path(workspace_path(PID), "requirements_dir", change=CID)
         sealed = {p.name: p.read_bytes() for p in final.rglob("*project-brief*.md") if "draft" not in p.name}
         forget_read_snapshots()
         result = json.loads(run_ok(["export", PID, "--artifact", "brief", "--change", CID]))

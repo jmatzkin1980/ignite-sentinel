@@ -10,6 +10,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.traceability import load_graph
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -70,18 +72,18 @@ class SpecUnitDeltaTests(unittest.TestCase):
         self.assertEqual(main(["resolve-gaps", "DELTA", "--source", str(self.second_answer)]), 0)
         self.assertEqual(main(["specs", "DELTA"]), 0)
 
-        workspace = self.temp / "workspaces" / "DELTA"
-        reports = sorted((workspace / "07_changes" / "04_regeneration").glob("*spec-units-delta.md"))
+        workspace = workspace_path("DELTA", self.temp)
+        reports = sorted((layout.artifact_path(workspace, "regeneration_dir")).glob("*spec-units-delta.md"))
         self.assertTrue(reports)
         report = reports[-1].read_text(encoding="utf-8")
         self.assertIn("`SPEC-U-002` | ADDED", report)
         self.assertIn("`SPEC-U-001` | UNCHANGED", report)
 
-        readiness = json.loads((workspace / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(workspace, "implementation_readiness")).read_text(encoding="utf-8"))
         self.assertEqual(readiness["stale_spec_units"][0]["unit_id"], "SPEC-U-002")
         self.assertEqual(readiness["stale_spec_units"][0]["status"], "ADDED")
 
-        state = json.loads((workspace / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((workspace / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["stale_spec_units"][0]["unit_id"], "SPEC-U-002")
         self.assertIn("last_spec_unit_delta_id", state)
 

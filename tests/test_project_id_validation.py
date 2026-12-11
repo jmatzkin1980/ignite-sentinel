@@ -18,6 +18,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.core.paths import InvalidProjectId, validate_project_id
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 INVALID = ["../x", "../../escape", "a/b", "a\\b", "C:\\x", "C:x", "", "x" * 65, "-lead", "_template", "a b", "a.b", "ü"]
 VALID = ["P", "ALTA_PROV", "risk-dashboard-01", "a" * 64, "9LIVES"]
@@ -84,7 +86,7 @@ class CliBoundaryTests(_TempRoot):
     def test_valid_id_still_works(self) -> None:
         code, _ = self.run_cli("init", "ALTA_PROV")
         self.assertEqual(code, 0)
-        self.assertTrue((self.tmp / "workspaces" / "ALTA_PROV" / "state.json").exists())
+        self.assertTrue((workspace_path("ALTA_PROV", self.tmp) / layout.rel("state")).exists())
 
     def test_slash_alias_is_validated_too(self) -> None:
         code, err = self.run_cli("/init", "../escape")
@@ -103,7 +105,7 @@ class DoctorTests(_TempRoot):
     def test_doctor_lists_workspaces_with_invalid_ids(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "GOOD_ONE").mkdir(parents=True)
+        (workspace_path("GOOD_ONE", self.tmp)).mkdir(parents=True)
         (self.tmp / "workspaces" / "has.dot").mkdir()
         (self.tmp / "workspaces" / "_template").mkdir()
         result = project_ids_check(self.tmp)
@@ -115,7 +117,7 @@ class DoctorTests(_TempRoot):
     def test_doctor_passes_without_invalid_ids(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "GOOD_ONE").mkdir(parents=True)
+        (workspace_path("GOOD_ONE", self.tmp)).mkdir(parents=True)
         self.assertEqual(project_ids_check(self.tmp)["status"], "PASS")
 
 
@@ -160,9 +162,9 @@ class ReviewFixTests(_TempRoot):
         from sentinel.doctor import project_ids_check
 
         (self.tmp / "workspaces" / "acme").mkdir(parents=True)
-        (self.tmp / "workspaces" / "CON_").mkdir()
-        (self.tmp / "workspaces" / "OTHER").mkdir()
-        (self.tmp / "workspaces" / "OTHER" / "state.json").write_text('{"project_id": "different"}', encoding="utf-8")
+        (workspace_path("CON_", self.tmp)).mkdir()
+        (workspace_path("OTHER", self.tmp)).mkdir()
+        (workspace_path("OTHER", self.tmp) / layout.rel("state")).write_text('{"project_id": "different"}', encoding="utf-8")
         result = project_ids_check(self.tmp)
         self.assertEqual(result["status"], "WARN")
         self.assertIn("OTHER", result["detail"])
@@ -173,7 +175,7 @@ class ReviewFixTests(_TempRoot):
         self.assertEqual(self.run_cli("init", "GOOD")[0], 0)
         bad = self.tmp / "workspaces" / "has.dot"
         bad.mkdir()
-        (bad / "state.json").write_text('{"project_id": "has.dot"}', encoding="utf-8")
+        (bad / layout.rel("state")).write_text('{"project_id": "has.dot"}', encoding="utf-8")
         ids = [ws["project_id"] for ws in collect_dashboard_model(self.tmp)["workspaces"]]
         self.assertEqual(ids, ["GOOD"])
 

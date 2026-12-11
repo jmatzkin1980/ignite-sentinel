@@ -31,6 +31,8 @@ from sentinel.readiness_view import (
     validate_readiness_model,
 )
 from sentinel.themes import load_theme
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Reporting Portal\n\n"
@@ -58,30 +60,30 @@ class ReadinessModelTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "RDV", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "RDV", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "RDV"
+        self.ws = workspace_path("RDV", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _add_backlog(self) -> None:
-        backlog = self.ws / "04_backlog"
+        backlog = layout.artifact_path(self.ws, "backlog_dir")
         backlog.mkdir(parents=True, exist_ok=True)
         for story in ("US-001", "US-002"):
             (backlog / f"{story}.md").write_text(f"# {story}\n", encoding="utf-8")
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         state["story_gates"] = {
             "US-001": {"dor": {"passed": True, "missing": []}, "dod": {"passed": False, "missing": []}},
             "US-002": {"dor": {"passed": False, "missing": ["acceptance criteria owner"]}, "dod": {"passed": False, "missing": []}},
         }
-        (self.ws / "state.json").write_text(json.dumps(state), encoding="utf-8")
+        (self.ws / layout.rel("state")).write_text(json.dumps(state), encoding="utf-8")
         plan = {"checkpoints": [
             {"id": "CHK-WAVE-01", "stories": ["US-001"]},
             {"id": "CHK-WAVE-02", "stories": ["US-001", "US-002"]},
             {"id": "CHK-WAVE-03", "stories": []},
         ]}
-        (self.ws / "08_context_packs").mkdir(parents=True, exist_ok=True)
-        (self.ws / "08_context_packs" / "slice_plan.json").write_text(json.dumps(plan), encoding="utf-8")
+        (layout.artifact_path(self.ws, "packs_dir")).mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(self.ws, "slice_plan_json")).write_text(json.dumps(plan), encoding="utf-8")
 
     def _items(self, model: dict) -> dict:
         return {item["id"]: item for item in model["items"]}
@@ -161,7 +163,7 @@ class ReadinessModelTests(unittest.TestCase):
 
     def test_cli_writes_the_view(self) -> None:
         self.assertEqual(main(["view", "RDV", "--artifact", "readiness"]), 0)
-        out = self.ws / "08_context_packs" / "views" / "readiness.html"
+        out = layout.artifact_path(self.ws, "views_dir", name="readiness.html")
         self.assertTrue(out.exists())
         self.assertIn("readiness-data", out.read_text(encoding="utf-8"))
 

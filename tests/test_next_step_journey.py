@@ -25,6 +25,7 @@ from sentinel.readiness_verdict import brief_ready_to_build
 from tests.h28_support import (
     FX_ES, P, Checkpoints, JsonBackend, assume_blocking_gap, delete_brief, ok, payload, report_open_feedback, stage, workdir,
 )
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 REQUEST, ANSWERS = "request_alta_en.md", "answers_alta_en.md"
@@ -121,13 +122,13 @@ class SpanishNextStepWalk(unittest.TestCase):
 class ReadyToBuildTests(unittest.TestCase):
     def setUp(self):
         self.temp = Path(tempfile.mkdtemp())
-        (self.temp / "02_requirements").mkdir()
+        (layout.artifact_path(self.temp, "requirements_dir")).mkdir()
 
     def tearDown(self):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def brief(self, text):
-        (self.temp / "02_requirements" / "project-brief.md").write_text(text, encoding="utf-8")
+        (layout.artifact_path(self.temp, "brief")).write_text(text, encoding="utf-8")
         return brief_ready_to_build(self.temp)
 
     def test_english_no(self):

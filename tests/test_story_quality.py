@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.quality import evaluate_story_quality
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = """# Operations Risk Dashboard
 
@@ -100,13 +102,13 @@ class StoryQualityTests(unittest.TestCase):
         self.assertEqual(main(["resolve-gaps", "QUAL", "--source", str(answers)]), 0)
         self.assertEqual(main(["brief", "QUAL"]), 0)
         self.assertEqual(main(["specs", "QUAL"]), 0)
-        ws = self.temp / "workspaces" / "QUAL"
-        (ws / "00_raw" / "02_technology_context" / "tech.md").write_text(
+        ws = workspace_path("QUAL", self.temp)
+        (layout.artifact_path(ws, "raw_technology_context", name="tech.md")).write_text(
             "Execution commands: run pytest. Critical surfaces: risk dashboard module queue metrics API. "
             "Engineering practices: preserve trace IDs and validate queue failures.",
             encoding="utf-8",
         )
-        (ws / "00_raw" / "04_quality_context" / "quality.md").write_text(
+        (layout.artifact_path(ws, "raw_quality_context", name="quality.md")).write_text(
             "Quality evidence: fail-to-pass, pass-to-pass, and acceptance evidence cover queue metrics.",
             encoding="utf-8",
         )
@@ -115,14 +117,14 @@ class StoryQualityTests(unittest.TestCase):
         self.assertEqual(main(["story-status", "QUAL", "--story", "US-001", "--set", "Ready", "--owner", "Delivery Lead"]), 0)
         self.assertEqual(main(["quality", "QUAL"]), 0)
 
-        state = json.loads((ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertIn("US-001", state["story_quality"])
         self.assertGreaterEqual(state["story_quality"]["US-001"]["score"], 0.8)
         self.assertIn("invest_audit", state["story_quality"]["US-001"])
         self.assertEqual(state["story_quality"]["US-001"]["invest_audit_summary"]["total"], 6)
         dor_keys = {item["key"] for item in state["story_gates"]["US-001"]["dor"]["items"]}
         self.assertIn("story_quality_invest", dor_keys)
-        audit = (ws / "05_quality" / "backlog_readiness_audit.md").read_text(encoding="utf-8")
+        audit = (layout.artifact_path(ws, "readiness_audit")).read_text(encoding="utf-8")
         self.assertIn("INVEST/SPIDR Score", audit)
         self.assertIn("Parallel INVEST Audit", audit)
         self.assertIn("| I | Independent |", audit)

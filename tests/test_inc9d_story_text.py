@@ -8,6 +8,7 @@ from unittest import mock
 
 from sentinel.compilers.backlog import render_story_narrative
 from sentinel.compilers.slicing import confirmed_story_answers, story_statement_fields, story_statement_parts, story_voice
+from sentinel.core import layout
 
 TABLE = "| # | Gap | Status | Statement | Source |\n|---|---|---|---|---|\n"
 
@@ -43,7 +44,7 @@ class TestBenefit(unittest.TestCase):
     def _workspace(self, rows: str):
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
-        base = Path(tmp.name) / "01_discovery"
+        base = layout.artifact_path(Path(tmp.name), "discovery_dir")
         base.mkdir()
         (base / "decisions.md").write_text(TABLE + rows, encoding="utf-8")
         return mock.patch("sentinel.compilers.slicing.workspace_path", return_value=Path(tmp.name))

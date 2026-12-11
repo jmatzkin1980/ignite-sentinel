@@ -18,6 +18,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -65,8 +67,8 @@ class UmbrellaStabilityTest(unittest.TestCase):
         from sentinel.memory import ContextBroker
 
         pid = "UMB"
-        base = self.tmp / "workspaces" / pid
-        report_path = base / "02_requirements" / "brief_compile_report.json"
+        base = workspace_path(pid, self.tmp)
+        report_path = layout.artifact_path(base, "brief_compile_report")
         answers = self.tmp / "answers.md"
         answers.write_text(ANSWERS, encoding="utf-8")
         with patch.object(ContextBroker, "_connect_lancedb", lambda self: None):
@@ -88,7 +90,7 @@ class UmbrellaStabilityTest(unittest.TestCase):
         for gap, places in after["umbrella_gaps"].items():
             self.assertIn(gap, umbrellas_before, f"{gap} appeared after answering other gaps")
             self.assertLessEqual(set(places), set(umbrellas_before[gap]), f"{gap} grew")
-        rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+        rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
         for gap in umbrellas_before:
             self.assertNotEqual(rows[gap]["status"], "CLOSED", gap)  # nothing answered them
 
@@ -103,9 +105,9 @@ class UmbrellaStabilityTest(unittest.TestCase):
             self.run_cli(["init", pid])
             self.run_cli(["ingest", pid, "--source", str(FIXTURE)])
             self.run_cli(["brief", pid, "--profile", "UI", "--genesis", "greenfield"])
-        base = self.tmp / "workspaces" / pid
-        report = json.loads((base / "02_requirements" / "brief_compile_report.json").read_text(encoding="utf-8"))
-        rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+        base = workspace_path(pid, self.tmp)
+        report = json.loads((layout.artifact_path(base, "brief_compile_report")).read_text(encoding="utf-8"))
+        rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
         schema = load_brief_schema()
         self.assertTrue(report["umbrella_gaps"])
         for gap, places in report["umbrella_gaps"].items():

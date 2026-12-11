@@ -28,6 +28,8 @@ from sentinel.development_readiness import (
 )
 from sentinel.maturity import generate_project_brief, maturity_metrics
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 def gap(gap_id: str, lens: str, unit: str, *, status: str = "OPEN", severity: str = "medium") -> dict[str, str]:
@@ -137,7 +139,7 @@ class UnitImplementabilityIntegrationTests(unittest.TestCase):
         self.source.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "OPS", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "OPS", "--source", str(self.source)]), 0)
-        self.ws = self.temp / "workspaces" / "OPS"
+        self.ws = workspace_path("OPS", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -146,7 +148,7 @@ class UnitImplementabilityIntegrationTests(unittest.TestCase):
     def test_maturity_persists_unit_implementability(self) -> None:
         self.assertEqual(main(["maturity", "OPS"]), 0)
         payload = json.loads(
-            (self.ws / "01_discovery" / "development_readiness.json").read_text(encoding="utf-8")
+            (layout.artifact_path(self.ws, "development_readiness")).read_text(encoding="utf-8")
         )
         impl = payload["unit_implementability"]
         self.assertEqual(impl["statuses"], ["CONFIRMED", "DEFERRED_TO_CONTEXT", "OPEN"])
@@ -187,7 +189,7 @@ class UnitImplementabilityIntegrationTests(unittest.TestCase):
         self.assertTrue(any("not implementable" in w.lower() for w in result["warnings"]))
 
     def test_strict_gate_blocks_advance_to_specs(self) -> None:
-        config = self.ws / "sentinel.config.yaml"
+        config = self.ws / layout.rel("config")
         config.write_text(
             config.read_text(encoding="utf-8") + "\nimplementability_gate:\n  strict: true\n",
             encoding="utf-8",
@@ -195,7 +197,7 @@ class UnitImplementabilityIntegrationTests(unittest.TestCase):
         result = generate_project_brief("OPS")
         self.assertTrue(result["blocked"])
         self.assertTrue(result["implementability_gate"]["strict"])
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["readiness_stage"], "UNITS_NOT_IMPLEMENTABLE")
 
 

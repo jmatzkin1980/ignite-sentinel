@@ -14,6 +14,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -87,7 +88,7 @@ class ProjectNotStarted(SnapshotWorkspaceCase):
         code, _, fake = run_all(["ingest", "ALTA", "--source", "fake.pdf"])
         self.assertEqual(code, 3, fake)
         self.assertEqual(fake.replace("fake.pdf", "x.pdf"), binary.replace("real.pdf", "x.pdf"))
-        self.assertFalse(list((workspace_path("ALTA") / "00_raw").rglob("fake.*")))
+        self.assertFalse(list((layout.artifact_path(workspace_path("ALTA"), "sources_root")).rglob("fake.*")))
 
 
 class StoryCase(SnapshotWorkspaceCase):
@@ -140,8 +141,8 @@ class ChangeOnlyCase(SnapshotWorkspaceCase):
                                 "--change", "CHG-001"])
         self.assertEqual(code, 3, err)
         self.assertIn("manual-compras", err)
-        self.assertIn("00_raw/06_baseline/manual-compras.md", err)
-        self.assertFalse((workspace_path("BORR") / "01_discovery" / "harvest.json").exists())
+        self.assertIn(layout.rel("raw_baseline", name="manual-compras.md"), err)
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "harvest_json")).exists())
         parsed = parse_command(next_step_of(err))
         self.assertEqual((parsed.command, parsed.role), ("sources", "linea_de_base"))
 
@@ -190,7 +191,7 @@ class ReleaseCase(ChangeReleaseCase):
         """C-02: the guide of the series of a change is exported like the other deliverables of a change."""
         code, out, err = run_all(["export", REL_PID, "--artifact", "release-guide", "--change", CID])
         self.assertEqual(code, 0, err)
-        target = workspace_path(REL_PID) / "08_context_packs" / "exports" / f"{CID}-release-guide.md"
+        target = layout.artifact_path(workspace_path(REL_PID), "exports_dir") / f"{CID}-release-guide.md"
         self.assertTrue(target.is_file())
         self.assertEqual(json.loads(out)["path"], target.as_posix())
 
@@ -217,7 +218,7 @@ class ReleaseCase(ChangeReleaseCase):
     def test_specs_release_next(self):
         """B-30: the next step of `/specs --change --release r1` is about the release, not the change as a whole."""
         result = json.loads(run_ok(["specs", REL_PID, "--change", CID, "--release", "r1"]))
-        self.assertIn(f"03_specs/{CID}/r1/", result["next_step"])
+        self.assertIn(f"{layout.rel('specs_dir', change=CID, release='r1')}/", result["next_step"])
         self.assertIn(f"/backlog {REL_PID} --change {CID} --release r1", result["next_step"])
         whole = json.loads(run_ok(["specs", REL_PID, "--change", CID]))
         self.assertIn(f"/backlog {REL_PID} --change {CID}", whole["next_step"])

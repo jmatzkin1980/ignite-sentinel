@@ -22,6 +22,8 @@ import unittest
 from contextlib import redirect_stdout
 from pathlib import Path
 from unittest import mock
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import capture_stderr_fd  # noqa: E402
@@ -89,7 +91,7 @@ class LifecycleMixin:
         self.temp = Path(tempfile.mkdtemp())
         shutil.copytree(self.template / "workspaces", self.temp / "workspaces")
         os.chdir(self.temp)
-        self.ws = self.temp / "workspaces" / PID
+        self.ws = workspace_path(PID, self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -111,7 +113,7 @@ class LifecycleMixin:
         return {word for row in rows for word in ("zebrafinch", "kestrelwing") if word in row["text"]}
 
     def _stored(self) -> list[dict]:
-        data = json.loads((self.ws / "memory.lancedb" / "memory.json").read_text(encoding="utf-8"))
+        data = json.loads((layout.artifact_path(self.ws, "memory_json")).read_text(encoding="utf-8"))
         return [chunk for chunk in data["chunks"] if MARKER in chunk.get("text", "")]
 
     def _stored_status(self, word: str) -> set[str]:
@@ -218,7 +220,7 @@ class LifecycleMixin:
     # --- reindex ------------------------------------------------------------------
     def test_reindex_full_reproduces_the_marks(self) -> None:
         self._supersede()
-        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        (layout.artifact_path(self.ws, "memory_json")).unlink()
         result = reindex_workspace(PID, full=True)
         self.assertEqual(self._stored_status("zebrafinch"), {"superseded"})
         self.assertEqual({c["superseded_by"] for c in self._stored() if "zebrafinch" in c["text"]}, {self.new_id})
@@ -235,7 +237,7 @@ class LifecycleMixin:
 
     # --- 0.53.0 Task 5 follow-ups ----------------------------------------------------
     def _edit_manifest(self, edit) -> None:
-        path = self.ws / "00_raw" / "source_manifest.json"
+        path = layout.artifact_path(self.ws, "source_manifest")
         manifest = json.loads(path.read_text(encoding="utf-8"))
         rows = {row["id"]: row for row in manifest["registry"]}
         edit(rows)
@@ -250,7 +252,7 @@ class LifecycleMixin:
             rows[self.new_id]["registered_at"] = "2026-11-20T00:00:00+00:00"
 
         self._edit_manifest(dates)
-        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        (layout.artifact_path(self.ws, "memory_json")).unlink()
         reindex_workspace(PID, full=True)
         # The registry date changes again: an unchanged file keeps the window it was indexed with.
         self._edit_manifest(lambda rows: rows[self.old_id].update(registered_at="2026-10-01T00:00:00+00:00"))

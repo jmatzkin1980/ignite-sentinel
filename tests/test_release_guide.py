@@ -22,6 +22,7 @@ from unittest.mock import patch
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 FX = ROOT / "fixtures" / "synthetic_series"
@@ -37,7 +38,7 @@ class ReleaseGuideFlow(unittest.TestCase):
         cls.patch = patch.object(ContextBroker, "_connect_lancedb", lambda self: None)
         cls.patch.start()
         cls.base = Path("workspaces") / P
-        cls.series = cls.base / "02_requirements" / "series"
+        cls.series = layout.artifact_path(cls.base, "series_dir")
         # IMP-320: a later /ingest must say --replace (the behavior this flow was built on).
         steps = [["init", P]] + [["ingest", P, "--source", str(FX / n)] + (["--replace"] if i else [])
                                  for i, n in enumerate(("requirement.md", "approval_notes.md", "payment_notes.md"))]
@@ -76,15 +77,15 @@ class ReleaseGuideFlow(unittest.TestCase):
                         "--tech", "Synthetic team", *extra)
 
     def finish_r1(self) -> None:
-        stories = sorted(p.stem for p in (self.base / "04_backlog" / "r1").glob("US-*.md"))
+        stories = sorted(p.stem for p in (layout.artifact_path(self.base, "backlog_dir", release="r1")).glob("US-*.md"))
         self.assertTrue(stories)
         for sid in stories:
             for status in ("Ready", "In Progress", "In Review", "Done"):
                 self.assertEqual(self.cli("story-status", P, "--release", "r1", "--story", sid, "--set", status)[0], 0)
 
     def test_1_release_derives_from_its_own_brief(self) -> None:
-        mirror = self.base / ".series_work" / "r1" / "workspaces" / P / "02_requirements" / "project-brief.md"
-        self.assertEqual(mirror.read_bytes(), (self.base / "02_requirements" / "r1" / "project-brief.md").read_bytes())
+        mirror = layout.artifact_path(layout.artifact_path(self.base, "series_work_dir", name="r1/workspaces") / P, "brief")
+        self.assertEqual(mirror.read_bytes(), (layout.artifact_path(self.base, "brief", release="r1")).read_bytes())
         warnings = self.verdict("r1")["warnings"]
         self.assertFalse([w for w in warnings if "DRIFTED" in w], warnings)
 

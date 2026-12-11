@@ -22,6 +22,8 @@ from pathlib import Path
 
 from sentinel.commands import BY_NAME, MUTATING, READ_ONLY_COMMANDS
 from sentinel.protocols import GOVERNED_ARTIFACT_GLOBS
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli  # noqa: E402
@@ -43,25 +45,25 @@ EARS = "When queue metrics are available, the system shall display open risk que
 
 # Every command inside the protocol writes these.
 BOOKKEEPING = (
-    "state.json",
-    ".sentinel/state.json.bak",  # IMP-331: the copy of state.json kept before each state write
-    ".sentinel/lock",
-    ".sentinel/command_log.jsonl",
-    "06_traceability/command_protocol_log.md",
+    layout.rel("state"),
+    layout.rel("state_backup"),  # IMP-331: the copy of state.json kept before each state write
+    layout.rel("lock"),
+    layout.rel("command_log"),
+    layout.rel("command_protocol_log"),
 )
 # Caches rebuilt from the artifacts; any command that reads memory may refresh them.
 DERIVED_CACHES = (
-    "memory.lancedb/*",
+    layout.rel("memory_dir", name="*"),
     ".sentinel/derived/*",
 )
 # Reports a read-only command writes, each with its reason.
 DERIVED_OUTPUTS: dict[str, tuple[str, ...]] = {
     # The audit result; /health must not snapshot the artifacts it audits.
-    "health": ("06_traceability/health_report.json", "06_traceability/health_report.md"),
+    "health": (layout.rel("health_report_json"), layout.rel("health_report")),
     # A derived HTML snapshot of one artifact.
-    "view": ("08_context_packs/views/*",),
+    "view": (layout.rel("views_dir", name="*"),),
     # IMP-313: --write-pack saves the retrieved context as a pack, derived from memory.
-    "retrieve": ("08_context_packs/*.json",),
+    "retrieve": (layout.rel("packs_dir", name="*.json"),),
 }
 
 ARGV: dict[str, list[str]] = {
@@ -93,7 +95,7 @@ class ReadOnlyCommandsWriteNoArtifact(SnapshotWorkspaceCase):
 
     def run_and_collect(self, command: str) -> set[str]:
         """Run the command (its exit code is not the point) and return the files it wrote."""
-        base = self.temp / "workspaces" / PROJECT
+        base = workspace_path(PROJECT, self.temp)
         before = file_stamps(base)
         run_cli([command, PROJECT, *ARGV.get(command, [])])
         return written_files(before, file_stamps(base))
@@ -117,8 +119,8 @@ class ReadOnlyCommandsWriteNoArtifact(SnapshotWorkspaceCase):
 
     def test_trace_and_maturity_write_artifacts_and_are_mutating(self) -> None:
         expected = {
-            "trace": "06_traceability/traceability_matrix.md",
-            "maturity": "01_discovery/requirement_maturity_report.md",
+            "trace": layout.rel("traceability_matrix"),
+            "maturity": layout.rel("maturity_report"),
         }
         for command, artifact in expected.items():
             with self.subTest(command=command):

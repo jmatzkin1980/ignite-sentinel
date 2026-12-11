@@ -8,6 +8,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import class_deferred, complete_extraction, run_cli, run_ok  # noqa: E402
@@ -67,7 +68,7 @@ class SeriesCase(FinalCase):
         forget_read_snapshots()
 
     def unit_ids(self) -> set[str]:
-        return {p.stem for p in (workspace_path(PID) / "03_specs" / CID / "units").glob("SPEC-U-*.md")}
+        return {p.stem for p in (layout.artifact_path(workspace_path(PID), "units_dir", change=CID)).glob("SPEC-U-*.md")}
 
     def confirmed(self) -> None:
         self.reach_final()
@@ -85,7 +86,7 @@ class SeriesCase(FinalCase):
         return json.loads(out)
 
     def stories(self, rid: str) -> list[str]:
-        index = workspace_path(PID) / "04_backlog" / CID / rid / "stories.md"
+        index = layout.artifact_path(workspace_path(PID), "backlog_dir", change=CID) / rid / "stories.md"
         return sorted(set(re.findall(r"\[(US-\d+)\]", index.read_text(encoding="utf-8"))))
 
     def build_and_close(self, rid: str) -> None:
@@ -126,7 +127,7 @@ class Series(SeriesCase):
         checks = {c["id"]: c["status"] for c in validation["checks"]}
         self.assertEqual(checks.get("release_series"), "PASS", validation["findings"][:3])
         self.assertEqual(validation["verdict"], "VALID", validation["findings"][:3])
-        series = json.loads((workspace_path(PID) / "02_requirements" / CID / "series" / "series_report.json").read_text(encoding="utf-8"))             if (workspace_path(PID) / "02_requirements" / CID / "series" / "series_report.json").is_file() else {}
+        series = json.loads((layout.artifact_path(workspace_path(PID), "series_report", change=CID)).read_text(encoding="utf-8"))             if (layout.artifact_path(workspace_path(PID), "series_report", change=CID)).is_file() else {}
         self.assertEqual(series.get("integrity", {}), {}, series)
         self.assertEqual(series.get("unresolved", []) + series.get("unrouted", []), [])
 
@@ -156,7 +157,7 @@ class Series(SeriesCase):
         self.assertEqual(code, 0, (out, err))
         forget_read_snapshots()
         run_ok(["specs", PID, "--change", CID, "--release", "r2"])
-        folder = workspace_path(PID) / "03_specs" / CID
+        folder = layout.artifact_path(workspace_path(PID), "specs_dir", change=CID)
         self.assertTrue((folder / "r2" / "units" / f"{unit}.md").is_file())
         self.assertFalse((folder / "r1" / "units" / f"{unit}.md").exists())
         self.assertNotEqual(self.step()["key"], "series_closed_units")

@@ -23,6 +23,7 @@ from sentinel.release_split import (
     CLIENT_GAP_ID, CONTRACT_KINDS, PARTITION_CODES, UMBRAL_TRANSVERSAL, contract_hash, validate_partition,
 )
 from sentinel.split_proposal import FINDING_CODES
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))
@@ -173,7 +174,7 @@ class ConfirmTests(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "P"]), 0)
         self.base = Path("workspaces") / "P"
-        self.brief = self.base / "02_requirements" / "project-brief.md"
+        self.brief = layout.artifact_path(self.base, "brief")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import render_gaps
@@ -181,10 +182,10 @@ class ConfirmTests(unittest.TestCase):
         rows = [{"id": g, "lens": "business", "severity": "high", "status": "OPEN", "description": "synthetic gap",
                  "question": "Which?", "evidence_mention": "§6.1", "origin": "agent", "resolution_note": ""}
                 for g in VALID["open_gaps"]]
-        self.gaps = self.base / "01_discovery" / "gaps.md"
+        self.gaps = layout.artifact_path(self.base, "gaps")
         self.gaps.parent.mkdir(parents=True, exist_ok=True)
         self.gaps.write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
-        self.partition = self.base / "02_requirements" / "series" / "partition.json"
+        self.partition = layout.artifact_path(self.base, "series_partition")
 
     def tearDown(self) -> None:
         os.chdir(self.old)
