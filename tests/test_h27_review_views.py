@@ -182,11 +182,11 @@ class FaqAndPlumbing(ReviewCase):
     def test_faq_and_interview_for_change(self):
         self.close_dis()
         out = json.loads(run_ok(["export", PID, "--artifact", "gaps", "--format", "faq", "--change", CID]))
-        self.assertTrue(out["path"].endswith("exports/CHG-001-gaps-faq.md"))
+        self.assertTrue(out["path"].endswith(layout.rel("change_export", change=CID, name="gaps-faq.md")))
         text = Path(out["path"]).read_text(encoding="utf-8")
         self.assertIn(DIS_ANSWER, text)
         out = json.loads(run_ok(["export", PID, "--artifact", "gaps", "--format", "interview", "--change", CID]))
-        self.assertTrue(out["path"].endswith("exports/CHG-001-gaps-interview.md"))
+        self.assertTrue(out["path"].endswith(layout.rel("change_export", change=CID, name="gaps-interview.md")))
 
     def test_view_review(self):
         self.close_dis()

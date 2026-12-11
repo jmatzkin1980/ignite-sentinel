@@ -61,9 +61,9 @@ class ChangeViewExport(SnapshotWorkspaceCase):
     def test_export_change_gaps_md_and_interview(self):
         run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG])
         exports = layout.artifact_path(self.base, "exports_dir")
-        self.assertTrue((exports / f"{CHG}-gaps.md").exists())
+        self.assertTrue(layout.artifact_path(self.base, "change_export", change=CHG, name="gaps.md").exists())
         out = json.loads(run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG, "--format", "interview"]))
-        target = exports / f"{CHG}-gaps-interview.md"
+        target = layout.artifact_path(self.base, "change_export", change=CHG, name="gaps-interview.md")
         self.assertEqual(target.as_posix(), out["path"])
         text = target.read_text(encoding="utf-8")
         self.assertIn("GAP-", text)
@@ -90,7 +90,7 @@ class ChangeViewExport(SnapshotWorkspaceCase):
     def test_export_change_faq_is_the_changes_own(self):
         # IMP-412: the FAQ takes --change (the decided questions of the change), into its own file
         out = json.loads(run_ok(["export", "BORR", "--artifact", "gaps", "--change", CHG, "--format", "faq"]))
-        self.assertTrue(out["path"].endswith(f"exports/{CHG}-gaps-faq.md"))
+        self.assertTrue(out["path"].endswith(layout.rel("change_export", change=CHG, name="gaps-faq.md")))
         self.assertFalse((layout.artifact_path(self.base, "exports_dir", name="gaps-faq.md")).exists())
 
     def test_view_change_brief_html(self):
@@ -99,7 +99,7 @@ class ChangeViewExport(SnapshotWorkspaceCase):
         self.assertTrue((views / f"{CHG}-brief.html").exists())
         self.assertEqual(str(views / f"{CHG}-brief.html"), out["path"])
         self.assertFalse((views / "brief.html").exists())
-        self.assertIn(f"{CHG}/project-brief.md", out["source_path"])
+        self.assertIn(layout.rel("brief", change=CHG), out["source_path"])
 
     def test_view_change_gaps_html(self):
         run_ok(["view", "BORR", "--artifact", "gaps", "--change", CHG])

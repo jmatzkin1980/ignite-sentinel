@@ -445,6 +445,20 @@ def _release_v2(path: str, release: str) -> str:
     raise LayoutError(f"{path} has no release form")
 
 
+def release_of(rel_path: str, change: str | None = None) -> str | None:
+    """The release id (lower case, ``r1`` / ``r1.1``) a workspace-relative path sits in, or None.
+
+    Legacy: the segment right after the change (``.../CHG-001/r1/...``); v2: the folder under ``releases/``.
+    """
+    text = _normalize(rel_path)
+    if ACTIVE == "legacy":
+        marker = rf"/{re.escape(change)}/" if change else r"/CHG-\d+/"
+        found = re.search(marker + r"(r\d+(?:\.\d+)*)/", "/" + text, re.IGNORECASE)
+    else:
+        found = re.search(r"(?:^|/)releases/(r\d+(?:\.\d+)*)/", text, re.IGNORECASE)
+    return found.group(1).lower() if found else None
+
+
 def _change_v2(path: str, change: str) -> str:
     for door in (STATE, CACHE):
         if path == door or path.startswith(door + "/"):
