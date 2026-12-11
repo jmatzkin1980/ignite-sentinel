@@ -27,6 +27,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from .core import layout
+
 from .ids import family_of, id_registry, load_retired_ids
 
 CITATION_RE = re.compile(
@@ -153,6 +155,9 @@ def _id_in(text: str, value: str) -> bool:
 
 def resolve_doc(base: Path, doc: str) -> Path:
     mapped = id_registry()["citation_documents"].get(doc.strip().lower())
+    if mapped:  # the registry names the 0.5x path; the layout key behind it gives the path in the active layout (H29a)
+        found = layout.key_for_legacy(mapped)
+        mapped = layout.rel(found[0]) if found else mapped
     return base / (mapped or doc.strip())
 
 
@@ -223,9 +228,11 @@ def validate_structured_citations(base: Path) -> list[str]:
                 cache[doc] = None
         return cache[doc]
 
-    for path in sorted(base.glob("0[1-6]_*/**/*.md")):
+    # the derived folders: 0.5x `01_discovery` .. `06_traceability`; v2 the project's `2_work` and `3_deliverables`
+    patterns = ("0[1-6]_*/**/*.md",) if layout.ACTIVE == "legacy" else tuple(f"{door}/**/*.md" for door in layout.DOORS[1:3])
+    for path in sorted(p for pattern in patterns for p in base.glob(pattern)):
         # IMP-386: a change (CHG-nnn) transcribes client answers verbatim; line-number
-        # citations in client prose are not the compiler's to edit, so its folder is skipped.
+        # citations in client prose are not the compiler's to edit, so its folder is skipped (v2: `4_changes/`, not globbed).
         if any(_CHANGE_DIR_RE.fullmatch(part) for part in path.relative_to(base).parts[1:-1]):
             continue
         try:

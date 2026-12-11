@@ -2011,7 +2011,7 @@ def get_multi_domain_context(query: str, project_id: str, iteration_min: int = 1
 
 def _context_folders(base: Path) -> dict[str, tuple[str, str]]:
     """The context folders of the active layout; in v2 also each change's `1_sources/` (the 0.5x copy of a change
-    request sat under `07_changes/`, which `changes_root` already covered)."""
+    request sat under the 0.5x `changes_root`, which that key already covered)."""
     folders = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
     if layout.ACTIVE != "legacy":
         for change in sorted((Path(base) / layout.DOORS[3]).glob("CHG-*")):

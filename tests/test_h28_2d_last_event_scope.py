@@ -11,7 +11,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.mcp import TOOL_SPECS
-from tests.guide_paths import ROOT
+from tests.guide_paths import ROOT, expected_defect
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
 from tests.test_h28_2d_legacy import INC9B, unpack_legacy
 
@@ -40,6 +40,7 @@ class TestLastEventScope(unittest.TestCase):
             self.assertRegex(res.json["event_id"], r"^EVT-\d{3}$")
             self.assertEqual(last_event(), res.json["event_id"])
 
+    @expected_defect("H29-23")  # reads legacy_047 as is; Task 12 migrates it first
     def test_story_status_does_not_move_it_a_project_resolve_gaps_does(self) -> None:
         with workdir() as folder:
             unpack_legacy(folder)

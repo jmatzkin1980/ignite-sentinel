@@ -26,7 +26,7 @@ _GROUNDING_KEYS = ("discovery_dir", "requirements_dir", "specs_dir", "backlog_di
 def grounding_globs() -> tuple[str, ...]:
     """The Markdown a cited decision may quote: what Sentinel derived (not the raw sources, not the /sync buckets).
 
-    The 0.5x folders hold the changes' artifacts too (``01_discovery/CHG-001/``...); in v2 those are the doors
+    The 0.5x folders hold the changes' artifacts too (the discovery folder holds `CHG-001/`...); in v2 those are the doors
     ``2_work`` and ``3_deliverables`` of the project and of each change, plus the packs cache."""
     if layout.ACTIVE == "legacy":
         return tuple(f"{layout.rel(key)}/**/*.md" for key in _GROUNDING_KEYS)

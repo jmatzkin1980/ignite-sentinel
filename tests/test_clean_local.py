@@ -116,7 +116,7 @@ class CleanLocalRepoTests(unittest.TestCase):
             "sentinel/core.py",
             ".venv/Lib/__pycache__/x.pyc",
             "docs/evolution/notes.md",
-            f"workspaces/ACME/{layout.rel('gaps')}",
+            f"{workspace_path('ACME', self.repo).relative_to(self.repo).as_posix()}/{layout.rel('gaps')}",
             "workspaces/_template/.gitkeep",
             "tests/evals/reports/discovery_eval_2026-06-03.json",
         ):
@@ -167,16 +167,16 @@ class CleanLocalTempTests(unittest.TestCase):
         return base
 
     def test_only_old_sentinel_shaped_tempdirs_are_candidates(self) -> None:
-        self._make("tmpabc123", ["raw.md", f"workspaces/ACME/{layout.rel('raw_input', name='x.md')}", f"workspaces/ACME/{layout.rel('gaps')}"])
-        self._make("sentinel_eval_xyz", [f"workspaces/EVAL/{layout.rel('raw_input', name='a.md')}", f"workspaces/EVAL/{layout.rel('discovery_dir', name='b.md')}"])
+        self._make("tmpabc123", ["raw.md", f"workspaces/{layout.DEFAULT_CLIENT}/projects/ACME/{layout.rel('raw_input', name='x.md')}", f"workspaces/{layout.DEFAULT_CLIENT}/projects/ACME/{layout.rel('gaps')}"])
+        self._make("sentinel_eval_xyz", [f"workspaces/{layout.DEFAULT_CLIENT}/projects/EVAL/{layout.rel('raw_input', name='a.md')}", f"workspaces/{layout.DEFAULT_CLIENT}/projects/EVAL/{layout.rel('discovery_dir', name='b.md')}"])
         self._make("tmpmomtest", [layout.rel("gaps")])
         (layout.artifact_path(self.root / "tmpemptydisc", "discovery_dir")).mkdir(parents=True)
         os.utime(self.root / "tmpemptydisc", (OLD, OLD))
         self._make("tmpdiscextra", [layout.rel("gaps"), layout.rel("discovery_dir", name="other.md")])
-        self._make("tmpfresh", [f"workspaces/NEW/{layout.rel('raw_input', name='a.md')}", f"workspaces/NEW/{layout.rel('discovery_dir', name='b.md')}"], old=False)
-        self._make("tmpforeign", [f"workspaces/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/X/{layout.rel('discovery_dir', name='b.md')}", "node_modules/pkg/i.js"])
+        self._make("tmpfresh", [f"workspaces/{layout.DEFAULT_CLIENT}/projects/NEW/{layout.rel('raw_input', name='a.md')}", f"workspaces/{layout.DEFAULT_CLIENT}/projects/NEW/{layout.rel('discovery_dir', name='b.md')}"], old=False)
+        self._make("tmpforeign", [f"workspaces/{layout.DEFAULT_CLIENT}/projects/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/{layout.DEFAULT_CLIENT}/projects/X/{layout.rel('discovery_dir', name='b.md')}", "node_modules/pkg/i.js"])
         self._make("tmpother", ["something.txt"])
-        self._make("otherprefix", [f"workspaces/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/X/{layout.rel('discovery_dir', name='b.md')}"])
+        self._make("otherprefix", [f"workspaces/{layout.DEFAULT_CLIENT}/projects/X/{layout.rel('raw_input', name='a.md')}", f"workspaces/{layout.DEFAULT_CLIENT}/projects/X/{layout.rel('discovery_dir', name='b.md')}"])
         names = sorted(c.path.name for c in clean_local.temp_candidates(self.root, min_age_hours=24))
         self.assertEqual(names, ["sentinel_eval_xyz", "tmpabc123", "tmpemptydisc", "tmpmomtest"])
 

@@ -36,7 +36,7 @@ class ReferencesSyntheticTests(unittest.TestCase):
     def test_detects_posix_and_windows_pointers(self):
         self.assertTrue(references_synthetic(layout.rel("synthetic_dir", name="customers.csv")))
         self.assertTrue(references_synthetic(layout.rel("synthetic_dir", name="orders.json").replace("/", "\\")))
-        self.assertTrue(references_synthetic("See 08_Context_Packs/Synthetic/seed.sql for data."))
+        self.assertTrue(references_synthetic(f"See {layout.rel('synthetic_dir').upper()}/seed.sql for data."))
 
     def test_ignores_governed_and_empty_pointers(self):
         self.assertFalse(references_synthetic(""))

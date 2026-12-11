@@ -227,11 +227,15 @@ class OneGovernedList(unittest.TestCase):
     """IMP-343: the deny hook and /health's hand-edit detection use one list."""
 
     def test_hook_globs_are_the_hand_edit_globs(self):
+        from sentinel.governed_artifacts import LEGACY_GOVERNED_ARTIFACTS
+        from sentinel.hooks_logic import LEGACY_WORKSPACE_GLOB_PREFIX, WORKSPACE_GLOB_PREFIX
         from sentinel.protocols import GOVERNED_ARTIFACT_GLOBS as HAND_EDIT_GLOBS
 
+        # H29a: the v2 globs under `workspaces/<client>/projects/<pid>/`, then the 0.5x ones (until /migrate)
         self.assertEqual(
             GOVERNED_ARTIFACT_GLOBS,
-            tuple(f"workspaces/*/{glob}" for glob in HAND_EDIT_GLOBS),
+            (*(f"{WORKSPACE_GLOB_PREFIX}{glob}" for glob in HAND_EDIT_GLOBS),
+             *(f"{LEGACY_WORKSPACE_GLOB_PREFIX}{entry[0]}" for entry in LEGACY_GOVERNED_ARTIFACTS)),
         )
 
     def test_every_hand_edit_glob_is_denied(self):
@@ -287,7 +291,8 @@ class CrossSurfaceConsistency(unittest.TestCase):
         # Ties the glob list (Kilo/settings source of truth) to the regex used by
         # the Codex/Claude hooks — a concretized glob must be denied for a write.
         for glob in GOVERNED_ARTIFACT_GLOBS:
-            concrete = glob.replace("workspaces/*/", "workspaces/DEMO/").replace("/*.md", "/sample.md")
+            concrete = glob.replace("workspaces/*/projects/*/", "workspaces/_own/projects/DEMO/").replace(
+                "workspaces/*/", "workspaces/DEMO/").replace("/*.md", "/sample.md")
             self.assertIsNotNone(
                 governed_artifact_deny_reason("Write", concrete),
                 f"glob {glob} concretized to {concrete} is not denied by the shared logic",

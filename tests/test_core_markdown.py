@@ -25,6 +25,7 @@ from sentinel.implementation_feedback import acceptance_from_story_markdown as f
 from sentinel.knowledge.ledger import markdown_table_rows
 from sentinel.maturity import parse_blocking_gaps, parse_gap_answers, summarize_open_gaps
 from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class CoreMarkdownTests(unittest.TestCase):
@@ -259,7 +260,7 @@ trace:
             old_cwd = Path.cwd()
             os.chdir(temp)
             try:
-                story_path = Path(f"workspaces/FRONT/{layout.rel('backlog_item', name='US-001')}")
+                story_path = layout.artifact_path(workspace_path("FRONT"), "backlog_item", name="US-001")
                 story_path.parent.mkdir(parents=True)
                 story_path.write_text(story, encoding="utf-8")
                 rows = collect_story_rows("FRONT")
@@ -282,7 +283,7 @@ trace_ids:
 ears:
   - REQ-EARS-001
 sources:
-  - 02_requirements/requirements.md#normalized-requirements-ears
+  - @REQS@#normalized-requirements-ears
 ---
 # SPEC-U-001 - Requirement
 
@@ -296,9 +297,9 @@ sources:
             old_cwd = Path.cwd()
             os.chdir(temp)
             try:
-                unit_path = Path(f"workspaces/FRONT/{layout.rel('units_dir', name='SPEC-U-001.md')}")
+                unit_path = layout.artifact_path(workspace_path("FRONT"), "units_dir", name="SPEC-U-001.md")
                 unit_path.parent.mkdir(parents=True)
-                unit_path.write_text(unit, encoding="utf-8")
+                unit_path.write_text(unit.replace("@REQS@", layout.rel("requirements")), encoding="utf-8")
                 units = read_spec_units("FRONT")
                 self.assertEqual(units[0]["trace_ids"], ["REQ-001"])
                 self.assertEqual(units[0]["ears"], ["REQ-EARS-001"])

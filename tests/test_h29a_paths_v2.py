@@ -555,7 +555,7 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
                         self.assertTrue(path.endswith(".md") and not path.startswith(("0", "02")), (artifact, path))
         with layout.active("v2"):
             self.assertEqual(_export_file(BASE, "gaps-faq.md", CHG).as_posix(),
-                             f"ws/4_changes/{CHG}/3_deliverables/exports/{CHG}-gaps-faq.md")
+                             f"ws/4_changes/{CHG}/3_deliverables/exports/gaps-faq.md")  # in the change's folder: no CHG prefix
             self.assertEqual(artifact_source(BASE, "release-guide", None, CHG).as_posix(),
                              f"ws/4_changes/{CHG}/3_deliverables/releases/release-guide.md")
             self.assertEqual(artifact_source(BASE, "prototype-manual", None, CHG).as_posix(),

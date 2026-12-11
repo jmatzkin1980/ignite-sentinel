@@ -102,10 +102,10 @@ class StateRecoveryTests(unittest.TestCase):
         self.state.write_text("not json", encoding="utf-8")
         check = workspace_portability_check(self.temp)
         self.assertEqual(check["status"], "WARN")
-        self.assertIn(f"{PROJECT}: state.json", check["detail"])
+        self.assertIn(f"{PROJECT}: {layout.rel('state')}", check["detail"])
         self.state.unlink()
         check = workspace_portability_check(self.temp)
-        self.assertIn(f"{PROJECT}: state.json is missing", check["detail"])
+        self.assertIn(f"{PROJECT}: {layout.rel('state')} is missing", check["detail"])
 
 
 if __name__ == "__main__":
