@@ -375,6 +375,43 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             for source in pairs:  # no output sits inside another
                 self.assertFalse([other for other in pairs if other != source and source.startswith(other + "/")], source)
 
+    R22_PROJECT_KEYS = ("id_registry", "retired_ids", "command_protocol_log", "gate_overrides_dir", "assumptions_projection")
+    R22_CHANGE_KEYS = ("change_specs_report", "sealed_change_brief", "release_stories")
+
+    def test_the_r22_outputs_go_back_to_their_release_form_in_both_layouts(self) -> None:
+        """R22: the outputs the 0.5x mirror carried back inside its folders (`06_traceability/rN/id_registry.json`)
+        have a v2 release form, and the mirror-back of each lands on `rel(key, release=)` in both layouts."""
+        from sentinel.release_scope import change_output_pairs, output_pairs
+
+        def back(pairs, relative):
+            for source, target, is_dir in pairs:
+                if relative == source:
+                    return target
+                if is_dir and relative.startswith(source + "/"):
+                    return target + relative[len(source):]
+            return None
+
+        for mode in ("legacy", "v2"):
+            with layout.active(mode), self.subTest(mode=mode):
+                pairs = output_pairs("r2")
+                for key in self.R22_PROJECT_KEYS:
+                    self.assertEqual(back(pairs, layout.rel(key)), layout.rel(key, release="r2"), key)
+                for key in ("change_specs_report", "sealed_change_brief"):
+                    if mode == "legacy":  # the change's files sat inside the output folders
+                        change_pairs = pairs
+                    else:
+                        with tempfile.TemporaryDirectory() as tmp:
+                            mirror = Path(tmp)
+                            (mirror / layout.rel(key, change=CHG)).parent.mkdir(parents=True)
+                            change_pairs = change_output_pairs(mirror, "r2")
+                    self.assertEqual(back(change_pairs, layout.rel(key, change=CHG)),
+                                     layout.rel(key, change=CHG, release="r2"), key)
+        with layout.active("v2"):  # release_stories is a release file already; every key has a v2 release form
+            for key in self.R22_PROJECT_KEYS:
+                self.assertIn("/releases/r2/", layout.rel(key, release="r2"), key)
+            for key in self.R22_CHANGE_KEYS:
+                self.assertRegex(layout.rel(key, change=CHG, release="r2"), rf"(^|/){CHG}/.*releases/[Rr]2/")
+
     def test_the_mirror_nests_the_workspace_of_the_project(self) -> None:
         from sentinel.release_scope import mirror_workspace
 
@@ -470,6 +507,7 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self._put(mirror, layout.rel("compositions_dir") + "/c.md", "release composition\n")
             self._put(mirror, layout.rel("requests_dir") + "/q.md", "release request\n")
             self._put(mirror, layout.rel("exports_dir") + "/e.md", "release export\n")
+            write_json(mirror / layout.rel("id_registry"), {"ids": ["US-001"]})  # R22: the release's own registry
             written = mirror_outputs("P", "r1", root)
             self.assertEqual((main / "3_deliverables/releases/R1/specs/specs.md").read_text(encoding="utf-8"),
                              "see 3_deliverables/releases/R1/specs/units/SPEC-U-001.md\n")
@@ -484,7 +522,9 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
             self.assertTrue((main / "2_work/releases/R1/context_requests/q.md").is_file())
             self.assertTrue((main / "3_deliverables/releases/R1/exports/e.md").is_file())
             self.assertEqual((main / layout.rel("compositions_dir") / "c.md").read_text(encoding="utf-8"), "x\n")
-            self.assertEqual(len(written), 8)
+            self.assertEqual(json.loads((main / ".sentinel/state/releases/r1/id_registry.json").read_text(encoding="utf-8")),
+                             {"ids": ["US-001"]})
+            self.assertEqual(len(written), 9)
 
     def test_the_v2_mirror_in_keeps_out_exactly_what_the_0_5x_one_kept_out(self) -> None:
         from sentinel.release_scope import _key_probe, _legacy_kept_out, _not_copied_filter, _not_copied_roots, _under

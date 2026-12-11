@@ -293,7 +293,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("specs", "03_specs/specs.md", "3_deliverables/specs/specs.md", "both"),
     _d("units_dir", "03_specs/units", "3_deliverables/specs/units", "both"),
     _f("change_specs_report", "03_specs/{change}/change_specs_report.json", f"{STATE}/specs/change_specs_report.json",
-       "change"),
+       "both"),
     _d("self_review_dir", "03_specs/self_review", "2_work/self_review", "release"),
     _d("compositions_dir", "03_specs/compositions", "2_work/compositions", "both", v2_json=f"{STATE}/compositions"),
     _f("composition_report", "03_specs/compositions/composition_report.md", "2_work/compositions/composition_report.md",
@@ -329,12 +329,13 @@ _ENTRIES: tuple[Entry, ...] = (
        "release"),
     _f("traceability_graph_md", "06_traceability/traceability_graph.md", "3_deliverables/traceability/traceability_graph.md",
        "release"),
-    _f("id_registry", "06_traceability/id_registry.json", f"{STATE}/id_registry.json"),
-    _f("retired_ids", "06_traceability/retired_ids.json", f"{STATE}/retired_ids.json"),
-    _f("command_protocol_log", "06_traceability/command_protocol_log.md", f"{STATE}/command_protocol_log.md"),
+    # R22: a release writes these in its mirror; the 0.5x layout carried them back inside `06_traceability/rN/`
+    _f("id_registry", "06_traceability/id_registry.json", f"{STATE}/id_registry.json", "release"),
+    _f("retired_ids", "06_traceability/retired_ids.json", f"{STATE}/retired_ids.json", "release"),
+    _f("command_protocol_log", "06_traceability/command_protocol_log.md", f"{STATE}/command_protocol_log.md", "release"),
     _f("health_report", "06_traceability/health_report.md", "2_work/health/health_report.md", "release"),
     _f("health_report_json", "06_traceability/health_report.json", f"{STATE}/health_report.json", "release"),
-    _d("gate_overrides_dir", "06_traceability/gate_overrides", f"{STATE}/gate_overrides"),
+    _d("gate_overrides_dir", "06_traceability/gate_overrides", f"{STATE}/gate_overrides", "release"),
     # --- 08_context_packs (packs a later command reads again are state, B9) ---
     _d("packs_dir", "08_context_packs", f"{CACHE}/packs", "both"),
     _f("implementation_readiness", "08_context_packs/implementation_readiness.json",
@@ -344,13 +345,13 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("backlog_report", "08_context_packs/backlog_report.json", f"{STATE}/backlog/backlog_report.json", "both"),
     _f("specs_generation", "08_context_packs/specs_generation.json", f"{STATE}/specs/specs_generation.json", "release"),
     _f("assumptions_projection", "08_context_packs/assumptions_projection.json",
-       f"{STATE}/discovery/assumptions_projection.json"),
+       f"{STATE}/discovery/assumptions_projection.json", "release"),
     _d("views_dir", "08_context_packs/views", "3_deliverables/views", "both"),
     _d("exports_dir", "08_context_packs/exports", "3_deliverables/exports", "release"),
     # v2: in the change's own folder, without the redundant `CHG-nnn-` prefix
     _f("change_export", "08_context_packs/exports/{change}-{name}", "3_deliverables/exports/{name}", "change"),
     _f("sealed_change_brief", "08_context_packs/exports/{change}-project-brief.md",
-       "3_deliverables/brief/sealed/{change}-project-brief.md", "change"),
+       "3_deliverables/brief/sealed/{change}-project-brief.md", "both"),
     _d("requests_dir", "08_context_packs/requests", "2_work/context_requests", "release"),
     _f("ctx_lifecycle", "08_context_packs/requests/ctx_lifecycle.json", f"{STATE}/context_requests/ctx_lifecycle.json", "release"),
     _d("synthetic_dir", "08_context_packs/synthetic", "3_deliverables/synthetic", "release"),
@@ -469,6 +470,14 @@ def _change_v2(path: str, change: str) -> str:
     if path.startswith(".sentinel"):
         raise LayoutError(f"{path} has no change form")
     return f"4_changes/{change}/{path}"
+
+
+def change_form(path: str, change: str) -> str:
+    """v2: the form of a workspace-relative path inside the change ``change`` (`3_deliverables/x` ->
+    `4_changes/CHG-001/3_deliverables/x`, `.sentinel/state/x` -> `.sentinel/state/changes/CHG-001/x`)."""
+    if ACTIVE == "legacy":
+        raise LayoutError("change_form is the v2 change form; the 0.5x layout inserts the change per key")
+    return _change_v2(_normalize(path), change.upper())
 
 
 def _render_v2(entry: Entry, change: str | None, release: str | None, name: str | None) -> str:

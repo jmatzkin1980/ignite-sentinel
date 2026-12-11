@@ -45,14 +45,20 @@ from .split_proposal import RELEASE_ID_RE
 _OUTPUT_DIR_KEYS = ("specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir", "views_dir",
                     # R19: sat inside those folders in the 0.5x layout (they nest); H29a gives them their own release form
                     "compositions_dir", "refinements_dir", "self_review_dir", "requests_dir", "acceptance_evidence_dir",
-                    "exports_dir", "synthetic_dir")
+                    "exports_dir", "synthetic_dir",
+                    # R22: inside `06_traceability` in the 0.5x layout; H29a keeps it in `.sentinel/state`
+                    "gate_overrides_dir")
 _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_json", "graph", "implementation_readiness",
-                     "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation", "ctx_lifecycle")
+                     "slice_plan_json", "backlog_generation", "backlog_report", "specs_generation", "ctx_lifecycle",
+                     # R22: inside `06_traceability` / `08_context_packs` in the 0.5x layout; H29a keeps them in state
+                     "id_registry", "retired_ids", "command_protocol_log", "assumptions_projection")
 # the source log (the other `sources` the brief cites resolve to) is input, not mirrored back; neither is the memory,
 # the mirrors themselves or the project's state file
 _NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
 # IMP-441 (D-29): the feedback outputs of the mirror go to their release form; the project's own are not copied into the mirror
 _FEEDBACK_DIR_KEY, _FEEDBACK_FILE_KEY = "feedback_dir", "feedback_gaps"
+# R22: the change-scoped outputs the 0.5x output folders carried back (`03_specs/CHG-001/`, `08_context_packs/exports/`)
+_CHANGE_OUTPUT_FILE_KEYS = ("change_specs_report", "sealed_change_brief")
 # H29a: the files the 0.5x layout kept under the requirements folder, apart from the brief (series, prototype)
 _REQUIREMENTS_PEER_KEYS = ("series_partition", "scope_changes_md", "prototype_inventory_json", "prototype_inventory_md",
                            "prototype_manual_md")
@@ -195,6 +201,26 @@ def output_pairs(rid: str) -> list[tuple[str, str, bool]]:
     for source, target, is_dir, _key in candidates:
         if source in kept and all(source != other for other, *_ in pairs):
             pairs.append((source, target, is_dir))
+    return pairs
+
+
+def change_output_pairs(mirror: Path, rid: str) -> list[tuple[str, str, bool]]:
+    """R22: the outputs a change holds in the mirror, to the change's release form. The 0.5x output folders carried a
+    change's files inside them (`03_specs/CHG-001/...` -> `03_specs/rN/CHG-001/...`); H29a keeps a change in its own
+    folders (`4_changes/CHG-001/`, `.sentinel/state/changes/CHG-001/`), so each output pair gets its change form. None
+    in the 0.5x layout, where the folder pairs already carry them."""
+    if layout.ACTIVE == "legacy":
+        return []
+    changes = sorted({path.name for root in (mirror / layout.DOORS[3], mirror / layout.STATE / "changes",
+                                             mirror / layout.CACHE / "changes") if root.is_dir()
+                      for path in root.iterdir() if path.is_dir() and re.fullmatch(r"CHG-\d+", path.name)})
+    pairs = [(layout.change_form(source, cid), layout.change_form(target, cid), is_dir)
+             for cid in changes for source, target, is_dir in output_pairs(rid)]
+    for cid in changes:  # a change's own outputs outside those folders (the sealed brief sits in its brief folder)
+        for key in _CHANGE_OUTPUT_FILE_KEYS:
+            source = layout.rel(key, change=cid)
+            if not any(source == other or (is_dir and source.startswith(other + "/")) for other, _t, is_dir in pairs):
+                pairs.append((source, layout.rel(key, change=cid, release=rid), False))
     return pairs
 
 
@@ -502,6 +528,8 @@ def mirror_outputs(project_id: str, rid: str, root: Path) -> list[str]:
     written: list[str] = []
     for source, target, is_dir in output_pairs(rid):
         written += _mirror_pair(mirror, main, source, target, is_dir, project_id, rid, root, prune=True)
+    for source, target, is_dir in change_output_pairs(mirror, rid):
+        written += _mirror_pair(mirror, main, source, target, is_dir, project_id, rid, root, prune=False)
     # IMP-441 (D-29): the feedback of the release, kept under the release's own folder
     for source, target, is_dir in _feedback_pairs(rid):
         written += _mirror_pair(mirror, main, source, target, is_dir, project_id, rid, root, prune=False)
