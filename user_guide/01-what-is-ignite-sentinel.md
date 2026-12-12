@@ -45,7 +45,7 @@ What you see for `/ingest` (abridged: the real result is longer, and every `...`
     "RU-004"
   ],
   ...
-  "context_pack": "C:/.../workspaces/ALTA_PROV/08_context_packs/discovery_focus.json",
+  "context_pack": "C:/.../workspaces/_own/projects/ALTA_PROV/.sentinel/cache/packs/discovery_focus.json",
   "replaced": null
 }
 ```
@@ -97,10 +97,10 @@ Say which kind of system it is ("It is a screen-based system on a new build"), r
 
 | What goes in | What comes out |
 |---|---|
-| Your file `input/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/ALTA_PROV/00_raw/request_alta_en.md`. |
-| | The open questions: `workspaces/ALTA_PROV/01_discovery/gaps.md`. |
-| | The requirement and its parts: `workspaces/ALTA_PROV/02_requirements/requirements.md`. |
-| | The project brief (after `/brief`): `workspaces/ALTA_PROV/02_requirements/project-brief.md`, with a pending mark wherever an answer is missing. |
+| Your file `input/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. |
+| | The open questions: `workspaces/_own/projects/ALTA_PROV/2_work/gaps.md`. |
+| | The requirement and its parts: `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/requirements.md`. |
+| | The project brief (after `/brief`): `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md`, with a pending mark wherever an answer is missing. |
 
 If something does not come out as expected, see [When something went wrong](13-when-something-went-wrong.md). Next: [Install](02-install.md), then [Your first project](03-first-project.md).
 
@@ -112,7 +112,7 @@ It is for **business analysts and product managers** on real client projects, an
 
 **What you get:** a list of open questions you can send to the client, a brief that cites every answer, a clear "what is still missing and from whom", a readiness verdict you can defend, and stories with acceptance criteria and test cases, each traced back to its source.
 
-**What it does not do.** It does not export the backlog, the stories or the test cases to other tools: there is no export to Jira, Azure DevOps or a spreadsheet. You read them as files under `04_backlog/` and `05_quality/`, or as an HTML page (`/view --artifact backlog`). It does not estimate stories. It has no page that shows how a change altered the PRD, the specs and the backlog; the files of each change are listed in [What each step produces](14-what-each-step-produces.md).
+**What it does not do.** It does not export the backlog, the stories or the test cases to other tools: there is no export to Jira, Azure DevOps or a spreadsheet. You read them as files under `3_deliverables/backlog` and `3_deliverables/tests`, or as an HTML page (`/view --artifact backlog`). It does not estimate stories. It has no page that shows how a change altered the PRD, the specs and the backlog; the files of each change are listed in [What each step produces](14-what-each-step-produces.md).
 
 ## The idea in one picture
 
@@ -228,11 +228,11 @@ Some files may only change through a Sentinel command, because other files are b
 
 | File | Written by |
 |---|---|
-| The gaps list (`01_discovery/gaps.md`) | `/ingest`, `/gaps`, `/resolve-gaps` and others |
-| The requirements (`02_requirements/requirements.md`) | `/ingest`, `/resolve-gaps` |
-| The brief (`02_requirements/project-brief.md`) | `/brief`, `/resolve-gaps`, `/maturity` |
-| The PRD and specs (`03_specs/`, top level) | `/specs` |
-| The backlog (`04_backlog/`, top level) | `/backlog`, `/story-status` |
+| The gaps list (`2_work/gaps.md`) | `/ingest`, `/gaps`, `/resolve-gaps` and others |
+| The requirements (`3_deliverables/brief/requirements.md`) | `/ingest`, `/resolve-gaps` |
+| The brief (`3_deliverables/brief/project-brief.md`) | `/brief`, `/resolve-gaps`, `/maturity` |
+| The PRD and specs (`3_deliverables/specs`, top level) | `/specs` |
+| The backlog (`3_deliverables/backlog`, top level) | `/backlog`, `/story-status` |
 
 In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it (Codex and Kilo Code carry their own guards). If someone edits one another way, `/health` reports it.
 
@@ -245,11 +245,11 @@ In Claude Code, an AI assistant that tries to edit one of these files by hand is
 |---|---|
 | The project settings in `sentinel.config.yaml` (domains, gate thresholds, language, privacy scan) | Any governed artifact (see the table above) |
 | Your own files in `input/` before you load them | `state.json`, the `.sentinel/` folder, the traceability files |
-| Bring in the first request with `/ingest`, and every later file (context, prototypes, notes) with `/sync --source` | Drop files into `00_raw/` by hand and leave them: until `/sync` picks them up, they skip secret masking, the source list and the contradiction checks |
+| Bring in the first request with `/ingest`, and every later file (context, prototypes, notes) with `/sync --source` | Drop files into `1_sources` by hand and leave them: until `/sync` picks them up, they skip secret masking, the source list and the contradiction checks |
 
 ## Privacy
 
-- **Sentinel itself makes no network calls, with one exception that you start yourself.** Everything it writes stays in your project folder: the workspaces, the exports (`08_context_packs/exports/`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too. The exception is `/setup --semantic-memory`, an optional step that downloads one pinned search model (about 512 MB, from `huggingface.co`, every file checked against a fixed checksum). Your assistant runs it only when you ask. On a machine without internet, copy the model from a folder with `--offline-from DIR`. Details for IT are in [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use).
+- **Sentinel itself makes no network calls, with one exception that you start yourself.** Everything it writes stays in your project folder: the workspaces, the exports (`3_deliverables/exports`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too. The exception is `/setup --semantic-memory`, an optional step that downloads one pinned search model (about 512 MB, from `huggingface.co`, every file checked against a fixed checksum). Your assistant runs it only when you ask. On a machine without internet, copy the model from a folder with `--offline-from DIR`. Details for IT are in [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use).
 - **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
 - **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
 - **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md).
@@ -264,7 +264,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Acceptance criterion (`AC-`)** | A testable condition a story must meet, written by `/backlog` and checked by its test cases. |
 | **Assumption (`ASM-`)** | Something you decide to proceed with without confirmation, registered with `/assume` with its owner, risk and basis, and kept visible downstream. |
 | **Blocking gap** | A gap whose severity blocks (critical and high by default) and that is not closed yet; specs wait until none is left. |
-| **Brief (project brief)** | The main discovery document, `02_requirements/project-brief.md`, compiled by Sentinel from cited evidence and answers, with pending marks where nothing is confirmed. |
+| **Brief (project brief)** | The main discovery document, `3_deliverables/brief/project-brief.md`, compiled by Sentinel from cited evidence and answers, with pending marks where nothing is confirmed. |
 | **Brief settings** | The [profile](#glossary) and [genesis](#glossary) you confirm once with `/brief --profile ... --genesis ...`, which decide which parts of the brief are required. |
 | **Border (`borde`)** | In a change, the list of surfaces the change touches, each in a zone: `nuevo` (new), `adyacente` (next to it) or `preservado` (must not change). |
 | **Impact class (`construccion`, `operativo`)** | In a change, whether an open question is needed to build (`construccion`, the default, which holds the change back) or does not stop the build (`operativo`). |
@@ -272,10 +272,10 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Brief v1 / v2** | The two brief layouts: v2 (the default for new projects) has sections §0 to §9 and two annexes and is rewritten in place as answers arrive, while v1 is the older layout with 11 sections, kept for older projects or with `/init --brief-version 1`. |
 | **Cross-read** | In a change on an existing system, reading the request against another source: the system as it is today (`/harvest --change`), the new design or prototype (`/cross`) or the request itself (`/cross`). Each finding quotes both sides word for word; a divergence or a contradiction opens a blocking question. |
 | **Change (`CHG-`)** | A recorded change to the project, created by `/sync` or by processing answers, with the list of what it affects. |
-| **Context pack** | A small bundle of focused context under `08_context_packs/`, so an AI assistant reads only what one task needs. |
+| **Context pack** | A small bundle of focused context under `.sentinel/cache/packs`, so an AI assistant reads only what one task needs. |
 | **Context request (`CTX-`)** | A request for context to a domain team (technology, design, quality, frontend, backend), made with `/context-request` and tracked as `active`, `answered`, `closed` or `obsolete`. |
 | **Dashboard** | A read-only HTML page, written by `/dashboard`, that shows every project under the current folder side by side. |
-| **Decision (`DEC-`)** | A decision taken from the request or from a confirmed answer, listed in `01_discovery/decisions.md`. |
+| **Decision (`DEC-`)** | A decision taken from the request or from a confirmed answer, listed in `2_work/decisions.md`. |
 | **Definition of Ready / Done (DoR / DoD)** | The checks a story must pass before it may start (Ready) and before it may close (Done), applied by `/story-status`; a failed check warns by default and blocks in strict mode. |
 | **EARS** | A sentence pattern for requirements, such as "When <trigger>, the system shall <response>.", that turns a confirmed answer into a testable requirement (`REQ-EARS-`). |
 | **Enabler** | A story for technical work that must exist before value stories can work (for example an integration), which names the capability it supports and the evidence that closes it. |
@@ -296,7 +296,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Maturity score** | A number from 0 to 1, shown by `/maturity` and `/status`, that tracks progress (the share of closed gaps, averaged with an evidence score when there is one) and is not a gate. |
 | **MCP** | Model Context Protocol, an optional local server (the `mcp` extra) that offers Sentinel's commands as tools to an AI assistant. |
 | **Pending mark** | A place in the brief that waits for an answer: `⏳ PENDING (GAP-X)` waits for the client, `⏳ PENDING DOMAIN (GAP-X)` for a domain team, and `[PENDING INPUT]` plays the same role in v1 briefs and backlog stories. |
-| **PRD** | The product requirements document, `03_specs/prd.md`, written by `/specs`. |
+| **PRD** | The product requirements document, `3_deliverables/prd/prd.md`, written by `/specs`. |
 | **Pre-mortem** | A stress test that imagines the project has failed and asks why; one of the techniques of `/challenge`. |
 | **Profile** | What kind of system the brief describes, one or more of `UI` (screens and backend), `API` (backend or API), `BAT` (batch or pipeline), `INT` (third-party integration), `MIG` (legacy migration), `REG` (regulatory), `MT` (multi-tenant platform). |
 | **Readiness matrix** | The table written by `/maturity` that shows, for each lens and area, what is confirmed, assumed or still open. |
@@ -304,7 +304,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Release series** | A project split with `/split` into releases `r1`, `r2`, ..., each with its own brief, specs and backlog under the same workspace. |
 | **Seed** | A short statement of confirmed or pending truth, such as "Payments are out of scope.", that keeps assistants from reinterpreting the request each time. |
 | **Severity** | How much a gap matters: critical, high, medium or low; critical and high block by default. |
-| **Slice plan** | `04_backlog/SLICE-PLAN.md`, written by `/backlog`: the order in which stories can be built as thin end-to-end slices. |
+| **Slice plan** | `3_deliverables/backlog/SLICE-PLAN.md`, written by `/backlog`: the order in which stories can be built as thin end-to-end slices. |
 | **Spec unit (`SPEC-U-`)** | A small, bounded piece of the spec with links to its sources, written by `/specs`; `/backlog` derives one value story from each. |
 | **Stage** | Where the project is in the lifecycle, shown by `/status`, from `DISCOVERY_RAW` to `READY_FOR_BACKLOG`; see [The lifecycle](#the-lifecycle). |
 | **Stakeholder** | A person registered with `/stakeholders` as the owner of a topic, so the interview script routes questions to them. |

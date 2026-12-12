@@ -37,10 +37,10 @@ Every workspace is created with its own `.gitignore`. It keeps the evidence and 
 
 | Tracked | Left out (rebuildable) |
 |---------|------------------------|
-| `00_raw/`, discovery files, requirements, brief, specs, backlog, quality, traceability | `memory.lancedb/` (rebuild with `/reindex PROJECT_ID`) |
-| `state.json` (the durable state) | `08_context_packs/views/*.html` and the release views `08_context_packs/rN/views/*.html` (rebuild with `/view`) |
-| `07_changes/` (the change history) | `08_context_packs/synthetic/` |
-| Release outputs (`03_specs/rN/`, `04_backlog/rN/`, ...) | `.series_work/` (the release mirrors: a full copy of the workspace per release, raw sources included; the release commands rebuild them) |
+| `1_sources`, discovery files, requirements, brief, specs, backlog, quality, traceability | `.sentinel/cache/memory` (rebuild with `/reindex PROJECT_ID`) |
+| `state.json` (the durable state) | `3_deliverables/views/*.html` and the release views `3_deliverables/releases/R<n>/views/*.html` (rebuild with `/view`) |
+| `1_sources` (the change history) | `3_deliverables/synthetic` |
+| Release outputs (`3_deliverables/releases/R<n>/specs`, `3_deliverables/releases/R<n>/backlog`, ...) | `.sentinel/cache/series` (the release mirrors: a full copy of the workspace per release, raw sources included; the release commands rebuild them) |
 | | `.sentinel/` (the derived state, the command log, local themes, the lock) |
 
 A workspace created before these rules existed gets the missing lines appended to its `.gitignore` the next time `/init` or `/ingest` runs on it, or before a release command writes its mirror. Lines you added yourself are kept.
@@ -108,7 +108,7 @@ Each workspace's own `.gitignore` still keeps its rebuildable files out; the roo
 
 ## Audit trail
 
-A command that only reads, such as `/status`, rewrites no artifact: it adds to the command log and `last_command` only, so a `git status` after it shows no workspace change except those. Git history plus the workspace's own logs answer "who decided what and when": `01_discovery/decisions.md`, `01_discovery/gap_resolution_log.md`, `01_discovery/agent_annotation_log.md` and `07_changes/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log in `.sentinel/` is local and not committed.
+A command that only reads, such as `/status`, rewrites no artifact: it adds to the command log and `last_command` only, so a `git status` after it shows no workspace change except those. Git history plus the workspace's own logs answer "who decided what and when": `2_work/decisions.md`, `2_work/gap_resolution_log.md`, `2_work/agent_annotation_log.md` and `2_work/sync_reports/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log in `.sentinel/` is local and not committed.
 
 **Next:** [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use) (handling client data), the [start page](00-user-guide.md), the [artifact reference](14-what-each-step-produces.md) and [Traceability and memory](17-traceability-and-memory.md).
 

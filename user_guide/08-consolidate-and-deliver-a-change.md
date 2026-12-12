@@ -28,15 +28,15 @@ A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, 
 
 | You give | Sentinel writes (under `workspaces/ALTA_PROV/`) |
 |---|---|
-| The consolidation of each decision that touches the request | `01_discovery/CHG-001/consolidation_control.md` (internal, not for sending) |
+| The consolidation of each decision that touches the request | `4_changes/CHG-001/2_work/consolidation_control.md` (internal, not for sending) |
 | The class of each open question (`--impact`) | the verdict of the change and the seal of the final brief |
-| `/brief --change` | `02_requirements/CHG-001/project-brief.md` (the working brief) |
-| `/export` without `--final` | the working draft: `08_context_packs/exports/CHG-001-project-brief.md` until a final exists, then `CHG-001-project-brief-draft.md` |
-| `/export --final` | `08_context_packs/exports/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
-| `/specs --change` | `03_specs/CHG-001/specs.md`, `03_specs/CHG-001/prd.md`, `03_specs/CHG-001/units/` |
-| `/backlog --change` | `04_backlog/EPIC-CHG-001.md`, `04_backlog/US-001.md` ..., `04_backlog/CHG-001/SLICE-PLAN.md` |
-| `/quality --change` | `05_quality/CHG-001/` (test cases `TC-001.md` ... and `backlog_readiness_audit.md`) |
-| `/refine-backlog --change`, `/compose --change` | `04_backlog/CHG-001/refinements/`, `03_specs/CHG-001/compositions/` |
+| `/brief --change` | `4_changes/CHG-001/3_deliverables/brief/project-brief.md` (the working brief) |
+| `/export` without `--final` | the working draft: `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` until a final exists, then `CHG-001-project-brief-draft.md` |
+| `/export --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
+| `/specs --change` | `4_changes/CHG-001/3_deliverables/specs/specs.md`, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `4_changes/CHG-001/3_deliverables/specs/units` |
+| `/backlog --change` | `3_deliverables/backlog/EPIC-CHG-001.md`, `3_deliverables/backlog/US-001.md` ..., `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md` |
+| `/quality --change` | `4_changes/CHG-001/3_deliverables/tests` (test cases `TC-001.md` ... and `backlog_readiness_audit.md`) |
+| `/refine-backlog --change`, `/compose --change` | `4_changes/CHG-001/2_work/refinements`, `4_changes/CHG-001/2_work/compositions` |
 
 ## 1. See whether the change is ready
 
@@ -58,7 +58,7 @@ This is the longest part of the page, and the order matters. The real order is: 
 
 **Tell the assistant:** "Compile the brief of CHG-001."
 
-**You'll see:** The brief of the change is written to `02_requirements/CHG-001/project-brief.md`, and the answer counts what is still pending in it.
+**You'll see:** The brief of the change is written to `4_changes/CHG-001/3_deliverables/brief/project-brief.md`, and the answer counts what is still pending in it.
 
 **What it means:** The brief is built from the confirmed extraction, the answers and the decisions. Pending lines are the open questions that do not block the conversation but are not answered yet; in the example there are nine and none blocks.
 
@@ -120,7 +120,7 @@ If you ask for the final brief now, it is refused:
 
 ```text
 $ python -m sentinel /export ALTA_PROV --artifact brief --change CHG-001 --final
-sentinel error: /export --final refused: 3 element(s) of CHG-001 not consolidated (BR-02, Decision 1, Decision 3). Propose the text with /extract ALTA_PROV --change CHG-001 --consolidate PATH (worksheet: 01_discovery/CHG-001/consolidation_control.md), confirm each one with --confirm-replacement ID or mark --keep-text ID --gap GAP --reason TEXT.
+sentinel error: /export --final refused: 3 element(s) of CHG-001 not consolidated (BR-02, Decision 1, Decision 3). Propose the text with /extract ALTA_PROV --change CHG-001 --consolidate PATH (worksheet: 4_changes/CHG-001/2_work/consolidation_control.md), confirm each one with --confirm-replacement ID or mark --keep-text ID --gap GAP --reason TEXT.
 next step: /extract ALTA_PROV --change CHG-001 --consolidate PATH (skill: sentinel-project-brief §Consolidating the change brief)
 [exit 4]
 ```
@@ -129,7 +129,7 @@ next step: /extract ALTA_PROV --change CHG-001 --consolidate PATH (skill: sentin
 
 **You'll see:** For each element, its new text next to the decision it comes from. `/status --change` counts how many are included, modified, excluded or pending. The final brief carries the decisions applied with their `GAP` reference, the requirements as the literal text of the request (no EARS rows), what was left out only under 6.2 "Out of Scope", and the annex `A.decisions` with the record of decisions. The working export (the draft) does not change.
 
-**What it means:** A closed decision linked to an element that does not choose an option keeping the request text leaves the element pending to consolidate; the final export is refused until you confirm a replacement or keep the text, one element at a time, with your reason. The assistant never invents a sentence: a number, amount or date that is not in the request or in your answer, or a lost "no", is refused, and so is a "no" the request and your answer do not have, unless it declares an extension, which you confirm on its own. The consolidation table (`01_discovery/CHG-001/consolidation_control.md`) is internal; it is not part of what you send.
+**What it means:** A closed decision linked to an element that does not choose an option keeping the request text leaves the element pending to consolidate; the final export is refused until you confirm a replacement or keep the text, one element at a time, with your reason. The assistant never invents a sentence: a number, amount or date that is not in the request or in your answer, or a lost "no", is refused, and so is a "no" the request and your answer do not have, unless it declares an extension, which you confirm on its own. The consolidation table (`4_changes/CHG-001/2_work/consolidation_control.md`) is internal; it is not part of what you send.
 
 > **A decision that overrules a value reaches what was derived.** When a decision overrules a value (here 1,000,000 against the request's 5,000,000), Sentinel finds, by the number, the elements that still carry the losing value. It looks for it in the requirement rows, the specs, the PRD, the stories and the test cases written from your proposals. `/validate --change` then says `INVALID`, with a check `decided_values` that names the element, the losing value and the files where it remains; confirming a replacement again marks the stories that still carry it `Stale`. The next step it prints is to propose that element again with the right statement (`/extract ALTA_PROV --change CHG-001 --proposals PROPOSALS`, then `/next --change CHG-001` walks you through `/brief`, the final export, `/specs`, `/backlog` and `/quality`); when those are done `/validate --change` says `VALID` again. A file of a closed release, or a story already Done or under way, is not regenerated by itself: it shows as a warning to review by hand. **Limit:** the detection is by number, also written in words for round quantities (`five million`, `cinco millones`). A paraphrase with no number (`a high amount`) is not detected, so read the statement of every proposal that touches a decided question before you confirm it ([Open a change](07-open-a-change.md#6-extract-the-request-element-by-element) shows the one of `BR-02`). In the example, with the statement of `BR-02` written as 1,000,000, `/validate --change` finds nothing.
 
@@ -146,7 +146,7 @@ $ python -m sentinel /validate ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "verdict": "INVALID",
   "findings": [
-    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+    "4_changes/CHG-001/3_deliverables/brief/requirements.md, 4_changes/CHG-001/3_deliverables/prd/prd.md, 4_changes/CHG-001/3_deliverables/specs/specs.md, 4_changes/CHG-001/3_deliverables/specs/units/SPEC-U-003.md, 4_changes/CHG-001/3_deliverables/tests/TC-003.md, 3_deliverables/backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
   ],
   "checks": [
     {
@@ -178,7 +178,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 }
 ```
 
-The working brief (`02_requirements/CHG-001/project-brief.md`) keeps the words of the request, so `Decision 1` still reads 5,000,000 there. The consolidated text is in the final brief, which is the one you send.
+The working brief (`4_changes/CHG-001/3_deliverables/brief/project-brief.md`) keeps the words of the request, so `Decision 1` still reads 5,000,000 there. The consolidated text is in the final brief, which is the one you send.
 
 The file has one block per element: `### BR-02`, `Decision: GAP-...`, `Lines: 31` and `Text: ...` (the labels are `Decisión:`, `Líneas:` and `Texto:` in a Spanish change; see the example in the skill `sentinel-project-brief`). The file of the example is `tests/fixtures/inc9b/change_consolidation_en.md`:
 
@@ -293,7 +293,7 @@ Send the file whose header says `Status: final`, which is `CHG-001-project-brief
 
 **Tell the assistant:** "Give me the change specs an AI can build from."
 
-**You'll see:** `/specs --change CHG-001` writes `03_specs/CHG-001/specs.md`: one section per functionality (the surface of the border the requirements act on), each with eight blocks (objective, as-is, to-be, interfaces it touches, no regression, decisions that affect it, assumptions and open items, order and dependencies). Every block quotes what is registered, with the line it comes from, and says `sin dato registrado` when there is nothing: it never invents. The same command writes the PRD of the change, `03_specs/CHG-001/prd.md`, in the format of the project PRD, built from the consolidated final text.
+**You'll see:** `/specs --change CHG-001` writes `4_changes/CHG-001/3_deliverables/specs/specs.md`: one section per functionality (the surface of the border the requirements act on), each with eight blocks (objective, as-is, to-be, interfaces it touches, no regression, decisions that affect it, assumptions and open items, order and dependencies). Every block quotes what is registered, with the line it comes from, and says `sin dato registrado` when there is nothing: it never invents. The same command writes the PRD of the change, `4_changes/CHG-001/3_deliverables/prd/prd.md`, in the format of the project PRD, built from the consolidated final text.
 
 ```text
 /specs ALTA_PROV --change CHG-001
@@ -302,7 +302,7 @@ Send the file whose header says `Status: final`, which is `CHG-001-project-brief
 ```json
 {
   "change_id": "CHG-001",
-  "path": "03_specs/CHG-001/specs.md",
+  "path": "4_changes/CHG-001/3_deliverables/specs/specs.md",
   "units": ["SPEC-U-001", "SPEC-U-002", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006", "SPEC-U-007"],
   "functionalities": ["FUN-01", "FUN-02", "FUN-03", "FUN-04"],
   "preserved": ["REQ-EARS-003", "REQ-EARS-008"],
@@ -310,7 +310,7 @@ Send the file whose header says `Status: final`, which is `CHG-001-project-brief
 }
 ```
 
-(Abridged: the output goes on with the report and the path of the PRD, `03_specs/CHG-001/prd.md`.) The four functionalities of the example are `FUN-01 Approval history`, `FUN-02 Approval inbox`, `FUN-03 Approval by amount` and `FUN-04 Suppliers table`; the two `preserved` rows are the `UNCHANGED` ones.
+(Abridged: the output goes on with the report and the path of the PRD, `4_changes/CHG-001/3_deliverables/prd/prd.md`.) The four functionalities of the example are `FUN-01 Approval history`, `FUN-02 Approval inbox`, `FUN-03 Approval by amount` and `FUN-04 Suppliers table`; the two `preserved` rows are the `UNCHANGED` ones.
 
 If the final brief is missing or stale, the command says the PRD is pending and tells you to export first. When the final brief changes, the PRD and the specs are out of date and `/next --change` asks for them again. Specs or backlog from a version before 0.32 are read as `old`, and `/next --change` asks to generate them again.
 
@@ -318,7 +318,7 @@ If the final brief is missing or stale, the command says the PRD is pending and 
 
 ```text
 $ python -m sentinel /specs ALTA_PROV
-sentinel error: ALTA_PROV only has changes: there is no project 02_requirements/requirements.md for /specs
+sentinel error: ALTA_PROV only has changes: there is no project 3_deliverables/brief/requirements.md for /specs
 next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 [exit 4]
 ```
@@ -329,7 +329,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 
 **Tell the assistant:** "Slice the change into stories."
 
-**You'll see:** `/backlog --change CHG-001` cuts the stories by functionality under an epic of its own: the units of one functionality and one Delta become one story, a group of more than 5 units is split by SPIDR, and a new surface that stories use becomes an enabler that goes first. The change has its own plan, `04_backlog/CHG-001/SLICE-PLAN.md`. The preserved behavior comes as pass-to-pass criteria.
+**You'll see:** `/backlog --change CHG-001` cuts the stories by functionality under an epic of its own: the units of one functionality and one Delta become one story, a group of more than 5 units is split by SPIDR, and a new surface that stories use becomes an enabler that goes first. The change has its own plan, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`. The preserved behavior comes as pass-to-pass criteria.
 
 ```text
 /backlog ALTA_PROV --change CHG-001
@@ -339,7 +339,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 {
   "change_id": "CHG-001",
   "epic": "EPIC-CHG-001",
-  "path": "04_backlog/EPIC-CHG-001.md",
+  "path": "3_deliverables/backlog/EPIC-CHG-001.md",
   "stories": ["US-001", "US-002", "US-003", "US-004", "US-005"],
   "change_requests": [],
   "stale": [],
@@ -354,7 +354,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 
 **Tell the assistant:** "Check the quality of this change's stories."
 
-**You'll see:** `/quality --change CHG-001` audits only the stories of the change, writes `05_quality/CHG-001/` (test cases and the readiness audit, in the change's language) and keeps the verdict in the change, so `/status --change CHG-001` shows it and the project's own `/quality` is untouched. `/next --change CHG-001` asks for it between the backlog and the validation; if you edit a story afterwards it asks again.
+**You'll see:** `/quality --change CHG-001` audits only the stories of the change, writes `4_changes/CHG-001/3_deliverables/tests` (test cases and the readiness audit, in the change's language) and keeps the verdict in the change, so `/status --change CHG-001` shows it and the project's own `/quality` is untouched. `/next --change CHG-001` asks for it between the backlog and the validation; if you edit a story afterwards it asks again.
 
 ```text
 /quality ALTA_PROV --change CHG-001
@@ -457,15 +457,15 @@ In an answer file, an assumption is `Decision status: assumption` with `Validate
 
 | You need | Command | File |
 |---|---|---|
-| The brief as a page | `/view ALTA_PROV --artifact brief --change CHG-001` | `08_context_packs/views/CHG-001-brief.html` |
-| The questions as a page | `/view ... --artifact gaps --change CHG-001` | `08_context_packs/views/CHG-001-gaps.html` |
-| The border explained, surface by surface | `/view ... --artifact borde --change CHG-001` | `08_context_packs/views/CHG-001-borde.html` |
-| The decisions by domain | `/view ... --artifact decisiones --change CHG-001` | `08_context_packs/views/CHG-001-decisiones.html` |
-| The diagrams of the change | `/view ... --artifact diagrams --change CHG-001` | `08_context_packs/views/CHG-001-diagrams.html` |
-| The brief to send | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | `08_context_packs/exports/CHG-001-project-brief.md` |
-| The border and the decisions to send | `/export ... --artifact borde --change CHG-001`, `--artifact decisiones` | `08_context_packs/exports/CHG-001-borde.md`, `CHG-001-decisiones.md` |
-| The questions to send | `/export ... --artifact gaps --change CHG-001` (`--format interview` or `faq`) | `08_context_packs/exports/` |
-| Specs, PRD, stories, test cases | open the files | `03_specs/CHG-001/`, `04_backlog/`, `05_quality/CHG-001/` |
+| The brief as a page | `/view ALTA_PROV --artifact brief --change CHG-001` | `3_deliverables/views/CHG-001-brief.html` |
+| The questions as a page | `/view ... --artifact gaps --change CHG-001` | `3_deliverables/views/CHG-001-gaps.html` |
+| The border explained, surface by surface | `/view ... --artifact borde --change CHG-001` | `3_deliverables/views/CHG-001-borde.html` |
+| The decisions by domain | `/view ... --artifact decisiones --change CHG-001` | `3_deliverables/views/CHG-001-decisiones.html` |
+| The diagrams of the change | `/view ... --artifact diagrams --change CHG-001` | `3_deliverables/views/CHG-001-diagrams.html` |
+| The brief to send | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
+| The border and the decisions to send | `/export ... --artifact borde --change CHG-001`, `--artifact decisiones` | `4_changes/CHG-001/3_deliverables/exports/borde.md`, `CHG-001-decisiones.md` |
+| The questions to send | `/export ... --artifact gaps --change CHG-001` (`--format interview` or `faq`) | `3_deliverables/exports` |
+| Specs, PRD, stories, test cases | open the files | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog`, `4_changes/CHG-001/3_deliverables/tests` |
 
 **What accepts `--change`.** `/view --change` takes `brief`, `gaps`, `borde`, `decisiones`, `diagrams`, `prototype`, `prototype-manual`, `prototype-trace` and `release-guide`; the last four need their source (a prototype, a split): without it they answer `Artifact not generated yet`. `/export --change` takes `brief`, `gaps`, `borde`, `decisiones` and `release-guide` (which needs a split: it answers `release-guide.md is missing ... it was not generated yet`). The commands that take `--change` are `/ingest`, `/gaps`, `/resolve-gaps`, `/sources`, `/harvest`, `/cross`, `/self-review`, `/sync`, `/challenge`, `/scrutinize`, `/annotate`, `/extract`, `/brief`, `/export`, `/view`, `/specs`, `/backlog`, `/quality`, `/validate`, `/next`, `/status`, `/assume`, `/split`, `/prototype`, `/refine-backlog` and `/compose`.
 
@@ -494,7 +494,7 @@ next step: /view ALTA_PROV --artifact diagrams --change CHG-001 (skill: sentinel
 ## If something goes wrong
 
 - **`/export --final` is refused.** Either an element is not consolidated yet (`3 element(s) of CHG-001 not consolidated`: use the commands of [the consolidation](#apply-the-decisions-to-the-brief-text)) or the verdict is `NOT_READY` (class or answer each open question; the message names the command). Either way it is not a failure: it is the order of the steps.
-- **`/export --final` says the brief is missing.** The brief of the change is not compiled yet: `/brief ALTA_PROV --change CHG-001` first (`02_requirements/CHG-001/project-brief.md is missing, so brief cannot be exported`, exit 4).
+- **`/export --final` says the brief is missing.** The brief of the change is not compiled yet: `/brief ALTA_PROV --change CHG-001` first (`4_changes/CHG-001/3_deliverables/brief/project-brief.md is missing, so brief cannot be exported`, exit 4).
 - **`/next --change` says `consolidate` or `consolidate_confirm`.** An element is pending to consolidate or to confirm; use the commands of step 2. `/next` always names the step in progress (`crosses`, `cross_new_surfaces`, `extract_inventory`, ...), and `/status --change CHG-001` shows the cross-reads and the coverage.
 - **`/specs`, `/backlog`, `/quality`, `/brief` or `/maturity` is refused in a workspace with only changes.** Add `--change CHG-001`. `/maturity` has no change form: use `/next --change`.
 - **The stories are `Stale`.** A modified or removed requirement affected stories of the project; the answer says which (`Affects`). Those become `Stale`, or get a change request when they are already implemented. `/backlog` does not refuse a `Stale` story until a health check has recorded it: run `/health ALTA_PROV` after a change reaches the stories and before you rebuild the backlog (see [A new source midway](10-new-source-midway.md#4-stale-stories)).

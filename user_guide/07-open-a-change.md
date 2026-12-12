@@ -32,13 +32,13 @@ If your project started without Sentinel, or you hold a request, minutes and a b
 
 | You give | Sentinel writes (under `workspaces/ALTA_PROV/`) |
 |---|---|
-| The request, with `/ingest --change` | `00_raw/09_request/change-request.md` (source `F-01`), `01_discovery/CHG-001/gaps.md` |
-| The answers about the scope | `07_changes/00_client_responses/scope.md` and a resolution report next to it |
-| The documents of the current system, with a role | `00_raw/06_baseline/` (baseline), `00_raw/08_new_design/` (design of the change), `00_raw/02_technology_context/harvest/` (harvest) |
-| The cross-reads | `01_discovery/CHG-001/crosses/` (`diseno.json`, `contradicciones.json`, `crosses.md`) and `01_discovery/CHG-001/coherence/view.md` |
-| The extraction | `02_requirements/CHG-001/extraction/` (`inventory.json`, `proposals_template.md`, `reading_plan.md`, `proposals.json`, `review.md`, `submitted/`, `verify/`) |
+| The request, with `/ingest --change` | `4_changes/CHG-nnn/1_sources/request/change-request.md` (source `F-01`), `4_changes/CHG-001/2_work/gaps.md` |
+| The answers about the scope | `4_changes/CHG-nnn/1_sources/answers/scope.md` and a resolution report next to it |
+| The documents of the current system, with a role | `1_sources/technology` (baseline), `1_sources/design` (design of the change), `2_work/harvest` (harvest) |
+| The cross-reads | `.sentinel/state/changes/CHG-001/crosses` (`diseno.json`, `contradicciones.json`, `crosses.md`) and `4_changes/CHG-001/2_work/coherence/view.md` |
+| The extraction | `4_changes/CHG-001/2_work/extraction` (`inventory.json`, `proposals_template.md`, `reading_plan.md`, `proposals.json`, `review.md`, `submitted/`, `verify/`) |
 
-Every file Sentinel writes is changed only by Sentinel: you never edit it. The folder `07_changes/` also receives what `/sync` brings in and the implementation findings; [What each step produces](14-what-each-step-produces.md) lists its sub-folders.
+Every file Sentinel writes is changed only by Sentinel: you never edit it. The folder `1_sources` also receives what `/sync` brings in and the implementation findings; [What each step produces](14-what-each-step-produces.md) lists its sub-folders.
 
 ## 1. Open the change
 
@@ -68,7 +68,7 @@ After `/init`, the same `/ingest` prints (abridged):
 {
   "project_id": "ALTA_PROV",
   "change_id": "CHG-001",
-  "gaps_path": ".../workspaces/ALTA_PROV/01_discovery/CHG-001/gaps.md",
+  "gaps_path": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/gaps.md",
   "gap_counts": { "open": 3, "closed": 0, "blocking_open": 2, "total": 3 },
   "round": "scope",
   "next_step": {
@@ -126,7 +126,7 @@ Printed (abridged):
   "change_id": "CHG-001",
   "round": "lenses",
   "border": [
-    { "zone": "nuevo", "type": "pantalla", "name": "Approval inbox", "cite": "07_changes/00_client_responses/scope.md#GAP-SCOPE" },
+    { "zone": "nuevo", "type": "pantalla", "name": "Approval inbox", "cite": "4_changes/CHG-nnn/1_sources/answers/scope.md#GAP-SCOPE" },
     ...
   ],
   "closed": ["GAP-SCOPE"],
@@ -158,7 +158,7 @@ Other roles you can name: "this is the prototype of the new design" (`diseno_nue
 
 **You'll see:** The document registered as a source with its role and its `F-NN`. If the request cites another version of it (by name or content), a blocking question opens asking which version governs.
 
-**What it means:** Do not copy the file into `00_raw/` by hand: a file Sentinel did not register never closes a question. Only a document registered as the baseline can close a question by pointing at it (`Closure reason: by_baseline`). `/next --change` asks for the baseline before the lenses.
+**What it means:** Do not copy the file into `1_sources` by hand: a file Sentinel did not register never closes a question. Only a document registered as the baseline can close a question by pointing at it (`Closure reason: by_baseline`). `/next --change` asks for the baseline before the lenses.
 
 ```text
 /sources ALTA_PROV --load input/sad.md --role linea_de_base --change CHG-001
@@ -169,11 +169,11 @@ Other roles you can name: "this is the prototype of the new design" (`diseno_nue
 {
   "source_id": "F-03",
   "role": "linea_de_base",
-  "path": "workspaces/ALTA_PROV/00_raw/06_baseline/sad.md",
+  "path": "workspaces/_own/projects/ALTA_PROV/1_sources/technology/sad.md",
   "change_id": "CHG-001",
   "reused": false,
   "validity": "current",
-  "message": "F-03 registered as linea_de_base, in CHG-001: `workspaces/ALTA_PROV/00_raw/06_baseline/sad.md`"
+  "message": "F-03 registered as linea_de_base, in CHG-001: `workspaces/_own/projects/ALTA_PROV/1_sources/technology/sad.md`"
 }
 ```
 
@@ -185,7 +185,7 @@ The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
 ### GAP-GOVERNANCE-CONSTRAINTS
 - Answer: What the baseline of the Purchasing backoffice says applies to this change without changes.
 - Owner / source: Architecture and Purchasing head
-- Evidence or reference: `00_raw/06_baseline/sad.md` "supplier data is kept for seven years"
+- Evidence or reference: `1_sources/technology/sad.md` "supplier data is kept for seven years"
 - Decision status: confirmed
 - Closure reason: by_baseline
 ```
@@ -196,7 +196,7 @@ The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
 
 In the example, six questions close (quality, technology deep dive, governance constraints, glossary, delivery readiness and rollout environments); `gap_counts` goes to `open 9, closed 7, blocking_open 1, total 16`. The one blocking question left is the objective, which no document answers.
 
-A question closes by the baseline only inside a change, only when you confirmed the answer, only when the cited file is a current source registered as the baseline, and only when the quote is a literal piece of that file, at least 20 characters long. A file copied by hand into `00_raw/`, the harvest (it is Sentinel's reading, not a source), a prior plan, the design of what is new, or the note of the change itself is rejected, and the message says which and how to register it. If the quote is not found the question stays answered but open, with a message saying why. Copy the sentence; do not paraphrase it. When the assistant is not sure a document really answers a question, it should ask you instead of closing it.
+A question closes by the baseline only inside a change, only when you confirmed the answer, only when the cited file is a current source registered as the baseline, and only when the quote is a literal piece of that file, at least 20 characters long. A file copied by hand into `1_sources`, the harvest (it is Sentinel's reading, not a source), a prior plan, the design of what is new, or the note of the change itself is rejected, and the message says which and how to register it. If the quote is not found the question stays answered but open, with a message saying why. Copy the sentence; do not paraphrase it. When the assistant is not sure a document really answers a question, it should ask you instead of closing it.
 
 **If nothing is built yet,** tell the assistant to waive the baseline and give the reason:
 
@@ -241,7 +241,7 @@ Nothing is blocking now, but `/next --change` does not go on to the extraction y
   "ears_rows": ["REQ-EARS-003"]
 ```
 
-The question in `01_discovery/CHG-001/gaps.md` (medium, origin `coverage`):
+The question in `4_changes/CHG-001/2_work/gaps.md` (medium, origin `coverage`):
 
 - description: GAP-ACCEPTANCE was answered again with 1 rule(s) (REQ-EARS-003) and the rules in force are 2 (REQ-EARS-001, REQ-EARS-002). The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-003. It does not cover: REQ-EARS-002. Until you answer, nothing earlier is marked replaced.
 - question: Does the new answer replace or complement the earlier one? Options: (A) it replaces what it covers (REQ-EARS-001 -> REQ-EARS-003) and what it does not cover stays in force (REQ-EARS-002); (B) it complements: the new rules are added and nothing is replaced.
@@ -275,7 +275,7 @@ The change is crossed with three things: the system as it is built, the new desi
 
 The cross-read with the built system is the harvest. If you registered a baseline, `/next --change` requires it: the step `crosses` names `/harvest ALTA_PROV --source FILE --change CHG-001` as a missing cross-read. It is skipped only with `/cross ... --kind linea_de_base --skip --reason "..."`.
 
-The harvest can list documents next to repositories. Its file starts with `## B0 Inventory` and a line `- doc: sad — 00_raw/06_baseline/sad.md`; each claim cites `[FACT sad:sad.md]`. The blocks are described under [When the code is on your machine](#when-the-code-is-on-your-machine). On a workspace that only has changes the harvest needs the change: without `--change` it refuses and names the one to use.
+The harvest can list documents next to repositories. Its file starts with `## B0 Inventory` and a line `- doc: sad — 1_sources/technology/sad.md`; each claim cites `[FACT sad:sad.md]`. The blocks are described under [When the code is on your machine](#when-the-code-is-on-your-machine). On a workspace that only has changes the harvest needs the change: without `--change` it refuses and names the one to use.
 
 ```text
 /harvest ALTA_PROV --source input/harvest.md --change CHG-001
@@ -301,12 +301,12 @@ next step: /harvest ALTA_PROV --source input\harvest.md --change CHG-001 (skill:
 
 Inside a change, a divergence between the documents and what is built opens a question in the change's language with a third way out: "Which governs: what is built, what the request says, or does it have to be built or fixed in this change?". The two `NOT FOUND` lines come back as candidate new surfaces (see below). A harvest of the project keeps the shorter question.
 
-A document the harvest cites from `00_raw/` must be loaded first. Otherwise the whole file is rejected and the message says how to load it:
+A document the harvest cites from `1_sources` must be loaded first. Otherwise the whole file is rejected and the message says how to load it:
 
 ```text
 $ python -m sentinel /harvest ALTA_PROV --source input/harvest-outside.md --change CHG-001
 sentinel error: Harvest rejected:
-- document 'other-manual' (00_raw/06_baseline/architecture-old.md) is not in the workspace
+- document 'other-manual' (1_sources/technology/architecture-old.md) is not in the workspace
 Load it with /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 and run /harvest again.
 next step: /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 (skill: sentinel-sync)
 [exit 3]
@@ -453,7 +453,7 @@ Once the three cross-reads and the new surfaces are decided, `/next --change` as
 
 **Tell the assistant:** "Check whether the lenses of CHG-001 agree."
 
-**You'll see:** A view of the change by lenses (scope, business, product, design, technical) that Sentinel writes at `01_discovery/CHG-001/coherence/view.md`. The assistant reads it for conflicts and for missing counterparts (a screen with no endpoint, a rule with no step) and reports each with literal quotes. Each one opens a question. Deterministic checks run alongside; their warnings are leads, not questions.
+**You'll see:** A view of the change by lenses (scope, business, product, design, technical) that Sentinel writes at `4_changes/CHG-001/2_work/coherence/view.md`. The assistant reads it for conflicts and for missing counterparts (a screen with no endpoint, a rule with no step) and reports each with literal quotes. Each one opens a question. Deterministic checks run alongside; their warnings are leads, not questions.
 
 **What it means:** If you read it and found nothing, or it does not apply, say so and give the reason: the step is recorded as read or waived. If the change moves afterwards, the reading goes stale and `/next --change` asks for it again. What moves it includes the request, the border, the cross-reads, a harvest (the harvest is shared by the whole workspace, so a harvest run for another change also does) and the language of the change. A waive (`--skip --reason`) clears the step on a change that was already finished before this reading existed.
 
@@ -478,7 +478,7 @@ The client sends version 2 of the request (or a new prototype, or the baseline y
 
 **Tell the assistant:** "The client sent a new version of the request for CHG-001; it replaces the first one." The assistant loads it with the role it plays and asks you which version governs before it confirms: the newest never wins on its own. Then: "Cross only what the new request touched."
 
-**You'll see:** A report, `01_discovery/CHG-001/sync_report.md`, with the claims Sentinel carried (their quote is still literal in the new version, so their questions and answers stay as they were), the claims and elements to read again, and the exact command to record them. `/next --change CHG-001` asks for `crosses` with `--delta`; a design version always asks for it. If you did not confirm which version governs, `/next --change` names it once, with the command.
+**You'll see:** A report, `4_changes/CHG-001/2_work/sync_report.md`, with the claims Sentinel carried (their quote is still literal in the new version, so their questions and answers stay as they were), the claims and elements to read again, and the exact command to record them. `/next --change CHG-001` asks for `crosses` with `--delta`; a design version always asks for it. If you did not confirm which version governs, `/next --change` names it once, with the command.
 
 **What it means:** Nothing is crossed again from scratch. The delta replaces only the touched claims; a question you already answered stays answered unless its claim changed. A baseline loaded after the harvest asks for the harvest again.
 
@@ -521,7 +521,7 @@ Before the lenses close, you can ask what nobody is asking.
 
 **Tell the assistant:** "Challenge the change CHG-001: what is nobody asking?" (or "scrutinize it by lens", "read it for meaning").
 
-**You'll see:** The assistant writes its findings quoting only the change's own text (the request, your answers, the brief, the baseline and the design) and Sentinel checks each quote. The questions open in the change (`01_discovery/CHG-001/gaps.md`), the report is `challenge_report.md` (or `scrutiny_report.md`, `agent_annotation_log.md`) next to it, and a blocking question makes `/next --change` ask for the lenses again. The project's own gaps do not move.
+**You'll see:** The assistant writes its findings quoting only the change's own text (the request, your answers, the brief, the baseline and the design) and Sentinel checks each quote. The questions open in the change (`4_changes/CHG-001/2_work/gaps.md`), the report is `challenge_report.md` (or `scrutiny_report.md`, `agent_annotation_log.md`) next to it, and a blocking question makes `/next --change` ask for the lenses again. The project's own gaps do not move.
 
 ```text
 /challenge ALTA_PROV --source input/challenge.json --change CHG-001
@@ -571,9 +571,9 @@ The implementability probe and the anchors review do not go with `--change`.
 }
 ```
 
-All the extraction files are in `02_requirements/CHG-001/extraction/` (not in `01_discovery`). Sentinel finds the elements by their ids: `BR-01`, `AC-01`, `Story 1`, `Decision 1` in an English request, or `RN-`, `CA-`, `HU-`, `PD-` in a Spanish one, and by the headings (Rules, Acceptance criteria, Stories, Decisions). The rest are sections.
+All the extraction files are in `4_changes/CHG-001/2_work/extraction` (not in `2_work`). Sentinel finds the elements by their ids: `BR-01`, `AC-01`, `Story 1`, `Decision 1` in an English request, or `RN-`, `CA-`, `HU-`, `PD-` in a Spanish one, and by the headings (Rules, Acceptance criteria, Stories, Decisions). The rest are sections.
 
-**The proposals.** The assistant fills a copy of `proposals_template.md` (copy it outside `02_requirements`), one block per element: how it is treated, the lines it read, and a quote word for word.
+**The proposals.** The assistant fills a copy of `proposals_template.md` (copy it outside `3_deliverables/brief`), one block per element: how it is treated, the lines it read, and a quote word for word.
 
 | Treatment | Use it for | Fields |
 |---|---|---|
@@ -606,7 +606,7 @@ $ python -m sentinel /validate ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "verdict": "INVALID",
   "findings": [
-    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+    "4_changes/CHG-001/3_deliverables/brief/requirements.md, 4_changes/CHG-001/3_deliverables/prd/prd.md, 4_changes/CHG-001/3_deliverables/specs/specs.md, 4_changes/CHG-001/3_deliverables/specs/units/SPEC-U-003.md, 4_changes/CHG-001/3_deliverables/tests/TC-003.md, 3_deliverables/backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
   ],
   "checks": [
     {
@@ -747,7 +747,7 @@ The first line writes `extraction/verify/001-sample.md` with ten elements chosen
 }
 ```
 
-**How you know it worked.** The brief shows the harvest coverage per tag. After `/brief` again, `02_requirements/project-brief.md` says:
+**How you know it worked.** The brief shows the harvest coverage per tag. After `/brief` again, `3_deliverables/brief/project-brief.md` says:
 
 ```text
 - Harvested repositories: `suppliers-api`
@@ -756,7 +756,7 @@ The first line writes `extraction/verify/001-sample.md` with ten elements chosen
 
 and the inference is a line marked `(inferred)`. The two questions are listed in the brief's table of open questions: `GAP-HRV-AD7434EF` (low, the topic the code cannot answer) and `GAP-HRV-B42867F4` (high, the divergence).
 
-**If something goes wrong.** The assistant rejects the harvest and lists each bad line, for example a fact without its file, or a repository not declared in the inventory block. One bad line rejects the whole file. You may deliver one block at a time: the first file needs the inventory block, and a block delivered again replaces that block only. A `doc:` that points into `00_raw/` must be a document the workspace already has.
+**If something goes wrong.** The assistant rejects the harvest and lists each bad line, for example a fact without its file, or a repository not declared in the inventory block. One bad line rejects the whole file. You may deliver one block at a time: the first file needs the inventory block, and a block delivered again replaces that block only. A `doc:` that points into `1_sources` must be a document the workspace already has.
 
 ```text
 $ python -m sentinel /harvest ALTA_PROV --source input/harvest-bad.md
@@ -771,7 +771,7 @@ When a `doc:` points at a file the change has not loaded, the refusal says which
 ```text
 $ python -m sentinel /harvest ALTA_PROV --source input/harvest-other-manual.md --change CHG-001
 sentinel error: Harvest rejected:
-- document 'other-manual' (00_raw/06_baseline/architecture-old.md) is not in the workspace; loaded as change_baseline_sad_en.md
+- document 'other-manual' (1_sources/technology/architecture-old.md) is not in the workspace; loaded as change_baseline_sad_en.md
 Load it with /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 and run /harvest again.
 next step: /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 (skill: sentinel-sync)
 [exit 3]

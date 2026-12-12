@@ -30,16 +30,16 @@ Nothing moves to another folder. Each release gets a sub-folder next to the file
 
 ```text
 workspaces/ALTA_PROV/
-  02_requirements/
+  3_deliverables/brief
     project-brief.md       the whole project's brief
     series/                proposal, confirmed partition, index, release guide, scope changes
     r1/project-brief.md    the brief of release 1 (never edit it by hand)
     r2/project-brief.md
     r3/project-brief.md
-  03_specs/r1/   04_backlog/r1/   05_quality/r1/   06_traceability/r1/   08_context_packs/r1/
+  3_deliverables/releases/R1/specs   3_deliverables/releases/R1/backlog   3_deliverables/releases/R1/tests   3_deliverables/releases/R1/traceability   .sentinel/cache/releases/r1/packs
 ```
 
-A change keeps the same layout one level down: `02_requirements/CHG-001/series/`, `02_requirements/CHG-001/r1/`, `03_specs/CHG-001/r1/`, `04_backlog/CHG-001/r1/` and `08_context_packs/CHG-001/r1/`. The briefs of the releases are rebuilt whenever the whole brief changes.
+A change keeps the same layout one level down: `4_changes/CHG-001/2_work/series`, `4_changes/CHG-001/3_deliverables/releases/R1`, `4_changes/CHG-001/3_deliverables/releases/R1/specs`, `4_changes/CHG-001/3_deliverables/releases/R1/backlog` and `.sentinel/cache/changes/CHG-001/releases/r1/packs`. The briefs of the releases are rebuilt whenever the whole brief changes.
 
 | Goes in | Comes out |
 |---|---|
@@ -47,7 +47,7 @@ A change keeps the same layout one level down: `02_requirements/CHG-001/series/`
 | Your decision to move a unit | `series/scope_changes.md` and `.json` (dated record of every move) |
 | The closing check of a release | The release marked closed in `partition.json`, with the evidence file kept |
 | `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next`, `/health` | Their usual files, in the sub-folder `<layer>/rN/` |
-| `--release rN` on `/implementation-feedback` | `07_changes/05_implementation_feedback/rN/` (copy and `feedback_report.md`) and `01_discovery/rN/implementation_feedback_gaps.md` |
+| `--release rN` on `/implementation-feedback` | `2_work/releases/R<n>/implementation_feedback` (copy and `feedback_report.md`) and `2_work/releases/R<n>/implementation_feedback_gaps.md` |
 
 The feedback of the development team goes to the release it was found in: `/implementation-feedback ALTA_PROV --release r1 --source FILE`. Its findings, its Definition-of-Done block and its questions belong to `r1` (the release's own Definition of Done and `/split --close r1` see them); the project's `/health` does not change. An unknown release is refused with the next step `Run /next ALTA_PROV --release r1.`
 
@@ -89,12 +89,12 @@ The example is a small supplier portal (`tests/fixtures/inc9b/series_request_en.
     "N1"
   ],
   "undetermined": [],
-  "path": ".../workspaces/ALTA_PROV/01_discovery/split_assessment.md",
-  "json": ".../workspaces/ALTA_PROV/01_discovery/split_assessment.json"
+  "path": ".../workspaces/_own/projects/ALTA_PROV/2_work/series/split_assessment.md",
+  "json": ".../workspaces/_own/projects/ALTA_PROV/.sentinel/state/series/split_assessment.json"
 }
 ```
 
-`S3` says the sources place parts of the scope at different moments. `N1` says the brief has a single acceptance line, so no part would have something of its own to show. Sentinel counts signals and quotes where it saw each one; there is no numeric threshold, and the team decides. `01_discovery/split_assessment.md` lists the seven signals that favour a split and the five that do not, each with its anchor in the brief; for a change it is `01_discovery/CHG-001/split_assessment.md`. It runs again whenever the brief changes.
+`S3` says the sources place parts of the scope at different moments. `N1` says the brief has a single acceptance line, so no part would have something of its own to show. Sentinel counts signals and quotes where it saw each one; there is no numeric threshold, and the team decides. `2_work/series/split_assessment.md` lists the seven signals that favour a split and the five that do not, each with its anchor in the brief; for a change it is `4_changes/CHG-001/2_work/series/split_assessment.md`. It runs again whenever the brief changes.
 
 **The warning and the assessment can disagree.** Sentinel also warns when the border of a change looks too big for one change. It never blocks and never decides; the warnings are computed from the confirmed border and the requirements, and `/next`, `/status` and `/validate --change` show them.
 
@@ -129,7 +129,7 @@ The decision is recorded with the warning that triggered it, and the warning tur
 
 **Tell the assistant:** "Propose a release series for ALTA_PROV, with the cut criteria, quoting the brief for each cut."
 
-The assistant (skill `sentinel-release-split`) writes a proposal file and gives it to Sentinel. You do not write it, but you should know what it holds: the core of the product, the written criteria that decide the cuts, the contracts between releases, and for each release its goal, its closing check, what it contains and what it depends on. Each cut cites a place of the brief with a quote that must be word for word in it. For a project the places are the project brief (`1.1`, `1.3`, `6.1`, the build items `C-01`...); for a change they are the sealed final brief of the change, which is the `08_context_packs/exports/CHG-001-project-brief.md` file (`6.1` lists the surfaces, `9.1` the `C-nn` build items). The two real proposals are `tests/fixtures/inc9b/series_proposal_en.json` and `series_change_proposal_en.json`.
+The assistant (skill `sentinel-release-split`) writes a proposal file and gives it to Sentinel. You do not write it, but you should know what it holds: the core of the product, the written criteria that decide the cuts, the contracts between releases, and for each release its goal, its closing check, what it contains and what it depends on. Each cut cites a place of the brief with a quote that must be word for word in it. For a project the places are the project brief (`1.1`, `1.3`, `6.1`, the build items `C-01`...); for a change they are the sealed final brief of the change, which is the `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` file (`6.1` lists the surfaces, `9.1` the `C-nn` build items). The two real proposals are `tests/fixtures/inc9b/series_proposal_en.json` and `series_change_proposal_en.json`.
 
 ```text
 /split ALTA_PROV --propose --source input/proposal.json
@@ -141,7 +141,7 @@ The assistant (skill `sentinel-release-split`) writes a proposal file and gives 
 ```json
 {
   "status": "proposal",
-  "path": ".../workspaces/ALTA_PROV/02_requirements/series/proposal.json",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/.sentinel/state/series/proposal.json",
   "assessment": "cannot_decide",
   "releases": [
     {"id": "r1", "type": "functional", "wave": 0, "pattern": "P15", "suggested_scope": false},
@@ -193,7 +193,7 @@ When the BA and the technical team agree, confirm with their names. They give th
 ```json
 {
   "status": "confirmed",
-  "path": ".../workspaces/ALTA_PROV/02_requirements/series/partition.json",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/.sentinel/state/series/partition.json",
   "confirmed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
   "client_confirmation_gap": "GAP-SPLIT-CLIENT",
   "releases": ["r1", "r2", "r3"],
@@ -207,7 +207,7 @@ When the BA and the technical team agree, confirm with their names. They give th
 }
 ```
 
-(Abridged.) It writes `02_requirements/series/partition.json`, `index.md`, `release-guide.md` and one `rN/project-brief.md` per release.
+(Abridged.) It writes `.sentinel/state/series/partition.json`, `index.md`, `release-guide.md` and one `rN/project-brief.md` per release.
 
 **`GAP-SPLIT-CLIENT` is a question for the client, not a gate.** Confirming opens it: "Does the client confirm the release series?". The BA and the technical team confirmed; the client has not yet. In a change, Sentinel counts it among the operational questions (the ones that do not stop the build): `/status --change` lists it with the other operational items, and `/next --change` goes on to "Run /specs ... --release r1". In a project it stays open at medium severity and the specs and stories of r1 are built with it open, as in this example. It closes like any other question, with an answer file (`tests/fixtures/inc9b/series_client_confirms_en.md`) that you pass to `/resolve-gaps`:
 
@@ -229,9 +229,9 @@ The result lists `GAP-SPLIT-CLIENT` under `"closed"`. The answer is recorded, an
 /next ALTA_PROV --release r1
 ```
 
-**You'll see:** the usual documents of each command, in `03_specs/r1/`, `04_backlog/r1/` and `05_quality/r1/`. `/next --release r1` names the next step of that release, for example "Check the backlog" with `/quality ALTA_PROV --release r1` after the stories exist.
+**You'll see:** the usual documents of each command, in `3_deliverables/releases/R1/specs`, `3_deliverables/releases/R1/backlog` and `3_deliverables/releases/R1/tests`. `/next --release r1` names the next step of that release, for example "Check the backlog" with `/quality ALTA_PROV --release r1` after the stories exist.
 
-For a change the same two steps carry `--change CHG-001 --release r1`, and the stories of the release get an index, `04_backlog/CHG-001/r1/stories.md`:
+For a change the same two steps carry `--change CHG-001 --release r1`, and the stories of the release get an index, `4_changes/CHG-001/3_deliverables/releases/R1/backlog/stories.md`:
 
 ```text
 /specs ALTA_PROV --change CHG-001 --release r1
@@ -247,10 +247,10 @@ Real result of the first one (the change of the example): it derives only the un
   "status": "derived",
   "release": "r1",
   "units": ["SPEC-U-001", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"],
-  "path": "03_specs/CHG-001/r1/specs.md",
+  "path": "4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md",
   "functionalities": ["FUN-03", "FUN-04"],
   "containment": [],
-  "next_step": "Review 03_specs/CHG-001/r1/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
+  "next_step": "Review 4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
 }
 ```
 
@@ -284,13 +284,13 @@ Real result, after r1 went through `/specs`, `/backlog` and `/quality` (abridged
 /view ALTA_PROV --artifact release-guide --change CHG-001
 ```
 
-**You'll see:** the guide as a page you open in the browser, `08_context_packs/views/release-guide.html` (`CHG-001-release-guide.html` for a change), built from `02_requirements/series/release-guide.md`:
+**You'll see:** the guide as a page you open in the browser, `3_deliverables/views/release-guide.html` (`CHG-001-release-guide.html` for a change), built from `3_deliverables/releases/release-guide.md`:
 
 ```json
 {
-  "path": ".../workspaces/ALTA_PROV/08_context_packs/views/release-guide.html",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/3_deliverables/views/release-guide.html",
   "artifact": "release-guide",
-  "source_path": "workspaces/ALTA_PROV/02_requirements/series/release-guide.md",
+  "source_path": "workspaces/_own/projects/ALTA_PROV/3_deliverables/releases/release-guide.md",
   "sections": 7,
   "markers": 0,
   "citations": 0,
@@ -313,7 +313,7 @@ The page is the **release summary** for a sponsor: for each release its goal, wh
 
 Below the table the guide lists the edges and why (`r2 → r1 (hard, K1): it reviews the registrations r1 records`), the frozen contracts, the coverage matrix (each unit of the brief and which release owns it) and what is without source or declared absent. A release that depends hard on one that is not closed is "NOT READY by inheritance".
 
-For a project, the guide is the Markdown file and the page above, and `/export --artifact release-guide` refuses (exit 3: the guide of the project series is read with `/view`). For a change, `/export ALTA_PROV --artifact release-guide --change CHG-001` writes `08_context_packs/exports/CHG-001-release-guide.md` (exit 0). The guide is read only; it is rebuilt with the series. See [the other views](06-deliver-and-follow.md#release-summary).
+For a project, the guide is the Markdown file and the page above, and `/export --artifact release-guide` refuses (exit 3: the guide of the project series is read with `/view`). For a change, `/export ALTA_PROV --artifact release-guide --change CHG-001` writes `4_changes/CHG-001/3_deliverables/exports/release-guide.md` (exit 0). The guide is read only; it is rebuilt with the series. See [the other views](06-deliver-and-follow.md#release-summary).
 
 ## 6. Close a release
 
@@ -348,7 +348,7 @@ Without the two names it refuses too: `/split --close records who closes: --ba N
     "stories": ["US-001"]
   },
   "unblocked": ["r2"],
-  "guide": ".../workspaces/ALTA_PROV/02_requirements/series/release-guide.md"
+  "guide": ".../workspaces/_own/projects/ALTA_PROV/3_deliverables/releases/release-guide.md"
 }
 ```
 
@@ -384,7 +384,7 @@ Scope moves with a reason and both names, never by editing a release brief.
 }
 ```
 
-(Abridged.) The move is written in `02_requirements/series/scope_changes.md`. Derive again each release listed in `stale_derivations` (a closed release is never listed or rebuilt: here r1 was already closed and r2 and r3 were not derived yet, so the list is empty). The move is not held up by `GAP-SPLIT-CLIENT`, whether it is still open or already answered.
+(Abridged.) The move is written in `2_work/series/scope_changes.md`. Derive again each release listed in `stale_derivations` (a closed release is never listed or rebuilt: here r1 was already closed and r2 and r3 were not derived yet, so the list is empty). The move is not held up by `GAP-SPLIT-CLIENT`, whether it is still open or already answered.
 
 **A round trip is refused.** Moving the same unit back where it came from needs a written cut criterion. It opens a question, `GAP-SPLIT-CRITERION`, until you name the criterion:
 
@@ -439,7 +439,7 @@ Something arrives after r1 was closed: a late answer adds a requirement (`Delta:
 /split ALTA_PROV --change CHG-001 --move --unit SPEC-U-008 --from r1 --to r2 --reason "the late row belongs to the approval, which r1 already delivered" --ba "Ana Ruiz" --tech "Platform Team"
 ```
 
-The move is recorded in `02_requirements/CHG-001/series/scope_changes.md` and `unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
+The move is recorded in `4_changes/CHG-001/2_work/series/scope_changes.md` and `unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
 
 **When no release is open.** If every release is closed and another unit lands (here `SPEC-U-009` on r3), there is no open release to take it, so there is nothing to move it to. `/next --change CHG-001` gives the same key and asks for a new release:
 

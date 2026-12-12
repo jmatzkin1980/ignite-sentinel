@@ -29,7 +29,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 | Goes in | Comes out |
 |---|---|
-| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
+| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `1_sources` (`01_meetings/meeting-notes.md`) |
 | | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
 | | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
 
@@ -160,7 +160,7 @@ When the client sends a new version of the request, a prototype or the baseline 
 }
 ```
 
-The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `01_discovery/CHG-001/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Without `--source` Sentinel scans the shared role folders and loads the files not yet registered: confirm with the BA which change they belong to.
+The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `4_changes/CHG-001/2_work/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Without `--source` Sentinel scans the shared role folders and loads the files not yet registered: confirm with the BA which change they belong to.
 
 ## Two sources contradict each other
 
@@ -173,7 +173,7 @@ The claims of the cross-reads whose quotes are still word for word in the new ve
 /sync ALTA_PROV --source input/meetings/steering-minutes.md --note "steering meeting minutes"
 ```
 
-**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `01_discovery/contradictions.md` keeps every contradiction:
+**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `2_work/contradictions.md` keeps every contradiction:
 
 ```markdown
 ### `GAP-CTR-2DBC01` - the approval threshold (rule)

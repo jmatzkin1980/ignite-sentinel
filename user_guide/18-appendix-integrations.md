@@ -242,7 +242,7 @@ Seven skills share one shape, the proposal channel: `sentinel-annotate`, `sentin
 ### `sentinel-handoff-datasets`
 
 - **Use it when** a developer handoff needs realistic sample data to exercise the specs and stories.
-- **What it does** generates synthetic CSV, JSON or SQL files whose shape comes from the governed specs and whose values are invented. Everything lands under `08_context_packs/synthetic/`, is marked `SYNTHETIC — not evidence`, and is git-ignored and disposable. It is never cited and never traced, and `/validate` flags any citation to it.
+- **What it does** generates synthetic CSV, JSON or SQL files whose shape comes from the governed specs and whose values are invented. Everything lands under `3_deliverables/synthetic`, is marked `SYNTHETIC — not evidence`, and is git-ignored and disposable. It is never cited and never traced, and `/validate` flags any citation to it.
 - **Commands it drives** none. It is skill-only.
 - **Human-only** no.
 
@@ -364,14 +364,14 @@ To make the skills available outside this repository, add the clone's `.agents/s
 
 | Rule | Effect |
 |------|--------|
-| `permission.edit` | Editing is allowed, except for the governed artifacts (`gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md`, `04_backlog/*.md`), `.git/`, secrets, env files and build output. A hand edit of a governed artifact is stopped. The `gaps.md` and `requirements.md` rules were added later and have not been checked in Kilo yet. |
+| `permission.edit` | Editing is allowed, except for the governed artifacts (`gaps.md`, `requirements.md`, `project-brief.md`, `3_deliverables/specs/*.md`, `3_deliverables/backlog/*.md`), `.git/`, secrets, env files and build output. A hand edit of a governed artifact is stopped. The `gaps.md` and `requirements.md` rules were added later and have not been checked in Kilo yet. |
 | `permission.read` | Reads stay open; local secrets ask first. |
 | `permission.bash` | The Sentinel CLI (`python -m sentinel *`) and the clone launchers in the forms `powershell -ExecutionPolicy Bypass -File installers/sentinel.ps1 *`, `pwsh -ExecutionPolicy Bypass -File installers/sentinel.ps1 *` and `sh installers/sentinel.sh *` are pre-approved. The exception is `/setup`: `python -m sentinel setup *` and `python -m sentinel /setup *` are set to **ask**, because `/setup --semantic-memory` is the one command that can download a model (about 512 MB). Kilo takes the last matching rule, so the two `ask` rules follow the wildcard. Anything else follows Kilo's defaults. |
 
 The point of the first rule is that governed artifacts are written only by their command (`/ingest`, `/gaps`, `/resolve-gaps`, `/brief`, `/specs`, `/backlog`). When you need a change in one of them, edit its inputs or answer the gap, then regenerate: see [Your first project](03-first-project.md). `/doctor` checks that `kilo.jsonc` denies the same files as the Claude Code and Codex hook, and `/health` also flags a hand edit of a hash-tracked file.
 
 > [!NOTE]
-> These are Kilo settings, not code Sentinel runs. `/doctor` verifies that the file is well formed and declares the rules, which is not proof that Kilo honours them. To confirm, try to edit a `04_backlog/*.md` with auto-approve off: Kilo should stop you.
+> These are Kilo settings, not code Sentinel runs. `/doctor` verifies that the file is well formed and declares the rules, which is not proof that Kilo honours them. To confirm, try to edit a `3_deliverables/backlog/*.md` with auto-approve off: Kilo should stop you.
 
 ## Kilo Code: limits to know
 
@@ -455,7 +455,7 @@ Name one explicitly when you want it: "Use sentinel-maturity to evaluate ALTA_PR
 1. **Command gates (all surfaces).** The CLI refuses a command when its prerequisite is missing, and says why in a `next step:` line (exit code 4). Codex cannot skip this.
 2. **Hand edits are detected.** `/health` flags a manual change to a hash-tracked file (`gaps.md`, `requirements.md`, the brief, specs, backlog).
 
-There is a third protection on other surfaces that Codex does not have: the repository ships a guard script (`.codex/hooks/pre_tool_use_policy.py`) that would deny a hand write to the same files (`gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md`, `04_backlog/*.md`) and name the owning command. Nothing in the repository registers that script with Codex, so on Codex it does not run. Only the Claude Code hook is wired up; Kilo Code uses permission rules instead. On Codex, a hand edit is found afterwards by `/health`, not stopped.
+There is a third protection on other surfaces that Codex does not have: the repository ships a guard script (`.codex/hooks/pre_tool_use_policy.py`) that would deny a hand write to the same files (`gaps.md`, `requirements.md`, `project-brief.md`, `3_deliverables/specs/*.md`, `3_deliverables/backlog/*.md`) and name the owning command. Nothing in the repository registers that script with Codex, so on Codex it does not run. Only the Claude Code hook is wired up; Kilo Code uses permission rules instead. On Codex, a hand edit is found afterwards by `/health`, not stopped.
 
 ## Codex: limits to know
 
@@ -541,15 +541,15 @@ Governed artifacts are written only by their command. A `PreToolUse` hook denies
 
 | File | Owned by |
 |---|---|
-| `workspaces/<id>/01_discovery/gaps.md` | `/ingest`, `/gaps`, `/resolve-gaps` (and the commands that add gaps, such as `/annotate`, `/challenge`, `/scrutinize`, `/harvest`, `/sync`, `/self-review`) |
-| `workspaces/<id>/02_requirements/requirements.md` | `/ingest`, `/resolve-gaps` |
-| `workspaces/<id>/02_requirements/project-brief.md` | `/brief` |
-| `workspaces/<id>/03_specs/*.md` | `/specs` (`/compose` for the PRD) |
-| `workspaces/<id>/04_backlog/*.md` | `/backlog`, `/refine-backlog`, `/story-status` |
+| `workspaces/_own/projects/<id>/2_work/gaps.md` | `/ingest`, `/gaps`, `/resolve-gaps` (and the commands that add gaps, such as `/annotate`, `/challenge`, `/scrutinize`, `/harvest`, `/sync`, `/self-review`) |
+| `workspaces/_own/projects/<id>/3_deliverables/brief/requirements.md` | `/ingest`, `/resolve-gaps` |
+| `workspaces/_own/projects/<id>/3_deliverables/brief/project-brief.md` | `/brief` |
+| `workspaces/_own/projects/<id>/3_deliverables/specs/*.md` | `/specs` (`/compose` for the PRD) |
+| `workspaces/_own/projects/<id>/3_deliverables/backlog/*.md` | `/backlog`, `/refine-backlog`, `/story-status` |
 
-These are the same files whose hand edits `/health` reports: one list in the runtime (`sentinel/governed_artifacts.py`) feeds both. When the hook denies, it names the command that owns the file. Reads are never blocked, and neither is the CLI, which is how those files are regenerated. Files you or the agent write as input stay allowed: raw drops under `00_raw/`, answer files, and the JSON files a command reads with `--source` or `--analysis`. If you need a different result in a governed file, answer the gap, ingest new evidence or sync a change, then run the command again ([the start page](00-user-guide.md)).
+These are the same files whose hand edits `/health` reports: one list in the runtime (`sentinel/governed_artifacts.py`) feeds both. When the hook denies, it names the command that owns the file. Reads are never blocked, and neither is the CLI, which is how those files are regenerated. Files you or the agent write as input stay allowed: raw drops under `1_sources`, answer files, and the JSON files a command reads with `--source` or `--analysis`. If you need a different result in a governed file, answer the gap, ingest new evidence or sync a change, then run the command again ([the start page](00-user-guide.md)).
 
-**What the hook covers, and what it does not.** It covers the files directly under the folders in the table, one folder level only. A governed file in a sub-folder is not covered: for example `03_specs/r1/specs.md` or `03_specs/units/SPEC-U-001.md` (release and unit folders). Neither are the files of a change (`01_discovery/CHG-001/gaps.md`, `02_requirements/CHG-001/project-brief.md`, `03_specs/CHG-001/specs.md`, `04_backlog/CHG-001/SLICE-PLAN.md`). A real call of the hook's decision function (the same one the hook uses) denied the top-level files and allowed every file listed here. They are still written by their command, so do not edit them by hand either.
+**What the hook covers, and what it does not.** It covers the files directly under the folders in the table, one folder level only. A governed file in a sub-folder is not covered: for example `3_deliverables/releases/R1/specs/specs.md` or `3_deliverables/specs/units/SPEC-U-001.md` (release and unit folders). Neither are the files of a change (`4_changes/CHG-001/2_work/gaps.md`, `4_changes/CHG-001/3_deliverables/brief/project-brief.md`, `4_changes/CHG-001/3_deliverables/specs/specs.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`). A real call of the hook's decision function (the same one the hook uses) denied the top-level files and allowed every file listed here. They are still written by their command, so do not edit them by hand either.
 
 The hook was watched refusing a write to the brief and the specs in Claude Code; the refusal for `gaps.md` and `requirements.md` has not been watched yet. It covers Claude's editor tools only: a write through some other channel is not seen by the hook, so `/health` also flags a hand edit of any hash-tracked file. In a clone, other rules Claude follows are in `CLAUDE.md`: gates are respected, missing information stays a visible `GAP-*`, and nothing is sent to external services. The plugin ships no `CLAUDE.md`; there the command gates and the skills carry these rules (see [Human-only skill](#human-only-skill)).
 
@@ -562,7 +562,7 @@ The clone ships a read-only subagent, `ignite-verifier`, and an opt-in hook exam
 
 ## Claude Code: memory
 
-Claude uses the same local memory as the other surfaces: `/ingest`, `/sync` and `/reindex` keep `workspaces/<id>/memory.lancedb/` populated (or the JSON fallback when LanceDB is absent), and `/retrieve` builds focused context packs. The workspace files remain the source of truth. See [Traceability and memory](17-traceability-and-memory.md).
+Claude uses the same local memory as the other surfaces: `/ingest`, `/sync` and `/reindex` keep `workspaces/_own/projects/<id>/.sentinel/cache/memory` populated (or the JSON fallback when LanceDB is absent), and `/retrieve` builds focused context packs. The workspace files remain the source of truth. See [Traceability and memory](17-traceability-and-memory.md).
 
 ## Local MCP server (optional)
 
@@ -638,7 +638,7 @@ The plugin has no slash commands of its own: it ships skills and one hook. A ski
 > [!NOTE]
 > Type `sentinel /doctor`, or ask "run the Ignite Sentinel doctor". The plugin has no slash commands of its own, so a bare `/doctor` runs Claude Code's built-in diagnostic, which can offer to change your Claude Code settings. Inside a plain project folder Sentinel's doctor runs in runtime mode (`"mode": "runtime"`): it checks the interpreter, the folder and the optional extras, and a `doctor mode` check says the clone's files were skipped. To check a clone, run `sentinel /doctor --root PATH_TO_THE_CLONE`.
 >
-> On Windows, Claude Code runs the plugin's commands through Git Bash, which rewrites a leading `/init` into a path such as `C:/Program Files/Git/init`; Sentinel reads that path back as the command (since 0.12.1; observed with `sentinel /doctor` on 2026-11-15). Observed on 2026-11-15 with 0.12.0, installed from the GitHub marketplace in the Claude desktop app on Windows: the skills autocomplete as `/ignite-sentinel:...`; `init`, `ingest`, `next` (it asks for the brief settings), `brief`, `view` and `dashboard` run from plain requests; `specs` is refused until the brief settings are confirmed; `sentinel /doctor` passes in runtime mode; and a hand write to `03_specs/` or a hand edit of `project-brief.md` is denied by the hook, which names the owning command. The hook covers `gaps.md` and `requirements.md` too, which was added after that observation; that refusal has not been watched in the app yet. None of these observations has been repeated on the current release.
+> On Windows, Claude Code runs the plugin's commands through Git Bash, which rewrites a leading `/init` into a path such as `C:/Program Files/Git/init`; Sentinel reads that path back as the command (since 0.12.1; observed with `sentinel /doctor` on 2026-11-15). Observed on 2026-11-15 with 0.12.0, installed from the GitHub marketplace in the Claude desktop app on Windows: the skills autocomplete as `/ignite-sentinel:...`; `init`, `ingest`, `next` (it asks for the brief settings), `brief`, `view` and `dashboard` run from plain requests; `specs` is refused until the brief settings are confirmed; `sentinel /doctor` passes in runtime mode; and a hand write to `3_deliverables/specs` or a hand edit of `project-brief.md` is denied by the hook, which names the owning command. The hook covers `gaps.md` and `requirements.md` too, which was added after that observation; that refusal has not been watched in the app yet. None of these observations has been repeated on the current release.
 
 The rest of the lifecycle is the same on every surface: see [Your first project](03-first-project.md) and the [command reference](16-command-reference.md).
 
@@ -647,7 +647,7 @@ The rest of the lifecycle is the same on every surface: see [Your first project]
 | Component | What it does |
 |-----------|--------------|
 | 27 skills | The same `sentinel-*` skills as the clone, prefixed with the plugin name: `/ignite-sentinel:sentinel-views`, `/ignite-sentinel:sentinel-discovery`, and so on. |
-| 1 hook | A read-only `PreToolUse` guard: a hand `Write` or `Edit` of a governed artifact (`workspaces/<id>/01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, `03_specs/*.md`, `04_backlog/*.md`) is denied with the command that owns it. Nothing outside `workspaces/<id>/` is affected, and only the top-level files of the list are covered, not sub-folders or `CHG-nnn` files. |
+| 1 hook | A read-only `PreToolUse` guard: a hand `Write` or `Edit` of a governed artifact (`workspaces/_own/projects/<id>/2_work/gaps.md`, `3_deliverables/brief/requirements.md`, `3_deliverables/brief/project-brief.md`, `3_deliverables/specs/*.md`, `3_deliverables/backlog/*.md`) is denied with the command that owns it. Nothing outside `workspaces/<id>/` is affected, and only the top-level files of the list are covered, not sub-folders or `CHG-nnn` files. |
 | `launcher.py` and `lib/sentinel/` | The runtime in source form, so it can be audited. |
 | `python.sh` | Finds Python 3.10+ for the hook and the skills. |
 
@@ -747,7 +747,7 @@ A short reference for the four ways to type a Sentinel command. The fuller versi
 
 ### Claude Code
 
-**Clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md` and `04_backlog/*.md` and names the owning command.
+**Clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `3_deliverables/specs/*.md` and `3_deliverables/backlog/*.md` and names the owning command.
 
 **Plugin.** The plugin ships skills and the hook, not slash commands. Type `sentinel /gaps ALTA_PROV`, or ask in plain words ("show me the gaps for ALTA_PROV"); the `sentinel-command-router` skill runs the command. To call a skill explicitly, use the plugin prefix:
 

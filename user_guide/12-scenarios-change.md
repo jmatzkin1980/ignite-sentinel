@@ -42,7 +42,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
 ### What comes out
 
-1. **Assess.** `/split ALTA_PROV --assess` weighs the brief and writes `01_discovery/split_assessment.md`. It informs; it never splits. Here the signals disagree, so the answer is "cannot decide" and the team decides.
+1. **Assess.** `/split ALTA_PROV --assess` weighs the brief and writes `2_work/series/split_assessment.md`. It informs; it never splits. Here the signals disagree, so the answer is "cannot decide" and the team decides.
 
    ```json
    {
@@ -53,7 +53,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
        "the BA weighs them, or closes what lights the no-split signals, and assesses again"
      ],
      "lit": ["S3", "N1"],
-     "path": "workspaces/ALTA_PROV/01_discovery/split_assessment.md"
+     "path": "workspaces/_own/projects/ALTA_PROV/2_work/series/split_assessment.md"
    }
    ```
 
@@ -89,7 +89,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
    (abridged)
 
-4. **Build one release at a time.** `--release r1` on `/specs`, `/backlog` and `/quality` writes the files of r1 in their own sub-folders (`03_specs/r1/`, `04_backlog/r1/`, `05_quality/r1/`). `/next --release r1` names the step. A release that is not in the series is refused, and so is any request about a release before the series is confirmed.
+4. **Build one release at a time.** `--release r1` on `/specs`, `/backlog` and `/quality` writes the files of r1 in their own sub-folders (`3_deliverables/releases/R1/specs`, `3_deliverables/releases/R1/backlog`, `3_deliverables/releases/R1/tests`). `/next --release r1` names the step. A release that is not in the series is refused, and so is any request about a release before the series is confirmed.
 
    ```text
    /specs ALTA_PROV --release r1
@@ -133,15 +133,15 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
        "stories": ["US-001"]
      },
      "unblocked": ["r2"],
-     "guide": "workspaces/ALTA_PROV/02_requirements/series/release-guide.md"
+     "guide": "workspaces/_own/projects/ALTA_PROV/3_deliverables/releases/release-guide.md"
    }
    ```
 
    (abridged)
 
-   "Show me the release guide" (`/view ALTA_PROV --artifact release-guide`) opens the whole series as one page: `08_context_packs/views/release-guide.html`.
+   "Show me the release guide" (`/view ALTA_PROV --artifact release-guide`) opens the whole series as one page: `3_deliverables/views/release-guide.html`.
 
-6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `02_requirements/series/scope_changes.md`. Sentinel says which releases must be built again (here none: r1 is closed, so it is never rebuilt, and r2 and r3 were not derived yet).
+6. **The cut changes: move one unit.** `/split ALTA_PROV --move --unit C-03 --from r3 --to r2 --reason "..." --ba "Ana Ruiz" --tech "Platform Team"` moves it and dates the move in `2_work/series/scope_changes.md`. Sentinel says which releases must be built again (here none: r1 is closed, so it is never rebuilt, and r2 and r3 were not derived yet).
 
    ```json
    {
@@ -170,8 +170,8 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
 | Goes in | Comes out |
 | --- | --- |
-| The confirmed brief and your answers to the assistant's proposal | `02_requirements/series/` (proposal, confirmed cut, index, release guide, dated moves) and one `rN/project-brief.md` per release |
-| `--release rN` on `/specs`, `/backlog`, `/quality` | `03_specs/rN/`, `04_backlog/rN/`, `05_quality/rN/` |
+| The confirmed brief and your answers to the assistant's proposal | `2_work/series` (proposal, confirmed cut, index, release guide, dated moves) and one `rN/project-brief.md` per release |
+| `--release rN` on `/specs`, `/backlog`, `/quality` | `3_deliverables/releases/R<n>/specs`, `3_deliverables/releases/R<n>/backlog`, `3_deliverables/releases/R<n>/tests` |
 | The closing check of a release | The release marked closed, with the evidence file kept |
 
 ### What you have now
@@ -312,7 +312,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
      "coverage": {"fact": 2, "inferred": 1, "not_found": 1, "out_of_code": 1, "divergence": 1},
      "blocks_delivered": ["B1", "B2", "B5"],
      "gaps_opened": ["GAP-HRV-AD7434EF", "GAP-HRV-B42867F4"],
-     "path": "workspaces/ALTA_PROV/00_raw/02_technology_context/harvest/harvest.md"
+     "path": "workspaces/_own/projects/ALTA_PROV/2_work/harvest/harvest.md"
    }
    ```
 
@@ -343,7 +343,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
    {
      "mode": "scrutiny",
      "merged": ["GAP-SCRUTINY-APPROVAL-STEP"],
-     "report": "workspaces/ALTA_PROV/01_discovery/scrutiny_report.md",
+     "report": "workspaces/_own/projects/ALTA_PROV/2_work/scrutiny_report.md",
      "gap_counts": {"open": 33, "closed": 1, "blocking_open": 4, "total": 34, "scrutiny_origin": 1}
    }
    ```
@@ -364,7 +364,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
      "project_id": "ALTA_PROV",
      "domain": "technology",
      "context_request_id": "CTX-001",
-     "path": "workspaces/ALTA_PROV/08_context_packs/requests/technology_context_request.md"
+     "path": "workspaces/_own/projects/ALTA_PROV/2_work/context_requests/technology_context_request.md"
    }
    ```
 
@@ -384,9 +384,9 @@ Purchasing wants the supplier registration to send high-amount registrations for
 
 | Goes in | Comes out |
 | --- | --- |
-| The code, read by the assistant, and its harvest file | Source `F-02` in `00_raw/02_technology_context/harvest/`, two questions in `01_discovery/gaps.md` |
-| `/scrutinize --lens technical` | `01_discovery/scrutiny_report.md` and the merged question |
-| `/context-request --domain technology` | `08_context_packs/requests/technology_context_request.md` |
+| The code, read by the assistant, and its harvest file | Source `F-02` in `2_work/harvest`, two questions in `2_work/gaps.md` |
+| `/scrutinize --lens technical` | `2_work/scrutiny_report.md` and the merged question |
+| `/context-request --domain technology` | `2_work/context_requests/technology_context_request.md` |
 
 ### What you have now
 
@@ -434,7 +434,7 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 | `crosses` | "Design sent a prototype. Load it, then cross the request with it." | `/sources ... --load input/prototype.html --role diseno_nuevo --change CHG-001` (`F-08`); then `/next` also asks for the design cross-read. `/cross --kind diseno --claims input/cross-design.md`: backed 2, not in design 1, only in design 1, divergence 1; 3 questions |
 | `lenses`, `crosses` | "The head answered the design question." / "Now cross the request with itself." | `/resolve-gaps ... --source input/answers-crosses.md`, then `/cross --kind contradicciones --claims input/cross-contradictions.md` (1 contradiction), then the same answer file again: `GAP-DIS-...` and `GAP-CON-...` closed |
 | `cross_new_surfaces` | "The harvest found two things that are not built. The inbox is already in the border; the history is new." | `/cross --decline-new NEW-B2EECD --reason ...` and `/cross --accept-new NEW-44DEE9 --type pantalla --name "Approval history"`: a seventh surface joins the border |
-| `coherence` | "Look at the view of the change by lenses and tell me what does not fit." | `/self-review --crosses --change CHG-001` (writes `01_discovery/CHG-001/coherence/view.md`), then `/self-review ... --source input/coherence.json` with `{"crosses": []}`: `state: done` |
+| `coherence` | "Look at the view of the change by lenses and tell me what does not fit." | `/self-review --crosses --change CHG-001` (writes `4_changes/CHG-001/2_work/coherence/view.md`), then `/self-review ... --source input/coherence.json` with `{"crosses": []}`: `state: done` |
 | `extract_inventory` | "Go through every element of the request." | `/extract ... --change CHG-001`: 23 elements (rules 6, criteria 5, stories 3, decisions 3, sections 6) |
 | `extract_proposals` | "Propose what to do with each one, quoting the request." | `/extract ... --proposals input/proposals.md`: 23 recorded, 1 flagged (`Story 3`) |
 | `extract_confirm` (twice) | "Confirm everything that is not flagged." / "Confirm Story 3." | `--confirm all`: 22 confirmed, `REQ-EARS-001` to `-008` written. `--confirm-item "Story 3"`: `REQ-EARS-009`. Coverage 23 of 23 |
@@ -517,7 +517,7 @@ $ python -m sentinel /validate ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "verdict": "INVALID",
   "findings": [
-    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+    "4_changes/CHG-001/3_deliverables/brief/requirements.md, 4_changes/CHG-001/3_deliverables/prd/prd.md, 4_changes/CHG-001/3_deliverables/specs/specs.md, 4_changes/CHG-001/3_deliverables/specs/units/SPEC-U-003.md, 4_changes/CHG-001/3_deliverables/tests/TC-003.md, 3_deliverables/backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
   ],
   "checks": [
     {
@@ -551,9 +551,9 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 
 | Goes in | Comes out |
 | --- | --- |
-| `input/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `01_discovery/CHG-001/` (questions, cross-reads, coherence view), `02_requirements/CHG-001/` (requirements, extraction, brief) |
-| The final brief | `08_context_packs/exports/CHG-001-project-brief.md` |
-| `/specs`, `/backlog`, `/quality` with `--change` | `03_specs/CHG-001/`, `04_backlog/EPIC-CHG-001.md` and `US-nnn.md`, `04_backlog/CHG-001/SLICE-PLAN.md`, `05_quality/CHG-001/` |
+| `input/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view), `4_changes/CHG-001/3_deliverables/brief` (requirements, extraction, brief) |
+| The final brief | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
+| `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
 
 ### Variant: the project already has stories
 
@@ -614,7 +614,7 @@ This variant shows only the part about `Affects`. It goes from the answers to th
   "units": ["SPEC-U-002", "SPEC-U-003"],
   "functionalities": ["FUN-01", "FUN-02"],
   "preserved": ["REQ-EARS-002"],
-  "next_step": "Review 03_specs/CHG-001/specs.md; then /backlog ALTA_PROV --change CHG-001 derives the stories."
+  "next_step": "Review 4_changes/CHG-001/3_deliverables/specs/specs.md; then /backlog ALTA_PROV --change CHG-001 derives the stories."
 }
 ```
 
@@ -665,7 +665,7 @@ Sometimes the request is not a note but a finished document: objective, users, p
 {
   "project_id": "ALTA_PROV",
   "change_id": "CHG-001",
-  "path": "workspaces/ALTA_PROV/02_requirements/CHG-001/project-brief.md",
+  "path": "workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/project-brief.md",
   "summary": {"pending": 16, "blocking_open": 1}
 }
 ```
@@ -675,7 +675,7 @@ Sometimes the request is not a note but a finished document: objective, users, p
 ```json
 {
   "artifact": "brief",
-  "path": "workspaces/ALTA_PROV/08_context_packs/exports/CHG-001-project-brief.md",
+  "path": "workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md",
   "deliverable": "draft",
   "pending_marks": 1,
   "extraction_pending": ["7"],
@@ -833,9 +833,9 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
      "status": "derived",
      "release": "r1",
      "units": ["SPEC-U-001", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006"],
-     "path": "03_specs/CHG-001/r1/specs.md",
+     "path": "4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md",
      "functionalities": ["FUN-03", "FUN-04"],
-     "next_step": "Review 03_specs/CHG-001/r1/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
+     "next_step": "Review 4_changes/CHG-001/3_deliverables/releases/R1/specs/specs.md; then /backlog ALTA_PROV --change CHG-001 --release r1 derives the stories of r1."
    }
    ```
 
@@ -853,7 +853,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
        },
        "US-002": {"functionality": "FUN-04", "units": ["SPEC-U-004"], "axis": "all"}
      },
-     "slice_plan": "04_backlog/CHG-001/r1/SLICE-PLAN.md"
+     "slice_plan": "4_changes/CHG-001/3_deliverables/releases/R1/backlog/SLICE-PLAN.md"
    }
    ```
 
@@ -902,11 +902,11 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    ```json
    {
      "change_id": "CHG-001",
-     "path": "03_specs/CHG-001/specs.md",
+     "path": "4_changes/CHG-001/3_deliverables/specs/specs.md",
      "units": ["SPEC-U-001", "SPEC-U-002", "SPEC-U-003", "SPEC-U-004", "SPEC-U-005", "SPEC-U-006", "SPEC-U-007", "SPEC-U-008"],
      "functionalities": ["FUN-01", "FUN-02", "FUN-03", "FUN-04"],
      "preserved": ["REQ-EARS-003", "REQ-EARS-008"],
-     "prd": "03_specs/CHG-001/prd.md"
+     "prd": "4_changes/CHG-001/3_deliverables/prd/prd.md"
    }
    ```
 
@@ -924,7 +924,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
    (abridged)
 
-4. **Move it to an open release.** Nothing is built in `r1` again. `/split --move --unit` sends the unit to `r2`, dates the move in `02_requirements/CHG-001/series/scope_changes.md`, and `/next` asks for the specs of `r2`, which now carry it.
+4. **Move it to an open release.** Nothing is built in `r1` again. `/split --move --unit` sends the unit to `r2`, dates the move in `4_changes/CHG-001/2_work/series/scope_changes.md`, and `/next` asks for the specs of `r2`, which now carry it.
 
    ```text
    /split ALTA_PROV --change CHG-001 --move --unit SPEC-U-008 --from r1 --to r2 --reason "the late row belongs to the approval, which r1 already delivered" --ba "Ana Ruiz" --tech "Platform Team"
@@ -953,7 +953,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
      "status": "derived",
      "release": "r2",
      "units": ["SPEC-U-002", "SPEC-U-008"],
-     "path": "03_specs/CHG-001/r2/specs.md",
+     "path": "4_changes/CHG-001/3_deliverables/releases/R2/specs/specs.md",
      "functionalities": ["FUN-02", "FUN-04"]
    }
    ```
@@ -964,8 +964,8 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
 | Goes in | Comes out |
 | --- | --- |
-| The sealed final brief of the change | `02_requirements/CHG-001/series/` (proposal, confirmed cut, index, release guide, dated moves) and `02_requirements/CHG-001/rN/project-brief.md` |
-| `--release rN` with `--change CHG-001` | `03_specs/CHG-001/rN/`, `04_backlog/CHG-001/rN/` (slice plan), the stories in `04_backlog/` |
+| The sealed final brief of the change | `4_changes/CHG-001/2_work/series` (proposal, confirmed cut, index, release guide, dated moves) and `4_changes/CHG-001/3_deliverables/releases/R<n>/project-brief.md` |
+| `--release rN` with `--change CHG-001` | `4_changes/CHG-001/3_deliverables/releases/R<n>/specs`, `4_changes/CHG-001/3_deliverables/releases/R<n>/backlog` (slice plan), the stories in `3_deliverables/backlog` |
 | The closing check of a release | The release closed in `partition.json`, evidence kept |
 | A late answer | A new requirement (`REQ-EARS-010`) and a unit that `/next` asks you to move |
 
@@ -1017,7 +1017,7 @@ The Purchasing team started the supplier registration project before using Senti
        "authority": "unclassified",
        "next_step": "F-02 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-02 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...)."
      },
-     "path": "workspaces/ALTA_PROV/07_changes/03_domain_updates/backlog-team.md",
+     "path": "workspaces/_own/projects/ALTA_PROV/1_sources/backlog-team.md",
      "affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]
    }
    ```
@@ -1061,7 +1061,7 @@ The Purchasing team started the supplier registration project before using Senti
        "pending": 11,
        "text": "0 of 11 (Rules 0 of 4, Criteria 0 of 3, Decisions 0 of 1, Sections 0 of 3)"
      },
-     "worksheet_path": "workspaces/ALTA_PROV/02_requirements/extraction/proposals_template.md"
+     "worksheet_path": "workspaces/_own/projects/ALTA_PROV/2_work/extraction/proposals_template.md"
    }
    ```
 
@@ -1071,9 +1071,9 @@ The Purchasing team started the supplier registration project before using Senti
 
 | Goes in | Comes out |
 | --- | --- |
-| The team brief, with `/ingest` | The main request `F-01`, questions in `01_discovery/gaps.md`, the interview script |
-| The team backlog, with `/sync` | Source `F-02` (authority `unclassified`) in `07_changes/03_domain_updates/`, with the questions it touches; no story |
-| `/brief --genesis brownfield-extension`, `/extract` | The brief settings confirmed once; `02_requirements/extraction/inventory.json` (11 elements) |
+| The team brief, with `/ingest` | The main request `F-01`, questions in `2_work/gaps.md`, the interview script |
+| The team backlog, with `/sync` | Source `F-02` (authority `unclassified`) in `1_sources`, with the questions it touches; no story |
+| `/brief --genesis brownfield-extension`, `/extract` | The brief settings confirmed once; `.sentinel/state/extraction/inventory.json` (11 elements) |
 
 ### What you have now
 

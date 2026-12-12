@@ -80,7 +80,7 @@ Real result:
 
 | In | Out |
 |---|---|
-| `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/ALTA_PROV/00_raw/request_alta_en.md`, the source register `00_raw/source_manifest.json`, the requirement `02_requirements/requirements.md`, and the open questions in `01_discovery/gaps.md` |
+| `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md`, and the open questions in `2_work/gaps.md` |
 
 Real result (abridged):
 
@@ -92,12 +92,12 @@ Real result (abridged):
   "requirement_id": "REQ-001",
   "gap_id": "GAP-001",
   "requirement_unit_ids": ["RU-001", "RU-002", "RU-003", "RU-004"],
-  "context_pack": ".../workspaces/ALTA_PROV/08_context_packs/discovery_focus.json",
+  "context_pack": ".../workspaces/_own/projects/ALTA_PROV/.sentinel/cache/packs/discovery_focus.json",
   "replaced": null
 }
 ```
 
-**What it means:** the request is stored as source `F-01`, nothing looked like a secret (`secret_redactions` is 0) and discovery has run. The answer lists ids only: it does not say how many questions were found or where they are. Open `01_discovery/gaps.md` for the list: each gap has a question, why it matters, what answering it unblocks, and an answer form. `/status ALTA_PROV` gives the count (in this run, 25 gaps, 2 of them blocking: `GAP-ACCEPTANCE` and `GAP-USERS`; confirming the brief settings in step 3 adds five template questions, so the total becomes 30).
+**What it means:** the request is stored as source `F-01`, nothing looked like a secret (`secret_redactions` is 0) and discovery has run. The answer lists ids only: it does not say how many questions were found or where they are. Open `2_work/gaps.md` for the list: each gap has a question, why it matters, what answering it unblocks, and an answer form. `/status ALTA_PROV` gives the count (in this run, 25 gaps, 2 of them blocking: `GAP-ACCEPTANCE` and `GAP-USERS`; confirming the brief settings in step 3 adds five template questions, so the total becomes 30).
 
 If it answers *--source file not found*, check the path: it is read from the folder you run Sentinel from.
 
@@ -132,7 +132,7 @@ A backoffice form on a new build is `UI` and `greenfield`, so confirm:
 
 | In | Out |
 |---|---|
-| The two settings, as you confirm them | `workspaces/ALTA_PROV/02_requirements/project-brief.md` and the compile report `02_requirements/brief_compile_report.json` |
+| The two settings, as you confirm them | `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md` and the compile report `.sentinel/state/brief/brief_compile_report.json` |
 
 Real result (abridged):
 
@@ -213,7 +213,7 @@ The client needs the questions in a form they can answer, and you need to know w
 
 | In | Out |
 |---|---|
-| The open gaps | `workspaces/ALTA_PROV/01_discovery/gap_round.md` (your meeting plan) and `08_context_packs/exports/gaps-interview.md` (the script for the client) |
+| The open gaps | `workspaces/_own/projects/ALTA_PROV/2_work/gap_round.md` (your meeting plan) and `3_deliverables/exports/gaps-interview.md` (the script for the client) |
 
 Real result of `/gaps --top 5` (abridged: the first of five questions):
 
@@ -227,7 +227,7 @@ Real result of `/gaps --top 5` (abridged: the first of five questions):
   ],
   "open_total": 30,
   "remaining": 25,
-  "path": ".../workspaces/ALTA_PROV/01_discovery/gap_round.md"
+  "path": ".../workspaces/_own/projects/ALTA_PROV/2_work/gap_round.md"
 }
 ```
 
@@ -281,7 +281,7 @@ Save the answered copy as `input/answers_alta_en.md` and process it:
 
 | In | Out |
 |---|---|
-| `input/answers_alta_en.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
+| `input/answers_alta_en.md` | A report at `workspaces/_own/projects/ALTA_PROV/2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `development_readiness.json` refreshed |
 
 Real result (abridged):
 
@@ -325,7 +325,7 @@ Specs should only be written on a mature requirement.
 
 | In | Out |
 |---|---|
-| The gaps and the brief | `workspaces/ALTA_PROV/01_discovery/requirement_maturity_report.md` (domain readiness and the verdict) and the readiness matrix `01_discovery/development_readiness.json`, which shows, per lens, what is confirmed, assumed or open |
+| The gaps and the brief | `workspaces/_own/projects/ALTA_PROV/2_work/requirement_maturity_report.md` (domain readiness and the verdict) and the readiness matrix `.sentinel/state/discovery/development_readiness.json`, which shows, per lens, what is confirmed, assumed or open |
 
 Real result (abridged):
 
@@ -364,7 +364,7 @@ The PRD is the readable product document; the spec units are small pieces an imp
 
 | In | Out |
 |---|---|
-| The brief and the confirmed requirements | The PRD `workspaces/ALTA_PROV/03_specs/prd.md`, an index `03_specs/specs.md`, and one spec unit per confirmed requirement under `03_specs/units/` (here `SPEC-U-001.md`) |
+| The brief and the confirmed requirements | The PRD `workspaces/_own/projects/ALTA_PROV/3_deliverables/prd/prd.md`, an index `3_deliverables/specs/specs.md`, and one spec unit per confirmed requirement under `3_deliverables/specs/units` (here `SPEC-U-001.md`) |
 
 Real result (abridged):
 
@@ -395,7 +395,7 @@ The team builds from stories, not from a PRD.
 
 | In | Out |
 |---|---|
-| The PRD and the spec units | Under `workspaces/ALTA_PROV/04_backlog/`: the epic `EPIC-001.md`, one file per story (`US-001.md`), the board `BACKLOG.md` and the build order `SLICE-PLAN.md` (the [slice plan](01-what-is-ignite-sentinel.md#glossary)); also `08_context_packs/implementation_readiness.json` and `slice_plan.json` |
+| The PRD and the spec units | Under `workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog`: the epic `EPIC-001.md`, one file per story (`US-001.md`), the board `BACKLOG.md` and the build order `SLICE-PLAN.md` (the [slice plan](01-what-is-ignite-sentinel.md#glossary)); also `.sentinel/state/backlog/implementation_readiness.json` and `slice_plan.json` |
 
 Real result of `/backlog` (abridged):
 
@@ -435,7 +435,7 @@ Each story should be small, valuable and testable before a team takes it.
 
 | In | Out |
 |---|---|
-| The backlog | Test cases under `workspaces/ALTA_PROV/05_quality/` (here `TC-001.md`) and the audit `05_quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing) |
+| The backlog | Test cases under `workspaces/_own/projects/ALTA_PROV/3_deliverables/tests` (here `TC-001.md`) and the audit `2_work/quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing) |
 
 Real result (abridged):
 
@@ -468,7 +468,7 @@ Before you hand off, check that everything is linked, healthy and consistent.
 
 | In | Out |
 |---|---|
-| The whole workspace | The trace graph and matrix under `workspaces/ALTA_PROV/06_traceability/` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` / `health_report.json` in the same folder |
+| The whole workspace | The trace graph and matrix under `workspaces/_own/projects/ALTA_PROV/3_deliverables/traceability` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` / `health_report.json` in the same folder |
 
 Real results: `/health` answered
 
@@ -525,9 +525,9 @@ Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) us
 
 | What | Which command | Role it gets | Where it lands |
 |---|---|---|---|
-| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `00_raw/request_alta_en.md` |
-| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee_en.md` |
-| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta_en.md` |
+| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `1_sources/request/request_alta_en.md` |
+| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `1_sources/meetings/minutes_committee_en.md` |
+| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `1_sources/backlog_external_alta_en.md` |
 
 Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
 

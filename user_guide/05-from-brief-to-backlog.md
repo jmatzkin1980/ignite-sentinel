@@ -12,12 +12,12 @@ These are the products of Sentinel, and the files where they live. Everything is
 
 | Product | What it is | Command | Where it is |
 |---|---|---|---|
-| **Project brief** | What the project is for, who uses it, the scope and what is still unknown. You wrote none of it by hand; see [From request to brief](04-from-request-to-brief.md). | `/brief` | `workspaces/ALTA_PROV/02_requirements/project-brief.md` |
-| **PRD** | The readable product document: 13 sections, each one filled or marked pending with the question that feeds it. | `/specs` | `03_specs/prd.md` |
-| **Specs** | An index, and one small unit per confirmed requirement that a team can take one at a time. | `/specs` | `03_specs/specs.md`, `03_specs/units/SPEC-U-001.md` |
-| **User stories** | One epic and one file per story, with its acceptance criteria, its Definition of Ready and Done, and its trace. The board lists them by status. | `/backlog` | `04_backlog/EPIC-001.md`, `04_backlog/US-001.md`, `04_backlog/BACKLOG.md`; build order in `04_backlog/SLICE-PLAN.md` |
-| **Test cases** | One test case set per story, one step per acceptance criterion, plus the audit that scores each story. | `/quality` | `05_quality/TC-001.md`, `05_quality/backlog_readiness_audit.md` |
-| **Trace and health** | The chain from each story back to the request, and what is stale or out of line. | `/trace`, `/health` | `06_traceability/` |
+| **Project brief** | What the project is for, who uses it, the scope and what is still unknown. You wrote none of it by hand; see [From request to brief](04-from-request-to-brief.md). | `/brief` | `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md` |
+| **PRD** | The readable product document: 13 sections, each one filled or marked pending with the question that feeds it. | `/specs` | `3_deliverables/prd/prd.md` |
+| **Specs** | An index, and one small unit per confirmed requirement that a team can take one at a time. | `/specs` | `3_deliverables/specs/specs.md`, `3_deliverables/specs/units/SPEC-U-001.md` |
+| **User stories** | One epic and one file per story, with its acceptance criteria, its Definition of Ready and Done, and its trace. The board lists them by status. | `/backlog` | `3_deliverables/backlog/EPIC-001.md`, `3_deliverables/backlog/US-001.md`, `3_deliverables/backlog/BACKLOG.md`; build order in `3_deliverables/backlog/SLICE-PLAN.md` |
+| **Test cases** | One test case set per story, one step per acceptance criterion, plus the audit that scores each story. | `/quality` | `3_deliverables/tests/TC-001.md`, `2_work/quality/backlog_readiness_audit.md` |
+| **Trace and health** | The chain from each story back to the request, and what is stale or out of line. | `/trace`, `/health` | `3_deliverables/traceability` |
 
 What you look at in the browser (pages, diagrams, the dashboard, the user manual) is on [Deliver and follow](06-deliver-and-follow.md#the-visual-deliverables).
 
@@ -61,7 +61,7 @@ The next pictures show the order. The brief comes first, and every product after
 
 | In | Out |
 |---|---|
-| The brief and the confirmed requirements | `workspaces/ALTA_PROV/03_specs/prd.md`, `03_specs/specs.md` and one unit per confirmed requirement under `03_specs/units/` |
+| The brief and the confirmed requirements | `workspaces/_own/projects/ALTA_PROV/3_deliverables/prd/prd.md`, `3_deliverables/specs/specs.md` and one unit per confirmed requirement under `3_deliverables/specs/units` |
 
 Real result (abridged):
 
@@ -126,9 +126,9 @@ Skill `sentinel-compose`. The file has `blocks` with a PRD `section` and `paragr
 }
 ```
 
-For a change to something already built, say it the same way ("Compose the PRD of this change") once the PRD of the change exists: `/compose ALTA_PROV --source composition.json --change CHG-001`. The blocks go to `03_specs/CHG-001/compositions/`.
+For a change to something already built, say it the same way ("Compose the PRD of this change") once the PRD of the change exists: `/compose ALTA_PROV --source composition.json --change CHG-001`. The blocks go to `4_changes/CHG-001/2_work/compositions`.
 
-**If something goes wrong.** The assistant says it cannot compose before `/specs` created `03_specs/prd.md`. A paragraph whose citation is not found in the sources is rejected, and the report says why.
+**If something goes wrong.** The assistant says it cannot compose before `/specs` created `3_deliverables/prd/prd.md`. A paragraph whose citation is not found in the sources is rejected, and the report says why.
 
 ## Write the backlog
 
@@ -147,7 +147,7 @@ For a change to something already built, say it the same way ("Compose the PRD o
 
 | In | Out |
 |---|---|
-| The PRD and the spec units | `workspaces/ALTA_PROV/04_backlog/EPIC-001.md`, `04_backlog/US-001.md`, `04_backlog/BACKLOG.md`, `04_backlog/SLICE-PLAN.md`, and under `08_context_packs/` the files `implementation_readiness.json` and `slice_plan.json` |
+| The PRD and the spec units | `workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-001.md`, `3_deliverables/backlog/US-001.md`, `3_deliverables/backlog/BACKLOG.md`, `3_deliverables/backlog/SLICE-PLAN.md`, and under `.sentinel/cache/packs` the files `implementation_readiness.json` and `slice_plan.json` |
 
 Real result of `/backlog` (abridged):
 
@@ -176,7 +176,7 @@ Real result of `/backlog` (abridged):
 
 ### What a story looks like
 
-This is the real `US-001` of this run (abridged, from `04_backlog/US-001.md`). A story reads as one sentence, with the actor first:
+This is the real `US-001` of this run (abridged, from `3_deliverables/backlog/US-001.md`). A story reads as one sentence, with the actor first:
 
 ```text
 ## User Story
@@ -194,12 +194,12 @@ when an analyst submits a supplier registration above the approval threshold
 
 Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTEXT]`, never invented.
 
-**How you know it worked.** `04_backlog/` has the epic, the stories, the board and the slice plan, and `/next` names *Check the backlog*.
+**How you know it worked.** `3_deliverables/backlog` has the epic, the stories, the board and the slice plan, and `/next` names *Check the backlog*.
 
 **If something goes wrong.**
 
 - The assistant says health is dirty and names what to close first (for example the blocking questions): do that, in the order it gives.
-- `/backlog` before the specs does not refuse: it writes the PRD and the specs first (`03_specs/prd.md`, `specs.md` and `units/`) and then the backlog (real run: exit 0, story `US-001`). Running `/specs` first is still the usual order, because you read the specs before the stories. It refuses only when health is dirty, with the message above.
+- `/backlog` before the specs does not refuse: it writes the PRD and the specs first (`3_deliverables/prd/prd.md`, `specs.md` and `units/`) and then the backlog (real run: exit 0, story `US-001`). Running `/specs` first is still the usual order, because you read the specs before the stories. It refuses only when health is dirty, with the message above.
 - Running `/backlog` again rewrites the epic and the stories. Refinements you accepted survive (see below); the status and the owner you set with `/story-status` are kept.
 
 **Next.** [Reshape the stories](#stories-need-reshaping-or-moving) or [check quality](#check-quality-and-write-the-test-cases).
@@ -222,7 +222,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
    /backlog-status ALTA_PROV
    ```
 
-   Writes `04_backlog/BACKLOG.md`.
+   Writes `3_deliverables/backlog/BACKLOG.md`.
 
 2. Move a story through delivery, one step at a time.
 
@@ -275,7 +275,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 
    | In | Out |
    |---|---|
-   | The story id, the new status, an owner when it becomes Ready, an evidence file for Done | The status in the story file and the board `04_backlog/BACKLOG.md`; the line in `04_backlog/status_log.md`; the evidence copied to `04_backlog/acceptance_evidence/US-001-evidence_us001_en.md`; changes of acceptance criteria after Ready in `04_backlog/acceptance_criteria_deltas.md` |
+   | The story id, the new status, an owner when it becomes Ready, an evidence file for Done | The status in the story file and the board `3_deliverables/backlog/BACKLOG.md`; the line in `3_deliverables/backlog/status_log.md`; the evidence copied to `3_deliverables/backlog/acceptance_evidence/US-001-evidence_us001_en.md`; changes of acceptance criteria after Ready in `3_deliverables/backlog/acceptance_criteria_deltas.md` |
 
 3. Reshape with the assistant (split, merge, missing stories, technical enablers).
 
@@ -289,7 +289,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
    /refine-backlog ALTA_PROV --source refinement.json
    ```
 
-   Skill `sentinel-backlog-refine`; a report is written under `04_backlog/refinements/`. The refinement is an event: `event_id` is its `EVT-nnn`. (`refinement_id` was removed in 0.51.0.) Real result:
+   Skill `sentinel-backlog-refine`; a report is written under `2_work/refinements`. The refinement is an event: `event_id` is its `EVT-nnn`. (`refinement_id` was removed in 0.51.0.) Real result:
 
    ```json
    {
@@ -306,12 +306,12 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
    **Refinements survive `/backlog`.** After `/specs` and `/backlog` run again, the section stays in the epic and in the story, once, as `BREF-001`. If a proposal points at a story that no longer exists after the new backlog, it is not rendered, `/backlog` says so on the screen (real message):
 
    ```text
-   sentinel warning: accepted refinements not rendered again, their target story is gone: BREF-001. See 04_backlog/refinements/rerender_report.md.
+   sentinel warning: accepted refinements not rendered again, their target story is gone: BREF-001. See 2_work/refinements/rerender_report.md.
    ```
 
-   and the file `04_backlog/refinements/rerender_report.md` lists the proposals that were left out and the story each one points at. They stay in `accepted_refinements.json`: refine again against the current stories. When every proposal finds its story, that file does not exist.
+   and the file `2_work/refinements/rerender_report.md` lists the proposals that were left out and the story each one points at. They stay in `accepted_refinements.json`: refine again against the current stories. When every proposal finds its story, that file does not exist.
 
-   For a change to something built, say it the same way: **Tell the assistant:** "Refine this change's stories". The proposals open in `04_backlog/CHG-nnn/refinements/` and the PRD blocks in `03_specs/CHG-nnn/compositions/`; the project's files do not change, and the quality audit of the change goes stale until you ask for it again.
+   For a change to something built, say it the same way: **Tell the assistant:** "Refine this change's stories". The proposals open in `4_changes/CHG-nnn/2_work/refinements` and the PRD blocks in `4_changes/CHG-nnn/2_work/compositions`; the project's files do not change, and the quality audit of the change goes stale until you ask for it again.
 
    ```text
    /refine-backlog ALTA_PROV --source refinement.json --change CHG-001
@@ -331,9 +331,9 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 
 - The assistant says the move is not allowed (for example from In Progress straight to Done, or from Stale straight to Done). Go through the step in between.
 - A failed Definition of Ready or Done warns by default and refuses in strict mode. Add what it lists (an owner, evidence) and retry.
-- Refining refuses while health is dirty, and before the backlog exists (real messages: "Cannot refine backlog before /backlog creates 04_backlog/EPIC-001.md." with the next step "Run /backlog first."; and, with blocking questions open, "Cannot run /refine-backlog while project health is DIRTY: Blocking gaps remain open.").
+- Refining refuses while health is dirty, and before the backlog exists (real messages: "Cannot refine backlog before /backlog creates 3_deliverables/backlog/EPIC-001.md." with the next step "Run /backlog first."; and, with blocking questions open, "Cannot run /refine-backlog while project health is DIRTY: Blocking gaps remain open.").
 - Moving a story before the backlog exists: "Story does not exist: US-001. Run /backlog before /story-status."
-- The backlog commands scan for credentials, private addresses and e-mail addresses. In blocking mode, a finding refuses the command until you remove it at its source (the scan covers `04_backlog/`).
+- The backlog commands scan for credentials, private addresses and e-mail addresses. In blocking mode, a finding refuses the command until you remove it at its source (the scan covers `3_deliverables/backlog`).
 - More refusals and exit codes: [When something went wrong](13-when-something-went-wrong.md).
 
 ## Check quality and write the test cases
@@ -352,7 +352,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 
 | In | Out |
 |---|---|
-| The backlog | `workspaces/ALTA_PROV/05_quality/TC-001.md` (one set per story; one step per acceptance criterion, each marked fail-to-pass, pass-to-pass or evidence) and `05_quality/backlog_readiness_audit.md` (the score and the checks of each story) |
+| The backlog | `workspaces/_own/projects/ALTA_PROV/3_deliverables/tests/TC-001.md` (one set per story; one step per acceptance criterion, each marked fail-to-pass, pass-to-pass or evidence) and `2_work/quality/backlog_readiness_audit.md` (the score and the checks of each story) |
 
 Real result (abridged):
 
@@ -424,9 +424,9 @@ Checks 4 and 5 need nothing from the agent.
 
 | In | Out |
 |---|---|
-| The whole workspace | The trace graph and matrix under `workspaces/ALTA_PROV/06_traceability/` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` and `health_report.json` in the same folder |
+| The whole workspace | The trace graph and matrix under `workspaces/_own/projects/ALTA_PROV/3_deliverables/traceability` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` and `health_report.json` in the same folder |
 
-Checks 1 to 3: `/challenge`, `/scrutinize`, `/self-review --sufficiency`, `/self-review --crosses`, `/scrutinize --mode anchors`, `/self-review`, `/compose` (skills `sentinel-challenge`, `sentinel-scrutiny`, `sentinel-self-review`, `sentinel-compose`). `/quality` answers `PASS`, `ATTENTION` (its audit in `05_quality/` names the stories to fix) or `PARTIAL`; `/validate` answers `VALID`, with warnings such as "assumption ASM-001 is not used anywhere in the body"; `/status` answers `READY`, `READY_WITH_WARNINGS` or `NOT_READY`.
+Checks 1 to 3: `/challenge`, `/scrutinize`, `/self-review --sufficiency`, `/self-review --crosses`, `/scrutinize --mode anchors`, `/self-review`, `/compose` (skills `sentinel-challenge`, `sentinel-scrutiny`, `sentinel-self-review`, `sentinel-compose`). `/quality` answers `PASS`, `ATTENTION` (its audit in `3_deliverables/tests` names the stories to fix) or `PARTIAL`; `/validate` answers `VALID`, with warnings such as "assumption ASM-001 is not used anywhere in the body"; `/status` answers `READY`, `READY_WITH_WARNINGS` or `NOT_READY`.
 
 Real results for this run: `/health` answers `"verdict": "CLEAN"` with no findings and no warnings. `/validate` answers `"verdict": "VALID"` with no findings, and its warnings say how thin the documents still are (abridged):
 
@@ -464,7 +464,7 @@ Which questions to close to change that verdict is on [Deliver and follow](06-de
 **If something goes wrong.**
 
 - The assistant says the PRD review needs the specs first (real message: "Cannot self-review before /specs creates PRD/spec artifacts." with the next step "Run /specs first."). The sufficiency and cross-section checks only need the brief.
-- The composition pass needs the specs too ("Cannot compose PRD before /specs creates 03_specs/prd.md.").
+- The composition pass needs the specs too ("Cannot compose PRD before /specs creates 3_deliverables/prd/prd.md.").
 - The quality check refuses while health is dirty, and when there are no stories.
 - The status says not ready, "The project brief says: Ready to build: no. 15 pending marks block (§7)": questions are still open in the brief. Answer them, or hand off a draft knowingly.
 
@@ -481,8 +481,8 @@ Which questions to close to change that verdict is on [Deliver and follow](06-de
 - **Editing a governed file by hand** (the brief, a story, the PRD) is a warning, not a block. `/health` stays `CLEAN` and no command refuses; it reports the file and says the next command that writes it keeps a copy under `.sentinel/hand_edits/`. Real warning after a line was appended to the brief by hand:
 
   ```text
-  "Governed artifact edited outside the CLI: 02_requirements/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/hand_edits/ before it may change the file."
-  "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 02_requirements/project-brief.md. Reconcile by regenerating /specs through the CLI once the change is reviewed, or confirm the change is immaterial. Nothing was rewritten."
+  "Governed artifact edited outside the CLI: 3_deliverables/brief/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/hand_edits/ before it may change the file."
+  "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 3_deliverables/brief/project-brief.md. Reconcile by regenerating /specs through the CLI once the change is reviewed, or confirm the change is immaterial. Nothing was rewritten."
   ```
 
   Carry the change through a gap answer (`/resolve-gaps`) or `/sync`, never by editing.

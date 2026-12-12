@@ -52,7 +52,7 @@ Every command prints JSON on standard output. The fields to look at:
 | 5 | Unfavourable verdict: `/validate` not `VALID`, `/doctor` not `PASS` |
 | 6 | Workspace busy: another command holds the workspace lock (it waits 10 seconds first) |
 
-The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`; `/dashboard` adds nothing to it. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only look (such as `/status`, `/health`, `/next`, `/view`) change no document of the project and no answer. They still leave a trace: a line in `.sentinel/command_log.jsonl`, one in `06_traceability/command_protocol_log.md`, and the `last_command` record in `state.json`. Two of them also write their own result: `/health` refreshes `06_traceability/health_report.md` and `.json`, and `/view` writes its HTML page.
+The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`; `/dashboard` adds nothing to it. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only look (such as `/status`, `/health`, `/next`, `/view`) change no document of the project and no answer. They still leave a trace: a line in `.sentinel/command_log.jsonl`, one in `.sentinel/state/command_protocol_log.md`, and the `last_command` record in `state.json`. Two of them also write their own result: `/health` refreshes `2_work/health/health_report.md` and `.json`, and `/view` writes its HTML page.
 
 ## When to hand off
 
@@ -201,7 +201,7 @@ Real result of `/status` after the regeneration: `"verdict": "READY_WITH_WARNING
    The context request has to exist before it can be exported: ask for it first with `/context-request`, as above. Without it, the export refuses (exit 4) and names the command (real message):
 
    ```text
-   sentinel error: 08_context_packs/requests/design_context_request.md is missing, so context-request cannot be exported: it was not generated yet.
+   sentinel error: 2_work/context_requests/design_context_request.md is missing, so context-request cannot be exported: it was not generated yet.
    next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)
    ```
 
@@ -209,16 +209,16 @@ Real result of `/status` after the regeneration: `"verdict": "READY_WITH_WARNING
 
    | In | Out |
    |---|---|
-   | The brief, the PRD, the questions and the context requests | `workspaces/ALTA_PROV/08_context_packs/exports/project-brief.md`, `exports/prd-mdx/` (`index.mdx`, `blocks.json`, `README.md`), `exports/design_context_request.md` and `exports/gaps-faq.md`; the context request itself in `08_context_packs/requests/design_context_request.md` |
+   | The brief, the PRD, the questions and the context requests | `workspaces/_own/projects/ALTA_PROV/3_deliverables/exports/project-brief.md`, `exports/prd-mdx/` (`index.mdx`, `blocks.json`, `README.md`), `exports/design_context_request.md` and `exports/gaps-faq.md`; the context request itself in `2_work/context_requests/design_context_request.md` |
 
 4. Hand over the stories and the test cases. There is no export for them (see [What you get at the end](05-from-brief-to-backlog.md#what-you-get-at-the-end)); the delivery team receives the files:
 
    | What | Files | Or look at it as |
    |---|---|---|
-   | The epic and the stories | `04_backlog/EPIC-001.md`, `04_backlog/US-001.md` (one file per story) | The backlog page: `/view ALTA_PROV --artifact backlog` |
-   | The board and the build order | `04_backlog/BACKLOG.md`, `04_backlog/SLICE-PLAN.md` | The backlog page |
-   | The test cases and the audit | `05_quality/TC-001.md`, `05_quality/backlog_readiness_audit.md` | Nothing: they have no page, they are Markdown |
-   | The PRD and the specs | `03_specs/prd.md`, `03_specs/specs.md`, `03_specs/units/SPEC-U-001.md` | The PRD and specs pages |
+   | The epic and the stories | `3_deliverables/backlog/EPIC-001.md`, `3_deliverables/backlog/US-001.md` (one file per story) | The backlog page: `/view ALTA_PROV --artifact backlog` |
+   | The board and the build order | `3_deliverables/backlog/BACKLOG.md`, `3_deliverables/backlog/SLICE-PLAN.md` | The backlog page |
+   | The test cases and the audit | `3_deliverables/tests/TC-001.md`, `2_work/quality/backlog_readiness_audit.md` | Nothing: they have no page, they are Markdown |
+   | The PRD and the specs | `3_deliverables/prd/prd.md`, `3_deliverables/specs/specs.md`, `3_deliverables/specs/units/SPEC-U-001.md` | The PRD and specs pages |
 
    If you try `/export ALTA_PROV --artifact backlog`, it answers with exit 2 and the list of what can be exported (real message: `invalid choice: 'backlog' (choose from 'gaps', 'brief', 'context-request', 'prd', 'borde', 'decisiones', 'release-guide')`). There is no Jira or Azure DevOps export and no estimate: the team copies from the files or reads the page.
 
@@ -234,7 +234,7 @@ Real result of `/status` after the regeneration: `"verdict": "READY_WITH_WARNING
    /retrieve ALTA_PROV --query "approvals queue" --workflow implementation --write-pack
    ```
 
-   Written to `08_context_packs/implementation.json`: the file is named after the workflow you asked for (`--workflow discovery` writes `discovery.json`).
+   Written to `.sentinel/cache/packs/implementation.json`: the file is named after the workflow you asked for (`--workflow discovery` writes `discovery.json`).
 
 6. Developers who need sample data can ask for synthetic datasets.
 
@@ -244,7 +244,7 @@ Real result of `/status` after the regeneration: `"verdict": "READY_WITH_WARNING
 
    **What it means:** They are kept out of git and are never evidence.
 
-   Skill `sentinel-handoff-datasets`; files land in `08_context_packs/synthetic/`. There is no command.
+   Skill `sentinel-handoff-datasets`; files land in `3_deliverables/synthetic`. There is no command.
 
 7. From now on, [follow each story](#follow-the-stories), and bring the team's findings back (see [The development team asks a question or finds a problem](#the-development-team-asks-a-question-or-finds-a-problem)).
 
@@ -253,7 +253,7 @@ Real result of `/status` after the regeneration: `"verdict": "READY_WITH_WARNING
 | File | Share with the client? |
 |---|---|
 | Exports (interview script, FAQ, brief, PRD) | Yes. They are written for readers outside the team. Check a draft's pending marks first. |
-| The stories and the test cases (`04_backlog/`, `05_quality/`) | With the delivery team, yes. They name the client's own words and decisions, so check them before they go to anyone else. |
+| The stories and the test cases (`3_deliverables/backlog`, `3_deliverables/tests`) | With the delivery team, yes. They name the client's own words and decisions, so check them before they go to anyone else. |
 | A view page | With care. It shows one document of one project, including question text and pending marks. It loads nothing from the internet and has no full paths. |
 | The dashboard | Rarely. It covers **every** project under the folder and can embed their documents. Share it only if the folder holds one client's projects, and keep it out of commits. |
 | Working files (the questions list, the project state, the memory folders) | No. |
@@ -267,7 +267,7 @@ Loaded files are stored with secrets masked, but client names, figures and decis
 - The validation lists structural findings; quality and consistency findings are warnings only.
 - Some exports only work for some documents: the interview script and the FAQ only for the questions list, the MDX format only for the PRD, and a context request needs a domain (and must have been requested).
 - A final export refuses while pending marks remain: close them, or export a marked draft instead.
-- Exports live under `08_context_packs/exports/`; do not share `gaps.md`, `state.json` or `.sentinel/`.
+- Exports live under `3_deliverables/exports`; do not share `gaps.md`, `state.json` or `.sentinel/`.
 
 `interview` and `faq` work only with `--artifact gaps`, `mdx` only with `--artifact prd`, `context-request` needs `--domain`. For a series: `/validate --release r1` and `/status --release r1`.
 
@@ -277,7 +277,7 @@ Loaded files are stored with secrets masked, but client names, figures and decis
 
 **Tell the assistant:** "US-001 is in progress." Then "US-001 is in review." Then "US-001 is done; the evidence is input/evidence_us001_en.md."
 
-A story moves one step at a time: Draft, Ready, In Progress, **In Review**, Done. The tables, the real result and the refusal of a jump from In Progress to Done are in [From brief to backlog](05-from-brief-to-backlog.md#stories-need-reshaping-or-moving). The log of the moves is `04_backlog/status_log.md`, and the evidence you attach is copied to `04_backlog/acceptance_evidence/`. Real log of this run:
+A story moves one step at a time: Draft, Ready, In Progress, **In Review**, Done. The tables, the real result and the refusal of a jump from In Progress to Done are in [From brief to backlog](05-from-brief-to-backlog.md#stories-need-reshaping-or-moving). The log of the moves is `3_deliverables/backlog/status_log.md`, and the evidence you attach is copied to `3_deliverables/backlog/acceptance_evidence`. Real log of this run:
 
 ```text
 | Timestamp | Story | From | To | Owner |
@@ -335,7 +335,7 @@ After each move `/next` and `/status` keep answering for the whole project, and 
    /export ALTA_PROV --artifact gaps --format faq
    ```
 
-   The FAQ of this run starts like this (real file `08_context_packs/exports/gaps-faq.md`):
+   The FAQ of this run starts like this (real file `3_deliverables/exports/gaps-faq.md`):
 
    ```text
    # Resolved Questions (FAQ) - ALTA_PROV
@@ -352,7 +352,7 @@ Which files are safe to share is in the table under [Handing off to the delivery
 
 **If something goes wrong.**
 
-- The assistant says the document has not been generated yet: ask what to do next (real message: "Artifact not generated yet for /view: workspaces/ALTA_PROV/03_specs/prd.md"; the next step says to run `/next ALTA_PROV`).
+- The assistant says the document has not been generated yet: ask what to do next (real message: "Artifact not generated yet for /view: workspaces/_own/projects/ALTA_PROV/3_deliverables/prd/prd.md"; the next step says to run `/next ALTA_PROV`).
 - It says diagrams are drawn from the brief, which does not exist yet ("/view diagrams needs the brief: ... does not exist." with "Run /brief ALTA_PROV first.").
 - The dashboard looks old: it is a snapshot. Ask for it again.
 - A final export refuses while pending marks remain: close them, or export a marked draft instead.
@@ -383,7 +383,7 @@ Which files are safe to share is in the table under [Handing off to the delivery
    /implementation-feedback ALTA_PROV --source feedback.json
    ```
 
-   Skill `sentinel-implementation-feedback`. A finding of type `gap` opens `GAP-FEEDBACK-001`, listed in `01_discovery/implementation_feedback_gaps.md`. Real result:
+   Skill `sentinel-implementation-feedback`. A finding of type `gap` opens `GAP-FEEDBACK-001`, listed in `2_work/implementation_feedback_gaps.md`. Real result:
 
    ```json
    {
@@ -435,8 +435,8 @@ Which files are safe to share is in the table under [Handing off to the delivery
 - If the decision changes the scope, add it as a change too, and follow [The scope changes after the backlog exists](10-new-source-midway.md#the-scope-changes-after-the-backlog-exists).
 
 - `/resolve-gaps` reports `GAP-FEEDBACK-...` as unknown.
-- "Cannot process implementation feedback before /backlog creates 04_backlog/EPIC-001."
-- "No implementation feedback findings were accepted": see `07_changes/05_implementation_feedback/feedback_report.md`.
+- "Cannot process implementation feedback before /backlog creates 3_deliverables/backlog/EPIC-001."
+- "No implementation feedback findings were accepted": see `2_work/implementation_feedback/feedback_report.md`.
 - Finding types: `new-dependency`, `gap`, `ac-challenge`, `surface-not-covered`. Each needs `type`, `story`, `summary` and `evidence`; optional `acceptance_criteria`, `status` (`open` or `resolved`), `blocks_dod` (default true) and `mark_stale` with `source_units`. Full options: [`implementation-feedback`](16-command-reference.md#implementation-feedback).
 
 ## The visual deliverables
@@ -448,20 +448,20 @@ Besides the Markdown files, Sentinel builds pages you open in the browser. They 
 | Deliverable | What it is | Needs | Ask for it | Where it is written |
 |---|---|---|---|---|
 | **Dashboard** | One card per project of the folder: health, open questions, backlog, next step | Any workspace | "Build the dashboard" (`/dashboard`) | `dashboard.html` in the folder you run it from |
-| **Backlog page** | The board of the stories by status | `/backlog` | "Show me the backlog page" | `08_context_packs/views/backlog.html` |
-| **PRD and specs pages** | The PRD and the spec index, with pending marks and evidence highlighted | `/specs` | "Show me the PRD page" | `08_context_packs/views/prd.html`, `specs.html` |
+| **Backlog page** | The board of the stories by status | `/backlog` | "Show me the backlog page" | `3_deliverables/views/backlog.html` |
+| **PRD and specs pages** | The PRD and the spec index, with pending marks and evidence highlighted | `/specs` | "Show me the PRD page" | `3_deliverables/views/prd.html`, `specs.html` |
 | **Brief and questions pages** | The brief, and the questions with a panel to answer them | `/brief`, `/ingest` | "Show me the brief page" | `views/brief.html`, `views/gaps.html` |
 | **Readiness page** | What is missing, and from whom | Any workspace | "Show me the readiness view" | `views/readiness.html` |
 | **Diagrams page** | The flow, the lifecycle and the architecture drawn from the brief | `/brief` with the notation | "Draw the diagrams of the brief" | `views/diagrams.html` |
 | **User manual** | A printable manual of a prototype, screen by screen | An HTML prototype and `/prototype --manual` | "Show me the user manual" | `views/prototype-manual.html` |
 | **Release summary** | The status of each release of a split project | `/split --confirm` | "Show me the release summary" | `views/release-guide.html` |
 
-Every path is under `workspaces/ALTA_PROV/08_context_packs/`. There is no page for the test cases (they are Markdown under `05_quality/`) and no page that compares versions of the specs, the PRD or the backlog.
+Every path is under `workspaces/_own/projects/ALTA_PROV/.sentinel/cache/packs`. There is no page for the test cases (they are Markdown under `3_deliverables/tests`) and no page that compares versions of the specs, the PRD or the backlog.
 
 Real results for this project (abridged; the pages were built in this order):
 
 ```json
-{ "artifact": "backlog", "source_path": "workspaces/ALTA_PROV/04_backlog/BACKLOG.md", "sections": 11, "trace_nodes": 3, "theme": "neutral", "...": "..." }
+{ "artifact": "backlog", "source_path": "workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/BACKLOG.md", "sections": 11, "trace_nodes": 3, "theme": "neutral", "...": "..." }
 { "artifact": "readiness", "verdict": "READY_WITH_WARNINGS", "items": 3, "items_note": "workspace + stories + waves + releases: 3 board rows", "requests": 20, "recipients": 7, "...": "..." }
 { "artifact": "diagrams", "cards": 3, "drawn": 2, "pending": 1, "no_notation": 0, "rendered": true, "...": "..." }
 ```
@@ -581,17 +581,17 @@ python -m sentinel /view ALTA_PROV --artifact prd --open
 
 | `--artifact` | Shows | Reads | Create the source with |
 |---|---|---|---|
-| `gaps` | Discovery gaps, with the guided-response panel for answering them. | `01_discovery/gaps.md` | `/ingest` |
-| `brief` | The project brief. | `02_requirements/project-brief.md` | `/brief` |
-| `prd` | The PRD. | `03_specs/prd.md` | `/specs` |
-| `specs` | The spec index. | `03_specs/specs.md` | `/specs` |
-| `backlog` | The backlog board (falls back to `EPIC-001.md` if `BACKLOG.md` is missing). | `04_backlog/BACKLOG.md` | `/backlog` |
+| `gaps` | Discovery gaps, with the guided-response panel for answering them. | `2_work/gaps.md` | `/ingest` |
+| `brief` | The project brief. | `3_deliverables/brief/project-brief.md` | `/brief` |
+| `prd` | The PRD. | `3_deliverables/prd/prd.md` | `/specs` |
+| `specs` | The spec index. | `3_deliverables/specs/specs.md` | `/specs` |
+| `backlog` | The backlog board (falls back to `EPIC-001.md` if `BACKLOG.md` is missing). | `3_deliverables/backlog/BACKLOG.md` | `/backlog` |
 | `readiness` | What is missing, and from whom: a request per open gap and per missing Definition of Ready item. | Status verdict, `gaps.md`, story gates, `slice_plan.json`, stakeholder registry | Works from any workspace; see [below](#readiness) |
 | `diagrams` | To-be diagrams drawn from the v2 brief. | The brief's sections 3.3, 3.4, 5.1, 5.6 | `/brief`; see [below](#diagrams) |
-| `release-guide` | The status of each release of a series. | `02_requirements/series/release-guide.md` | `/split --confirm`; see [Release summary](#release-summary) |
-| `prototype` | The prototype inventory. | `02_requirements/prototype/inventory.md` | `/prototype --inventory` |
-| `prototype-trace` | Element to data to contract to rule, per screen. | `02_requirements/prototype/trace.md` | `/prototype --trace` |
-| `prototype-manual` | The printable user manual of the prototype. | `02_requirements/prototype/manual.md` | `/prototype --manual`; see [User manual](#user-manual-from-a-prototype) |
+| `release-guide` | The status of each release of a series. | `3_deliverables/releases/release-guide.md` | `/split --confirm`; see [Release summary](#release-summary) |
+| `prototype` | The prototype inventory. | `2_work/prototype/inventory.md` | `/prototype --inventory` |
+| `prototype-trace` | Element to data to contract to rule, per screen. | `2_work/prototype/trace.md` | `/prototype --trace` |
+| `prototype-manual` | The printable user manual of the prototype. | `3_deliverables/prototype/manual.md` | `/prototype --manual`; see [User manual](#user-manual-from-a-prototype) |
 | `borde`, `decisiones` | Review views of one change: the border explained surface by surface, and the decisions by domain with who decided (a delegated one is marked) and the assumptions apart. Only with `--change CHG-NNN`. | The change's border and closed questions | `/gaps --change`, `/resolve-gaps --change`; see [below](#review-views-of-a-change) |
 
 #### What a Markdown view shows
@@ -624,9 +624,9 @@ Review feedback that changes scope or answers a gap must enter through `/resolve
 
 #### Review views of a change
 
-`/view PROJECT_ID --artifact release-guide --change CHG-001` shows the series guide of a change that was split with `/split --change --confirm` (`CHG-001-release-guide.html`, from `02_requirements/CHG-001/series/release-guide.md`); it needs no project brief, and `/export --artifact release-guide --change CHG-001` gives the Markdown. In chat: "Show me the release guide of the change."
+`/view PROJECT_ID --artifact release-guide --change CHG-001` shows the series guide of a change that was split with `/split --change --confirm` (`CHG-001-release-guide.html`, from `4_changes/CHG-001/3_deliverables/releases/release-guide.md`); it needs no project brief, and `/export --artifact release-guide --change CHG-001` gives the Markdown. In chat: "Show me the release guide of the change."
 
-`/view PROJECT_ID --artifact borde --change CHG-001` and `--artifact decisiones` write `08_context_packs/views/CHG-001-borde.html` and `CHG-001-decisiones.html`; without `--change` they are refused. The Markdown versions are `/export --artifact borde|decisiones --change CHG-001`, and take no `--format`. In chat: "Give me something to review the border with the client."
+`/view PROJECT_ID --artifact borde --change CHG-001` and `--artifact decisiones` write `3_deliverables/views/CHG-001-borde.html` and `CHG-001-decisiones.html`; without `--change` they are refused. The Markdown versions are `/export --artifact borde|decisiones --change CHG-001`, and take no `--format`. In chat: "Give me something to review the border with the client."
 
 - **`borde`** lists each surface of the confirmed border (what it is, where it comes from, open doubts), so someone who did not write it can confirm it.
 - **`decisiones`** lists the closed decisions by domain: the chosen option, who decided and, when the BA delegated it, "confirmado por delegación del BA". A decision that a clash question replaced is listed apart as "Decisiones reemplazadas", never as a fact. The assumptions are in a separate section, "Supuestos (no son decisiones: a validar)"; an assumption is never shown as a decision.
@@ -635,11 +635,11 @@ Both are read-only views of the change's files: nothing in them closes a questio
 
 ##### The consolidated final and its annex
 
-`/export PROJECT_ID --artifact brief --change CHG-001` is the working brief (the request, the EARS rows and the closed decisions). With `--final` the brief is the consolidated one, and in chat you ask "Give me the final consolidated brief": the decisions applied with their `GAP` reference, the requirements as the literal text of the request without EARS rows, what was left out only under 6.2 "No entra", and the annex `A.decisions` ("Registro de decisiones"), which lists each decision with who decided and where it landed in the text. It is refused while an element is pending to consolidate; the internal table `01_discovery/CHG-001/consolidation_control.md` is not part of the deliverable.
+`/export PROJECT_ID --artifact brief --change CHG-001` is the working brief (the request, the EARS rows and the closed decisions). With `--final` the brief is the consolidated one, and in chat you ask "Give me the final consolidated brief": the decisions applied with their `GAP` reference, the requirements as the literal text of the request without EARS rows, what was left out only under 6.2 "No entra", and the annex `A.decisions` ("Registro de decisiones"), which lists each decision with who decided and where it landed in the text. It is refused while an element is pending to consolidate; the internal table `4_changes/CHG-001/2_work/consolidation_control.md` is not part of the deliverable.
 
 ##### Diagrams and prototype views of a change
 
-`/view PROJECT_ID --artifact diagrams --change CHG-001` writes `08_context_packs/views/CHG-001-diagrams.html` from the deliverable of the change; it needs no project brief. The architecture card is the to-be of the change, and the as-is card lists the systems the harvests of the change registered. A component's status (`new`, `extends`, `unchanged`, `retired`) comes only from the `Name (status)` notation of section 5.1 of the deliverable; a system without that notation reads `sin dato registrado`, never a guessed status. `--artifact prototype`, `prototype-manual` and `prototype-trace` with `--change` show what `/prototype --change CHG-001` wrote.
+`/view PROJECT_ID --artifact diagrams --change CHG-001` writes `3_deliverables/views/CHG-001-diagrams.html` from the deliverable of the change; it needs no project brief. The architecture card is the to-be of the change, and the as-is card lists the systems the harvests of the change registered. A component's status (`new`, `extends`, `unchanged`, `retired`) comes only from the `Name (status)` notation of section 5.1 of the deliverable; a system without that notation reads `sin dato registrado`, never a guessed status. `--artifact prototype`, `prototype-manual` and `prototype-trace` with `--change` show what `/prototype --change CHG-001` wrote.
 
 #### Readiness
 
@@ -703,7 +703,7 @@ Every view and the [dashboard](#dashboard) use the same shell: a skip link, a st
 Before the manual exists, the view refuses (real message, exit 4):
 
 ```text
-sentinel error: Artifact not generated yet for /view: workspaces/ALTA_PROV/02_requirements/prototype/manual.md
+sentinel error: Artifact not generated yet for /view: workspaces/_own/projects/ALTA_PROV/3_deliverables/prototype/manual.md
 next step: /prototype ALTA_PROV --manual --source MANUAL.json (skill: sentinel-prototype-manual)
 ```
 
@@ -715,7 +715,7 @@ next step: /prototype ALTA_PROV --manual --source MANUAL.json (skill: sentinel-p
 
 | In | Out |
 |---|---|
-| The prototype (source), its inventory and the manual file the assistant writes with the skill `sentinel-prototype-manual` | `workspaces/ALTA_PROV/02_requirements/prototype/manual.md` and, as a page you can print, `08_context_packs/views/prototype-manual.html` |
+| The prototype (source), its inventory and the manual file the assistant writes with the skill `sentinel-prototype-manual` | `workspaces/_own/projects/ALTA_PROV/3_deliverables/prototype/manual.md` and, as a page you can print, `3_deliverables/views/prototype-manual.html` |
 
 The manual of this run starts like this (real file, abridged: the real file also has a line saying the prose is the assistant's, a heading for each screen element and a note on where the approval limit is shown):
 
@@ -756,11 +756,11 @@ There is no export of the manual to another format: the page is the printable ve
 so there is no summary to show, and both the view and the export say so (real messages):
 
 ```text
-sentinel error: Artifact not generated yet for /view: workspaces/ALTA_PROV/02_requirements/series/release-guide.md
+sentinel error: Artifact not generated yet for /view: workspaces/_own/projects/ALTA_PROV/3_deliverables/releases/release-guide.md
 sentinel error: /export --artifact release-guide: the guide of the project series is read with /view (/view ALTA_PROV --artifact release-guide)
 ```
 
-For a split project the file is `02_requirements/series/release-guide.md` and the page `08_context_packs/views/release-guide.html`; with `--release rN` the views of one release go to `08_context_packs/rN/views/`. For a change that was split, `--change CHG-001` shows its own guide, and `/export --artifact release-guide --change CHG-001` gives the Markdown. How to split, confirm and close releases: [Big changes in releases](09-big-changes-in-releases.md).
+For a split project the file is `3_deliverables/releases/release-guide.md` and the page `3_deliverables/views/release-guide.html`; with `--release rN` the views of one release go to `3_deliverables/releases/R<n>/views`. For a change that was split, `--change CHG-001` shows its own guide, and `/export --artifact release-guide --change CHG-001` gives the Markdown. How to split, confirm and close releases: [Big changes in releases](09-big-changes-in-releases.md).
 
 ## Picking up a project after weeks
 
@@ -790,7 +790,7 @@ For a split project the file is `02_requirements/series/release-guide.md` and th
 
 3. Ask the assistant to walk you through the project, in this order: the brief (what the project is and what is still pending), the open questions (with who should answer), the assumptions (what the team proceeds on without confirmation), the list of every file loaded with its status, and the log of the last commands.
 
-   Files: `02_requirements/project-brief.md`, `01_discovery/gaps.md`, `01_discovery/assumptions.md`, `07_changes/source_log.md`, `06_traceability/command_protocol_log.md`.
+   Files: `3_deliverables/brief/project-brief.md`, `2_work/gaps.md`, `2_work/assumptions.md`, `2_work/sources/source_log.md`, `.sentinel/state/command_protocol_log.md`.
 
 4. For what was said about a topic, search instead of reading everything: see [Finding what was said about a topic](17-traceability-and-memory.md#find-what-was-said-about-a-topic).
 
