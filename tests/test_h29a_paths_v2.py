@@ -118,8 +118,9 @@ class TestScansOverChangeFolders(unittest.TestCase):
                 root = Path(tmp)
                 self._workspace(root)
                 text = assumption_grounding_text(root)
-                self.assertEqual(text.count("GAP-CHANGE-ONLY-TEXT"), 1, mode)
+                self.assertEqual(text.count("REQ-EARS-007"), 1, mode)
                 self.assertEqual(text.count("KEPT-ANSWER-TEXT"), 1, mode)
+                self.assertNotIn("GAP-CHANGE-ONLY-TEXT", text, mode)  # R36: a gap is a question, never evidence
                 skipped = assumption_grounding_text(root, layout.artifact_path(root, "answers_dir", change=CHG))
                 self.assertNotIn("KEPT-ANSWER-TEXT", skipped, mode)
 
@@ -281,7 +282,7 @@ class TestSpecsBacklogAndQualityPaths(unittest.TestCase):
                 self._put(root, layout.rel("feedback_report"), invented + "\n")
                 for text in (composition_evidence_text(root), backlog_refinement_evidence_text(root)):
                     self.assertIn("REAL-CLIENT-TEXT", text, mode)
-                    self.assertIn("GAP-TEXT", text, mode)
+                    self.assertNotIn("GAP-TEXT", text, mode)  # R36: a gap is a question, never evidence
                     if mode == "v2":
                         self.assertNotIn(invented, text)
 
