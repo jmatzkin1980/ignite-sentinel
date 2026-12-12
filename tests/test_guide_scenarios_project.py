@@ -579,14 +579,22 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertIn("next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)", res.err)
         self.refused(cli("export", P, "--artifact", "prd", "--final"), 4,
                      "/export --final refused: 17 pending marks remain in the prd.", h)
-        res = cli("ingest", P, "--source", "input", "--replace")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("next step: Pass the file itself.", res.err)
-        res = cli("sync", P, "--source", "input")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("Pass one file at a time, or run /sync without --source to scan the input and context folders", res.err)
-        res = cli("validate", P, "--override", "input/nofile.json")
-        self.refused(res, 3, "--override file not found: input/nofile.json", h)
+        # the guide keeps the files a client sent in a folder outside the root, `../compras`
+        outside = Path("..") / "compras"
+        made = not outside.exists()
+        outside.mkdir(exist_ok=True)
+        try:
+            res = cli("ingest", P, "--source", "../compras", "--replace")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            self.assertIn("next step: Pass the file itself.", res.err)
+            res = cli("sync", P, "--source", "../compras")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            self.assertIn("Pass one file at a time, or run /sync without --source to scan the input and context folders", res.err)
+        finally:
+            if made:
+                shutil.rmtree(outside, ignore_errors=True)
+        res = cli("validate", P, "--override", "../compras/nofile.json")
+        self.refused(res, 3, "--override file not found: ../compras/nofile.json", h)
         self.assertIn("Check the path; it is read relative to the folder you run Sentinel from", res.err)
         self.refused(cli("prototype", P, "--trace"), 3, "/prototype --trace needs --source TRACE.json", h)
 
