@@ -170,11 +170,14 @@ def parse_supersedes(item: dict[str, Any], decision_id: str) -> str:
 
 
 def workspace_grounding_text(base: Path) -> str:
+    from .crosses import reading_dirs
+
+    readings = reading_dirs(base)  # spec §3.4: a cross-read is a Sentinel reading, never what a decision quotes (R31)
     paths: list[Path] = []
     seen: set[str] = set()
     for pattern in grounding_globs():
         for path in sorted(base.glob(pattern)):
-            if not path.is_file():
+            if not path.is_file() or any(folder in path.parents for folder in readings):
                 continue
             key = str(path.resolve()).lower()
             if key in seen:

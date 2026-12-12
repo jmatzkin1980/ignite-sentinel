@@ -277,6 +277,16 @@ def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str
     return staged
 
 
+def register_reading(project_id: str, draft: Path, target: Path, via: str) -> str:
+    """Spec §3.4: a Sentinel reading (`crossed`, `harvested`) is registered on its file in `2_work/` (`target`, already
+    written). The file the agent handed over (`draft`: outside the workspace or its claims scratch in the cache) is only
+    the origin record that makes the same path with new content a candidate new version; it is never the row's path."""
+    in_place = draft.resolve() == target.resolve()
+    staged = {"target": str(target), "in_place": in_place, "copied": not in_place, "origin_hash": file_hash(draft)}
+    source_id = open_staged_row(project_id, staged, draft, via)
+    return mark_source_processed(project_id, target, via, source_id=source_id) or source_id
+
+
 def check_planned_id(staged: dict[str, Any], source_id: str) -> None:
     """The original of an in-place redaction was filed under the id the row was expected to get (`planned_source_id`);
     a different id would leave it, and the notice, under another row's name: a bug, so it fails loudly."""

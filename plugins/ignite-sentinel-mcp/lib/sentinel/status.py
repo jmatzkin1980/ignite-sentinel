@@ -293,14 +293,16 @@ def change_sources(project_id: str, change_id: str) -> dict[str, object]:
     }
 
 
-def _change_readings(project_id: str, change_id: str, change: dict, rows: dict[str, dict]) -> list[str]:
+def _change_readings(project_id: str, change_id: str, change: dict, rows: dict[str, dict]) -> dict[str, object]:
     """Spec §3.4: the change's Sentinel readings: its harvests and the cross-reads filed under its folder."""
-    from .source_registry import is_harvested, row_workspace_paths
+    from .changes import change_language
+    from .source_registry import is_harvested, readings_group, row_workspace_paths
 
     own = {str(i) for i in [*(change.get("sources") or []), *(change.get("harvests") or [])]}
     folder = layout.rel("crosses_submitted_dir", change=change_id) + "/"
-    return [source_id for source_id, row in rows.items() if is_harvested(row) and (
+    ids = [source_id for source_id, row in rows.items() if is_harvested(row) and (
         source_id in own or any(path.startswith(folder) for path in row_workspace_paths(project_id, row)))]
+    return readings_group(ids, change_language(project_id, change))
 
 
 def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]) -> list[dict[str, object]]:

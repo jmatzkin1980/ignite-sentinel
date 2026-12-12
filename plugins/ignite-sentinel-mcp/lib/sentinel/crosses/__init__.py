@@ -28,6 +28,15 @@ def crosses_dir(base: Path, change_id: str | None) -> Path:
     return layout.artifact_path(base, "crosses_dir", change=change_id)
 
 
+def reading_dirs(base: Path) -> list[Path]:
+    """Spec §3.4: where the registered cross-reads of the project and of each change live (`2_work/crosses/`). A
+    cross-read is a Sentinel reading, not evidence: no evidence or grounding walk may let a claim anchor on it."""
+    from ..change_requirements import known_change_ids
+
+    return [layout.artifact_path(base, "crosses_submitted_dir", change=change_id)
+            for change_id in (None, *known_change_ids(base))]
+
+
 def cross_path(base: Path, change_id: str | None, kind: str) -> Path:
     return crosses_dir(base, change_id) / f"{kind}.json"
 

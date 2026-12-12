@@ -16,8 +16,9 @@ import shutil
 import unittest
 from pathlib import Path
 
+from sentinel.core import layout
 from tests.guide_paths import ROOT
-from tests.h29a_support import PA, JsonBackend, files_under, ok, project_dir, row_paths, row_with_path
+from tests.h29a_support import PA, JsonBackend, cli, files_under, ok, project_dir, row_paths, row_with_path
 from tests.helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, build_matured_workspace, complete_extraction, gap_acceptance_answer
 
 _BACKEND = JsonBackend()
@@ -46,6 +47,8 @@ HARVEST = """# Harvest
 """
 
 FIXTURES = ROOT / "tests" / "fixtures" / "change_crosses"
+# a line only the agent wrote: it lands in the registered cross-read and nowhere else (no gap, no report quotes it)
+AGENT_NOTE = "Lectura hecha por el agente sobre la versión del martes del pedido de Compras."
 
 
 def registry() -> list[dict]:
@@ -57,9 +60,10 @@ def via(row: dict) -> list[str]:
 
 
 def wipe_cache(base: Path) -> None:
-    """What a clean clone leaves: `.sentinel/cache/` is git-ignored, so it is not there."""
-    shutil.rmtree(base / ".sentinel" / "cache", ignore_errors=True)
-    assert not (base / ".sentinel" / "cache").exists()
+    """What a clean clone leaves: the cache is git-ignored, so it is not there."""
+    cache = base / layout.CACHE
+    shutil.rmtree(cache, ignore_errors=True)
+    assert not cache.exists()
 
 
 def write_json(path: Path, payload: dict) -> Path:
@@ -198,6 +202,8 @@ class ChangeReadings(SnapshotWorkspaceCase):
         scratch = self.base / ".sentinel" / "cache" / "changes" / "CHG-001" / "crosses"
         scratch.mkdir(parents=True, exist_ok=True)
         text = (FIXTURES / "cruce_contradicciones.md").read_text(encoding="utf-8").replace("F-PED", self.request_row()["id"])
+        title, rest = text.split("\n", 1)
+        text = f"{title}\n\n{AGENT_NOTE}\n{rest}"
         path = scratch / "cruce.md"
         path.write_text(text, encoding="utf-8")
         return path
@@ -221,9 +227,17 @@ class ChangeReadings(SnapshotWorkspaceCase):
         """The `crossed` row points at `2_work/crosses/`; the claims scratch stays in `.sentinel/cache/crosses/`, unregistered."""
         row = self.cross()
         self.assertEqual(via(row)[0], "crossed")
-        self.assertTrue(any("4_changes/CHG-001/2_work/crosses/001-cruce.md" in p for p in row_paths(row)), row_paths(row))
+        first = str(row["paths"][0]).replace("\\", "/")
+        self.assertTrue(first.endswith("4_changes/CHG-001/2_work/crosses/001-cruce.md"), row["paths"])
+        self.assertFalse([p for p in row_paths(row) if "/.sentinel/cache/" in p or p.startswith(".sentinel/cache/")], row)
         self.assertTrue((self.base / "4_changes" / "CHG-001" / "2_work" / "crosses" / "001-cruce.md").is_file())
-        self.assertTrue((self.base / ".sentinel" / "cache" / "changes" / "CHG-001" / "crosses" / "cruce.md").is_file())
+        wipe_cache(self.base)  # a clean clone: the claims draft is gone, the row still has its file
+        ok("sources", PA)  # regenerates the source log
+        log = (self.base / "2_work" / "sources" / "source_log.md").read_text(encoding="utf-8")
+        line = next(text for text in log.splitlines() if text.startswith(f"| {row['id']} |"))
+        self.assertNotIn("original no longer present", line)
+        self.assertNotIn("el original ya no está", line)
+        self.assertNotIn(".sentinel", line)
         self.assertFalse(list((self.base / ".sentinel" / "state").rglob("*cruce.md")))
         self.assertTrue((self.base / ".sentinel" / "state" / "changes" / "CHG-001" / "crosses" / "contradicciones.json").is_file())
         rows = len(registry())
@@ -234,7 +248,7 @@ class ChangeReadings(SnapshotWorkspaceCase):
         """The `harvested` row lives in `2_work/harvest/`; a bare `/sync` never registers it again."""
         row = self.harvest()
         self.assertEqual(via(row)[0], "harvested")
-        self.assertTrue(any(p.endswith("2_work/harvest/harvest.md") for p in row_paths(row)), row_paths(row))
+        self.assertTrue(str(row["paths"][0]).replace("\\", "/").endswith("2_work/harvest/harvest.md"), row["paths"])
         self.assertTrue((self.base / "2_work" / "harvest" / "harvest.md").is_file())
         self.assertFalse([n for n in files_under(self.base / "1_sources") if n.endswith("harvest.md")])
         rows = len(registry())
@@ -255,7 +269,10 @@ class ChangeReadings(SnapshotWorkspaceCase):
                 self.assertFalse(readings & set(groups["client_evidence"]["ids"]))
                 self.assertIn(request, groups["client_evidence"]["ids"])
         status = ok("status", PA, "--change", "CHG-001").json
-        self.assertEqual(set(status["sources"]["sentinel_readings"]), readings)  # the change's own readings
+        change_group = status["sources"]["sentinel_readings"]  # the change's own readings, same shape as /status
+        self.assertEqual(set(change_group["ids"]), readings)
+        self.assertEqual(set(change_group), {"heading", "note", "ids"})
+        self.assertEqual(change_group["heading"], "Sentinel readings")
         log = (self.base / "2_work" / "sources" / "source_log.md").read_text(encoding="utf-8")
         head = log.index("Sentinel readings")
         for source_id in readings:
@@ -274,36 +291,60 @@ class ChangeReadings(SnapshotWorkspaceCase):
 
     def test_rerun_after_cache_wiped(self) -> None:
         """Review Focus 5: after a clean clone the cross-read and the extraction still answer from `.sentinel/state/`."""
-        from sentinel.extraction.inventory import build_inventory, load_inventory
-        from sentinel.extraction.proposals import record_proposals
-        from sentinel.workspace import workspace_path
-        from tests.helpers import waive_crosses
-
         crossed = self.cross()
-        waive_crosses(PA, "CHG-001")
-        build_inventory(PA, "CHG-001")
-        elements = (load_inventory(workspace_path(PA), "CHG-001") or {}).get("elements", [])
-        self.assertTrue(elements)
-        first = elements[0]
+        for kind in ok("cross", PA, "--change", "CHG-001").json.get("missing") or []:
+            ok("cross", PA, "--change", "CHG-001", "--kind", kind, "--skip", "--reason", "fuera del alcance de esta prueba")
+        inventory = cli("extract", PA, "--change", "CHG-001")
+        if inventory.code != 0:  # IMP-410: the lens coherence asks to be read or waived first
+            ok("self-review", PA, "--change", "CHG-001", "--crosses", "--skip", "--reason", "fuera del alcance de esta prueba")
+            ok("extract", PA, "--change", "CHG-001")
+        stored = self.base / ".sentinel" / "state" / "changes" / "CHG-001" / "extraction" / "inventory.json"
+        from sentinel.extraction.inventory import element_lines, element_text  # builds the worksheet only
 
-        def propose(name: str) -> dict:
-            lines = first.get("lines") or [1, 1]
-            text = "\n".join([f"### {first['id']}", "- Tratamiento: seccion", f"- Líneas: {lines[0]}-{lines[-1]}",
-                              "- Seccion: reglas"]) + "\n"
-            path = self.temp / name
-            path.write_text(text, encoding="utf-8")
-            return record_proposals(PA, "CHG-001", path)
-
-        first_run = propose("p.md")
+        first = json.loads(stored.read_text(encoding="utf-8"))["elements"][0]
+        start, end = element_lines(first)
+        quote = " ".join((element_text(self.base, first) or "").split())[:60].strip()
+        sheet = self.temp / "p.md"
+        sheet.write_text("\n".join([f"### {first['id']}", "- Tratamiento: seccion", f"- Líneas: {start}-{end}",
+                                    "- Seccion: reglas", f'- Cita: "{quote}"']) + "\n", encoding="utf-8")
+        first_run = ok("extract", PA, "--change", "CHG-001", "--proposals", str(sheet)).json
         wipe_cache(self.base)
-        second_run = propose("p.md")
-        self.assertTrue(str(first_run["submitted"]).endswith("001-p.md"), first_run["submitted"])
-        self.assertTrue(str(second_run["submitted"]).endswith("002-p.md"), second_run["submitted"])
+        second_run = ok("extract", PA, "--change", "CHG-001", "--proposals", str(sheet)).json
+        self.assertTrue(str(first_run["submitted"]).endswith("001-p.md"), first_run)
+        self.assertTrue(str(second_run["submitted"]).endswith("002-p.md"), second_run)
         status = ok("cross", PA, "--change", "CHG-001").json
         self.assertIn("contradicciones", json.dumps(status, ensure_ascii=False))
         self.assertIn(crossed["id"], ok("sources", PA).json["sentinel_readings"]["ids"])
         self.assertIn(crossed["id"], ok("status", PA).json["sources"]["sentinel_readings"]["ids"])
 
+    def test_a_cross_reading_is_never_evidence(self) -> None:
+        """R31 (spec §3.4): a claim anchored only on a cross-read's own words is not grounded; every evidence walk skips it."""
+        from sentinel.assumptions import AssumptionError, assumption_grounding_text, validate_assumptions
+        from sentinel.backlog.refinement import backlog_refinement_evidence_text
+        from sentinel.decisions import workspace_grounding_text
+        from sentinel.prd import composition_evidence_text
+
+        self.cross()
+        base = self.base
+        agent_words = AGENT_NOTE
+        self.assertIn(agent_words, (base / "4_changes" / "CHG-001" / "2_work" / "crosses" / "001-cruce.md").read_text(encoding="utf-8"))
+        walks = {
+            "assume": assumption_grounding_text(base), "decisions": workspace_grounding_text(base),
+            "compose": composition_evidence_text(base, None, PA), "refine-backlog": backlog_refinement_evidence_text(base),
+        }
+        for name, text in walks.items():
+            with self.subTest(walk=name):
+                self.assertNotIn(agent_words, " ".join(text.split()))
+        def assumption(justification: str) -> dict:
+            return {"assumptions": [{
+                "id": "ASM-PROD-SELF-APPROVAL", "lens": "technical", "owner": "Jefa de Compras", "risk": "med",
+                "statement": "Una jefa sin otra jefatura aprueba sus propias altas.", "justification": justification}]}
+
+        grounding = assumption_grounding_text(base)
+        # control: the same assumption anchored on the request (client evidence) is accepted
+        self.assertTrue(validate_assumptions(assumption("La jefa de Compras no puede aprobar un alta que cargó ella misma."), grounding))
+        with self.assertRaises(AssumptionError):
+            validate_assumptions(assumption(agent_words), grounding)
 
 if __name__ == "__main__":
     unittest.main()

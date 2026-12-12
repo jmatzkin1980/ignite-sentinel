@@ -248,7 +248,7 @@ def _counts(claims: list[dict]) -> dict[str, int]:
 
 def record_cross(project_id: str, change_id: str, kind: str, claims_path: Path, delta: bool = False) -> dict[str, Any]:
     from ..secrets_scan import sanitize_text
-    from ..sources import mark_source_processed, open_source_row, settle_rerun
+    from ..sources import register_reading, settle_rerun
 
     change = resolve_scope(project_id, change_id).entry
     language = change_language(project_id, change)
@@ -282,14 +282,13 @@ def record_cross(project_id: str, change_id: str, kind: str, claims_path: Path, 
         raise CrossError(f"{head}:\n- " + "\n- ".join(errors))
 
     previous = load_cross(base, change_id, kind) or {}
-    source_id = open_source_row(project_id, claims_path, "crossed")
-    # spec §3.4: the registered cross-read (a Sentinel reading, not evidence) lives in 2_work/crosses/; the claims scratch
-    # an agent drafts goes to the cache (`crosses_claims_cache`), never scanned; the `<kind>.json` record is state (B9)
+    # spec §3.4: the registered cross-read (a Sentinel reading, not evidence) lives in 2_work/crosses/ and is the row's
+    # file; the claims scratch an agent drafts in the cache (`crosses_claims_cache`) is never a row path, never scanned;
+    # the `<kind>.json` record is state (B9)
     submitted = layout.artifact_path(base, "crosses_submitted_dir", change=change_id)
     target = unique_path(submitted / f"{_next_number(submitted):03d}-{claims_path.name}")
     write_text(target, sanitize_text(base, claims_path.name, raw).text)
-    source_id = mark_source_processed(project_id, claims_path, "crossed", source_id=source_id) or source_id
-    mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
+    source_id = register_reading(project_id, claims_path, target, "crossed")
     # H27 inc 6a: a re-run of this kind's cross-read closes its own version chain.
     settle_rerun(project_id, source_id, "crossed", [str(previous["source_id"])] if previous.get("source_id") else [])
 

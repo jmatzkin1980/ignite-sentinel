@@ -120,9 +120,14 @@ def source_groups(manifest: dict[str, Any], language: str = "en") -> dict[str, d
     return {
         "client_evidence": {"heading": EVIDENCE_HEADING, "note": notes["client_evidence"],
                             "ids": [str(row["id"]) for row in rows if not is_harvested(row)]},
-        "sentinel_readings": {"heading": READINGS_HEADING, "note": notes["sentinel_readings"],
-                              "ids": [str(row["id"]) for row in rows if is_harvested(row)]},
+        "sentinel_readings": readings_group([str(row["id"]) for row in rows if is_harvested(row)], language),
     }
+
+
+def readings_group(ids: list[str], language: str = "en") -> dict[str, Any]:
+    """The `sentinel_readings` group (heading, note, ids): one shape for `/sources`, `/status` and `/status --change`."""
+    return {"heading": READINGS_HEADING, "note": _GROUP_NOTES["es" if language == "es" else "en"]["sentinel_readings"],
+            "ids": list(ids)}
 
 
 def harvest_role_message(name: str, language: str) -> str:

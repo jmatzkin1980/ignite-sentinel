@@ -374,7 +374,8 @@ def scan_backlog_privacy(project_id: str) -> list[dict[str, Any]]:
     # the refinements (the project's and each change's) are inside the backlog folder in the 0.5x layout and apart from it in v2
     # (outermost: no double walk)
     scopes = [{}, *({"change": cid} for cid in known_change_ids(base))]
-    # v2: the archived JSON payloads of a refinement live under `.sentinel/state` (the folder's `v2_json`), still scanned
+    # v2: the refinement's JSON state (`accepted_refinements.json`, the folder's `v2_json`) is under `.sentinel/state`, still
+    # scanned; the agent's archived payloads are in the cache (spec §3.4), ignored and never versioned, so not scanned
     roots = layout.outermost([layout.artifact_path(base, "backlog_dir"),
                               *(layout.artifact_path(base, "refinements_dir", **scope) for scope in scopes),
                               *(layout.artifact_path(base, "refinements_dir", name="x.json", **scope).parent for scope in scopes)])

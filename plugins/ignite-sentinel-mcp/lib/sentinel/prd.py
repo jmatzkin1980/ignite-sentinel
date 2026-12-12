@@ -303,9 +303,13 @@ def agent_output_roots(base: Path) -> list[Path]:
 
     In the 0.5x layout they sit outside the walked folders (compositions, self-review) or are walked as before (feedback,
     refinements), so nothing changes there; in v2 `2_work` holds them next to the evidence, so they are excluded."""
+    from .crosses import reading_dirs
+
     if layout.ACTIVE == "legacy":
         return []
-    return [layout.artifact_path(base, key) for key in ("compositions_dir", "self_review_dir", "feedback_dir", "refinements_dir")]
+    # spec §3.4: the registered cross-reads (2_work/crosses/) are Sentinel readings, never evidence (R31)
+    return [*(layout.artifact_path(base, key) for key in ("compositions_dir", "self_review_dir", "feedback_dir", "refinements_dir")),
+            *reading_dirs(base)]
 
 
 def write_composition_report(project_id: str, accepted: list[dict[str, Any]], rejected: list[dict[str, str]], source: Path, change_id: str | None = None) -> Path:
