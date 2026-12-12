@@ -1,9 +1,7 @@
-"""H29a ruling R17: the folder -> kind/type tables derived from the layout stay unambiguous in v2 (the memory table, until
-Task 11 indexes by row kind; the source kind tables are gone in Task 10a: the kind comes from `layout.kind_for_path`).
+"""H29a ruling R17: the folder -> kind tables derived from the layout stay unambiguous in v2.
 
-In v2 several layout keys share one folder (the role folders of a change live in the kind folders of `1_sources/`;
-`changes_root` and the domain-updates folder are `1_sources` itself). Each table is built from ordered
-`(layout key, value)` pairs where the first pair of a folder wins; these tests pin which pair that is.
+The memory table (`memory.CONTEXT_FOLDERS`) is gone in Task 11: memory indexes each source by its row's kind
+(`tests/test_h29a_memory.py`); the source kind tables are gone in Task 10a (the kind comes from `layout.kind_for_path`).
 """
 from __future__ import annotations
 
@@ -13,40 +11,9 @@ from pathlib import Path
 
 from sentinel.core import layout
 from sentinel.compilers.slicing import domain_kinds
-from sentinel.memory import CONTEXT_FOLDER_KEYS
-
-ROLE_KEYS = {"raw_baseline", "raw_prior_plan", "raw_new_design", "raw_change_request"}
-
-
-def collisions(pairs) -> dict[str, list[str]]:
-    """Folder -> the keys that share it, for the folders more than one key names."""
-    by_folder: dict[str, list[str]] = {}
-    for key, _value in pairs:
-        by_folder.setdefault(layout.rel(key), []).append(key)
-    return {folder: keys for folder, keys in by_folder.items() if len(keys) > 1}
 
 
 class TestFolderTables(unittest.TestCase):
-    def test_legacy_tables_have_no_shared_folders(self):
-        with layout.active("legacy"):
-            self.assertEqual(collisions(CONTEXT_FOLDER_KEYS), {})
-
-    def test_v2_collisions_are_only_role_and_catch_all_keys(self):
-        with layout.active("v2"):
-            for pairs in (CONTEXT_FOLDER_KEYS,):
-                for folder, keys in collisions(pairs).items():
-                    # the first key of a shared folder is a project kind; the rest are roles or catch-alls
-                    self.assertNotIn(keys[0], ROLE_KEYS | {"changes_root", "mail_slack_dir"}, (folder, keys))
-                    self.assertTrue(set(keys[1:]) <= ROLE_KEYS | {"mail_slack_dir"}, (folder, keys))
-
-    def test_v2_context_folders_index_each_folder_once(self):
-        with layout.active("v2"):
-            table = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
-        self.assertEqual(table["1_sources/technology"][0], "technology_context")
-        self.assertEqual(table["1_sources/product"][0], "business_context")
-        self.assertEqual(table["1_sources/request"][0], "raw_context")
-        self.assertEqual(table["1_sources"][0], "change_context")
-
     def test_domain_snapshot_reads_each_kind_by_its_memory_domain(self):
         """Task 10a: the snapshot groups by kind; `regulations` (memory domain compliance) feeds Product; no domain reads
         the technology kind but Technology."""

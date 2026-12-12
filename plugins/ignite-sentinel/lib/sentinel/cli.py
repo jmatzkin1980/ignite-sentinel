@@ -386,6 +386,9 @@ def _run_project_command(args) -> int:
                     args.artifact_type,
                     args.trace_id,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             elif args.write_pack:
                 result = broker.build_context_pack(
@@ -405,6 +408,9 @@ def _run_project_command(args) -> int:
                     args.order,
                     as_of=args.as_of,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             else:
                 result = broker.retrieve(
@@ -424,6 +430,9 @@ def _run_project_command(args) -> int:
                     args.order,
                     as_of=args.as_of,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             print_json(result)
         elif args.command == "sync":

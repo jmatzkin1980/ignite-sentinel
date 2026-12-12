@@ -205,16 +205,9 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
     return base
 
 
-# The source folders the memory indexes as context (0.5x config; H29a replaces it with the kind table).
-_CONTEXT_FOLDER_KEYS = ("raw_client_requirement", "raw_business_context", "raw_technology_context",
-                        "raw_design_context", "raw_quality_context", "raw_interactions")
-
-
 def default_config(project_id: str) -> str:
     domains = "\n".join(f"  - {domain}" for domain in DEFAULT_DOMAINS)
-    # H29a (B5): the kind table of 1_sources/ replaces `memory.context_folders`; only the 0.5x config lists them.
-    context_folders = ("\n  context_folders:" + "".join(f"\n    - {layout.rel(key)}" for key in _CONTEXT_FOLDER_KEYS)
-                       if layout.ACTIVE == "legacy" else "")
+    # H29a (B5, spec §8): no `memory.context_folders`; memory indexes each source by its row's kind (kind registry).
     return f"""project_id: {project_id}
 version: 0.1.0
 project_language: auto
@@ -240,7 +233,7 @@ memory:
   provider: lancedb-hybrid
   lancedb_optional: true
   fallback: json-hybrid
-  embedding: local-hash{context_folders}
+  embedding: local-hash
 """
 
 
