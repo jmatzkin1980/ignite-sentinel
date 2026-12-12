@@ -454,6 +454,18 @@ class TestMigrateConflict(_Legacy):
         self.assertFalse((self.base / ".sentinel" / "state" / "migration_journal.json").exists())
 
 
+    def test_another_client_holding_the_project_refuses(self) -> None:
+        """Minor 7: the project id already lives under another client: refused before anything moves."""
+        drop(self.dir / "workspaces" / "OTRO", ".sentinel/state/client.json", '{"client": "OTRO"}\n')
+        drop(self.dir / "workspaces" / "OTRO" / "projects" / PID, "2_work/gaps.md", "# otro\n")
+        before = snapshot(self.base)
+        res = cli("migrate", PID, "--apply")
+        self.assertEqual(res.code, 2, res.out[-300:] + res.err[-300:])
+        self.assertIn(f"workspaces/OTRO/projects/{PID}/", res.json["conflicts"])
+        self.assertEqual({k: v for k, v in snapshot(self.base).items() if k != ".sentinel/cache/lock"},
+                         {k: v for k, v in before.items() if k != ".sentinel/cache/lock"})
+
+
 class TestMigrateClientGuard(_Legacy):
     """I3 (review): `--client` never names a 0.5x project or another folder that is not a client; refused before moving."""
 
@@ -637,6 +649,14 @@ class TestRewriteRules(unittest.TestCase):
         self.assertEqual(self.rewrite("see workspaces/PROV_LEG/04_backlog/ now"),
                          "see workspaces/_own/projects/PROV_LEG/3_deliverables/backlog/ now")
         self.assertEqual(self.layout.legacy_to_new("00_raw/09_request"), "1_sources/request")
+
+    def test_only_memory_context_folders_leave_the_config(self) -> None:
+        from sentinel.migrate import _drop_context_folders
+
+        config = ("memory:\n  backend: lancedb\n  context_folders:\n    - 00_raw/02_technology_context\n  top_k: 5\n"
+                  "views:\n  context_folders:\n    - mine\n")
+        self.assertEqual(_drop_context_folders(config),
+                         "memory:\n  backend: lancedb\n  top_k: 5\nviews:\n  context_folders:\n    - mine\n")
 
     def test_a_flat_projects_folder_is_not_another_project(self) -> None:
         from sentinel.migrate import _flat_relative

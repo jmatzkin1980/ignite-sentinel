@@ -901,6 +901,7 @@ def _drop_context_folders(text: str) -> str:
     lines = text.splitlines(keepends=True)
     out: list[str] = []
     skipping = None
+    in_memory = False
     for line in lines:
         stripped = line.strip()
         indent = len(line) - len(line.lstrip(" "))
@@ -908,7 +909,9 @@ def _drop_context_folders(text: str) -> str:
             if stripped and (indent > skipping or (indent == skipping and stripped.startswith("- "))):
                 continue
             skipping = None
-        if stripped.startswith("context_folders:") and indent > 0:
+        if indent == 0 and stripped and not stripped.startswith("#"):
+            in_memory = stripped.startswith("memory:")  # Minor 6: only the block under `memory:`
+        if in_memory and stripped.startswith("context_folders:") and indent > 0:
             skipping = indent
             continue
         out.append(line)
