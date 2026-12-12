@@ -38,12 +38,12 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 EXPECTED_TREE = ROOT / "tests" / "fixtures" / "h29a" / "expected_tree.txt"
 # Synthetic, assembled at run time so no credential-shaped literal is committed (R14, /doctor secret scan). The
 # fixture `inputs/sad-asis.md` carries the `{{SECRET}}` placeholder; `sad_asis()` puts this value in its place.
-SECRET = "-".join(("Zq7", "Compras", "81"))
+CANARY = "-".join(("Zq7", "Compras", "81"))
 
 
 def sad_asis() -> bytes:
     """The as-is SAD fixture with the synthetic secret in it, as the user would drop it."""
-    return (INPUTS / "sad-asis.md").read_bytes().replace(b"{{SECRET}}", SECRET.encode("ascii"))
+    return (INPUTS / "sad-asis.md").read_bytes().replace(b"{{SECRET}}", CANARY.encode("ascii"))
 AUTHORITY = {  # spec 3.1: kind -> default authority (and the memory domain of its chunks)
     "request": "client_document", "answers": "client_document", "meetings": "minutes", "conversations": "interaction",
     "design": "prototype", "technology": "tech_lead", "regulations": "norm", "product": "client_document", "quality": "spec",
@@ -339,9 +339,9 @@ class TestRedactionInPlace(unittest.TestCase):
             res = ok("sync", PA)
             row = row_with_path(registry(), "1_sources/technology/sad-asis.md")
             self.assertIsNotNone(row)
-            self.assertNotIn(SECRET, target.read_text(encoding="utf-8"))
+            self.assertNotIn(CANARY, target.read_text(encoding="utf-8"))
             original = base / ".sentinel" / "cache" / "originals" / row["id"] / "sad-asis.md"
-            self.assertIn(SECRET, original.read_text(encoding="utf-8"))
+            self.assertIn(CANARY, original.read_text(encoding="utf-8"))
             self.assertEqual(row["hash"], row_hash(target))  # the row hash is the hash of the redacted content
             printed = slash(json_text(res))
             self.assertIn("redact", printed.lower())
@@ -363,13 +363,13 @@ class TestRedactionInPlace(unittest.TestCase):
         with workdir():
             base = init_project()
             ingest_request(base)
-            make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={SECRET}"])
+            make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={CANARY}"])
             res = ok("sync", PA)
             rows = registry()
             row = row_with_path(rows, "1_sources/technology/conexion.md")
             self.assertIsNotNone(row, [row_paths(r) for r in rows])
             self.assertEqual(files_under(base / "1_sources" / "technology"), ["conexion.md"])
-            self.assertNotIn(SECRET, (base / "1_sources" / "technology" / "conexion.md").read_text(encoding="utf-8"))
+            self.assertNotIn(CANARY, (base / "1_sources" / "technology" / "conexion.md").read_text(encoding="utf-8"))
             self.assertTrue((base / ".sentinel" / "cache" / "originals" / row["id"] / "conexion.docx").is_file())
             self.assertTrue(any(p.endswith("conexion.docx") for p in row_paths(row)))  # the old path, as alias
             self.assertIn("originals", slash(json_text(res)))

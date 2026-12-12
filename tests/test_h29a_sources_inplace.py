@@ -32,9 +32,9 @@ from tests.h29a_support import (
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
-SECRET = "-".join(("Qx9", "Proveedores", "42"))
+CANARY = "-".join(("Qx9", "Proveedores", "42"))
 NOTE = ("# Conexion del alta de proveedores\n\nEl batch de Compras lee el padron de proveedores.\n"
-        f"password={SECRET}\nLa validacion del CUIT ocurre antes del alta.\n")
+        f"password={CANARY}\nLa validacion del CUIT ocurre antes del alta.\n")
 
 
 def _text(result) -> str:
@@ -74,7 +74,7 @@ class TestInPlace(unittest.TestCase):
             row = row_with_path(registry(), "1_sources/technology/conexion-batch.md")
             self.assertIsNotNone(row)
             redacted = target.read_text(encoding="utf-8")
-            self.assertNotIn(SECRET, redacted)
+            self.assertNotIn(CANARY, redacted)
             self.assertIn("<SECRETO:credential>", redacted)
             self.assertIn("La validacion del CUIT", redacted)  # only the value goes
             self.assertEqual(row["hash"], file_content_hash(target))  # the row hash is the hash of the redacted content
@@ -120,13 +120,13 @@ class TestInPlace(unittest.TestCase):
         with workdir():
             base = init_project()
             ingest_request(base)
-            make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={SECRET}"])
+            make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={CANARY}"])
             res = ok("sync", PA)
             row = row_with_path(registry(), "1_sources/technology/conexion.md")
             self.assertIsNotNone(row)
             self.assertEqual(files_under(base / "1_sources" / "technology"), ["conexion.md"])
             md = base / "1_sources" / "technology" / "conexion.md"
-            self.assertNotIn(SECRET, md.read_text(encoding="utf-8"))
+            self.assertNotIn(CANARY, md.read_text(encoding="utf-8"))
             self.assertEqual(row["hash"], file_content_hash(md))
             self.assertTrue((base / ".sentinel" / "cache" / "originals" / row["id"] / "conexion.docx").is_file())
             paths = row_paths(row)
@@ -232,7 +232,7 @@ class TestOriginalsSafety(unittest.TestCase):
         ok("sync", PA)
         row = row_with_path(registry(), "1_sources/technology/conexion-batch.md")
         original = base / ".sentinel" / "cache" / "originals" / row["id"] / "conexion-batch.md"
-        self.assertIn(SECRET, original.read_text(encoding="utf-8"))
+        self.assertIn(CANARY, original.read_text(encoding="utf-8"))
         return base, original
 
     @unittest.skipUnless(_git_available(), "git is not installed")
@@ -293,15 +293,15 @@ class TestOriginalsSafety(unittest.TestCase):
         with workdir():
             base = init_project()
             ingest_request(base)
-            make_docx(base / "1_sources" / "technology" / "acceso.docx", ["Acceso al padron", f"password={SECRET}"])
+            make_docx(base / "1_sources" / "technology" / "acceso.docx", ["Acceso al padron", f"password={CANARY}"])
             context = load_domain_context(base)["technical"]
             self.assertIn("Acceso al padron", context)
             self.assertIn("<SECRETO:credential>", context)
-            self.assertNotIn(SECRET, context)
+            self.assertNotIn(CANARY, context)
             ok("reindex", PA, "--full")
             for path in (base / ".sentinel" / "cache" / "memory").rglob("*"):
                 if path.is_file() and path.suffix in (".json", ".jsonl"):
-                    self.assertNotIn(SECRET, path.read_text(encoding="utf-8", errors="replace"), path.name)
+                    self.assertNotIn(CANARY, path.read_text(encoding="utf-8", errors="replace"), path.name)
 
     def test_series_mirror_never_copies_originals(self) -> None:
         from sentinel.release_scope import _not_copied_roots, _project_files
@@ -326,7 +326,7 @@ class TestOriginalsSafety(unittest.TestCase):
             for path in base.rglob("*"):
                 if path.is_file() and path != original and not path.is_relative_to(base / ".sentinel" / "cache"):
                     if path.suffix.lower() in (".md", ".mdx", ".json", ".html", ".txt", ".jsonl"):
-                        self.assertNotIn(SECRET, path.read_text(encoding="utf-8", errors="replace"), path.as_posix())
+                        self.assertNotIn(CANARY, path.read_text(encoding="utf-8", errors="replace"), path.as_posix())
         # the packages read the runtime and the skills only; a stray workspace or cache inside the package never ships
         for key in [*expected_plugin_files(ROOT), *render_skills(ROOT, "claude-plugin")]:
             self.assertNotIn(".sentinel/", key)
@@ -335,7 +335,7 @@ class TestOriginalsSafety(unittest.TestCase):
             fake = Path(temp)
             (fake / "sentinel" / ".sentinel" / "cache" / "originals" / "F-01").mkdir(parents=True)
             (fake / "sentinel" / "__init__.py").write_text("", encoding="utf-8")
-            (fake / "sentinel" / ".sentinel" / "cache" / "originals" / "F-01" / "x.md").write_text(SECRET, encoding="utf-8")
+            (fake / "sentinel" / ".sentinel" / "cache" / "originals" / "F-01" / "x.md").write_text(CANARY, encoding="utf-8")
             (fake / "sentinel" / "workspaces").mkdir()
             self.assertEqual(sorted(_package_files(fake)), ["__init__.py"])
         self.assertEqual(_ignore_build_artifacts("x/sentinel", [".sentinel", "workspaces", "cli.py"]), {".sentinel", "workspaces"})

@@ -16,6 +16,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.test_path_aliases import make_alias  # junction on Windows, symlink elsewhere
 from sentinel.cli import main
 from sentinel.core.paths import InvalidProjectId, validate_project_id
 from sentinel.core import layout
@@ -146,14 +147,12 @@ class ReviewFixTests(_TempRoot):
                 validate_project_id(name)
 
     def test_escaping_workspace_gets_a_distinct_message(self) -> None:
-        workspaces = self.tmp / "workspaces"
-        workspaces.mkdir()
+        link = workspace_path("LINKED", self.tmp)  # v2: workspaces/_own/projects/LINKED
+        link.parent.mkdir(parents=True)
         target = self.outer / "elsewhere"
         target.mkdir()
-        try:
-            os.symlink(target, workspaces / "LINKED", target_is_directory=True)
-        except (OSError, NotImplementedError):
-            self.skipTest("symlinks need privileges on this machine")
+        if not make_alias(target, link):
+            self.skipTest("cannot create a junction/symlink here")
         with self.assertRaises(InvalidProjectId) as ctx:
             validate_project_id("LINKED")
         self.assertIn("outside", str(ctx.exception))

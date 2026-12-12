@@ -24,7 +24,7 @@ from sentinel.core import layout
 from sentinel.core.paths import workspace_path
 
 # key-value credentials: (line, secret value, expected type)
-CREDENTIALS = {
+KEY_VALUE_CASES = {
     "password": ("password = " + "Hunt" + "er2024x", "Hunt" + "er2024x"),
     "passwd": ("passwd: " + "Zx9" + "qw7rt", "Zx9" + "qw7rt"),
     "pwd": ("pwd: " + "s3cr" + "etPw9", "s3cr" + "etPw9"),
@@ -78,7 +78,7 @@ BASE = "We need a dashboard with metric cards. Login must support roles and perm
 
 class CredentialDetectorTests(unittest.TestCase):
     def test_each_key_value_credential_is_redacted_and_the_key_stays(self) -> None:
-        for name, (line, value) in CREDENTIALS.items():
+        for name, (line, value) in KEY_VALUE_CASES.items():
             with self.subTest(kind=name):
                 findings = detect_secrets(f"Staging notes: {line} (rotate monthly)")
                 self.assertEqual([item.type for item in findings], ["credential"])
@@ -105,7 +105,7 @@ class CredentialDetectorTests(unittest.TestCase):
                 self.assertEqual(detect_secrets(line), [])
 
     def test_redaction_marker_is_not_redacted_again(self) -> None:
-        once = redact(CREDENTIALS["password"][0], detect_secrets(CREDENTIALS["password"][0]))
+        once = redact(KEY_VALUE_CASES["password"][0], detect_secrets(KEY_VALUE_CASES["password"][0]))
         self.assertEqual(detect_secrets(once), [])
 
 
@@ -156,38 +156,38 @@ class _Workspace(unittest.TestCase):
         return "\n".join(f"{row.get('summary', '')}\n{row.get('content', '')}\n{row.get('text', '')}" for row in rows)
 
 
-SECRET_LINES = [CREDENTIALS["password"], CREDENTIALS["api_key"], CREDENTIALS["pwd"],
+PLANTED_LINES = [KEY_VALUE_CASES["password"], KEY_VALUE_CASES["api_key"], KEY_VALUE_CASES["pwd"],
                 (PROVIDER_KEYS["stripe_live"][0], PROVIDER_KEYS["stripe_live"][0])]
-SECRET_DOC = BASE + "\nStaging access pasted by the client:\n\n" + "".join(f"- {line}\n" for line, _ in SECRET_LINES)
-SECRET_QUERY = "staging access password api key pwd stripe client"
+PLANTED_DOC = BASE + "\nStaging access pasted by the client:\n\n" + "".join(f"- {line}\n" for line, _ in PLANTED_LINES)
+PLANTED_QUERY = "staging access password api key pwd stripe client"
 
 
 class SecretPathTests(_Workspace):
     def test_ingest_keeps_credentials_out_of_memory_and_retrieve(self) -> None:
-        result = ingest("C336", self.source("req.md", SECRET_DOC))
+        result = ingest("C336", self.source("req.md", PLANTED_DOC))
         self.assertEqual(result["secret_redactions"], 4)
         reindex_workspace("C336", full=True)
         everything = self.workspace_text("C336")
-        retrieved = self.retrieved_text("C336", SECRET_QUERY)
-        for _, value in SECRET_LINES:
+        retrieved = self.retrieved_text("C336", PLANTED_QUERY)
+        for _, value in PLANTED_LINES:
             with self.subTest(value=value[:6]):
                 self.assertAbsent(value, everything, "workspace")
                 self.assertAbsent(value, retrieved, "/retrieve")
 
     def test_sync_source_keeps_credentials_out_of_memory_and_retrieve(self) -> None:
         ingest("S336", self.source("req.md", BASE))
-        result = sync_change("S336", self.source("meeting.md", "Client meeting notes.\n" + SECRET_DOC), "meeting", kind="meetings")
+        result = sync_change("S336", self.source("meeting.md", "Client meeting notes.\n" + PLANTED_DOC), "meeting", kind="meetings")
         self.assertEqual(result["secret_redactions"], 4)
         everything = self.workspace_text("S336")
-        retrieved = self.retrieved_text("S336", SECRET_QUERY)
-        for _, value in SECRET_LINES:
+        retrieved = self.retrieved_text("S336", PLANTED_QUERY)
+        for _, value in PLANTED_LINES:
             with self.subTest(value=value[:6]):
                 self.assertAbsent(value, everything, "workspace")
                 self.assertAbsent(value, retrieved, "/retrieve")
 
     def test_resolve_gaps_copy_is_redacted(self) -> None:
         ingest("R336", self.source("req.md", BASE))
-        line, value = CREDENTIALS["pwd"]
+        line, value = KEY_VALUE_CASES["pwd"]
         answer = self.source(
             "answers.md",
             "### GAP-USERS - x\n- Answer: Operations analysts use it; the staging login is " + line + " for now.\n"
@@ -199,7 +199,7 @@ class SecretPathTests(_Workspace):
 
     def test_harvest_record_is_redacted(self) -> None:
         ingest("H336", self.source("req.md", BASE))
-        line, value = CREDENTIALS["password"]
+        line, value = KEY_VALUE_CASES["password"]
         harvest = self.source(
             "harvest.md",
             "# Harvest\n\n## B0 Inventory\n- repo: queue-api — services/queue-api\n\n"

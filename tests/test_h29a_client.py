@@ -161,11 +161,11 @@ class TestDashboardByClient(unittest.TestCase):
             self.assertLess(compras.start(), html.index(f'data-open-ws="{PORTAL}"'))
             self.assertLess(html.index(f'data-open-ws="{PA}"'), compras.start())  # PROV_ALTA is under _own, not COMPRAS
             # the model says the client of every card and lists the 0.5x workspace with its /migrate step
-            model = json.loads(re.search(r'<script[^>]*id="dashboard-data"[^>]*>(.*?)</script>', html, re.S).group(1))
+            model = json.loads(re.search(r'<script[^>]*id="dashboard-data"[^>]*>(.*?)</script\s*>', html, re.S | re.I).group(1))
             self.assertEqual({w["project_id"]: w["client"] for w in model["workspaces"]}, {PA: OWN, PORTAL: CLIENT})
             self.assertEqual(model["legacy"], [{"project_id": "PROV_LEG", "path": "workspaces/PROV_LEG",
                                                 "command": "/migrate PROV_LEG"}])
-            outside_data = re.sub(r"<script.*?</script>", "", html, flags=re.S)
+            outside_data = re.sub(r"<script\b.*?</script\s*>", "", html, flags=re.S | re.I)
             self.assertIn("<code>/migrate PROV_LEG</code>", outside_data)  # the sidebar names the step
             self.assertRegex(outside_data, r"<h2>[^<]*/migrate[^<]*</h2>")
 
