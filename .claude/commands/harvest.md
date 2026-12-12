@@ -23,6 +23,6 @@ python -m sentinel /harvest PROJECT_ID --source PATH
 python -m sentinel /harvest PROJECT_ID --source PATH --change CHG-NNN
 ```
 
-The runtime validates every tag (a fact or divergence names a repo or doc of B0; out-of-code uses the closed topic list), redacts secrets, stores the harvest as a governed F-NN row (`built`), opens a non-blocking gap per out-of-code topic and a high gap per README/code divergence, and writes `01_discovery/harvest.json`, which the brief v2 uses in §5 and §0.2. Report the coverage per tag, the gaps opened and any rejected line.
+The runtime validates every tag (a fact or divergence names a repo or doc of B0; out-of-code uses the closed topic list), redacts secrets, stores the harvest as a governed F-NN row (`built`), opens a non-blocking gap per out-of-code topic and a high gap per README/code divergence, and writes `.sentinel/state/discovery/harvest.json`, which the brief v2 uses in §5 and §0.2. Report the coverage per tag, the gaps opened and any rejected line.
 
 With `--change CHG-NNN` (IMP-384) the harvest's gaps (GAP-HRV-*) open in that change instead of the project. A workspace that only has changes refuses a harvest without the flag.

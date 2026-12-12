@@ -21,7 +21,7 @@ Run from the repository root:
 python -m sentinel /context-request PROJECT_ID --domain DOMAIN
 ```
 
-Return the generated file under `08_context_packs/requests/`.
+Return the generated file under `2_work/context_requests/`.
 
 Each request is a `CTX-NNN` with a lifecycle: `active` -> `answered` -> `closed`, or `obsolete`. `/sync` marks an active request `answered` when the synced change cites its id. Move it yourself with:
 

@@ -1,7 +1,7 @@
 """IMP-179: deterministic governed-artifact deny, enforced on every surface.
 
-A governed artifact (gaps.md, requirements.md, project-brief.md, 03_specs/*.md,
-04_backlog/*.md — sentinel.governed_artifacts, IMP-343) may be mutated only
+A governed artifact (gaps.md, requirements.md, project-brief.md, the PRD, specs and
+backlog Markdown — sentinel.governed_artifacts, IMP-343) may be mutated only
 through its owning command (invariant #1). This denies a hand
 Write/Edit at the tool boundary. The decision logic lives once in
 sentinel.hooks_logic and is enforced by the Codex hook (block), the Claude
@@ -30,6 +30,8 @@ REPO = Path(__file__).resolve().parents[1]
 CLAUDE_HOOK = REPO / ".claude" / "hooks" / "deny-governed-artifact-write.py"
 CLAUDE_SETTINGS = REPO / ".claude" / "settings.json"
 KILO_CONFIG = REPO / "kilo.jsonc"
+VERIFIER = REPO / ".claude" / "agents" / "ignite-verifier.md"
+VERIFIER_EXAMPLE = REPO / ".claude" / "hooks" / "verify-governed-artifact.example.json"
 
 GOVERNED_SAMPLES = [
     f"workspaces/DEMO/{layout.rel('brief')}",
@@ -213,6 +215,23 @@ class GuardFailsClosed(unittest.TestCase):
             self.assertIn("broken on purpose", blocked["reason"])
             self.assertEqual(allowed["decision"], "allow")
 
+    def test_hook_loads_only_the_guard_modules(self):
+        # the hook runs on every Write/Edit: it loads the stdlib-only guard modules, never the rest of the package
+        # (sentinel.core, the layout, the CLI), so it stays fast and a broken runtime elsewhere cannot open it
+        script = (
+            "import importlib.util, io, json, sys; "
+            "sys.stdin = io.StringIO(json.dumps({'tool_name': 'Write', "
+            "'tool_input': {'file_path': 'workspaces/_own/projects/DEMO/2_work/gaps.md'}})); "
+            "spec = importlib.util.spec_from_file_location('hook', sys.argv[1]); "
+            "hook = importlib.util.module_from_spec(spec); spec.loader.exec_module(hook); "
+            "out = io.StringIO(); sys.stdout = out; hook.main(); sys.stdout = sys.__stdout__; "
+            "print(json.dumps([out.getvalue(), sorted(k for k in sys.modules if k.startswith('sentinel'))]))"
+        )
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(CLAUDE_HOOK)], capture_output=True, text=True)
+        decision, loaded = json.loads(result.stdout)
+        self.assertEqual(json.loads(decision)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(loaded, ["sentinel", "sentinel.governed_artifacts", "sentinel.hooks_logic"])
+
     def test_vendored_tool_lists_match_the_shared_logic(self):
         import importlib.util
 
@@ -286,6 +305,22 @@ class CrossSurfaceConsistency(unittest.TestCase):
         self.assertEqual(entry["matcher"], "Write|Edit")
         commands = " ".join(h.get("command", "") for h in entry["hooks"])
         self.assertIn("deny-governed-artifact-write.py", commands)
+
+    def test_verifier_and_its_example_name_every_governed_glob(self):
+        # R34d: the opt-in verifier (tier 3) acts on the same set the deny hook protects, never on old globs only
+        for path in (VERIFIER, VERIFIER_EXAMPLE):
+            text = path.read_text(encoding="utf-8")
+            for glob in GOVERNED_ARTIFACT_GLOBS:
+                self.assertIn(glob, text, f"{path.name} does not name governed glob {glob}")
+
+    def test_claude_settings_comment_names_the_v2_globs(self):
+        from sentinel.governed_artifacts import WORKSPACE_GLOBS
+
+        comment = json.loads(CLAUDE_SETTINGS.read_text(encoding="utf-8"))["_comment"]
+        self.assertIn("workspaces/*/projects/*/", comment)
+        for glob in WORKSPACE_GLOBS:
+            self.assertIn(glob, comment)
+        self.assertNotIn("03_specs", comment)
 
     def test_every_glob_maps_to_a_denied_concrete_path(self):
         # Ties the glob list (Kilo/settings source of truth) to the regex used by

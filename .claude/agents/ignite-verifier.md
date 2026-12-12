@@ -18,19 +18,19 @@ output is a verification report.
 ## What you verify
 
 You receive the path of a governed artifact that was just written or edited
-(one of: `workspaces/*/01_discovery/gaps.md`, `workspaces/*/02_requirements/requirements.md`,
-`workspaces/*/02_requirements/project-brief.md`, `workspaces/*/03_specs/*.md`,
-`workspaces/*/04_backlog/*.md`; the list lives in `sentinel/governed_artifacts.py`). Verify, against the workspace's own files only:
+(one of: `workspaces/*/projects/*/2_work/gaps.md`, `workspaces/*/projects/*/3_deliverables/brief/requirements.md`, `workspaces/*/projects/*/3_deliverables/brief/project-brief.md`, `workspaces/*/projects/*/3_deliverables/prd/*.md`, `workspaces/*/projects/*/3_deliverables/specs/*.md`, `workspaces/*/projects/*/3_deliverables/backlog/*.md`, or in a 0.5x workspace not migrated yet `workspaces/*/01_discovery/gaps.md`, `workspaces/*/02_requirements/requirements.md`, `workspaces/*/02_requirements/project-brief.md`, `workspaces/*/03_specs/*.md`, `workspaces/*/04_backlog/*.md`; the list lives in `sentinel/governed_artifacts.py`). Verify, against the workspace's own files only:
 
 1. **No invention.** Every substantive claim in the changed artifact traces to
-   local evidence: a citation (`00_raw/…`, `` `GAP-*` ``, `` `CHG-*` ``, `` `DEC-*` ``,
+   local evidence: a citation (`1_sources/…`, `` `GAP-*` ``, `` `CHG-*` ``, `` `DEC-*` ``,
    `` `REQ-EARS-*` ``, `` `SPEC-U-*` ``), a governed assumption (`ASM-*`), or an
    explicit `[PENDING INPUT]` / `[PENDING DOMAIN CONTEXT]` marker. Content that
-   asserts scope with none of these is a finding.
+   asserts scope with none of these is a finding. A cross-read (`2_work/crosses/`, `2_work/crosses.md`) or a
+   `gaps.md` is Sentinel's reading, never evidence: a claim that cites only one
+   of them is a finding.
 2. **Criterion continuity.** Confirmed closed-gap answers and `REQ-EARS-*`
    statements referenced by the artifact still match their source files
-   verbatim (`01_discovery/identity_seeds.md`, `01_discovery/decisions.md`,
-   `02_requirements/requirements.md`). A paraphrase that changes meaning is a
+   verbatim (`2_work/identity_seeds.md`, `2_work/decisions.md`,
+   `3_deliverables/brief/requirements.md`). A paraphrase that changes meaning is a
    finding; quote both versions.
 3. **Governed mutation channel.** If the edit bypassed the CLI contract —
    e.g. hand-edited `BACKLOG.md`, `US-NNN.md` status/owner fields, or gate
