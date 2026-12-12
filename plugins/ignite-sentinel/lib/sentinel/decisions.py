@@ -170,14 +170,14 @@ def parse_supersedes(item: dict[str, Any], decision_id: str) -> str:
 
 
 def workspace_grounding_text(base: Path) -> str:
-    from .crosses import reading_dirs
+    from .evidence_scope import non_evidence
 
-    readings = reading_dirs(base)  # spec §3.4: a cross-read is a Sentinel reading, never what a decision quotes (R31)
+    skip = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never what a decision quotes
     paths: list[Path] = []
     seen: set[str] = set()
     for pattern in grounding_globs():
         for path in sorted(base.glob(pattern)):
-            if not path.is_file() or any(folder in path.parents for folder in readings):
+            if not path.is_file() or skip.covers(path):
                 continue
             key = str(path.resolve()).lower()
             if key in seen:

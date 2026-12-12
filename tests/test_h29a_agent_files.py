@@ -318,34 +318,53 @@ class ChangeReadings(SnapshotWorkspaceCase):
         self.assertIn(crossed["id"], ok("sources", PA).json["sentinel_readings"]["ids"])
         self.assertIn(crossed["id"], ok("status", PA).json["sources"]["sentinel_readings"]["ids"])
 
-    def test_a_cross_reading_is_never_evidence(self) -> None:
-        """R31 (spec §3.4): a claim anchored only on a cross-read's own words is not grounded; every evidence walk skips it."""
+    def assert_never_evidence(self, words: str, where: Path) -> None:
+        """`words` sit in `where` (Sentinel's own file) and in no client source: no evidence walk reads them, and an
+        assumption anchored on them is rejected while the same one anchored on the request passes (control)."""
         from sentinel.assumptions import AssumptionError, assumption_grounding_text, validate_assumptions
         from sentinel.backlog.refinement import backlog_refinement_evidence_text
         from sentinel.decisions import workspace_grounding_text
         from sentinel.prd import composition_evidence_text
 
-        self.cross()
         base = self.base
-        agent_words = AGENT_NOTE
-        self.assertIn(agent_words, (base / "4_changes" / "CHG-001" / "2_work" / "crosses" / "001-cruce.md").read_text(encoding="utf-8"))
+        self.assertIn(words, " ".join(where.read_text(encoding="utf-8").split()))
         walks = {
             "assume": assumption_grounding_text(base), "decisions": workspace_grounding_text(base),
             "compose": composition_evidence_text(base, None, PA), "refine-backlog": backlog_refinement_evidence_text(base),
         }
         for name, text in walks.items():
-            with self.subTest(walk=name):
-                self.assertNotIn(agent_words, " ".join(text.split()))
+            with self.subTest(walk=name, words=words[:30]):
+                self.assertNotIn(words, " ".join(text.split()))
+
         def assumption(justification: str) -> dict:
             return {"assumptions": [{
                 "id": "ASM-PROD-SELF-APPROVAL", "lens": "technical", "owner": "Jefa de Compras", "risk": "med",
                 "statement": "Una jefa sin otra jefatura aprueba sus propias altas.", "justification": justification}]}
 
         grounding = assumption_grounding_text(base)
-        # control: the same assumption anchored on the request (client evidence) is accepted
         self.assertTrue(validate_assumptions(assumption("La jefa de Compras no puede aprobar un alta que cargó ella misma."), grounding))
         with self.assertRaises(AssumptionError):
-            validate_assumptions(assumption(agent_words), grounding)
+            validate_assumptions(assumption(words), grounding)
+
+    def test_a_cross_reading_is_never_evidence(self) -> None:
+        """R31 (spec §3.4): a claim anchored only on a cross-read's own words is not grounded; every evidence walk skips it."""
+        self.cross()
+        self.assert_never_evidence(AGENT_NOTE, self.base / "4_changes" / "CHG-001" / "2_work" / "crosses" / "001-cruce.md")
+
+    def test_the_cross_report_is_never_evidence(self) -> None:
+        """R35: the report of the cross-reads (`2_work/crosses.md`) renders the claims; nothing anchors on it."""
+        self.cross()
+        report = self.base / "4_changes" / "CHG-001" / "2_work" / "crosses.md"
+        status_line = " ".join(report.read_text(encoding="utf-8").splitlines()[2].split())  # the report's own status line
+        self.assertGreaterEqual(len(status_line.split()), 4, status_line)
+        self.assertNotIn(status_line, " ".join((self.base / "4_changes" / "CHG-001" / "2_work" / "gaps.md").read_text(encoding="utf-8").split()))
+        self.assert_never_evidence(status_line, report)
+
+    def test_a_gap_question_quoting_a_cross_claim_is_never_evidence(self) -> None:
+        """R36: a gap is a question, never evidence; the GAP-CON question that quotes a cross claim anchors nothing."""
+        self.cross()
+        claim = "RN-04 prohíbe que la jefa apruebe sus propias altas y PD-03 lo permite cuando no hay otra jefatura"
+        self.assert_never_evidence(claim, self.base / "4_changes" / "CHG-001" / "2_work" / "gaps.md")
 
 if __name__ == "__main__":
     unittest.main()

@@ -62,10 +62,10 @@ def load_assumption_source(source: Path) -> dict[str, Any]:
 def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | None = None) -> str:
     """The local evidence an assumption can quote; `exclude` leaves out files (or folders) so a register cannot cite itself."""
     from .change_requirements import known_change_ids
-    from .crosses import reading_dirs
+    from .evidence_scope import non_evidence
 
-    # spec §3.4: a cross-read is a Sentinel reading, never what an assumption quotes (R31)
-    skipped = (*((exclude,) if isinstance(exclude, Path) else tuple(exclude or ())), *reading_dirs(base))
+    skipped = (exclude,) if isinstance(exclude, Path) else tuple(exclude or ())
+    never = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never what an assumption quotes
 
     roots = [
         layout.artifact_path(base, "sources_root"),
@@ -83,6 +83,8 @@ def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | Non
             continue
         for path in sorted(root.rglob("*")):
             if skipped and any(path == gone or gone in path.parents for gone in skipped):
+                continue
+            if never.covers(path):
                 continue
             if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
                 chunks.append(path.read_text(encoding="utf-8", errors="ignore"))

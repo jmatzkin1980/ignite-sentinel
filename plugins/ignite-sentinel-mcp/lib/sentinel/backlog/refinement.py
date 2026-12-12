@@ -391,12 +391,16 @@ def backlog_refinement_evidence_text(base: Path) -> str:
     parts: list[str] = []
     from ..prd import agent_output_roots
 
+    from ..evidence_scope import non_evidence
+
     own = agent_output_roots(base)  # v2: the reports of rejected quotes sit in 2_work, next to the evidence
+    skip = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never evidence
     for root in roots:
         if not root.exists():
             continue
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"} and not any(r in path.parents for r in own):
+            if (path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"} and not any(r in path.parents for r in own)
+                    and not skip.covers(path)):
                 parts.append(path.read_text(encoding="utf-8", errors="ignore"))
     return "\n\n".join(parts)
 
