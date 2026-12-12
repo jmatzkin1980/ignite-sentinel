@@ -19,6 +19,8 @@ import importlib.util
 import json
 import os
 import re
+import shutil
+import subprocess
 import unittest
 from pathlib import Path
 
@@ -305,6 +307,10 @@ class TestMigrateIndexes(SharedBuild):
         self.assertEqual(self.status["layout"]["layout_version"], 2)
 
 
+def _ignored(git: str, repo: Path, path: Path) -> bool:
+    return subprocess.run([git, "check-ignore", "-q", path.relative_to(repo).as_posix()], cwd=repo).returncode == 0
+
+
 class TestMigrateUserFiles(SharedBuild):
     """The user's own files in a 0.5x workspace, migrated into the client COMPRAS: nothing is lost, everything is said."""
 
@@ -324,6 +330,14 @@ class TestMigrateUserFiles(SharedBuild):
             "cross_record": drop(base, "01_discovery/crosses/brief_vs_tech.json", "{}\n"),
             "payload": drop(base, "04_backlog/refinements/refinement_alta_en.json", "{}\n"),
         }
+        cls.files["confidential"] = drop(base, "00_raw/confidential/secreto.md", "Contrato con el proveedor (confidencial).\n")
+        cls.files["draft"] = drop(base, "01_discovery/borrador-privado.md", "Borrador privado del BA.\n")
+        with (base / ".gitignore").open("a", encoding="utf-8") as handle:  # the user's own rules for legacy folders
+            handle.write("00_raw/confidential/\n/01_discovery/borrador-privado.md\n")
+        cls.git = shutil.which("git")
+        if cls.git:
+            subprocess.run([cls.git, "init", "-q"], cwd=folder, check=True)
+            cls.ignored_before = {name: _ignored(cls.git, folder, cls.files[name]) for name in ("confidential", "draft")}
         cls.digests = {name: sha256(path) for name, path in cls.files.items()}
         manifest_file = base / "00_raw" / "source_manifest.json"  # a baseline copy registered by 0.5x without a role
         manifest = load_json(manifest_file)
@@ -336,6 +350,11 @@ class TestMigrateUserFiles(SharedBuild):
         cls.new_base = new_base_in(folder, "COMPRAS")
         cls.manifest = load_json(cls.new_base / ".sentinel" / "state" / "source_manifest.json")
         cls.rows_before_sync = ok("sources", PID).json["registry"]
+        moves = {m["old"]: m["new"] for m in load_json(cls.new_base / ".sentinel" / "state" / "migration_report.json")["moves"]}
+        cls.landed = {name: cls.new_base / moves[cls.files[name].relative_to(base).as_posix()] for name in ("confidential", "draft")}
+        if cls.git:
+            cls.ignored_after = {name: _ignored(cls.git, folder, path) for name, path in cls.landed.items()}
+            cls.gaps_ignored = _ignored(cls.git, folder, cls.new_base / "2_work" / "gaps.md")
         ok("sync", PID)
         cls.rows_after_sync = ok("sources", PID).json["registry"]
 
@@ -383,10 +402,29 @@ class TestMigrateUserFiles(SharedBuild):
         self.assertEqual(row["paths"][0], f"workspaces/COMPRAS/projects/{PID}/1_sources/technology/sad-2.md")
         self.assertEqual((row["kind"], row["role"], row["authority"]), ("technology", "linea_de_base", "tech_lead"))
 
+    def test_user_ignore_rules_for_legacy_folders_still_hide_their_files(self) -> None:
+        """I1 (review): a user line of the workspace .gitignore that names a 0.5x folder is kept and written again in
+        its v2 form, so a file it hid is still ignored after the move (`git check-ignore` in a scratch repo); the report
+        says which lines were rewritten."""
+        self.shared()
+        if not self.git:
+            self.skipTest("git is not installed")
+        self.assertEqual(self.ignored_before, {"confidential": True, "draft": True})
+        for name, path in self.landed.items():
+            self.assertEqual(sha256(path), self.digests[name], name)
+        self.assertEqual(self.ignored_after, {"confidential": True, "draft": True})
+        self.assertFalse(self.gaps_ignored)  # the new rules hide only what the old ones hid
+        text = (self.new_base / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("00_raw/confidential/\n", text)  # the user's line is kept as written
+        notes = [note for note in self.result["notes"] if "00_raw/confidential/" in note or "borrador-privado" in note]
+        self.assertEqual(len(notes), 2, self.result["notes"])
+        self.assertIn("2_work/", notes[0] + notes[1])
+        self.assertIn("00_raw/confidential/", report_line(self.new_base, "`00_raw/confidential/`"))
+
     def test_unknown_file_goes_to_unmapped(self) -> None:
         self.shared()
         self.assertEqual(sha256(self.new_base / "2_work" / "unmapped" / "notas-viejas.txt"), self.digests["unknown"])
-        self.assertEqual(self.result["unmapped_files"], ["2_work/unmapped/notas-viejas.txt"])
+        self.assertIn("2_work/unmapped/notas-viejas.txt", self.result["unmapped_files"])
         self.assertIn("2_work/unmapped/", report_line(self.new_base, "notas-viejas.txt"))
 
     def test_readings_and_payloads_go_to_their_v2_place(self) -> None:

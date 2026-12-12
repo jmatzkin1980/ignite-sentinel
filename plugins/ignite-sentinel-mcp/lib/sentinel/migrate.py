@@ -105,6 +105,8 @@ TEXT = {
         "in_place": "ya estaba en su lugar con el mismo contenido", "map": "mapa de la spec §9",
         "config_note": "sentinel.config.yaml: se quitó memory.context_folders (lo reemplaza la tabla de kinds).",
         "gitignore_note": ".gitignore del workspace: reglas v2; se conservaron las líneas propias.",
+        "gitignore_rewritten": ".gitignore del workspace: la línea propia `{line}` nombra una carpeta 0.5x; se conservó y "
+                               "se agregó su forma v2: {new}.",
         "reindex_failed": "La memoria no se pudo reconstruir ({error}); corré /reindex {project} --full.",
         "client_not_client": "--client {client!r} nombra una carpeta que no es un cliente (un proyecto 0.5x u otra "
                              "carpeta): workspaces/{client}/; nada se movió",
@@ -136,6 +138,8 @@ TEXT = {
         "in_place": "already in place with the same content", "map": "spec §9 map",
         "config_note": "sentinel.config.yaml: memory.context_folders removed (the kind table replaces it).",
         "gitignore_note": "workspace .gitignore: v2 rules; your own lines were kept.",
+        "gitignore_rewritten": "workspace .gitignore: your line `{line}` names a 0.5x folder; it was kept and its v2 "
+                               "form was added: {new}.",
         "reindex_failed": "The memory could not be rebuilt ({error}); run /reindex {project} --full.",
         "client_not_client": "--client {client!r} names a folder that is not a client (a 0.5x project or another "
                              "folder): workspaces/{client}/; nothing was moved",
@@ -867,10 +871,12 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
             notes.append(text["config_note"])
     gitignore = layout.artifact_path(base, "workspace_gitignore")
     old = _read_text(gitignore) if gitignore.is_file() else ""
-    new = _v2_gitignore(old or "")
+    new, translated = _v2_gitignore(old or "", plan)
     if new != old:
         write_text(gitignore, new, root=base, newline="")
         notes.append(text["gitignore_note"])
+    for line, forms in translated:
+        notes.append(text["gitignore_rewritten"].format(line=line, new=", ".join(f"`{form}`" for form in forms)))
     state_file = layout.artifact_path(base, "state")
     state = read_json(state_file, {}) or {}
     if state.get("layout_version") != layout.LAYOUT_VERSION:
@@ -909,9 +915,44 @@ def _drop_context_folders(text: str) -> str:
     return "".join(out)
 
 
-def _v2_gitignore(old: str) -> str:
+def _ignore_forms(line: str, plan: MigrationPlan) -> list[str]:
+    """I1 (review): the v2 forms of a user ignore line that names a 0.5x folder, so what it hid stays hidden: the
+    folder its files landed in (the map's folder, or the folder a sub-tree kept its shape under, such as
+    ``2_work/unmapped/...``), else each moved file it covered; a pattern goes through the map as it is."""
+    stripped = line.strip()
+    negated = stripped.startswith("!")
+    body = stripped[1:] if negated else stripped
+    anchored, folder = body.startswith("/"), body.endswith("/")
+    path = body.strip("/")
+    mapped = layout.legacy_to_new(path) or _state_backup(path) or layout.unmapped_path(path)
+    folders: list[str] = []
+    files: list[str] = []
+    if re.search(r"[*?\[]", path):
+        folders.append(mapped)
+    else:
+        exact = [m.new for m in plan.moves if m.old.casefold() == path.casefold()]
+        inner = [m for m in plan.moves if m.old.casefold().startswith(path.casefold() + "/")]
+        files.extend(exact)
+        for item in inner:
+            tail = item.old[len(path) + 1:]
+            if item.new.casefold().startswith(mapped.casefold() + "/"):
+                folders.append(mapped)
+            elif item.new.casefold().endswith("/" + tail.casefold()):
+                folders.append(item.new[: -len(tail) - 1])
+            else:
+                files.append(item.new)
+        if not exact and not inner:
+            folders.append(mapped)
+    prefix = ("!" if negated else "") + ("/" if anchored else "")
+    forms = [prefix + f + ("/" if folder else "") for f in dict.fromkeys(folders)]
+    forms += [prefix + f for f in dict.fromkeys(files) if not any(f.startswith(d + "/") for d in folders)]
+    return [form for form in forms if form != stripped]
+
+
+def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, list[str]]]]:
     """The v2 workspace ``.gitignore`` (B5): the template's rules, then the lines the user added to the 0.5x file (every
-    line of the 0.5x template, which Sentinel wrote, is dropped: its ``.sentinel/`` rule would hide the state)."""
+    line of the 0.5x template, which Sentinel wrote, is dropped: its ``.sentinel/`` rule would hide the state). A user
+    line naming a 0.5x folder is kept and followed by its v2 forms (I1); the second value lists them for the report."""
     from .workspace import workspace_gitignore
 
     with layout.active("legacy"):
@@ -919,12 +960,20 @@ def _v2_gitignore(old: str) -> str:
     sentinel_lines = legacy_lines | {".sentinel/", "# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.",
                                      "# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views."}
     template = workspace_gitignore()
-    own = [line for line in old.splitlines()
-           if line.strip() and line not in sentinel_lines and line not in template.splitlines()
-           and not _LEGACY_TOP.match(line.strip().lstrip("/"))]
+    own: list[str] = []
+    translated: list[tuple[str, list[str]]] = []
+    for line in old.splitlines():
+        if not line.strip() or line in sentinel_lines or line in template.splitlines():
+            continue
+        own.append(line)
+        if not line.strip().startswith("#") and _LEGACY_TOP.match(line.strip().lstrip("!").lstrip("/")):
+            forms = _ignore_forms(line, plan)
+            if forms:
+                own.extend(forms)
+                translated.append((line.strip(), forms))
     if not own:
-        return template
-    return template + "# Your own rules (kept by /migrate)\n" + "\n".join(own) + "\n"
+        return template, translated
+    return template + "# Your own rules (kept by /migrate)\n" + "\n".join(own) + "\n", translated
 
 
 def _reindex(plan: MigrationPlan) -> dict[str, Any]:
