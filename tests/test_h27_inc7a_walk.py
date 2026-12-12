@@ -58,7 +58,7 @@ class Inc7aWalk(SyncCase):
         self.assertTrue(layout.artifact_path(workspace_path(PID), "prototype_manual_md", change=CID).is_file())
         # the diagrams of the change, with no project brief
         run_ok(["view", PID, "--artifact", "diagrams", "--change", CID])
-        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir") / f"{CID}-diagrams.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", change=CID) / f"{CID}-diagrams.html").is_file())
 
 
 if __name__ == "__main__":

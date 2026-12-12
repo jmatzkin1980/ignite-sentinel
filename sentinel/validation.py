@@ -90,6 +90,11 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
     # a transient line (a node not yet indexed) is a warning with its step, never a blocker
     pending_warnings = [VALIDATE_TEXT[language]["pending"].format(finding=item["finding"], next_step=item["next_step"])
                         for item in _with_steps([fix for fix in ws.pending_fixes if fix["kind"] != "ingest"], text_of, THEN_JOINER[language], project_id)]
+    # H29a (spec §7): unsorted sources, a hand-edited source (hash drift) and a Sentinel file in 1_sources/: warnings, never blockers
+    from .layout_index import layout_warnings
+    from .sources import candidate_version_notices
+
+    layout_notes = [*layout_warnings(project_id, base), *candidate_version_notices(project_id)]
     result = {
         "verdict": verdict,
         "health_blockers": blockers,
@@ -98,7 +103,7 @@ def validate_project(project_id: str, override_source: Path | None = None) -> di
         "requirement_quality": requirement_quality,
         "cross_artifact_consistency": cross_consistency,
         "iso29148_coverage": iso29148_coverage,
-        "warnings": [*nothing_warnings, *health_warnings, *pending_warnings, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
+        "warnings": [*nothing_warnings, *health_warnings, *pending_warnings, *layout_notes, *quality_warnings, *requirement_warnings, *consistency_warnings, *momtest_warnings],
     }
     if override_source:
         result["override"] = register_gate_override(

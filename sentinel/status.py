@@ -7,6 +7,7 @@ from .maturity import maturity_metrics
 from .readiness_verdict import build_readiness_verdict
 from .gaps import parse_gap_table
 from .core import layout
+from .layout_index import layout_block, readme_hint
 from .workspace import read_json, state_path, workspace_path
 from .workspace_state import workspace_state
 
@@ -21,9 +22,9 @@ def project_next(project_id: str, change_id: str | None = None) -> dict[str, obj
         from .readiness_verdict import change_next_step
 
         return {"project_id": project_id, **change_next_step(project_id, change_id),
-                "warnings": escalation_warnings(project_id, change_id)}
+                "warnings": escalation_warnings(project_id, change_id), "readme": readme_hint(project_id)}
     verdict = build_readiness_verdict(project_id)
-    result: dict[str, object] = {"project_id": project_id, **verdict["next_step"]}
+    result: dict[str, object] = {"project_id": project_id, **verdict["next_step"], "readme": readme_hint(project_id)}
     if "changes" in verdict:
         result["changes"] = verdict["changes"]
     return result
@@ -54,6 +55,7 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         "sources": {**verdict["sources"], **_source_groups(project_id)},
         "next_step": verdict["next_step"]["text"],
         "next_action": verdict["next_step"],
+        "layout": layout_block(project_id),  # H29a (spec §7): where the README is, unsorted files, open changes
     }
     if "changes" in verdict:  # IMP-396: only a workspace with changes grows the key
         summary["changes"] = verdict["changes"]
@@ -168,6 +170,7 @@ def change_status(project_id: str, change_id: str) -> dict[str, object]:
         "final_export_current": _final_export_current(workspace_path(project_id), change_id, change),
         "next_step": step["text"],
         "next_action": step,
+        "readme": readme_hint(project_id),
         "sources": sources,
         "extraction": extraction,
         "reading_plan": reading_plan_status(project_id, change_id),

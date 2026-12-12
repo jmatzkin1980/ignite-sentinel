@@ -885,7 +885,7 @@ def generate_diagrams_view(project_id: str, open_browser: bool = False, theme: s
     # The leak scan reads the page the workspace produced; the library is third-party code pinned by sha256.
     assert_no_leaks(project_id, page, workspace_path(project_id), "/view diagrams")
     rendered = page.replace(LIB_PLACEHOLDER, library, 1) if library else page
-    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir")
+    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir", **({"change": change_id} if change_id else {}))  # R23
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (f"{change_id}-diagrams.html" if change_id else "diagrams.html")
     write_text(out, rendered, newline="\n")
