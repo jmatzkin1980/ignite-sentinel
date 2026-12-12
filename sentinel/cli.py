@@ -201,6 +201,17 @@ def check_source_exists(args) -> None:
 
     path = Path(source)
     text = _project_text(getattr(args, "project_id", None))  # IMP-439 (D-11): the refusal speaks the workspace language
+    if not path.exists() and args.command == "sync" and not path.is_absolute() and getattr(args, "project_id", None):
+        # R45 (I1): a project-relative path (as the README writes it) also works
+        try:
+            from .core.paths import workspace_path
+
+            inside = workspace_path(args.project_id) / path
+        except Exception:
+            inside = None
+        if inside is not None and inside.exists():
+            args.source = str(inside)
+            path = inside
     if not path.exists():
         raise InputError(
             text["source_missing"].format(source=source),
