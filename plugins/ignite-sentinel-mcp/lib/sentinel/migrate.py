@@ -28,6 +28,7 @@ The steps of ``apply_migration`` (each journaled in ``layout.rel("migration_jour
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 import re
 import zipfile
@@ -77,7 +78,10 @@ _LEGACY_SENTINEL_DIRS = tuple(layout.CATALOG[key].legacy for key in ("hand_edits
 # Critical 1 (review): Sentinel's runtime files, never the user's -- the command locks (the 0.5x one, truncated but never
 # deleted, B4; the v2 one /migrate itself holds) and the orphan temporary file of an interrupted atomic write.
 _RUNTIME_LOCKS = tuple(rel.casefold() for rel in (layout.CATALOG["lock"].legacy, layout.rel("lock")))
-_TEMP_RE = re.compile(r"^\..+\.tmp$|\.partial$", re.IGNORECASE)
+# N1 (re-review): only the shapes Sentinel writes -- `tempfile.mkstemp(prefix=".<name>.", suffix=".tmp")` and the
+# backup's `.partial` -- never a user's own `.notes.tmp` or `export.partial`.
+_TEMP_RE = re.compile(r"^\..+\.[a-z0-9_]{6,}\.tmp$|^" + re.escape(layout.CATALOG["migration_backup"].v2.rsplit("/", 1)[-1])
+                      + r"\.partial$", re.IGNORECASE)
 _LEGACY_TOP = re.compile(r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
 
 TEXT = {
@@ -324,7 +328,8 @@ def _check_client(client: str | None, language: str, root: Path | None = None) -
     if client is not None and (not is_valid_project_id(client) or client in (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)):
         raise InputError(_text(language)["bad_client"].format(client=client))
     folder = root / "workspaces" / client if client is not None and root is not None else None
-    if folder is not None and folder.exists() and not is_client_dir(folder):  # I3: never nest a project in a project
+    if (folder is not None and folder.exists() and not is_client_dir(folder)  # I3: never nest a project in a project
+            and any(path.is_file() for path in folder.rglob("*"))):  # N4: a folder without files is free
         text = _text(language)
         raise InputError(text["client_not_client"].format(client=client),
                          next_step=text["client_not_client_next"].format(client=client))
@@ -415,7 +420,7 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
         text = _read_text(flat / item.old)
         if text is None:
             continue
-        new_text, missed = layout.rewrite_paths(text, mapper, project_id, client, json_text=_is_json(item.new))
+        new_text, missed = _rewrite_text(item.new, text, mapper, table, project_id, client)
         if new_text != text:
             rewrites.append(item.new)
         unmapped.extend(f"{item.new}: {value}" for value in dict.fromkeys(missed))
@@ -496,10 +501,10 @@ def _ensure_client(client: str, root: Path) -> Path:
     """Step 2: the client folder the project moves into. A new named client gets only its marker
     (``layout.CLIENT_MARKER``); Task 13a replaces this helper with ``ensure_client`` (CLIENT.md, ``.gitignore``)."""
     folder = client_path(client, root)
-    (folder / "projects").mkdir(parents=True, exist_ok=True)
     marker = folder / layout.CLIENT_MARKER
-    if client != layout.DEFAULT_CLIENT and not marker.is_file():
+    if client != layout.DEFAULT_CLIENT and not marker.is_file():  # N4: the marker first, then `projects/`
         write_json(marker, {"client": client, "created_at": utc_now(), "created_by": "/migrate"}, root=folder)
+    (folder / "projects").mkdir(parents=True, exist_ok=True)
     return folder
 
 
@@ -581,7 +586,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
                                 text["interrupted_next"].format(project=plan.project_id)) from exc
         except OSError as exc:
             raise _interrupted(plan, 5, exc) from exc
-        _follow_hashes(target, journal["hashes"])
+        _follow_hashes(target, plan, journal["file_hashes"])
         finish(5)
     report["rewritten"] = list(journal.get("rewritten", []))
     report["unmapped"] = list(journal.get("unmapped", []))
@@ -795,7 +800,7 @@ def _rewrite_files(base: Path, plan: MigrationPlan, journal: dict[str, Any]) -> 
     mapper = _mapper(table, _change_lookup(state, legacy_rows, plan.project_id))
     rewritten: list[str] = journal.setdefault("rewritten", [])
     unmapped: list[str] = journal.setdefault("unmapped", [])
-    hashes: dict[str, str] = journal.setdefault("hashes", {})
+    file_hashes: dict[str, dict[str, Any]] = journal.setdefault("file_hashes", {})
     pending: list[tuple[Path, bytes]] = []
     written = 0
 
@@ -820,41 +825,155 @@ def _rewrite_files(base: Path, plan: MigrationPlan, journal: dict[str, Any]) -> 
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
             continue
-        new_text, missed = layout.rewrite_paths(text, mapper, plan.project_id, plan.client, json_text=_is_json(rel))
+        new_text, missed = _rewrite_text(rel, text, mapper, table, plan.project_id, plan.client)
         unmapped.extend(entry for entry in (f"{rel}: {value}" for value in dict.fromkeys(missed)) if entry not in unmapped)
         if new_text == text:
             continue
         data = new_text.encode("utf-8")
         if rel not in rewritten:
             rewritten.append(rel)
-        new_hash = content_sha256(data)
-        for old in (content_sha256(raw), hashlib.sha256(raw).hexdigest()):  # IMP-291: either form may be recorded
-            if old != new_hash:
-                hashes[old] = new_hash
+        if rel not in file_hashes:  # a resumed run finds the file already rewritten: its first pair stays
+            olds = list(dict.fromkeys([content_sha256(raw), hashlib.sha256(raw).hexdigest()]))  # IMP-291: either form
+            file_hashes[rel] = {"old": olds, "new": content_sha256(data)}
         pending.append((path, data))
         if len(pending) >= _REWRITE_BATCH:
             flush()
     flush()
 
 
-def _follow_hashes(base: Path, hashes: dict[str, str]) -> None:
-    """Step 5: a recorded hash of a file step 5 rewrote (``artifact_hashes``, ``derived_source_fingerprints``, report
-    records of the manifest) follows the rewrite, so a path rewrite never reads as a hand edit or as drift. A recorded
-    hash that already differed (a real hand edit, a stale source) does not match and stays as it was."""
-    if not hashes:
+_PATHLIKE_RE = re.compile(r"workspaces|00_raw|0[0-9]_[a-z]|memory\.lancedb|\.series_work", re.IGNORECASE)
+
+
+def _rewrite_text(rel: str, text: str, mapper: Callable[[str], str | None], table: dict[str, str], project_id: str,
+                  client: str) -> tuple[str, list[str]]:
+    """Step 5 (and its forecast in the plan): a JSON file is rewritten on its decoded strings (E2, review), so an
+    ASCII-escaped citation (``\\u00f1``) or a path with spaces is mapped whole; Markdown and a file that is not valid
+    JSON go through ``layout.rewrite_paths`` on the text."""
+    folded = rel.casefold()
+    if folded.endswith(".json"):
+        done = _rewrite_json(text, mapper, table, project_id, client)
+        if done is not None:
+            return done
+    elif folded.endswith(".jsonl"):
+        out: list[str] = []
+        missed: list[str] = []
+        for line in text.split("\n"):
+            done = _rewrite_json(line, mapper, table, project_id, client) if line.strip() else (line, [])
+            if done is None:
+                done = layout.rewrite_paths(line, mapper, project_id, client, json_text=True)
+            out.append(done[0])
+            missed.extend(done[1])
+        return "\n".join(out), missed
+    return layout.rewrite_paths(_spaced_moves(text, table), mapper, project_id, client, json_text=_is_json(rel))
+
+
+def _spaced_moves(value: str, table: dict[str, str]) -> str:
+    """A moved file whose name has a space (``Proveedores — Alta.md``) is cut by the path scanner at the space; its
+    citations are replaced whole first (any letter case), so the rest of the scan sees a v2 path."""
+    folded = value.casefold()
+    for old, new in sorted(((o, n) for o, n in table.items() if re.search(r"\s", o) and o != n.casefold()),
+                           key=lambda pair: -len(pair[0])):
+        if old in folded:
+            value = re.sub(re.escape(old), lambda _m, new=new: new, value, flags=re.IGNORECASE)
+            folded = value.casefold()
+    return value
+
+
+def _rewrite_json(text: str, mapper: Callable[[str], str | None], table: dict[str, str], project_id: str,
+                  client: str) -> tuple[str, list[str]] | None:
+    """The JSON ``text`` with every string (keys too) rewritten as decoded text; each changed string is replaced in
+    place in its encoded form (``ensure_ascii`` or not, as the file wrote it), so the file keeps its layout. A string
+    whose encoded form is not found (another escape style) is left as it was and listed as unmapped: never a silent
+    dangling path. None when ``text`` is not JSON."""
+    try:
+        data = json.loads(text)
+    except ValueError:
+        return None
+    strings: set[str] = set()
+
+    def collect(node: Any) -> None:
+        if isinstance(node, dict):
+            for key, value in node.items():
+                strings.add(key)
+                collect(value)
+        elif isinstance(node, list):
+            for value in node:
+                collect(value)
+        elif isinstance(node, str):
+            strings.add(node)
+
+    collect(data)
+    out, missed = text, []
+    for value in sorted((s for s in strings if _PATHLIKE_RE.search(s)), key=len, reverse=True):
+        new, miss = _rewrite_string(value, mapper, table, project_id, client)
+        missed.extend(miss)
+        if new == value:
+            continue
+        found = False
+        for ascii_only in (False, True):
+            literal = json.dumps(value, ensure_ascii=ascii_only)
+            if literal in out:
+                out, found = out.replace(literal, json.dumps(new, ensure_ascii=ascii_only)), True
+        if not found:
+            missed.append(value)
+    return out, missed
+
+
+def _rewrite_string(value: str, mapper: Callable[[str], str | None], table: dict[str, str], project_id: str,
+                    client: str) -> tuple[str, list[str]]:
+    """One decoded string: a whole path the plan moves (spaces and any letter allowed) maps as one; else the paths
+    inside the text."""
+    text = value.replace("\\", "/")
+    rel = _flat_relative(text, project_id)
+    prefixed = rel is not None
+    if rel is None and value == value.strip() and _LEGACY_TOP.match(text):
+        rel = text
+    if rel is not None and value == value.strip():
+        new = table.get(_norm(rel).casefold())
+        if new is not None and new != _norm(rel):
+            return (_new_key(text, project_id, client, new) if prefixed else new), []
+    return layout.rewrite_paths(_spaced_moves(value, table), mapper, project_id, client)
+
+
+def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[str, Any]]) -> None:
+    """Step 5: the recorded hash of a file step 5 rewrote follows the rewrite, so a path rewrite never reads as a hand
+    edit or as drift. Only a hash tied to that file's path changes (E1, review): a ``{path: hash}`` entry
+    (``artifact_hashes``, ``derived_source_fingerprints``) or a record with ``path`` and ``hash`` (the manifest's report
+    records); a hash that merely equals the old value (a source with the same bytes) is never touched, and an F-NN row
+    (``paths``, no ``path``) never is. A recorded hash that already differed (a real hand edit) stays as it was."""
+    if not file_hashes:
         return
-    from .core.io import write_bytes
+    by_path = {rel.casefold(): (set(entry["old"]), entry["new"]) for rel, entry in file_hashes.items()}
+
+    def tied(key: object) -> tuple[set[str], str] | None:
+        text = str(key).replace("\\", "/")
+        rel = _v2_relative(text, plan.project_id)
+        return by_path.get(_norm(rel if rel is not None else text).casefold())
+
+    def follow(node: Any) -> bool:
+        changed = False
+        if isinstance(node, dict):
+            for key, value in list(node.items()):
+                entry = tied(key) if isinstance(value, str) and _HASH_RE.fullmatch(value) else None
+                if entry and value in entry[0]:
+                    node[key], changed = entry[1], True
+                elif isinstance(value, (dict, list)):
+                    changed = follow(value) or changed
+            record = tied(node["path"]) if isinstance(node.get("path"), str) and isinstance(node.get("hash"), str) else None
+            if record and node["hash"] in record[0]:
+                node["hash"], changed = record[1], True
+        elif isinstance(node, list):
+            for value in node:
+                changed = follow(value) or changed
+        return changed
 
     state_dir = base / layout.STATE
-    for path in sorted(state_dir.rglob("*")) if state_dir.is_dir() else []:
-        if not path.is_file() or not _is_json(path.name) or path == _journal_path(base):
+    for path in sorted(state_dir.rglob("*.json")) if state_dir.is_dir() else []:
+        if not path.is_file() or path == _journal_path(base):
             continue
-        text = _read_text(path)
-        if text is None:
-            continue
-        new_text = _HASH_RE.sub(lambda m: hashes.get(m.group(0), m.group(0)), text)
-        if new_text != text:
-            write_bytes(path, new_text.encode("utf-8"), root=base)
+        data = read_json(path, None)
+        if isinstance(data, (dict, list)) and follow(data):
+            write_json(path, data, root=base)
 
 
 def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
@@ -931,7 +1050,8 @@ def _ignore_forms(line: str, plan: MigrationPlan) -> list[str]:
     folders: list[str] = []
     files: list[str] = []
     if re.search(r"[*?\[]", path):
-        folders.append(mapped)
+        return [form for form in _glob_forms(path, folder, plan, ("!" if negated else "") + ("/" if anchored else ""))
+                if form != stripped]
     else:
         exact = [m.new for m in plan.moves if m.old.casefold() == path.casefold()]
         inner = [m for m in plan.moves if m.old.casefold().startswith(path.casefold() + "/")]
@@ -952,6 +1072,58 @@ def _ignore_forms(line: str, plan: MigrationPlan) -> list[str]:
     return [form for form in forms if form != stripped]
 
 
+def _gitignore_regex(pattern: str, folder: bool) -> re.Pattern[str]:
+    """A gitignore pattern (relative to the workspace, without ``!``, leading or trailing ``/``) as a regex over a
+    file's workspace path: ``**``, ``*``, ``?`` and ``[...]``; a pattern with a ``/`` is anchored, one without matches at
+    any depth; what matches a folder covers everything in it (``folder``: only a folder can match)."""
+    out, i = "", 0
+    while i < len(pattern):
+        if pattern.startswith("**/", i):
+            out, i = out + "(?:.*/)?", i + 3
+        elif pattern.startswith("**", i):
+            out, i = out + ".*", i + 2
+        elif pattern[i] == "*":
+            out, i = out + "[^/]*", i + 1
+        elif pattern[i] == "?":
+            out, i = out + "[^/]", i + 1
+        elif pattern[i] == "[" and "]" in pattern[i + 1:]:
+            end = pattern.index("]", i + 1)
+            body = pattern[i + 1:end]
+            out, i = out + "[" + ("^" + body[1:] if body.startswith("!") else body) + "]", end + 1
+        else:
+            out, i = out + re.escape(pattern[i]), i + 1
+    head = "" if "/" in pattern else "(?:.*/)?"
+    return re.compile(head + out + ("/.+" if folder else "(?:/.+)?") + "$", re.IGNORECASE)
+
+
+def _glob_forms(path: str, folder: bool, plan: MigrationPlan, prefix: str) -> list[str]:
+    """I1, glob lines (re-review): the legacy head of the pattern (the segments before the first glob) is translated
+    to every v2 folder its files landed in -- the project's (``1_sources/**/*.docx``) and, when the 0.5x folder held a
+    change's sources, every change's (``4_changes/*/1_sources/**/*.docx``) -- and a file still not covered gets the
+    pattern's last segment in its new folder, else its own path. The original line is kept by the caller."""
+    regex = _gitignore_regex(path, folder)
+    matched = [m for m in plan.moves if m.new != m.old and regex.match(m.old)]
+    segments = path.split("/")
+    first = next(i for i, segment in enumerate(segments) if re.search(r"[*?\[]", segment))
+    head, rest = "/".join(segments[:first]), "/".join(segments[first:])
+    mapped = (layout.legacy_to_new(head) or _state_backup(head) or layout.unmapped_path(head)) if head else ""
+    patterns = [f"{mapped}/{rest}" if mapped else rest]
+    for item in matched:
+        change = re.match(r"(?i)" + re.escape(layout.DOORS[-1]) + r"/[^/]+/(.*)$", item.new)
+        if mapped and change and change.group(1).casefold().startswith(mapped.casefold() + "/"):
+            patterns.append(f"{layout.DOORS[-1]}/*/{mapped}/{rest}")
+    patterns = list(dict.fromkeys(patterns))
+    extra: list[str] = []
+    for item in matched:
+        if any(_gitignore_regex(p, folder).match(item.new) for p in patterns + extra):
+            continue
+        near = f"{item.new.rsplit('/', 1)[0]}/{segments[-1]}" if "/" in item.new else segments[-1]
+        extra.append(near if _gitignore_regex(near, folder).match(item.new) else item.new)
+    slash = "/" if folder else ""
+    return [prefix + p + slash for p in patterns] + [prefix + p + (slash if p not in (m.new for m in matched) else "")
+                                                      for p in dict.fromkeys(extra)]
+
+
 def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, list[str]]]]:
     """The v2 workspace ``.gitignore`` (B5): the template's rules, then the lines the user added to the 0.5x file (every
     line of the 0.5x template, which Sentinel wrote, is dropped: its ``.sentinel/`` rule would hide the state). A user
@@ -965,18 +1137,24 @@ def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, l
     template = workspace_gitignore()
     own: list[str] = []
     translated: list[tuple[str, list[str]]] = []
+    present = set(old.splitlines())
     for line in old.splitlines():
-        if not line.strip() or line in sentinel_lines or line in template.splitlines():
+        if not line.strip() or line in sentinel_lines or line in template.splitlines() or line == _OWN_HEADER:
+            continue  # N3: a resumed step 6 reads its own output (header and added forms) and adds nothing twice
+        if line in own:
             continue
         own.append(line)
         if not line.strip().startswith("#") and _LEGACY_TOP.match(line.strip().lstrip("!").lstrip("/")):
             forms = _ignore_forms(line, plan)
+            own.extend(form for form in forms if form not in present and form not in own)
             if forms:
-                own.extend(forms)
                 translated.append((line.strip(), forms))
     if not own:
         return template, translated
-    return template + "# Your own rules (kept by /migrate)\n" + "\n".join(own) + "\n", translated
+    return template + _OWN_HEADER + "\n" + "\n".join(own) + "\n", translated
+
+
+_OWN_HEADER = "# Your own rules (kept by /migrate)"
 
 
 def _reindex(plan: MigrationPlan) -> dict[str, Any]:

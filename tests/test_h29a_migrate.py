@@ -26,7 +26,8 @@ from pathlib import Path
 
 from tests.guide_paths import ROOT
 from tests.h29a_support import (
-    LEGACY, JsonBackend, SharedBuild, cli, drop, files_under, load_json, ok, sha256, tree, unpack_legacy_as, workdir,
+    LEGACY, JsonBackend, SharedBuild, cli, drop, files_under, load_json, make_docx, ok, row_hash, sha256, tree,
+    unpack_legacy_as, workdir,
 )
 
 _BACKEND = JsonBackend()
@@ -259,6 +260,18 @@ class TestMigrateApply(SharedBuild):
         origin = self.manifest["sources"]["input/change_modify_request_en.md"]
         self.assertEqual((origin["status"], origin["source_id"]), ("outside_origin", "F-05"))
 
+    def test_every_json_file_still_parses(self) -> None:
+        """E2 (round 2): step 5 rewrites JSON on its decoded strings. The text rewrite turned the nested-escaped
+        `"04_backlog/\\"` of a context pack into `"3_deliverables/backlog/"` + a stray quote: invalid JSON."""
+        self.shared()
+        broken = []
+        for path in self.new_base.rglob("*.json"):
+            try:
+                json.loads(path.read_text(encoding="utf-8"))
+            except ValueError as exc:
+                broken.append(f"{path.relative_to(self.new_base).as_posix()}: {exc}")
+        self.assertEqual(broken, [])
+
     def test_derived_source_fingerprints_follow_the_move(self) -> None:
         """Addendum 5: the fingerprints of /specs and /backlog are keyed by the v2 paths and name files that exist."""
         self.shared()
@@ -307,6 +320,9 @@ class TestMigrateIndexes(SharedBuild):
         self.assertEqual(self.status["layout"]["layout_version"], 2)
 
 
+IGNORED = ("confidential", "draft", "docx_design", "docx_baseline", "docx_change")
+
+
 def _ignored(git: str, repo: Path, path: Path) -> bool:
     return subprocess.run([git, "check-ignore", "-q", path.relative_to(repo).as_posix()], cwd=repo).returncode == 0
 
@@ -332,12 +348,22 @@ class TestMigrateUserFiles(SharedBuild):
         }
         cls.files["confidential"] = drop(base, "00_raw/confidential/secreto.md", "Contrato con el proveedor (confidencial).\n")
         cls.files["draft"] = drop(base, "01_discovery/borrador-privado.md", "Borrador privado del BA.\n")
+        for name, rel in (("docx_design", "00_raw/03_design_context/mock.docx"), ("docx_baseline", "00_raw/06_baseline/plano.docx"),
+                          ("docx_change", "00_raw/09_request/anexo.docx")):  # originals hidden by a glob rule (I1, re-review)
+            cls.files[name] = make_docx(base / rel, [f"Documento {name} del alta de proveedores."])
+        cls.files["user_tmp"] = drop(base, "02_requirements/.mynotes.tmp", "Notas del BA.\n")  # N1: the user's, not Sentinel's
+        cls.files["user_partial"] = drop(base, "05_quality/export.partial", "Export a medias del BA.\n")
+        cls.files["prior_plan"] = drop(base, "00_raw/07_prior_plan/prd_r1.md", base / "03_specs" / "prd.md")  # E1: same bytes as the PRD
+        cls.files["spaced"] = drop(base, "07_changes/03_domain_updates/Proveedores \u2014 Alta.md", "Alta de proveedores: formulario y validaciones.\n")
+        citation = f"workspaces/{PID}/07_changes/03_domain_updates/Proveedores \u2014 Alta.md"  # E2: cited escaped (ensure_ascii) in a state JSON
+        cls.files["citations"] = drop(base, "01_discovery/crosses/citas.json", json.dumps(
+            {"source": citation, "relative": "07_changes/03_domain_updates/Proveedores \u2014 Alta.md", "note": f"ver {citation} y el PRD"}, indent=2))
         with (base / ".gitignore").open("a", encoding="utf-8") as handle:  # the user's own rules for legacy folders
-            handle.write("00_raw/confidential/\n/01_discovery/borrador-privado.md\n")
+            handle.write("00_raw/confidential/\n/01_discovery/borrador-privado.md\n00_raw/**/*.docx\n")
         cls.git = shutil.which("git")
         if cls.git:
             subprocess.run([cls.git, "init", "-q"], cwd=folder, check=True)
-            cls.ignored_before = {name: _ignored(cls.git, folder, cls.files[name]) for name in ("confidential", "draft")}
+            cls.ignored_before = {name: _ignored(cls.git, folder, cls.files[name]) for name in IGNORED}
         cls.digests = {name: sha256(path) for name, path in cls.files.items()}
         manifest_file = base / "00_raw" / "source_manifest.json"  # a baseline copy registered by 0.5x without a role
         manifest = load_json(manifest_file)
@@ -345,15 +371,29 @@ class TestMigrateUserFiles(SharedBuild):
         row.update(id="F-10", kind="baseline", authority="tech_lead", role=None, paths=["input/sad_base.md"],
                    copies=[f"workspaces/{PID}/00_raw/06_baseline/sad.md"], hash=cls.digests["sad_base"])
         manifest["registry"].append(row)
+        template = json.loads(json.dumps(row))
+        for row_id, kind, role, name in (("F-11", "domain_update", None, "spaced"), ("F-12", "prior_plan", "plan_previo", "prior_plan"),
+                                         ("F-13", "client_requirement", "pedido", "docx_change")):
+            extra = json.loads(json.dumps(template))
+            rel = cls.files[name].relative_to(base).as_posix()
+            extra.update(id=row_id, kind=kind, authority="tech_lead" if row_id == "F-11" else "client_document", role=role, paths=[f"input/{cls.files[name].name}"],
+                         copies=[f"workspaces/{PID}/{rel}"], hash=row_hash(cls.files[name]))
+            manifest["registry"].append(extra)
         manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        state_file = base / "state.json"  # the change lists its new source, so the anexo belongs to CHG-002
+        state = load_json(state_file)
+        state["changes"]["CHG-002"]["sources"].append("F-13")
+        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
         cls.result = ok("migrate", PID, "--client", "COMPRAS", "--apply").json
         cls.new_base = new_base_in(folder, "COMPRAS")
         cls.manifest = load_json(cls.new_base / ".sentinel" / "state" / "source_manifest.json")
+        cls.health = cli("health", PID).json
         cls.rows_before_sync = ok("sources", PID).json["registry"]
         moves = {m["old"]: m["new"] for m in load_json(cls.new_base / ".sentinel" / "state" / "migration_report.json")["moves"]}
-        cls.landed = {name: cls.new_base / moves[cls.files[name].relative_to(base).as_posix()] for name in ("confidential", "draft")}
+        cls.landed = {name: cls.new_base / moves[cls.files[name].relative_to(base).as_posix()]
+                      for name in (*IGNORED, "prior_plan", "spaced", "citations", "user_tmp", "user_partial")}
         if cls.git:
-            cls.ignored_after = {name: _ignored(cls.git, folder, path) for name, path in cls.landed.items()}
+            cls.ignored_after = {name: _ignored(cls.git, folder, cls.landed[name]) for name in IGNORED}
             cls.gaps_ignored = _ignored(cls.git, folder, cls.new_base / "2_work" / "gaps.md")
         ok("sync", PID)
         cls.rows_after_sync = ok("sources", PID).json["registry"]
@@ -409,17 +449,71 @@ class TestMigrateUserFiles(SharedBuild):
         self.shared()
         if not self.git:
             self.skipTest("git is not installed")
-        self.assertEqual(self.ignored_before, {"confidential": True, "draft": True})
-        for name, path in self.landed.items():
-            self.assertEqual(sha256(path), self.digests[name], name)
-        self.assertEqual(self.ignored_after, {"confidential": True, "draft": True})
+        self.assertEqual(self.ignored_before, dict.fromkeys(IGNORED, True))
+        for name in IGNORED:
+            self.assertEqual(sha256(self.landed[name]), self.digests[name], name)
+        self.assertEqual(self.ignored_after, dict.fromkeys(IGNORED, True))
         self.assertFalse(self.gaps_ignored)  # the new rules hide only what the old ones hid
         text = (self.new_base / ".gitignore").read_text(encoding="utf-8")
         self.assertIn("00_raw/confidential/\n", text)  # the user's line is kept as written
         notes = [note for note in self.result["notes"] if "00_raw/confidential/" in note or "borrador-privado" in note]
         self.assertEqual(len(notes), 2, self.result["notes"])
+        self.assertIn("00_raw/**/*.docx\n", text)
         self.assertIn("2_work/", notes[0] + notes[1])
         self.assertIn("00_raw/confidential/", report_line(self.new_base, "`00_raw/confidential/`"))
+
+    def test_glob_ignore_rule_covers_every_kind_and_change(self) -> None:
+        """I1, glob lines (re-review): `00_raw/**/*.docx` hid originals that now sit in three different v2 folders
+        (design, technology, a change's request); each is still ignored, through one line per v2 target."""
+        self.shared()
+        if not self.git:
+            self.skipTest("git is not installed")
+        self.assertEqual(self.landed["docx_design"].relative_to(self.new_base).as_posix(), "1_sources/design/mock.docx")
+        self.assertEqual(self.landed["docx_baseline"].relative_to(self.new_base).as_posix(), "1_sources/technology/plano.docx")
+        self.assertEqual(self.landed["docx_change"].relative_to(self.new_base).as_posix(),
+                         "4_changes/CHG-002/1_sources/request/anexo.docx")
+        for name in ("docx_design", "docx_baseline", "docx_change"):
+            self.assertTrue(self.ignored_before[name] and self.ignored_after[name], name)
+        lines = (self.new_base / ".gitignore").read_text(encoding="utf-8").splitlines()
+        self.assertIn("1_sources/**/*.docx", lines)
+        self.assertIn("4_changes/*/1_sources/**/*.docx", lines)
+        self.assertEqual(lines.count("1_sources/**/*.docx"), 1)
+
+    def test_a_source_with_the_bytes_of_a_rewritten_file_keeps_its_hash(self) -> None:
+        """E1 (re-review): the prior plan is byte-identical to the PRD that step 5 rewrites; only the PRD's own recorded
+        hashes follow the rewrite. The source row keeps the hash of its file, and /health sees no new version."""
+        self.shared()
+        rows = {row["id"]: row for row in self.manifest["registry"]}
+        self.assertEqual(rows["F-12"]["hash"], row_hash(self.landed["prior_plan"]))
+        said = json.dumps(self.health)
+        self.assertNotIn("candidate new version", said)
+        self.assertNotIn("prd_r1.md", said)
+        self.assertNotEqual(row_hash(self.landed["prior_plan"]), row_hash(self.new_base / "3_deliverables" / "prd" / "prd.md"))
+
+    def test_escaped_citation_to_a_non_ascii_source_is_rewritten(self) -> None:
+        """E2 (re-review): a state JSON written with ensure_ascii cites `Proveedores — Alta.md` as `\\u2014`; the decoded
+        string is rewritten whole (the row decides the folder) and the file stays ASCII-escaped."""
+        self.shared()
+        landed = self.landed["spaced"].relative_to(self.new_base).as_posix()
+        self.assertEqual(landed, "1_sources/technology/Proveedores \u2014 Alta.md")  # the row decides, not the name
+        raw = self.landed["citations"].read_text(encoding="utf-8")
+        self.assertTrue(raw.isascii(), raw)
+        data = json.loads(raw)
+        full = f"workspaces/COMPRAS/projects/{PID}/{landed}"
+        self.assertEqual(data["source"], full)
+        self.assertEqual(data["relative"], landed)
+        self.assertEqual(data["note"], f"ver {full} y el PRD")
+        self.assertTrue((Path(self._folder) / data["source"]).is_file())
+        self.assertFalse([value for value in self.result["unmapped_strings"] if "Proveedores" in value])
+
+    def test_user_files_shaped_like_temp_files_are_migrated(self) -> None:
+        """N1 (re-review): only the temp shapes Sentinel writes are runtime files; a user's `.mynotes.tmp` or
+        `export.partial` is moved like any file and never removed."""
+        self.shared()
+        for name in ("user_tmp", "user_partial"):
+            self.assertEqual(sha256(self.landed[name]), self.digests[name], name)
+            self.assertNotIn(self.files[name].relative_to(self.files[name].parents[1]).as_posix(), self.result["runtime_files"])
+        self.assertFalse([rel for rel in self.result["runtime_files"] if "mynotes" in rel or "export" in rel])
 
     def test_unknown_file_goes_to_unmapped(self) -> None:
         self.shared()
@@ -569,7 +663,7 @@ class TestMigrateInterrupted(_Legacy):
         self.assertEqual(ok("migrate", PID, "--apply").json["moved"], 0)
 
     def test_interrupted_rewrite_resumes_like_a_clean_run(self) -> None:
-        """I2 (review): step 5 stops after thirty rewritten files; the resumed run keeps every old -> new hash pair, so
+        """I2 (review): step 5 stops after 25 rewritten files, inside a batch; the resumed run keeps every old -> new hash pair, so
         /health and /status say what a clean run says (no rewrite reads as a hand edit or as drift). The project keeps
         the fixture's own id, so every recorded hash is the real one."""
         import sentinel.migrate as migrate
@@ -591,7 +685,7 @@ class TestMigrateInterrupted(_Legacy):
                     self.assertIn("step 5", interrupted.err)
                     journal = load_json(folder / "workspaces" / "_own" / "projects" / project / ".sentinel" / "state" / "migration_journal.json")
                     self.assertEqual(journal["step"], 4)
-                    self.assertTrue(journal["hashes"])
+                    self.assertTrue(journal["file_hashes"])
                     migrate.FAIL_AFTER_REWRITES = None
                 ok("migrate", project, "--apply")
                 health = cli("health", project).json
@@ -602,7 +696,7 @@ class TestMigrateInterrupted(_Legacy):
             return ({k: health.get(k) for k in ("verdict", "findings", "warnings")}, {k: status.get(k) for k in keep})
 
         clean = run(self.dir / "clean", None)
-        resumed = run(self.dir / "resumed", 30)  # past the deliverables: their recorded hashes must follow
+        resumed = run(self.dir / "resumed", 25)  # mid-batch (batches of 10), past the deliverables
         self.assertEqual(resumed, clean)
 
     @unittest.skipUnless(os.name == "nt", "an open file blocks os.replace on Windows only")
