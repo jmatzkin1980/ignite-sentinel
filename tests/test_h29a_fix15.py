@@ -62,6 +62,16 @@ class TestConfirmCommandRuns(unittest.TestCase):
             res = ok("sync", PA, "--source", "1_sources/technology/api-contract-proveedores.yaml.md")
             self.assertNotEqual(res.json["source_id"], row["id"])
 
+    def test_project_relative_fallback_stays_inside_the_project(self) -> None:
+        with workdir() as root:
+            base = init_project()
+            ingest_request(base)
+            (Path(root) / "workspaces" / "_own" / "fuera.md").write_text("Nota de compras fuera del proyecto.\n", encoding="utf-8")
+            before = len(registry())
+            res = cli("sync", PA, "--source", "../../fuera.md", "--kind", "meetings")  # resolves above the project
+            self.assertEqual(res.code, 3, res.err[-300:])
+            self.assertEqual(len(registry()), before)
+
     def test_next_step_names_the_repo_relative_path(self) -> None:
         with workdir():
             self._edited()

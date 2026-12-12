@@ -206,7 +206,10 @@ def check_source_exists(args) -> None:
         try:
             from .core.paths import workspace_path
 
-            inside = workspace_path(args.project_id) / path
+            base = workspace_path(args.project_id).resolve()
+            inside = (base / path).resolve()
+            if not inside.is_relative_to(base):
+                inside = None  # the fallback never reaches outside the project (Task 15 rereview)
         except Exception:
             inside = None
         if inside is not None and inside.exists():
