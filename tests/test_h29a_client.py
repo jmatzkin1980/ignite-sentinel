@@ -165,7 +165,7 @@ class TestDashboardByClient(unittest.TestCase):
             self.assertEqual({w["project_id"]: w["client"] for w in model["workspaces"]}, {PA: OWN, PORTAL: CLIENT})
             self.assertEqual(model["legacy"], [{"project_id": "PROV_LEG", "path": "workspaces/PROV_LEG",
                                                 "command": "/migrate PROV_LEG"}])
-            outside_data = re.sub(r"<script\b.*?</script\s*>", "", html, flags=re.S | re.I)
+            outside_data = re.sub(r"<script\b.*?</script\b[^>]*>", "", html, flags=re.S | re.I)
             self.assertIn("<code>/migrate PROV_LEG</code>", outside_data)  # the sidebar names the step
             self.assertRegex(outside_data, r"<h2>[^<]*/migrate[^<]*</h2>")
 
