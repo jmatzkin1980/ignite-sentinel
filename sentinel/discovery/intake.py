@@ -16,7 +16,7 @@ from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
 from ..secrets_scan import registered_text
 from ..source_registry import write_source_log
-from ..sources import load_source_manifest, mark_source_processed, open_source_row, open_staged_row, source_log_path, stage_source
+from ..sources import in_sources, load_source_manifest, mark_source_processed, open_source_row, open_staged_row, source_log_path, stage_source
 from ..workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 from .detection import METRIC_RE, detect_unit_anchored_gaps, gap_question_warnings, requirement_sentences, split_evidence_sentences
@@ -108,11 +108,16 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     before_replace = None
     if existing_raw:
         if not replace:
+            # R34a: /sync refuses a file from outside the workspace without --kind; a file in 1_sources/<kind>/ has one
+            outside = not in_sources(project_id, source)
+            kind = " --kind KIND" if outside else ""
+            names = ", ".join(name for name in layout.kinds() if name != layout.UNSORTED)
+            kinds = f" (kinds: {names})" if outside else ""
             raise GateRefusal(
                 f"{project_id} already has its primary requirement ({Path(existing_raw).name}); "
                 "a second /ingest would replace it and reopen every answered gap.",
                 next_step=(
-                    f"To add this file, run /sync {project_id} --source {source.as_posix()}. "
+                    f"To add this file, run /sync {project_id} --source {source.as_posix()}{kind}{kinds}. "
                     f"To replace the primary requirement on purpose, run /ingest {project_id} "
                     f"--source {source.as_posix()} --replace."
                 ),

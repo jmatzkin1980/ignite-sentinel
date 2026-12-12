@@ -516,8 +516,18 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         res = cli("ingest", P, "--source", "input/request_alta_en.md")
         self.refused(res, 4, "already has its primary requirement (request_alta_en.md); a second /ingest would replace it "
                      "and reopen every answered gap.", "Nothing is there yet")
-        self.assertIn("/sync ALTA_PROV --source input/request_alta_en.md", res.err)
+        # R34a: a file from outside the workspace needs --kind on /sync, so the hint carries it
+        self.assertIn("/sync ALTA_PROV --source input/request_alta_en.md --kind KIND (kinds: request, answers,", res.err)
         self.assertIn("--replace", res.err)
+        # a file dropped in a kind folder of 1_sources/ is registered in place: no --kind in the hint
+        dropped = layout.sources_dir(workspace_path(P), "request") / "second_request.md"
+        dropped.parent.mkdir(parents=True, exist_ok=True)
+        dropped.write_text(Path("input/request_alta_en.md").read_text(encoding="utf-8") + "\nOne more line.\n",
+                           encoding="utf-8")
+        res = cli("ingest", P, "--source", dropped.as_posix())
+        self.assertEqual(res.code, 4)
+        self.assertIn(f"/sync ALTA_PROV --source {dropped.as_posix()}. ", res.err)
+        self.assertNotIn("--kind", res.err)
 
     def test_specs_refuse_while_blocking_gaps_and_unconfirmed_settings(self) -> None:
         with workdir():
@@ -599,7 +609,10 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertIn("next step: Pass the file itself.", res.err)
         res = cli("sync", P, "--source", "input")
         self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("Pass one file at a time, or run /sync without --source to scan the input and context folders", res.err)
+        # R34b: the hint names the v2 way, never the input folders that are gone
+        self.assertIn("Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files "
+                      "in 1_sources/<kind>/ and run /sync without --source", res.err)
+        self.assertNotIn("input and context folders", res.err)
         res = cli("validate", P, "--override", "input/nofile.json")
         self.refused(res, 3, "--override file not found: input/nofile.json", h)
         self.assertIn("Check the path; it is read relative to the folder you run Sentinel from", res.err)

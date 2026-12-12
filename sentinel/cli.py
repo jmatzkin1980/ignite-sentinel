@@ -66,7 +66,7 @@ TEXT_PROJECT = {
         "source_missing": "no se encontró el archivo de --source: {source}",
         "source_is_folder": "--source debe ser un archivo, no una carpeta: {source}",
         "source_folder_next": "Pasá el archivo.",
-        "source_folder_sync_next": "Pasá un archivo por vez, o corré /sync sin --source para revisar las carpetas de entrada y contexto en busca de archivos nuevos o modificados.",
+        "source_folder_sync_next": "Pasá un archivo por vez (uno de afuera del workspace con --kind KIND), o soltá los archivos en 1_sources/<kind>/ y corré /sync sin --source: registra los nuevos o modificados.",
         "source_not_utf8": "--source no es texto UTF-8: {source}",
         "source_not_utf8_next": "Guardá el archivo como UTF-8 (en PowerShell: Out-File -Encoding utf8) y corré el comando de nuevo.",
     },
@@ -81,7 +81,7 @@ TEXT_PROJECT = {
         "source_missing": "--source file not found: {source}",
         "source_is_folder": "--source must be a file, not a folder: {source}",
         "source_folder_next": "Pass the file itself.",
-        "source_folder_sync_next": "Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.",
+        "source_folder_sync_next": "Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files in 1_sources/<kind>/ and run /sync without --source: it registers the new or modified ones.",
         "source_not_utf8": "--source is not UTF-8 text: {source}",
         "source_not_utf8_next": "Save the file as UTF-8 (in PowerShell: Out-File -Encoding utf8) and run the command again.",
     },
@@ -208,7 +208,7 @@ def check_source_exists(args) -> None:
         )
     if path.is_dir():
         # IMP-323: a folder used to end in exit 1 with a PermissionError traceback.
-        # IMP-361: /sync too; it reads one file per run (without --source it scans the input folders).
+        # IMP-361: /sync too; it reads one file per run (without --source it scans the kind folders of 1_sources/).
         next_step = text["source_folder_sync_next"] if args.command == "sync" else text["source_folder_next"]
         raise InputError(text["source_is_folder"].format(source=source), next_step=next_step)
     if path.suffix.lower() in _TEXT_SOURCE_SUFFIXES:
