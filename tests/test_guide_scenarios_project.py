@@ -189,23 +189,8 @@ EXPECT = {
 
 
 def guide_form(text: str) -> str:
-    """The text as the user guide still writes it: the 0.5x paths, until Task 14b rewrites the pages for v2.
-
-    The CLI side of every comparison stays the v2 text; only the page side goes through this."""
-    if layout.ACTIVE != "v2":
-        return text
-    text = re.sub(r"workspaces/[^/\s]+/projects/", "workspaces/", text)
-    pairs: dict[str, str] = {}
-    for key in layout.CATALOG:
-        try:
-            new = layout.rel(key)
-            with layout.active("legacy"):
-                old = layout.rel(key)
-        except layout.LayoutError:
-            continue
-        pairs.setdefault(new, old)
-    pattern = "|".join(re.escape(new) for new in sorted(pairs, key=len, reverse=True))
-    return re.sub(pattern, lambda m: pairs[m.group(0)], text)
+    """The text as the user guide writes it: since Task 14b the pages use the v2 paths, so it is the CLI text itself."""
+    return text
 
 
 class GuideCase(unittest.TestCase):
@@ -604,17 +589,25 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.assertIn("next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)", res.err)
         self.refused(cli("export", P, "--artifact", "prd", "--final"), 4,
                      "/export --final refused: 17 pending marks remain in the prd.", h)
-        res = cli("ingest", P, "--source", "input", "--replace")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("next step: Pass the file itself.", res.err)
-        res = cli("sync", P, "--source", "input")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        # R34b: the hint names the v2 way, never the input folders that are gone
-        self.assertIn("Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files "
-                      "in 1_sources/<kind>/ and run /sync without --source", res.err)
-        self.assertNotIn("input and context folders", res.err)
-        res = cli("validate", P, "--override", "input/nofile.json")
-        self.refused(res, 3, "--override file not found: input/nofile.json", h)
+        # the guide keeps the files a client sent in a folder outside the root, `../compras`
+        outside = Path("..") / "compras"
+        made = not outside.exists()
+        outside.mkdir(exist_ok=True)
+        try:
+            res = cli("ingest", P, "--source", "../compras", "--replace")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            self.assertIn("next step: Pass the file itself.", res.err)
+            res = cli("sync", P, "--source", "../compras")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            # R34b: the hint names the v2 way, never the input folders that are gone
+            self.assertIn("Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files "
+                          "in 1_sources/<kind>/ and run /sync without --source", res.err)
+            self.assertNotIn("input and context folders", res.err)
+        finally:
+            if made:
+                shutil.rmtree(outside, ignore_errors=True)
+        res = cli("validate", P, "--override", "../compras/nofile.json")
+        self.refused(res, 3, "--override file not found: ../compras/nofile.json", h)
         self.assertIn("Check the path; it is read relative to the folder you run Sentinel from", res.err)
         self.refused(cli("prototype", P, "--trace"), 3, "/prototype --trace needs --source TRACE.json", h)
 
@@ -850,7 +843,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
             self.assertEqual(res["artifact"], name)
             self.assertEqual(res["theme"], "neutral")
             self.assertTrue((views / f"{name}.html").is_file(), name)
-        self.assertIn(guide_form(f"workspaces/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html"), section(DELIVER, "Build a view"))
+        self.assertIn(guide_form(f"workspaces/<client>/projects/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html"), section(DELIVER, "Build a view"))
 
     def test_view_is_read_only_deterministic_and_has_no_absolute_paths(self) -> None:
         governed = [layout.artifact_path(workspace_path(P), "prd"), layout.artifact_path(workspace_path(P), "brief")]

@@ -720,7 +720,7 @@ class TestChangeChain(ScenarioCase):
         draft = self.step("export_draft_after_final").json
         self.assertTrue(draft["path"].endswith(layout.rel("change_export", change=self.cid, name="project-brief-draft.md")), draft["path"])
         self.assertEqual(draft["deliverable"], "draft")
-        self.assertIn("-project-brief-draft.md", page_text("consolidate"))
+        self.assertIn("exports/project-brief-draft.md", page_text("consolidate"))
         self.assertEqual(self.step("next_after_draft_export").json["key"], "done")
 
     def test_specs_stories_quality_validate(self) -> None:

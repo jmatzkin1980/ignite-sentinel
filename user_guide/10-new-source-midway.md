@@ -6,12 +6,14 @@ Use it when something arrives after the work started and it is not an answered i
 
 The examples use the supplier registration project, `ALTA_PROV`, with its specs and stories already built. The real runs and the files they read are in `tests/fixtures/inc9b/` (`sync_*_en.*`).
 
+**The short version.** Save the new document in the folder of its kind under the project's `1_sources/` (minutes in `meetings/`, a mail or chat thread in `conversations/`, a prototype in `design/`, an API contract or SAD in `technology/`, and so on) and ask the assistant to pick up new files: `/sync ALTA_PROV`, with no `--source`. That file *is* the source: Sentinel registers it where it is, with the kind of its folder, and makes no copy. A file that stays outside the project (here, in `../compras/`) goes in with `--source FILE --kind KIND`; Sentinel copies it once into that kind folder and registers the copy. If you edit a source that is already registered, it is not a new source: `/status` and `/health` show it as a candidate new version of the same row (see [A new version of a document](#a-new-version-of-a-document-for-a-change)).
+
 ## Ask it like this
 
 | You say | Where it goes |
 |---|---|
-| "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
-| "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
+| "Add the notes of the steering meeting to ALTA_PROV: ../compras/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
+| "This board note may reverse a decision we already confirmed: ../compras/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
 | "The client sent a new version of the request for CHG-001." | [A new version of a document for a change](#a-new-version-of-a-document-for-a-change) |
 | "Add the steering minutes. They disagree with the client's reply." | [Two sources contradict each other](#two-sources-contradict-each-other) |
 | "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
@@ -21,17 +23,17 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 ## Something changed after a meeting or an email
 
-**Tell the assistant:** "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md."
+**Tell the assistant:** "Add the notes of the steering meeting to ALTA_PROV: ../compras/meeting-notes.md."
 
 ```text
-/sync ALTA_PROV --source input/meeting-notes.md --note "steering meeting"
+/sync ALTA_PROV --source ../compras/meeting-notes.md --kind meetings --note "steering meeting"
 ```
 
 | Goes in | Comes out |
 |---|---|
-| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `07_changes/` (`01_meetings/meeting-notes.md`) |
+| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file in `workspaces/_own/projects/ALTA_PROV/1_sources/meetings/meeting-notes.md` (no copy if you had saved it there yourself and run a bare `/sync ALTA_PROV`) |
 | | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
-| | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
+| | A source number (`F-03`), its kind `meetings` (from `--kind`, or from the folder) and the authority of that kind (`minutes`) |
 
 **You'll see:** the result as JSON. These are the parts that matter (abridged):
 
@@ -62,12 +64,12 @@ sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) change
   "project_id": "ALTA_PROV",
   "already_loaded": {"source_id": "F-03", "event_id": "EVT-002"},
   "source_id": "F-03",
-  "source": "input/meeting-notes.md",
+  "source": "../compras/meeting-notes.md",
   "message": "meeting-notes.md is already loaded as F-03 (EVT-002); nothing was written."
 }
 ```
 
-No new change, no new copy, no new review. If the same document sits under a second path it joins the same source number. A known path with new content is a candidate new version: see [A new version of a document for a change](#a-new-version-of-a-document-for-a-change).
+No new change, no new copy, no new review. If the same document sits under a second path it joins the same source number. A registered file whose content changed (you edited it by hand, or saved a new version over it) is never a new source: it is a candidate new version of the same row, shown by `/status` and `/health`, and you confirm it. See [A new version of a document for a change](#a-new-version-of-a-document-for-a-change).
 
 **What to do with a note that says something decisive.** Rewrite what it decides as answers to the open questions and give them to `/resolve-gaps` ([page 04](04-from-request-to-brief.md)), or add a cited analysis, below.
 
@@ -75,17 +77,17 @@ No new change, no new copy, no new review. If the same document sits under a sec
 
 A note that reverses a scope decision, or replaces an assumption, does not reopen anything by itself. Ask the assistant to read the note and prove the change with quotes.
 
-**Tell the assistant:** "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it."
+**Tell the assistant:** "This board note may reverse a decision we already confirmed: ../compras/board-note.md. Analyse it with quotes and register it."
 
 The assistant (skill `sentinel-sync`) reads the note and the confirmed question, copies one quote from each side word for word and writes a small analysis file (`tests/fixtures/inc9b/sync_analysis_board_en.json`). Sentinel checks the quotes and opens one blocking question per change it proves:
 
 ```text
-/sync ALTA_PROV --source input/board-note.md --analysis input/change-analysis.json
+/sync ALTA_PROV --source ../compras/board-note.md --kind conversations --analysis ../compras/change-analysis.json
 ```
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/EVT-003-change-analysis.json",
+  "analysis": ".../.sentinel/state/discovery/change_analyses/EVT-003-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "gap_counts": {"open": 29, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 1, "total": 31},
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -108,15 +110,23 @@ After an acceptance, answer the reopened question with `/resolve-gaps` (here `te
 `/sync` takes one file at a time. A folder is refused with a next step:
 
 ```text
-sentinel error: --source must be a file, not a folder: input
+sentinel error: --source must be a file, not a folder: ../compras
 next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
 ```
 
-To pick up every new or changed file in the input folders, ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`).
+To pick up several files at once, save them in their kind folders under `1_sources/` and ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`): every new or changed file there is picked up. (The "input and context folders" of the message are the project's `1_sources/`.)
 
 ### When the kind of the source is not clear
 
-Sentinel takes the kind of a source from its path: a path that says meeting or minutes is meeting minutes, mail or slack is a mail or chat note, client, response or interaction is a client document. For a file whose path says none of this the kind stays `unclassified`, and the result tells you what to do. Known limit: the authority comes from the **folder**, not from the type of file (a design file in `design_context/` counts as a prototype, the same file loaded from elsewhere does not), because labelling every HTML file as a prototype would be false. A file loaded with `--source` outside the known folders is `external` and then `unclassified`; `/sync` is the command that gives it the authority its path implies. Set it yourself with the step below:
+The folder declares the kind and the source row stores it: a file in `1_sources/meetings/` is minutes, one in `1_sources/design/` is design material, and so on; nothing guesses from the file name or the type of file. A file from outside the project needs `--kind KIND`; without it `/sync` refuses and lists the kinds (`request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`). Each kind gives a default authority (`meetings` gives `minutes`, `design` gives `prototype`, `technology` gives `tech_lead`, and so on).
+
+A file saved at the root of `1_sources/`, or in a folder that is not a kind, is *unsorted*: it is registered and indexed, but no cross-read and no precedence rule uses it, and `/status` and `/next` ask you to say what it is. `/sources ALTA_PROV --id F-NN --kind KIND` moves the file into that kind folder and keeps the old path as an alias:
+
+```text
+F-05 sits at the root of 1_sources/ (kind `unsorted`): it is indexed, but out of cross-reads and precedence. Say what it is: /sources ALTA_PROV --id F-05 --kind KIND (the file moves into that folder).
+```
+
+A finer authority inside a kind (an API contract in `technology/`, a board decision record in `meetings/`) is set with `--authority`, or afterwards with the step below; a source with no authority shows this:
 
 ```text
 F-04 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-04 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...).
@@ -130,10 +140,10 @@ If something goes wrong with a note, see [When something went wrong](13-when-som
 
 When the client sends a new version of the request, a prototype or the baseline of a change, do not use the project `/sync`. Say it in chat.
 
-**Tell the assistant:** "The client sent a new version of the request for CHG-001: input/v2/change-request.md."
+**Tell the assistant:** "The client sent a new version of the request for CHG-001: ../compras/v2/change-request.md."
 
 ```text
-/sync ALTA_PROV --change CHG-001 --source input/v2/change-request.md --role pedido --supersedes F-01
+/sync ALTA_PROV --change CHG-001 --source ../compras/v2/change-request.md --role pedido --supersedes F-01
 ```
 
 `--role` says what the document is (`pedido` for the request, `linea_de_base`, `plan_previo`, `diseno_nuevo`). A file is a candidate new version when it has the same path as a loaded one, or the same role and file name as a current one. Sentinel never decides which version governs: `--supersedes F-01` is your confirmation. Without it the old source stays and the next step is `/sources ALTA_PROV --id F-01 --superseded-by F-12` (or `--id F-12 --current` if both stay).
@@ -154,13 +164,13 @@ When the client sends a new version of the request, a prototype or the baseline 
       "/cross ALTA_PROV --change CHG-001 --kind diseno --claims FILE --delta",
       "/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims FILE --delta"
     ],
-    "report_path": ".../01_discovery/CHG-001/sync_report.md"
+    "report_path": ".../4_changes/CHG-001/2_work/sync_report.md"
   }],
   "next_step": {"key": "crosses", "title": "Record the cross-reads of the request", "...": "..."}
 }
 ```
 
-The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `01_discovery/CHG-001/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Without `--source` Sentinel scans the shared role folders and loads the files not yet registered: confirm with the BA which change they belong to.
+The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `4_changes/CHG-001/2_work/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Documents that belong only to the change live in `4_changes/CHG-001/1_sources/<kind>/` (a request in `request/` gets the role `pedido`, a design in `design/` gets `diseno_nuevo`); a project document the change uses, such as the baseline in `1_sources/technology/`, is not copied: `/sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001` records the role where the file is. Without `--source` Sentinel scans the source folders and loads the files not yet registered: confirm with the BA which change they belong to.
 
 ## Two sources contradict each other
 
@@ -169,11 +179,11 @@ The claims of the cross-reads whose quotes are still word for word in the new ve
 **Tell the assistant:** "Add the client's reply and then the steering minutes to ALTA_PROV."
 
 ```text
-/sync ALTA_PROV --source input/client/threshold-reply.md --note "client reply"
-/sync ALTA_PROV --source input/meetings/steering-minutes.md --note "steering meeting minutes"
+/sync ALTA_PROV --source ../compras/threshold-reply.md --kind answers --note "client reply"
+/sync ALTA_PROV --source ../compras/steering-minutes.md --kind meetings --note "steering meeting minutes"
 ```
 
-**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `01_discovery/contradictions.md` keeps every contradiction:
+**You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `2_work/contradictions.md` keeps every contradiction:
 
 ```markdown
 ### `GAP-CTR-2DBC01` - the approval threshold (rule)
@@ -209,7 +219,7 @@ Sentinel compares short statements (a subject and a value, with a number or at m
 
 Asking changes nothing. The rules are fixed and depend on the kind of source ("Minutes govern business."; "A spec governs over an example; an example never closes a rule."). The same two files on the topic `rule` give `"winner": null, "status": "unresolved"`: no rule settles it and a person decides. Precedence is asked for one of nine topics (`business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`), it needs `--between` and takes no other option. The kinds a source can have are `minutes`, `decision_record`, `tech_lead`, `built`, `prototype`, `prototype_signoff`, `api_contract`, `norm`, `external_review`, `legacy_artifact`, `reconstruction`, `spec`, `example`, `own_artifact`, `client_document`, `interaction` and `unclassified`; the rules are in `sentinel/templates/source_routing.json`. Your answer to the question is still what settles it.
 
-**Settle it.** The contradiction is a question like any other. Save the decision as `input/threshold-decision.md` (`tests/fixtures/inc9b/sync_decision_threshold_en.md`):
+**Settle it.** The contradiction is a question like any other. Save the decision as `../compras/threshold-decision.md` (`tests/fixtures/inc9b/sync_decision_threshold_en.md`):
 
 ```markdown
 ### GAP-CTR-2DBC01
@@ -219,10 +229,10 @@ Asking changes nothing. The rules are fixed and depend on the kind of source ("M
 - Decision status: confirmed
 ```
 
-**Tell the assistant:** "Process the decision in input/threshold-decision.md."
+**Tell the assistant:** "Process the decision in ../compras/threshold-decision.md."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/threshold-decision.md
+/resolve-gaps ALTA_PROV --source ../compras/threshold-decision.md
 ```
 
 The result lists `GAP-CTR-2DBC01` under `"closed"`, and the value that governs and who decided are on record. While a contradiction is open, a resolved precedence gives an interim value marked `⏳` in the brief; an unresolved one gives none. A source that declares itself a draft only adds proposals, never facts. A source that cites a document never delivered opens a `GAP-CND-...` question.
@@ -308,7 +318,7 @@ The source is current again and its memory rows are current at once; the same se
 
 ### 1. A decision that reverses a confirmed item
 
-**Tell the assistant:** "The board sent a note that changes who approves: input/board-note.md. Analyse it with quotes and register it."
+**Tell the assistant:** "The board sent a note that changes who approves: ../compras/board-note.md. Analyse it with quotes and register it."
 
 The analysis and the question are as in [A late change to something already confirmed](#a-late-change-to-something-already-confirmed). Until you decide, the project cannot build on top of it. *Health* is Sentinel's structural check: clean means nothing is out of date or broken. Dirty means the documents no longer match what the project knows. Try to update the backlog:
 
@@ -333,7 +343,7 @@ Accept the change, give the new answer (`/resolve-gaps`) and regenerate in the o
 
 ```text
 /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted
-/resolve-gaps ALTA_PROV --source input/acceptance-answer.md
+/resolve-gaps ALTA_PROV --source ../compras/acceptance-answer.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 ```
@@ -379,7 +389,7 @@ sentinel error: EVT-003 is not the change waiting for review; /health names EVT-
 next step: Run /trace ALTA_PROV --reviewed EVT-005. (skill: sentinel-health)
 ```
 
-`/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
+`/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `.sentinel/state/state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
 
 ### 4. Stale stories
 
