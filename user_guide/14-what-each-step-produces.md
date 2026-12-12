@@ -203,7 +203,7 @@ A project-level `2_work/agent_sweep_log.md` is written by `/self-review --crosse
 Every project lives in `workspaces/<CLIENT>/projects/<PROJECT_ID>/`. The doors follow who the file is for, not the order of the work: you add to `1_sources/` at any time, Sentinel and you work in `2_work/`, and what is ready to hand over lands in `3_deliverables/`.
 
 <!-- Diagram source: user_guide/images/artifact-lifecycle.mmd (re-render with tools/render_doc_diagrams.py) -->
-![The work moves from what you give (1_sources) through what you review and answer (2_work) to what you deliver in 3_deliverables: the brief, the specs, the backlog and the tests, each with the commands that write it, while traceability, changes, packs and the search index are filled all along the way.](images/artifact-lifecycle.svg)
+![The work moves from what you give (1_sources) through what you review and answer (2_work) to what you deliver in 3_deliverables: the brief, the specs, the backlog and the tests, each with the commands that write it, while the changes (4_changes/CHG-NNN), the traceability, .sentinel/state (versioned) and .sentinel/cache (git-ignored: search index, packs) are filled all along the way.](images/artifact-lifecycle.svg)
 
 A new project moves through the files in this order: the request in `1_sources/request/`, discovery in `2_work/` (`gaps.md` first), the brief (`3_deliverables/brief/`), specs (`3_deliverables/prd/` and `3_deliverables/specs/`), backlog (`3_deliverables/backlog/`), quality (`3_deliverables/tests/`). Traceability (`3_deliverables/traceability/`), changes (`4_changes/`) and context packs (`.sentinel/cache/packs/`) are filled all along the way.
 

@@ -21,7 +21,7 @@ You do not need git to use Sentinel. Git adds a history you can review and a way
 ## What lives where
 
 <!-- Diagram source: user_guide/images/repo-layout.mmd (re-render with tools/render_doc_diagrams.py) -->
-![The client's files are dropped into the kind folders of a project (workspaces/COMPRAS/projects/ALTA_PROV/1_sources/), the client folder workspaces/COMPRAS/ goes into your private repository, and the framework clone never holds client data.](images/repo-layout.svg)
+![The client's files are dropped into the kind folders of a project (workspaces/<CLIENT>/projects/<PROJECT_ID>/1_sources/<kind>/), next to 2_work/, 3_deliverables/, 4_changes/ and .sentinel/ (state versioned, cache git-ignored); the client folder goes into your private repository, and the framework clone never holds client data.](images/repo-layout.svg)
 
 | Place | What | Versioned? |
 |-------|------|------------|
