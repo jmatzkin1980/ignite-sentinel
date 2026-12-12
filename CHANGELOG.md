@@ -6,6 +6,10 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+### Migration note (0.55.0, layout v2)
+
+- If your repository versions a 0.5x workspace (a `!workspaces/PROJECT_ID/` line in the repo `.gitignore`, or tracked files under `workspaces/PROJECT_ID/`), `/migrate` does not touch that file: the migrated workspace lives at `workspaces/<client>/projects/PROJECT_ID/`, which the blanket `workspaces/*` rule ignores. The dry-run report and the `--apply` notes name the exact line to add (`!workspaces/<client>/`, `!workspaces/_own/` without `--client`), and `/doctor` warns when tracked workspace files are now ignored or gone.
+
 ## [0.54.0] — 2026-12-07
 
 Correction 2 after the guide walk: duplicate rules, decided values, `/next` placeholders, English words, `/maturity` before `/ingest`, v2 brief readiness, `--describe` and one language slip.

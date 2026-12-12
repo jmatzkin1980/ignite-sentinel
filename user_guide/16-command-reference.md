@@ -372,7 +372,7 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 |---|---|---|---|
 | `PROJECT_ID` | see [`PROJECT_ID`](#project_id) | required | The workspace to create. |
 | `--brief-version` | `1`, `2` | `2` | Which brief compiler the project uses. `1` keeps the v1 brief. |
-| `--client` | a client id (same rules as `PROJECT_ID`; `_own` and `_template` are reserved) | `_own` | The client folder the project goes in: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets `.sentinel/state/client.json` (what makes it a client), `CLIENT.md`, a `.gitignore` and `projects/`. The shared client library (`library/`) comes in a later release. |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own`, `_template`, `projects` and `library` are reserved) | `_own` | The client folder the project goes in: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets `.sentinel/state/client.json` (what makes it a client), `CLIENT.md`, a `.gitignore` and `projects/`. The shared client library (`library/`) comes in a later release. |
 
 **Reads.** Nothing.
 
@@ -383,7 +383,7 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 - `PROJECT_ID` is invalid → exit 3.
 - The workspace exists but its `state.json` is missing while there is a backup (`.sentinel/state/state.json.bak`) or the workspace already holds artifacts → exit 3. `/init` does not recreate it; restore it as described under [exit codes](#exit-codes).
 - The workspace's `state.json` does not parse → exit 3.
-- `--client` is `_own` or `_template` (reserved), breaks the `PROJECT_ID` rules, names a folder under `workspaces/` that is not a client (a 0.5x project, for example), or differs only in letter case from an existing client → exit 3.
+- `--client` is `_own`, `_template`, `projects` or `library` (reserved), breaks the `PROJECT_ID` rules, names a folder under `workspaces/` that is not a client (a 0.5x project, for example), or differs only in letter case from an existing client → exit 3.
 - `PROJECT_ID` already exists under another client (project ids are unique across clients) → exit 3.
 
 **You get.** `{"workspace": "<path>"}`, for example `{"workspace": ".../workspaces/_own/projects/ALTA_PROV"}`.
@@ -458,16 +458,18 @@ python -m sentinel /migrate ALTA_PROV --dry-run
 | `PROJECT_ID` | id | required | The 0.5x workspace to move. |
 | `--apply` | flag | off | Move the files (after a backup). Without it the command is a dry run. MCP: `apply`. |
 | `--dry-run` | flag | on | Write only the report. The default, accepted to say it explicitly. CLI only: the MCP tool dry-runs unless `apply` is true. |
-| `--client` | a client id (same rules as `PROJECT_ID`; `_own` and `_template` are reserved) | `_own` | The client folder the project moves into: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets its `.sentinel/state/client.json`, `CLIENT.md`, a `.gitignore` and `projects/`, as with `/init --client`. |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own`, `_template`, `projects` and `library` are reserved) | `_own` | The client folder the project moves into: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets its `.sentinel/state/client.json`, `CLIENT.md`, a `.gitignore` and `projects/`, as with `/init --client`. |
 
 **Reads.** Every file of the 0.5x workspace, its `state.json` and its source manifest.
 
 **Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md`, inside the 0.5x folder: every file, where it goes and why, the files never registered, the path strings no rule maps, and the conflicts. With `--apply`, first a backup `.sentinel/cache/migration_backup.zip` (git-ignored; without the memory index, which is rebuilt), then every file in its new place, the rewritten path strings, `layout_version: 2` and `client_id` in `.sentinel/state/state.json`, the generated `README.md` (and `CHANGE.md`, `CLIENT.md`), the same two reports, and the memory rebuilt (`/reindex --full`). Two old files that land on the same name (`00_raw/06_baseline/sad.md` and `00_raw/02_technology_context/sad.md` both go to `1_sources/technology/`) do not overwrite each other: the second gets a `-2` suffix (`sad-2.md`) and keeps its old path as an alias. A file no rule covers goes to `2_work/unmapped/` and is listed in the report. Nothing is deleted except the empty old folders and Sentinel's own runtime files (a stale lock, the temporary file of an interrupted write), which stay in the backup. `sentinel.config.yaml` and the workspace `.gitignore` stay at the project root: `memory.context_folders` leaves the config (the kind folders replace it) and the `.gitignore` gets the v2 rules, keeping the lines you added. An interrupted run (a file another program holds open) stops with exit 6 and resumes from its journal (`.sentinel/state/migration_journal.json`) on the next `--apply`.
 
+**Your repository's `.gitignore`.** `/migrate` never edits the `.gitignore` at the root of your repo. If you version the 0.5x workspace (a `!workspaces/ALTA_PROV/` line, or files of it tracked by git), its new path `workspaces/_own/projects/ALTA_PROV/` falls under the blanket `workspaces/*` rule and would silently stop being versioned. The dry-run report and the `--apply` notes (`notes`) then name the line to add by hand: `!workspaces/COMPRAS/` (or `!workspaces/_own/`). `/doctor` warns (`versioned workspaces still match the repo's ignore rules`) when workspace files tracked by git are now ignored or gone from disk; without git both checks are skipped.
+
 **Refuses when.**
 
 - With `--apply`, a destination of the new layout already holds other content (a workspace half moved by hand) → exit 2, listing the files in `conflicts`; nothing is moved. The dry run lists the same conflicts and exits 0.
-- `--client` is `_own` or `_template`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
+- `--client` is `_own`, `_template`, `projects` or `library`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
 - There is neither a 0.5x nor a migrated workspace for `PROJECT_ID` → exit 3.
 
 A second run on a workspace already migrated is a no-op (`already_v2`).

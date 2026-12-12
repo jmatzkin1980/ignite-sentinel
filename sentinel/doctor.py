@@ -120,6 +120,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         leftover_input_check(root),
         sentinel_files_in_sources_check(root),
         cache_tracked_check(root),
+        tracked_workspaces_ignored_check(root),
         write_check(root),
         memory_dependency_check(),
         semantic_embedder_check(),
@@ -181,6 +182,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         skill_spec_compliance_check(root),
         tracked_secrets_check(root),
         workspaces_ignored_check(root),
+        tracked_workspaces_ignored_check(root),
         cache_tracked_check(root),
         network_isolation_check(),
         skill_naming_check(root),
@@ -607,6 +609,25 @@ def cache_tracked_check(root: Path) -> dict[str, str]:
                 "detail": f"cache file(s) tracked: {', '.join(tracked[:10])}. `{layout.CACHE}/` is rebuildable and git-ignored: "
                           "run `git rm -r --cached` on them"}
     return {"name": label, "status": "PASS", "detail": f"nothing under {layout.CACHE}/ is tracked"}
+
+
+def tracked_workspaces_ignored_check(root: Path) -> dict[str, str]:
+    """R46 (I2): a workspace a repo versions that the repo's ignore rules now ignore (a 0.5x folder moved by /migrate to
+    a path the blanket `workspaces/*` rule covers), or whose tracked old path is gone from disk, silently stops being
+    versioned at the next `git add -A`. WARN naming the fix; without git the check is skipped quietly."""
+    label = "versioned workspaces still match the repo's ignore rules"
+    ignored = _git(root, "ls-files", "-ci", "--exclude-standard", "--", "workspaces")
+    if ignored is None or ignored.returncode != 0:
+        return {"name": label, "status": "PASS", "detail": "not a git checkout (or git unavailable): nothing is tracked"}
+    gone = _git(root, "ls-files", "-d", "--", "workspaces")
+    names = [*ignored.stdout.splitlines(), *(gone.stdout.splitlines() if gone is not None and gone.returncode == 0 else [])]
+    clients = sorted({line.split("/")[1] for line in names if line.count("/") >= 2 and line.split("/")[1] != layout.TEMPLATE_DIR})
+    if clients:
+        return {"name": label, "status": "WARN",
+                "detail": f"tracked workspace file(s) now ignored or missing under workspaces/{{{','.join(clients)}}}: add "
+                          "`!workspaces/<client>/` to your repo .gitignore (the migrated client folder), or "
+                          "`git rm -r --cached` what you no longer version, before the next `git add -A`"}
+    return {"name": label, "status": "PASS", "detail": "every tracked workspace file is still versionable"}
 
 
 def workspaces_ignored_check(root: Path) -> dict[str, str]:
