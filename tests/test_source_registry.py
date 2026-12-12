@@ -128,7 +128,11 @@ class SourceRegistryFlowTests(unittest.TestCase):
         notes = self._bucket("weekly.md")
         _run(["sync", "REG"])
         notes.write_text(MEETING + "- Exports also go to PDF.\n", encoding="utf-8")
-        _run(["sync", "REG"])
+        # H29a (spec §3.3, SC-15): a bare /sync only reports the hand edit as a candidate of F-02; no new row
+        bare = _run(["sync", "REG"])
+        self.assertEqual([c["source_id"] for c in bare["candidate_versions"]], ["F-02"])
+        self.assertEqual([row["id"] for row in self._rows()], ["F-01", "F-02"])
+        _run(["sync", "REG", "--source", str(notes)])  # registering it explicitly is the candidate-version flow
         rows = {row["id"]: row for row in self._rows()}
         self.assertEqual(rows["F-03"]["pending_version_of"], "F-02")
         self.assertEqual(rows["F-02"]["validity"], "current")  # never "newest wins" by default
@@ -149,7 +153,7 @@ class SourceRegistryFlowTests(unittest.TestCase):
         notes = self._bucket("weekly.md")
         _run(["sync", "REG"])
         notes.write_text(MEETING + "- A second team joins.\n", encoding="utf-8")
-        _run(["sync", "REG"])
+        _run(["sync", "REG", "--source", str(notes)])  # H29a: a hand edit is registered with --source (SC-15)
         _run(["sources", "REG", "--id", "F-03", "--current"])
         self.assertEqual(project_status("REG", full=False)["sources"]["unconfirmed_versions"], [])
 
