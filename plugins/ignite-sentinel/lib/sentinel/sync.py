@@ -305,6 +305,15 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         raise GateRefusal(f"Workspace not found: {project_id}")
 
     novelty = discover_source_novelty(project_id)
+    if novelty["pending"] and not layout.artifact_path(base, "gaps").exists():
+        # M1 (R47): the knowledge ledger needs gaps.md; refuse before any row is opened, not halfway through
+        from .errors import InputError
+
+        raise InputError(
+            "Todavía no hay pedido cargado: /sync no registra archivos antes de /ingest. Cargá el pedido primero."
+            if project_language(project_id) == "es" else
+            "No request is loaded yet: /sync registers nothing before /ingest. Load the request first.",
+            next_step=f"/ingest {project_id} --source 1_sources/request/<file>")
     # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
     edited = {item["key"]: item for item in hand_edited_sources(project_id)}
     candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]

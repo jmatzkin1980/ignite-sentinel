@@ -86,12 +86,6 @@ WORKSPACE_GITIGNORE = workspace_gitignore()
 DEFAULT_BRIEF_VERSION = 2
 
 
-def _client_index(client_id: str) -> str:
-    """The first ``CLIENT.md`` of a new client (spec §7); the generated index refreshes it as projects arrive."""
-    return (f"> {layout.INDEX_HEADER}\n\n# Client {client_id}\n\n"
-            "Each project of this client lives in `projects/<PROJECT_ID>/`, with its own README.md.\n")
-
-
 def ensure_client(client_id: str, root: Path | None = None, *, created_by: str = "/init") -> Path:
     """The folder of ``client_id`` (``workspaces/<client>``), created when missing (spec §6, B12).
 
@@ -106,8 +100,10 @@ def ensure_client(client_id: str, root: Path | None = None, *, created_by: str =
         if not marker.is_file():
             write_json(marker, {"client": client_id, "created_at": utc_now(), "created_by": created_by}, root=folder)
         index = folder / layout.CLIENT_INDEX
-        if not index.exists():
-            write_text(index, _client_index(client_id), root=folder)
+        if not index.exists():  # the one CLIENT.md renderer, the same the index refresh uses (spec §7)
+            from .layout_index import render_client_index
+
+            write_text(index, render_client_index(client_id, root), root=folder)
         ignore = folder / layout.CLIENT_GITIGNORE_FILE
         if not ignore.exists():
             write_text(ignore, "# Client ignore rules (spec §6): caches stay out of git; each project keeps its own .gitignore.\n"
@@ -202,7 +198,14 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
         from .workspace_state import workspace_state, write_health_cache
 
         write_health_cache(project_id, workspace_state(project_id))
+        _write_index_readme(project_id)  # H29a (spec §7): /init says where everything goes
     return base
+
+
+def _write_index_readme(project_id: str) -> None:
+    from .layout_index import refresh_indexes
+
+    refresh_indexes(project_id)
 
 
 def default_config(project_id: str) -> str:

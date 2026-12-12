@@ -41,6 +41,8 @@ LAYOUT_VERSION = 2
 DOORS = ("1_sources", "2_work", "3_deliverables", "4_changes")
 STATE, CACHE = ".sentinel/state", ".sentinel/cache"
 DEFAULT_CLIENT, TEMPLATE_DIR = "_own", "_template"
+# M6 (R47): folder names inside a client; a client of that name would read as one of them (`workspaces/projects/projects/X`)
+CLIENT_LAYOUT_WORDS = ("projects", "library")
 CLIENT_MARKER = ".sentinel/state/client.json"  # relative to the client folder
 CLIENT_INDEX = "CLIENT.md"
 CLIENT_GITIGNORE_FILE = ".gitignore"  # relative to the client folder

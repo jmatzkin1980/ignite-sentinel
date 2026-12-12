@@ -199,8 +199,9 @@ def project_client(project_id: str, root: Path | None = None) -> str:
     return _nested_client(workspace_path(project_id, root), root) or layout.DEFAULT_CLIENT
 
 
-# B12: `--client` takes the PROJECT_ID grammar; `_own` (the default) and `_template` are the runtime's own folders.
-RESERVED_CLIENT_IDS = (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)
+# B12: `--client` takes the PROJECT_ID grammar; `_own` (the default), `_template` and the client's own folder names
+# (`projects`, `library`: M6) are the runtime's.
+RESERVED_CLIENT_IDS = (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR, *layout.CLIENT_LAYOUT_WORDS)
 
 
 class InvalidClientId(ValueError):
@@ -216,7 +217,7 @@ def is_valid_client_id(client_id: object) -> bool:
 def validate_client_id(client_id: object, root: Path | None = None) -> str:
     """Return ``client_id`` if ``/init --client`` may use it, else raise ``InvalidClientId``.
 
-    Valid means: the PROJECT_ID grammar, not ``_own`` or ``_template``; ``workspaces/<client>`` is a client already or
+    Valid means: the PROJECT_ID grammar, not a reserved name (``_own``, ``_template``, ``projects``, ``library``); ``workspaces/<client>`` is a client already or
     does not exist (a flat 0.5x project or any other folder is never turned into a client); and no other client differs
     from it only in letter case.
     """

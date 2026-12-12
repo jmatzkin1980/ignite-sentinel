@@ -827,7 +827,8 @@ def generate_artifact_view(project_id: str, artifact: str, open_browser: bool = 
         write_review_view(project_id, change_id, artifact)
     model = collect_artifact_model(project_id, artifact, change_id)
     rendered = render_artifact_view(model, loaded, theme_arg=theme_arg)
-    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir")
+    # H29a (R23): the view of a change is written in the change's own folder, `4_changes/CHG-NNN/3_deliverables/views/`
+    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir", **({"change": change_id} if change_id else {}))
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (f"{change_id}-{artifact}.html" if change_id else f"{artifact}.html")
     assert_no_leaks(project_id, rendered, workspace_path(project_id), f"/view {artifact}")

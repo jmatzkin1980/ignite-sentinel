@@ -1,6 +1,6 @@
 ---
 name: sentinel-self-review
-description: "Use when an Ignite Sentinel PRD or specs layer needs an adversarial pass before downstream handoff: author the cited skeptical findings and hard-to-reverse decisions that /self-review validates and registers under 03_specs/self_review/ — the runtime never rewrites PRD/specs. Trigger on 'review the PRD', 'review the specs', a skeptical pass over generated artifacts, or registering hard-to-reverse decisions, or checking that the lenses of a change agree before its extraction. Not for discovery-stage scrutiny of raw input (use sentinel-scrutiny)."
+description: "Use when an Ignite Sentinel PRD or specs layer needs an adversarial pass before downstream handoff: author the cited skeptical findings and hard-to-reverse decisions that /self-review validates and registers under 2_work/self_review/ — the runtime never rewrites PRD/specs. Trigger on 'review the PRD', 'review the specs', a skeptical pass over generated artifacts, or registering hard-to-reverse decisions, or checking that the lenses of a change agree before its extraction. Not for discovery-stage scrutiny of raw input (use sentinel-scrutiny)."
 ---
 
 # Sentinel Self-Review
@@ -9,14 +9,14 @@ Use this skill to run a skeptical, adversarial review over generated PRD/spec ar
 
 ## When To Use
 
-After `/specs` has produced `03_specs/prd.md` or `specs.md` (the command fails before that), when the BA wants an adversarial pass before handoff: claims without local evidence, PRD/specs drifting from the brief, or decisions taken implicitly that would be expensive to reverse.
+After `/specs` has produced `3_deliverables/prd/prd.md` or `specs.md` (the command fails before that), when the BA wants an adversarial pass before handoff: claims without local evidence, PRD/specs drifting from the brief, or decisions taken implicitly that would be expensive to reverse.
 
 ## Workflow
 
-1. Read the grounding set the runtime validates against: `02_requirements/project-brief.md`, `03_specs/prd.md`, `03_specs/specs.md`, `03_specs/units/SPEC-U-*.md`, and `08_context_packs/`.
+1. Read the grounding set the runtime validates against: `3_deliverables/brief/project-brief.md`, `3_deliverables/prd/prd.md`, `3_deliverables/specs/specs.md`, `3_deliverables/specs/units/SPEC-U-*.md`, and `.sentinel/cache/packs/`.
 2. Hunt for: statements with no cited basis, divergence between brief and PRD/specs, and hard-to-reverse decisions hiding as assumptions.
 3. Write a JSON file (schema below) and run `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /self-review PROJECT_ID --source PATH`.
-4. Report merged gap IDs, skipped duplicates, registered `DEC-*` ids, and the report paths (`03_specs/self_review/self_review_report.md` and `decision_register.md`).
+4. Report merged gap IDs, skipped duplicates, registered `DEC-*` ids, and the report paths (`2_work/self_review/self_review_report.md` and `decision_register.md`).
 
 ## Input Schema
 
@@ -68,7 +68,7 @@ Follow the sweep protocol (the package's `templates/agent_sweep_protocol.md`; th
 - an `absent` entry is not `AUSENTE: <what> en <where>`, or what it calls absent is in the source;
 - `untouched` is not a list of sentences;
 - `blocks` is not true or false;
-- the payload carries figures (`counts`, `totals`, `summary`, `figures`, `stats`, `metrics`): the runtime counts and writes them in `01_discovery/agent_sweep_log.md`.
+- the payload carries figures (`counts`, `totals`, `summary`, `figures`, `stats`, `metrics`): the runtime counts and writes them in `2_work/agent_sweep_log.md`.
 
 After the merge, ask the BA to record a disposition on each new gap: `/gaps PROJECT_ID --id GAP-X --disposition accepted|rejected|irrelevant --reason TEXT` (`--reason` is required for `rejected` and `irrelevant`).
 
@@ -92,7 +92,7 @@ The `and against <alternatives>` clause maps to `considered_options[]` and the `
 
 Run it on a brief v2, before or without a PRD. Use it as an independent pass, not as the author of the brief.
 
-1. **Clean context.** Read only `02_requirements/project-brief.md` and the sources it cites (`07_changes/source_log.md`, `00_raw/`). Do not use the conversation, earlier reviews or your memory of the project.
+1. **Clean context.** Read only `3_deliverables/brief/project-brief.md` and the sources it cites (`2_work/sources/source_log.md`, `1_sources/`). Do not use the conversation, earlier reviews or your memory of the project.
 2. **For every applicable place and every §9 item (`C-NN`)**, ask: could a builder start tomorrow with only this? Classify each:
    - **covered:** enough to start;
    - **missing:** say what text would resolve it (`would_resolve`), and only if that text is not already in the brief;
@@ -125,7 +125,7 @@ sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /self-r
 
 ## Change coherence (IMP-410): do the lenses of a change agree?
 
-The step runs in `/next --change` after the cross-reads and the new surfaces are decided and before the extraction. The runtime writes `01_discovery/CHG-NNN/coherence/view.md`: the request, the border, the decided surfaces and the harvest, placed at the places of a brief v2, plus `checks.json` with the deterministic IMP-260 checks. Before the cross-reads and new surfaces are decided the command refuses and names the next step.
+The step runs in `/next --change` after the cross-reads and the new surfaces are decided and before the extraction. The runtime writes `4_changes/CHG-NNN/2_work/coherence/view.md`: the request, the border, the decided surfaces and the harvest, placed at the places of a brief v2, plus `checks.json` with the deterministic IMP-260 checks. Before the cross-reads and new surfaces are decided the command refuses and names the next step.
 
 1. **Read `view.md`**, not the loose request: the places in it are what a quote is checked against (the quotes are checked against the view and must also sit in the request to be linked to it). Read `checks.json` and the rule catalog `templates/semantic_crosses.json` too.
 2. **Look for absences as well as contradictions**, rule by rule: a screen with no endpoint, a rule with no step, a role with no screen. A `WARN` of the deterministic checks is a lead, not a question: it opens none by itself, so if one matters, write it as a semantic cross with its quotes.
@@ -172,4 +172,4 @@ The example below is parsed in the test suite against the rule catalog and the p
 - **Citation rejection loop:** when the runtime rejects a citation, never paraphrase the quote to make it pass. Re-read the source and shorten to the exact verbatim substring (typos included; never translate or normalize), or drop the finding. Evidence or silence applies to your proposals too.
 - **Severity rubric** (when your payload carries `severity`): does it block understanding the scope? `critical`/`high`. Does it invalidate downstream decisions (brief, specs, backlog)? `high`. Is it a refinement the BA can safely defer? `medium`/`low`. Critical/high open gaps block maturity — assign severity for the lifecycle, not for emphasis.
 - **Project language:** write client-facing text (`question` fields, narrative paragraphs) in the workspace's `project_language` (`sentinel.config.yaml`); citations always stay verbatim in their original language.
-- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `00_raw/` into context.
+- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `1_sources/` into context.

@@ -65,6 +65,8 @@ LINE_TEXT: dict[str, dict[str, str]] = {
         "story_replaced_in_progress": _AS_PRODUCED,
         "change_stale_stories": _AS_PRODUCED,
         "source_candidate_version": _AS_PRODUCED,
+        "unsorted_sources": _AS_PRODUCED,
+        "sentinel_file_in_sources": _AS_PRODUCED,
         "backlog_privacy_warned": "Hallazgo del escaneo de privacidad del backlog en {path}:{line} ({kind}).",
         "needs_context_soft": "El proyecto tiene {chunks} fragmentos indexados pero ningún paquete de contexto de foco {pack}; consultá la "
                               "recuperación enfocada en lugar de leer artefactos completos.{tail}",

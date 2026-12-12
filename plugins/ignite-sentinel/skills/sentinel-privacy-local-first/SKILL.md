@@ -14,8 +14,8 @@ This skill is **human-only** (`disable-model-invocation: true`): the model does 
 
 ## Rules
 
-- Source of truth stays in versionable files under `workspaces/PROJECT_ID/`.
-- Retrieval memory is local under `workspaces/PROJECT_ID/memory.lancedb/`.
+- Source of truth stays in versionable files under `workspaces/<CLIENT>/projects/PROJECT_ID/`.
+- Retrieval memory is local under `workspaces/<CLIENT>/projects/PROJECT_ID/.sentinel/cache/memory/`.
 - Do not use remote MCP, remote vector databases, external embedding APIs, or unapproved external services for client/project content.
 - LanceDB is local retrieval only; source files win if memory disagrees.
 - Use deterministic local hash embeddings as fallback.
@@ -26,6 +26,6 @@ sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /export
 sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /export PROJECT_ID --artifact brief --format md
 ```
 
-- Send the client the interview script (the first command), not `01_discovery/gaps.md`, which is the BA's working ledger.
+- Send the client the interview script (the first command), not `2_work/gaps.md`, which is the BA's working ledger.
 
-- Do not store sensitive client input outside `workspaces/PROJECT_ID/` or repo `input/`.
+- Do not store sensitive client input outside `workspaces/<CLIENT>/projects/PROJECT_ID/` (its `1_sources/` holds the client material).

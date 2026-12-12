@@ -118,7 +118,9 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         legacy_workspaces_check(root),
         workspace_portability_check(root),
         leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
         cache_tracked_check(root),
+        tracked_workspaces_ignored_check(root),
         write_check(root),
         memory_dependency_check(),
         semantic_embedder_check(),
@@ -171,6 +173,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         path_check(root, "installers/sentinel.ps1", "Windows portable Sentinel launcher"),
         path_check(root, "installers/sentinel.sh", "Unix portable Sentinel launcher"),
         leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
         workspace_template_check(root),
         write_check(root),
         *codex_skill_checks(root),
@@ -179,6 +182,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         skill_spec_compliance_check(root),
         tracked_secrets_check(root),
         workspaces_ignored_check(root),
+        tracked_workspaces_ignored_check(root),
         cache_tracked_check(root),
         network_isolation_check(),
         skill_naming_check(root),
@@ -250,6 +254,24 @@ def leftover_input_check(root: Path) -> dict[str, str]:
         "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with /sources --load "
                    "(`/sources PROJECT_ID --load PATH --kind KIND`), or drop it in the project's 1_sources/<kind>/ and run /sync"),
     }
+
+
+def sentinel_files_in_sources_check(root: Path) -> dict[str, str]:
+    """B13 (spec §12.12): a file Sentinel wrote under `1_sources/` is a WARN for a user and a FAIL with SENTINEL_STRICT_LAYOUT=1
+    (the test suite): `1_sources/` is only the user's."""
+    from .layout_index import sentinel_files_in_sources
+
+    name = "sentinel files in 1_sources"
+    found: list[str] = []
+    for project in _workspace_folders(root):
+        if layout.is_legacy_workspace(project):
+            continue
+        found += [f"{project.name}/{path}" for path in sentinel_files_in_sources(project)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "1_sources/ holds only your files"}
+    strict = os.environ.get("SENTINEL_STRICT_LAYOUT") == "1"
+    return {"name": name, "status": "FAIL" if strict else "WARN",
+            "detail": f"Sentinel wrote {len(found)} file(s) where only yours belong: {', '.join(found)}; reports go to 2_work/"}
 
 
 def path_check(root: Path, relative: str, label: str) -> dict[str, str]:
@@ -587,6 +609,25 @@ def cache_tracked_check(root: Path) -> dict[str, str]:
                 "detail": f"cache file(s) tracked: {', '.join(tracked[:10])}. `{layout.CACHE}/` is rebuildable and git-ignored: "
                           "run `git rm -r --cached` on them"}
     return {"name": label, "status": "PASS", "detail": f"nothing under {layout.CACHE}/ is tracked"}
+
+
+def tracked_workspaces_ignored_check(root: Path) -> dict[str, str]:
+    """R46 (I2): a workspace a repo versions that the repo's ignore rules now ignore (a 0.5x folder moved by /migrate to
+    a path the blanket `workspaces/*` rule covers), or whose tracked old path is gone from disk, silently stops being
+    versioned at the next `git add -A`. WARN naming the fix; without git the check is skipped quietly."""
+    label = "versioned workspaces still match the repo's ignore rules"
+    ignored = _git(root, "ls-files", "-ci", "--exclude-standard", "--", "workspaces")
+    if ignored is None or ignored.returncode != 0:
+        return {"name": label, "status": "PASS", "detail": "not a git checkout (or git unavailable): nothing is tracked"}
+    gone = _git(root, "ls-files", "-d", "--", "workspaces")
+    names = [*ignored.stdout.splitlines(), *(gone.stdout.splitlines() if gone is not None and gone.returncode == 0 else [])]
+    clients = sorted({line.split("/")[1] for line in names if line.count("/") >= 2 and line.split("/")[1] != layout.TEMPLATE_DIR})
+    if clients:
+        return {"name": label, "status": "WARN",
+                "detail": f"tracked workspace file(s) now ignored or missing under workspaces/{{{','.join(clients)}}}: add "
+                          "`!workspaces/<client>/` to your repo .gitignore (the migrated client folder), or "
+                          "`git rm -r --cached` what you no longer version, before the next `git add -A`"}
+    return {"name": label, "status": "PASS", "detail": "every tracked workspace file is still versionable"}
 
 
 def workspaces_ignored_check(root: Path) -> dict[str, str]:

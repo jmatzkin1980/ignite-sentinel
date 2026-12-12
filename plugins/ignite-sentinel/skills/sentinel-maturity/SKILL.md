@@ -10,7 +10,7 @@ Use this skill before specs or backlog generation.
 ## Workflow
 
 1. Run `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /maturity PROJECT_ID`.
-2. Read `workspaces/PROJECT_ID/01_discovery/requirement_maturity_report.md`.
+2. Read `workspaces/<CLIENT>/projects/PROJECT_ID/2_work/requirement_maturity_report.md`.
 3. If readiness is `BLOCKED`, resolve critical or high gaps before proceeding.
 4. If readiness is `READY_FOR_SPECS`, continue with `sentinel-specs` or `sentinel-backlog`.
 
@@ -31,7 +31,7 @@ Use this skill before specs or backlog generation.
 
 ## Development Readiness Matrix
 
-`/maturity` computes and persists `01_discovery/development_readiness.json` — read it and explain it instead of paraphrasing readiness:
+`/maturity` computes and persists `.sentinel/state/discovery/development_readiness.json` — read it and explain it instead of paraphrasing readiness:
 
 - **Areas matrix**: 16 areas (`DRA-01`…`DRA-16`) from the mature-requirement rubric (identity/value, actors, scope, as-is/to-be, business rules, data/integrations, technology/frontend/backend readiness, NFRs, UX journey, design prototype, acceptance, quality handoff, delivery, backlog slicing), each scored per lens with status `CONFIRMED`, `ASSUMED`, or `OPEN`. Derived only from ledger/gaps/assumptions — an ungrounded area stays `OPEN` with explicit pending input; nothing is inferred.
 - **`unit_implementability`**: per `RU-*` × lens matrix with statuses `CONFIRMED`, `DEFERRED_TO_CONTEXT` (a domain context pack can still answer it — discoverable, never blocks), and `OPEN` (non-inferable: only the client can answer). The summary names implementable, deferred, and not-implementable units and feeds the soft `implementability_gate` on `/brief`.

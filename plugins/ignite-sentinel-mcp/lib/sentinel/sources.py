@@ -193,10 +193,10 @@ def kinds_message(language: str, what: str = "") -> str:
 
 def check_kind(kind: str | None, language: str = "en") -> str:
     """A kind a file can be placed in (`unsorted` is where a file waits, never a destination)."""
-    from .errors import UsageError
+    from .errors import InputError
 
     if not kind or kind not in layout.kinds() or kind == layout.UNSORTED:
-        raise UsageError(kinds_message(language, f"--kind {kind}" if kind else ""))
+        raise InputError(kinds_message(language, f"--kind {kind}" if kind else ""))
     return kind
 
 
@@ -757,7 +757,7 @@ def hand_edited_sources(project_id: str) -> list[dict[str, Any]]:
         if hash_matches(record.get("hash"), data):
             continue
         found.append({"source_id": str(record["source_id"]), "key": key, "hash": content_sha256(data),
-                      "path": workspace_relative(project_id, path.as_posix())})
+                      "path": key if not Path(key).is_absolute() else workspace_relative(project_id, path.as_posix())})
     return found
 
 
