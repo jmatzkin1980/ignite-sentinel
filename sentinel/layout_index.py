@@ -176,6 +176,7 @@ def _relative(path: Path, base: Path) -> str:
 
 _SENTINEL_SUFFIXES = layout.SOURCE_OUTPUT_SUFFIXES_ANSWER + layout.SOURCE_OUTPUT_SUFFIXES_SYNC
 _HEAD_BYTES = 400
+_TEXT_SUFFIXES = {".md", ".markdown", ".txt", ".html", ".htm", ".json", ".csv"}
 
 
 def _source_roots(base: Path) -> list[Path]:
@@ -199,9 +200,10 @@ def sentinel_files_in_sources(base: Path) -> list[str]:
                 continue
             named = path.name.endswith(_SENTINEL_SUFFIXES)
             if not named:
+                if path.suffix.lower() not in _TEXT_SUFFIXES:
+                    continue
                 try:
-                    with path.open("rb") as handle:
-                        head = handle.read(_HEAD_BYTES).decode("utf-8", errors="ignore")
+                    head = path.read_bytes()[:_HEAD_BYTES].decode("utf-8", errors="ignore")
                 except OSError:
                     continue
                 named = layout.INDEX_HEADER in head

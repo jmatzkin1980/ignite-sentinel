@@ -35,9 +35,9 @@ class ChangeDiagramsCase(SyncCase):
 
     def test_change_diagrams_need_no_project_brief(self) -> None:
         run_ok(["view", PID, "--artifact", "diagrams", "--change", CID])
-        views = layout.artifact_path(workspace_path(PID), "views_dir")
+        views = layout.artifact_path(workspace_path(PID), "views_dir", change=CID)
         self.assertTrue((views / f"{CID}-diagrams.html").is_file())
-        self.assertFalse((views / "diagrams.html").exists())
+        self.assertFalse((layout.artifact_path(workspace_path(PID), "views_dir") / "diagrams.html").exists())
         self.assertFalse((layout.artifact_path(workspace_path(PID), "brief")).exists())
 
     def read_code(self) -> None:
@@ -83,7 +83,7 @@ class ChangeDiagramsCase(SyncCase):
     def test_change_prototype_views(self) -> None:
         run_ok(["prototype", PID, "--inventory", "--change", CID])
         run_ok(["view", PID, "--artifact", "prototype", "--change", CID])
-        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir") / f"{CID}-prototype.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", change=CID) / f"{CID}-prototype.html").is_file())
         code, text = run_code(["view", PID, "--artifact", "prd", "--change", CID])
         self.assertNotEqual(code, 0)
         self.assertIn("--change sólo admite", text)
@@ -98,7 +98,7 @@ class ChangeDiagramsCase(SyncCase):
         manual.write_text(json.dumps({"prototype": proto["source"], "screens": [{"screen": screen["id"], "purpose": purpose}]}), encoding="utf-8")
         run_ok(["prototype", PID, "--manual", "--source", str(manual), "--change", CID])
         run_ok(["view", PID, "--artifact", "prototype-manual", "--change", CID])
-        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir") / f"{CID}-prototype-manual.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", change=CID) / f"{CID}-prototype-manual.html").is_file())
 
     def test_project_view_of_a_change_only_workspace_still_refused(self) -> None:
         code, _ = run_code(["view", PID, "--artifact", "diagrams"])

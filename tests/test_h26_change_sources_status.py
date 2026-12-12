@@ -96,7 +96,7 @@ class ChangeSourcesStatus(SnapshotWorkspaceCase):
 
 
 # Top-level keys of /status for a project workspace at commit bc2737b (before IMP-400 task 5).
-EXPECTED_PROJECT_KEYS = ["gap_counts", "health", "maturity_score", "next_action", "next_step", "phase", "privacy_mode",
+EXPECTED_PROJECT_KEYS = ["gap_counts", "health", "layout", "maturity_score", "next_action", "next_step", "phase", "privacy_mode",
                          "project_id", "project_language", "readiness_stage", "sources", "verdict"]
 
 if __name__ == "__main__":

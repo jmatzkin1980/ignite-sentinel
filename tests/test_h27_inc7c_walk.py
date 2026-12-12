@@ -37,7 +37,7 @@ class Inc7cWalk(SyncCase):
         run_ok(["split", PID, "--confirm", "--ba", "Ana", "--tech", "Equipo", "--change", CID])
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
         base = workspace_path(PID)
-        self.assertTrue((layout.artifact_path(base, "views_dir") / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(base, "views_dir", change=CID) / f"{CID}-release-guide.html").is_file())
         self.assertTrue((layout.artifact_path(base, "release_guide", change=CID)).is_file())
         self.assertFalse((layout.artifact_path(base, "series_dir")).exists())
         # the series of a change does not move where the change goes next
