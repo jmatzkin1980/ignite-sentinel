@@ -6,9 +6,37 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
-### Migration note (0.55.0, layout v2)
+## [0.55.0] — 2026-12-12
+
+H29a R-a: workspace layout v2. Every workspace has the same four doors, the folder says what each source is, and a 0.5x workspace moves to the new layout once, with an explicit `/migrate`, without changing any id.
+
+### Changed
+
+- Layout v2 (spec H29a §2): `workspaces/<CLIENT>/projects/<PROJECT_ID>/` with `1_sources/<kind>/` (nine kinds: `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`), `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/` and `.sentinel/state` (versioned) / `.sentinel/cache` (ignored). The default client is `_own`; `_own`, `_template`, `projects` and `library` are reserved client names. `sentinel/core/layout.py` is the only place that names folders.
+- The folder declares the kind. A file dropped in `1_sources/<kind>/` is registered in place by the next `/sync`; a file from outside the workspace needs `--kind KIND` and is copied once; `/sources PROJECT --id F-NN --kind KIND` moves it. Substring routing of paths is gone. There is no `input/` folder: `/doctor` warns about leftovers.
+- `/init PROJECT_ID --client CLIENT` creates the client folder (`client.json`, `CLIENT.md`, `.gitignore`, `projects/`); the PROJECT_ID stays unique across clients and the other commands take only the PROJECT_ID.
+- Generated indexes: each project carries a `README.md`, each change a `CHANGE.md` and each client a `CLIENT.md`, rewritten by Sentinel (do not edit). `/status` has a `layout` block, and `/status` and `/next` point to the README.
+- A change's views and exports go to its own folder, `4_changes/CHG-NNN/3_deliverables/`.
+- Agent work files are not sources: payloads of annotate, challenge, scrutinize, extract, compose, refine-backlog, self-review and implementation feedback live under `.sentinel/`; cross readings live in `2_work/crosses/` and harvests in `2_work/harvest/`, listed by `/sources` and `/status` as `sentinel_readings`, apart from `client_evidence`.
+- Memory and retrieval take domain and item type from the row's kind, with `source_id`, `kind`, `role`, `change_id` and `client_id` metadata.
+- `/dashboard` groups projects by client (`_own` first) and lists 0.5x workspaces with their `/migrate` step.
+- Stricter evidence: file paths written in a text no longer count as lexical evidence, so some evidence may now score weaker (for example CLAIMS personas, or a series r1 `execution_plan`). Cross readings, their reports (`2_work/crosses.md`) and `gaps.md` are never evidence or anchors: a claim must cite the source itself.
+- Sources edited in place: redaction rewrites the file where it is, a non-text file's extraction is kept as state, a hand edit of a registered source is offered as a candidate new version (`/sync --source` with the path Sentinel prints), and answers get a dated snapshot in `2_work/`.
+
+### Added
+
+- `/migrate PROJECT_ID [--client CLIENT] [--apply]`: dry run by default (report only; `--dry-run` is accepted as an explicit synonym), `--apply` moves with a 7-step journal and a backup, resumes after an interruption, and is a no-op the second time. Ids never change; old source paths resolve as aliases. Until migrated, a 0.5x workspace runs only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next`.
+- `/doctor` checks: legacy workspaces (each with its `/migrate` command and an old-to-new path example), leftover `input/`, unredacted originals tracked by git (FAIL), and versioned workspaces that the repo's ignore rules now ignore (WARN).
+
+### Security
+
+- Unredacted originals stay under `.sentinel/cache/`, which is git-ignored at the repo root, never indexed into memory or retrieval, and never included in exports, the plugin package or the adapters. `/doctor` fails if one is tracked.
+- The governed-artifact deny hooks (Claude and Codex) fail closed: if their path lookup breaks they block the write with a clear error.
+
+### Migration note
 
 - If your repository versions a 0.5x workspace (a `!workspaces/PROJECT_ID/` line in the repo `.gitignore`, or tracked files under `workspaces/PROJECT_ID/`), `/migrate` does not touch that file: the migrated workspace lives at `workspaces/<client>/projects/PROJECT_ID/`, which the blanket `workspaces/*` rule ignores. The dry-run report and the `--apply` notes name the exact line to add (`!workspaces/<client>/`, `!workspaces/_own/` without `--client`), and `/doctor` warns when tracked workspace files are now ignored or gone.
+- `memory.context_folders` leaves `sentinel.config.yaml` (the kind table replaces it); `/migrate` removes it and says so.
 
 ## [0.54.0] — 2026-12-07
 
