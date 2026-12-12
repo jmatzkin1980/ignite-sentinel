@@ -191,7 +191,7 @@ class TestOutsideFileNeedsKind(unittest.TestCase):
             source.write_text("# Minuta externa\n\nSe acordo que el alta pide CUIT.\n", encoding="utf-8")
             before = len(registry())
             refused = cli("sync", PA, "--source", str(source))
-            self.assertEqual(refused.code, 2, refused.err[-400:])
+            self.assertEqual(refused.code, 3, refused.err[-400:])  # M3: InputError, like the other input refusals
             for kind in KINDS:
                 self.assertIn(kind, refused.err)
             self.assertEqual(len(registry()), before)

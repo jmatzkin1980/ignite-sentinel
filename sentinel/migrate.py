@@ -31,6 +31,7 @@ import hashlib
 import json
 import os
 import re
+import subprocess
 import zipfile
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -111,6 +112,11 @@ TEXT = {
         "gitignore_rewritten": ".gitignore del workspace: la línea propia `{line}` nombra una carpeta 0.5x; se conservó y "
                                "se agregó su forma v2: {new}.",
         "reindex_failed": "La memoria no se pudo reconstruir ({error}); corré /reindex {project} --full.",
+        "repo_ignore": ".gitignore de tu repo (/migrate nunca lo edita): {why}; el workspace migrado queda en "
+                       "`workspaces/{client}/projects/{project}/` y la regla `workspaces/*` lo ignora, así que dejaría de "
+                       "versionarse. Agregá a mano la línea `!workspaces/{client}/`.",
+        "repo_ignore_tracked": "hay {count} archivo(s) del workspace versionados en `workspaces/{project}/`",
+        "repo_ignore_rule": "`workspaces/{project}/` no está ignorado (una regla `!` lo libera)",
         "client_not_client": "--client {client!r} nombra una carpeta que no es un cliente (un proyecto 0.5x u otra "
                              "carpeta): workspaces/{client}/; nada se movió",
         "client_not_client_next": "Elegí otro nombre de --client, o migrá primero ese proyecto con /migrate {client}.",
@@ -121,7 +127,7 @@ TEXT = {
         "no_workspace": "there is neither a 0.5x nor a migrated workspace for {project}",
         "no_workspace_next": "Check the PROJECT_ID; /dashboard lists the projects.",
         "bad_client": "invalid --client {client!r}: use 1-64 letters, digits, '_' or '-', starting with a letter or "
-                      "digit (_own and _template are reserved)",
+                      "digit (_own, _template, projects and library are reserved)",
         "conflict": "/migrate moved nothing: {count} destination(s) of the new layout already exist with other content",
         "conflict_next": "Resolve the files listed in `conflicts` (a workspace half moved by hand), then run "
                          "/migrate {project} --apply again.",
@@ -144,6 +150,11 @@ TEXT = {
         "gitignore_rewritten": "workspace .gitignore: your line `{line}` names a 0.5x folder; it was kept and its v2 "
                                "form was added: {new}.",
         "reindex_failed": "The memory could not be rebuilt ({error}); run /reindex {project} --full.",
+        "repo_ignore": "your repo's .gitignore (/migrate never edits it): {why}; the migrated workspace lives at "
+                       "`workspaces/{client}/projects/{project}/` and the `workspaces/*` rule ignores it, so it would "
+                       "stop being versioned. Add the line `!workspaces/{client}/` by hand.",
+        "repo_ignore_tracked": "{count} file(s) of the workspace are versioned under `workspaces/{project}/`",
+        "repo_ignore_rule": "`workspaces/{project}/` is not ignored (a `!` rule un-ignores it)",
         "client_not_client": "--client {client!r} names a folder that is not a client (a 0.5x project or another "
                              "folder): workspaces/{client}/; nothing was moved",
         "client_not_client_next": "Choose another --client name, or migrate that project first with /migrate {client}.",
@@ -423,7 +434,40 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
         if new_text != text:
             rewrites.append(item.new)
         unmapped.extend(f"{item.new}: {value}" for value in dict.fromkeys(missed))
-    return MigrationPlan(project_id, client, moves, rewrites, unmapped, conflicts, False, language, runtime=runtime)
+    notes = _repo_ignore_notes(project_id, client, root, language)
+    return MigrationPlan(project_id, client, moves, rewrites, unmapped, conflicts, False, language, notes=notes,
+                         runtime=runtime)
+
+
+def _git_out(root: Path, *args: str) -> "subprocess.CompletedProcess[str] | None":
+    try:
+        return subprocess.run(["git", *args], cwd=root, capture_output=True, text=True, encoding="utf-8", timeout=60)
+    except (OSError, subprocess.SubprocessError):
+        return None  # git absent: the check is skipped quietly
+
+
+def _repo_ignore_notes(project_id: str, client: str, root: Path, language: str) -> list[str]:
+    """R46 (I2): the repo-root ``.gitignore`` is the user's and /migrate never edits it. A 0.5x workspace the repo
+    versions (tracked files under ``workspaces/<pid>/``, or a ``!`` rule that un-ignores the folder) moves to a path the
+    blanket ``workspaces/*`` rule ignores: the note names the exact ``!workspaces/<client>/`` line to add."""
+    inside = _git_out(root, "rev-parse", "--is-inside-work-tree")
+    if inside is None or inside.returncode != 0 or inside.stdout.strip() != "true":
+        return []
+    old, new = f"workspaces/{project_id}", workspace_path_for(project_id, client, root).relative_to(root).as_posix()
+    probe = f"{new}/{layout.rel('gaps')}"
+    if (_git_out(root, "check-ignore", "-q", "--no-index", probe) or inside).returncode != 0:
+        return []  # the new path is versioned as it is: nothing to add
+    tracked = _git_out(root, "ls-files", "--", old)
+    count = len([line for line in (tracked.stdout.splitlines() if tracked and tracked.returncode == 0 else []) if line])
+    unignored = (_git_out(root, "check-ignore", "-q", "--no-index", f"{old}/{layout.rel('gaps')}") or inside).returncode == 1
+    text = _text(language)
+    if count:
+        why = text["repo_ignore_tracked"].format(count=count, project=project_id)
+    elif unignored:
+        why = text["repo_ignore_rule"].format(project=project_id)
+    else:
+        return []
+    return [text["repo_ignore"].format(why=why, client=client, project=project_id)]
 
 
 def _state_backup(rel: str) -> str | None:
@@ -587,7 +631,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
     if step(6):
         journal["notes"] = _finish_settings(target, plan)
         finish(6)
-    report["notes"] = list(journal.get("notes", []))
+    report["notes"] = [*journal.get("notes", []), *plan.notes]  # plan.notes: the repo .gitignore advice (R46)
     forget_workspace(plan.project_id)
     reindex = _reindex(plan)
     if reindex.get("error"):
@@ -1232,6 +1276,10 @@ def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, l
 
     with layout.active("legacy"):
         legacy_lines = set(workspace_gitignore().splitlines())
+        # M2 (R47): the 0.5x release rules (IMP-361) are Sentinel's too, in each spelling they were written
+        for folder in (layout.rel("series_work_dir"), layout.rel("packs_dir") + "/r*/views/*.html"):
+            legacy_lines |= {f"{lead}{folder.rstrip('/')}{tail}" for lead in ("", "/") for tail in ("", "/")
+                             if tail == "" or not folder.endswith(".html")}
     sentinel_lines = legacy_lines | {".sentinel/", "# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.",
                                      "# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views."}
     template = workspace_gitignore()
@@ -1325,7 +1373,7 @@ def render_report(plan: MigrationPlan, result: dict[str, Any] | None, applied: b
                           (text["conflicts"], plan.conflicts), (text["runtime"], runtime)):
         lines += ["", f"## {title}", ""]
         lines += [f"- `{value}`" for value in values or []] or [text["none"]]
-    notes = (result or {}).get("notes") or []
+    notes = ((result or {}).get("notes") if applied else plan.notes) or []
     if notes:
         lines += ["", f"## {text['notes']}", "", *[f"- {note}" for note in notes]]
     return "\n".join(lines) + "\n"
@@ -1336,7 +1384,7 @@ def _write_reports(base: Path, plan: MigrationPlan, result: dict[str, Any] | Non
             "moves": [asdict(m) for m in plan.moves], "conflicts": plan.conflicts,
             "rewritten": (result or {}).get("rewritten", plan.rewrites) if applied else plan.rewrites,
             "unmapped_strings": (result or {}).get("unmapped_strings", plan.unmapped) if applied else plan.unmapped,
-            "notes": (result or {}).get("notes", [])}
+            "notes": (result or {}).get("notes", []) if applied else plan.notes}
     write_json(layout.artifact_path(base, "migration_report_json"), data, root=base)
     write_text(layout.artifact_path(base, "migration_report_md"), render_report(plan, result, applied), root=base,
                newline="")
@@ -1356,7 +1404,8 @@ def migrate(project_id: str, client: str | None = None, apply: bool = False, roo
               "already_v2": plan.already_v2, "moves": len([m for m in plan.moves if m.new != m.old]),
               "not_registered": [m.new for m in plan.moves if m.reason == "not registered"],
               "unmapped_files": [m.new for m in plan.moves if m.reason == "unmapped"],
-              "unmapped_strings": plan.unmapped, "rewrites": plan.rewrites, "conflicts": plan.conflicts}
+              "unmapped_strings": plan.unmapped, "rewrites": plan.rewrites, "conflicts": plan.conflicts,
+              "notes": plan.notes}
     if plan.already_v2:
         result["message"] = _text(plan.language)["already"]
         return result

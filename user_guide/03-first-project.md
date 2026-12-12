@@ -650,7 +650,7 @@ C:\work\                          the folder you open: the root
             └── CATALOGO\         /init CATALOGO --client COMPRAS
 ```
 
-- **`/init ALTA_PROV --client COMPRAS`** creates the project under `workspaces/COMPRAS/projects/ALTA_PROV/`. Without `--client` it goes under `workspaces/_own/projects/`, as in the walk above. `_own` and `_template` are reserved names.
+- **`/init ALTA_PROV --client COMPRAS`** creates the project under `workspaces/COMPRAS/projects/ALTA_PROV/`. Without `--client` it goes under `workspaces/_own/projects/`, as in the walk above. `_own`, `_template`, `projects` and `library` are reserved names.
 - **A folder is a client when it holds `.sentinel/state/client.json`.** The client folder also gets `CLIENT.md` (a generated index, not to edit), its own `.gitignore` and `projects/`.
 - **The project id is unique across all clients.** Every command takes only the project id (`/status ALTA_PROV`), never the client, so keep the id short (`ALTA_PROV`, not `ALTA_PROV_COMPRAS_2026`).
 - **`/dashboard` shows every project of the root.** It covers every workspace under the folder you run it from and writes `dashboard.html` there.

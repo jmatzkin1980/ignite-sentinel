@@ -216,7 +216,7 @@ C:\work\                         the folder you open
 ```
 
 - **The project id names the project, not the client.** The client folder already says who the client is, so keep the id short (`ALTA_PROV`, not `COMPRAS_ALTA_PROV_2026`). A project id is unique across all clients, and every command after `/init` takes only the project id.
-- **`_own` and `_template` are reserved.** `_own` holds the projects created without `--client`; `_template` is the versioned skeleton of a workspace (`/doctor` checks it matches what `/init` builds), not a client.
+- **`_own`, `_template`, `projects` and `library` are reserved.** `_own` holds the projects created without `--client`; `_template` is the versioned skeleton of a workspace (`/doctor` checks it matches what `/init` builds), not a client.
 - **`/dashboard` shows every project of every client** under the folder you run it from.
 - **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects of the same client is loaded into each for now; a shared client library (`library/`) that projects link to instead of copying comes in a later release.
 - **The client folder is the unit a team versions in git:** see [one private repository per client folder](#option-3-one-private-repository-per-client-folder), or un-ignore `!workspaces/<CLIENT>/` in your own repository ([Option 2](#option-2-a-project-repository-that-contains-the-framework)).

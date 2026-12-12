@@ -108,7 +108,7 @@ class SyncFlowTests(unittest.TestCase):
         Path("input/notes").mkdir(parents=True, exist_ok=True)
         Path("input/notes/late.md").write_text("# Note\n\nThe photo limit stays at 10 per claim.\n", encoding="utf-8")
         code, out = run("sync", "SYD", "--source", "input/notes/late.md")
-        self.assertEqual(code, 2, out)
+        self.assertEqual(code, 3, out)
 
 
 if __name__ == "__main__":
