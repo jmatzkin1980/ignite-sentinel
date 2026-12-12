@@ -134,6 +134,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _d("originals_dir", "", f"{CACHE}/originals"),
     _d("extracted_dir", "", f"{STATE}/extracted"),
     _f("extracted", "", f"{STATE}/extracted/{{name}}.md"),
+    _d("extracted_media", "", f"{STATE}/extracted/{{name}}_media"),  # the images of `extracted` (spec §3.3)
     _d("answer_reports_dir", "07_changes/00_client_responses", "2_work/answer_reports", invertible=False),
     _d("sync_reports_dir", "07_changes", "2_work/sync_reports", invertible=False),
     # --- sources: 00_raw and the input folders of 07_changes (spec §3.1, §9) ---

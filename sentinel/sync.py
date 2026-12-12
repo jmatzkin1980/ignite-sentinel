@@ -22,8 +22,8 @@ from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
 from .source_formats import read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import (already_loaded_source, discover_source_novelty, in_place_kind_notice, mark_source_processed, open_source_row, open_staged_row,
-                      record_duplicate_source, source_row, stage_source)
+from .sources import (already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
+                      open_source_row, open_staged_row, record_candidate_versions, record_duplicate_source, source_row, stage_source)
 from .core import layout
 from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
 from .core.io import append_text, write_text
@@ -201,6 +201,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         "source_id": source_id,
         "source_authority": source_authority_report(project_id, source_id),
         "secret_redactions": sanitized.redactions,
+        **({"redaction": staged["redaction"]} if staged.get("redaction") else {}),  # spec §3.3: redacted in place
         "injection_signals": injection_ids,
         "source_format": {"kind": extracted.kind, "images": len(extracted.images),
                           "comments": extracted.comments, "warning": extracted.warning},
@@ -304,7 +305,11 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         raise GateRefusal(f"Workspace not found: {project_id}")
 
     novelty = discover_source_novelty(project_id)
-    pending = novelty["pending"]
+    # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
+    edited = {item["key"]: item for item in hand_edited_sources(project_id)}
+    candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]
+                                                        if item["reason"] == "modified" and item["key"] in edited])
+    pending = [item for item in novelty["pending"] if not (item["reason"] == "modified" and item["key"] in edited)]
     results = []
     source_ids: dict[str, str] = {}
     for item in pending:
@@ -338,6 +343,7 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         "detected": len(pending),
         "processed": len(results),
         "duplicate_content": duplicates,
+        **({"candidate_versions": candidates} if candidates else {}),
         "changes": results,
     }
 

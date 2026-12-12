@@ -14,6 +14,7 @@ from ..gaps import count_gaps, lens_for_gap, parse_gap_rows, question_for_gap, r
 from ..injection import shield_source
 from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
+from ..secrets_scan import registered_text
 from ..source_registry import write_source_log
 from ..sources import load_source_manifest, mark_source_processed, open_source_row, open_staged_row, source_log_path, stage_source
 from ..workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
@@ -360,6 +361,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     return {
         "raw_id": raw_id,
         "secret_redactions": sanitized.redactions,
+        **({"redaction": staged["redaction"]} if staged.get("redaction") else {}),  # spec §3.3: redacted in place
         "injection_signals": injection_ids,
         "source_conflicts": source_conflicts,
         "source_format": {"kind": extracted.kind, "images": len(extracted.images),
@@ -1133,6 +1135,8 @@ def load_domain_context(base: Path) -> dict[str, str]:
             for pattern in ("*.md", "*.txt", "*.html", "*.htm"):
                 for path in sorted(folder.rglob(pattern)):
                     chunks.append(path.read_text(encoding="utf-8"))
+            # H29a (spec §3.3): a .docx dropped there is read through its versioned extraction
+            chunks.extend(registered_text(base, path) for path in sorted(folder.rglob("*.docx")))
         context[domain] = "\n\n".join(chunks)
     return context
 

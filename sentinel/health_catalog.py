@@ -135,6 +135,11 @@ CATALOG: tuple[Entry, ...] = (
     _e("change_stale_stories", "warning", r"^(?P<change>\S+) (has Stale stories|tiene historias Stale): (?P<stories>[^.]+)\..*$", WARNS, (CHANGE,),
        "story_lifecycle_warnings", "has Stale stories: {stories}. They do not block the project",
        note="A change's Stale story waits for its change (D-46). The producer writes es/en itself."),
+    _e("source_candidate_version", "warning",
+       r"^(?P<id>F-\d+) (has a candidate new version|tiene una posible versión nueva \(new version\)): (?P<path>.+?) (changed after|cambió después).*$",
+       WARNS, PR, "candidate_version_notices", "has a candidate new version: {path} changed after", "sources.py",
+       note="SC-15 (H29a spec §3.3): a registered file of 1_sources/ edited by hand; `/sync --source` registers it as a new "
+            "version of its row. The producer writes es/en itself."),
     _e("backlog_privacy_warned", "warning", _PRIVACY, WARNS, PR, "privacy", "Backlog privacy scan finding in",
        note="Scan mode `warn`: the commands print it to stderr and go on."),
     _e("needs_context_soft", "warning", _NEEDS_CONTEXT, WARNS, (PROJECT,), "needs_context['message']",

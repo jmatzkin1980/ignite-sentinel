@@ -62,10 +62,17 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     from .health import STORY_WARNING_TEXT, replaced_in_progress_stories
 
     replaced = replaced_in_progress_stories(project_id)  # IMP-441 (D-42): a line per replaced story still in progress, nothing otherwise
+    warnings: list[dict[str, str]] = []
     if replaced:
         text = STORY_WARNING_TEXT[project_language(project_id)]["replaced"]
-        summary["warnings"] = [{"trigger": "story_replaced_in_progress", "message": text.format(story=story, new=new, pid=project_id)}
-                               for story, new in replaced.items()]
+        warnings = [{"trigger": "story_replaced_in_progress", "message": text.format(story=story, new=new, pid=project_id)}
+                    for story, new in replaced.items()]
+    from .sources import candidate_version_notices
+
+    # SC-15 (spec §3.3): a registered source edited by hand is reported as a candidate new version of its row
+    warnings += [{"trigger": "source_candidate_version", "message": line} for line in candidate_version_notices(project_id)]
+    if warnings:
+        summary["warnings"] = warnings
     if not full:
         return summary
     metrics = maturity_metrics(project_id)

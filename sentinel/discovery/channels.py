@@ -102,9 +102,9 @@ def raw_input_text(base: Path) -> str:
             return ""
         if path.suffix.lower() in (".md", ".txt", ".html", ".htm"):
             return path.read_text(encoding="utf-8")
-        from ..source_formats import read_source
+        from ..secrets_scan import registered_text
 
-        return read_source(path).text  # a .docx registered in place: its extraction
+        return registered_text(base, path)  # a .docx registered in place: its versioned extraction (spec §3.3)
     raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     chunks: list[str] = []
     if raw_dir.exists():

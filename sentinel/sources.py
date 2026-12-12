@@ -21,6 +21,7 @@ from .source_registry import (
     display_role,
     set_role,
     find_row,
+    format_source_id,
     mark_pending_version,
     row_role,
     harvest_role_message,
@@ -221,15 +222,18 @@ def stage_source(project_id: str, source: Path, kind: str | None, change: str | 
     In `1_sources/` (project or change): the file itself, never copied. From outside: the file already registered
     for the same content, or one copy (redacted, `unique_path`) in the folder of `kind` (of `change` when given);
     without a kind the file is refused with the list of kinds. Reads before writing, so an unreadable format leaves
-    nothing behind. The text is redacted in memory; an in-place file is not rewritten here (spec §3.3, Task 10b).
+    nothing behind. A file in `1_sources/` goes through `register_in_place` (redacted in place, its original kept in the
+    cache; a binary's extraction stored as state); any other file already in the workspace is redacted in memory only.
     """
     from .secrets_scan import ingest_source, pii_report_enabled, sanitize_text
     from .source_formats import read_source
 
     base = workspace_path(project_id)
     pii = pii_report_enabled(load_config(project_id))
+    if in_sources(project_id, source):
+        return stage_in_place(project_id, source, pii)
     # a file Sentinel wrote is read where it is, never copied: it is an echo, not a source (IMP-251)
-    in_place = in_sources(project_id, source) or is_own_artifact_key(source_key(source))
+    in_place = is_own_artifact_key(source_key(source))
     target = source if in_place else _registered_file(project_id, source, change)
     if target is not None:
         extracted = read_source(target)
@@ -242,6 +246,59 @@ def stage_source(project_id: str, source: Path, kind: str | None, change: str | 
     text, sanitized = ingest_source(base, source, target, pii, extracted)
     return {"target": target, "in_place": False, "copied": True, "text": text, "sanitized": sanitized,
             "extracted": extracted, "origin_hash": file_hash(source)}
+
+
+def planned_source_id(project_id: str, digest: str) -> str:
+    """The id `open_row` will give content with this hash: its row, or the next free F-NN."""
+    manifest = load_source_manifest(project_id)
+    row = row_for_hash(manifest, digest)
+    return str(row["id"]) if row is not None else format_source_id(int(manifest["next_source_number"]))
+
+
+def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str, Any]:
+    """A file in `1_sources/` is the registered source (spec §3.3): `register_in_place` redacts it where it is (the
+    original to `.sentinel/cache/originals/<F-NN>/`) or, for a binary with secrets, replaces it with `<stem>.md` (the
+    binary's path then joins the row as an alias). The row id is the one the row will get (`planned_source_id`)."""
+    from .secrets_scan import in_place_digest, register_in_place
+
+    base = workspace_path(project_id)
+    source_id = planned_source_id(project_id, in_place_digest(base, source))
+    sanitized = register_in_place(base, source, source_id, pii_report=pii)
+    target = sanitized.path or source
+    staged: dict[str, Any] = {"target": target, "in_place": True, "copied": False, "sanitized": sanitized,
+                              "text": sanitized.text.replace("\r\n", "\n").replace("\r", "\n"),
+                              "extracted": sanitized.extracted}
+    if sanitized.replaced is not None:
+        staged["aliases"] = [source_key(sanitized.replaced)]
+    if sanitized.original is not None:
+        staged["redaction"] = redaction_notice(project_id, source_id, target, sanitized)
+    return staged
+
+
+def redaction_notice(project_id: str, source_id: str, target: Path, sanitized: Any) -> dict[str, Any]:
+    """What the command result says about an in-place redaction (spec §3.3): the registered file, where the original
+    went, and a sentence in the project language."""
+    from .core.paths import workspace_relative
+
+    original = workspace_relative(project_id, sanitized.original.parent.as_posix()) + "/"
+    where = workspace_relative(project_id, target.as_posix())
+    count = sanitized.redactions
+    if sanitized.replaced is not None:
+        old = sanitized.replaced.name
+        message = _text(_language(project_id),
+                        f"{source_id}: {old} tenía {count} secreto(s) y no se puede redactar en sitio; su extracción "
+                        f"redactada lo reemplaza como {where} y el original quedó en {original} (ignorado por git, nunca "
+                        "sale de la máquina).",
+                        f"{source_id}: {old} had {count} secret(s) and cannot be redacted in place; its redacted extraction "
+                        f"replaces it as {where} and the original was moved to {original} (git-ignored, it never leaves "
+                        "the machine).")
+    else:
+        message = _text(_language(project_id),
+                        f"{source_id}: se redactaron {count} secreto(s) en sitio en {where}; el original quedó en "
+                        f"{original} (ignorado por git, nunca sale de la máquina).",
+                        f"{source_id}: {count} secret(s) redacted in place in {where}; the original was moved to "
+                        f"{original} (git-ignored, it never leaves the machine).")
+    return {"source_id": source_id, "path": where, "original": original, "redactions": count, "message": message}
 
 
 def place_outside_path(project_id: str, source: Path, kind: str, change: str | None = None) -> Path:
@@ -267,6 +324,12 @@ def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: 
     version of that row, as before H29a (the copy itself takes a free name each time)."""
     target = Path(staged["target"])
     source_id = open_source_row(project_id, target, via, event_id)
+    if staged.get("aliases"):  # a binary replaced by its redacted extraction: its old path still names the row
+        manifest = load_source_manifest(project_id)
+        row = find_row(manifest, source_id)
+        for alias in staged["aliases"]:
+            attach_alias(row, alias)
+        save_source_manifest(project_id, manifest)
     if staged.get("in_place"):
         return source_id
     manifest = load_source_manifest(project_id)
@@ -283,7 +346,9 @@ def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: 
                 and previous.get("validity", "current") == "current"):
             mark_pending_version(manifest, row, str(previous["id"]))
     if staged.get("copied") or origin_key not in records:
-        records[origin_key] = {"path": origin_key, "status": "outside_origin", "source_id": source_id,
+        # a dated answer snapshot's working file (spec §3.5) is not an outside original to let go of
+        status = "snapshot_origin" if staged.get("snapshot") else "outside_origin"
+        records[origin_key] = {"path": origin_key, "status": status, "source_id": source_id,
                                "copied_to": source_key(target), "last_seen_at": utc_now()}
     save_source_manifest(project_id, manifest)
     return source_id
@@ -451,6 +516,8 @@ def load_source(
         result["derived_from"] = derived_from
     if reliability:
         result["reliability"] = reliability
+    if staged.get("redaction"):  # spec §3.3: the result says the file was redacted in place and where the original went
+        result["redaction"] = staged["redaction"]
     notice = in_place_kind_notice(project_id, source, kind, source_id)
     if notice:
         result["kind_notice"] = notice
@@ -649,6 +716,65 @@ def discover_source_novelty(project_id: str, paths: list[Path] | None = None) ->
             continue
         pending.append({"path": path, "key": key, "hash": current_hash, "reason": reason})
     return {"pending": pending, "duplicates": duplicates}
+
+
+def _record_file(key: str) -> Path:
+    return Path(key) if Path(key).is_absolute() else Path.cwd() / key
+
+
+def hand_edited_sources(project_id: str) -> list[dict[str, Any]]:
+    """SC-15 (spec §3.3): registered files in `1_sources/` whose content no longer matches what was registered (a hand
+    edit). Each is a candidate new version of its own row, never a new source; nothing is written here."""
+    from .core.paths import workspace_relative
+
+    manifest = load_source_manifest(project_id)
+    found: list[dict[str, Any]] = []
+    for key, record in (manifest.get("sources") or {}).items():
+        if not isinstance(record, dict) or not record.get("source_id"):
+            continue
+        path = _record_file(key)
+        if not path.is_file() or not in_sources(project_id, path):
+            continue
+        data = path.read_bytes()
+        if hash_matches(record.get("hash"), data):
+            continue
+        found.append({"source_id": str(record["source_id"]), "key": key, "hash": content_sha256(data),
+                      "path": workspace_relative(project_id, path.as_posix())})
+    return found
+
+
+def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
+    source_id, path = item["source_id"], item["path"]
+    return _text(_language(project_id),
+                 f"{source_id} tiene una posible versión nueva (new version): {path} cambió después de registrarse. No se "
+                 f"registró nada; para registrarla como versión nueva de {source_id}: /sync {project_id} --source {path}",
+                 f"{source_id} has a candidate new version: {path} changed after it was registered. Nothing was "
+                 f"registered; to register it as a new version of {source_id}: /sync {project_id} --source {path}")
+
+
+def candidate_version_notices(project_id: str) -> list[str]:
+    """The /status and /health line per hand-edited source (`hand_edited_sources`)."""
+    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)]
+
+
+def record_candidate_versions(project_id: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`/sync` without `--source` meets hand-edited sources: each stays a candidate new version of its row (the
+    `mark_pending_version` flow on the file's record), with no new row and no cross; `/sync --source` registers it."""
+    if not items:
+        return []
+    manifest = load_source_manifest(project_id)
+    records = manifest.setdefault("sources", {})
+    done: list[dict[str, Any]] = []
+    for item in items:
+        record = records.get(item["key"])
+        if not isinstance(record, dict):
+            continue
+        mark_pending_version(manifest, record, str(item["source_id"]))
+        record["candidate_hash"] = item["hash"]
+        done.append({"source_id": item["source_id"], "path": item["path"],
+                     "message": candidate_version_message(project_id, item)})
+    save_source_manifest(project_id, manifest)
+    return done
 
 
 def discover_pending_sources(project_id: str) -> list[dict[str, Any]]:

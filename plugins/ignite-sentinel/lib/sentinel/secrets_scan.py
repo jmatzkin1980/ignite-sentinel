@@ -18,14 +18,15 @@ from __future__ import annotations
 from .errors import InputError  # IMP-302: typed errors
 
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from hashlib import sha256
 from pathlib import Path
 
 from .core import layout
-from .core.io import append_text, copy_file, write_bytes, write_text
-from .source_formats import SourceText, media_dir_name, read_source
+from .core.hashing import content_sha256, file_content_hash
+from .core.io import append_text, copy_file, parse_json, read_json, remove, write_bytes, write_text
+from .source_formats import TEXT_SUFFIXES, SourceText, media_dir_name, read_source
 
 ALLOWLIST_FILE = "secrets_allowlist.txt"
 ALERTS_FILE = layout.rel("secret_alerts")
@@ -225,8 +226,9 @@ def record_alerts(workspace: Path, source_name: str, findings: list[SecretFindin
         write_text(
             path,
             "# Secret Alerts\n\n"
-            "Secrets found in incoming sources were redacted before extraction. The original file "
-            "was not modified: rotate the secret at its origin and remove it from the source. A "
+            "Secrets found in incoming sources were redacted before extraction. A file from outside "
+            "the workspace was not modified; a file dropped in the sources folder was redacted in place "
+            "and its original kept, git-ignored, in Sentinel's cache. Rotate the secret at its origin. A "
             f"confirmed false positive goes to `{ALLOWLIST_FILE}` by its full fingerprint.\n\n"
             "| Detected (UTC) | Source | Line | Type | Fingerprint (sha256, 12) |\n"
             "|---|---|---|---|---|\n",
@@ -259,6 +261,13 @@ class SanitizedSource:
     findings: tuple[SecretFinding, ...]
     alerts_path: Path | None
     pii_path: Path | None
+    # H29a (spec §3.3), set by `register_in_place` only: the registered file after it (`<stem>.md` when a binary with
+    # secrets was replaced by its redacted extraction), the unredacted original kept in the cache, the path it replaced,
+    # and what was read from the file.
+    path: Path | None = None
+    original: Path | None = None
+    replaced: Path | None = None
+    extracted: SourceText | None = None
 
     @property
     def redactions(self) -> int:
@@ -296,6 +305,125 @@ def ingest_source(
     for name, data in extracted.images:
         write_bytes(target.parent / media_dir_name(target.stem) / name, data)
     return result.text.replace("\r\n", "\n").replace("\r", "\n"), result
+
+
+# --- H29a (spec §3.3): a file dropped in `1_sources/` is the source; redaction and extraction happen in place ---------
+
+_EXTRACTION_HEADER = "<!-- sentinel-extraction {} -->\n"
+_EXTRACTION_HEADER_RE = re.compile(r"\A<!-- sentinel-extraction (\{.*?\}) -->\r?\n")
+
+
+def originals_path(workspace: Path, source_id: str) -> Path:
+    """`.sentinel/cache/originals/<F-NN>/`: where the unredacted original of an in-place redaction is kept. The cache is
+    git-ignored, never indexed and never packaged: the original never leaves the machine."""
+    return layout.artifact_path(workspace, "originals_dir", name=source_id)
+
+
+def extraction_path(base: Path, source_id: str) -> Path:
+    """`.sentinel/state/extracted/<F-NN>.md`: the versioned text of a non-text source, so its citations verify on a
+    fresh clone. Its header records the hash of the file it came from (`from_hash`)."""
+    return layout.artifact_path(base, "extracted", name=source_id)
+
+
+def write_extraction(base: Path, source_id: str, source: Path, extracted: SourceText, text: str) -> Path:
+    """Store the extraction of `source` (with its images in `<F-NN>_media/`) and the hash it was taken from."""
+    target = extraction_path(base, source_id)
+    header = _EXTRACTION_HEADER.format('{"from_hash": "%s"}' % file_content_hash(source))
+    write_text(target, header + text.replace("\r\n", "\n"))
+    for name, data in extracted.images:
+        write_bytes(layout.artifact_path(base, "extracted_media", name=source_id) / name, data)
+    return target
+
+
+def read_extraction(base: Path, source_id: str, source: Path) -> str | None:
+    """The stored extraction of `source`, or None when there is none or it came from other bytes (it is rebuilt when
+    the file is registered again)."""
+    path = extraction_path(base, source_id)
+    if not path.is_file() or not source.is_file():
+        return None
+    text = path.read_text(encoding="utf-8")
+    match = _EXTRACTION_HEADER_RE.match(text)
+    try:
+        recorded = parse_json(match.group(1)).get("from_hash") if match else None
+    except (ValueError, AttributeError):
+        recorded = None
+    if recorded != file_content_hash(source):
+        return None
+    return text[match.end():]
+
+
+def registered_text(base: Path, path: Path) -> str:
+    """The text Sentinel reads and cites for a file of `1_sources/`: a text file itself; a binary (`.docx`) its stored
+    extraction (`extraction_path` of its row), read again from the binary only when none matches its bytes."""
+    if not _binary(path):
+        return path.read_text(encoding="utf-8")
+    from .source_registry import row_for_path
+
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {})
+    try:
+        relative = path.resolve().relative_to(Path(base).resolve()).as_posix()
+    except ValueError:
+        relative = path.as_posix()
+    row = row_for_path(manifest, relative)
+    stored = read_extraction(base, str(row["id"]), path) if row else None
+    return stored if stored is not None else read_source(path).text
+
+
+def _binary(path: Path) -> bool:
+    return path.suffix.lower() not in TEXT_SUFFIXES
+
+
+def _replacement_path(path: Path) -> Path:
+    """The `<stem>.md` that replaces a binary with secrets in its own folder (a free name)."""
+    from .core.text import unique_path
+
+    return unique_path(path.with_suffix(".md"))
+
+
+def in_place_digest(workspace: Path, path: Path) -> str:
+    """The hash the row of `path` will carry once `register_in_place` ran, computed without writing anything: the file's
+    own hash without secrets (a binary too), else the hash of its redacted text."""
+    extracted = read_source(path)
+    findings = detect_secrets(extracted.text, load_allowlist(workspace))
+    if not findings:
+        return file_content_hash(path)
+    if _binary(path):
+        extracted = read_source(path, media_stem=_replacement_path(path).stem)
+        findings = detect_secrets(extracted.text, load_allowlist(workspace))
+    return content_sha256(redact(extracted.text, findings).encode("utf-8"))
+
+
+def register_in_place(workspace: Path, path: Path, source_id: str, *, pii_report: bool = False) -> SanitizedSource:
+    """Redact a file dropped in `1_sources/` where it is (spec §3.3).
+
+    - Text without secrets: untouched. A binary without secrets: untouched; its extraction is versioned state
+      (`extraction_path`), and the row hash stays the binary's.
+    - Text with secrets: the original moves to `originals_path(workspace, source_id)` and the file is rewritten with
+      the markers, so the row hash is the hash of the redacted content.
+    - A binary with secrets cannot be redacted: it moves to the originals folder and its redacted extraction takes its
+      place as `<stem>.md` (`path` of the result; `replaced` is the binary's old path, kept by the caller as an alias).
+    """
+    extracted = read_source(path, media_stem=source_id if _binary(path) else None)
+    binary = extracted.kind != "text"
+    target = path
+    if binary and detect_secrets(extracted.text, load_allowlist(workspace)):
+        target = _replacement_path(path)
+        extracted = read_source(path, media_stem=target.stem)
+    result = sanitize_text(workspace, path.name, extracted.text, pii_report)
+    if not result.redactions:
+        if binary:
+            write_extraction(workspace, source_id, path, extracted, result.text)
+        return replace(result, path=path, extracted=extracted)
+    original = originals_path(workspace, source_id) / path.name
+    copy_file(path, original)
+    if target == path:
+        write_text(path, result.text, newline="")
+        return replace(result, path=path, original=original, extracted=extracted)
+    write_text(target, result.text, newline="")
+    for name, data in extracted.images:
+        write_bytes(target.parent / media_dir_name(target.stem) / name, data)
+    remove(path)
+    return replace(result, path=target, original=original, replaced=path, extracted=extracted)
 
 
 _WORKSPACE_REF = r"workspaces[/\\]{name}(?![\w-])"  # either path separator

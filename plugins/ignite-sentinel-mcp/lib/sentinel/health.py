@@ -157,6 +157,9 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     warnings.extend(derived_drift_warnings(project_id))
     findings.extend(backlog_lifecycle_findings(project_id))
     warnings.extend(story_lifecycle_warnings(project_id))  # IMP-441 (D-42, D-46)
+    from .sources import candidate_version_notices
+
+    warnings.extend(candidate_version_notices(project_id))  # SC-15 (spec §3.3): a hand-edited source, a candidate version
     staleness = knowledge_staleness_findings(project_id)
     findings.extend(staleness)
     # IMP-360: findings /backlog itself clears by regenerating its own artifacts.

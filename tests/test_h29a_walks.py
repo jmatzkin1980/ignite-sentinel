@@ -101,7 +101,6 @@ class TestGoldenWalkTree(SharedBuild):
         actual = [re.sub(r"\d{4}-\d{2}-\d{2}-gaps", "{DATE}-gaps", line) for line in tree(project_dir())]
         self.assertEqual(sorted(actual), sorted(expected))
 
-    @expected_defect("H29-15")
     def test_sources_hold_only_what_the_test_dropped_and_the_answer_snapshot(self) -> None:
         self.shared()
         found = files_under(project_dir() / "1_sources")
@@ -241,7 +240,6 @@ class TestAgentWorkIsNeverASource(unittest.TestCase):
 
 # --- H29-20 ----------------------------------------------------------------------------------------------------------
 class TestHandEditedSource(unittest.TestCase):
-    @expected_defect("H29-20")
     def test_a_hand_edit_is_a_candidate_version_of_the_same_row_and_a_bare_sync_registers_nothing(self) -> None:
         """SC-15: editing a registered file never makes a new source."""
         with workdir():
@@ -301,7 +299,6 @@ class TestRetrievalByKind(unittest.TestCase):
 
 # --- H29-25 ----------------------------------------------------------------------------------------------------------
 class TestAnswerSnapshot(unittest.TestCase):
-    @expected_defect("H29-25")
     def test_answers_filled_in_2_work_are_snapshotted_into_1_sources_answers(self) -> None:
         with workdir():
             base = init_project()
@@ -320,7 +317,6 @@ class TestAnswerSnapshot(unittest.TestCase):
             self.assertIn("gap_resolved", via(row))
             self.assertEqual([p for r in rows for p in row_paths(r) if "2_work/" in p], [])  # a file under 2_work is never a row
 
-    @expected_defect("H29-25")
     def test_with_change_the_snapshot_goes_to_the_change_answers(self) -> None:
         with workdir():
             base = init_project()
@@ -339,7 +335,6 @@ class TestAnswerSnapshot(unittest.TestCase):
 
 # --- H29-26 ----------------------------------------------------------------------------------------------------------
 class TestRedactionInPlace(unittest.TestCase):
-    @expected_defect("H29-26")
     def test_a_secret_is_redacted_in_place_and_the_original_goes_to_the_cache(self) -> None:
         with workdir():
             base = init_project()
@@ -356,7 +351,6 @@ class TestRedactionInPlace(unittest.TestCase):
             self.assertIn("redact", printed.lower())
             self.assertIn(f".sentinel/cache/originals/{row['id']}", printed)
 
-    @expected_defect("H29-26")
     def test_a_docx_keeps_its_hash_and_its_extraction_is_state(self) -> None:
         with workdir():
             base = init_project()
@@ -369,7 +363,6 @@ class TestRedactionInPlace(unittest.TestCase):
             extracted = base / ".sentinel" / "state" / "extracted" / f"{row['id']}.md"
             self.assertIn("valida el CUIT", extracted.read_text(encoding="utf-8"))
 
-    @expected_defect("H29-26")
     def test_a_docx_with_a_secret_is_replaced_by_its_redacted_extraction(self) -> None:
         with workdir():
             base = init_project()

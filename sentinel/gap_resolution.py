@@ -17,7 +17,7 @@ from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .secrets_scan import sanitize_text
 from .source_conflicts import UNVALIDATED_SOURCE_NOTE, closing_block_note, unvalidated_trigger
-from .sources import mark_source_processed, open_source_row, open_staged_row, settle_answer_rerun, source_row
+from .sources import in_sources, mark_source_processed, open_source_row, open_staged_row, settle_answer_rerun, source_row, stage_in_place
 from .core import layout
 from .core.graph import add_edge, add_node, add_run_node, load_graph, save_graph
 from .core.io import append_text, copy_file, write_text
@@ -98,19 +98,36 @@ def _stage_answers(project_id: str, base: Path, source: Path, text: str, redacte
                    change_id: str | None) -> dict[str, object]:
     """Where an answers file is registered: in place under `1_sources/`, the file already registered for the same
     content, or one copy (redacted text when it had secrets) in the answers folder of the project or of the change."""
-    from .sources import _registered_file, file_hash, in_sources
+    from .sources import _inside, _registered_file, file_hash
 
-    if in_sources(project_id, source):
-        return {"target": source, "in_place": True, "copied": False}
     existing = _registered_file(project_id, source, change_id)
     if existing is not None:
         return {"target": existing, "in_place": False, "copied": False}
+    if _inside(source, base):  # spec §3.5: answered inside the workspace (2_work/): a dated snapshot is the source
+        target = snapshot_answers(project_id, source, change_id, text=text if redacted else None)
+        return {"target": target, "in_place": False, "copied": True, "snapshot": True, "origin_hash": file_hash(source)}
     target = unique_path(layout.sources_dir(base, "answers", change_id) / f"{source.stem}.md")
     if redacted:
         write_text(target, text)
     else:
         copy_file(source, target)
     return {"target": target, "in_place": False, "copied": True, "origin_hash": file_hash(source)}
+
+
+def snapshot_answers(project_id: str, source: Path, change_id: str | None, *, text: str | None = None) -> Path:
+    """Spec §3.5: the BA answered in `2_work/` (gaps.md, the interview script): a dated copy goes to `1_sources/answers/`
+    (the change's own with `change_id`) as `<YYYY-MM-DD>-<stem>.md` (a free name) and is the registered source; the
+    working file itself is never a row. `text` is the redacted content when the answers carried secrets."""
+    from datetime import datetime, timezone
+
+    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    folder = layout.sources_dir(workspace_path(project_id), "answers", change_id)
+    target = unique_path(folder / f"{day}-{source.stem}.md")
+    if text is None:
+        copy_file(source, target)
+    else:
+        write_text(target, text)
+    return target
 
 
 def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
@@ -151,12 +168,19 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
             gaps_path, text, baseline_errors, change_language(project_id, get_change(project_id, change_id), text)
         )
     # IMP-336: the same redaction as /ingest and /sync before the answers are stored or parsed.
-    sanitized = sanitize_text(base, source.name, text)
-    if sanitized.redactions:
-        text = sanitized.text
-    # H29a (spec §3.2): an answers file in `1_sources/` is registered in place; one from outside is copied once into
-    # `1_sources/answers/`, the change's own (`4_changes/CHG-NNN/1_sources/answers/`) with --change.
-    staged = _stage_answers(project_id, base, source, text, sanitized.redactions, change_id)
+    # H29a (spec §3.2, §3.3): an answers file in `1_sources/` is registered in place (redacted there when it carries
+    # secrets); one from outside is copied once into `1_sources/answers/`, the change's own with --change; one answered
+    # in `2_work/` becomes a dated snapshot there (§3.5).
+    if in_sources(project_id, source):
+        staged = stage_in_place(project_id, source)
+        sanitized = staged["sanitized"]
+        if sanitized.redactions:
+            text = str(staged["text"]).lstrip("\ufeff")
+    else:
+        sanitized = sanitize_text(base, source.name, text)
+        if sanitized.redactions:
+            text = sanitized.text
+        staged = _stage_answers(project_id, base, source, text, sanitized.redactions, change_id)
     target = Path(staged["target"])
     source_id = open_staged_row(project_id, staged, source, "gap_resolved")  # IMP-250a
     responses = parse_gap_responses(text)
@@ -222,7 +246,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         coverage_choices = apply_answers(project_id, resolution_results["closed"])
         move_conflicts(resolution_results, coverage_choices, project_id)
 
-    report_path = unique_path(layout.artifact_path(base, "answer_report", name=f"{source.stem}_gap_resolution_report.md"))
+    report_path = unique_path(layout.artifact_path(base, "answer_report", name=f"{(target if staged.get('snapshot') else source).stem}_gap_resolution_report.md"))
     report_path.parent.mkdir(parents=True, exist_ok=True)  # v2: Sentinel's report goes to 2_work, never beside the answers
     write_text(report_path, render_resolution_report(project_id, record_id, resolution_results))
     report_id = add_node(project_id, "DEC", "gap_resolution_report", report_path, "Gap resolution report", status="active")
@@ -231,11 +255,12 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
     if change_id:
         # IMP-382: seeds, decisions, EARS and the knowledge metabolism come in a later increment;
         # the project's gap report node is not the change's.
-        return _finish_change_resolution(
+        finished = _finish_change_resolution(
             project_id, source, change_id, record_id, source_id, target, text, report_path, report_id,
             resolution_results, unknown_gap_ids, responses, delta_findings, language, affects_findings,
             surface_findings, trigger, bridge,
         )
+        return {**finished, "redaction": staged["redaction"]} if staged.get("redaction") else finished
 
     gap_report_ids = [node["id"] for node in load_graph(project_id).get("nodes", []) if node.get("type") == "gap_report"]
     for gap_report_id in gap_report_ids:
@@ -310,6 +335,7 @@ def resolve_gaps(project_id: str, source: Path, change_id: str | None = None) ->
         "event_id": record_id,  # D-40: the id of this /resolve-gaps event (EVT-nnn); no change was opened
         "gap_resolution_report_id": report_id,
         "path": str(report_path.as_posix()),
+        **({"redaction": staged["redaction"]} if staged.get("redaction") else {}),  # spec §3.3: redacted in place
         "closed": [item["id"] for item in resolution_results["closed"]],
         "answered": [item["id"] for item in resolution_results["answered"]],
         "partially_closed": [item["id"] for item in resolution_results["partially_closed"]],
