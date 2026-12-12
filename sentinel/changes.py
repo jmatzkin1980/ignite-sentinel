@@ -866,7 +866,7 @@ def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
         return None
     if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
         return target
-    row = row_for_path(load_source_manifest(project_id), rel)
+    row = row_for_path(load_source_manifest(project_id), rel, records=False)  # R1: never an outside original
     for key in (row or {}).get("paths") or []:
         found = (Path(key) if Path(key).is_absolute() else Path.cwd() / key).resolve()
         try:

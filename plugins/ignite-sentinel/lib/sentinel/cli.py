@@ -316,6 +316,13 @@ def _run_project_command(args) -> int:
             path = ensure_workspace(args.project_id, brief_version=getattr(args, "brief_version", None))
             result = {"workspace": str(path)}
             print_json(result)
+        elif args.command == "migrate":
+            from .errors import EXIT_USAGE
+            from .migrate import migrate
+
+            result = migrate(args.project_id, client=args.client, apply=bool(args.apply))
+            print_json(result)
+            return EXIT_USAGE if result.get("conflicts") and args.apply else EXIT_OK  # B2: refused, nothing moved
         elif args.command == "doctor":
             from .doctor import run_doctor
 

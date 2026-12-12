@@ -80,7 +80,7 @@ class RegistryShapeTests(unittest.TestCase):
 
     def test_protocol_classification(self) -> None:
         # IMP-244: only these are outside the protocol (IMP-425 added /setup); /stakeholders writes, so it is mutating.
-        self.assertEqual({c.name for c in REGISTRY if c.protocol == EXEMPT}, {"doctor", "dashboard", "init", "setup"})
+        self.assertEqual({c.name for c in REGISTRY if c.protocol == EXEMPT}, {"doctor", "dashboard", "init", "setup", "migrate"})
         self.assertEqual(BY_NAME["stakeholders"].protocol, MUTATING)
         from sentinel import protocols
 

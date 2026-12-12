@@ -1,0 +1,966 @@
+"""H29a R-a (spec §9): `/migrate` moves a 0.5x workspace (flat `workspaces/<pid>/`, numbered `0x_` folders) into the
+v2 layout (`workspaces/<client>/projects/<pid>/` with `1_sources`, `2_work`, `3_deliverables`, `4_changes`, `.sentinel`).
+
+This is the one module that reads the 0.5x layout (with `layout.legacy_to_new`, the published map of §9). It is
+conservative on purpose, because it moves the user's files:
+
+- ``/migrate PROJECT`` (or ``--dry-run``) writes only the report (builder decision B1);
+- ``--apply`` refuses before anything moves when a v2 destination already holds something else (B2), writes a
+  backup zip first, moves with ``os.replace`` (nothing is copied, nothing is deleted: only empty legacy folders are
+  removed, B3), and writes a journal before every step, so an interrupted run (a file held open by an antivirus or a
+  sync client) resumes where it stopped;
+- ids never change; every moved source keeps its old path as an alias on its F-NN row;
+- a second ``--apply`` on a migrated workspace is a no-op.
+
+The steps of ``apply_migration`` (each journaled in ``layout.rel("migration_journal")`` before it runs):
+
+1. conflicts (B2): exit 2, nothing moved;
+2. the folder moves into the client tree (``_ensure_client`` writes the client marker of a new client);
+3. backup ``layout.rel("migration_backup")`` (without the memory index, which is rebuilt);
+4. the file moves of the plan; the F-NN rows follow (new path first, old path as alias, copies emptied, kind mapped
+   to its v2 kind, the role a 0.5x folder implied written on the row, outside originals recorded ``outside_origin``);
+5. path strings rewritten (``layout.rewrite_paths``) in the Markdown and JSON of the working, deliverable, change and
+   state folders; recorded hashes of the rewritten files follow, so no rewrite reads as a hand edit or as drift;
+6. config without ``memory.context_folders``, the workspace ``.gitignore`` of v2 (user lines kept, B5),
+   ``layout_version: 2`` in the state, the generated indexes (``_refresh_indexes``);
+7. the memory rebuilt (``/reindex --full``), the reports written, empty legacy folders removed, the journal removed.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import re
+import zipfile
+from dataclasses import asdict, dataclass, field
+from pathlib import Path
+from typing import Any, Callable
+
+from .core import layout
+from .core.hashing import content_sha256, file_content_hash
+from .core.io import move, read_json, remove, write_json, write_text
+from .core.paths import (
+    client_path, forget_workspace, is_client_dir, is_valid_project_id, project_client, repo_root,
+    validate_project_id, workspace_path_for,
+)
+from .core.time import utc_now
+from .errors import InputError, WorkspaceBusy
+
+# Review Focus 2: a test stops step 4 after this many moves (read only when SENTINEL_TESTING=1), the public hook of
+# `test_interrupted_apply_resumes`; never set in production.
+FAIL_AFTER_MOVES: int | None = None
+
+JOURNAL_VERSION = 1
+STEPS = 7
+LEGACY_STATE = layout.CATALOG["state"].legacy                    # state.json at the root of the flat folder
+LEGACY_MANIFEST = layout.CATALOG["source_manifest"].legacy       # 00_raw/source_manifest.json
+_V2_HEADS = tuple(f"{door}/" for door in layout.DOORS) + (f"{layout.STATE}/", f"{layout.CACHE}/")
+_REWRITE_ROOTS = ("2_work", "3_deliverables", "4_changes", layout.STATE)
+_REWRITE_SUFFIXES = (".md", ".json", ".jsonl")
+_CHANGE_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
+_HASH_RE = re.compile(r"\b[0-9a-f]{64}\b")
+# The 0.5x folders whose place implied a change role (the v2 runtime never infers a role from a kind, addendum 6).
+_ROLE_BY_LEGACY_KEY = {"raw_baseline": "linea_de_base", "raw_prior_plan": "plan_previo",
+                       "raw_new_design": "diseno_nuevo", "raw_change_request": "pedido"}
+# The legacy row kinds and their v2 kind (brief of Task 12); the rest follow where the file lands.
+_KIND_BY_LEGACY = {"client_requirement": "request", "business_context": "product", "technology_context": "technology",
+                   "design_context": "design", "quality_context": "quality", "baseline": "technology",
+                   "prior_plan": "product", "new_design": "design", "client_response": "answers",
+                   "meeting": "meetings", "mail_slack": "conversations"}
+# B9 (Task 10c): the agent payloads nothing re-reads go to the cache; the re-read ones keep their state place.
+_PAYLOAD_KEYS = {"refinements_dir": "refinements_payload_dir", "compositions_dir": "compositions_payload_dir",
+                 "self_review_dir": "self_review_payload_dir", "feedback_dir": "feedback_payload_dir"}
+# B4: the 0.5x `.sentinel/` sub-folders that become empty once their files moved.
+_LEGACY_SENTINEL_DIRS = tuple(layout.CATALOG[key].legacy for key in ("hand_edits_dir", "themes_dir")) + (".sentinel/derived",)
+_LEGACY_TOP = re.compile(r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
+
+TEXT = {
+    "es": {
+        "no_workspace": "no hay un workspace 0.5x ni uno migrado para {project}",
+        "no_workspace_next": "Revisá el PROJECT_ID; /dashboard lista los proyectos.",
+        "bad_client": "--client inválido {client!r}: usá 1-64 letras, dígitos, '_' o '-', empezando por letra o dígito "
+                      "(_own y _template están reservados)",
+        "conflict": "/migrate no movió nada: {count} destino(s) del layout nuevo ya existen con otro contenido",
+        "conflict_next": "Resolvé los archivos listados en `conflicts` (un workspace movido a mano a medias) y corré "
+                         "/migrate {project} --apply de nuevo.",
+        "interrupted": "/migrate se interrumpió en el paso {step} ({detail}); no se perdió nada",
+        "interrupted_next": "Cerrá el programa que tiene abierto el archivo (antivirus, OneDrive, editor) y corré "
+                            "/migrate {project} --apply: retoma desde el journal.",
+        "title": "Migración al layout v2: {project}",
+        "intro_dry": "Corrida en seco: no se movió nada. Para migrar: `/migrate {project} --apply`.",
+        "intro_apply": "Migración aplicada. Backup: `{backup}`.",
+        "already": "El workspace ya está en el layout v2: nada que hacer.",
+        "moves": "Archivos", "old": "Antes", "new": "Después", "why": "Motivo",
+        "rewrites": "Archivos con rutas reescritas", "unmapped": "Rutas que no se pudieron mapear",
+        "conflicts": "Conflictos (nada se movió)", "none": "(ninguno)", "notes": "Notas",
+        "stays": "queda", "not_registered": "not registered (no registrado: el próximo /sync lo registra)",
+        "registered": "fuente {sid}", "unmapped_file": "sin mapa: a 2_work/unmapped/",
+        "payload": "payload de agente: a la cache", "collision": "colisión con {other}: nombre con sufijo",
+        "in_place": "ya estaba en su lugar con el mismo contenido", "map": "mapa de la spec §9",
+        "config_note": "sentinel.config.yaml: se quitó memory.context_folders (lo reemplaza la tabla de kinds).",
+        "gitignore_note": ".gitignore del workspace: reglas v2; se conservaron las líneas propias.",
+        "reindex_failed": "La memoria no se pudo reconstruir ({error}); corré /reindex {project} --full.",
+    },
+    "en": {
+        "no_workspace": "there is neither a 0.5x nor a migrated workspace for {project}",
+        "no_workspace_next": "Check the PROJECT_ID; /dashboard lists the projects.",
+        "bad_client": "invalid --client {client!r}: use 1-64 letters, digits, '_' or '-', starting with a letter or "
+                      "digit (_own and _template are reserved)",
+        "conflict": "/migrate moved nothing: {count} destination(s) of the new layout already exist with other content",
+        "conflict_next": "Resolve the files listed in `conflicts` (a workspace half moved by hand), then run "
+                         "/migrate {project} --apply again.",
+        "interrupted": "/migrate was interrupted at step {step} ({detail}); nothing was lost",
+        "interrupted_next": "Close the program that holds the file open (antivirus, OneDrive, an editor), then run "
+                            "/migrate {project} --apply: it resumes from the journal.",
+        "title": "Migration to the v2 layout: {project}",
+        "intro_dry": "Dry run: nothing was moved. To migrate: `/migrate {project} --apply`.",
+        "intro_apply": "Migration applied. Backup: `{backup}`.",
+        "already": "The workspace is already in the v2 layout: nothing to do.",
+        "moves": "Files", "old": "Before", "new": "After", "why": "Why",
+        "rewrites": "Files whose paths were rewritten", "unmapped": "Paths that could not be mapped",
+        "conflicts": "Conflicts (nothing was moved)", "none": "(none)", "notes": "Notes",
+        "stays": "stays", "not_registered": "not registered (the next /sync registers it)",
+        "registered": "source {sid}", "unmapped_file": "no rule: to 2_work/unmapped/",
+        "payload": "agent payload: to the cache", "collision": "collides with {other}: suffixed name",
+        "in_place": "already in place with the same content", "map": "spec §9 map",
+        "config_note": "sentinel.config.yaml: memory.context_folders removed (the kind table replaces it).",
+        "gitignore_note": "workspace .gitignore: v2 rules; your own lines were kept.",
+        "reindex_failed": "The memory could not be rebuilt ({error}); run /reindex {project} --full.",
+    },
+}
+
+
+@dataclass
+class Move:
+    old: str          # relative to the project folder, 0.5x form
+    new: str          # relative to the project folder, v2 form (== old: the file stays)
+    reason: str       # "map", "payload", "unmapped", "not registered", "collision", "in place", "stays"
+    registered: str | None  # the F-NN row of the file, or None
+
+
+@dataclass
+class MigrationPlan:
+    project_id: str
+    client: str
+    moves: list[Move]
+    rewrites: list[str]
+    unmapped: list[str]
+    conflicts: list[str]
+    already_v2: bool
+    language: str = "en"
+    resumed_step: int = 0
+    notes: list[str] = field(default_factory=list)
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+    @classmethod
+    def from_dict(cls, data: dict[str, Any]) -> "MigrationPlan":
+        moves = [Move(**item) for item in data.get("moves", [])]
+        return cls(**{**data, "moves": moves})
+
+
+# --- where things are ----------------------------------------------------------------------------------------------
+
+
+def _root(root: Path | None) -> Path:
+    return Path(root) if root is not None else repo_root()
+
+
+def _flat(project_id: str, root: Path) -> Path:
+    return root / "workspaces" / project_id
+
+
+def _text(language: str) -> dict[str, str]:
+    return TEXT["es" if language == "es" else "en"]
+
+
+def _journal_path(base: Path) -> Path:
+    return layout.artifact_path(base, "migration_journal")
+
+
+def _flat_relative(key: object, project_id: str) -> str | None:
+    """The part of a stored path under the flat folder ``workspaces/<pid>/`` (the last such segment: a release mirror
+    nests one), else None. Strict on purpose (addendum 5): ``workspaces/<c>/projects/<pid>/`` is a v2 path, and a flat
+    workspace's own ``projects/<x>/`` sub-folder is just a folder of that workspace, never another project."""
+    text = str(key or "").replace("\\", "/")
+    matches = list(re.finditer(rf"(?:^|/)workspaces/{re.escape(project_id)}/", text, re.IGNORECASE))
+    return text[matches[-1].end():] if matches else None
+
+
+def _norm(rel: object) -> str:
+    text = str(rel or "").replace("\\", "/").strip()
+    while text.startswith("./"):
+        text = text[2:]
+    return text.strip("/")
+
+
+def _stays(rel: str) -> bool:
+    """A file that keeps its place: already in a v2 folder (a dry-run report, the lock), or a root file whose v2 place
+    is the same (`sentinel.config.yaml`, `.gitignore`)."""
+    if rel.casefold().startswith(tuple(head.casefold() for head in _V2_HEADS)):
+        return True
+    return rel in (layout.CATALOG["config"].legacy, layout.CATALOG["workspace_gitignore"].legacy)
+
+
+def _payload_destination(rel: str) -> str | None:
+    """B9: an agent payload of the 0.5x layout that no command re-reads goes to its cache folder (addendum 8); the
+    re-read ones (accepted refinements and blocks, extraction submissions, cross records) keep their catalog place."""
+    found = layout.key_for_legacy(rel)
+    if found is None:
+        return None
+    key, change, release, name = found
+    target = _PAYLOAD_KEYS.get(key)
+    if not target or release or not name or "/" in name or not name.lower().endswith(".json"):
+        return None
+    try:
+        return layout.rel(target, change=change, name=name)
+    except layout.LayoutError:
+        return None
+
+
+# --- the plan --------------------------------------------------------------------------------------------------------
+
+
+def _rows_by_flat_path(manifest: dict[str, Any], project_id: str) -> dict[str, dict[str, Any]]:
+    found: dict[str, dict[str, Any]] = {}
+    for row in manifest.get("registry") or []:
+        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+            rel = _flat_relative(key, project_id)
+            if rel:
+                found.setdefault(_norm(rel).casefold(), row)
+    return found
+
+
+def _change_lookup(state: dict[str, Any], rows: dict[str, dict[str, Any]],
+                   project_id: str) -> Callable[[str], str | None]:
+    """Which change a source belongs to (spec §9: `09_request/<f>` and change answers go to the row's change): the
+    change whose `source` or `responses` name the file, else the change that lists the file's row in `sources`."""
+    by_path: dict[str, str] = {}
+    by_source: dict[str, str] = {}
+    for change_id, change in (state.get("changes") or {}).items():
+        if not isinstance(change, dict) or not _CHANGE_RE.fullmatch(str(change_id)):
+            continue
+        for value in [change.get("source"), *(change.get("responses") or [])]:
+            if isinstance(value, str) and value:
+                rel = _flat_relative(value, project_id) or value
+                by_path[_norm(rel).casefold()] = str(change_id).upper()
+        for source_id in change.get("sources") or []:
+            by_source[str(source_id)] = str(change_id).upper()
+
+    def change_of(rel: str) -> str | None:
+        key = _norm(rel).casefold()
+        if key in by_path:
+            return by_path[key]
+        row = rows.get(key)
+        return by_source.get(str(row.get("id"))) if row else None
+
+    return change_of
+
+
+def _mapper(table: dict[str, str], change_of: Callable[[str], str | None]) -> Callable[[str], str | None]:
+    """legacy relative path -> v2 relative path: the plan's own moves first, then the §9 map."""
+    def mapper(rel: str) -> str | None:
+        key = _norm(rel).casefold()
+        if key in table:
+            return table[key]
+        if key.startswith(tuple(head.casefold() for head in _V2_HEADS)):
+            return _norm(rel)  # already a v2 path (a resumed run rewrites a file twice)
+        if not _LEGACY_TOP.match(key) and not key.startswith(".sentinel/") and key != LEGACY_STATE:
+            return None
+        return _payload_destination(rel) or layout.legacy_to_new(rel, change_of=change_of)
+    return mapper
+
+
+def _suffixed(new: str, taken: set[str]) -> str:
+    stem, dot, suffix = new.rpartition(".")
+    if not dot or "/" in suffix:
+        stem, suffix = new, ""
+    for index in range(2, 10_000):
+        candidate = f"{stem}-{index}.{suffix}" if suffix else f"{stem}-{index}"
+        if candidate.casefold() not in taken:
+            return candidate
+    raise InputError(f"no free name for {new}")
+
+
+def _language(state: dict[str, Any]) -> str:
+    return "es" if state.get("project_language") == "es" else "en"
+
+
+def _check_client(client: str | None, language: str) -> None:
+    if client is not None and (not is_valid_project_id(client) or client in (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)):
+        raise InputError(_text(language)["bad_client"].format(client=client))
+
+
+def plan_migration(project_id: str, client: str | None = None, root: Path | None = None) -> MigrationPlan:
+    """What ``/migrate`` would do (nothing is written): every file of the 0.5x workspace with its destination, the
+    files whose paths would be rewritten, the strings no rule maps, and the conflicts that stop ``--apply``."""
+    root = _root(root)
+    validate_project_id(project_id, root)
+    flat = _flat(project_id, root)
+    _check_client(client, "en")
+    resumed = _find_journal(project_id, client, root)
+    if resumed is not None:
+        journal, _base = resumed
+        plan = MigrationPlan.from_dict(journal["plan"])
+        plan.resumed_step = int(journal.get("step", 0))
+        return plan
+    if not (flat / LEGACY_STATE).is_file():
+        migrated = _migrated_workspace(project_id, client, root)
+        if migrated is None:
+            raise InputError(TEXT["en"]["no_workspace"].format(project=project_id),
+                             next_step=TEXT["en"]["no_workspace_next"])
+        state = read_json(layout.artifact_path(migrated, "state"), {}) or {}
+        return MigrationPlan(project_id, migrated.parent.parent.name, [], [], [], [], True, _language(state))
+    state = read_json(flat / LEGACY_STATE, {}) or {}
+    language = _language(state)
+    _check_client(client, language)
+    client = client or layout.DEFAULT_CLIENT
+    manifest = read_json(flat / LEGACY_MANIFEST, {}) or {}
+    rows = _rows_by_flat_path(manifest, project_id)
+    change_of = _change_lookup(state, rows, project_id)
+
+    files = sorted((path for path in flat.rglob("*") if path.is_file()), key=lambda p: p.relative_to(flat).as_posix())
+    existing = {path.relative_to(flat).as_posix().casefold(): path for path in files}
+    taken: set[str] = set()
+    moves: list[Move] = []
+    conflicts: list[str] = []
+    for path in files:
+        rel = path.relative_to(flat).as_posix()
+        if _stays(rel):
+            moves.append(Move(rel, rel, "stays", None))
+            taken.add(rel.casefold())
+    for path in files:
+        rel = path.relative_to(flat).as_posix()
+        if _stays(rel):
+            continue
+        row = rows.get(rel.casefold())
+        registered = str(row["id"]) if row else None
+        payload = _payload_destination(rel)
+        new = payload or layout.legacy_to_new(rel, row=row, change_of=change_of)
+        reason = "payload" if payload else "map"
+        if new is None:
+            new, reason = layout.unmapped_path(rel), "unmapped"
+        elif layout.is_under_sources(new) and registered is None:
+            reason = "not registered"
+        if new.casefold() in taken:
+            twin = existing.get(new.casefold())
+            if twin is not None and _stays(new):  # a v2 file already in the flat folder (a workspace half moved by hand)
+                if twin.read_bytes() == path.read_bytes():
+                    reason = "in place"
+                else:
+                    conflicts.append(new)
+            else:  # two 0.5x files with one v2 place (B2): the second takes a suffix, its old path stays an alias
+                other = next((m.old for m in moves if m.new.casefold() == new.casefold()), new)
+                new, reason = _suffixed(new, taken), f"collision:{other}"
+        taken.add(new.casefold())
+        moves.append(Move(rel, new, reason, registered))
+
+    target = workspace_path_for(project_id, client, root)
+    if target.exists():
+        conflicts.extend(sorted(p.relative_to(root).as_posix() for p in target.rglob("*") if p.is_file()))
+    workspaces = root / "workspaces"
+    for other in sorted(workspaces.iterdir()) if workspaces.is_dir() else []:
+        holder = other / "projects" / project_id
+        if other.name != client and is_client_dir(other) and holder.exists():
+            conflicts.append(holder.relative_to(root).as_posix() + "/")
+
+    table = {m.old.casefold(): m.new for m in moves}
+    mapper = _mapper(table, change_of)
+    rewrites: list[str] = []
+    unmapped: list[str] = []
+    for item in moves:
+        if not _rewritable(item.new):
+            continue
+        text = _read_text(flat / item.old)
+        if text is None:
+            continue
+        new_text, missed = layout.rewrite_paths(text, mapper, project_id, client, json_text=_is_json(item.new))
+        if new_text != text:
+            rewrites.append(item.new)
+        unmapped.extend(f"{item.new}: {value}" for value in dict.fromkeys(missed))
+    return MigrationPlan(project_id, client, moves, rewrites, unmapped, conflicts, False, language)
+
+
+def _migrated_workspace(project_id: str, client: str | None, root: Path) -> Path | None:
+    candidates = [workspace_path_for(project_id, client, root)] if client else []
+    workspaces = root / "workspaces"
+    if workspaces.is_dir():
+        candidates += [entry / "projects" / project_id for entry in sorted(workspaces.iterdir()) if is_client_dir(entry)]
+    for candidate in candidates:
+        state = layout.artifact_path(candidate, "state")
+        if state.is_file() and (read_json(state, {}) or {}).get("layout_version") == layout.LAYOUT_VERSION:
+            return candidate
+    return None
+
+
+def _find_journal(project_id: str, client: str | None, root: Path) -> tuple[dict[str, Any], Path] | None:
+    """The journal of an interrupted ``--apply``: in the flat folder (stopped before the folder moved) or in the
+    project's new folder (after)."""
+    bases = [_flat(project_id, root)]
+    workspaces = root / "workspaces"
+    if workspaces.is_dir():
+        bases += [entry / "projects" / project_id for entry in sorted(workspaces.iterdir()) if is_client_dir(entry)]
+    if client:
+        bases.insert(1, workspace_path_for(project_id, client, root))
+    for base in bases:
+        path = _journal_path(base)
+        if path.is_file():
+            journal = read_json(path, {}) or {}
+            if journal.get("version") == JOURNAL_VERSION and journal.get("plan"):
+                return journal, base
+    return None
+
+
+def _rewritable(rel: str) -> bool:
+    folded = rel.casefold()
+    if not folded.endswith(_REWRITE_SUFFIXES) or folded.startswith(layout.UNMAPPED_DIR.casefold() + "/"):
+        return False
+    if folded in (layout.rel("source_manifest").casefold(), layout.rel("migration_journal").casefold(),
+                  layout.rel("migration_report_json").casefold(), layout.rel("migration_report_md").casefold()):
+        return False  # the manifest is migrated row by row (its aliases must keep the old paths)
+    return any(folded == root.casefold() or folded.startswith(root.casefold() + "/") for root in _REWRITE_ROOTS)
+
+
+def _is_json(rel: str) -> bool:
+    return rel.lower().endswith((".json", ".jsonl"))
+
+
+def _read_text(path: Path) -> str | None:
+    try:
+        return path.read_bytes().decode("utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+# --- apply -----------------------------------------------------------------------------------------------------------
+
+
+def _testing_failure(done: int) -> None:
+    if os.environ.get("SENTINEL_TESTING") == "1" and FAIL_AFTER_MOVES is not None and done >= FAIL_AFTER_MOVES:
+        raise OSError(f"FAIL_AFTER_MOVES={FAIL_AFTER_MOVES} (test hook)")
+
+
+def _ensure_client(client: str, root: Path) -> Path:
+    """Step 2: the client folder the project moves into. A new named client gets only its marker
+    (``layout.CLIENT_MARKER``); Task 13a replaces this helper with ``ensure_client`` (CLIENT.md, ``.gitignore``)."""
+    folder = client_path(client, root)
+    (folder / "projects").mkdir(parents=True, exist_ok=True)
+    marker = folder / layout.CLIENT_MARKER
+    if client != layout.DEFAULT_CLIENT and not marker.is_file():
+        write_json(marker, {"client": client, "created_at": utc_now(), "created_by": "/migrate"}, root=folder)
+    return folder
+
+
+def _refresh_indexes(project_id: str) -> None:
+    """Step 6 hook for the generated README.md / CHANGE.md (ruling R37): a documented no-op on this branch. After the
+    Task 13b merge the controller wires it to ``layout_index.refresh_indexes(project_id)``."""
+    return None
+
+
+def _write_journal(base: Path, journal: dict[str, Any]) -> None:
+    write_json(_journal_path(base), journal, root=base)
+
+
+def _interrupted(plan: MigrationPlan, step: int, exc: BaseException) -> WorkspaceBusy:
+    text = _text(plan.language)
+    return WorkspaceBusy(text["interrupted"].format(step=step, detail=str(exc) or type(exc).__name__),
+                         text["interrupted_next"].format(project=plan.project_id))
+
+
+def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, Any]:
+    """Run the plan (the seven journaled steps of the module docstring) and return the command's JSON."""
+    root = _root(root)
+    text = _text(plan.language)
+    if plan.already_v2:
+        return {"project_id": plan.project_id, "client": plan.client, "applied": False, "already_v2": True, "moved": 0,
+                "message": text["already"]}
+    if plan.conflicts:  # step 1 (B2): refuse before anything moves
+        return {"project_id": plan.project_id, "client": plan.client, "applied": False, "moved": 0,
+                "conflicts": plan.conflicts, "message": text["conflict"].format(count=len(plan.conflicts)),
+                "next_step": text["conflict_next"].format(project=plan.project_id)}
+    flat = _flat(plan.project_id, root)
+    target = workspace_path_for(plan.project_id, plan.client, root)
+    found = _find_journal(plan.project_id, plan.client, root)
+    journal = found[0] if found else {"version": JOURNAL_VERSION, "project_id": plan.project_id, "client": plan.client,
+                                      "started_at": utc_now(), "step": 1, "plan": plan.to_dict(), "moves_done": 0}
+    base = found[1] if found else flat
+    done = int(journal.get("step", 1))
+    moved = 0
+
+    def step(number: int) -> bool:
+        if done >= number:
+            return False
+        journal["running"] = number
+        _write_journal(base, journal)
+        return True
+
+    def finish(number: int) -> None:
+        journal["step"] = number
+        journal.pop("running", None)
+        _write_journal(base, journal)
+
+    if done < 1:
+        done = 1
+    _write_journal(base, journal)
+    if step(2):
+        try:
+            _move_folder(flat, target, plan, root)
+        except (OSError, WorkspaceBusy) as exc:
+            raise _interrupted(plan, 2, exc) from exc
+        base = target
+        finish(2)
+    base = target
+    if step(3):
+        _backup(target)
+        finish(3)
+    if step(4):
+        try:
+            moved = _apply_moves(target, plan, journal, lambda: _write_journal(target, journal))
+        except WorkspaceBusy as exc:
+            raise WorkspaceBusy(text["interrupted"].format(step=4, detail=str(exc)),
+                                text["interrupted_next"].format(project=plan.project_id)) from exc
+        except OSError as exc:
+            raise _interrupted(plan, 4, exc) from exc
+        _migrate_rows(target, plan, root)
+        finish(4)
+    report: dict[str, Any] = {"rewritten": [], "unmapped": [], "notes": []}
+    if step(5):
+        hashes = journal.get("hashes")
+        if hashes is None:
+            rewritten, unmapped, hashes = _rewrite_files(target, plan)
+            journal.update(hashes=hashes, rewritten=rewritten, unmapped=unmapped)
+            _write_journal(target, journal)
+        _follow_hashes(target, hashes)
+        finish(5)
+    report["rewritten"] = list(journal.get("rewritten", []))
+    report["unmapped"] = list(journal.get("unmapped", []))
+    if step(6):
+        journal["notes"] = _finish_settings(target, plan)
+        finish(6)
+    report["notes"] = list(journal.get("notes", []))
+    forget_workspace(plan.project_id)
+    reindex = _reindex(plan)
+    if reindex.get("error"):
+        report["notes"].append(text["reindex_failed"].format(error=reindex["error"], project=plan.project_id))
+    moved_total = int(journal.get("moves_done", moved))
+    result = {
+        "project_id": plan.project_id, "client": plan.client, "applied": True, "moved": moved_total,
+        "workspace": target.relative_to(root).as_posix(),
+        "backup": layout.rel("migration_backup"),
+        "not_registered": [m.new for m in plan.moves if m.reason == "not registered"],
+        "unmapped_files": [m.new for m in plan.moves if m.reason == "unmapped"],
+        "unmapped_strings": report["unmapped"], "rewritten": report["rewritten"], "notes": report["notes"],
+        "reindex": reindex, "report": [layout.rel("migration_report_json"), layout.rel("migration_report_md")],
+    }
+    _write_reports(target, plan, result, applied=True)
+    _remove_empty_legacy_folders(target)
+    remove(_journal_path(target), root=target)
+    forget_workspace(plan.project_id)
+    return result
+
+
+def _move_folder(flat: Path, target: Path, plan: MigrationPlan, root: Path) -> None:
+    """Step 2: ``workspaces/<pid>`` -> ``workspaces/<client>/projects/<pid>``. The command's lock file lives inside the
+    folder; Windows cannot rename a folder holding an open file, so the lock moves with it (addendum 1)."""
+    from .core.lock import relocate
+
+    if not flat.exists() and target.exists():
+        return  # moved by the interrupted run
+    _ensure_client(plan.client, root)
+    if target.is_dir() and not any(target.iterdir()):
+        remove(target, root=target.parent)
+    relocate(flat, target, lambda: move(flat, target, root=root / "workspaces"))
+    forget_workspace(plan.project_id)
+
+
+def _backup(base: Path) -> None:
+    """Step 3: ``layout.rel("migration_backup")`` with every file of the 0.5x workspace except the memory index
+    (rebuilt in step 7) and the cache (the lock, earlier backups)."""
+    backup = layout.artifact_path(base, "migration_backup")
+    if backup.is_file():
+        return
+    memory = layout.CATALOG["memory_dir"].legacy
+    cache = layout.CACHE
+    partial = backup.with_name(backup.name + ".partial")
+    partial.parent.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        for path in sorted(base.rglob("*")):
+            rel = path.relative_to(base).as_posix()
+            if not path.is_file() or rel == memory or rel.startswith((memory + "/", cache + "/")):
+                continue
+            archive.write(path, rel)
+    move(partial, backup, root=base)
+
+
+def _apply_moves(base: Path, plan: MigrationPlan, journal: dict[str, Any], save: Callable[[], None]) -> int:
+    """Step 4: the moves, each with ``os.replace``; a move already done (source gone, destination there) is skipped,
+    so a resumed run continues where the interrupted one stopped."""
+    done_now = 0
+    for item in plan.moves:
+        if item.new == item.old:
+            continue
+        source, destination = base / item.old, base / item.new
+        if not source.exists():
+            continue
+        _testing_failure(done_now)
+        move(source, destination, root=base)
+        done_now += 1
+        journal["moves_done"] = int(journal.get("moves_done", 0)) + 1
+        save()
+    return done_now
+
+
+def _new_key(key: str, project_id: str, client: str, new_rel: str) -> str:
+    """A stored path in the new tree, in the form it had (repo-relative, or absolute with the same head)."""
+    text = str(key).replace("\\", "/")
+    matches = list(re.finditer(rf"(?:^|/)workspaces/{re.escape(project_id)}/", text, re.IGNORECASE))
+    head = text[: matches[-1].start()] if matches else ""
+    head = head + "/" if head and not head.endswith("/") else head
+    return f"{head}workspaces/{client}/projects/{project_id}/{new_rel}"
+
+
+def _v2_relative(key: str, project_id: str) -> str | None:
+    text = str(key).replace("\\", "/")
+    matches = list(re.finditer(rf"(?:^|/)workspaces/[^/]+/projects/{re.escape(project_id)}/", text, re.IGNORECASE))
+    return text[matches[-1].end():] if matches else None
+
+
+def _v2_kind(row: dict[str, Any], current_rel: str | None) -> str | None:
+    """The row's kind in v2: a v2 kind stays; a 0.5x kind by the table of Task 12; `interaction`, `domain_update` and
+    `external` (and an unknown kind) by the kind folder the file now sits in (it was chosen by the row's first event or
+    authority, spec §9)."""
+    kind = row.get("kind")
+    if kind in layout.kinds():
+        return kind
+    if kind in _KIND_BY_LEGACY:
+        return _KIND_BY_LEGACY[kind]
+    located = layout.kind_for_path(current_rel) if current_rel else None
+    return located or kind
+
+
+def _migrate_rows(base: Path, plan: MigrationPlan, root: Path) -> None:
+    """Step 4, the F-NN rows (spec §9): the file in the new tree becomes the row's path, the old path stays as alias
+    (``attach_alias``), ``copies`` is emptied (the copy's file *is* the source now), the kind is the v2 kind, the role
+    a 0.5x folder implied is written, and the outside original a copy came from gets an ``outside_origin`` record."""
+    from .source_registry import attach_alias, ensure_registry, is_harvested
+
+    path = layout.artifact_path(base, "source_manifest")
+    manifest = read_json(path, None)
+    if not isinstance(manifest, dict):
+        return
+    ensure_registry(manifest)
+    pid, client = plan.project_id, plan.client
+    table = {m.old.casefold(): m.new for m in plan.moves}
+    records = manifest.setdefault("sources", {})
+    handled: set[str] = set()
+    now = utc_now()
+    for row in manifest.get("registry") or []:
+        current: list[str] = []
+        aliases: list[str] = []
+        outside: list[str] = []
+        role = None
+        for key in [*(row.get("copies") or []), *(row.get("paths") or [])]:
+            rel = _flat_relative(key, pid)
+            if rel is None:
+                if _v2_relative(key, pid) is not None:
+                    current.append(key)  # already a v2 path (a resumed run)
+                elif key not in outside:
+                    outside.append(key)
+                continue
+            new_rel = table.get(_norm(rel).casefold()) or layout.legacy_to_new(rel) or rel
+            new_key = _new_key(key, pid, client, new_rel)
+            if new_key not in current:
+                current.append(new_key)
+            aliases.append(key)
+            found = layout.key_for_legacy(rel)
+            role = role or (_ROLE_BY_LEGACY_KEY.get(found[0]) if found else None)
+        if not current:
+            continue
+        row["paths"] = list(dict.fromkeys([*current, *aliases]))
+        had_copies = bool(row.get("copies"))
+        row["copies"] = []
+        for alias in aliases:
+            attach_alias(row, alias)
+        live = root / current[0]
+        if live.is_file():
+            digest = file_content_hash(live)
+            if had_copies and digest != row.get("hash"):
+                row.setdefault("origin_hash", row.get("hash"))
+                row["hash"] = digest
+        kind = _v2_kind(row, _v2_relative(current[0], pid))
+        if kind:
+            row["kind"] = kind
+        if role and not row.get("role") and not is_harvested(row):
+            row["role"] = role
+        first = (row.get("events") or [{}])[0] or {}
+        for alias in aliases:
+            old_record = records.pop(alias, None)
+            if old_record is not None or current[0] not in records:
+                record = {**(old_record or {}), "path": current[0], "status": first.get("via") or "synced",
+                          "source_id": row["id"], "event_id": first.get("event_id")}
+                if live.is_file():
+                    record.update(hash=file_content_hash(live), size=live.stat().st_size, last_seen_at=now)
+                records[current[0]] = {**records.get(current[0], {}), **record}
+            handled.add(alias)
+        for origin in outside:
+            if had_copies:
+                records[origin] = {**records.get(origin, {}), "path": origin, "status": "outside_origin",
+                                   "source_id": row["id"], "copied_to": current[0]}
+        row["paths"] = [p for p in row["paths"] if p not in outside or not had_copies]
+    for key in list(records):
+        if key in handled:
+            continue
+        rel = _flat_relative(key, pid)
+        if rel is None:
+            continue
+        new_rel = table.get(_norm(rel).casefold()) or layout.legacy_to_new(rel) or layout.unmapped_path(rel)
+        record = records.pop(key)
+        new_key = _new_key(key, pid, client, new_rel)
+        records[new_key] = {**record, "path": new_key}
+    write_json(path, manifest, root=base)
+
+
+def _rewrite_files(base: Path, plan: MigrationPlan) -> tuple[list[str], list[str], dict[str, str]]:
+    """Step 5: rewrite the path strings of every Markdown/JSON file of the working, deliverable, change and state
+    folders; returns the rewritten files, the strings no rule mapped, and old hash -> new hash of each rewritten file."""
+    from .core.io import write_bytes
+
+    table = {m.old.casefold(): m.new for m in plan.moves}
+    state = read_json(layout.artifact_path(base, "state"), {}) or {}
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
+    legacy_rows = {}
+    for row in manifest.get("registry") or []:
+        for key in row.get("paths") or []:
+            rel = _flat_relative(key, plan.project_id)
+            if rel:
+                legacy_rows.setdefault(_norm(rel).casefold(), row)
+    mapper = _mapper(table, _change_lookup(state, legacy_rows, plan.project_id))
+    rewritten: list[str] = []
+    unmapped: list[str] = []
+    hashes: dict[str, str] = {}
+    for path in sorted(base.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(base).as_posix()
+        if not _rewritable(rel):
+            continue
+        raw = path.read_bytes()
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            continue
+        new_text, missed = layout.rewrite_paths(text, mapper, plan.project_id, plan.client, json_text=_is_json(rel))
+        unmapped.extend(f"{rel}: {value}" for value in dict.fromkeys(missed))
+        if new_text == text:
+            continue
+        data = new_text.encode("utf-8")
+        write_bytes(path, data, root=base)
+        rewritten.append(rel)
+        new_hash = content_sha256(data)
+        for old in (content_sha256(raw), hashlib.sha256(raw).hexdigest()):  # IMP-291: either form may be recorded
+            if old != new_hash:
+                hashes[old] = new_hash
+    return rewritten, unmapped, hashes
+
+
+def _follow_hashes(base: Path, hashes: dict[str, str]) -> None:
+    """Step 5: a recorded hash of a file step 5 rewrote (``artifact_hashes``, ``derived_source_fingerprints``, report
+    records of the manifest) follows the rewrite, so a path rewrite never reads as a hand edit or as drift. A recorded
+    hash that already differed (a real hand edit, a stale source) does not match and stays as it was."""
+    if not hashes:
+        return
+    from .core.io import write_bytes
+
+    state_dir = base / layout.STATE
+    for path in sorted(state_dir.rglob("*")) if state_dir.is_dir() else []:
+        if not path.is_file() or not _is_json(path.name) or path == _journal_path(base):
+            continue
+        text = _read_text(path)
+        if text is None:
+            continue
+        new_text = _HASH_RE.sub(lambda m: hashes.get(m.group(0), m.group(0)), text)
+        if new_text != text:
+            write_bytes(path, new_text.encode("utf-8"), root=base)
+
+
+def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
+    """Step 6 (B5): config without ``memory.context_folders``, the v2 workspace ``.gitignore`` keeping the user's own
+    lines, ``layout_version: 2`` in the state, and the generated indexes."""
+    text = _text(plan.language)
+    notes: list[str] = []
+    config = layout.artifact_path(base, "config")
+    current = _read_text(config) if config.is_file() else None
+    if current is not None:
+        cleaned = _drop_context_folders(current)
+        if cleaned != current:
+            write_text(config, cleaned, root=base, newline="")
+            notes.append(text["config_note"])
+    gitignore = layout.artifact_path(base, "workspace_gitignore")
+    old = _read_text(gitignore) if gitignore.is_file() else ""
+    new = _v2_gitignore(old or "")
+    if new != old:
+        write_text(gitignore, new, root=base, newline="")
+        notes.append(text["gitignore_note"])
+    state_file = layout.artifact_path(base, "state")
+    state = read_json(state_file, {}) or {}
+    if state.get("layout_version") != layout.LAYOUT_VERSION:
+        state["layout_version"] = layout.LAYOUT_VERSION
+        write_json(state_file, state, root=base)
+    _refresh_indexes(plan.project_id)
+    _write_source_log(base, plan)
+    return notes
+
+
+def _write_source_log(base: Path, plan: MigrationPlan) -> None:
+    from .source_registry import ensure_registry, write_source_log
+
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), None)
+    if isinstance(manifest, dict) and manifest.get("registry"):
+        forget_workspace(plan.project_id)
+        write_source_log(plan.project_id, ensure_registry(manifest), layout.artifact_path(base, "source_log"), plan.language)
+
+
+def _drop_context_folders(text: str) -> str:
+    """``memory.context_folders`` (a list under ``memory:``) out of the YAML config, every other line kept."""
+    lines = text.splitlines(keepends=True)
+    out: list[str] = []
+    skipping = None
+    for line in lines:
+        stripped = line.strip()
+        indent = len(line) - len(line.lstrip(" "))
+        if skipping is not None:
+            if stripped and (indent > skipping or (indent == skipping and stripped.startswith("- "))):
+                continue
+            skipping = None
+        if stripped.startswith("context_folders:") and indent > 0:
+            skipping = indent
+            continue
+        out.append(line)
+    return "".join(out)
+
+
+def _v2_gitignore(old: str) -> str:
+    """The v2 workspace ``.gitignore`` (B5): the template's rules, then the lines the user added to the 0.5x file (every
+    line of the 0.5x template, which Sentinel wrote, is dropped: its ``.sentinel/`` rule would hide the state)."""
+    from .workspace import workspace_gitignore
+
+    with layout.active("legacy"):
+        legacy_lines = set(workspace_gitignore().splitlines())
+    sentinel_lines = legacy_lines | {".sentinel/", "# IMP-241: workspace-local themes (brand palettes, fonts) never enter git.",
+                                     "# IMP-361: release mirrors (a full workspace copy, raw sources included) and release views."}
+    template = workspace_gitignore()
+    own = [line for line in old.splitlines()
+           if line.strip() and line not in sentinel_lines and line not in template.splitlines()
+           and not _LEGACY_TOP.match(line.strip().lstrip("/"))]
+    if not own:
+        return template
+    return template + "# Your own rules (kept by /migrate)\n" + "\n".join(own) + "\n"
+
+
+def _reindex(plan: MigrationPlan) -> dict[str, Any]:
+    """Step 7: ``/reindex --full`` in process (spec §9: the memory is rebuilt, never migrated)."""
+    from .memory import reindex_workspace
+
+    try:
+        result = reindex_workspace(plan.project_id, full=True)
+    except Exception as exc:  # noqa: BLE001 - the move is done; a memory failure is reported with its fix
+        return {"error": f"{type(exc).__name__}: {exc}"}
+    return {key: result[key] for key in ("indexed", "skipped", "embedded") if isinstance(result, dict) and key in result}
+
+
+def _remove_empty_legacy_folders(base: Path) -> None:
+    """Step 7 (B3): only folders of the 0.5x layout left empty by the moves are removed; nothing else is deleted."""
+    folders = sorted((p for p in base.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True)
+    for folder in folders:
+        rel = folder.relative_to(base).as_posix()
+        legacy = _LEGACY_TOP.match(rel) or any(rel == d or rel.startswith(d + "/") for d in _LEGACY_SENTINEL_DIRS)
+        if legacy and not any(folder.iterdir()):
+            remove(folder, root=base)
+
+
+# --- report ----------------------------------------------------------------------------------------------------------
+
+
+def _why(item: Move, text: dict[str, str]) -> str:
+    if item.reason == "stays":
+        return text["stays"]
+    if item.reason == "not registered":
+        return text["not_registered"]
+    if item.reason == "unmapped":
+        return text["unmapped_file"]
+    if item.reason == "payload":
+        return text["payload"]
+    if item.reason == "in place":
+        return text["in_place"]
+    if item.reason.startswith("collision:"):
+        return text["collision"].format(other=f"`{item.reason.split(':', 1)[1]}`")
+    return text["registered"].format(sid=item.registered) if item.registered else text["map"]
+
+
+def render_report(plan: MigrationPlan, result: dict[str, Any] | None, applied: bool) -> str:
+    """``2_work/migration_report.md``: every file of the 0.5x workspace with its destination and why, the files whose
+    paths were rewritten, the strings no rule mapped, the conflicts."""
+    text = _text(plan.language)
+    lines = [f"# {text['title'].format(project=plan.project_id)}", "",
+             f"{layout.INDEX_HEADER}.", ""]
+    if applied and result:
+        lines.append(text["intro_apply"].format(backup=result.get("backup", layout.rel("migration_backup"))))
+    else:
+        lines.append(text["intro_dry"].format(project=plan.project_id))
+    lines += ["", f"## {text['moves']}", "", f"| {text['old']} | {text['new']} | {text['why']} |", "|---|---|---|"]
+    for item in plan.moves:
+        lines.append(f"| `{item.old}` | `{item.new}` | {_why(item, text)} |")
+    rewritten = (result or {}).get("rewritten") if applied else plan.rewrites
+    unmapped = (result or {}).get("unmapped_strings") if applied else plan.unmapped
+    for title, values in ((text["rewrites"], rewritten), (text["unmapped"], unmapped),
+                          (text["conflicts"], plan.conflicts)):
+        lines += ["", f"## {title}", ""]
+        lines += [f"- `{value}`" for value in values or []] or [text["none"]]
+    notes = (result or {}).get("notes") or []
+    if notes:
+        lines += ["", f"## {text['notes']}", "", *[f"- {note}" for note in notes]]
+    return "\n".join(lines) + "\n"
+
+
+def _write_reports(base: Path, plan: MigrationPlan, result: dict[str, Any] | None, applied: bool) -> None:
+    data = {"project_id": plan.project_id, "client": plan.client, "applied": applied, "generated_at": utc_now(),
+            "moves": [asdict(m) for m in plan.moves], "conflicts": plan.conflicts,
+            "rewritten": (result or {}).get("rewritten", plan.rewrites) if applied else plan.rewrites,
+            "unmapped_strings": (result or {}).get("unmapped_strings", plan.unmapped) if applied else plan.unmapped,
+            "notes": (result or {}).get("notes", [])}
+    write_json(layout.artifact_path(base, "migration_report_json"), data, root=base)
+    write_text(layout.artifact_path(base, "migration_report_md"), render_report(plan, result, applied), root=base,
+               newline="")
+
+
+# --- the command -----------------------------------------------------------------------------------------------------
+
+
+def migrate(project_id: str, client: str | None = None, apply: bool = False, root: Path | None = None) -> dict[str, Any]:
+    """``/migrate PROJECT [--client CLIENT] [--apply | --dry-run]``: the dry run (default) writes only the report into
+    the 0.5x folder; ``--apply`` runs the plan."""
+    root = _root(root)
+    if client is None and not (_flat(project_id, root) / LEGACY_STATE).is_file():
+        client = None if _find_journal(project_id, None, root) else _client_of_migrated(project_id, root)
+    plan = plan_migration(project_id, client, root)
+    if apply:
+        return apply_migration(plan, root)
+    result = {"project_id": project_id, "client": plan.client, "applied": False, "dry_run": True, "moved": 0,
+              "already_v2": plan.already_v2, "moves": len([m for m in plan.moves if m.new != m.old]),
+              "not_registered": [m.new for m in plan.moves if m.reason == "not registered"],
+              "unmapped_files": [m.new for m in plan.moves if m.reason == "unmapped"],
+              "unmapped_strings": plan.unmapped, "rewrites": plan.rewrites, "conflicts": plan.conflicts}
+    if plan.already_v2:
+        result["message"] = _text(plan.language)["already"]
+        return result
+    base = _flat(project_id, root)
+    if plan.resumed_step and not base.exists():
+        base = workspace_path_for(project_id, plan.client, root)
+    _write_reports(base, plan, None, applied=False)
+    result["report"] = [layout.rel("migration_report_json"), layout.rel("migration_report_md")]
+    return result
+
+
+def _client_of_migrated(project_id: str, root: Path) -> str | None:
+    migrated = _migrated_workspace(project_id, None, root)
+    return project_client(project_id, root) if migrated is not None else None

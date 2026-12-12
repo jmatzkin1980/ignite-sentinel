@@ -429,6 +429,15 @@ def _reindex(p: argparse.ArgumentParser) -> None:
     p.add_argument("--full", action="store_true")
 
 
+def _migrate(p: argparse.ArgumentParser) -> None:
+    # H29a (spec §9, B1): the dry run (only the report) is the default; --apply moves the 0.5x workspace once
+    p.add_argument("project_id")
+    p.add_argument("--client", metavar="CLIENT", help="the client folder the project moves into (default _own)")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="move the files (after a backup); without it, only the report")
+    mode.add_argument("--dry-run", action="store_true", help="only the report (the default, said explicitly)")
+
+
 ROOT_OMIT = {"root": "the MCP server runs at the repository root; --root is a CLI convenience"}
 
 REGISTRY: tuple[Command, ...] = (
@@ -440,6 +449,9 @@ REGISTRY: tuple[Command, ...] = (
     Command("dashboard", EXEMPT, _dashboard, exempt_reason="read-only portfolio view across workspaces, no single project",
             mcp_params={"open_browser": ("open",)}, mcp_omits=ROOT_OMIT, skill="sentinel-views"),
     Command("view", READ_ONLY, _view, release=True, mcp_params={"open_browser": ("open",)}, skill="sentinel-views"),
+    Command("migrate", EXEMPT, _migrate,
+            exempt_reason="moves a 0.5x workspace into the v2 layout; runs before the v2 state and its protocol log exist",
+            mcp_omits={"dry_run": "the MCP tool dry-runs unless apply is true"}, skill="sentinel-command-router"),
     Command("init", EXEMPT, _init, exempt_reason="creates the workspace (state.json) that the protocol log needs", skill="sentinel-discovery"),
     Command("ingest", MUTATING, _ingest, skill="sentinel-discovery"),
     Command("retrieve", READ_ONLY, _retrieve, skill="sentinel-sync"),

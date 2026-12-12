@@ -32,7 +32,7 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 40 tools: the 39 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 41 tools: the 40 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
@@ -204,7 +204,7 @@ Which command refuses under which condition. "Before `/ingest`" means `01_discov
 
 ## Command index
 
-All 40 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 4 exempt; 39 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 5 exempt; 40 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -212,6 +212,7 @@ All 40 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30
 | Setup | [`/setup`](#setup) | exempt | | Turn on semantic memory (the one download Sentinel makes, only when you ask) |
 | Setup | [`/init`](#init) | exempt | | Create a project workspace |
 | Setup | [`/dashboard`](#dashboard) | exempt | | Portfolio view of every workspace |
+| Setup | [`/migrate`](#migrate) | exempt | | Move a 0.5x workspace into the new folder layout, once |
 | Discover | [`/ingest`](#ingest) | mutating | | Bring in raw input, create discovery artifacts |
 | Discover | [`/sync`](#sync) | mutating | | Bring in changes, meeting notes, feedback |
 | Discover | [`/harvest`](#harvest) | mutating | | Bring in a tagged harvest of an existing codebase |
@@ -423,6 +424,47 @@ python -m sentinel /dashboard --theme my-theme.json
 **Next step.** `/status PROJECT_ID` on the project you want to work on.
 
 **See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
+
+---
+
+## `migrate`
+
+**Ask it like this.** Tell the assistant: "This workspace is from Sentinel 0.5x. Show me what moving it to the new folders would do." Then, after reading the report: "Move it."
+
+**What it does.** Moves a workspace written by Sentinel 0.5x (numbered `0x_` folders, `memory.lancedb/`, `.series_work/`, flat under `workspaces/PROJECT_ID/`) into the new layout, once: `1_sources/<kind>/`, `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/`, `.sentinel/state/` and `.sentinel/cache/`, inside its client folder (`workspaces/<CLIENT or _own>/projects/PROJECT_ID/`). Ids never change, and every old source path still resolves: each moved source keeps its old path as an alias on its `F-NN` row. Without `--apply` it moves nothing and writes only the report.
+
+**Type.** Exempt. On a workspace in the 0.5x layout every other command except `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`).
+
+**Use it when.** A command says the workspace uses the 0.5x layout.
+
+**Syntax.**
+
+```text
+/migrate ALTA_PROV
+/migrate ALTA_PROV --apply
+/migrate ALTA_PROV --client COMPRAS --apply
+python -m sentinel /migrate ALTA_PROV --dry-run
+```
+
+**Options.**
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `--apply` | flag | off | Move the files. Without it the command is a dry run. |
+| `--dry-run` | flag | on | Write only the report. The default, accepted to say it explicitly. |
+| `--client` | a client id | `_own` | The client folder the project moves into (`workspaces/COMPRAS/projects/ALTA_PROV/`); a new client folder gets its `.sentinel/state/client.json`. |
+
+**Reads.** Every file of the 0.5x workspace, its state and its source manifest.
+
+**Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md` (inside the 0.5x folder): every file, where it goes and why, the files never registered, and the path strings no rule maps. With `--apply`: a backup `.sentinel/cache/migration_backup.zip` first, then every file in its new place, the rewritten path strings, `layout_version: 2` in `.sentinel/state/state.json`, the same two reports, and the memory rebuilt (`/reindex --full`). Two old files that land on one name get a `-2` suffix; a file no rule covers goes to `2_work/unmapped/`; nothing is deleted but empty old folders. `memory.context_folders` leaves `sentinel.config.yaml`, and the workspace `.gitignore` gets the new rules, keeping the lines you added. An interrupted run (a file another program holds open) resumes from its journal on the next `--apply`.
+
+**Refuses when.** A destination of the new layout already holds other content (a workspace half moved by hand) → exit 2, listing the files in `conflicts`; nothing is moved. `--client` breaks the `PROJECT_ID` rules or is `_own` or `_template` → exit 3.
+
+**You get.** `moved`, `not_registered` (the next `/sync` registers them), `unmapped_files`, `unmapped_strings`, `rewritten` and the report paths. A second run on a migrated workspace is a no-op (`already_v2`).
+
+**Next step.** After the dry run, read `2_work/migration_report.md`, then `/migrate PROJECT_ID --apply`; after it, `/status PROJECT_ID` and `/health PROJECT_ID`.
+
+**See also.** [`doctor`](#doctor) · [`status`](#status).
 
 ---
 

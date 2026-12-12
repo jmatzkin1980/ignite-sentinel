@@ -294,18 +294,27 @@ def row_for_hash(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None
     return next((row for row in manifest.get("registry", []) if row.get("hash") == digest), None)
 
 
-def row_for_path(manifest: dict[str, Any], path: str) -> dict[str, Any] | None:
-    """The row one of whose paths (current path or alias) is `path`: the same key, or a key ending in it (a citation
-    relative to the project, such as a 0.5x raw-sources path that `/migrate` kept as an alias). Windows separators
-    and letter case do not matter."""
+def row_for_path(manifest: dict[str, Any], path: str, *, records: bool = True) -> dict[str, Any] | None:
+    """The row one of whose paths (current path, alias or copy) is `path`: the same key, or a key ending in it (a
+    citation relative to the project, such as a 0.5x raw-sources path that `/migrate` kept as an alias). A path the
+    registry only knows as a manifest record of the row (the outside original a file was copied from, record
+    `outside_origin`) names the row too, unless `records` is False (a by_baseline citation must name a file of the
+    workspace, ruling R1). Windows separators and letter case do not matter."""
     wanted = str(path).replace("\\", "/").strip("/").casefold()
     if not wanted:
         return None
-    for row in manifest.get("registry", []):
-        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
-            text = str(key).replace("\\", "/").casefold()
-            if text == wanted or text.endswith("/" + wanted):
-                return row
+
+    def names(key: object) -> bool:
+        text = str(key).replace("\\", "/").casefold()
+        return text == wanted or text.endswith("/" + wanted)
+
+    rows = manifest.get("registry", [])
+    for row in rows:
+        if any(names(key) for key in [*(row.get("paths") or []), *(row.get("copies") or [])]):
+            return row
+    for key, record in (manifest.get("sources") or {}).items() if records else ():
+        if isinstance(record, dict) and record.get("source_id") and names(key):
+            return find_row(manifest, str(record["source_id"]))
     return None
 
 

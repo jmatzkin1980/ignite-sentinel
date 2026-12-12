@@ -130,6 +130,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("migration_report_json", "", f"{STATE}/migration_report.json"),
     _f("migration_report_md", "", "2_work/migration_report.md"),
     _f("migration_backup", "", f"{CACHE}/migration_backup.zip"),
+    _f("migration_journal", "", f"{STATE}/migration_journal.json"),  # /migrate --apply: the step it resumes from
     _d("unmapped_dir", "", UNMAPPED_DIR),
     _d("originals_dir", "", f"{CACHE}/originals"),
     _d("extracted_dir", "", f"{STATE}/extracted"),
@@ -795,8 +796,9 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
         return f"{base}/{name}" if name else base
     if key in ("raw_change_request", "answers_dir"):
         change = _row_change(_normalize(rel_path), row, change_of)
-        if key == "raw_change_request" and change is None:
+        if key == "raw_change_request" and change is None and name:
             return None  # spec §9: to the row's change; an unknown change is unmapped and reported, never guessed
+        # the folder itself (a citation of `09_request/`, no file): the request kind of `1_sources/` (Task 12)
     entry = CATALOG[key]
     try:
         _check(entry, change, release)
@@ -808,26 +810,35 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
 # --- rewriting path strings inside governed text --------------------------------------------------------------
 
 _PATH_CHARS = r"[^\s`'\"()<>|\[\]{},;]"
+# Inside JSON text a backslash is an escape: `\\` is one separator, `\n` (or `\t`, `\"`) ends the path (Task 12).
+_JSON_PATH_CHARS = r"(?:\\\\|[^\s`'\"()<>|\[\]{},;\\])"
+_JSON_ESCAPE_BEFORE = r"|(?<=\\[nrt])"  # a path right after an escaped newline or tab starts a path too
 _WINDOWS_HEAD_RE = re.compile(r"[A-Za-z]:[\\/]|\\\\")  # a drive or a UNC head: written back with forward slashes
 _TRAILING = ".:"
 
 
 def rewrite_paths(text: str, mapper: Callable[[str], str | None], project_id: str,
-                  client: str = DEFAULT_CLIENT) -> tuple[str, list[str]]:
+                  client: str = DEFAULT_CLIENT, *, json_text: bool = False) -> tuple[str, list[str]]:
     """Rewrite workspace paths in ``text`` with ``mapper`` (legacy relative path -> v2 relative path).
 
     Recognized: ``workspaces/<pid>/...`` and ``workspaces/<client>/projects/<pid>/...`` (also inside an absolute
     path, with ``\\`` or doubled ``\\\\`` separators and any letter case), which come back as
     ``workspaces/<client>/projects/<project_id>/<v2>`` (a Windows absolute head in forward slashes); and relative paths that start with a legacy segment, which stay
-    relative. An anchor (``#...``) is kept. Returns the text and the paths no rule mapped (left as they were).
+    relative. An anchor (``#...``) and a trailing ``/`` (a folder citation) are kept. ``json_text``: ``text`` is JSON,
+    where ``\\n`` is an escaped newline that ends a path, never a separator. Returns the text and the paths no rule
+    mapped (left as they were).
     """
+    chars = _JSON_PATH_CHARS if json_text else _PATH_CHARS
+    after_escape = _JSON_ESCAPE_BEFORE if json_text else ""
     pid = re.escape(project_id)
     sep = r"[/\\]{1,2}"
     prefixed = re.compile(
-        rf"(?<![\w.\-])workspaces{sep}(?:(?P<client>[^/\\\s`'\"]+){sep}projects{sep})?(?P<pid>{pid}){sep}(?P<rest>{_PATH_CHARS}+)",
+        rf"(?:(?<![\w.\-]){after_escape})workspaces{sep}(?:(?P<client>[^/\\\s`'\"]+){sep}projects{sep})?(?P<pid>{pid}){sep}"
+        rf"(?P<rest>{chars}+)",
         re.IGNORECASE)
     bare = re.compile(
-        rf"(?<![\w.\-/\\])(?P<rest>(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:{sep}{_PATH_CHARS}*)?)",
+        rf"(?:(?<![\w.\-/\\]){after_escape})(?P<rest>(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)"
+        rf"(?:{sep}{chars}*)?)",
         re.IGNORECASE)
     unmapped: list[str] = []
 
@@ -846,7 +857,8 @@ def rewrite_paths(text: str, mapper: Callable[[str], str | None], project_id: st
                 unmapped.append(core)
                 return None
             mapped = normalized
-        return mapped + tail
+        slash = "/" if path.endswith(("/", "\\")) and normalized and not mapped.endswith("/") else ""
+        return mapped + slash + tail
 
     def on_prefixed(match: re.Match[str]) -> str:
         new = convert(match.group("rest"))
@@ -857,7 +869,7 @@ def rewrite_paths(text: str, mapper: Callable[[str], str | None], project_id: st
     out, last = [], 0
     for match in prefixed.finditer(text):
         chunk, new = text[last:match.start()], on_prefixed(match)
-        head = re.search(f"{_PATH_CHARS}*$", chunk).group(0) if new != match.group(0) else ""
+        head = re.search(f"{chars}*$", chunk).group(0) if new != match.group(0) else ""
         if head and "\\" in head and _WINDOWS_HEAD_RE.match(head):
             out.append(_rewrite_bare(chunk[:-len(head)], bare, convert))
             out.append(re.sub(r"\\{1,2}", "/", head))

@@ -396,6 +396,20 @@ def append_text(path: Path | str, text: str, *, root: Path | str | None = None, 
     return append_bytes(path, _translate_newlines(text, newline).encode("utf-8"), root=root)
 
 
+def move(source: Path | str, destination: Path | str, *, root: Path | str | None = None) -> Path:
+    """H29a (/migrate): move a file or a folder with ``os.replace``, confined like a write; nothing is copied, so
+    nothing is ever half-written. A destination another program holds is retried like ``_replace_with_retry`` and then
+    raises ``WorkspaceBusy``; the source is left where it was."""
+    origin = Path(os.path.abspath(source))
+    target = confine(destination, root)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    for path in (origin, target):
+        _invalidate_json_cache(path)
+        _READ_SNAPSHOTS.pop(_normalized_path(path), None)
+    _replace_with_retry(str(origin), target)
+    return target
+
+
 def remove(path: Path | str, *, root: Path | str | None = None) -> bool:
     """IMP-299: delete a file, or an empty folder, confined like a write. False when it was already gone."""
     destination = confine(path, root)

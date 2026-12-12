@@ -43,6 +43,7 @@ from .gaps import candidate_options_for_gap, expected_format_for_gap, parse_gap_
 TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("doctor", "Validate that Ignite Sentinel is ready in this repository.", []),
     ("dashboard", "Generate the local read-only HTML portfolio dashboard for all workspaces.", []),
+    ("migrate", "Move a 0.5x workspace (numbered 0x_ folders) into the v2 layout, once (H29a). Without apply it only writes the report (2_work/migration_report.md): every file and where it goes. With apply=true it refuses before moving anything when a destination already holds other content, writes a backup zip, moves every file (ids never change; each old source path stays an alias of its F-NN row), rewrites the paths, sets layout_version 2 and rebuilds the memory; a second run is a no-op. client puts the project under workspaces/<client>/projects/.", ["project_id"]),
     ("init", "Create a new Sentinel project workspace.", ["project_id"]),
     ("ingest", "Ingest raw client/domain evidence and run inquisitive discovery. With change=true (IMP-382) the source opens a CHG-nnn, a change or new feature on an existing system, with only its scope round (objective, users, scope, product as-is/to-be) in 01_discovery/CHG-nnn/gaps.md; the project's requirement and gaps are not touched. With replace=true (IMP-450) the decided EARS rules and the open GAP-COV/GAP-SPLIT questions are kept; an element the new file no longer mentions, whose rules are decided, opens GAP-COV (replace or complement), unless the file retires the rule with a `Delta: REMOVED` line naming its id or quoting it (result: replaced.rules_carried, rules_retired, questions_opened, questions_carried, questions_retired, questions_released, gaps_reopened; answered_gaps_reopened counts only the answered gaps open again).", ["project_id", "source"]),
     ("gaps", "Regenerate the discovery gap ledger (01_discovery/gaps.md; the client gets the interview export). With id and disposition (accepted, rejected or irrelevant; rejected and irrelevant need a reason), record the BA's disposition on a gap an agentic channel raised (IMP-271 / F7). On a GAP-CHG (IMP-337) accepted applies the change (reopens the gap or invalidates the assumption) and rejected closes it as a false alarm. With change=CHG-nnn (IMP-382) regenerates that change's gap file 01_discovery/CHG-nnn/gaps.md instead of the project's. With change, id and impact (construccion or operativo) plus reason (IMP-406) it classes an open non-blocking question as a deferred item that holds back the build or one that is only operational; unclassed ones count as construccion and keep the change verdict NOT_READY. With change, id and accept_prior (IMP-410) it closes a question an earlier decision already answered (status PRE_DECIDED) with that decision; answering it differently in /resolve-gaps overrides it.", ["project_id"]),
@@ -373,6 +374,10 @@ def build_server():
     @tool(name="sentinel_dashboard", description=TOOL_DESCRIPTIONS["dashboard"])
     def sentinel_dashboard(open_browser: bool = False, theme: str = "") -> dict:
         return run_cli(dashboard_arguments(open_browser, theme))
+
+    @tool(name="sentinel_migrate", description=TOOL_DESCRIPTIONS["migrate"])
+    def sentinel_migrate(project_id: str, client: str = "", apply: bool = False) -> dict:
+        return run_cli(["migrate", project_id] + (["--client", client] if client else []) + (["--apply"] if apply else []))
 
     @tool(name="sentinel_init", description=TOOL_DESCRIPTIONS["init"])
     def sentinel_init(project_id: str, brief_version: int = 0) -> dict:
