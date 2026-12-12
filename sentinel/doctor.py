@@ -115,6 +115,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         command_surface_parity_check(),
         network_isolation_check(),
         project_ids_check(root),
+        legacy_workspaces_check(root),
         workspace_portability_check(root),
         leftover_input_check(root),
         cache_tracked_check(root),
@@ -155,6 +156,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         vendored_mermaid_check(root),
         user_themes_check(root),
         project_ids_check(root),
+        legacy_workspaces_check(root),
         workspace_portability_check(root),
         *docs_command_mentions_checks(root),
         dashboard_artifact_check(root),
@@ -1243,6 +1245,43 @@ def project_ids_check(root: Path) -> dict[str, str]:
     if findings:
         return {"name": name, "status": "WARN", "detail": "; ".join(findings)}
     return {"name": name, "status": "PASS", "detail": "all workspace ids are valid"}
+
+
+def _legacy_path_example(folder: Path) -> str:
+    """One old -> new path of a 0.5x workspace (spec §9: ``layout.legacy_to_new`` explains an old path): its gaps file
+    when it has one, else its first file the map moves."""
+    preferred = layout.CATALOG["gaps"].legacy
+    files = (path.relative_to(folder).as_posix() for path in sorted(folder.rglob("*")) if path.is_file())
+    for relative in (preferred, *files):
+        if (folder / relative).is_file():
+            new = layout.legacy_to_new(relative)
+            if new and new != relative:
+                return f"{relative} -> {new}"
+    return ""
+
+
+def legacy_workspaces_check(root: Path) -> dict[str, str]:
+    """H29a (spec §9, B10): a 0.5x workspace runs only /migrate, /doctor, /dashboard, /status and /next; name each one
+    with its /migrate step and one example of where its paths go."""
+    from .core.paths import is_valid_project_id
+
+    name = "legacy workspaces"
+    found = [folder for folder in _workspace_folders(root)
+             if is_valid_project_id(folder.name) and layout.is_legacy_workspace(folder)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "every workspace uses the current layout"}
+    items = []
+    for folder in found:
+        example = _legacy_path_example(folder)
+        where = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else folder.as_posix()
+        items.append(f"{folder.name} ({where}): run /migrate {folder.name} (a dry run that writes the report), then "
+                     f"/migrate {folder.name} --apply" + (f"; for example {example}" if example else ""))
+    return {
+        "name": name,
+        "status": "WARN",
+        "detail": (f"{len(found)} workspace(s) use the 0.5x layout and run only /migrate, /doctor, /dashboard, /status "
+                   "and /next: " + "; ".join(items)),
+    }
 
 
 def workspace_portability_check(root: Path) -> dict[str, str]:
