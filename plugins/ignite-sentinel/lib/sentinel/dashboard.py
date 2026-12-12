@@ -11,7 +11,9 @@ from typing import Any, Callable
 
 from .gaps import parse_gap_rows
 from .core import layout
-from .core.paths import is_valid_project_id, project_dirs, workspace_citation, workspace_path, workspace_relative
+from .core.paths import (
+    is_valid_project_id, project_client, project_dirs, workspace_citation, workspace_path, workspace_relative,
+)
 from .core.local_browser import open_local_file
 from .shell import (
     content_fingerprint, fill, json_for_script, provenance_section, render_shell, template_text, theme_argument_for_display,
@@ -117,6 +119,7 @@ PAGE_TEXT = {
         "nav_grid": "Workspaces",
         "nav_legend": "Leyenda",
         "nav_provenance": "Procedencia",
+        "nav_legacy": "Layout 0.5x: necesitan /migrate",
         "legend_title": "Leyenda de colores",
     },
     "en": {
@@ -134,6 +137,7 @@ PAGE_TEXT = {
         "nav_grid": "Workspaces",
         "nav_legend": "Legend",
         "nav_provenance": "Provenance",
+        "nav_legacy": "0.5x layout: needs /migrate",
         "legend_title": "Colour legend",
     },
 }
@@ -355,21 +359,27 @@ def collect_dashboard_model(root: str | Path = ".") -> dict[str, Any]:
     root_path = Path(root).resolve()
     workspaces_dir = root_path / "workspaces"
     workspaces: list[dict[str, Any]] = []
+    legacy: list[dict[str, str]] = []
     if not workspaces_dir.exists():
         return _portfolio_model(root_path, [])
 
     old_cwd = Path.cwd()
     os.chdir(root_path)
     try:
-        for candidate in project_dirs(root_path):  # H29a: the projects of every client
-            if not layout.artifact_path(candidate, "state").exists() or layout.is_legacy_workspace(candidate):
-                continue  # a 0.5x workspace runs only /migrate, /doctor, /status and /next (B10)
+        for candidate in project_dirs(root_path):  # H29a: the projects of every client, _own first
             if not is_valid_project_id(candidate.name) or candidate.resolve().parent != candidate.parent.resolve():
                 continue  # IMP-243: the dashboard shows what commands can act on (see /doctor "workspace ids")
+            if layout.is_legacy_workspace(candidate):
+                # a 0.5x workspace runs only /migrate, /doctor, /status and /next (B10): listed with its step, no card
+                legacy.append({"project_id": candidate.name, "path": candidate.relative_to(root_path).as_posix(),
+                               "command": f"/migrate {candidate.name}"})
+                continue
+            if not layout.artifact_path(candidate, "state").exists():
+                continue
             workspaces.append(_workspace_model(candidate.name, root_path))
     finally:
         os.chdir(old_cwd)
-    return _portfolio_model(root_path, workspaces)
+    return _portfolio_model(root_path, workspaces, legacy)
 
 
 def _json_for_script(value: Any) -> str:
@@ -452,10 +462,20 @@ def _nav(model: dict[str, Any]) -> str:
     parts += [f'<li><a href="#{anchor}">{label}</a></li>' for anchor, label in links]
     parts.append("</ul>")
     if model["workspaces"]:
-        parts.append("<h2>Workspaces</h2><ul>")
-        for workspace in model["workspaces"]:
-            pid = html.escape(str(workspace["project_id"]), quote=True)
-            parts.append(f'<li><button type="button" data-open-ws="{pid}">{pid}</button></li>')
+        parts.append("<h2>Workspaces</h2>")
+        by_client: dict[str, list[str]] = {}
+        for workspace in model["workspaces"]:  # already in client order (`_own` first), then by id
+            by_client.setdefault(str(workspace.get("client") or layout.DEFAULT_CLIENT), []).append(str(workspace["project_id"]))
+        for client, project_ids in by_client.items():  # H29a (spec §10): grouped by client
+            parts.append(f"<h3>{html.escape(client)}</h3><ul>")
+            for project_id in project_ids:
+                pid = html.escape(project_id, quote=True)
+                parts.append(f'<li><button type="button" data-open-ws="{pid}">{pid}</button></li>')
+            parts.append("</ul>")
+    if model.get("legacy"):
+        parts.append(f"<h2>{html.escape(text['nav_legacy'])}</h2><ul>")
+        for item in model["legacy"]:
+            parts.append(f"<li><code>{html.escape(str(item['command']))}</code></li>")
         parts.append("</ul>")
     return "".join(parts)
 
@@ -487,11 +507,12 @@ def _provenance_section(provenance: dict[str, Any], theme_arg: str, language: st
     )
 
 
-def _portfolio_model(root: Path, workspaces: list[dict[str, Any]]) -> dict[str, Any]:
+def _portfolio_model(root: Path, workspaces: list[dict[str, Any]], legacy: list[dict[str, str]] | None = None) -> dict[str, Any]:
     return {
         "language": portfolio_language([str(ws.get("language")) for ws in workspaces]),
         "kpis": _kpis(workspaces),
         "workspaces": workspaces,
+        "legacy": legacy or [],  # H29a: 0.5x workspaces, each with its /migrate step (spec §9)
         "provenance": _provenance(root, workspaces),
     }
 
@@ -561,6 +582,7 @@ def _workspace_model(project_id: str, root: Path) -> dict[str, Any]:
         status = {**status, "knowledge_ledger": {**ledger, "path": ledger_path}}
     model = {
         **status,
+        "client": project_client(project_id, root),  # H29a: the client folder the project lives in
         "language": language,
         "backlog_rollup": backlog_rollup,
         "updated_at": state.get("updated_at") or _mtime_iso(layout.artifact_path(base, "state")),
