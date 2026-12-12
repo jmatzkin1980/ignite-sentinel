@@ -160,7 +160,19 @@ def unpack_legacy_as(folder: Path, project_id: str = "PROV_LEG") -> Path:
             continue
         text = text.replace("{WORK}", folder.resolve().as_posix()).replace("ALTA_PROV", project_id)
         target.write_bytes(text.encode("utf-8"))
+    add_runtime_leftovers(base)
     return base
+
+
+def add_runtime_leftovers(base: Path) -> None:
+    """What a 0.5x workspace that ever ran a command also holds and the fixture lacks: the command lock (truncated, never
+    deleted; B4) and the orphan temporary file of an interrupted atomic write (`io.write_bytes`). /migrate never moves
+    them as the user's files."""
+    lock = base / ".sentinel" / "lock"
+    lock.parent.mkdir(parents=True, exist_ok=True)
+    lock.write_text("pid=4242 command=sync\n", encoding="utf-8")
+    (base / "01_discovery").mkdir(parents=True, exist_ok=True)
+    (base / "01_discovery" / ".gaps.md.k3j2x9.tmp").write_text("half a gaps.md\n", encoding="utf-8")
 
 
 def json_text(res) -> str:

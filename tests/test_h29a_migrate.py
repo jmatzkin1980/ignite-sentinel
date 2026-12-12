@@ -188,6 +188,20 @@ class TestMigrateApply(SharedBuild):
         self.assertNotIn(".sentinel/state/migration_journal.json", self.after)  # the journal goes once the run ends
         self.assertTrue(set(REPORT_FILES) <= set(self.after))
 
+    def test_runtime_leftovers_are_not_migrated(self) -> None:
+        """Critical 1 (review): the 0.5x lock and an orphan temp file are Sentinel's runtime files. They are not a
+        conflict and are not moved; they are removed and kept in the backup zip."""
+        import zipfile
+
+        self.shared()
+        for rel in (".sentinel/lock", "01_discovery/.gaps.md.k3j2x9.tmp"):
+            self.assertIn(rel, self.result["runtime_files"])
+        self.assertEqual([k for k in self.after if k == ".sentinel/lock" or k.endswith(".tmp")], [])
+        with zipfile.ZipFile(self.new_base / ".sentinel" / "cache" / "migration_backup.zip") as archive:
+            names = set(archive.namelist())
+        self.assertTrue({".sentinel/lock", "01_discovery/.gaps.md.k3j2x9.tmp"} <= names)
+        self.assertIn(".tmp", report_line(self.new_base, ".gaps.md.k3j2x9.tmp"))
+
     def test_validate_and_health_say_what_0_47_0_said_and_every_id_resolves(self) -> None:
         self.shared()
         self.assertEqual((self.validate.code, self.validate.json["verdict"]), (0, "VALID"), self.validate.json.get("findings"))
@@ -400,6 +414,67 @@ class TestMigrateConflict(_Legacy):
         self.assertEqual(files_under(self.new_base), ["1_sources/request/otro.md"])
         self.assertEqual(held.read_text(encoding="utf-8"), "Un archivo que ya estaba.\n")
         self.assertFalse((self.base / ".sentinel" / "state" / "migration_journal.json").exists())
+
+
+class TestMigrateClientGuard(_Legacy):
+    """I3 (review): `--client` never names a 0.5x project or another folder that is not a client; refused before moving."""
+
+    def everything(self) -> dict[str, str]:
+        return {k: v for k, v in snapshot(self.dir / "workspaces").items() if not k.endswith("/.sentinel/cache/lock")}
+
+    def test_client_named_after_a_flat_project_is_refused(self) -> None:
+        drop(self.dir / "workspaces" / "COMPRAS", "state.json", '{"project_id": "COMPRAS"}\n')
+        drop(self.dir / "workspaces" / "COMPRAS", "01_discovery/gaps.md", "# Gaps de COMPRAS\n")
+        before = self.everything()
+        for argv in (("--apply",), ()):
+            res = cli("migrate", PID, "--client", "COMPRAS", *argv)
+            self.assertEqual(res.code, 3, res.out[-300:] + res.err[-300:])
+            self.assertIn("not a client", res.err)
+        self.assertEqual(self.everything(), before)
+
+    def test_client_named_after_any_other_folder_is_refused(self) -> None:
+        drop(self.dir / "workspaces" / "OTRO", "notas.txt", "una carpeta cualquiera\n")
+        before = self.everything()
+        res = cli("migrate", PID, "--client", "OTRO", "--apply")
+        self.assertEqual(res.code, 3, res.out[-300:] + res.err[-300:])
+        self.assertEqual(self.everything(), before)
+
+
+class TestMigrateRestoredBackup(_Legacy):
+    def test_restored_backup_migrates_again(self) -> None:
+        """I4 (review): the backup holds no journal, so a workspace restored from it is planned anew and moved again;
+        the project resolves to the migrated data, never to an empty v2 shell."""
+        import shutil
+        import zipfile
+
+        ok("migrate", PID, "--apply")
+        backup = self.dir / "backup.zip"
+        shutil.copy(self.new_base / ".sentinel" / "cache" / "migration_backup.zip", backup)
+        with zipfile.ZipFile(backup) as archive:
+            names = archive.namelist()
+            self.assertNotIn(".sentinel/state/migration_journal.json", names)
+            self.assertEqual([n for n in names if "migration_report" in n], [])
+            shutil.rmtree(self.new_base)
+            archive.extractall(self.base)
+        again = ok("migrate", PID, "--apply").json
+        self.assertTrue(again["applied"])
+        self.assertGreater(again["moved"], 0)
+        state = load_json(self.new_base / ".sentinel" / "state" / "state.json")
+        self.assertEqual(state["layout_version"], 2)
+        self.assertEqual(state["phase"], load_json(LEGACY / "state.json")["phase"])
+        self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
+        self.assertGreater(ok("status", PID, "--full").json["gap_counts"]["total"], 0)
+
+    def test_a_stale_journal_in_the_flat_folder_is_not_resumed(self) -> None:
+        """I4: a journal past the folder move found in the flat folder (an older backup restored) is ignored."""
+        drop(self.base, ".sentinel/state/migration_journal.json",
+             json.dumps({"version": 1, "project_id": PID, "client": "_own", "step": 2,
+                         "plan": {"project_id": PID, "client": "_own", "moves": [], "rewrites": [], "unmapped": [],
+                                  "conflicts": [], "already_v2": False}}))
+        again = ok("migrate", PID, "--apply").json
+        self.assertGreater(again["moved"], 0)
+        self.assertTrue((self.new_base / "2_work" / "gaps.md").is_file())
+        self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
 
 
 class TestMigrateInterrupted(_Legacy):

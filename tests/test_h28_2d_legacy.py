@@ -21,6 +21,7 @@ from pathlib import Path
 
 from sentinel.core.graph import load_graph
 from tests.guide_paths import ROOT
+from tests.h29a_support import add_runtime_leftovers
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
 
 _BACKEND = JsonBackend()
@@ -61,7 +62,7 @@ def unpack_legacy(folder: Path) -> Path:
 def migrated_legacy(folder: Path) -> Path:
     """H29a (0.55.0): the 0.47.0 workspace unpacked, then moved to the v2 layout by `/migrate --apply` (the only way
     today's commands read it); returns the migrated project folder."""
-    unpack_legacy(folder)
+    add_runtime_leftovers(unpack_legacy(folder))  # the lock and temp file of a workspace that ran commands
     ok("migrate", P, "--apply")
     return folder / "workspaces" / "_own" / "projects" / P
 

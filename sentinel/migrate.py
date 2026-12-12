@@ -54,7 +54,7 @@ STEPS = 7
 LEGACY_STATE = layout.CATALOG["state"].legacy                    # state.json at the root of the flat folder
 LEGACY_MANIFEST = layout.CATALOG["source_manifest"].legacy       # 00_raw/source_manifest.json
 _V2_HEADS = tuple(f"{door}/" for door in layout.DOORS) + (f"{layout.STATE}/", f"{layout.CACHE}/")
-_REWRITE_ROOTS = ("2_work", "3_deliverables", "4_changes", layout.STATE)
+_REWRITE_ROOTS = tuple(door for door in layout.DOORS if door != layout.rel("sources_root")) + (layout.STATE,)
 _REWRITE_SUFFIXES = (".md", ".json", ".jsonl")
 _CHANGE_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
 _HASH_RE = re.compile(r"\b[0-9a-f]{64}\b")
@@ -71,6 +71,10 @@ _PAYLOAD_KEYS = {"refinements_dir": "refinements_payload_dir", "compositions_dir
                  "self_review_dir": "self_review_payload_dir", "feedback_dir": "feedback_payload_dir"}
 # B4: the 0.5x `.sentinel/` sub-folders that become empty once their files moved.
 _LEGACY_SENTINEL_DIRS = tuple(layout.CATALOG[key].legacy for key in ("hand_edits_dir", "themes_dir")) + (".sentinel/derived",)
+# Critical 1 (review): Sentinel's runtime files, never the user's -- the command locks (the 0.5x one, truncated but never
+# deleted, B4; the v2 one /migrate itself holds) and the orphan temporary file of an interrupted atomic write.
+_RUNTIME_LOCKS = tuple(rel.casefold() for rel in (layout.CATALOG["lock"].legacy, layout.rel("lock")))
+_TEMP_RE = re.compile(r"^\..+\.tmp$|\.partial$", re.IGNORECASE)
 _LEGACY_TOP = re.compile(r"^(?:00_raw|0[0-9]_[a-z][a-z_]*|memory\.lancedb|\.series_work)(?:/|$)", re.IGNORECASE)
 
 TEXT = {
@@ -99,6 +103,11 @@ TEXT = {
         "config_note": "sentinel.config.yaml: se quitó memory.context_folders (lo reemplaza la tabla de kinds).",
         "gitignore_note": ".gitignore del workspace: reglas v2; se conservaron las líneas propias.",
         "reindex_failed": "La memoria no se pudo reconstruir ({error}); corré /reindex {project} --full.",
+        "client_not_client": "--client {client!r} nombra una carpeta que no es un cliente (un proyecto 0.5x u otra "
+                             "carpeta): workspaces/{client}/; nada se movió",
+        "client_not_client_next": "Elegí otro nombre de --client, o migrá primero ese proyecto con /migrate {client}.",
+        "runtime": "Archivos de runtime de Sentinel (no se migran; se borran y quedan en el backup)",
+        "dest_exists": "el destino {path} ya existe con otro contenido",
     },
     "en": {
         "no_workspace": "there is neither a 0.5x nor a migrated workspace for {project}",
@@ -125,6 +134,11 @@ TEXT = {
         "config_note": "sentinel.config.yaml: memory.context_folders removed (the kind table replaces it).",
         "gitignore_note": "workspace .gitignore: v2 rules; your own lines were kept.",
         "reindex_failed": "The memory could not be rebuilt ({error}); run /reindex {project} --full.",
+        "client_not_client": "--client {client!r} names a folder that is not a client (a 0.5x project or another "
+                             "folder): workspaces/{client}/; nothing was moved",
+        "client_not_client_next": "Choose another --client name, or migrate that project first with /migrate {client}.",
+        "runtime": "Sentinel runtime files (not migrated; removed, and kept in the backup)",
+        "dest_exists": "the destination {path} already exists with other content",
     },
 }
 
@@ -149,6 +163,7 @@ class MigrationPlan:
     language: str = "en"
     resumed_step: int = 0
     notes: list[str] = field(default_factory=list)
+    runtime: list[str] = field(default_factory=list)  # Sentinel's locks and orphan temp files: never moved
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -168,6 +183,11 @@ def _root(root: Path | None) -> Path:
 
 def _flat(project_id: str, root: Path) -> Path:
     return root / "workspaces" / project_id
+
+
+def flat_workspace(project_id: str, root: Path | None = None) -> Path:
+    """The 0.5x folder ``workspaces/<pid>`` (the CLI locks it while /migrate moves it)."""
+    return _flat(project_id, _root(root))
 
 
 def _text(language: str) -> dict[str, str]:
@@ -192,6 +212,13 @@ def _norm(rel: object) -> str:
     while text.startswith("./"):
         text = text[2:]
     return text.strip("/")
+
+
+def _runtime_file(rel: str) -> bool:
+    """A command lock or the orphan temporary file of an interrupted write (``.<name>.<random>.tmp``, a ``.partial``
+    backup): Sentinel's own, never a file of the user, so it is never moved (a moved 0.5x lock would land on the lock
+    /migrate holds)."""
+    return rel.casefold() in _RUNTIME_LOCKS or bool(_TEMP_RE.search(rel.rsplit("/", 1)[-1]))
 
 
 def _stays(rel: str) -> bool:
@@ -286,9 +313,14 @@ def _language(state: dict[str, Any]) -> str:
     return "es" if state.get("project_language") == "es" else "en"
 
 
-def _check_client(client: str | None, language: str) -> None:
+def _check_client(client: str | None, language: str, root: Path | None = None) -> None:
     if client is not None and (not is_valid_project_id(client) or client in (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)):
         raise InputError(_text(language)["bad_client"].format(client=client))
+    folder = root / "workspaces" / client if client is not None and root is not None else None
+    if folder is not None and folder.exists() and not is_client_dir(folder):  # I3: never nest a project in a project
+        text = _text(language)
+        raise InputError(text["client_not_client"].format(client=client),
+                         next_step=text["client_not_client_next"].format(client=client))
 
 
 def plan_migration(project_id: str, client: str | None = None, root: Path | None = None) -> MigrationPlan:
@@ -297,7 +329,7 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
     root = _root(root)
     validate_project_id(project_id, root)
     flat = _flat(project_id, root)
-    _check_client(client, "en")
+    _check_client(client, "en", root)
     resumed = _find_journal(project_id, client, root)
     if resumed is not None:
         journal, _base = resumed
@@ -313,13 +345,15 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
         return MigrationPlan(project_id, migrated.parent.parent.name, [], [], [], [], True, _language(state))
     state = read_json(flat / LEGACY_STATE, {}) or {}
     language = _language(state)
-    _check_client(client, language)
+    _check_client(client, language, root)
     client = client or layout.DEFAULT_CLIENT
     manifest = read_json(flat / LEGACY_MANIFEST, {}) or {}
     rows = _rows_by_flat_path(manifest, project_id)
     change_of = _change_lookup(state, rows, project_id)
 
-    files = sorted((path for path in flat.rglob("*") if path.is_file()), key=lambda p: p.relative_to(flat).as_posix())
+    every = sorted((path for path in flat.rglob("*") if path.is_file()), key=lambda p: p.relative_to(flat).as_posix())
+    runtime = [path.relative_to(flat).as_posix() for path in every if _runtime_file(path.relative_to(flat).as_posix())]
+    files = [path for path in every if path.relative_to(flat).as_posix() not in runtime]
     existing = {path.relative_to(flat).as_posix().casefold(): path for path in files}
     taken: set[str] = set()
     moves: list[Move] = []
@@ -336,7 +370,7 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
         row = rows.get(rel.casefold())
         registered = str(row["id"]) if row else None
         payload = _payload_destination(rel)
-        new = payload or layout.legacy_to_new(rel, row=row, change_of=change_of)
+        new = payload or layout.legacy_to_new(rel, row=row, change_of=change_of) or _state_backup(rel)
         reason = "payload" if payload else "map"
         if new is None:
             new, reason = layout.unmapped_path(rel), "unmapped"
@@ -378,7 +412,15 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
         if new_text != text:
             rewrites.append(item.new)
         unmapped.extend(f"{item.new}: {value}" for value in dict.fromkeys(missed))
-    return MigrationPlan(project_id, client, moves, rewrites, unmapped, conflicts, False, language)
+    return MigrationPlan(project_id, client, moves, rewrites, unmapped, conflicts, False, language, runtime=runtime)
+
+
+def _state_backup(rel: str) -> str | None:
+    """Minor 1 (B4): any ``.sentinel/state.json.bak*`` (not only the two names of the catalog) goes to the state."""
+    head = layout.CATALOG["state_backup"].legacy
+    if rel.casefold().startswith(head.casefold()) and "/" not in rel[len(head):]:
+        return f"{layout.STATE}/{rel.rsplit('/', 1)[-1]}"
+    return None
 
 
 def _migrated_workspace(project_id: str, client: str | None, root: Path) -> Path | None:
@@ -406,8 +448,11 @@ def _find_journal(project_id: str, client: str | None, root: Path) -> tuple[dict
         path = _journal_path(base)
         if path.is_file():
             journal = read_json(path, {}) or {}
-            if journal.get("version") == JOURNAL_VERSION and journal.get("plan"):
-                return journal, base
+            if journal.get("version") != JOURNAL_VERSION or not journal.get("plan"):
+                continue
+            if base == bases[0] and int(journal.get("step", 1)) >= 2:
+                continue  # I4: a journal past the folder move cannot sit in the flat folder (a restored backup): plan anew
+            return journal, base
     return None
 
 
@@ -539,7 +584,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
     reindex = _reindex(plan)
     if reindex.get("error"):
         report["notes"].append(text["reindex_failed"].format(error=reindex["error"], project=plan.project_id))
-    moved_total = sum(1 for m in plan.moves if m.new != m.old and (target / m.new).exists())
+    moved_total = sum(1 for m in plan.moves if m.new != m.old and m.reason != "in place")  # Minor 9: the plan's moves
     result = {
         "project_id": plan.project_id, "client": plan.client, "applied": True, "moved": moved_total,
         "workspace": target.relative_to(root).as_posix(),
@@ -549,7 +594,9 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         "unmapped_strings": report["unmapped"], "rewritten": report["rewritten"], "notes": report["notes"],
         "reindex": reindex, "report": [layout.rel("migration_report_json"), layout.rel("migration_report_md")],
     }
+    result["runtime_files"] = list(plan.runtime)
     _write_reports(target, plan, result, applied=True)
+    _remove_runtime_files(target, plan)
     _remove_empty_legacy_folders(target)
     remove(_journal_path(target), root=target)
     forget_workspace(plan.project_id)
@@ -564,7 +611,9 @@ def _move_folder(flat: Path, target: Path, plan: MigrationPlan, root: Path) -> N
     if not flat.exists() and target.exists():
         return  # moved by the interrupted run
     _ensure_client(plan.client, root)
-    if target.is_dir() and not any(target.iterdir()):
+    if target.is_dir() and not any(path.is_file() for path in target.rglob("*")):  # Minor 5: only empty folders
+        for folder in sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+            remove(folder, root=target)
         remove(target, root=target.parent)
     relocate(flat, target, lambda: move(flat, target, root=root / "workspaces"))
     forget_workspace(plan.project_id)
@@ -578,12 +627,13 @@ def _backup(base: Path) -> None:
         return
     memory = layout.CATALOG["memory_dir"].legacy
     cache = layout.CACHE
+    own = {layout.rel(key) for key in ("migration_journal", "migration_report_json", "migration_report_md")}  # I4
     partial = backup.with_name(backup.name + ".partial")
     partial.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         for path in sorted(base.rglob("*")):
             rel = path.relative_to(base).as_posix()
-            if not path.is_file() or rel == memory or rel.startswith((memory + "/", cache + "/")):
+            if not path.is_file() or rel == memory or rel in own or rel.startswith((memory + "/", cache + "/")):
                 continue
             archive.write(path, rel)
     move(partial, backup, root=base)
@@ -599,6 +649,8 @@ def _apply_moves(base: Path, plan: MigrationPlan) -> int:
         source, destination = base / item.old, base / item.new
         if not source.exists():
             continue
+        if destination.exists() and destination.read_bytes() != source.read_bytes():  # Minor 4: never overwrite
+            raise InputError(_text(plan.language)["dest_exists"].format(path=item.new))
         _testing_failure(done_now)
         move(source, destination, root=base)
         done_now += 1
@@ -863,6 +915,14 @@ def _reindex(plan: MigrationPlan) -> dict[str, Any]:
     return {key: result[key] for key in ("indexed", "skipped", "embedded") if isinstance(result, dict) and key in result}
 
 
+def _remove_runtime_files(base: Path, plan: MigrationPlan) -> None:
+    """Step 7: the 0.5x lock and orphan temp files (in the backup zip); never the lock this command holds."""
+    for rel in plan.runtime:
+        path = base / rel
+        if rel.casefold() != layout.rel("lock").casefold() and path.is_file():
+            remove(path, root=base)
+
+
 def _remove_empty_legacy_folders(base: Path) -> None:
     """Step 7 (B3): only folders of the 0.5x layout left empty by the moves are removed; nothing else is deleted."""
     folders = sorted((p for p in base.rglob("*") if p.is_dir()), key=lambda p: len(p.parts), reverse=True)
@@ -907,8 +967,9 @@ def render_report(plan: MigrationPlan, result: dict[str, Any] | None, applied: b
         lines.append(f"| `{item.old}` | `{item.new}` | {_why(item, text)} |")
     rewritten = (result or {}).get("rewritten") if applied else plan.rewrites
     unmapped = (result or {}).get("unmapped_strings") if applied else plan.unmapped
+    runtime = [rel for rel in plan.runtime if rel.casefold() != layout.rel("lock").casefold()]
     for title, values in ((text["rewrites"], rewritten), (text["unmapped"], unmapped),
-                          (text["conflicts"], plan.conflicts)):
+                          (text["conflicts"], plan.conflicts), (text["runtime"], runtime)):
         lines += ["", f"## {title}", ""]
         lines += [f"- `{value}`" for value in values or []] or [text["none"]]
     notes = (result or {}).get("notes") or []
