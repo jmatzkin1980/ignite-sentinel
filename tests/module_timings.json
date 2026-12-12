@@ -1,1631 +1,1635 @@
 {
  "test_h28_2a3b_walk": {
-  "seconds": 1940.7,
+  "seconds": 2295.4,
   "tests": 28
  },
  "test_guide_scenarios_h28_covigent": {
-  "seconds": 1304.1,
+  "seconds": 1745.2,
   "tests": 19
  },
  "test_inc9d_walk": {
-  "seconds": 732.3,
+  "seconds": 825.7,
   "tests": 17
  },
+ "test_h29_rule_overlap": {
+  "seconds": 817.9,
+  "tests": 29
+ },
  "test_guide_scenarios_inc9d_coverage": {
-  "seconds": 694.8,
+  "seconds": 730.8,
   "tests": 22
  },
  "test_guide_scenarios_h28_prose_reanswer": {
-  "seconds": 666.1,
+  "seconds": 694.9,
   "tests": 14
  },
- "test_h27_change_release": {
-  "seconds": 657.8,
-  "tests": 32
- },
- "test_core_flow": {
-  "seconds": 653.6,
-  "tests": 44
- },
  "test_h28_2b2c_walk": {
-  "seconds": 586.0,
+  "seconds": 598.0,
   "tests": 9
  },
- "test_change_next": {
-  "seconds": 554.7,
-  "tests": 22
- },
  "test_guide_scenarios_h28_superseded": {
-  "seconds": 519.8,
+  "seconds": 590.4,
   "tests": 13
  },
- "test_consistency": {
-  "seconds": 483.1,
-  "tests": 19
+ "test_h27_change_release": {
+  "seconds": 579.8,
+  "tests": 32
  },
- "test_h27_consolidation_control": {
-  "seconds": 471.3,
+ "test_change_next": {
+  "seconds": 510.5,
   "tests": 22
  },
- "test_guide_scenarios_h28_2b2c_fixes": {
-  "seconds": 469.5,
-  "tests": 30
+ "test_h29_retired_specs": {
+  "seconds": 474.2,
+  "tests": 37
+ },
+ "test_h27_consolidation_control": {
+  "seconds": 439.9,
+  "tests": 22
+ },
+ "test_core_flow": {
+  "seconds": 429.0,
+  "tests": 44
  },
  "test_inc9a_change_series": {
-  "seconds": 463.8,
+  "seconds": 425.0,
   "tests": 6
  },
  "test_guide_scenarios_change": {
-  "seconds": 452.2,
+  "seconds": 401.7,
   "tests": 43
  },
- "test_h29_rule_overlap": {
-  "seconds": 438.5,
-  "tests": 27
+ "test_guide_scenarios_h28_2b2c_fixes": {
+  "seconds": 388.2,
+  "tests": 30
  },
- "test_h29_retired_specs": {
-  "seconds": 406.2,
-  "tests": 37
+ "test_consistency": {
+  "seconds": 387.5,
+  "tests": 19
  },
- "test_inc9c_review_fixes": {
-  "seconds": 382.7,
-  "tests": 7
+ "test_h29_reanswer_sync": {
+  "seconds": 369.9,
+  "tests": 14
  },
  "test_guide_scenarios_h28_replace": {
-  "seconds": 367.4,
+  "seconds": 352.1,
   "tests": 21
  },
  "test_inc9c_walk": {
-  "seconds": 365.8,
+  "seconds": 350.9,
   "tests": 5
  },
- "test_h27_change_final_fixes": {
-  "seconds": 334.1,
-  "tests": 10
- },
- "test_h29_reanswer_sync": {
-  "seconds": 323.6,
-  "tests": 14
- },
- "test_inc9d_coverage_change": {
-  "seconds": 323.4,
-  "tests": 43
- },
- "test_h27_change_quality": {
-  "seconds": 310.0,
-  "tests": 24
+ "test_inc9d_coverage_question": {
+  "seconds": 331.0,
+  "tests": 11
  },
  "test_inc9c_series_decisions": {
-  "seconds": 294.0,
+  "seconds": 323.0,
   "tests": 9
  },
  "test_h27_change_grouped_backlog": {
-  "seconds": 293.2,
+  "seconds": 320.6,
   "tests": 6
  },
  "test_inc9c_medium": {
-  "seconds": 284.1,
+  "seconds": 320.2,
   "tests": 10
  },
- "test_inc9d_coverage_question": {
-  "seconds": 242.5,
-  "tests": 11
+ "test_h27_change_final_fixes": {
+  "seconds": 311.5,
+  "tests": 10
  },
  "test_series_e2e": {
-  "seconds": 228.6,
+  "seconds": 309.7,
   "tests": 20
  },
- "test_h29_change_on_change": {
-  "seconds": 198.6,
-  "tests": 16
+ "test_h27_change_quality": {
+  "seconds": 303.8,
+  "tests": 24
  },
- "test_inc9a_deterministic": {
-  "seconds": 194.2,
-  "tests": 5
- },
- "test_guide_scenarios_h28_guard": {
-  "seconds": 191.7,
-  "tests": 11
+ "test_inc9c_review_fixes": {
+  "seconds": 303.5,
+  "tests": 7
  },
  "test_inc9d_upgrade_coverage": {
-  "seconds": 171.8,
+  "seconds": 263.2,
   "tests": 4
  },
+ "test_inc9d_coverage_change": {
+  "seconds": 262.9,
+  "tests": 43
+ },
+ "test_guide_scenarios_h28_guard": {
+  "seconds": 221.7,
+  "tests": 11
+ },
+ "test_inc9a_walk": {
+  "seconds": 206.5,
+  "tests": 3
+ },
+ "test_inc9a_deterministic": {
+  "seconds": 197.1,
+  "tests": 5
+ },
+ "test_h27_change_prd": {
+  "seconds": 189.0,
+  "tests": 8
+ },
  "test_guide_scenarios_inc9d_series": {
-  "seconds": 169.2,
+  "seconds": 176.9,
   "tests": 8
  },
  "test_inc9c_overruled_value": {
-  "seconds": 167.7,
+  "seconds": 176.2,
   "tests": 6
  },
- "test_guide_scenarios_project": {
-  "seconds": 165.0,
-  "tests": 49
+ "test_h29_change_on_change": {
+  "seconds": 174.3,
+  "tests": 16
  },
- "test_inc9a_walk": {
-  "seconds": 163.2,
-  "tests": 3
- },
- "test_guide_scenarios_h28_prior": {
-  "seconds": 161.5,
-  "tests": 17
- },
- "test_h29_decided_values": {
-  "seconds": 160.5,
-  "tests": 12
- },
- "test_guide_scenarios_h28_2d": {
-  "seconds": 160.0,
-  "tests": 18
- },
- "test_inc9d_feedback": {
-  "seconds": 143.0,
+ "test_h27_change_compose": {
+  "seconds": 172.0,
   "tests": 8
  },
- "test_guide_scenarios_inc9d_story": {
-  "seconds": 142.4,
-  "tests": 3
+ "test_guide_scenarios_h28_2d": {
+  "seconds": 171.6,
+  "tests": 18
  },
  "test_inc9d_replacement_review": {
-  "seconds": 139.8,
+  "seconds": 163.0,
   "tests": 9
  },
  "test_h27_consolidation": {
-  "seconds": 137.2,
+  "seconds": 161.7,
   "tests": 22
  },
- "test_h27_change_prd": {
-  "seconds": 135.6,
-  "tests": 8
- },
- "test_h27_change_compose": {
-  "seconds": 133.3,
-  "tests": 8
+ "test_change_backlog": {
+  "seconds": 160.1,
+  "tests": 17
  },
  "test_change_affected_stories": {
-  "seconds": 128.1,
+  "seconds": 159.9,
   "tests": 11
  },
  "test_h27_change_refine": {
-  "seconds": 115.3,
+  "seconds": 159.9,
   "tests": 16
  },
- "test_h27_functional_specs_walk": {
-  "seconds": 109.6,
-  "tests": 3
+ "test_h29a_walks": {
+  "seconds": 156.2,
+  "tests": 19
  },
- "test_golden_artifacts": {
-  "seconds": 108.5,
-  "tests": 4
- },
- "test_h28_walk": {
-  "seconds": 108.0,
+ "test_inc9d_feedback": {
+  "seconds": 155.1,
   "tests": 8
  },
- "test_h27_change_feedback": {
-  "seconds": 107.5,
-  "tests": 11
+ "test_guide_scenarios_project": {
+  "seconds": 154.8,
+  "tests": 49
  },
- "test_backlog_dynamic_derivation": {
-  "seconds": 105.1,
+ "test_guide_scenarios_inc9d_story": {
+  "seconds": 145.0,
   "tests": 3
  },
- "test_inc9d_series_preview": {
-  "seconds": 105.0,
-  "tests": 6
+ "test_command_batching": {
+  "seconds": 144.3,
+  "tests": 9
+ },
+ "test_guide_scenarios_h28_prior": {
+  "seconds": 142.3,
+  "tests": 17
+ },
+ "test_h29_decided_values": {
+  "seconds": 139.3,
+  "tests": 13
+ },
+ "test_h27_change_feedback": {
+  "seconds": 137.6,
+  "tests": 11
+ },
+ "test_h27_functional_specs_walk": {
+  "seconds": 133.2,
+  "tests": 3
  },
  "test_h27_final_fixes": {
-  "seconds": 104.4,
+  "seconds": 130.8,
   "tests": 18
  },
- "test_claude_plugin": {
-  "seconds": 103.7,
-  "tests": 26
+ "test_backlog_dynamic_derivation": {
+  "seconds": 128.3,
+  "tests": 3
  },
  "test_change_final4b": {
-  "seconds": 101.7,
+  "seconds": 125.6,
   "tests": 6
  },
  "test_inc9a_project_next": {
-  "seconds": 101.1,
+  "seconds": 117.0,
+  "tests": 17
+ },
+ "test_sync_prose": {
+  "seconds": 116.1,
+  "tests": 16
+ },
+ "test_golden_artifacts": {
+  "seconds": 115.2,
+  "tests": 4
+ },
+ "test_h27_change_final_6a": {
+  "seconds": 114.5,
   "tests": 17
  },
  "test_h28_fix_round": {
-  "seconds": 100.8,
+  "seconds": 114.2,
   "tests": 6
  },
- "test_command_batching": {
-  "seconds": 97.8,
-  "tests": 9
+ "test_h28_walk": {
+  "seconds": 113.0,
+  "tests": 8
  },
- "test_h27_change_final_6a": {
-  "seconds": 96.5,
-  "tests": 17
+ "test_inc9d_series_preview": {
+  "seconds": 110.8,
+  "tests": 6
  },
- "test_h27_change_split": {
-  "seconds": 95.8,
-  "tests": 19
- },
- "test_h27_final_fix_wave": {
-  "seconds": 94.8,
-  "tests": 23
- },
- "test_sync_prose": {
-  "seconds": 93.3,
-  "tests": 16
- },
- "test_memory_lifecycle": {
-  "seconds": 91.9,
-  "tests": 36
- },
- "test_change_backlog": {
-  "seconds": 88.1,
-  "tests": 17
+ "test_h29a_migrate": {
+  "seconds": 110.4,
+  "tests": 45
  },
  "test_h27_touched_set": {
-  "seconds": 87.5,
+  "seconds": 109.0,
   "tests": 16
  },
+ "test_h27_final_fix_wave": {
+  "seconds": 106.3,
+  "tests": 23
+ },
+ "test_h26_extract_next": {
+  "seconds": 102.9,
+  "tests": 9
+ },
  "test_inc9a_baseline": {
-  "seconds": 86.6,
+  "seconds": 102.9,
   "tests": 1
  },
  "test_inc9a_backlog": {
-  "seconds": 83.6,
+  "seconds": 102.4,
   "tests": 5
  },
  "test_h27_export_v2": {
-  "seconds": 83.3,
+  "seconds": 101.8,
   "tests": 15
  },
- "test_h28_cache": {
-  "seconds": 79.9,
-  "tests": 6
+ "test_h29a_sources_inplace": {
+  "seconds": 95.2,
+  "tests": 13
  },
- "test_story_ids": {
-  "seconds": 79.7,
-  "tests": 7
- },
- "test_h28_core_state": {
-  "seconds": 79.1,
-  "tests": 12
- },
- "test_h26_extract_next": {
-  "seconds": 78.2,
-  "tests": 9
- },
- "test_evals_retrieval": {
-  "seconds": 77.2,
-  "tests": 6
- },
- "test_backlog_story_format": {
-  "seconds": 77.1,
-  "tests": 7
- },
- "test_build_pyz": {
-  "seconds": 74.0,
-  "tests": 2
- },
- "test_themes": {
-  "seconds": 73.7,
-  "tests": 32
- },
- "test_h27_consolidated_export": {
-  "seconds": 73.2,
-  "tests": 9
- },
- "test_doctor_runtime_mode": {
-  "seconds": 71.8,
-  "tests": 2
- },
- "test_dirty_exits": {
-  "seconds": 71.1,
+ "test_h29a_agent_files": {
+  "seconds": 94.8,
   "tests": 11
  },
- "test_h27_walk": {
-  "seconds": 71.1,
-  "tests": 1
+ "test_h27_change_split": {
+  "seconds": 94.4,
+  "tests": 19
  },
- "test_h27_inc7d_walk": {
-  "seconds": 69.7,
-  "tests": 1
+ "test_story_ids": {
+  "seconds": 93.0,
+  "tests": 7
  },
- "test_h27_consolidated_walk": {
-  "seconds": 68.8,
-  "tests": 2
+ "test_backlog_story_format": {
+  "seconds": 89.6,
+  "tests": 7
  },
- "test_dashboard_shell": {
-  "seconds": 68.6,
-  "tests": 43
+ "test_dirty_exits": {
+  "seconds": 75.8,
+  "tests": 11
  },
- "test_release_guide": {
-  "seconds": 66.0,
-  "tests": 6
+ "test_h27_consolidated_export": {
+  "seconds": 75.1,
+  "tests": 9
  },
  "test_change_baseline_closure": {
-  "seconds": 65.6,
+  "seconds": 75.0,
   "tests": 18
  },
  "test_inc9a_change_final": {
-  "seconds": 65.5,
+  "seconds": 74.2,
   "tests": 5
- },
- "test_guide_scenarios_inc9d_validate": {
-  "seconds": 65.1,
-  "tests": 8
- },
- "test_h27_inc8b_walk": {
-  "seconds": 65.1,
-  "tests": 2
- },
- "test_guide_scenarios_inc9d_cli": {
-  "seconds": 64.7,
-  "tests": 10
- },
- "test_guide_scenarios_h28_status": {
-  "seconds": 64.4,
-  "tests": 7
- },
- "test_inc9a_refusals": {
-  "seconds": 63.5,
-  "tests": 15
- },
- "test_inc9d_event_ids": {
-  "seconds": 62.8,
-  "tests": 5
- },
- "test_h27_project_next": {
-  "seconds": 60.5,
-  "tests": 7
- },
- "test_h26_extract_walk": {
-  "seconds": 59.9,
-  "tests": 1
- },
- "test_h27_change_spec_doc": {
-  "seconds": 59.8,
-  "tests": 9
  },
  "test_h26_verdict_changes": {
-  "seconds": 59.7,
-  "tests": 5
- },
- "test_portable_citations": {
-  "seconds": 59.4,
-  "tests": 3
- },
- "test_source_registry": {
-  "seconds": 58.6,
-  "tests": 14
- },
- "test_memory_chunking_dedupe": {
-  "seconds": 57.5,
-  "tests": 19
- },
- "test_h27_change_enablers_plan": {
-  "seconds": 56.7,
+  "seconds": 73.3,
   "tests": 5
  },
  "test_change_specs": {
-  "seconds": 56.5,
+  "seconds": 72.9,
   "tests": 18
  },
- "test_guide_scenarios_h28_validate": {
-  "seconds": 56.5,
-  "tests": 3
- },
- "test_guide_scenarios_h28_release": {
-  "seconds": 56.3,
-  "tests": 4
- },
- "test_story_status": {
-  "seconds": 55.5,
-  "tests": 10
- },
- "test_change_affects": {
-  "seconds": 55.4,
+ "test_h28_core_state": {
+  "seconds": 71.5,
   "tests": 12
  },
- "test_guide_scenarios_inc9d_ids": {
-  "seconds": 55.2,
-  "tests": 5
- },
- "test_golden_brief_v2": {
-  "seconds": 55.1,
-  "tests": 2
- },
- "test_h27_decision_log": {
-  "seconds": 54.5,
-  "tests": 7
- },
- "test_ctx_lifecycle_next": {
-  "seconds": 54.4,
-  "tests": 9
- },
- "test_change_brief": {
-  "seconds": 54.3,
-  "tests": 20
- },
- "test_h27_final_wave": {
-  "seconds": 53.4,
-  "tests": 12
- },
- "test_source_conflicts": {
-  "seconds": 52.3,
-  "tests": 16
- },
- "test_source_routing": {
-  "seconds": 52.0,
-  "tests": 16
- },
- "test_change_view_export": {
-  "seconds": 51.7,
-  "tests": 14
- },
- "test_cross_consistency": {
-  "seconds": 51.1,
-  "tests": 4
- },
- "test_h27_derived_source": {
-  "seconds": 50.5,
-  "tests": 9
- },
- "test_h27_prior_decision": {
-  "seconds": 50.0,
-  "tests": 14
- },
- "test_backlog_staleness_unblock": {
-  "seconds": 49.9,
-  "tests": 2
- },
- "test_change_flow": {
-  "seconds": 49.9,
+ "test_h27_inc7d_walk": {
+  "seconds": 71.3,
   "tests": 1
  },
- "test_h26_baseline_role": {
-  "seconds": 49.3,
+ "test_inc9a_refusals": {
+  "seconds": 71.0,
   "tests": 15
  },
+ "test_h27_change_enablers_plan": {
+  "seconds": 70.8,
+  "tests": 5
+ },
+ "test_release_guide": {
+  "seconds": 70.2,
+  "tests": 6
+ },
+ "test_change_brief": {
+  "seconds": 70.0,
+  "tests": 20
+ },
+ "test_memory_lifecycle": {
+  "seconds": 69.5,
+  "tests": 36
+ },
+ "test_h28_cache": {
+  "seconds": 69.3,
+  "tests": 6
+ },
+ "test_story_status": {
+  "seconds": 68.7,
+  "tests": 10
+ },
+ "test_h27_consolidated_walk": {
+  "seconds": 68.3,
+  "tests": 2
+ },
+ "test_portable_citations": {
+  "seconds": 66.9,
+  "tests": 3
+ },
+ "test_claude_plugin": {
+  "seconds": 66.3,
+  "tests": 26
+ },
+ "test_build_pyz": {
+  "seconds": 65.1,
+  "tests": 2
+ },
+ "test_source_registry": {
+  "seconds": 64.1,
+  "tests": 14
+ },
+ "test_h27_inc8b_walk": {
+  "seconds": 64.0,
+  "tests": 2
+ },
+ "test_h27_change_spec_doc": {
+  "seconds": 63.5,
+  "tests": 9
+ },
+ "test_source_conflicts": {
+  "seconds": 63.1,
+  "tests": 16
+ },
+ "test_h27_walk": {
+  "seconds": 62.0,
+  "tests": 1
+ },
+ "test_source_routing": {
+  "seconds": 60.6,
+  "tests": 16
+ },
+ "test_dashboard_shell": {
+  "seconds": 59.7,
+  "tests": 43
+ },
+ "test_h27_project_next": {
+  "seconds": 59.5,
+  "tests": 7
+ },
+ "test_h28_2d_legacy": {
+  "seconds": 59.5,
+  "tests": 9
+ },
+ "test_cross_consistency": {
+  "seconds": 59.0,
+  "tests": 4
+ },
+ "test_h26_extract_walk": {
+  "seconds": 58.5,
+  "tests": 1
+ },
+ "test_h27_derived_source": {
+  "seconds": 58.5,
+  "tests": 9
+ },
+ "test_inc9d_event_ids": {
+  "seconds": 55.4,
+  "tests": 5
+ },
+ "test_guide_scenarios_h28_release": {
+  "seconds": 55.3,
+  "tests": 4
+ },
+ "test_change_surfaces": {
+  "seconds": 55.2,
+  "tests": 13
+ },
+ "test_change_view_export": {
+  "seconds": 53.9,
+  "tests": 14
+ },
+ "test_h27_prior_decision": {
+  "seconds": 53.7,
+  "tests": 14
+ },
+ "test_h26_baseline_role": {
+  "seconds": 53.4,
+  "tests": 15
+ },
+ "test_doctor_runtime_mode": {
+  "seconds": 53.2,
+  "tests": 2
+ },
+ "test_h27_final_wave": {
+  "seconds": 52.3,
+  "tests": 12
+ },
  "test_implementation_feedback": {
-  "seconds": 49.3,
+  "seconds": 51.7,
   "tests": 7
  },
  "test_change_requirements": {
-  "seconds": 48.9,
+  "seconds": 51.5,
   "tests": 14
+ },
+ "test_h29a_index": {
+  "seconds": 50.9,
+  "tests": 11
+ },
+ "test_change_flow": {
+  "seconds": 50.8,
+  "tests": 1
+ },
+ "test_h27_decision_log": {
+  "seconds": 50.4,
+  "tests": 7
+ },
+ "test_h27_inc8a_walk": {
+  "seconds": 50.2,
+  "tests": 2
+ },
+ "test_guide_scenarios_inc9d_validate": {
+  "seconds": 49.2,
+  "tests": 8
+ },
+ "test_h26_cross_next": {
+  "seconds": 49.2,
+  "tests": 9
+ },
+ "test_themes": {
+  "seconds": 49.1,
+  "tests": 32
+ },
+ "test_guide_scenarios_inc9d_cli": {
+  "seconds": 48.9,
+  "tests": 10
  },
  "test_inc9c_language": {
   "seconds": 48.7,
   "tests": 12
  },
- "test_h26_cross_next": {
-  "seconds": 48.5,
-  "tests": 9
+ "test_guide_scenarios_h28_status": {
+  "seconds": 47.8,
+  "tests": 7
  },
- "test_h27_conflict_followup": {
-  "seconds": 48.2,
-  "tests": 5
- },
- "test_h29_brief_readiness": {
-  "seconds": 48.2,
-  "tests": 9
- },
- "test_h27_inc5a_final_wave": {
-  "seconds": 46.9,
-  "tests": 9
- },
- "test_change_surfaces": {
-  "seconds": 46.7,
-  "tests": 13
- },
- "test_compose": {
-  "seconds": 46.7,
-  "tests": 4
- },
- "test_h27_cross_delta": {
-  "seconds": 45.9,
-  "tests": 6
- },
- "test_artifact_view": {
-  "seconds": 45.8,
-  "tests": 8
- },
- "test_h27_inc8a_walk": {
-  "seconds": 45.7,
+ "test_backlog_staleness_unblock": {
+  "seconds": 47.2,
   "tests": 2
  },
- "test_h27_review_views": {
+ "test_h27_cross_delta": {
+  "seconds": 47.2,
+  "tests": 6
+ },
+ "test_h26_honest_signals": {
+  "seconds": 46.0,
+  "tests": 15
+ },
+ "test_h27_conflict_followup": {
   "seconds": 45.2,
+  "tests": 5
+ },
+ "test_h27_inc5a_final_wave": {
+  "seconds": 44.8,
+  "tests": 9
+ },
+ "test_memory_chunking_dedupe": {
+  "seconds": 44.3,
+  "tests": 19
+ },
+ "test_retired_source_memory": {
+  "seconds": 44.1,
+  "tests": 6
+ },
+ "test_h27_review_views": {
+  "seconds": 43.9,
+  "tests": 9
+ },
+ "test_h29a_fix15": {
+  "seconds": 43.7,
+  "tests": 10
+ },
+ "test_guide_scenarios_h28_validate": {
+  "seconds": 43.6,
+  "tests": 3
+ },
+ "test_h27_change_challenge": {
+  "seconds": 43.5,
+  "tests": 12
+ },
+ "test_change_validation": {
+  "seconds": 42.5,
+  "tests": 16
+ },
+ "test_h29a_kinds": {
+  "seconds": 42.5,
+  "tests": 14
+ },
+ "test_h26_source_versions": {
+  "seconds": 42.3,
+  "tests": 17
+ },
+ "test_h27_change_review": {
+  "seconds": 42.2,
+  "tests": 7
+ },
+ "test_guide_scenarios_inc9d_ids": {
+  "seconds": 42.0,
+  "tests": 5
+ },
+ "test_artifact_view": {
+  "seconds": 40.8,
+  "tests": 8
+ },
+ "test_id_registry": {
+  "seconds": 40.6,
+  "tests": 6
+ },
+ "test_inc9c_story_text": {
+  "seconds": 40.6,
+  "tests": 10
+ },
+ "test_h27_change_units": {
+  "seconds": 40.4,
+  "tests": 7
+ },
+ "test_readiness_verdict": {
+  "seconds": 40.2,
+  "tests": 14
+ },
+ "test_h27_decision_conflicts": {
+  "seconds": 39.6,
+  "tests": 7
+ },
+ "test_h27_partial_baseline": {
+  "seconds": 39.6,
+  "tests": 9
+ },
+ "test_inc9c_phantom_change_id": {
+  "seconds": 38.3,
+  "tests": 5
+ },
+ "test_ctx_lifecycle_next": {
+  "seconds": 38.1,
+  "tests": 9
+ },
+ "test_h29_brief_readiness": {
+  "seconds": 38.0,
   "tests": 9
  },
  "test_next_step_journey": {
-  "seconds": 45.2,
+  "seconds": 37.7,
   "tests": 9
- },
- "test_evals_agentic_commands": {
-  "seconds": 43.6,
-  "tests": 4
- },
- "test_change_validation": {
-  "seconds": 42.7,
-  "tests": 16
- },
- "test_h26_honest_signals": {
-  "seconds": 42.5,
-  "tests": 15
- },
- "test_inc9c_story_text": {
-  "seconds": 42.4,
-  "tests": 10
- },
- "test_inc9d_validate_health": {
-  "seconds": 41.4,
-  "tests": 16
- },
- "test_h27_change_units": {
-  "seconds": 40.8,
-  "tests": 7
- },
- "test_inc9c_rewrite_parity": {
-  "seconds": 40.8,
-  "tests": 4
  },
  "test_portable_paths": {
-  "seconds": 40.7,
+  "seconds": 37.0,
   "tests": 11
- },
- "test_payload_hygiene_imp347": {
-  "seconds": 40.1,
-  "tests": 9
- },
- "test_h27_change_challenge": {
-  "seconds": 40.0,
-  "tests": 12
- },
- "test_brief_default": {
-  "seconds": 38.6,
-  "tests": 2
- },
- "test_retired_source_memory": {
-  "seconds": 38.6,
-  "tests": 6
- },
- "test_privacy_imp336": {
-  "seconds": 38.4,
-  "tests": 14
- },
- "test_guide_scenarios_h28_verdict": {
-  "seconds": 38.3,
-  "tests": 6
- },
- "test_readiness_verdict": {
-  "seconds": 37.4,
-  "tests": 14
- },
- "test_h29_metric_evidence": {
-  "seconds": 37.2,
-  "tests": 4
- },
- "test_h27_partial_baseline": {
-  "seconds": 36.9,
-  "tests": 9
- },
- "test_h26_source_versions": {
-  "seconds": 36.5,
-  "tests": 17
- },
- "test_h27_decision_conflicts": {
-  "seconds": 36.2,
-  "tests": 7
- },
- "test_brief_v2_compiler": {
-  "seconds": 36.0,
-  "tests": 13
- },
- "test_h26_cross_record": {
-  "seconds": 36.0,
-  "tests": 12
- },
- "test_id_registry": {
-  "seconds": 35.9,
-  "tests": 6
- },
- "test_h26_extract_brief": {
-  "seconds": 35.6,
-  "tests": 11
- },
- "test_h27_change_review": {
-  "seconds": 35.5,
-  "tests": 7
- },
- "test_gate_override_decisions": {
-  "seconds": 35.3,
-  "tests": 4
- },
- "test_backlog_refinement": {
-  "seconds": 35.1,
-  "tests": 8
- },
- "test_dashboard_language": {
-  "seconds": 34.9,
-  "tests": 15
- },
- "test_inc9c_phantom_change_id": {
-  "seconds": 34.5,
-  "tests": 5
- },
- "test_h26_cross_walk": {
-  "seconds": 34.4,
-  "tests": 1
- },
- "test_hidden_injection_imp351": {
-  "seconds": 34.4,
-  "tests": 19
  },
  "test_h27_assumption_bridge": {
-  "seconds": 34.3,
+  "seconds": 36.0,
   "tests": 8
  },
- "test_h26_cross_final": {
-  "seconds": 34.1,
-  "tests": 28
- },
- "test_h27_project_extraction_walk": {
-  "seconds": 34.0,
-  "tests": 1
- },
- "test_durable_state": {
-  "seconds": 33.9,
-  "tests": 6
+ "test_backlog_refinement": {
+  "seconds": 35.7,
+  "tests": 8
  },
  "test_h27_delegation": {
-  "seconds": 33.7,
+  "seconds": 35.6,
   "tests": 10
  },
- "test_glossary": {
-  "seconds": 33.3,
-  "tests": 8
+ "test_golden_brief_v2": {
+  "seconds": 35.4,
+  "tests": 2
+ },
+ "test_change_affects": {
+  "seconds": 35.2,
+  "tests": 12
+ },
+ "test_h27_change_sync": {
+  "seconds": 34.8,
+  "tests": 15
+ },
+ "test_h26_extract_brief": {
+  "seconds": 34.4,
+  "tests": 11
+ },
+ "test_h26_cross_record": {
+  "seconds": 34.3,
+  "tests": 12
+ },
+ "test_inc9d_validate_health": {
+  "seconds": 34.2,
+  "tests": 16
+ },
+ "test_h29a_memory": {
+  "seconds": 34.0,
+  "tests": 18
+ },
+ "test_evals_retrieval": {
+  "seconds": 32.9,
+  "tests": 6
+ },
+ "test_h26_source_load": {
+  "seconds": 32.5,
+  "tests": 19
  },
  "test_h27_version_confirm": {
-  "seconds": 33.2,
+  "seconds": 32.5,
   "tests": 6
  },
  "test_h27_small_fixes": {
   "seconds": 32.1,
   "tests": 8
  },
- "test_h27_change_sync": {
-  "seconds": 31.9,
-  "tests": 15
+ "test_h27_project_review": {
+  "seconds": 32.0,
+  "tests": 12
  },
- "test_h27_series_scope": {
-  "seconds": 31.7,
-  "tests": 5
+ "test_release_scope": {
+  "seconds": 31.8,
+  "tests": 11
  },
- "test_inc9d_cli": {
-  "seconds": 31.7,
-  "tests": 10
+ "test_inc9c_rewrite_parity": {
+  "seconds": 31.6,
+  "tests": 4
+ },
+ "test_compose": {
+  "seconds": 31.5,
+  "tests": 4
+ },
+ "test_gate_override_decisions": {
+  "seconds": 31.2,
+  "tests": 4
  },
  "test_backlog_hooks": {
-  "seconds": 31.5,
+  "seconds": 31.0,
   "tests": 6
  },
- "test_h26_extract_confirm": {
-  "seconds": 31.2,
+ "test_assumptions": {
+  "seconds": 30.7,
+  "tests": 23
+ },
+ "test_h29_metric_evidence": {
+  "seconds": 30.6,
+  "tests": 4
+ },
+ "test_brief_v2_compiler": {
+  "seconds": 30.4,
   "tests": 13
  },
- "test_h26_source_load": {
-  "seconds": 31.2,
-  "tests": 19
- },
- "test_h26_extract_finalfix": {
-  "seconds": 31.1,
-  "tests": 11
- },
- "test_h28_dashboard": {
-  "seconds": 31.1,
-  "tests": 4
- },
- "test_h27_coherence_next": {
-  "seconds": 30.8,
+ "test_guide_scenarios_h28_verdict": {
+  "seconds": 30.3,
   "tests": 6
  },
- "test_brief_model": {
-  "seconds": 30.7,
-  "tests": 15
+ "test_h27_project_extraction_walk": {
+  "seconds": 29.7,
+  "tests": 1
  },
- "test_inc9c_retire": {
-  "seconds": 30.2,
-  "tests": 4
- },
- "test_evals_brief": {
-  "seconds": 30.0,
-  "tests": 7
- },
- "test_payload_hygiene_imp342": {
-  "seconds": 29.9,
-  "tests": 11
- },
- "test_evals_prd": {
-  "seconds": 29.6,
-  "tests": 3
- },
- "test_secrets_ingest": {
-  "seconds": 29.5,
-  "tests": 16
- },
- "test_h29_next_placeholders": {
-  "seconds": 29.4,
-  "tests": 8
- },
- "test_view_shell": {
-  "seconds": 29.4,
-  "tests": 35
- },
- "test_read_only_commands": {
+ "test_evals_agentic_commands": {
   "seconds": 29.0,
   "tests": 4
  },
- "test_knowledge_staleness_lifecycle": {
-  "seconds": 28.5,
+ "test_hidden_injection_imp351": {
+  "seconds": 28.9,
+  "tests": 19
+ },
+ "test_h26_cross_walk": {
+  "seconds": 28.8,
   "tests": 1
  },
- "test_inc9c_gaps_top": {
-  "seconds": 28.1,
+ "test_payload_hygiene_imp347": {
+  "seconds": 28.7,
+  "tests": 9
+ },
+ "test_inc9d_cli": {
+  "seconds": 28.5,
+  "tests": 10
+ },
+ "test_h26_cross_final": {
+  "seconds": 28.3,
+  "tests": 28
+ },
+ "test_h27_series_scope": {
+  "seconds": 28.0,
   "tests": 5
  },
- "test_assumptions": {
-  "seconds": 27.9,
-  "tests": 23
- },
- "test_h27_coherence_record": {
-  "seconds": 27.9,
-  "tests": 10
- },
- "test_telemetry": {
-  "seconds": 27.3,
-  "tests": 7
- },
- "test_faq_export": {
-  "seconds": 27.2,
-  "tests": 8
- },
- "test_h27_project_review": {
+ "test_h29_next_placeholders": {
   "seconds": 27.1,
-  "tests": 12
+  "tests": 8
  },
  "test_readiness_view": {
-  "seconds": 26.9,
+  "seconds": 27.1,
   "tests": 10
  },
- "test_brief_v2_rewrite": {
-  "seconds": 26.8,
-  "tests": 9
- },
- "test_h27_change_diagrams": {
-  "seconds": 26.7,
-  "tests": 9
- },
- "test_change_finalfix": {
-  "seconds": 26.5,
-  "tests": 8
- },
- "test_h26_extract_coverage": {
-  "seconds": 26.5,
-  "tests": 8
- },
- "test_spec_units": {
-  "seconds": 26.2,
-  "tests": 2
- },
- "test_spec_unit_delta": {
-  "seconds": 25.7,
+ "test_knowledge_staleness_lifecycle": {
+  "seconds": 26.9,
   "tests": 1
  },
- "test_h28_2d_legacy": {
-  "seconds": 25.4,
-  "tests": 9
+ "test_annotate": {
+  "seconds": 26.8,
+  "tests": 15
  },
- "test_h29_english_words": {
-  "seconds": 25.4,
+ "test_read_only_commands": {
+  "seconds": 26.8,
+  "tests": 4
+ },
+ "test_brief_default": {
+  "seconds": 26.7,
+  "tests": 2
+ },
+ "test_h27_coherence_next": {
+  "seconds": 26.7,
   "tests": 6
  },
- "test_health_catalog": {
-  "seconds": 25.3,
-  "tests": 11
- },
- "test_hand_edit_preservation": {
-  "seconds": 25.2,
-  "tests": 6
- },
- "test_brief_integrity": {
-  "seconds": 25.0,
+ "test_privacy_imp336": {
+  "seconds": 26.7,
   "tests": 14
  },
- "test_release_scope": {
-  "seconds": 24.9,
-  "tests": 11
- },
- "test_kb_golden_eval": {
-  "seconds": 24.3,
-  "tests": 21
- },
- "test_h26_cross_surfaces": {
-  "seconds": 24.1,
+ "test_h27_change_diagrams": {
+  "seconds": 26.3,
   "tests": 9
  },
+ "test_spec_units": {
+  "seconds": 26.3,
+  "tests": 2
+ },
+ "test_h28_dashboard": {
+  "seconds": 25.6,
+  "tests": 4
+ },
  "test_stakeholder_registry": {
-  "seconds": 24.0,
+  "seconds": 25.6,
   "tests": 13
  },
- "test_interaction_digest": {
-  "seconds": 23.7,
-  "tests": 11
+ "test_h26_extract_confirm": {
+  "seconds": 25.4,
+  "tests": 13
  },
- "test_doctor_runtime_install_hints": {
-  "seconds": 23.6,
-  "tests": 3
+ "test_telemetry": {
+  "seconds": 25.2,
+  "tests": 7
  },
- "test_h27_change_assumptions": {
-  "seconds": 23.6,
+ "test_h26_extract_coverage": {
+  "seconds": 25.0,
+  "tests": 8
+ },
+ "test_view_shell": {
+  "seconds": 25.0,
+  "tests": 35
+ },
+ "test_h27_change_sync_walk": {
+  "seconds": 24.8,
+  "tests": 2
+ },
+ "test_inc9c_retire": {
+  "seconds": 24.8,
+  "tests": 4
+ },
+ "test_spec_unit_delta": {
+  "seconds": 24.8,
+  "tests": 1
+ },
+ "test_h27_coherence_record": {
+  "seconds": 24.5,
   "tests": 10
  },
- "test_annotate": {
-  "seconds": 23.5,
+ "test_secrets_ingest": {
+  "seconds": 24.4,
+  "tests": 16
+ },
+ "test_h27_change_assumptions": {
+  "seconds": 24.3,
+  "tests": 10
+ },
+ "test_h26_extract_finalfix": {
+  "seconds": 24.1,
+  "tests": 11
+ },
+ "test_brief_model": {
+  "seconds": 24.0,
   "tests": 15
  },
  "test_h27_health_change": {
-  "seconds": 22.8,
+  "seconds": 24.0,
   "tests": 5
  },
- "test_release": {
-  "seconds": 22.8,
-  "tests": 27
- },
- "test_h27_pre_decided": {
-  "seconds": 22.5,
-  "tests": 8
- },
- "test_inc9c_memory_timeout": {
-  "seconds": 22.5,
-  "tests": 1
- },
- "test_governed_artifact_deny": {
-  "seconds": 22.4,
-  "tests": 19
- },
- "test_h26_change_sources_status": {
-  "seconds": 22.4,
-  "tests": 6
- },
- "test_h26_extract_proposals": {
-  "seconds": 22.0,
-  "tests": 24
- },
- "test_state_recovery": {
-  "seconds": 21.9,
-  "tests": 7
- },
- "test_story_quality": {
-  "seconds": 21.9,
-  "tests": 3
- },
- "test_change_border": {
-  "seconds": 21.7,
-  "tests": 16
- },
- "test_clean_local": {
-  "seconds": 21.6,
-  "tests": 8
- },
- "test_gaps_elicitation": {
-  "seconds": 21.6,
-  "tests": 14
- },
- "test_h27_change_sync_walk": {
-  "seconds": 21.5,
-  "tests": 2
- },
- "test_h28_2d_last_event_scope": {
-  "seconds": 21.3,
-  "tests": 3
- },
- "test_h27_project_confirm": {
-  "seconds": 20.9,
-  "tests": 7
- },
- "test_zero_network": {
-  "seconds": 20.8,
-  "tests": 17
- },
- "test_agent_sweep": {
-  "seconds": 20.6,
-  "tests": 13
- },
- "test_h27_verify": {
-  "seconds": 20.6,
-  "tests": 9
- },
- "test_h27_change_prototype": {
-  "seconds": 20.4,
-  "tests": 8
- },
- "test_h27_version_chain": {
-  "seconds": 20.4,
-  "tests": 6
- },
- "test_adr_grade_decisions": {
-  "seconds": 20.2,
+ "test_h29a_client": {
+  "seconds": 23.6,
   "tests": 11
  },
- "test_h27_decision_memory": {
-  "seconds": 19.9,
-  "tests": 7
+ "test_h27_pre_decided": {
+  "seconds": 23.5,
+  "tests": 8
  },
- "test_memory_lance_index": {
-  "seconds": 19.9,
-  "tests": 33
- },
- "test_stage_regression": {
-  "seconds": 19.8,
-  "tests": 9
- },
- "test_brief_settings_guidance": {
-  "seconds": 19.7,
+ "test_hand_edit_preservation": {
+  "seconds": 23.4,
   "tests": 6
  },
- "test_plugin_python": {
-  "seconds": 19.7,
-  "tests": 10
+ "test_glossary": {
+  "seconds": 23.3,
+  "tests": 8
  },
- "test_h26_cross_brief": {
-  "seconds": 19.3,
-  "tests": 5
+ "test_h27_decision_memory": {
+  "seconds": 23.1,
+  "tests": 7
  },
- "test_h27_never_twice_walk": {
-  "seconds": 19.3,
-  "tests": 1
+ "test_payload_hygiene_imp342": {
+  "seconds": 23.0,
+  "tests": 11
  },
- "test_metabolism_ledger": {
-  "seconds": 19.2,
+ "test_h27_change_prototype": {
+  "seconds": 22.9,
+  "tests": 8
+ },
+ "test_story_quality": {
+  "seconds": 22.9,
   "tests": 3
  },
  "test_retrieval_plans": {
-  "seconds": 18.8,
+  "seconds": 22.6,
   "tests": 2
  },
- "test_validate_before_write": {
-  "seconds": 18.6,
-  "tests": 7
- },
- "test_h27_extension_speculative": {
-  "seconds": 18.4,
-  "tests": 11
- },
- "test_h27_inc7c_walk": {
-  "seconds": 18.4,
-  "tests": 1
- },
- "test_brief_schema": {
-  "seconds": 18.2,
-  "tests": 15
- },
- "test_h27_change_verdict": {
-  "seconds": 18.1,
-  "tests": 10
- },
- "test_sync_detection": {
-  "seconds": 17.9,
+ "test_inc9c_gaps_top": {
+  "seconds": 22.0,
   "tests": 5
- },
- "test_h27_inc7a_walk": {
-  "seconds": 17.8,
-  "tests": 1
- },
- "test_h27_scope": {
-  "seconds": 17.8,
-  "tests": 7
- },
- "test_release_move": {
-  "seconds": 17.7,
-  "tests": 8
- },
- "test_sync_echo": {
-  "seconds": 17.6,
-  "tests": 5
- },
- "test_h26_spot_fixes": {
-  "seconds": 16.8,
-  "tests": 10
- },
- "test_cli_lazy_imports": {
-  "seconds": 16.7,
-  "tests": 2
  },
  "test_h29_nothing_ingested": {
-  "seconds": 16.7,
+  "seconds": 21.9,
   "tests": 6
  },
- "test_reingest_guard": {
-  "seconds": 16.3,
-  "tests": 4
+ "test_interaction_digest": {
+  "seconds": 21.9,
+  "tests": 11
  },
- "test_build_item_coverage": {
-  "seconds": 16.0,
-  "tests": 2
- },
- "test_h27_project_brief": {
-  "seconds": 15.9,
-  "tests": 6
- },
- "test_h27_project_commands": {
-  "seconds": 15.7,
+ "test_state_recovery": {
+  "seconds": 21.6,
   "tests": 7
  },
- "test_inc9a_platform": {
-  "seconds": 15.7,
-  "tests": 6
- },
- "test_exit_code_matrix": {
-  "seconds": 15.5,
-  "tests": 4
- },
- "test_h26_source_roles_walk": {
-  "seconds": 15.4,
+ "test_h27_never_twice_walk": {
+  "seconds": 21.4,
   "tests": 1
  },
- "test_ann_candidates": {
-  "seconds": 15.1,
-  "tests": 5
+ "test_brief_settings_guidance": {
+  "seconds": 21.2,
+  "tests": 6
  },
- "test_unit_implementability": {
-  "seconds": 14.9,
+ "test_change_finalfix": {
+  "seconds": 21.2,
+  "tests": 8
+ },
+ "test_h26_extract_proposals": {
+  "seconds": 21.1,
+  "tests": 24
+ },
+ "test_adr_grade_decisions": {
+  "seconds": 21.0,
+  "tests": 11
+ },
+ "test_health_catalog": {
+  "seconds": 21.0,
+  "tests": 11
+ },
+ "test_agent_sweep": {
+  "seconds": 20.9,
   "tests": 13
  },
+ "test_h26_cross_surfaces": {
+  "seconds": 20.7,
+  "tests": 9
+ },
+ "test_brief_v2_rewrite": {
+  "seconds": 20.5,
+  "tests": 9
+ },
+ "test_sync_detection": {
+  "seconds": 20.4,
+  "tests": 6
+ },
+ "test_dashboard_language": {
+  "seconds": 20.0,
+  "tests": 15
+ },
+ "test_durable_state": {
+  "seconds": 19.9,
+  "tests": 6
+ },
+ "test_h27_change_verdict": {
+  "seconds": 19.8,
+  "tests": 10
+ },
+ "test_h27_scope": {
+  "seconds": 19.8,
+  "tests": 7
+ },
+ "test_h27_version_chain": {
+  "seconds": 19.7,
+  "tests": 6
+ },
+ "test_h26_change_sources_status": {
+  "seconds": 19.5,
+  "tests": 6
+ },
+ "test_metabolism_ledger": {
+  "seconds": 19.5,
+  "tests": 3
+ },
+ "test_h27_extension_speculative": {
+  "seconds": 19.2,
+  "tests": 11
+ },
+ "test_h29_english_words": {
+  "seconds": 19.1,
+  "tests": 7
+ },
+ "test_brief_integrity": {
+  "seconds": 19.0,
+  "tests": 14
+ },
+ "test_change_border": {
+  "seconds": 19.0,
+  "tests": 16
+ },
+ "test_h28_2d_last_event_scope": {
+  "seconds": 19.0,
+  "tests": 3
+ },
+ "test_stage_regression": {
+  "seconds": 18.8,
+  "tests": 9
+ },
+ "test_brief_schema": {
+  "seconds": 18.7,
+  "tests": 15
+ },
+ "test_h27_inc7a_walk": {
+  "seconds": 18.6,
+  "tests": 1
+ },
+ "test_validate_before_write": {
+  "seconds": 18.4,
+  "tests": 7
+ },
+ "test_build_item_coverage": {
+  "seconds": 17.6,
+  "tests": 2
+ },
+ "test_h27_inc7c_walk": {
+  "seconds": 17.4,
+  "tests": 1
+ },
+ "test_h27_project_commands": {
+  "seconds": 17.4,
+  "tests": 7
+ },
+ "test_sync_echo": {
+  "seconds": 17.3,
+  "tests": 5
+ },
+ "test_h27_project_confirm": {
+  "seconds": 17.0,
+  "tests": 7
+ },
+ "test_h27_verify": {
+  "seconds": 17.0,
+  "tests": 9
+ },
+ "test_progressive_disclosure": {
+  "seconds": 17.0,
+  "tests": 14
+ },
+ "test_h26_cross_brief": {
+  "seconds": 16.9,
+  "tests": 5
+ },
  "test_h27_project_cross": {
-  "seconds": 14.8,
+  "seconds": 16.9,
+  "tests": 8
+ },
+ "test_h27_line_coverage": {
+  "seconds": 16.5,
+  "tests": 16
+ },
+ "test_evals_brief": {
+  "seconds": 16.3,
+  "tests": 7
+ },
+ "test_h27_change_invest": {
+  "seconds": 16.0,
+  "tests": 3
+ },
+ "test_answers_never_lost": {
+  "seconds": 15.5,
+  "tests": 10
+ },
+ "test_h26_cross_cli": {
+  "seconds": 15.5,
+  "tests": 6
+ },
+ "test_faq_export": {
+  "seconds": 15.2,
+  "tests": 8
+ },
+ "test_h27_project_extract": {
+  "seconds": 15.2,
   "tests": 8
  },
  "test_injection_signals": {
-  "seconds": 14.8,
+  "seconds": 15.2,
   "tests": 9
  },
- "test_artifact_checksum": {
+ "test_evals_prd": {
   "seconds": 14.7,
-  "tests": 5
+  "tests": 3
  },
- "test_change_harvest": {
-  "seconds": 14.7,
-  "tests": 10
- },
- "test_h27_line_coverage": {
-  "seconds": 14.6,
-  "tests": 16
- },
- "test_release_split": {
-  "seconds": 14.6,
-  "tests": 21
- },
- "test_inc9c_status_health": {
-  "seconds": 14.5,
-  "tests": 4
- },
- "test_prototype": {
+ "test_unit_implementability": {
   "seconds": 14.4,
-  "tests": 9
+  "tests": 13
  },
- "test_h27_setup_command": {
+ "test_specs_readiness": {
   "seconds": 14.3,
-  "tests": 10
- },
- "test_h27_skill_formats": {
-  "seconds": 14.2,
-  "tests": 25
- },
- "test_change_brief_cli": {
-  "seconds": 14.1,
-  "tests": 8
+  "tests": 4
  },
  "test_h27_coherence_view": {
   "seconds": 14.1,
   "tests": 6
  },
- "test_release_series": {
-  "seconds": 14.0,
-  "tests": 10
+ "test_prototype": {
+  "seconds": 13.9,
+  "tests": 9
  },
- "test_specs_readiness": {
+ "test_release_move": {
+  "seconds": 13.9,
+  "tests": 8
+ },
+ "test_artifact_checksum": {
+  "seconds": 13.8,
+  "tests": 5
+ },
+ "test_h27_skill_formats": {
+  "seconds": 13.8,
+  "tests": 25
+ },
+ "test_h27_gap_option": {
+  "seconds": 13.7,
+  "tests": 12
+ },
+ "test_reingest_guard": {
   "seconds": 13.7,
   "tests": 4
  },
- "test_harvest_blocks": {
+ "test_source_synthesis": {
   "seconds": 13.6,
   "tests": 3
  },
- "test_answers_never_lost": {
-  "seconds": 13.4,
-  "tests": 10
- },
  "test_h27_delegate_walk": {
-  "seconds": 13.3,
+  "seconds": 13.1,
   "tests": 1
  },
- "test_prototype_manual": {
-  "seconds": 13.3,
-  "tests": 9
+ "test_h26_source_roles_walk": {
+  "seconds": 12.9,
+  "tests": 1
  },
- "test_source_synthesis": {
-  "seconds": 13.3,
+ "test_harvest_blocks": {
+  "seconds": 12.8,
   "tests": 3
  },
- "test_development_readiness": {
-  "seconds": 13.1,
-  "tests": 2
- },
- "test_h27_gap_option": {
-  "seconds": 13.0,
-  "tests": 12
- },
- "test_umbrella_stability": {
-  "seconds": 13.0,
-  "tests": 2
- },
- "test_contextual_retrieval": {
-  "seconds": 12.7,
-  "tests": 7
- },
- "test_h27_project_extract": {
-  "seconds": 12.7,
-  "tests": 8
- },
- "test_foundation_drift_gate": {
+ "test_h27_project_brief": {
   "seconds": 12.6,
-  "tests": 7
- },
- "test_h26_extract_cli": {
-  "seconds": 12.4,
   "tests": 6
+ },
+ "test_inc9c_status_health": {
+  "seconds": 12.5,
+  "tests": 4
+ },
+ "test_prototype_manual": {
+  "seconds": 12.4,
+  "tests": 9
+ },
+ "test_scrutiny": {
+  "seconds": 12.4,
+  "tests": 7
  },
  "test_h26_extract_flags": {
   "seconds": 12.3,
   "tests": 8
  },
- "test_safe_writer": {
-  "seconds": 12.3,
-  "tests": 16
+ "test_challenge": {
+  "seconds": 12.1,
+  "tests": 5
  },
  "test_prototype_trace": {
   "seconds": 12.1,
   "tests": 10
  },
- "test_h27_reading_plan": {
-  "seconds": 11.9,
-  "tests": 6
- },
- "test_h27_change_invest": {
-  "seconds": 11.7,
-  "tests": 3
- },
  "test_h27_cross_retire": {
-  "seconds": 11.7,
+  "seconds": 12.0,
   "tests": 4
  },
+ "test_source_formats": {
+  "seconds": 12.0,
+  "tests": 7
+ },
  "test_implementability_probe": {
-  "seconds": 11.7,
+  "seconds": 11.9,
   "tests": 9
  },
- "test_challenge": {
-  "seconds": 11.6,
-  "tests": 5
+ "test_change_brief_cli": {
+  "seconds": 11.5,
+  "tests": 8
  },
- "test_inc9c_extract_exit": {
-  "seconds": 11.2,
-  "tests": 3
+ "test_h26_extract_cli": {
+  "seconds": 11.4,
+  "tests": 6
  },
- "test_progressive_disclosure": {
-  "seconds": 11.0,
-  "tests": 14
+ "test_h27_reading_plan": {
+  "seconds": 11.4,
+  "tests": 6
  },
- "test_source_formats": {
-  "seconds": 11.0,
+ "test_kb_golden_eval": {
+  "seconds": 11.4,
+  "tests": 21
+ },
+ "test_inc9c_memory_timeout": {
+  "seconds": 10.9,
+  "tests": 1
+ },
+ "test_development_readiness": {
+  "seconds": 10.8,
+  "tests": 2
+ },
+ "test_h27_change_functionalities": {
+  "seconds": 10.7,
   "tests": 7
  },
  "test_h27_fine_inventory": {
-  "seconds": 10.8,
+  "seconds": 10.7,
   "tests": 7
  },
- "test_interview_export": {
-  "seconds": 10.8,
-  "tests": 7
- },
- "test_workspace_lock": {
-  "seconds": 10.6,
-  "tests": 12
- },
- "test_prototype_e2e": {
-  "seconds": 10.2,
-  "tests": 4
- },
- "test_promotion_event": {
-  "seconds": 10.1,
-  "tests": 7
- },
- "test_h29_form_fields": {
-  "seconds": 10.0,
+ "test_inc9c_extract_exit": {
+  "seconds": 10.7,
   "tests": 3
  },
+ "test_interview_export": {
+  "seconds": 10.7,
+  "tests": 7
+ },
+ "test_release_series": {
+  "seconds": 10.7,
+  "tests": 10
+ },
+ "test_validation_spanish_prd": {
+  "seconds": 10.5,
+  "tests": 1
+ },
+ "test_h27_setup_command": {
+  "seconds": 10.4,
+  "tests": 10
+ },
+ "test_memory_lance_index": {
+  "seconds": 10.4,
+  "tests": 33
+ },
  "test_prd_compiler": {
-  "seconds": 9.9,
+  "seconds": 10.4,
   "tests": 4
  },
- "test_h26_extract_inventory": {
+ "test_spec_self_correction": {
+  "seconds": 10.3,
+  "tests": 7
+ },
+ "test_zero_network": {
+  "seconds": 10.3,
+  "tests": 17
+ },
+ "test_release_split": {
+  "seconds": 10.0,
+  "tests": 21
+ },
+ "test_umbrella_stability": {
+  "seconds": 10.0,
+  "tests": 2
+ },
+ "test_self_review": {
+  "seconds": 9.9,
+  "tests": 1
+ },
+ "test_h27_escalation_decision": {
   "seconds": 9.8,
-  "tests": 14
+  "tests": 7
+ },
+ "test_prototype_e2e": {
+  "seconds": 9.8,
+  "tests": 4
+ },
+ "test_change_escalation": {
+  "seconds": 9.7,
+  "tests": 10
  },
  "test_h27_gap_messages": {
   "seconds": 9.6,
   "tests": 10
  },
- "test_scrutiny": {
-  "seconds": 9.6,
-  "tests": 7
- },
- "test_change_escalation": {
-  "seconds": 9.4,
-  "tests": 10
- },
- "test_validation_spanish_prd": {
-  "seconds": 9.4,
-  "tests": 1
- },
- "test_spec_self_correction": {
-  "seconds": 9.3,
-  "tests": 7
- },
- "test_asof_lineage": {
-  "seconds": 8.9,
-  "tests": 8
- },
- "test_h27_change_functionalities": {
-  "seconds": 8.9,
-  "tests": 7
- },
- "test_answered_round": {
-  "seconds": 8.7,
-  "tests": 2
- },
- "test_h27_next_skill": {
-  "seconds": 8.7,
-  "tests": 6
- },
- "test_h26_cross_claims": {
-  "seconds": 8.6,
-  "tests": 15
- },
- "test_harvest_functional": {
-  "seconds": 8.6,
-  "tests": 11
- },
- "test_self_review": {
-  "seconds": 8.5,
-  "tests": 1
- },
- "test_id_families": {
-  "seconds": 8.1,
-  "tests": 19
- },
- "test_invalidate_not_delete": {
-  "seconds": 8.1,
-  "tests": 5
- },
- "test_change_ingest": {
-  "seconds": 7.9,
-  "tests": 9
- },
- "test_h27_escalation_decision": {
-  "seconds": 7.8,
-  "tests": 7
+ "test_release": {
+  "seconds": 9.5,
+  "tests": 27
  },
  "test_ledger_bitemporal": {
-  "seconds": 7.8,
+  "seconds": 9.4,
   "tests": 4
  },
- "test_interview_client_ready": {
-  "seconds": 7.3,
+ "test_promotion_event": {
+  "seconds": 9.4,
+  "tests": 7
+ },
+ "test_contextual_retrieval": {
+  "seconds": 9.2,
+  "tests": 9
+ },
+ "test_h27_next_skill": {
+  "seconds": 9.1,
   "tests": 6
  },
- "test_ears_elicitation": {
-  "seconds": 6.9,
-  "tests": 3
+ "test_asof_lineage": {
+  "seconds": 9.0,
+  "tests": 8
  },
- "test_dashboard": {
-  "seconds": 6.8,
-  "tests": 3
- },
- "test_sufficiency": {
-  "seconds": 6.8,
-  "tests": 3
- },
- "test_gaps_contract": {
-  "seconds": 6.7,
-  "tests": 10
- },
- "test_portability": {
-  "seconds": 6.7,
-  "tests": 5
- },
- "test_change_timeline": {
-  "seconds": 6.6,
-  "tests": 6
- },
- "test_ears": {
-  "seconds": 6.5,
+ "test_h26_extract_inventory": {
+  "seconds": 9.0,
   "tests": 14
  },
- "test_h28_2d_change_keys": {
-  "seconds": 6.5,
-  "tests": 2
- },
- "test_h29_contracts": {
-  "seconds": 6.5,
-  "tests": 4
- },
- "test_cross_review": {
-  "seconds": 6.4,
-  "tests": 3
- },
- "test_change_gaps": {
-  "seconds": 6.2,
-  "tests": 6
- },
- "test_memory_writes": {
-  "seconds": 6.2,
+ "test_change_harvest": {
+  "seconds": 8.6,
   "tests": 10
  },
- "test_h27_guide_structure": {
+ "test_harvest_functional": {
+  "seconds": 8.0,
+  "tests": 11
+ },
+ "test_h29_form_fields": {
+  "seconds": 7.8,
+  "tests": 3
+ },
+ "test_inc9a_platform": {
+  "seconds": 7.6,
+  "tests": 6
+ },
+ "test_invalidate_not_delete": {
+  "seconds": 7.6,
+  "tests": 5
+ },
+ "test_h26_cross_claims": {
+  "seconds": 7.5,
+  "tests": 15
+ },
+ "test_clean_local": {
+  "seconds": 7.4,
+  "tests": 9
+ },
+ "test_answered_round": {
+  "seconds": 7.2,
+  "tests": 2
+ },
+ "test_safe_writer": {
+  "seconds": 7.0,
+  "tests": 16
+ },
+ "test_gaps_elicitation": {
+  "seconds": 6.9,
+  "tests": 14
+ },
+ "test_h26_source_roles": {
+  "seconds": 6.7,
+  "tests": 6
+ },
+ "test_interview_client_ready": {
+  "seconds": 6.5,
+  "tests": 6
+ },
+ "test_id_families": {
+  "seconds": 6.4,
+  "tests": 19
+ },
+ "test_requirement_unit_delta": {
+  "seconds": 6.4,
+  "tests": 5
+ },
+ "test_governed_artifact_deny": {
+  "seconds": 6.3,
+  "tests": 25
+ },
+ "test_sufficiency": {
+  "seconds": 6.2,
+  "tests": 3
+ },
+ "test_h29a_layout_guard": {
   "seconds": 6.1,
   "tests": 7
  },
- "test_h26_source_roles": {
-  "seconds": 5.9,
-  "tests": 6
+ "test_workspace_lock": {
+  "seconds": 5.8,
+  "tests": 12
  },
- "test_unvalidated_declaration": {
-  "seconds": 5.9,
-  "tests": 4
- },
- "test_change_lens_evidence": {
+ "test_ears_elicitation": {
   "seconds": 5.6,
-  "tests": 2
- },
- "test_diagrams": {
-  "seconds": 5.6,
-  "tests": 21
+  "tests": 3
  },
  "test_requirement_units": {
+  "seconds": 5.6,
+  "tests": 3
+ },
+ "test_exit_code_matrix": {
   "seconds": 5.5,
-  "tests": 3
- },
- "test_drift_fingerprint": {
-  "seconds": 5.3,
-  "tests": 5
- },
- "test_table_cells": {
-  "seconds": 5.1,
-  "tests": 6
- },
- "test_requirement_unit_delta": {
-  "seconds": 4.8,
-  "tests": 5
- },
- "test_workspace_template": {
-  "seconds": 4.8,
-  "tests": 10
- },
- "test_harvest": {
-  "seconds": 4.6,
-  "tests": 3
- },
- "test_associative_metabolism": {
-  "seconds": 4.4,
-  "tests": 10
- },
- "test_launchers": {
-  "seconds": 4.4,
   "tests": 4
  },
- "test_walk_first_rule": {
-  "seconds": 4.4,
-  "tests": 11
+ "test_unvalidated_declaration": {
+  "seconds": 5.5,
+  "tests": 4
  },
- "test_anchor_review": {
-  "seconds": 4.1,
+ "test_associative_metabolism": {
+  "seconds": 5.4,
+  "tests": 10
+ },
+ "test_change_ingest": {
+  "seconds": 5.4,
+  "tests": 9
+ },
+ "test_change_timeline": {
+  "seconds": 5.4,
+  "tests": 6
+ },
+ "test_ears": {
+  "seconds": 5.4,
+  "tests": 14
+ },
+ "test_table_cells": {
+  "seconds": 5.2,
+  "tests": 6
+ },
+ "test_dashboard": {
+  "seconds": 5.1,
   "tests": 3
  },
+ "test_h29_contracts": {
+  "seconds": 5.1,
+  "tests": 4
+ },
+ "test_cli_lazy_imports": {
+  "seconds": 4.9,
+  "tests": 2
+ },
+ "test_change_lens_evidence": {
+  "seconds": 4.8,
+  "tests": 2
+ },
+ "test_plugin_python": {
+  "seconds": 4.8,
+  "tests": 10
+ },
+ "test_change_gaps": {
+  "seconds": 4.7,
+  "tests": 6
+ },
+ "test_anchor_review": {
+  "seconds": 4.5,
+  "tests": 3
+ },
+ "test_ann_candidates": {
+  "seconds": 4.5,
+  "tests": 5
+ },
+ "test_harvest": {
+  "seconds": 4.5,
+  "tests": 3
+ },
+ "test_memory_writes": {
+  "seconds": 4.5,
+  "tests": 10
+ },
+ "test_workspace_template": {
+  "seconds": 4.5,
+  "tests": 12
+ },
+ "test_cross_review": {
+  "seconds": 4.4,
+  "tests": 3
+ },
+ "test_doctor_runtime_install_hints": {
+  "seconds": 4.4,
+  "tests": 3
+ },
+ "test_h26_spot_fixes": {
+  "seconds": 4.4,
+  "tests": 10
+ },
+ "test_h28_2d_change_keys": {
+  "seconds": 4.4,
+  "tests": 2
+ },
+ "test_walk_first_rule": {
+  "seconds": 4.0,
+  "tests": 11
+ },
+ "test_portability": {
+  "seconds": 3.8,
+  "tests": 5
+ },
+ "test_diagrams": {
+  "seconds": 3.6,
+  "tests": 21
+ },
+ "test_knowledge_ledger": {
+  "seconds": 3.6,
+  "tests": 2
+ },
  "test_deliverables": {
-  "seconds": 3.9,
+  "seconds": 3.5,
   "tests": 6
  },
  "test_split_assess": {
-  "seconds": 3.9,
+  "seconds": 3.5,
   "tests": 23
  },
+ "test_foundation_drift_gate": {
+  "seconds": 3.3,
+  "tests": 7
+ },
+ "test_h27_guide_structure": {
+  "seconds": 3.3,
+  "tests": 7
+ },
  "test_iso29148_coverage": {
-  "seconds": 3.8,
+  "seconds": 3.3,
   "tests": 18
  },
- "test_schema_ledger": {
-  "seconds": 3.7,
-  "tests": 4
- },
- "test_h29_atomic_retry": {
-  "seconds": 3.5,
-  "tests": 5
- },
- "test_knowledge_ledger": {
-  "seconds": 3.5,
-  "tests": 2
- },
- "test_clone_hook_launcher": {
-  "seconds": 3.3,
-  "tests": 3
- },
- "test_drift_check": {
-  "seconds": 3.3,
-  "tests": 4
- },
- "test_command_metadata_guards": {
-  "seconds": 3.1,
-  "tests": 15
- },
- "test_path_aliases": {
-  "seconds": 3.1,
-  "tests": 2
- },
- "test_core_grounding": {
-  "seconds": 3.0,
-  "tests": 10
- },
- "test_package_resources": {
-  "seconds": 2.9,
-  "tests": 4
- },
- "test_backlog_rollup": {
-  "seconds": 2.6,
-  "tests": 1
- },
- "test_core_architecture": {
-  "seconds": 2.4,
-  "tests": 3
- },
- "test_skill_naming": {
-  "seconds": 2.4,
-  "tests": 10
- },
- "test_crlf_drift": {
-  "seconds": 2.2,
-  "tests": 6
+ "test_h29a_paths_v2": {
+  "seconds": 3.2,
+  "tests": 36
  },
  "test_semantic_impact": {
-  "seconds": 2.2,
+  "seconds": 3.1,
   "tests": 2
  },
- "test_typed_errors": {
+ "test_recency_rescore": {
+  "seconds": 2.7,
+  "tests": 12
+ },
+ "test_drift_fingerprint": {
+  "seconds": 2.5,
+  "tests": 5
+ },
+ "test_drift_check": {
   "seconds": 2.2,
-  "tests": 13
+  "tests": 4
  },
  "test_project_id_validation": {
-  "seconds": 2.1,
+  "seconds": 2.2,
   "tests": 16
  },
+ "test_h29_atomic_retry": {
+  "seconds": 2.1,
+  "tests": 5
+ },
  "test_local_themes": {
-  "seconds": 2.0,
+  "seconds": 2.1,
   "tests": 30
  },
- "test_core_markdown": {
+ "test_mcp_parity": {
+  "seconds": 2.1,
+  "tests": 7
+ },
+ "test_command_metadata_guards": {
+  "seconds": 2.0,
+  "tests": 15
+ },
+ "test_split_proposal": {
+  "seconds": 2.0,
+  "tests": 17
+ },
+ "test_typed_errors": {
+  "seconds": 2.0,
+  "tests": 13
+ },
+ "test_crlf_drift": {
+  "seconds": 1.8,
+  "tests": 6
+ },
+ "test_schema_ledger": {
+  "seconds": 1.7,
+  "tests": 4
+ },
+ "test_gaps_contract": {
   "seconds": 1.5,
-  "tests": 22
+  "tests": 10
  },
  "test_h27_semantic_setup": {
   "seconds": 1.5,
   "tests": 24
  },
- "test_mcp_parity": {
-  "seconds": 1.5,
-  "tests": 7
- },
- "test_split_proposal": {
-  "seconds": 1.5,
-  "tests": 17
- },
- "test_recency_rescore": {
-  "seconds": 1.2,
-  "tests": 12
- },
- "test_core_workspace": {
-  "seconds": 1.0,
-  "tests": 9
+ "test_package_resources": {
+  "seconds": 1.4,
+  "tests": 4
  },
  "test_command_protocol_sets": {
+  "seconds": 1.2,
+  "tests": 1
+ },
+ "test_backlog_rollup": {
+  "seconds": 1.1,
+  "tests": 1
+ },
+ "test_launchers": {
+  "seconds": 1.0,
+  "tests": 4
+ },
+ "test_skill_naming": {
+  "seconds": 1.0,
+  "tests": 10
+ },
+ "test_core_grounding": {
+  "seconds": 0.9,
+  "tests": 10
+ },
+ "test_h29a_layout": {
+  "seconds": 0.9,
+  "tests": 37
+ },
+ "test_slice_plan": {
   "seconds": 0.9,
   "tests": 1
  },
- "test_evals_generalization": {
+ "test_clone_hook_launcher": {
   "seconds": 0.7,
+  "tests": 3
+ },
+ "test_core_workspace": {
+  "seconds": 0.5,
   "tests": 9
- },
- "test_slice_plan": {
-  "seconds": 0.7,
-  "tests": 1
- },
- "test_counterpart_scenarios": {
-  "seconds": 0.6,
-  "tests": 10
- },
- "test_discovery_eval_benchmark": {
-  "seconds": 0.6,
-  "tests": 4
- },
- "test_evals_context_rot": {
-  "seconds": 0.6,
-  "tests": 11
- },
- "test_doc_diagrams": {
-  "seconds": 0.5,
-  "tests": 5
- },
- "test_skill_render": {
-  "seconds": 0.5,
-  "tests": 8
  },
  "test_delta_vocabulary": {
   "seconds": 0.4,
   "tests": 8
  },
- "test_lens_registry": {
+ "test_path_aliases": {
   "seconds": 0.4,
-  "tests": 9
+  "tests": 2
  },
- "test_packaging_config": {
+ "test_trace_suspicious_symmetry": {
   "seconds": 0.4,
-  "tests": 8
+  "tests": 1
  },
- "test_security_docs": {
-  "seconds": 0.4,
-  "tests": 18
- },
- "test_skill_spec_compliance": {
-  "seconds": 0.4,
-  "tests": 15
- },
- "test_supply_chain": {
-  "seconds": 0.4,
-  "tests": 26
- },
- "test_cross_checks": {
+ "test_core_architecture": {
   "seconds": 0.3,
-  "tests": 8
+  "tests": 3
  },
- "test_h28_2d_evt_citations": {
+ "test_discovery_eval_benchmark": {
   "seconds": 0.3,
   "tests": 4
  },
- "test_trace_suspicious_symmetry": {
+ "test_packaging_config": {
   "seconds": 0.3,
-  "tests": 1
+  "tests": 8
  },
- "test_anchors": {
-  "seconds": 0.2,
-  "tests": 5
+ "test_skill_spec_compliance": {
+  "seconds": 0.3,
+  "tests": 15
  },
- "test_command_registry": {
+ "test_evals_context_rot": {
   "seconds": 0.2,
-  "tests": 12
+  "tests": 11
  },
- "test_doctor_periphery": {
+ "test_evals_generalization": {
   "seconds": 0.2,
-  "tests": 14
+  "tests": 9
  },
  "test_h27_flow_matrix": {
   "seconds": 0.2,
@@ -1635,63 +1639,71 @@
   "seconds": 0.2,
   "tests": 12
  },
- "test_kilo_surface_guards": {
+ "test_h28_2d_evt_citations": {
   "seconds": 0.2,
-  "tests": 22
+  "tests": 4
  },
- "test_pending_marks": {
+ "test_h29a_folder_tables": {
   "seconds": 0.2,
-  "tests": 6
+  "tests": 3
  },
- "test_run_tests_tool": {
+ "test_skill_render": {
   "seconds": 0.2,
-  "tests": 14
+  "tests": 8
  },
- "test_skill_drift_guards": {
+ "test_supply_chain": {
   "seconds": 0.2,
-  "tests": 11
+  "tests": 26
  },
- "test_skill_invocation": {
-  "seconds": 0.2,
-  "tests": 6
- },
- "test_technique_registry": {
-  "seconds": 0.2,
-  "tests": 13
- },
- "test_doctor_workspace_filesystem": {
-  "seconds": 0.1,
-  "tests": 6
- },
- "test_embedder_diagnostics": {
+ "test_anchors": {
   "seconds": 0.1,
   "tests": 5
+ },
+ "test_backlog_eval_metrics": {
+  "seconds": 0.1,
+  "tests": 3
+ },
+ "test_command_registry": {
+  "seconds": 0.1,
+  "tests": 12
+ },
+ "test_core_markdown": {
+  "seconds": 0.1,
+  "tests": 22
+ },
+ "test_counterpart_scenarios": {
+  "seconds": 0.1,
+  "tests": 10
+ },
+ "test_cross_checks": {
+  "seconds": 0.1,
+  "tests": 8
+ },
+ "test_doc_diagrams": {
+  "seconds": 0.1,
+  "tests": 5
+ },
+ "test_doctor_periphery": {
+  "seconds": 0.1,
+  "tests": 14
  },
  "test_eval_report_store": {
   "seconds": 0.1,
   "tests": 6
  },
- "test_h26_change_brief_transcription": {
-  "seconds": 0.1,
-  "tests": 6
- },
- "test_h26_cross_cli": {
-  "seconds": 0.1,
-  "tests": 2
- },
  "test_inc9c_ledger": {
   "seconds": 0.1,
   "tests": 4
  },
- "test_inc9d_story_text": {
+ "test_kilo_surface_guards": {
   "seconds": 0.1,
-  "tests": 8
+  "tests": 22
+ },
+ "test_lens_registry": {
+  "seconds": 0.1,
+  "tests": 9
  },
  "test_mcp_elicitation": {
-  "seconds": 0.1,
-  "tests": 3
- },
- "test_memory_backend_env": {
   "seconds": 0.1,
   "tests": 3
  },
@@ -1699,21 +1711,25 @@
   "seconds": 0.1,
   "tests": 2
  },
- "test_risk_category_registry": {
+ "test_security_docs": {
   "seconds": 0.1,
-  "tests": 3
+  "tests": 18
+ },
+ "test_skill_drift_guards": {
+  "seconds": 0.1,
+  "tests": 11
+ },
+ "test_skill_invocation": {
+  "seconds": 0.1,
+  "tests": 6
  },
  "test_surface_contract_registry": {
   "seconds": 0.1,
   "tests": 22
  },
- "test_synthetic_datasets": {
+ "test_technique_registry": {
   "seconds": 0.1,
-  "tests": 7
- },
- "test_view_csp": {
-  "seconds": 0.1,
-  "tests": 4
+  "tests": 13
  },
  "test_agent_gap_schemas": {
   "seconds": 0.0,
@@ -1722,10 +1738,6 @@
  "test_agent_parser_schemas": {
   "seconds": 0.0,
   "tests": 6
- },
- "test_backlog_eval_metrics": {
-  "seconds": 0.0,
-  "tests": 3
  },
  "test_backlog_package": {
   "seconds": 0.0,
@@ -1767,9 +1779,17 @@
   "seconds": 0.0,
   "tests": 2
  },
+ "test_doctor_workspace_filesystem": {
+  "seconds": 0.0,
+  "tests": 6
+ },
  "test_domain_context": {
   "seconds": 0.0,
   "tests": 3
+ },
+ "test_embedder_diagnostics": {
+  "seconds": 0.0,
+  "tests": 5
  },
  "test_evals_faithfulness": {
   "seconds": 0.0,
@@ -1790,6 +1810,10 @@
  "test_gap_unit_anchoring": {
   "seconds": 0.0,
   "tests": 9
+ },
+ "test_h26_change_brief_transcription": {
+  "seconds": 0.0,
+  "tests": 6
  },
  "test_h26_surface_alias": {
   "seconds": 0.0,
@@ -1835,6 +1859,10 @@
   "seconds": 0.0,
   "tests": 3
  },
+ "test_inc9d_story_text": {
+  "seconds": 0.0,
+  "tests": 8
+ },
  "test_intake_triage_skill": {
   "seconds": 0.0,
   "tests": 3
@@ -1855,6 +1883,10 @@
   "seconds": 0.0,
   "tests": 8
  },
+ "test_memory_backend_env": {
+  "seconds": 0.0,
+  "tests": 3
+ },
  "test_momtest": {
   "seconds": 0.0,
   "tests": 14
@@ -1866,6 +1898,10 @@
  "test_non_goals": {
   "seconds": 0.0,
   "tests": 9
+ },
+ "test_pending_marks": {
+  "seconds": 0.0,
+  "tests": 6
  },
  "test_prd_grade_lens_checks": {
   "seconds": 0.0,
@@ -1883,9 +1919,17 @@
   "seconds": 0.0,
   "tests": 24
  },
+ "test_risk_category_registry": {
+  "seconds": 0.0,
+  "tests": 3
+ },
  "test_router_closing_choice": {
   "seconds": 0.0,
   "tests": 3
+ },
+ "test_run_tests_tool": {
+  "seconds": 0.0,
+  "tests": 14
  },
  "test_skill_frontmatter_quotes": {
   "seconds": 0.0,
@@ -1899,6 +1943,10 @@
   "seconds": 0.0,
   "tests": 4
  },
+ "test_synthetic_datasets": {
+  "seconds": 0.0,
+  "tests": 7
+ },
  "test_trial_audit": {
   "seconds": 0.0,
   "tests": 9
@@ -1906,6 +1954,10 @@
  "test_unified_helpers": {
   "seconds": 0.0,
   "tests": 16
+ },
+ "test_view_csp": {
+  "seconds": 0.0,
+  "tests": 4
  },
  "test_weak_word_smells": {
   "seconds": 0.0,
