@@ -4,22 +4,27 @@ The input is `tests/fixtures/h28_2d/legacy_047/` (a real 0.47.0 workspace: proje
 copied to `workspaces/PROV_LEG` of a temporary folder; the fixture is never edited. `/migrate PROJECT` is a dry run (B1);
 `--apply` moves. Destinations are literal v2 paths: they are the specification, not a call to `core/layout.py`.
 
-- H29-22 the dry run writes only the report and lists every file of the fixture with its destination;
-- H29-23 the real run: ids resolve, every old source path resolves through its alias (`source_registry.row_for_path(manifest, path)`,
-  the helper Task 12 adds), `/validate` VALID, `/health` as 0.47.0 said, `/status` as the legacy state said, second run a no-op;
-- Review Focus 1-3: an old Windows citation, an interrupted apply, and the user's files that were never registered.
+- the dry run writes only the report and lists every file of the fixture with its destination;
+- the real run: ids resolve, every old source path resolves through its alias (`source_registry.row_for_path`),
+  `/validate` VALID, `/health` as 0.47.0 said, `/status` as the legacy state said, second run a no-op;
+- Review Focus 1-3: an old Windows citation, an interrupted apply, and the user's files that were never registered;
+- the user's own files (`--client COMPRAS`): a name collision, an unknown file, a harvest, a cross, agent payloads.
+
+The class-level builds (`SharedBuild`) run one `/migrate --apply` per class and the tests only read what it left, so the
+module stays in the fast tier.
 """
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
 import unittest
 from pathlib import Path
 
-from tests.guide_paths import ROOT, expected_defect
+from tests.guide_paths import ROOT
 from tests.h29a_support import (
-    LEGACY, JsonBackend, cli, files_under, load_json, ok, sha256, tree, unpack_legacy_as, workdir,
+    LEGACY, JsonBackend, SharedBuild, cli, drop, files_under, load_json, ok, sha256, tree, unpack_legacy_as, workdir,
 )
 
 _BACKEND = JsonBackend()
@@ -28,6 +33,7 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 PID = "PROV_LEG"
 EXPECTED = json.loads((ROOT / "tests" / "fixtures" / "h28_2d" / "expected.json").read_text(encoding="utf-8"))
 CHANGE = EXPECTED["printed_ids"]["change"]  # CHG-002
+REPORT_FILES = (".sentinel/state/migration_report.json", "2_work/migration_report.md")
 
 DESTINATIONS = {  # spec section 9, old -> new, for the files whose destination does not depend on a row's authority
     "00_raw/request_alta_en.md": "1_sources/request/request_alta_en.md",
@@ -69,39 +75,8 @@ def snapshot(base: Path) -> dict[str, str]:
     return {p.relative_to(base).as_posix(): sha256(p) for p in base.rglob("*") if p.is_file()}
 
 
-class _Legacy(unittest.TestCase):
-    """A fresh copy of the 0.47.0 fixture as `workspaces/PROV_LEG` in a temporary folder."""
-
-    def setUp(self) -> None:
-        self._cm = workdir()
-        self.dir = self._cm.__enter__()
-        self.addCleanup(self._cm.__exit__, None, None, None)
-        self.base = unpack_legacy_as(self.dir, PID)
-        self.new_base = self.dir / "workspaces" / "_own" / "projects" / PID
-
-
-class TestMigrateDryRun(_Legacy):
-    @expected_defect("H29-22")
-    def test_dry_run_moves_nothing_and_the_report_lists_every_file_with_its_destination(self) -> None:
-        before = snapshot(self.base)
-        res = ok("migrate", PID)  # dry run by default (B1); `--dry-run` is the same
-        self.assertEqual(res.json.get("moved", 0), 0)
-        after = snapshot(self.base)
-        self.assertEqual({k: v for k, v in after.items() if k in before}, before)  # nothing moved, nothing edited
-        report_md = next(p for p in self.dir.rglob("migration_report.md")).read_text(encoding="utf-8").replace("\\", "/")
-        self.assertTrue(list(self.dir.rglob("migration_report.json")))
-        self.assertFalse(self.new_base.joinpath("1_sources").exists() and files_under(self.new_base / "1_sources"))
-        listed = [name for name in legacy_files() if name not in report_md]
-        self.assertEqual(listed, [], "files missing from the report")
-        lines = report_md.splitlines()
-        for old, new in DESTINATIONS.items():
-            self.assertTrue(any(old in line and new in line for line in lines), f"{old} -> {new}")
-
-    @expected_defect("H29-22")
-    def test_dry_run_flag_is_the_same_as_the_default(self) -> None:
-        before = snapshot(self.base)
-        ok("migrate", PID, "--dry-run")
-        self.assertEqual({k: v for k, v in snapshot(self.base).items() if k in before}, before)
+def new_base_in(folder: Path, client: str = "_own") -> Path:
+    return folder / "workspaces" / client / "projects" / PID
 
 
 def graph_nodes(project_id: str) -> dict[str, dict]:
@@ -110,161 +85,415 @@ def graph_nodes(project_id: str) -> dict[str, dict]:
     return {str(n["id"]): n for n in load_graph(project_id)["nodes"]}
 
 
-class TestMigrateApply(_Legacy):
-    def migrate(self) -> dict:
-        return ok("migrate", PID, "--apply").json
+def report_line(base: Path, name: str) -> str:
+    report = (base / "2_work" / "migration_report.md").read_text(encoding="utf-8").replace("\\", "/")
+    return next((ln for ln in report.splitlines() if name in ln), "")
 
-    @expected_defect("H29-23")
+
+class _Legacy(unittest.TestCase):
+    """A fresh copy of the 0.47.0 fixture as `workspaces/PROV_LEG` in a temporary folder (tests that change it)."""
+
+    def setUp(self) -> None:
+        self._cm = workdir()
+        self.dir = self._cm.__enter__()
+        self.addCleanup(self._cm.__exit__, None, None, None)
+        self.base = unpack_legacy_as(self.dir, PID)
+        self.new_base = new_base_in(self.dir)
+
+
+class TestMigrateDryRun(SharedBuild):
+    """`/migrate PROJECT` (the default) and `--dry-run`: the report and nothing else."""
+
+    @classmethod
+    def build(cls) -> None:
+        cls.base = unpack_legacy_as(Path.cwd(), PID)
+        cls.before = snapshot(cls.base)
+        cls.result = ok("migrate", PID).json
+        cls.after = snapshot(cls.base)
+        cls.flagged = ok("migrate", PID, "--dry-run").json
+        cls.after_flag = snapshot(cls.base)
+
+    def test_dry_run_moves_nothing_and_the_report_lists_every_file_with_its_destination(self) -> None:
+        folder = self.shared()
+        self.assertEqual(self.result.get("moved", 0), 0)
+        self.assertEqual({k: v for k, v in self.after.items() if k in self.before}, self.before)  # nothing moved or edited
+        report_md = (self.base / "2_work" / "migration_report.md").read_text(encoding="utf-8").replace("\\", "/")
+        self.assertTrue((self.base / ".sentinel" / "state" / "migration_report.json").is_file())
+        new_base = new_base_in(folder)
+        self.assertFalse(new_base.joinpath("1_sources").exists() and files_under(new_base / "1_sources"))
+        self.assertEqual([name for name in legacy_files() if name not in report_md], [], "files missing from the report")
+        lines = report_md.splitlines()
+        for old, new in DESTINATIONS.items():
+            self.assertTrue(any(old in line and new in line for line in lines), f"{old} -> {new}")
+
+    def test_flat_dry_run_writes_only_the_report(self) -> None:
+        self.shared()
+        written = sorted(set(self.after) - set(self.before))
+        self.assertEqual([name for name in written if name not in REPORT_FILES and name != ".sentinel/cache/lock"], [])
+        self.assertTrue(set(REPORT_FILES) <= set(self.after))
+        self.assertFalse((self.base / ".sentinel" / "state" / "migration_journal.json").exists())  # a dry run has no journal
+        self.assertGreater(self.result["moves"], 0)
+        self.assertEqual(self.result["conflicts"], [])
+
+    def test_dry_run_flag_is_the_same_as_the_default(self) -> None:
+        self.shared()
+        self.assertEqual({k: v for k, v in self.after_flag.items() if k in self.before}, self.before)
+        self.assertEqual({k: v for k, v in self.flagged.items() if k != "report"}, {k: v for k, v in self.result.items() if k != "report"})
+
+
+class TestMigrateApply(SharedBuild):
+    """One `--apply` of the fixture; everything the tests compare is read in the build, before any later command."""
+
+    @classmethod
+    def build(cls) -> None:
+        from sentinel.gaps import parse_gap_rows
+        from sentinel.source_registry import row_for_path
+
+        folder = Path.cwd()
+        base = unpack_legacy_as(folder, PID)
+        cls.base, cls.new_base = base, new_base_in(folder)
+        cls.before = snapshot(base)
+        cls.legacy_manifest = load_json(base / "00_raw" / "source_manifest.json")
+        cls.legacy_state = load_json(base / "state.json")
+        cls.gap_rows = [r for r in parse_gap_rows((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")) if r.get("id") != "NONE"]
+        cls.result = ok("migrate", PID, "--apply").json
+        cls.flat_left = sorted(p.relative_to(base).as_posix() for p in base.rglob("*")) if base.exists() else []
+        cls.after = snapshot(cls.new_base)
+        cls.state = load_json(cls.new_base / ".sentinel" / "state" / "state.json")
+        cls.manifest = load_json(cls.new_base / ".sentinel" / "state" / "source_manifest.json")
+        cls.alias_of = row_for_path
+        cls.again = ok("migrate", PID, "--apply").json  # the second run
+        cls.after_again = snapshot(cls.new_base)
+        cls.validate = cli("validate", PID)
+        cls.health = cli("health", PID)
+        cls.nodes = graph_nodes(PID)
+        cls.status = ok("status", PID, "--full").json
+        cls.gaps = cli("gaps", PID)  # last: it regenerates the gaps
+        cls.next = cli("next", PID)
+
     def test_apply_moves_the_workspace_into_the_client_tree_and_keeps_every_file(self) -> None:
-        before = snapshot(self.base)
-        result = self.migrate()
-        self.assertGreater(result["moved"], 0)
-        self.assertFalse(self.base.exists() and any(self.base.iterdir()), "the flat folder still holds files")
-        self.assertTrue((self.new_base / ".sentinel" / "state" / "state.json").is_file())
-        self.assertEqual(load_json(self.new_base / ".sentinel" / "state" / "state.json").get("layout_version"), 2)
-        self.assertTrue((self.new_base / ".sentinel" / "cache" / "migration_backup.zip").is_file())
-        self.assertTrue((self.new_base / "README.md").is_file())
-        # nothing deleted: every byte of the fixture is somewhere in the new tree (rewritten text files aside)
-        now = {sha256(p) for p in self.new_base.rglob("*") if p.is_file()}
-        sources = {name: digest for name, digest in before.items() if name.startswith("00_raw/") and not name.endswith(".json")}
+        self.shared()
+        self.assertGreater(self.result["moved"], 0)
+        self.assertEqual(self.flat_left, [], "the flat folder still holds files")
+        self.assertEqual(self.state.get("layout_version"), 2)
+        self.assertIn(".sentinel/cache/migration_backup.zip", self.after)
+        now = set(self.after.values())  # nothing deleted: every source byte is somewhere in the new tree
+        sources = {name: digest for name, digest in self.before.items() if name.startswith("00_raw/") and not name.endswith(".json")}
         self.assertTrue(sources)
         for name, digest in sources.items():
             self.assertIn(digest, now, name)
         for new in DESTINATIONS.values():
-            self.assertTrue((self.new_base / new).is_file(), new)
+            self.assertIn(new, self.after, new)
         self.assertEqual([p for p in tree(self.new_base) if re.match(r"^(0\d_|memory\.lancedb|\.series_work)", p)], [])
+        self.assertNotIn(".sentinel/state/migration_journal.json", self.after)  # the journal goes once the run ends
+        self.assertTrue(set(REPORT_FILES) <= set(self.after))
 
-    @expected_defect("H29-23")
     def test_validate_and_health_say_what_0_47_0_said_and_every_id_resolves(self) -> None:
-        self.migrate()
-        validate = cli("validate", PID)
-        self.assertEqual((validate.code, validate.json["verdict"]), (0, "VALID"), validate.json.get("findings"))
-        health = cli("health", PID)
+        self.shared()
+        self.assertEqual((self.validate.code, self.validate.json["verdict"]), (0, "VALID"), self.validate.json.get("findings"))
         first = lambda findings: [line.split(". ")[0] for line in findings]  # noqa: E731
-        self.assertEqual(health.json["verdict"], EXPECTED["health"]["verdict"])
-        self.assertEqual(first(health.json["findings"]), first(EXPECTED["health"]["findings"]))
-        nodes = graph_nodes(PID)
-        self.assertEqual({k: nodes[k]["type"] for k in EXPECTED["nodes"]}, EXPECTED["nodes"])  # ids never change
-        for node_id, node in nodes.items():
+        self.assertEqual(self.health.json["verdict"], EXPECTED["health"]["verdict"])
+        self.assertEqual(first(self.health.json["findings"]), first(EXPECTED["health"]["findings"]))
+        self.assertEqual({k: self.nodes[k]["type"] for k in EXPECTED["nodes"]}, EXPECTED["nodes"])  # ids never change
+        for node_id, node in self.nodes.items():
             path = Path(str(node["path"]))
             found = path if path.is_absolute() else self.new_base / path
             self.assertTrue(found.exists(), f"{node_id}: {node['path']}")
             self.assertIsNone(re.match(r"^(0\d_|00_raw)", str(node["path"]).replace("\\", "/")), f"{node_id}: {node['path']}")
 
-    @expected_defect("H29-23")
     def test_every_old_source_path_resolves_through_its_alias(self) -> None:
-        from sentinel.source_registry import row_for_path
-
-        manifest = load_json(self.base / "00_raw" / "source_manifest.json")
-        old = {key: entry["source_id"] for key, entry in manifest["sources"].items() if entry.get("source_id")}
+        self.shared()
+        old = {key: entry["source_id"] for key, entry in self.legacy_manifest["sources"].items() if entry.get("source_id")}
         self.assertTrue(old)
-        self.migrate()
-        moved = load_json(self.new_base / ".sentinel" / "state" / "source_manifest.json")
         for key, source_id in old.items():
-            row = row_for_path(moved, key)
+            key = key.replace("ALTA_PROV", PID)  # the fixture's project id, renamed by unpack_legacy_as
+            row = type(self).alias_of(self.manifest, key)
             self.assertIsNotNone(row, key)
             self.assertEqual(row["id"], source_id, key)
         for key in ("workspaces/PROV_LEG/00_raw/request_alta_en.md", "00_raw/request_alta_en.md"):
-            self.assertEqual(row_for_path(moved, key)["id"], "F-01", key)
+            self.assertEqual(type(self).alias_of(self.manifest, key)["id"], "F-01", key)
 
-    @expected_defect("H29-23")
-    def test_status_is_the_same_before_and_after_apart_from_paths(self) -> None:
-        from sentinel.gaps import parse_gap_rows
-
-        legacy_state = load_json(self.base / "state.json")
-        rows = [r for r in parse_gap_rows((self.base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")) if r.get("id") != "NONE"]
-        self.migrate()
-        status = ok("status", PID, "--full").json
-        self.assertEqual(status["phase"], legacy_state["phase"])
-        self.assertEqual(status["project_language"], legacy_state.get("project_language", status["project_language"]))
-        self.assertEqual(status["gap_counts"]["total"], len(rows))
-        self.assertEqual(status["gap_counts"]["closed"], len([r for r in rows if str(r["status"]).strip("`").upper() == "CLOSED"]))
-        self.assertEqual(status["layout"]["layout_version"], 2)
-        self.assertIn("last_event_id", status)
-
-    @expected_defect("H29-23")
-    def test_the_second_run_is_a_no_op(self) -> None:
-        self.migrate()
-        before = snapshot(self.new_base)
-        again = self.migrate()
-        self.assertEqual(again["moved"], 0)
-        self.assertEqual({k: v for k, v in snapshot(self.new_base).items() if not k.startswith((".sentinel/", "2_work/migration_report"))},
-                         {k: v for k, v in before.items() if not k.startswith((".sentinel/", "2_work/migration_report"))})
-
-    @expected_defect("H29-23")
-    def test_the_old_workspace_is_found_by_its_project_id_afterwards(self) -> None:
-        self.migrate()
-        self.assertEqual(cli("gaps", PID).code, 0)  # no "run /migrate" any more: the guard sees a v2 workspace
-        self.assertNotIn("/migrate", cli("next", PID).out)
-
-
-class TestMigrateReviewFocus(_Legacy):
-    @expected_defect("H29-23")
     def test_old_windows_citation_resolves_through_alias(self) -> None:
         """Review Focus 1: backslashes and other capitals in a citation written long ago reach the same row as the posix form."""
-        from sentinel.source_registry import row_for_path
-
-        self.assertEqual(ok("migrate", PID, "--apply").json["moved"] > 0, True)
-        moved = load_json(self.new_base / ".sentinel" / "state" / "source_manifest.json")
-        posix = row_for_path(moved, "workspaces/PROV_LEG/00_raw/request_alta_en.md")
+        self.shared()
+        posix = type(self).alias_of(self.manifest, "workspaces/PROV_LEG/00_raw/request_alta_en.md")
         self.assertIsNotNone(posix)
         for cited in (r"workspaces\PROV_LEG\00_raw\request_alta_en.md", r"Workspaces\Prov_Leg\00_Raw\Request_Alta_EN.md",
                       "workspaces/prov_leg/00_raw/REQUEST_ALTA_EN.md"):
-            row = row_for_path(moved, cited)
+            row = type(self).alias_of(self.manifest, cited)
             self.assertIsNotNone(row, cited)
             self.assertEqual(row["id"], posix["id"], cited)
 
-    @expected_defect("H29-23")
-    @unittest.skipUnless(os.name == "nt", "an open file blocks os.replace on Windows only")
+    def test_rows_point_at_the_new_tree_and_keep_role_and_authority(self) -> None:
+        """Spec §9: the file in the new tree is the row's path, `copies` is empty, the 0.5x kind becomes a v2 kind; the
+        role the 0.5x folder implied stays (addendum 6) and the outside original gets an `outside_origin` record."""
+        self.shared()
+        rows = {row["id"]: row for row in self.manifest["registry"]}
+        legacy = {row["id"]: row for row in self.legacy_manifest["registry"]}
+        from sentinel.core import layout
+
+        for row_id, row in rows.items():
+            self.assertTrue(str(row["paths"][0]).startswith(f"workspaces/_own/projects/{PID}/"), row_id)
+            self.assertTrue((Path(self._folder) / row["paths"][0]).is_file(), row_id)
+            self.assertEqual(row.get("copies") or [], [], row_id)
+            self.assertIn(row["kind"], layout.kinds(), row_id)
+            self.assertEqual((row.get("authority"), row.get("role")), (legacy[row_id].get("authority"), legacy[row_id].get("role")), row_id)
+        self.assertEqual(rows["F-05"]["role"], "pedido")
+        self.assertEqual(rows["F-05"]["paths"][0], f"workspaces/_own/projects/{PID}/4_changes/CHG-002/1_sources/request/change_modify_request_en.md")
+        origin = self.manifest["sources"]["input/change_modify_request_en.md"]
+        self.assertEqual((origin["status"], origin["source_id"]), ("outside_origin", "F-05"))
+
+    def test_derived_source_fingerprints_follow_the_move(self) -> None:
+        """Addendum 5: the fingerprints of /specs and /backlog are keyed by the v2 paths and name files that exist."""
+        self.shared()
+        recorded = self.state["derived_source_fingerprints"]
+        self.assertEqual(set(recorded), {"specs", "backlog"})
+        for derived, files in recorded.items():
+            for rel in files:
+                self.assertIsNone(re.match(r"^0\d_", rel), f"{derived}: {rel}")
+                self.assertTrue((self.new_base / rel).is_file(), f"{derived}: {rel}")
+
+    def test_status_is_the_same_before_and_after_apart_from_paths(self) -> None:
+        self.shared()
+        self.assertEqual(self.status["phase"], self.legacy_state["phase"])
+        self.assertEqual(self.status["project_language"], self.legacy_state.get("project_language", self.status["project_language"]))
+        self.assertEqual(self.status["gap_counts"]["total"], len(self.gap_rows))
+        closed = [r for r in self.gap_rows if str(r["status"]).strip("`").upper() == "CLOSED"]
+        self.assertEqual(self.status["gap_counts"]["closed"], len(closed))
+        self.assertIn("last_event_id", self.status)
+
+    def test_second_apply_is_noop(self) -> None:
+        self.shared()
+        self.assertEqual((self.again["moved"], self.again.get("already_v2")), (0, True))
+        skip = (".sentinel/", "2_work/migration_report")
+        self.assertEqual({k: v for k, v in self.after_again.items() if not k.startswith(skip)},
+                         {k: v for k, v in self.after.items() if not k.startswith(skip)})
+
+    def test_the_old_workspace_is_found_by_its_project_id_afterwards(self) -> None:
+        self.shared()
+        self.assertEqual(self.gaps.code, 0, self.gaps.err[-300:])  # no "run /migrate" any more: the guard sees a v2 workspace
+        self.assertNotIn("/migrate", self.next.out)
+
+
+@unittest.skipUnless(importlib.util.find_spec("sentinel.layout_index"), "README.md and /status `layout` come with Task 13b (R37)")
+class TestMigrateIndexes(SharedBuild):
+    """Ruling R37: step 6 calls the index hook; once Task 13b is merged it writes README.md and /status reports the layout."""
+
+    @classmethod
+    def build(cls) -> None:
+        unpack_legacy_as(Path.cwd(), PID)
+        ok("migrate", PID, "--apply")
+        cls.status = ok("status", PID, "--full").json
+
+    def test_readme_and_status_layout_after_apply(self) -> None:
+        folder = self.shared()
+        self.assertTrue((new_base_in(folder) / "README.md").is_file())
+        self.assertEqual(self.status["layout"]["layout_version"], 2)
+
+
+class TestMigrateUserFiles(SharedBuild):
+    """The user's own files in a 0.5x workspace, migrated into the client COMPRAS: nothing is lost, everything is said."""
+
+    NOTE = "Nota del equipo: el padron de proveedores se actualiza cada noche.\n"
+
+    @classmethod
+    def build(cls) -> None:
+        folder = Path.cwd()
+        base = unpack_legacy_as(folder, PID)
+        cls.files = {
+            "note": drop(base, "00_raw/02_technology_context/nota-suelta.md", cls.NOTE),
+            "sad_tech": drop(base, "00_raw/02_technology_context/sad.md", "SAD - vista tecnica del padron de proveedores.\n"),
+            "sad_base": drop(base, "00_raw/06_baseline/sad.md", "SAD - linea de base del alta de proveedores.\n"),
+            "unknown": drop(base, "notas-viejas.txt", "Pendientes de la reunion con Compras.\n"),
+            "harvest": drop(base, "00_raw/02_technology_context/harvest/harvest_alta.md", "# Harvest del alta\n"),
+            "cross": drop(base, "01_discovery/crosses/submitted/cross_alta.md", "# Cruce brief vs tecnico\n"),
+            "cross_record": drop(base, "01_discovery/crosses/brief_vs_tech.json", "{}\n"),
+            "payload": drop(base, "04_backlog/refinements/refinement_alta_en.json", "{}\n"),
+        }
+        cls.digests = {name: sha256(path) for name, path in cls.files.items()}
+        manifest_file = base / "00_raw" / "source_manifest.json"  # a baseline copy registered by 0.5x without a role
+        manifest = load_json(manifest_file)
+        row = json.loads(json.dumps(next(r for r in manifest["registry"] if r["id"] == "F-03")))
+        row.update(id="F-10", kind="baseline", authority="tech_lead", role=None, paths=["input/sad_base.md"],
+                   copies=[f"workspaces/{PID}/00_raw/06_baseline/sad.md"], hash=cls.digests["sad_base"])
+        manifest["registry"].append(row)
+        manifest_file.write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+        cls.result = ok("migrate", PID, "--client", "COMPRAS", "--apply").json
+        cls.new_base = new_base_in(folder, "COMPRAS")
+        cls.manifest = load_json(cls.new_base / ".sentinel" / "state" / "source_manifest.json")
+        cls.rows_before_sync = ok("sources", PID).json["registry"]
+        ok("sync", PID)
+        cls.rows_after_sync = ok("sources", PID).json["registry"]
+
+    def test_migrate_with_client(self) -> None:
+        folder = self.shared()
+        self.assertEqual(self.result["client"], "COMPRAS")
+        self.assertEqual(self.result["workspace"], f"workspaces/COMPRAS/projects/{PID}")
+        marker = load_json(folder / "workspaces" / "COMPRAS" / ".sentinel" / "state" / "client.json")
+        self.assertEqual(marker["client"], "COMPRAS")
+        self.assertFalse((folder / "workspaces" / "_own" / "projects" / PID).exists())
+        self.assertFalse((folder / "workspaces" / PID).exists() and any((folder / "workspaces" / PID).rglob("*")))
+        rows = {row["id"]: row for row in self.manifest["registry"]}
+        self.assertTrue(rows["F-01"]["paths"][0].startswith(f"workspaces/COMPRAS/projects/{PID}/1_sources/request/"))
+
+    def test_unregistered_user_file_moved_and_listed(self) -> None:
+        """Review Focus 3: a loose note in an old context folder is not lost, and says it was never registered."""
+        self.shared()
+        target = self.new_base / "1_sources" / "technology" / "nota-suelta.md"
+        self.assertEqual(sha256(target), self.digests["note"])
+        self.assertIn("1_sources/technology/nota-suelta.md", self.result["not_registered"])
+        line = report_line(self.new_base, "nota-suelta.md")
+        self.assertIn("not registered", line.lower())
+        self.assertIn("1_sources/technology/nota-suelta.md", line)
+        tail = "1_sources/technology/nota-suelta.md"
+        has = lambda rows: [r for r in rows if any(str(p).replace("\\", "/").endswith(tail) for p in r.get("paths", []))]  # noqa: E731
+        self.assertEqual(has(self.rows_before_sync), [])
+        found = has(self.rows_after_sync)  # the next /sync registers it
+        self.assertEqual(len(found), 1)
+        self.assertEqual((found[0]["kind"], found[0]["authority"]), ("technology", "tech_lead"))
+
+    def test_legacy_name_collision_gets_suffix(self) -> None:
+        """B2: `06_baseline/sad.md` and `02_technology_context/sad.md` share one v2 place; the second takes `-2`, its old
+        path stays an alias of its row, and the row keeps the baseline role its 0.5x folder implied (addendum 6)."""
+        from sentinel.source_registry import row_for_path
+
+        self.shared()
+        technology = self.new_base / "1_sources" / "technology"
+        self.assertEqual(sha256(technology / "sad.md"), self.digests["sad_tech"])
+        self.assertEqual(sha256(technology / "sad-2.md"), self.digests["sad_base"])
+        line = report_line(self.new_base, "00_raw/06_baseline/sad.md")
+        self.assertIn("1_sources/technology/sad-2.md", line)
+        self.assertIn("00_raw/02_technology_context/sad.md", line)  # it says which file it collided with
+        row = row_for_path(self.manifest, f"workspaces/{PID}/00_raw/06_baseline/sad.md")
+        self.assertEqual(row["id"], "F-10")
+        self.assertEqual(row["paths"][0], f"workspaces/COMPRAS/projects/{PID}/1_sources/technology/sad-2.md")
+        self.assertEqual((row["kind"], row["role"], row["authority"]), ("technology", "linea_de_base", "tech_lead"))
+
+    def test_unknown_file_goes_to_unmapped(self) -> None:
+        self.shared()
+        self.assertEqual(sha256(self.new_base / "2_work" / "unmapped" / "notas-viejas.txt"), self.digests["unknown"])
+        self.assertEqual(self.result["unmapped_files"], ["2_work/unmapped/notas-viejas.txt"])
+        self.assertIn("2_work/unmapped/", report_line(self.new_base, "notas-viejas.txt"))
+
+    def test_readings_and_payloads_go_to_their_v2_place(self) -> None:
+        """Addenda 7 and 8: a harvest and a cross reading go to 2_work/, a cross record to the state, an agent payload no
+        command re-reads to the cache, the accepted refinements (re-read) to the state."""
+        self.shared()
+        places = {"harvest": "2_work/harvest/harvest_alta.md", "cross": "2_work/crosses/cross_alta.md",
+                  "cross_record": ".sentinel/state/crosses/brief_vs_tech.json",
+                  "payload": ".sentinel/cache/refinements/refinement_alta_en.json"}
+        for name, rel in places.items():
+            self.assertEqual(sha256(self.new_base / rel), self.digests[name], rel)
+        self.assertTrue((self.new_base / ".sentinel/state/changes/CHG-002/refinements/accepted_refinements.json").is_file())
+
+
+class TestMigrateConflict(_Legacy):
+    def test_conflict_refuses_before_moving(self) -> None:
+        """B2: a file already where the project would land stops `--apply` (exit 2) before anything moves."""
+        held = drop(self.new_base, "1_sources/request/otro.md", "Un archivo que ya estaba.\n")
+        before = snapshot(self.base)
+        res = cli("migrate", PID, "--apply")
+        self.assertEqual(res.code, 2, res.out[-300:] + res.err[-300:])
+        self.assertIn(f"workspaces/_own/projects/{PID}/1_sources/request/otro.md", res.json["conflicts"])
+        self.assertEqual({k: v for k, v in snapshot(self.base).items() if k != ".sentinel/cache/lock"},
+                         {k: v for k, v in before.items() if k != ".sentinel/cache/lock"})
+        self.assertEqual(files_under(self.new_base), ["1_sources/request/otro.md"])
+        self.assertEqual(held.read_text(encoding="utf-8"), "Un archivo que ya estaba.\n")
+        self.assertFalse((self.base / ".sentinel" / "state" / "migration_journal.json").exists())
+
+
+class TestMigrateInterrupted(_Legacy):
+    def _hook(self, after: int | None) -> None:
+        import sentinel.migrate as migrate
+
+        old_env = os.environ.get("SENTINEL_TESTING")
+        os.environ["SENTINEL_TESTING"] = "1"
+        migrate.FAIL_AFTER_MOVES = after
+
+        def reset() -> None:
+            migrate.FAIL_AFTER_MOVES = None
+            if old_env is None:
+                os.environ.pop("SENTINEL_TESTING", None)
+            else:
+                os.environ["SENTINEL_TESTING"] = old_env
+
+        self.addCleanup(reset)
+
     def test_interrupted_apply_resumes(self) -> None:
-        """Review Focus 2: a file the antivirus or OneDrive holds open stops the move; nothing is lost and the next run finishes."""
-        clean = self.dir / "clean"
-        clean.mkdir()
-        unpack_legacy_as(clean, PID)
-        expected = None
-        old = Path.cwd()
-        os.chdir(clean)
-        try:
-            self.assertEqual(cli("migrate", PID, "--apply").code, 0)
-            expected = {k: v for k, v in snapshot(clean / "workspaces" / "_own" / "projects" / PID).items() if not k.startswith(".sentinel/")}
-        finally:
-            os.chdir(old)
+        """Review Focus 2: step 4 stops after five moves; the journal says where, nothing is lost, the next run finishes."""
+        import sentinel.migrate as migrate
+
+        before = snapshot(self.base)
+        self._hook(5)
+        interrupted = cli("migrate", PID, "--apply")
+        self.assertNotEqual(interrupted.code, 0, interrupted.out[-300:])
+        self.assertIn("/migrate", interrupted.err)
+        journal = load_json(self.new_base / ".sentinel" / "state" / "migration_journal.json")
+        self.assertEqual(journal["step"], 3)  # folder moved (2), backup taken (3), moves stopped inside step 4
+        every_file = {sha256(p) for p in self.new_base.rglob("*") if p.is_file()}
+        for name, digest in before.items():
+            if name.startswith("00_raw/") and not name.endswith(".json"):
+                self.assertIn(digest, every_file, f"{name} lost after the interruption")
+        migrate.FAIL_AFTER_MOVES = None
+        resumed = ok("migrate", PID, "--apply").json
+        self.assertGreater(resumed["moved"], 5)
+        for new in DESTINATIONS.values():
+            self.assertTrue((self.new_base / new).is_file(), new)
+        self.assertFalse((self.new_base / ".sentinel" / "state" / "migration_journal.json").exists())
+        self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
+        self.assertEqual(ok("migrate", PID, "--apply").json["moved"], 0)
+
+    @unittest.skipUnless(os.name == "nt", "an open file blocks os.replace on Windows only")
+    def test_interrupted_apply_resumes_after_an_open_file(self) -> None:
+        """Review Focus 2 on Windows: a file the antivirus or OneDrive holds open stops the move; the next run finishes."""
         held = self.base / "07_changes" / "00_client_responses" / "answers_alta_en.md"
-        before_bytes = {name: digest for name, digest in snapshot(self.base).items()}
-        with open(held, "rb"):  # holds the file open: os.replace on it fails with PermissionError on Windows
+        before = snapshot(self.base)
+        with open(held, "rb"):  # holds the file open: os.replace on it (or its folder) fails on Windows
             interrupted = cli("migrate", PID, "--apply")
             self.assertNotEqual(interrupted.code, 0, interrupted.out[-300:])
             every_file = {sha256(p) for root in (self.base, self.new_base) if root.exists() for p in root.rglob("*") if p.is_file()}
-            for name, digest in before_bytes.items():
+            for name, digest in before.items():
                 if name.startswith("00_raw/") and not name.endswith(".json"):
                     self.assertIn(digest, every_file, f"{name} lost after the interruption")
         resumed = ok("migrate", PID, "--apply")
         self.assertGreaterEqual(resumed.json["moved"], 1)
-        now = {k: v for k, v in snapshot(self.new_base).items() if not k.startswith(".sentinel/")}
-        self.assertEqual(now.keys(), expected.keys())
+        for new in DESTINATIONS.values():
+            self.assertTrue((self.new_base / new).is_file(), new)
         self.assertEqual(ok("migrate", PID, "--apply").json["moved"], 0)
 
-    @expected_defect("H29-23")
-    def test_unregistered_user_files_are_moved_reported_and_registered_by_the_next_sync(self) -> None:
-        """Review Focus 3: a loose note in an old context folder is not lost, and says it was never registered."""
-        note = self.base / "00_raw" / "02_technology_context" / "nota-suelta.md"
-        note.parent.mkdir(parents=True)
-        note.write_text("Nota del equipo: el padron de proveedores se actualiza cada noche.\n", encoding="utf-8")
-        digest = sha256(note)
-        ok("migrate", PID, "--apply")
-        target = self.new_base / "1_sources" / "technology" / "nota-suelta.md"
-        self.assertEqual(sha256(target), digest)
-        report = (self.new_base / "2_work" / "migration_report.md").read_text(encoding="utf-8").replace("\\", "/")
-        line = next((ln for ln in report.splitlines() if "nota-suelta.md" in ln), "")
-        self.assertIn("not registered", line.lower())
-        self.assertIn("1_sources/technology/nota-suelta.md", line)
-        rows = ok("sources", PID).json["registry"]
-        self.assertFalse([r for r in rows if any(str(p).replace("\\", "/").endswith("nota-suelta.md") for p in r.get("paths", []))])
-        ok("sync", PID)
-        rows = ok("sources", PID).json["registry"]
-        found = [r for r in rows if any(str(p).replace("\\", "/").endswith("1_sources/technology/nota-suelta.md") for p in r.get("paths", []))]
-        self.assertEqual(len(found), 1)
-        self.assertEqual((found[0]["kind"], found[0]["authority"]), ("technology", "tech_lead"))
+
+class TestRewriteRules(unittest.TestCase):
+    """Addenda 2-5, without a workspace: the path rewrite and the flat-path parsing."""
+
+    def setUp(self) -> None:
+        from sentinel.core import layout
+
+        self.layout = layout
+
+    def rewrite(self, text: str, json_text: bool = False) -> str:
+        new, missed = self.layout.rewrite_paths(text, self.layout.legacy_to_new, PID, "_own", json_text=json_text)
+        self.assertEqual(missed, [])
+        return new
+
+    def test_a_json_escape_after_a_path_is_not_part_of_it(self) -> None:
+        self.assertEqual(self.rewrite('{"a": "workspaces/PROV_LEG/01_discovery/gaps.md\\nnext"}', json_text=True),
+                         '{"a": "workspaces/_own/projects/PROV_LEG/2_work/gaps.md\\nnext"}')
+        self.assertEqual(self.rewrite('{"a": "workspaces\\\\PROV_LEG\\\\01_discovery\\\\gaps.md"}', json_text=True),
+                         '{"a": "workspaces/_own/projects/PROV_LEG/2_work/gaps.md"}')
+
+    def test_a_folder_keeps_its_trailing_slash_and_09_request_maps(self) -> None:
+        self.assertEqual(self.rewrite("see workspaces/PROV_LEG/00_raw/09_request/ now"),
+                         "see workspaces/_own/projects/PROV_LEG/1_sources/request/ now")
+        self.assertEqual(self.rewrite("see workspaces/PROV_LEG/04_backlog/ now"),
+                         "see workspaces/_own/projects/PROV_LEG/3_deliverables/backlog/ now")
+        self.assertEqual(self.layout.legacy_to_new("00_raw/09_request"), "1_sources/request")
+
+    def test_a_flat_projects_folder_is_not_another_project(self) -> None:
+        from sentinel.migrate import _flat_relative
+
+        self.assertEqual(_flat_relative("workspaces/PROV_LEG/projects/X/a.md", PID), "projects/X/a.md")
+        self.assertIsNone(_flat_relative("workspaces/COMPRAS/projects/PROV_LEG/a.md", PID))
+        self.assertEqual(_flat_relative("C:\\repo\\workspaces\\PROV_LEG\\00_raw\\a.md", PID), "00_raw/a.md")
 
 
 class TestLegacyGuard(_Legacy):

@@ -169,6 +169,12 @@ def command_workspace(args) -> Path | None:
         validate_project_id(project_id)
     except Exception:
         return None  # run_command reports the invalid id
+    if args.command == "migrate":
+        from .core.paths import repo_root
+
+        flat = repo_root() / "workspaces" / project_id
+        if flat.is_dir():  # Task 12: the 0.5x folder being moved, never a v2 folder in its way (a conflict stays untouched)
+            return flat
     return workspace_path(project_id)
 
 

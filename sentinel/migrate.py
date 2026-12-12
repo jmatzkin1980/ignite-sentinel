@@ -482,10 +482,9 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
     target = workspace_path_for(plan.project_id, plan.client, root)
     found = _find_journal(plan.project_id, plan.client, root)
     journal = found[0] if found else {"version": JOURNAL_VERSION, "project_id": plan.project_id, "client": plan.client,
-                                      "started_at": utc_now(), "step": 1, "plan": plan.to_dict(), "moves_done": 0}
+                                      "started_at": utc_now(), "step": 1, "plan": plan.to_dict()}
     base = found[1] if found else flat
     done = int(journal.get("step", 1))
-    moved = 0
 
     def step(number: int) -> bool:
         if done >= number:
@@ -499,9 +498,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         journal.pop("running", None)
         _write_journal(base, journal)
 
-    if done < 1:
-        done = 1
-    _write_journal(base, journal)
+    _write_journal(base, journal)  # step 1 (no conflict) is recorded before anything moves
     if step(2):
         try:
             _move_folder(flat, target, plan, root)
@@ -515,7 +512,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         finish(3)
     if step(4):
         try:
-            moved = _apply_moves(target, plan, journal, lambda: _write_journal(target, journal))
+            _apply_moves(target, plan)
         except WorkspaceBusy as exc:
             raise WorkspaceBusy(text["interrupted"].format(step=4, detail=str(exc)),
                                 text["interrupted_next"].format(project=plan.project_id)) from exc
@@ -542,7 +539,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
     reindex = _reindex(plan)
     if reindex.get("error"):
         report["notes"].append(text["reindex_failed"].format(error=reindex["error"], project=plan.project_id))
-    moved_total = int(journal.get("moves_done", moved))
+    moved_total = sum(1 for m in plan.moves if m.new != m.old and (target / m.new).exists())
     result = {
         "project_id": plan.project_id, "client": plan.client, "applied": True, "moved": moved_total,
         "workspace": target.relative_to(root).as_posix(),
@@ -592,9 +589,9 @@ def _backup(base: Path) -> None:
     move(partial, backup, root=base)
 
 
-def _apply_moves(base: Path, plan: MigrationPlan, journal: dict[str, Any], save: Callable[[], None]) -> int:
-    """Step 4: the moves, each with ``os.replace``; a move already done (source gone, destination there) is skipped,
-    so a resumed run continues where the interrupted one stopped."""
+def _apply_moves(base: Path, plan: MigrationPlan) -> int:
+    """Step 4: the moves, each with ``os.replace``. A move already done (source gone, destination there) is skipped,
+    so a resumed run continues where the interrupted one stopped; the filesystem itself is the per-file journal."""
     done_now = 0
     for item in plan.moves:
         if item.new == item.old:
@@ -605,8 +602,6 @@ def _apply_moves(base: Path, plan: MigrationPlan, journal: dict[str, Any], save:
         _testing_failure(done_now)
         move(source, destination, root=base)
         done_now += 1
-        journal["moves_done"] = int(journal.get("moves_done", 0)) + 1
-        save()
     return done_now
 
 
