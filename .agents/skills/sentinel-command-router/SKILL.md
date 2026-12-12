@@ -11,6 +11,7 @@ Translate short chat commands into Sentinel CLI executions.
 
 - `/doctor`
 - `/dashboard`
+- `/migrate PROJECT_ID [--client CLIENT] [--apply | --dry-run]` (a 0.5x flat workspace to the v2 layout: the dry run, the default, writes only the report; `--apply` moves, refuses with exit 2 on a conflict and resumes an interrupted run)
 - `/setup --semantic-memory [--offline-from DIR] [--status]`
 - `/init PROJECT_ID`
 - `/ingest PROJECT_ID --source PATH [--replace] [--change]` (once per project; every later file goes through `/sync PROJECT_ID --source PATH`; a second `/ingest` is refused with exit 4 unless `--replace` is given on purpose. This note does not apply with `--change`: each `/ingest --change` opens a new change and returns its id, so it can be run as many times as there are changes)
