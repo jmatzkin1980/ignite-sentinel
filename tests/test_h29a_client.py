@@ -60,6 +60,17 @@ class TestInitWithClient(unittest.TestCase):
             ok("init", PORTAL, "--client", CLIENT)
             self.assertEqual(sorted(p.name for p in (client / "projects").iterdir()), sorted([PA, PORTAL]))
 
+    def test_new_client_index_is_the_generated_index(self) -> None:
+        """A new client's first CLIENT.md is the text the index refresh writes, so /init --client, /migrate and the
+        refresh never write two different files (one renderer, layout_index.render_client_index)."""
+        from sentinel.layout_index import render_client_index
+        from sentinel.workspace import ensure_client
+
+        with workdir():
+            root = Path.cwd()
+            folder = ensure_client(CLIENT, root)
+            self.assertEqual((folder / "CLIENT.md").read_text(encoding="utf-8"), render_client_index(CLIENT, root))
+
     def test_default_client_is_own(self) -> None:
         with workdir():
             ok("init", PA)
