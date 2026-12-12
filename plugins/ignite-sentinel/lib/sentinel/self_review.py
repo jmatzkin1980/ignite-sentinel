@@ -54,7 +54,9 @@ def apply_self_review(project_id: str, source: Path) -> dict[str, object]:
 
     review_dir = layout.artifact_path(base, "self_review_dir")
     review_dir.mkdir(parents=True, exist_ok=True)
-    stored_source = unique_path(review_dir / f"{source.stem}.json")
+    payloads = layout.artifact_path(base, "self_review_payload_dir")  # spec §3.4: the agent's payload, cache only
+    payloads.mkdir(parents=True, exist_ok=True)
+    stored_source = unique_path(payloads / f"{source.stem}.json")
     archive_payload(base, source, stored_source)
     report_path = review_dir / "self_review_report.md"
     register_path = review_dir / "decision_register.md"

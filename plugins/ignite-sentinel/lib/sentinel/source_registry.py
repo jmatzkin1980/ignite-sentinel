@@ -97,6 +97,34 @@ def is_harvested(row: dict[str, Any]) -> bool:
     return any(event.get("via") in ("harvested", "crossed") for event in row.get("events") or [])
 
 
+# spec §3.4 (SC-14): the cross-reads and the harvest are Sentinel readings, not evidence. `/sources`, `/status` and the
+# source log list them in their own group, never next to the client's evidence. The heading is the group's fixed name.
+READINGS_HEADING = "Sentinel readings"
+EVIDENCE_HEADING = "Client evidence"
+_GROUP_NOTES = {
+    "es": {
+        "client_evidence": "Lo que entregó el cliente o el equipo: las fuentes que se citan como evidencia.",
+        "sentinel_readings": "Lecturas de Sentinel (cruces y harvest): tienen su F-NN, pero no son evidencia del cliente.",
+    },
+    "en": {
+        "client_evidence": "What the client or the team handed over: the sources cited as evidence.",
+        "sentinel_readings": "Readings by Sentinel (cross-reads and the harvest): they keep their F-NN, but are not client evidence.",
+    },
+}
+
+
+def source_groups(manifest: dict[str, Any], language: str = "en") -> dict[str, dict[str, Any]]:
+    """The F-NN ids in two groups (spec §3.4): `client_evidence` and `sentinel_readings` (rows `via: crossed|harvested`)."""
+    notes = _GROUP_NOTES["es" if language == "es" else "en"]
+    rows = ensure_registry(manifest).get("registry", [])
+    return {
+        "client_evidence": {"heading": EVIDENCE_HEADING, "note": notes["client_evidence"],
+                            "ids": [str(row["id"]) for row in rows if not is_harvested(row)]},
+        "sentinel_readings": {"heading": READINGS_HEADING, "note": notes["sentinel_readings"],
+                              "ids": [str(row["id"]) for row in rows if is_harvested(row)]},
+    }
+
+
 def harvest_role_message(name: str, language: str) -> str:
     if language == "es":
         return f"{name} es una lectura de Sentinel, no una fuente: no se carga con rol."
@@ -515,6 +543,8 @@ _COPY = {
         "cells": "impact cells pending: {n}",
         "missing": "original no longer present",
         "unknown": "unknown",
+        "readings": "## " + READINGS_HEADING,
+        "readings_intro": _GROUP_NOTES["en"]["sentinel_readings"],
     },
     "es": {
         "title": "# Registro de fuentes - {project}",
@@ -540,6 +570,8 @@ _COPY = {
         "cells": "celdas de impacto pendientes: {n}",
         "missing": "el original ya no está",
         "unknown": "sin dato",
+        "readings": "## Lecturas de Sentinel (" + READINGS_HEADING + ")",
+        "readings_intro": _GROUP_NOTES["es"]["sentinel_readings"],
     },
 }
 
@@ -554,9 +586,18 @@ def render_source_log(project_id: str, manifest: dict[str, Any], language: str =
     lines = [copy["title"].format(project=project_id), "", copy["intro"], ""]
     if not rows:
         return "\n".join(lines + [copy["empty"], ""])
-    lines.append("| " + " | ".join(copy["headers"]) + " |")
-    lines.append("|" + "---|" * len(copy["headers"]))
     base = root or Path.cwd()
+    evidence = [row for row in rows if not is_harvested(row)]
+    readings = [row for row in rows if is_harvested(row)]
+    if evidence:
+        lines += _log_table(evidence, copy, base)
+    if readings:  # spec §3.4: Sentinel's readings in their own table, never next to the client's evidence
+        lines += ([""] if evidence else []) + [copy["readings"], "", copy["readings_intro"], ""] + _log_table(readings, copy, base)
+    return "\n".join(lines) + "\n"
+
+
+def _log_table(rows: list[dict[str, Any]], copy: dict[str, Any], base: Path) -> list[str]:
+    lines = ["| " + " | ".join(copy["headers"]) + " |", "|" + "---|" * len(copy["headers"])]
     for row in rows:
         notes: list[str] = []
         if row.get("superseded_by"):
@@ -598,7 +639,7 @@ def render_source_log(project_id: str, manifest: dict[str, Any], language: str =
             "; ".join(notes),
         )
         lines.append("| " + " | ".join(_cell(value) for value in cells) + " |")
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 _ABSOLUTE = re.compile(r"^(?:[A-Za-z]:)?[/\\]")

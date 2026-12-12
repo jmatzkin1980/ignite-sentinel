@@ -28,6 +28,7 @@ from .source_registry import (
     is_harvested,
     open_row,
     registry_summary,
+    source_groups,
     SOURCE_ROLES,
     role_is_declared,
     role_is_from_folder,
@@ -820,6 +821,7 @@ def list_sources(project_id: str) -> dict[str, Any]:
         "project_id": project_id,
         "registry": manifest.get("registry", []),
         "summary": registry_summary(manifest),
+        **source_groups(manifest, _language(project_id)),  # spec §3.4: Sentinel readings apart from client evidence
         "source_log": source_log_path(project_id).as_posix() if manifest.get("registry") else None,
     }
 

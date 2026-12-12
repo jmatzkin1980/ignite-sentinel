@@ -59,8 +59,9 @@ def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, ob
         )
 
     layout.artifact_path(base, "feedback_dir").mkdir(parents=True, exist_ok=True)
-    archived = unique_path(layout.artifact_path(base, "feedback_dir", name=source.name))
-    archived.parent.mkdir(parents=True, exist_ok=True)
+    payloads = layout.artifact_path(base, "feedback_payload_dir")  # spec §3.4: the agent's payload, cache only
+    payloads.mkdir(parents=True, exist_ok=True)
+    archived = unique_path(payloads / source.name)
     archive_payload(base, source, archived)
     for item in accepted:
         item["source_file"] = archived.name  # IMP-441 (D-30): the report groups the accumulated findings by this file

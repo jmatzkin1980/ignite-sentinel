@@ -51,6 +51,7 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         "gap_counts": {**verdict["counts"], **gap_origin_counts(project_id)},
         "maturity_score": verdict["maturity_score"],
         "sources": verdict["sources"],
+        **_source_groups(project_id),  # spec §3.4: Sentinel readings listed apart from client evidence
         "next_step": verdict["next_step"]["text"],
         "next_action": verdict["next_step"],
     }
@@ -288,7 +289,18 @@ def change_sources(project_id: str, change_id: str) -> dict[str, object]:
         "baseline_waived": change.get("baseline_waived") or None,
         "not_loaded": list(dict.fromkeys(not_loaded)),
         "open_rows": [str(r["id"]) for r in mine if r.get("lifecycle") == "open"],
+        "sentinel_readings": _change_readings(project_id, change_id, change, rows),
     }
+
+
+def _change_readings(project_id: str, change_id: str, change: dict, rows: dict[str, dict]) -> list[str]:
+    """Spec §3.4: the change's Sentinel readings: its harvests and the cross-reads filed under its folder."""
+    from .source_registry import is_harvested, row_workspace_paths
+
+    own = {str(i) for i in [*(change.get("sources") or []), *(change.get("harvests") or [])]}
+    folder = layout.rel("crosses_submitted_dir", change=change_id) + "/"
+    return [source_id for source_id, row in rows.items() if is_harvested(row) and (
+        source_id in own or any(path.startswith(folder) for path in row_workspace_paths(project_id, row)))]
 
 
 def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]) -> list[dict[str, object]]:
@@ -311,6 +323,14 @@ def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]
             f"{change_id}: fuentes con la carga sin cerrar: {ids}" if es
             else f"{change_id}: sources with an unfinished load: {ids}")})
     return warnings
+
+
+def _source_groups(project_id: str) -> dict[str, dict[str, object]]:
+    from .core.text import project_language
+    from .source_registry import source_groups
+    from .sources import load_source_manifest
+
+    return source_groups(load_source_manifest(project_id), project_language(project_id))
 
 
 def gap_origin_counts(project_id: str) -> dict[str, int]:

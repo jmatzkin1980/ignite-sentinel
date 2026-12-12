@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from ..changes import _squash, change_gaps_path, change_language, resolve_scope, list_changes
+from ..core import layout
 from ..core.io import read_json, write_json, write_text
 from ..core.text import unique_path
 from ..core.time import utc_now
 from ..errors import InputError
 from ..gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from ..workspace import update_state, workspace_path
-from . import cross_path, crosses_dir, display_kind, normalize_kind
+from . import cross_path, display_kind, normalize_kind
 from .claims import TAG_NAMES, cross_sources, parse_claims, validate_claims
 from .state import write_cross_report
 
@@ -282,7 +283,9 @@ def record_cross(project_id: str, change_id: str, kind: str, claims_path: Path, 
 
     previous = load_cross(base, change_id, kind) or {}
     source_id = open_source_row(project_id, claims_path, "crossed")
-    submitted = crosses_dir(base, change_id) / "submitted"
+    # spec §3.4: the registered cross-read (a Sentinel reading, not evidence) lives in 2_work/crosses/; the claims scratch
+    # an agent drafts goes to the cache (`crosses_claims_cache`), never scanned; the `<kind>.json` record is state (B9)
+    submitted = layout.artifact_path(base, "crosses_submitted_dir", change=change_id)
     target = unique_path(submitted / f"{_next_number(submitted):03d}-{claims_path.name}")
     write_text(target, sanitize_text(base, claims_path.name, raw).text)
     source_id = mark_source_processed(project_id, claims_path, "crossed", source_id=source_id) or source_id

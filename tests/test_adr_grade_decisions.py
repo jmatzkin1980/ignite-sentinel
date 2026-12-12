@@ -195,7 +195,7 @@ class SupersessionLifecycleTest(unittest.TestCase):
             "evidence": self.quote,
         })
         self.assertEqual(main(["self-review", "ADR", "--source", str(first)]), 0)
-        archive = layout.artifact_path(self.base, "self_review_dir", name="sr1.json")
+        archive = layout.artifact_path(self.base, "self_review_payload_dir", name="sr1.json")
         archived_before = archive.read_text(encoding="utf-8")
 
         second = self._write_source("sr2.json", {

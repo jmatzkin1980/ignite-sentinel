@@ -167,7 +167,7 @@ class PayloadCommandTests(unittest.TestCase):
                            "consequences": [HOSTILE]}],
         })
         apply_self_review("P342", source)
-        self.assert_clean("self_review_dir", source)
+        self.assert_clean("self_review_payload_dir", source)
 
     def test_gate_override_decisions(self) -> None:
         from sentinel.decisions import register_gate_override
@@ -190,7 +190,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]}]})
         result = apply_prd_composition("P342", source)
         self.assertEqual(result["accepted"], ["COMP-001"])
-        self.assert_clean("compositions_dir", source)
+        self.assert_clean("compositions_payload_dir", source)
 
     def test_compose_citation_of_a_flagged_source_line_still_validates(self) -> None:
         from sentinel.prd import apply_prd_composition, render_prd_compositions
@@ -239,7 +239,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_backlog_refinement("P342", source)
         self.assertEqual(result["accepted"], ["BREF-001", "BREF-002"])
-        self.assert_clean("refinements_dir", source)
+        self.assert_clean("refinements_payload_dir", source)
 
     def test_implementation_feedback(self) -> None:
         from sentinel.implementation_feedback import apply_implementation_feedback
@@ -253,7 +253,7 @@ class PayloadCommandTests(unittest.TestCase):
         ]})
         result = apply_implementation_feedback("P342", source)
         self.assertEqual(result["accepted"], ["IFB-001", "IFB-002"])
-        self.assert_clean("feedback_dir", source)
+        self.assert_clean("feedback_payload_dir", source)
 
 
 if __name__ == "__main__":

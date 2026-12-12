@@ -207,7 +207,6 @@ class TestOutsideFileNeedsKind(unittest.TestCase):
 
 # --- H29-19 ----------------------------------------------------------------------------------------------------------
 class TestAgentWorkIsNeverASource(unittest.TestCase):
-    @expected_defect("H29-19")
     def test_cross_and_extract_payloads_get_no_row_apart_from_the_cross_reading(self) -> None:
         """SC-14: the cross-read keeps its F-NN row (`via: crossed`) in the readings group; payloads leave no row and no file."""
         with workdir():

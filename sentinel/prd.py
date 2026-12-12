@@ -70,9 +70,10 @@ def apply_prd_composition(project_id: str, source: Path, change_id: str | None =
             + " Details in " + layout.rel("composition_report", change=change_id) + "."
         )
 
-    archived = unique_path(layout.artifact_path(base, "compositions_dir", change=change_id, name=source.name))
-    archived.parent.mkdir(parents=True, exist_ok=True)
-    layout.artifact_path(base, "compositions_dir", change=change_id).mkdir(parents=True, exist_ok=True)
+    # spec §3.4: the agent's payload is kept in the cache (no F-NN row); accepted_blocks.json is what later runs read
+    payloads = layout.artifact_path(base, "compositions_payload_dir", change=change_id)
+    payloads.mkdir(parents=True, exist_ok=True)
+    archived = unique_path(payloads / source.name)
     archive_payload(base, source, archived)
 
     accepted_path = layout.artifact_path(base, "accepted_blocks", change=change_id)

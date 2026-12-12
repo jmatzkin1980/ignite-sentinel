@@ -97,8 +97,10 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
     refinement_dir = _refinement_dir(base, change_id)
     refinement_dir.mkdir(parents=True, exist_ok=True)
-    archived = unique_path(layout.artifact_path(base, "refinements_dir", change=change_id, name=source.name))
-    archived.parent.mkdir(parents=True, exist_ok=True)
+    # spec §3.4: the agent's payload is kept in the cache (no F-NN row); accepted_refinements.json is what later runs read
+    payloads = layout.artifact_path(base, "refinements_payload_dir", change=change_id)
+    payloads.mkdir(parents=True, exist_ok=True)
+    archived = unique_path(payloads / source.name)
     archive_payload(base, source, archived)
 
     accepted_path = layout.artifact_path(base, "accepted_refinements", change=change_id)

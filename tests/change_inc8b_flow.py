@@ -48,7 +48,9 @@ def output_globs() -> tuple[str, ...]:
         return list(dict.fromkeys((f"{layout.rel(key)}/*", f"{layout.rel(key, name='x.json').rsplit('/', 1)[0]}/*")))
 
     return (layout.rel("prd"), *folder("compositions_dir"), layout.rel("backlog_item", name="EPIC-001"),
-            f"{layout.rel('backlog_dir')}/US-*.md", *folder("refinements_dir"), *folder("feedback_dir"))
+            f"{layout.rel('backlog_dir')}/US-*.md", *folder("refinements_dir"), *folder("feedback_dir"),
+            # H29a (spec §3.4): the agents' payloads are kept in the cache, apart from the outputs
+            *(f"{layout.rel(key)}/*" for key in ("compositions_payload_dir", "refinements_payload_dir", "feedback_payload_dir")))
 
 
 ISOLATED_ENV = ("SENTINEL_MEMORY_BACKEND", "SENTINEL_MODEL2VEC_MODEL", "SENTINEL_SENTENCE_TRANSFORMERS_MODEL", "SENTINEL_HOME",

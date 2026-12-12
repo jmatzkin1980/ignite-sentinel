@@ -173,6 +173,8 @@ _ENTRIES: tuple[Entry, ...] = (
        v2_json=f"{STATE}/implementation_feedback"),
     _f("feedback_report", "07_changes/05_implementation_feedback/{release}/feedback_report.md",
        "2_work/implementation_feedback/feedback_report.md", "release"),
+    # spec §3.4 (B9): the submitted findings payload is re-read by no command (the findings live in state.json) -> cache
+    _d("feedback_payload_dir", "", f"{CACHE}/implementation_feedback"),
     # --- 01_discovery ---
     _d("discovery_dir", "01_discovery", "2_work", "both", v2_json=f"{STATE}/discovery"),
     _f("gaps", "01_discovery/gaps.md", "2_work/gaps.md", "change"),
@@ -296,7 +298,10 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("change_specs_report", "03_specs/{change}/change_specs_report.json", f"{STATE}/specs/change_specs_report.json",
        "both"),
     _d("self_review_dir", "03_specs/self_review", "2_work/self_review", "release"),
+    _d("self_review_payload_dir", "", f"{CACHE}/self_review"),  # spec §3.4 (B9): re-read by no command -> cache
     _d("compositions_dir", "03_specs/compositions", "2_work/compositions", "both", v2_json=f"{STATE}/compositions"),
+    # spec §3.4 (B9): the payload is re-read by no command (accepted_blocks.json is the state) -> cache
+    _d("compositions_payload_dir", "", f"{CACHE}/compositions", "change"),
     _f("composition_report", "03_specs/compositions/composition_report.md", "2_work/compositions/composition_report.md",
        "change"),
     _f("composition_regeneration_report", "03_specs/compositions/regeneration_report.md",
@@ -313,6 +318,8 @@ _ENTRIES: tuple[Entry, ...] = (
        "release"),
     _d("acceptance_evidence_dir", "04_backlog/acceptance_evidence", "3_deliverables/backlog/acceptance_evidence", "release"),
     _d("refinements_dir", "04_backlog/refinements", "2_work/refinements", "both", v2_json=f"{STATE}/refinements"),
+    # spec §3.4 (B9): the payload is re-read by no command (accepted_refinements.json is the state) -> cache
+    _d("refinements_payload_dir", "", f"{CACHE}/refinements", "change"),
     _f("accepted_refinements", "04_backlog/refinements/accepted_refinements.json",
        f"{STATE}/refinements/accepted_refinements.json", "change"),
     _f("refinement_report", "04_backlog/refinements/refinement_report.md", "2_work/refinements/refinement_report.md",
