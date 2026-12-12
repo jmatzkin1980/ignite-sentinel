@@ -15,14 +15,14 @@ conservative on purpose, because it moves the user's files:
 The steps of ``apply_migration`` (each journaled in ``layout.rel("migration_journal")`` before it runs):
 
 1. conflicts (B2): exit 2, nothing moved;
-2. the folder moves into the client tree (``_ensure_client`` writes the client marker of a new client);
+2. the folder moves into the client tree (``workspace.ensure_client`` creates a new client as ``/init --client`` does);
 3. backup ``layout.rel("migration_backup")`` (without the memory index, which is rebuilt);
 4. the file moves of the plan; the F-NN rows follow (new path first, old path as alias, copies emptied, kind mapped
    to its v2 kind, the role a 0.5x folder implied written on the row, outside originals recorded ``outside_origin``);
 5. path strings rewritten (``layout.rewrite_paths``) in the Markdown and JSON of the working, deliverable, change and
    state folders; recorded hashes of the rewritten files follow, so no rewrite reads as a hand edit or as drift;
 6. config without ``memory.context_folders``, the workspace ``.gitignore`` of v2 (user lines kept, B5),
-   ``layout_version: 2`` in the state, the generated indexes (``_refresh_indexes``);
+   ``layout_version: 2`` and ``client_id`` in the state, the generated indexes (``_refresh_indexes``);
 7. the memory rebuilt (``/reindex --full``), the reports written, empty legacy folders removed, the journal removed.
 """
 from __future__ import annotations
@@ -40,8 +40,7 @@ from .core import layout
 from .core.hashing import content_sha256, file_content_hash
 from .core.io import move, parse_json, read_json, remove, write_json, write_text
 from .core.paths import (
-    client_path, forget_workspace, is_client_dir, is_valid_project_id, repo_root,
-    validate_project_id, workspace_path_for,
+    forget_workspace, is_client_dir, is_valid_client_id, repo_root, validate_project_id, workspace_path_for,
 )
 from .core.time import utc_now
 from .errors import InputError, WorkspaceBusy
@@ -325,7 +324,7 @@ def _language(state: dict[str, Any]) -> str:
 
 
 def _check_client(client: str | None, language: str, root: Path | None = None) -> None:
-    if client is not None and (not is_valid_project_id(client) or client in (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)):
+    if client is not None and not is_valid_client_id(client):  # B12: the grammar of /init --client
         raise InputError(_text(language)["bad_client"].format(client=client))
     folder = root / "workspaces" / client if client is not None and root is not None else None
     if (folder is not None and folder.exists() and not is_client_dir(folder)  # I3: never nest a project in a project
@@ -497,17 +496,6 @@ def _testing_failure(done: int) -> None:
         raise OSError(f"FAIL_AFTER_MOVES={FAIL_AFTER_MOVES} (test hook)")
 
 
-def _ensure_client(client: str, root: Path) -> Path:
-    """Step 2: the client folder the project moves into. A new named client gets only its marker
-    (``layout.CLIENT_MARKER``); Task 13a replaces this helper with ``ensure_client`` (CLIENT.md, ``.gitignore``)."""
-    folder = client_path(client, root)
-    marker = folder / layout.CLIENT_MARKER
-    if client != layout.DEFAULT_CLIENT and not marker.is_file():  # N4: the marker first, then `projects/`
-        write_json(marker, {"client": client, "created_at": utc_now(), "created_by": "/migrate"}, root=folder)
-    (folder / "projects").mkdir(parents=True, exist_ok=True)
-    return folder
-
-
 def _refresh_indexes(project_id: str) -> None:
     """Step 6 hook for the generated README.md / CHANGE.md (ruling R37): a documented no-op on this branch. After the
     Task 13b merge the controller wires it to ``layout_index.refresh_indexes(project_id)``."""
@@ -628,7 +616,9 @@ def _move_folder(flat: Path, target: Path, plan: MigrationPlan, root: Path) -> N
 
     if not flat.exists() and target.exists():
         return  # moved by the interrupted run
-    _ensure_client(plan.client, root)
+    from .workspace import ensure_client
+
+    ensure_client(plan.client, root, created_by="/migrate")  # N4: the marker first, then CLIENT.md, .gitignore, projects/
     if target.is_dir() and not any(path.is_file() for path in target.rglob("*")):  # Minor 5: only empty folders
         for folder in sorted(target.rglob("*"), key=lambda p: len(p.parts), reverse=True):
             remove(folder, root=target)
@@ -1105,8 +1095,9 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
         notes.append(text["gitignore_rewritten"].format(line=line, new=", ".join(f"`{form}`" for form in forms)))
     state_file = layout.artifact_path(base, "state")
     state = read_json(state_file, {}) or {}
-    if state.get("layout_version") != layout.LAYOUT_VERSION:
+    if state.get("layout_version") != layout.LAYOUT_VERSION or state.get("client_id") != plan.client:
         state["layout_version"] = layout.LAYOUT_VERSION
+        state["client_id"] = plan.client  # spec §6, as /init writes it
         _write_json_like(state_file, state, base)
     _refresh_indexes(plan.project_id)
     _write_source_log(base, plan)

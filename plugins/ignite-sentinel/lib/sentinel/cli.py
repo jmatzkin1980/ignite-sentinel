@@ -317,9 +317,10 @@ def _run_project_command(args) -> int:
         preflight_command(args.command, project_id, getattr(args, "change", None))
         result = None
         if args.command == "init":
-            from .workspace import ensure_workspace
+            from .workspace import ensure_workspace, init_client
 
-            path = ensure_workspace(args.project_id, brief_version=getattr(args, "brief_version", None))
+            client = init_client(args.project_id, getattr(args, "client", None))
+            path = ensure_workspace(args.project_id, brief_version=getattr(args, "brief_version", None), client=client)
             result = {"workspace": str(path)}
             print_json(result)
         elif args.command == "migrate":

@@ -6,13 +6,17 @@ from typing import Any
 from .core import layout
 from .core.io import read_json, write_json, append_bytes, write_text
 from .core.paths import (
+    client_path,
     config_path,
+    forget_workspace,
     graph_path,
     memory_path,
+    project_client,
     repo_root,
     source_manifest_path,
     state_path,
     workspace_path,
+    workspace_path_for,
 )
 from .core.state import load_durable_state, read_state, update_state, write_state
 from .core.time import utc_now
@@ -82,8 +86,72 @@ WORKSPACE_GITIGNORE = workspace_gitignore()
 DEFAULT_BRIEF_VERSION = 2
 
 
-def ensure_workspace(project_id: str, root: Path | None = None, brief_version: int | None = None) -> Path:
+def _client_index(client_id: str) -> str:
+    """The first ``CLIENT.md`` of a new client (spec §7); the generated index refreshes it as projects arrive."""
+    return (f"> {layout.INDEX_HEADER}\n\n# Client {client_id}\n\n"
+            "Each project of this client lives in `projects/<PROJECT_ID>/`, with its own README.md.\n")
+
+
+def ensure_client(client_id: str, root: Path | None = None, *, created_by: str = "/init") -> Path:
+    """The folder of ``client_id`` (``workspaces/<client>``), created when missing (spec §6, B12).
+
+    A new named client gets, in this order, its marker ``.sentinel/state/client.json`` (the only sign that a folder is
+    a client), ``CLIENT.md``, its ``.gitignore`` and ``projects/``; an existing client is left as it is. ``_own`` (the
+    default client) needs no marker: it gets only ``projects/``. ``/init --client`` and ``/migrate`` both create a
+    client here. The caller validates the id first (``core.paths.validate_client_id``).
+    """
+    folder = client_path(client_id, root)
+    if client_id != layout.DEFAULT_CLIENT:
+        marker = folder / layout.CLIENT_MARKER
+        if not marker.is_file():
+            write_json(marker, {"client": client_id, "created_at": utc_now(), "created_by": created_by}, root=folder)
+        index = folder / layout.CLIENT_INDEX
+        if not index.exists():
+            write_text(index, _client_index(client_id), root=folder)
+        ignore = folder / layout.CLIENT_GITIGNORE_FILE
+        if not ignore.exists():
+            write_text(ignore, "# Client ignore rules (spec §6): caches stay out of git; each project keeps its own .gitignore.\n"
+                       + "".join(f"{rule}\n" for rule in layout.CLIENT_GITIGNORE), root=folder)
+    (folder / "projects").mkdir(parents=True, exist_ok=True)
+    return folder
+
+
+def init_client(project_id: str, client: str | None, root: Path | None = None) -> str | None:
+    """``/init PROJECT [--client CLIENT]``: check ``--client`` and create the client before the project.
+
+    Returns the client to create the project under, or None without ``--client``. PROJECT_ID stays unique across
+    clients (spec §6): a project that already lives under another client is refused before anything is written;
+    ``/init`` again under its own client is the same project.
+    """
+    from .core.paths import validate_client_id
+    from .errors import InputError
+
+    forget_workspace(project_id)  # resolve afresh: a client folder may have appeared or lost its marker
+    if client is None:
+        return None
+    validate_client_id(client, root)
+    existing = workspace_path(project_id, root)
+    if existing.is_dir():
+        owner = project_client(project_id, root)
+        if owner != client:
+            raise InputError(
+                f"PROJECT_ID {project_id!r} already exists under the client {owner!r}; project ids are unique across "
+                "clients",
+                next_step=f"use another PROJECT_ID, or work on the existing project with /status {project_id}",
+            )
+    ensure_client(client, root)
+    return client
+
+
+def ensure_workspace(project_id: str, root: Path | None = None, brief_version: int | None = None,
+                     client: str | None = None) -> Path:
+    """Create (or complete) the workspace of ``project_id``; with ``client``, a new project is created under
+    ``workspaces/<client>/projects/`` (``/init --client``; the caller has validated it and created the client)."""
     base = workspace_path(project_id, root)
+    if client is not None and not base.is_dir():
+        base = workspace_path_for(project_id, client, root)
+        base.mkdir(parents=True, exist_ok=True)  # from here the resolver finds the project in its client
+        forget_workspace(project_id)
     for relative in layout.init_dirs():
         (base / relative).mkdir(parents=True, exist_ok=True)
     # IMP-331: a used workspace whose state.json is gone is refused, never re-created.
@@ -94,6 +162,7 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
             {
                 "project_id": project_id,
                 "layout_version": layout.LAYOUT_VERSION,  # H29a: a v2 workspace (absent = the 0.5x layout, /migrate)
+                "client_id": project_client(project_id, root),  # spec §6: the client folder name (`_own` by default)
                 "phase": "initialized",
                 "created_at": utc_now(),
                 "updated_at": utc_now(),

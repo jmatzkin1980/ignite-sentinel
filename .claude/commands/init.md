@@ -1,6 +1,6 @@
 ---
 description: Create an Ignite Sentinel project workspace.
-argument-hint: PROJECT_ID [--brief-version 1|2]
+argument-hint: PROJECT_ID [--brief-version 1|2] [--client CLIENT]
 ---
 
 # Ignite Init

@@ -143,6 +143,8 @@ def _view(p: argparse.ArgumentParser) -> None:
 def _init(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--brief-version", type=int, choices=(1, 2), help="2 (default) compiles the brief v2; 1 keeps v1")
+    # H29a (spec §6, B12): the client folder the new project goes under (default _own)
+    p.add_argument("--client", metavar="CLIENT", help="create the project under workspaces/<CLIENT>/projects/ (default _own)")
 
 
 def _retrieve(p: argparse.ArgumentParser) -> None:

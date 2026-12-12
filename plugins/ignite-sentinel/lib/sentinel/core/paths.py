@@ -199,6 +199,48 @@ def project_client(project_id: str, root: Path | None = None) -> str:
     return _nested_client(workspace_path(project_id, root), root) or layout.DEFAULT_CLIENT
 
 
+# B12: `--client` takes the PROJECT_ID grammar; `_own` (the default) and `_template` are the runtime's own folders.
+RESERVED_CLIENT_IDS = (layout.DEFAULT_CLIENT, layout.TEMPLATE_DIR)
+
+
+class InvalidClientId(ValueError):
+    """A ``--client`` that breaks the id grammar, names a reserved or non-client folder, or clashes in letter case."""
+
+
+def is_valid_client_id(client_id: object) -> bool:
+    """The PROJECT_ID grammar, minus the reserved names (in any letter case: Windows folders ignore it)."""
+    reserved = {name.casefold() for name in RESERVED_CLIENT_IDS}
+    return is_valid_project_id(client_id) and str(client_id).casefold() not in reserved
+
+
+def validate_client_id(client_id: object, root: Path | None = None) -> str:
+    """Return ``client_id`` if ``/init --client`` may use it, else raise ``InvalidClientId``.
+
+    Valid means: the PROJECT_ID grammar, not ``_own`` or ``_template``; ``workspaces/<client>`` is a client already or
+    does not exist (a flat 0.5x project or any other folder is never turned into a client); and no other client differs
+    from it only in letter case.
+    """
+    if not is_valid_client_id(client_id):
+        raise InvalidClientId(
+            f"invalid --client {client_id!r}: use 1-64 letters, digits, '_' or '-', starting with a letter or digit; "
+            f"{' and '.join(RESERVED_CLIENT_IDS)} are reserved (a project with no --client goes under {layout.DEFAULT_CLIENT})"
+        )
+    client_id = str(client_id)
+    folder = client_path(client_id, root)
+    if folder.exists() and not _is_client_dir(folder):
+        raise InvalidClientId(
+            f"--client {client_id!r} names a folder that is not a client (a 0.5x project or another folder): "
+            f"workspaces/{client_id}/; choose another --client name, or migrate that project first with /migrate {client_id}"
+        )
+    for other in _client_dirs((root or repo_root()) / "workspaces"):
+        if other.name != client_id and other.name.casefold() == client_id.casefold():
+            raise InvalidClientId(
+                f"--client {client_id!r} differs only in letter case from the existing client {other.name!r}; "
+                f"use {other.name!r}"
+            )
+    return client_id
+
+
 # A drive path (C:/ or C:\) or a UNC path (//server/share); a rooted path with no
 # drive (\x) is relative on Windows, as PureWindowsPath says.
 _WINDOWS_ABSOLUTE_RE = re.compile(r"[A-Za-z]:[\\/]|[\\/]{2}[^\\/]+[\\/][^\\/]+")

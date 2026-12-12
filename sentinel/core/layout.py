@@ -43,6 +43,10 @@ STATE, CACHE = ".sentinel/state", ".sentinel/cache"
 DEFAULT_CLIENT, TEMPLATE_DIR = "_own", "_template"
 CLIENT_MARKER = ".sentinel/state/client.json"  # relative to the client folder
 CLIENT_INDEX = "CLIENT.md"
+CLIENT_GITIGNORE_FILE = ".gitignore"  # relative to the client folder
+# Spec §6: a team versions the client folder; its .gitignore keeps the client's and the library's cache out (each
+# project keeps its own WORKSPACE_GITIGNORE_V2). The library arrives in R-b; the rule is written from the start.
+CLIENT_GITIGNORE = (f"{CACHE}/", f"library/{CACHE}/")
 UNSORTED = "unsorted"
 UNMAPPED_DIR = "2_work/unmapped"
 # Spec §2 rule 4 lists the first three; ruling R21 adds the release and change forms of views and synthetic data
