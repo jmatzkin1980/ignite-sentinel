@@ -15,6 +15,7 @@ module stays in the fast tier.
 """
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -325,6 +326,105 @@ IGNORED = ("confidential", "draft", "docx_design", "docx_baseline", "docx_change
 
 def _ignored(git: str, repo: Path, path: Path) -> bool:
     return subprocess.run([git, "check-ignore", "-q", path.relative_to(repo).as_posix()], cwd=repo).returncode == 0
+
+
+def write_series(base: Path, sha: str, change: str | None = None) -> None:
+    """A confirmed 0.5x release series (proposal, partition, map, assessment) recording the brief hash `sha`. The map
+    is written with indent 4 and no trailing newline, to check that a followed hash keeps the file's form."""
+    folder = f"02_requirements/{change}/series" if change else "02_requirements/series"
+    assessment = f"01_discovery/{change}/split_assessment.json" if change else "01_discovery/split_assessment.json"
+    proposal = "a" * 64
+    drop(base, f"{folder}/proposal.json", json.dumps({"brief_sha256": sha, "proposal_sha256": proposal}, indent=2) + "\n")
+    drop(base, f"{folder}/partition.json", json.dumps({"status": "confirmed", "brief_sha256": sha, "proposal_sha256": proposal,
+                                                      "releases": ["r1", "r2"], "confirmed_by": {"ba": "Ana", "technical_team": "Equipo"}},
+                                                     indent=2) + "\n")
+    drop(base, f"{folder}/series_map.json", json.dumps({"proposal_sha256": proposal, "brief_sha256": sha, "releases": {}}, indent=4))
+    drop(base, assessment, json.dumps({"brief_sha256": sha, "recommendation": "split"}, indent=2) + "\n")
+
+
+class TestMigrateSeries(SharedBuild):
+    """R41 (re-review 2): a confirmed series records the hash of the brief that step 5 rewrites. After the migration the
+    stored hash is the one the series code computes (no false "the brief changed" gate on /split --move or --confirm)."""
+
+    @classmethod
+    def build(cls) -> None:
+        import sentinel.migrate as migrate
+        from sentinel.split import brief_hash
+
+        folder = Path.cwd()
+        probe = folder / "probe"  # the change brief's hash as the series code renders it, before the rewrite of step 5
+        probe.mkdir()
+        os.chdir(probe)
+        old_env = os.environ.get("SENTINEL_TESTING")
+        try:
+            write_series(unpack_legacy_as(probe, PID), "0" * 64, CHANGE)
+            os.environ["SENTINEL_TESTING"], migrate.FAIL_AFTER_REWRITES = "1", 0
+            cli("migrate", PID, "--apply")
+            journal = load_json(new_base_in(probe) / ".sentinel" / "state" / "migration_journal.json")
+            cls.change_before = journal["series_before"][CHANGE]
+        finally:
+            migrate.FAIL_AFTER_REWRITES = None
+            if old_env is None:
+                os.environ.pop("SENTINEL_TESTING", None)
+            else:
+                os.environ["SENTINEL_TESTING"] = old_env
+            os.chdir(folder)
+        base = unpack_legacy_as(folder, PID)
+        cls.project_before = brief_hash(base / "02_requirements" / "project-brief.md")
+        write_series(base, cls.project_before)
+        write_series(base, cls.change_before, CHANGE)
+        specs = drop(base, f"03_specs/{CHANGE}/r1/specs.md",  # a release's specs that cite a 0.5x path: step 5 rewrites them
+                     f"# Specs r1\n\nFrom `workspaces/{PID}/02_requirements/{CHANGE}/project-brief.md`.\n")
+        cls.specs_before = hashlib.sha256(specs.read_bytes()).hexdigest()
+        state_file = base / "state.json"
+        state = load_json(state_file)
+        state["changes"][CHANGE]["backlog_releases"] = {"r1": {"specs_sha256": cls.specs_before, "stories": []}}
+        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")  # injects: a release backlog record the 0.47 fixture lacks
+        ok("migrate", PID, "--apply")
+        cls.new_base = new_base_in(folder)
+        from sentinel.series_scope import series_scope
+
+        cls.maps = {change: (cls.new_base / ".sentinel" / "state" / ("changes/" + change + "/" if change else "") / "series"
+                             / "series_map.json").read_text(encoding="utf-8") for change in (None, CHANGE)}
+        cls.scope_now = {None: series_scope(PID).brief_sha256, CHANGE: series_scope(PID, CHANGE).brief_sha256}
+        cls.validate_change = cli("validate", PID, "--change", CHANGE)
+        cls.health = cli("health", PID)
+
+    def stored(self, key: str, change: str | None) -> dict:
+        folder = self.new_base / ".sentinel" / "state" / ("changes/" + change + "/" if change else "") / "series"
+        return load_json(folder / {"series_proposal": "proposal.json", "series_partition": "partition.json",
+                                   "series_map": "series_map.json", "split_assessment_json": "split_assessment.json"}[key])
+
+    def test_series_brief_hash_follows_the_rewritten_brief(self) -> None:
+        self.shared()
+        self.assertNotEqual(self.scope_now[CHANGE], self.change_before)  # step 5 did change the change brief
+        for change in (None, CHANGE):
+            for key in ("series_proposal", "series_partition", "series_map", "split_assessment_json"):
+                self.assertEqual(self.stored(key, change)["brief_sha256"], self.scope_now[change], f"{change} {key}")
+
+    def test_release_specs_hash_follows_the_rewritten_specs(self) -> None:
+        """R41: `backlog_releases.<r>.specs_sha256` (raw sha256 of the release's specs) follows the rewrite, so the
+        release's stories do not read as derived from old specs."""
+        self.shared()
+        specs = self.new_base / "4_changes" / CHANGE / "3_deliverables" / "releases" / "R1" / "specs" / "specs.md"
+        now = hashlib.sha256(specs.read_bytes()).hexdigest()
+        self.assertNotEqual(now, self.specs_before)
+        state = load_json(self.new_base / ".sentinel" / "state" / "state.json")
+        self.assertEqual(state["changes"][CHANGE]["backlog_releases"]["r1"]["specs_sha256"], now)
+
+    def test_no_stale_series_gate_after_migration(self) -> None:
+        self.shared()
+        said = self.validate_change.out + self.validate_change.err + self.health.out
+        self.assertNotIn("is stale", said)
+        self.assertNotIn("brief changed since", said)
+
+    def test_a_followed_hash_keeps_the_file_form(self) -> None:
+        """Item 2 (re-review 2): the map was indent 4 with no trailing newline; only the hash value changed."""
+        self.shared()
+        for change in (None, CHANGE):
+            text = self.maps[change]  # read right after /migrate, before any command rewrites the map
+            self.assertEqual(text.replace("\r\n", "\n"), json.dumps(json.loads(text), indent=4))  # drop() wrote it in text mode
+            self.assertEqual(list(json.loads(text)), ["proposal_sha256", "brief_sha256", "releases"])
 
 
 class TestMigrateUserFiles(SharedBuild):
@@ -743,6 +843,24 @@ class TestRewriteRules(unittest.TestCase):
         self.assertEqual(self.rewrite("see workspaces/PROV_LEG/04_backlog/ now"),
                          "see workspaces/_own/projects/PROV_LEG/3_deliverables/backlog/ now")
         self.assertEqual(self.layout.legacy_to_new("00_raw/09_request"), "1_sources/request")
+
+    def test_a_backslash_after_a_folder_is_not_a_separator_in_a_regex(self) -> None:
+        """Item 3 (re-review 2): in a decoded JSON string, `00_raw\\d+` stays as written and is listed as unmapped; a
+        backslash path to a moved file or a 0.5x folder still maps."""
+        from sentinel.migrate import _mapper, _rewrite_json
+
+        table = {"00_raw/request_alta_en.md": "1_sources/request/request_alta_en.md"}
+        mapper = _mapper(table, lambda rel: None)
+
+        def run(value: str) -> tuple[str, list[str]]:
+            text, missed = _rewrite_json(json.dumps({"v": value}), mapper, table, PID, "_own")
+            return json.loads(text)["v"], missed
+
+        value, missed = run("^00_raw\\d+$")
+        self.assertEqual(value, "^00_raw\\d+$")
+        self.assertTrue(missed)
+        self.assertEqual(run("00_raw\\request_alta_en.md"), ("1_sources/request/request_alta_en.md", []))
+        self.assertEqual(run("01_discovery\\"), ("2_work/", []))
 
     def test_only_memory_context_folders_leave_the_config(self) -> None:
         from sentinel.migrate import _drop_context_folders

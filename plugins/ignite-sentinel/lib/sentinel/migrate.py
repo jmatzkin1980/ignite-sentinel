@@ -579,6 +579,9 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         finish(4)
     report: dict[str, Any] = {"rewritten": [], "unmapped": [], "notes": []}
     if step(5):
+        if "series_before" not in journal:  # R41: the series' brief hashes as the series code computes them, pre-rewrite
+            journal["series_before"] = _series_hashes(target, plan)
+            _write_journal(target, journal)
         try:
             _rewrite_files(target, plan, journal)
         except WorkspaceBusy as exc:
@@ -587,6 +590,7 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         except OSError as exc:
             raise _interrupted(plan, 5, exc) from exc
         _follow_hashes(target, plan, journal["file_hashes"])
+        _follow_series(target, plan, journal.get("series_before") or {}, journal["file_hashes"])
         finish(5)
     report["rewritten"] = list(journal.get("rewritten", []))
     report["unmapped"] = list(journal.get("unmapped", []))
@@ -834,7 +838,9 @@ def _rewrite_files(base: Path, plan: MigrationPlan, journal: dict[str, Any]) -> 
             rewritten.append(rel)
         if rel not in file_hashes:  # a resumed run finds the file already rewritten: its first pair stays
             olds = list(dict.fromkeys([content_sha256(raw), hashlib.sha256(raw).hexdigest()]))  # IMP-291: either form
-            file_hashes[rel] = {"old": olds, "new": content_sha256(data)}
+            file_hashes[rel] = {"old": olds, "new": content_sha256(data),  # the old forms -> the same form, new
+                                "pairs": {content_sha256(raw): content_sha256(data),
+                                          hashlib.sha256(raw).hexdigest(): hashlib.sha256(data).hexdigest()}}
         pending.append((path, data))
         if len(pending) >= _REWRITE_BATCH:
             flush()
@@ -932,7 +938,18 @@ def _rewrite_string(value: str, mapper: Callable[[str], str | None], table: dict
         new = table.get(_norm(rel).casefold())
         if new is not None and new != _norm(rel):
             return (_new_key(text, project_id, client, new) if prefixed else new), []
+    if "\\" in value:  # item 3 (re-review 2): `00_raw\d+` is a regex, not a path; a backslash path maps only when it
+        mapper = _strict_mapper(mapper, table)  # names a moved file or a 0.5x folder, else it is listed as unmapped
     return layout.rewrite_paths(_spaced_moves(value, table), mapper, project_id, client)
+
+
+def _strict_mapper(mapper: Callable[[str], str | None], table: dict[str, str]) -> Callable[[str], str | None]:
+    def strict(rel: str) -> str | None:
+        if rel.casefold() in table:
+            return table[rel.casefold()]
+        found = layout.key_for_legacy(rel)
+        return mapper(rel) if found is not None and not found[3] else None
+    return strict
 
 
 def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[str, Any]]) -> None:
@@ -943,28 +960,32 @@ def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[
     (``paths``, no ``path``) never is. A recorded hash that already differed (a real hand edit) stays as it was."""
     if not file_hashes:
         return
-    by_path = {rel.casefold(): (set(entry["old"]), entry["new"]) for rel, entry in file_hashes.items()}
+    by_path = {rel.casefold(): _pairs(entry) for rel, entry in file_hashes.items()}
 
-    def tied(key: object) -> tuple[set[str], str] | None:
+    def tied(key: object) -> dict[str, str] | None:
         text = str(key).replace("\\", "/")
         rel = _v2_relative(text, plan.project_id)
         return by_path.get(_norm(rel if rel is not None else text).casefold())
 
-    def follow(node: Any) -> bool:
+    def follow(node: Any, owner: tuple[str, ...] = ()) -> bool:
         changed = False
         if isinstance(node, dict):
+            siblings = [pairs for value in node.values() if isinstance(value, str) and (pairs := tied(value))]
+            if len(owner) == 4 and owner[0] == "changes" and owner[2] == "backlog_releases":  # specs_sha256 of a release
+                pairs_of = by_path.get(layout.rel("specs", change=owner[1], release=owner[3]).casefold())
+                siblings += [pairs_of] if pairs_of else []
             for key, value in list(node.items()):
-                entry = tied(key) if isinstance(value, str) and _HASH_RE.fullmatch(value) else None
-                if entry and value in entry[0]:
-                    node[key], changed = entry[1], True
+                if isinstance(value, str) and _HASH_RE.fullmatch(value):
+                    entry = tied(key)  # {path: hash}
+                    if entry is None and _HASH_FIELD.match(str(key)):  # R41: a hash field of a record naming the file
+                        entry = next((pairs for pairs in siblings if value in pairs), None)
+                    if entry and value in entry:
+                        node[key], changed = entry[value], True
                 elif isinstance(value, (dict, list)):
-                    changed = follow(value) or changed
-            record = tied(node["path"]) if isinstance(node.get("path"), str) and isinstance(node.get("hash"), str) else None
-            if record and node["hash"] in record[0]:
-                node["hash"], changed = record[1], True
+                    changed = follow(value, (*owner, str(key))) or changed
         elif isinstance(node, list):
             for value in node:
-                changed = follow(value) or changed
+                changed = follow(value, owner) or changed
         return changed
 
     state_dir = base / layout.STATE
@@ -973,7 +994,93 @@ def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[
             continue
         data = read_json(path, None)
         if isinstance(data, (dict, list)) and follow(data):
-            write_json(path, data, root=base)
+            _write_json_like(path, data, base)
+
+
+_HASH_FIELD = re.compile(r"^(?:hash|sha256|.+_hash|.+_sha256)$", re.IGNORECASE)
+_SERIES_FILES = ("series_proposal", "series_partition", "series_map", "split_assessment_json")
+
+
+def _pairs(entry: dict[str, Any]) -> dict[str, str]:
+    """old hash -> new hash of one rewritten file, each in its own form (IMP-291 content form, raw sha256)."""
+    if isinstance(entry.get("pairs"), dict):
+        return dict(entry["pairs"])
+    return {old: entry["new"] for old in entry.get("old") or []}
+
+
+def _series_scopes(base: Path, plan: MigrationPlan) -> list[str | None]:
+    """The project (None) and every change with a series file (proposal, partition, map or assessment)."""
+    state = read_json(layout.artifact_path(base, "state"), {}) or {}
+    scopes: list[str | None] = [None, *sorted(c for c in (state.get("changes") or {}) if _CHANGE_RE.fullmatch(str(c)))]
+    found = []
+    for change in scopes:
+        try:
+            if any(layout.artifact_path(base, key, change=change).is_file() for key in _SERIES_FILES):
+                found.append(change)
+        except layout.LayoutError:
+            continue
+    return found
+
+
+def _series_hashes(base: Path, plan: MigrationPlan) -> dict[str, str]:
+    """scope ("" = the project, else the change id) -> the brief hash the series code compares (``series_scope``)."""
+    from .series_scope import series_scope
+
+    found: dict[str, str] = {}
+    for change in _series_scopes(base, plan):
+        forget_workspace(plan.project_id)
+        try:
+            sha = series_scope(plan.project_id, change).brief_sha256
+        except Exception:  # noqa: BLE001 - a scope that cannot be read keeps its stored hashes as they are
+            continue
+        if sha:
+            found[change or ""] = sha
+    return found
+
+
+def _follow_series(base: Path, plan: MigrationPlan, before: dict[str, str], file_hashes: dict[str, dict[str, Any]]) -> None:
+    """R41 (re-review 2): the ``brief_sha256`` of the series files (proposal, partition, map, assessment) of a scope
+    follows the brief that step 5 rewrote: a series that was current before the rewrite is current after it, so
+    ``/split --move`` and ``--confirm`` are not blocked by a path rewrite. A stored hash that already differed (a brief
+    changed after the series was confirmed) stays as it was."""
+    after = _series_hashes(base, plan)
+    for scope, new in after.items():
+        change = scope or None
+        olds = {before.get(scope)} - {None, new}
+        brief = file_hashes.get(layout.rel("brief", change=change))
+        if brief:
+            olds |= {old for old in _pairs(brief) if old != new}
+        if not olds:
+            continue
+        for key in _SERIES_FILES:
+            path = layout.artifact_path(base, key, change=change)
+            data = read_json(path, None) if path.is_file() else None
+            if isinstance(data, dict) and data.get("brief_sha256") in olds:
+                data["brief_sha256"] = new
+                _write_json_like(path, data, base)
+
+
+def _write_json_like(path: Path, data: Any, base: Path) -> None:
+    """Write ``data`` back in the form the file had (indent, separators, ``ensure_ascii``, trailing newline; key order
+    is the parsed order): only the changed values differ. A form not recognised is written as ``write_json`` does."""
+    from .core.io import write_bytes
+
+    raw = _read_text(path) or ""
+    newline = "\r\n" if "\r\n" in raw else "\n"  # a Windows checkout or editor: CRLF stays CRLF
+    text = raw.replace("\r\n", "\n")
+    original = parse_json(text) if text.strip() else None
+    body = text.rstrip()
+    tail = text[len(body):]
+    for indent in (2, 4, None, 1, 3, "\t"):
+        for separators in ((",", ": "), (",", ":"), (", ", ": ")):
+            for ascii_only in (False, True):
+                if indent is not None and separators == (", ", ": "):
+                    continue
+                if json.dumps(original, indent=indent, separators=separators, ensure_ascii=ascii_only) == body:
+                    new = json.dumps(data, indent=indent, separators=separators, ensure_ascii=ascii_only) + tail
+                    write_bytes(path, new.replace("\n", newline).encode("utf-8"), root=base)
+                    return
+    write_json(path, data, root=base)
 
 
 def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
@@ -1000,7 +1107,7 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
     state = read_json(state_file, {}) or {}
     if state.get("layout_version") != layout.LAYOUT_VERSION:
         state["layout_version"] = layout.LAYOUT_VERSION
-        write_json(state_file, state, root=base)
+        _write_json_like(state_file, state, base)
     _refresh_indexes(plan.project_id)
     _write_source_log(base, plan)
     return notes
