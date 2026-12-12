@@ -428,6 +428,11 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                         "{id} sits at the root of 1_sources/ (unsorted): it is indexed, but no cross-read or precedence "
                         "rule reads it. Say what it is with /sources --id {id} --kind KIND; the file moves into that folder.",
                         "/sources {pid} --id {id} --kind KIND"),
+    # H29a (spec §7): a registered source edited by hand is confirmed as a new version of its row, or reverted.
+    "hand_edit": ("Confirm or revert a hand-edited source",
+                  "{id} ({path}) changed after it was registered. Confirm the edit as a new version of {id} with "
+                  "/sync {pid} --source {path}, or restore the file; until then nothing reads the edit.",
+                  "/sync {pid} --source {path}"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
                       "The project brief is missing although the project is past it; regenerate it before going on.",
@@ -480,14 +485,8 @@ UNSORTED_TEXT = {
 }
 
 
-# H29a (spec §7): a registered source edited by hand is confirmed as a new version of its row, or reverted. Kept apart from
-# NEXT_STEPS: the step matrix of the guide (Task 14b) gets its row when the guide is rewritten.
-HAND_EDIT_STEP = ("Confirm or revert a hand-edited source",
-                  "{id} ({path}) changed after it was registered. Confirm the edit as a new version of {id} with "
-                  "/sync {pid} --source {path}, or restore the file; until then nothing reads the edit.",
-                  "/sync {pid} --source {path}")
 HAND_EDIT_TEXT = {
-    "en": HAND_EDIT_STEP[:2],
+    "en": (NEXT_STEPS["hand_edit"][0], NEXT_STEPS["hand_edit"][1]),
     "es": ("Confirmar o revertir una fuente editada a mano",
            "{id} ({path}) cambió después de registrarse. Confirmá la edición como versión nueva de {id} con "
            "/sync {pid} --source {path}, o restaurá el archivo; hasta entonces nada lee la edición."),
@@ -674,7 +673,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         key = "resolve_gaps"
     else:
         key = "brief"
-    title, text, command = HAND_EDIT_STEP if key == "hand_edit" else NEXT_STEPS[key]
+    title, text, command = NEXT_STEPS[key]
     if key == "coverage_question":
         title, text = COVERAGE_TEXT[project_language(project_id)]
         text = text.format(ids=", ".join(coverage_ids))
