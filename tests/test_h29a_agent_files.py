@@ -248,7 +248,8 @@ class ChangeReadings(SnapshotWorkspaceCase):
         """The `harvested` row lives in `2_work/harvest/`; a bare `/sync` never registers it again."""
         row = self.harvest()
         self.assertEqual(via(row)[0], "harvested")
-        self.assertTrue(str(row["paths"][0]).replace("\\", "/").endswith("2_work/harvest/harvest.md"), row["paths"])
+        # R33: the harvest keeps its 0.5x row shape (the file handed over, its 2_work/harvest/ copy): brief §5 anchors on it
+        self.assertTrue(any(p.endswith("2_work/harvest/harvest.md") for p in row_paths(row)), row_paths(row))
         self.assertTrue((self.base / "2_work" / "harvest" / "harvest.md").is_file())
         self.assertFalse([n for n in files_under(self.base / "1_sources") if n.endswith("harvest.md")])
         rows = len(registry())

@@ -86,6 +86,12 @@ def sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def row_hash(path: Path) -> str:
+    """What an F-NN row records as `hash` (IMP-291): the sha256 with CRLF read as LF, so a Windows checkout with
+    `core.autocrlf=true` (fixtures in CRLF) gives the same value as an LF one."""
+    return hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
+
+
 def tree(base: Path, skip: tuple[str, ...] = (".sentinel/cache",)) -> list[str]:
     """Every file and folder under `base` (folders end in `/`), posix, relative, without the cache."""
     found: set[str] = set()

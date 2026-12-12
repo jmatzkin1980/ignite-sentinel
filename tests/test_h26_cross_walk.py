@@ -185,8 +185,10 @@ class CrossWalk(unittest.TestCase):
         self.assertNotIn("crosses", json.loads(out))
         folders = [p for p in base.rglob("crosses") if p.is_dir()]
         self.assertTrue(folders)
+        # the records (state) and the registered cross-reads (2_work, spec §3.4) of the change, nothing else
+        allowed = {layout.artifact_path(base, key, change=CID) for key in ("crosses_dir", "crosses_submitted_dir")}
         for folder in folders:
-            self.assertEqual(folder, layout.artifact_path(base, "crosses_dir", change=CID))
+            self.assertIn(folder, allowed)
 
 
 if __name__ == "__main__":

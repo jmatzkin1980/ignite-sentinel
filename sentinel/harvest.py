@@ -230,7 +230,7 @@ def _gap(entry: dict[str, str], language: str, change: bool = False) -> dict[str
 def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -> dict[str, Any]:
     from .core.io import write_json, write_text
     from .secrets_scan import sanitize_text
-    from .sources import register_reading, settle_rerun
+    from .sources import mark_source_processed, open_source_row, settle_rerun
     from .workspace import read_state, update_state, workspace_path
 
     base = workspace_path(project_id)
@@ -269,10 +269,12 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
     if parsed["errors"]:
         raise HarvestError("Harvest rejected:\n- " + "\n- ".join(parsed["errors"]))
     _check_docs_in_workspace(project_id, base, harvest_doc_paths(redacted), change_id)
+    source_id = open_source_row(project_id, source, "harvested")
     target = layout.artifact_path(base, "raw_harvest_dir") / source.name
     sanitized = sanitize_text(base, source.name, raw)
     write_text(target, sanitized.text)
-    source_id = register_reading(project_id, source, target, "harvested")  # spec §3.4: the 2_work/harvest/ file is the row's
+    source_id = mark_source_processed(project_id, source, "harvested", source_id=source_id) or source_id
+    mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
     if change is not None:  # H27 inc 6a: a re-harvest of the change closes its own version chain
         settle_rerun(project_id, source_id, "harvested", [str(i) for i in change.get("harvests") or []])
     state = read_state(project_id, {})

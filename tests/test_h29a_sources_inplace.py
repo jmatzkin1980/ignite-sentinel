@@ -26,7 +26,7 @@ from sentinel.core.hashing import file_content_hash
 from tests.guide_paths import ROOT
 from tests.h29a_support import (
     INPUTS, PA, JsonBackend, cli, drop, fill_answers, files_under, ingest_request, init_project, make_docx, ok, registry,
-    row_paths, row_with_path, sha256, workdir,
+    row_hash, row_paths, row_with_path, workdir,
 )
 
 _BACKEND = JsonBackend()
@@ -99,7 +99,7 @@ class TestInPlace(unittest.TestCase):
             ok("sync", PA)
             row = row_with_path(registry(), "1_sources/technology/relevamiento.docx")
             self.assertIsNotNone(row)
-            self.assertEqual(row["hash"], sha256(docx))  # the hash of the binary
+            self.assertEqual(row["hash"], row_hash(docx))  # the hash of the binary
             extracted = base / ".sentinel" / "state" / "extracted" / f"{row['id']}.md"
             stored = extracted.read_text(encoding="utf-8")
             self.assertIn(f'"from_hash": "{row["hash"]}"', stored.splitlines()[0])

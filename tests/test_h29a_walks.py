@@ -27,7 +27,7 @@ from unittest import mock
 from tests.guide_paths import ROOT, expected_defect
 from tests.h29a_support import (
     CLIENT, DATE_NAME, FX, INPUTS, KINDS, OWN, PA, PORTAL, REQUEST, SharedBuild, JsonBackend, cli, drop, fill_answers, files_under,
-    ingest_request, init_project, json_text, load_json, make_docx, ok, outside_dir, project_dir, registry, row_paths, row_with_path, sha256, tree,
+    ingest_request, init_project, json_text, load_json, make_docx, ok, outside_dir, project_dir, registry, row_paths, row_hash, row_with_path, tree,
 )
 from tests.helpers import IDS_SCOPE_ANSWER, complete_extraction
 from tests.inc9d_support import workdir
@@ -345,7 +345,7 @@ class TestRedactionInPlace(unittest.TestCase):
             self.assertNotIn(SECRET, target.read_text(encoding="utf-8"))
             original = base / ".sentinel" / "cache" / "originals" / row["id"] / "sad-asis.md"
             self.assertIn(SECRET, original.read_text(encoding="utf-8"))
-            self.assertEqual(row["hash"], sha256(target))  # the row hash is the hash of the redacted content
+            self.assertEqual(row["hash"], row_hash(target))  # the row hash is the hash of the redacted content
             printed = slash(json_text(res))
             self.assertIn("redact", printed.lower())
             self.assertIn(f".sentinel/cache/originals/{row['id']}", printed)
@@ -358,7 +358,7 @@ class TestRedactionInPlace(unittest.TestCase):
             ok("sync", PA)
             row = row_with_path(registry(), "1_sources/technology/relevamiento.docx")
             self.assertIsNotNone(row)
-            self.assertEqual(row["hash"], sha256(docx))  # the hash of the binary
+            self.assertEqual(row["hash"], row_hash(docx))  # the hash of the binary
             extracted = base / ".sentinel" / "state" / "extracted" / f"{row['id']}.md"
             self.assertIn("valida el CUIT", extracted.read_text(encoding="utf-8"))
 
