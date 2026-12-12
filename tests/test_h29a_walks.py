@@ -377,7 +377,6 @@ class TestRedactionInPlace(unittest.TestCase):
 
 # --- H29-27 ----------------------------------------------------------------------------------------------------------
 class TestClientAndOwn(unittest.TestCase):
-    @expected_defect("H29-27")
     def test_init_with_client_nests_the_project_and_the_dashboard_groups_by_client(self) -> None:
         with workdir():
             ok("init", PORTAL, "--client", CLIENT)

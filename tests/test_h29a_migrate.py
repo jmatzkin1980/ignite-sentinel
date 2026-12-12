@@ -16,7 +16,6 @@ module stays in the fast tier.
 from __future__ import annotations
 
 import hashlib
-import importlib.util
 import json
 import os
 import re
@@ -305,7 +304,6 @@ class TestMigrateApply(SharedBuild):
         self.assertNotIn("/migrate", self.next.out)
 
 
-@unittest.skipUnless(importlib.util.find_spec("sentinel.layout_index"), "README.md and /status `layout` come with Task 13b (R37)")
 class TestMigrateIndexes(SharedBuild):
     """Ruling R37: step 6 calls the index hook; once Task 13b is merged it writes README.md and /status reports the layout."""
 

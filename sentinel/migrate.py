@@ -496,10 +496,12 @@ def _testing_failure(done: int) -> None:
         raise OSError(f"FAIL_AFTER_MOVES={FAIL_AFTER_MOVES} (test hook)")
 
 
-def _refresh_indexes(project_id: str) -> None:
-    """Step 6 hook for the generated README.md / CHANGE.md (ruling R37): a documented no-op on this branch. After the
-    Task 13b merge the controller wires it to ``layout_index.refresh_indexes(project_id)``."""
-    return None
+def _refresh_indexes(project_id: str, base: Path) -> None:
+    """Step 6: the generated README.md / CHANGE.md / CLIENT.md (Task 13b, ruling R37), for the migrated workspace."""
+    from .layout_index import refresh_indexes
+
+    # base = <root>/workspaces/<client>/projects/<pid>
+    refresh_indexes(project_id, root=base.parents[3])
 
 
 def _write_journal(base: Path, journal: dict[str, Any]) -> None:
@@ -1099,7 +1101,7 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
         state["layout_version"] = layout.LAYOUT_VERSION
         state["client_id"] = plan.client  # spec §6, as /init writes it
         _write_json_like(state_file, state, base)
-    _refresh_indexes(plan.project_id)
+    _refresh_indexes(plan.project_id, base)
     _write_source_log(base, plan)
     return notes
 

@@ -98,5 +98,5 @@ INC9C_LEDGER = {
     # H29-28 indexes + /status and /next, H29-29 /doctor and /health checks, H29-30 change material in 4_changes/.
     "H29-15": "fixed", "H29-16": "fixed", "H29-17": "fixed", "H29-18": "fixed", "H29-19": "fixed", "H29-20": "fixed",
     "H29-21": "fixed", "H29-22": "fixed", "H29-23": "fixed", "H29-24": "fixed", "H29-25": "fixed", "H29-26": "fixed",
-    "H29-27": "open", "H29-28": "fixed", "H29-29": "fixed", "H29-30": "fixed",
+    "H29-27": "fixed", "H29-28": "fixed", "H29-29": "fixed", "H29-30": "fixed",
 }
