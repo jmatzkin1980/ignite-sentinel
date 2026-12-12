@@ -48,6 +48,9 @@ from .errors import InputError, WorkspaceBusy
 # Review Focus 2: a test stops step 4 after this many moves (read only when SENTINEL_TESTING=1), the public hook of
 # `test_interrupted_apply_resumes`; never set in production.
 FAIL_AFTER_MOVES: int | None = None
+# I2 (review): the same hook for step 5, after this many rewritten files.
+FAIL_AFTER_REWRITES: int | None = None
+_REWRITE_BATCH = 10  # step 5 journals the hash pairs of each batch before it writes the batch's files
 
 JOURNAL_VERSION = 1
 STEPS = 7
@@ -567,12 +570,14 @@ def apply_migration(plan: MigrationPlan, root: Path | None = None) -> dict[str, 
         finish(4)
     report: dict[str, Any] = {"rewritten": [], "unmapped": [], "notes": []}
     if step(5):
-        hashes = journal.get("hashes")
-        if hashes is None:
-            rewritten, unmapped, hashes = _rewrite_files(target, plan)
-            journal.update(hashes=hashes, rewritten=rewritten, unmapped=unmapped)
-            _write_journal(target, journal)
-        _follow_hashes(target, hashes)
+        try:
+            _rewrite_files(target, plan, journal)
+        except WorkspaceBusy as exc:
+            raise WorkspaceBusy(text["interrupted"].format(step=5, detail=str(exc)),
+                                text["interrupted_next"].format(project=plan.project_id)) from exc
+        except OSError as exc:
+            raise _interrupted(plan, 5, exc) from exc
+        _follow_hashes(target, journal["hashes"])
         finish(5)
     report["rewritten"] = list(journal.get("rewritten", []))
     report["unmapped"] = list(journal.get("unmapped", []))
@@ -767,9 +772,11 @@ def _migrate_rows(base: Path, plan: MigrationPlan, root: Path) -> None:
     write_json(path, manifest, root=base)
 
 
-def _rewrite_files(base: Path, plan: MigrationPlan) -> tuple[list[str], list[str], dict[str, str]]:
+def _rewrite_files(base: Path, plan: MigrationPlan, journal: dict[str, Any]) -> None:
     """Step 5: rewrite the path strings of every Markdown/JSON file of the working, deliverable, change and state
-    folders; returns the rewritten files, the strings no rule mapped, and old hash -> new hash of each rewritten file."""
+    folders. The journal collects the rewritten files, the strings no rule mapped and old hash -> new hash of each
+    rewritten file; each batch's hash pairs are journaled before its files are written (I2), so a run interrupted here
+    resumes with every pair (a file already rewritten does not change again, and its pair is already in the journal)."""
     from .core.io import write_bytes
 
     table = {m.old.casefold(): m.new for m in plan.moves}
@@ -782,9 +789,22 @@ def _rewrite_files(base: Path, plan: MigrationPlan) -> tuple[list[str], list[str
             if rel:
                 legacy_rows.setdefault(_norm(rel).casefold(), row)
     mapper = _mapper(table, _change_lookup(state, legacy_rows, plan.project_id))
-    rewritten: list[str] = []
-    unmapped: list[str] = []
-    hashes: dict[str, str] = {}
+    rewritten: list[str] = journal.setdefault("rewritten", [])
+    unmapped: list[str] = journal.setdefault("unmapped", [])
+    hashes: dict[str, str] = journal.setdefault("hashes", {})
+    pending: list[tuple[Path, bytes]] = []
+    written = 0
+
+    def flush() -> None:
+        nonlocal written
+        _write_journal(base, journal)
+        for target, data in pending:
+            if os.environ.get("SENTINEL_TESTING") == "1" and FAIL_AFTER_REWRITES is not None and written >= FAIL_AFTER_REWRITES:
+                raise OSError(f"FAIL_AFTER_REWRITES={FAIL_AFTER_REWRITES} (test hook)")
+            write_bytes(target, data, root=base)
+            written += 1
+        pending.clear()
+
     for path in sorted(base.rglob("*")):
         if not path.is_file():
             continue
@@ -797,17 +817,20 @@ def _rewrite_files(base: Path, plan: MigrationPlan) -> tuple[list[str], list[str
         except UnicodeDecodeError:
             continue
         new_text, missed = layout.rewrite_paths(text, mapper, plan.project_id, plan.client, json_text=_is_json(rel))
-        unmapped.extend(f"{rel}: {value}" for value in dict.fromkeys(missed))
+        unmapped.extend(entry for entry in (f"{rel}: {value}" for value in dict.fromkeys(missed)) if entry not in unmapped)
         if new_text == text:
             continue
         data = new_text.encode("utf-8")
-        write_bytes(path, data, root=base)
-        rewritten.append(rel)
+        if rel not in rewritten:
+            rewritten.append(rel)
         new_hash = content_sha256(data)
         for old in (content_sha256(raw), hashlib.sha256(raw).hexdigest()):  # IMP-291: either form may be recorded
             if old != new_hash:
                 hashes[old] = new_hash
-    return rewritten, unmapped, hashes
+        pending.append((path, data))
+        if len(pending) >= _REWRITE_BATCH:
+            flush()
+    flush()
 
 
 def _follow_hashes(base: Path, hashes: dict[str, str]) -> None:

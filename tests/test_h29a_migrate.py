@@ -518,6 +518,43 @@ class TestMigrateInterrupted(_Legacy):
         self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
         self.assertEqual(ok("migrate", PID, "--apply").json["moved"], 0)
 
+    def test_interrupted_rewrite_resumes_like_a_clean_run(self) -> None:
+        """I2 (review): step 5 stops after thirty rewritten files; the resumed run keeps every old -> new hash pair, so
+        /health and /status say what a clean run says (no rewrite reads as a hand edit or as drift). The project keeps
+        the fixture's own id, so every recorded hash is the real one."""
+        import sentinel.migrate as migrate
+
+        project = "ALTA_PROV"
+
+        def run(folder: Path, fail_after: int | None) -> tuple[dict, dict]:
+            folder.mkdir()
+            unpack_legacy_as(folder, project)
+            old = Path.cwd()
+            os.chdir(folder)
+            try:
+                if fail_after is not None:
+                    self._hook(None)
+                    migrate.FAIL_AFTER_REWRITES = fail_after
+                    self.addCleanup(setattr, migrate, "FAIL_AFTER_REWRITES", None)
+                    interrupted = cli("migrate", project, "--apply")
+                    self.assertNotEqual(interrupted.code, 0, interrupted.out[-300:])
+                    self.assertIn("step 5", interrupted.err)
+                    journal = load_json(folder / "workspaces" / "_own" / "projects" / project / ".sentinel" / "state" / "migration_journal.json")
+                    self.assertEqual(journal["step"], 4)
+                    self.assertTrue(journal["hashes"])
+                    migrate.FAIL_AFTER_REWRITES = None
+                ok("migrate", project, "--apply")
+                health = cli("health", project).json
+                status = ok("status", project, "--full").json
+            finally:
+                os.chdir(old)
+            keep = ("phase", "gap_counts", "verdict", "next_action", "last_event_id")
+            return ({k: health.get(k) for k in ("verdict", "findings", "warnings")}, {k: status.get(k) for k in keep})
+
+        clean = run(self.dir / "clean", None)
+        resumed = run(self.dir / "resumed", 30)  # past the deliverables: their recorded hashes must follow
+        self.assertEqual(resumed, clean)
+
     @unittest.skipUnless(os.name == "nt", "an open file blocks os.replace on Windows only")
     def test_interrupted_apply_resumes_after_an_open_file(self) -> None:
         """Review Focus 2 on Windows: a file the antivirus or OneDrive holds open stops the move; the next run finishes."""
