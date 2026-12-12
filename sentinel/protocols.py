@@ -368,6 +368,19 @@ def _postflight(command: str, project_id: str | None, result: Any) -> None:
     }
     update_state(project_id, **state_updates)
     write_command_protocol_log(project_id, command_log)
+    if command in MUTATING_COMMANDS:
+        _refresh_layout_indexes(project_id)
+
+
+def _refresh_layout_indexes(project_id: str) -> None:
+    """H29a (spec §7): the README, the CHANGE.md of each change and the CLIENT.md follow the workspace; a file is
+    written only when its text changed. An index is a view: a failure to refresh it never fails the command."""
+    try:
+        from .layout_index import refresh_indexes
+
+        refresh_indexes(project_id)
+    except Exception as exc:  # noqa: BLE001
+        print(f"sentinel warning: could not refresh README.md ({exc}).", file=sys.stderr)
 
 
 def evaluate_needs_context(project_id: str, indexed_chunks: int) -> dict[str, Any]:

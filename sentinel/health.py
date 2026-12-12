@@ -160,6 +160,9 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
     from .sources import candidate_version_notices
 
     warnings.extend(candidate_version_notices(project_id))  # SC-15 (spec §3.3): a hand-edited source, a candidate version
+    from .layout_index import layout_warnings
+
+    warnings.extend(layout_warnings(project_id, base))  # H29a (spec §7): unsorted sources, a Sentinel file in 1_sources/
     staleness = knowledge_staleness_findings(project_id)
     findings.extend(staleness)
     # IMP-360: findings /backlog itself clears by regenerating its own artifacts.

@@ -133,7 +133,14 @@ def ensure_workspace(project_id: str, root: Path | None = None, brief_version: i
         from .workspace_state import workspace_state, write_health_cache
 
         write_health_cache(project_id, workspace_state(project_id))
+        _write_index_readme(project_id)  # H29a (spec §7): /init says where everything goes
     return base
+
+
+def _write_index_readme(project_id: str) -> None:
+    from .layout_index import refresh_indexes
+
+    refresh_indexes(project_id)
 
 
 # The source folders the memory indexes as context (0.5x config; H29a replaces it with the kind table).

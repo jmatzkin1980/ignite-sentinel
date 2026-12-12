@@ -60,7 +60,6 @@ def slash(text: str) -> str:
 
 # --- H29-15 ----------------------------------------------------------------------------------------------------------
 class TestInitDoors(unittest.TestCase):
-    @expected_defect("H29-15")
     def test_init_creates_the_four_doors_and_the_nine_kind_folders(self) -> None:
         """`/init PROV_ALTA`: a project under `_own`, the user sees where to drop and no old numbered folder."""
         with workdir():
@@ -94,7 +93,6 @@ class TestGoldenWalkTree(SharedBuild):
         ok("export", PA, "--artifact", "gaps", "--format", "interview")
         ok("export", PA, "--artifact", "brief", "--format", "md")
 
-    @expected_defect("H29-15")
     def test_the_tree_is_the_golden_one(self) -> None:
         self.shared()
         expected = [line for line in EXPECTED_TREE.read_text(encoding="utf-8").splitlines() if line and not line.startswith("#")]
@@ -408,7 +406,6 @@ class TestClientAndOwn(unittest.TestCase):
 
 # --- H29-28 ----------------------------------------------------------------------------------------------------------
 class TestIndexesAndLayoutBlock(unittest.TestCase):
-    @expected_defect("H29-28")
     def test_status_carries_the_layout_block_and_the_readme_agrees_with_next(self) -> None:
         with workdir():
             base = init_project()
@@ -452,7 +449,6 @@ class TestDoctorLayoutChecks(unittest.TestCase):
             self.assertIn("/sources --load", detail)
             self.assertIn("--kind", detail)
 
-    @expected_defect("H29-29")
     def test_a_file_sentinel_wrote_under_1_sources_fails_in_strict_layout_and_warns_otherwise(self) -> None:
         with workdir():
             base = init_project()
@@ -473,7 +469,6 @@ CHANGE_FILES = ["change_modify_request_en.md", "change_modify_scope_en.md", "cha
 
 
 class TestChangeMaterialLivesInTheChange(unittest.TestCase):
-    @expected_defect("H29-30")
     def test_a_change_keeps_its_sources_work_and_deliverables_in_4_changes(self) -> None:
         from tests.inc9d_support import P
 

@@ -428,6 +428,11 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                         "{id} sits at the root of 1_sources/ (unsorted): it is indexed, but no cross-read or precedence "
                         "rule reads it. Say what it is with /sources --id {id} --kind KIND; the file moves into that folder.",
                         "/sources {pid} --id {id} --kind KIND"),
+    # H29a (spec §7): a registered source edited by hand is confirmed as a new version of its row, or reverted
+    "hand_edit": ("Confirm or revert a hand-edited source",
+                  "{id} ({path}) changed after it was registered. Confirm the edit as a new version of {id} with "
+                  "/sync {pid} --source {path}, or restore the file; until then nothing reads the edit.",
+                  "/sync {pid} --source {path}"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
                       "The project brief is missing although the project is past it; regenerate it before going on.",
@@ -478,6 +483,22 @@ UNSORTED_TEXT = {
            "{id} está en la raíz de 1_sources/ (sin clasificar): se indexa, pero ningún cruce ni regla de precedencia la "
            "lee. Decí qué es con /sources --id {id} --kind KIND; el archivo se mueve a esa carpeta."),
 }
+
+
+HAND_EDIT_TEXT = {
+    "en": (NEXT_STEPS["hand_edit"][0], NEXT_STEPS["hand_edit"][1]),
+    "es": ("Confirmar o revertir una fuente editada a mano",
+           "{id} ({path}) cambió después de registrarse. Confirmá la edición como versión nueva de {id} con "
+           "/sync {pid} --source {path}, o restaurá el archivo; hasta entonces nada lee la edición."),
+}
+
+
+def first_hand_edited_source(project_id: str) -> dict[str, str] | None:
+    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None."""
+    from .sources import hand_edited_sources
+
+    edited = hand_edited_sources(project_id)
+    return {"id": str(edited[0]["source_id"]), "path": str(edited[0]["path"])} if edited else None
 
 
 def first_unsorted_source(project_id: str) -> str | None:
@@ -607,10 +628,13 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
     unsorted_id: str | None = None
+    hand_edit: dict[str, str] | None = None
     if nothing_ingested(project_id, state):
         key = "ingest"
     elif (unsorted_id := first_unsorted_source(project_id)):
         key = "unsorted_source"  # H29a (spec §3.2.3): a file waiting at the root of 1_sources/ is given a kind first
+    elif (hand_edit := first_hand_edited_source(project_id)) is not None:
+        key = "hand_edit"  # H29a (spec §7): after the unsorted files, before the pipeline step
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"
     elif (overlap_ids := open_overlap_question_ids(project_id)):
@@ -660,6 +684,10 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         title, text = UNSORTED_TEXT[project_language(project_id)]
         text = text.format(id=unsorted_id)
         command = command.replace("{id}", str(unsorted_id))
+    if key == "hand_edit" and hand_edit is not None:
+        title, text = HAND_EDIT_TEXT[project_language(project_id)]
+        text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
+        command = command.replace("{path}", hand_edit["path"])
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):

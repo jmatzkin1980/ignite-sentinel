@@ -117,6 +117,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         project_ids_check(root),
         workspace_portability_check(root),
         leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
         cache_tracked_check(root),
         write_check(root),
         memory_dependency_check(),
@@ -169,6 +170,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         path_check(root, "installers/sentinel.ps1", "Windows portable Sentinel launcher"),
         path_check(root, "installers/sentinel.sh", "Unix portable Sentinel launcher"),
         leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
         workspace_template_check(root),
         write_check(root),
         *codex_skill_checks(root),
@@ -248,6 +250,24 @@ def leftover_input_check(root: Path) -> dict[str, str]:
         "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with /sources --load "
                    "(`/sources PROJECT_ID --load PATH --kind KIND`), or drop it in the project's 1_sources/<kind>/ and run /sync"),
     }
+
+
+def sentinel_files_in_sources_check(root: Path) -> dict[str, str]:
+    """B13 (spec §12.12): a file Sentinel wrote under `1_sources/` is a WARN for a user and a FAIL with SENTINEL_STRICT_LAYOUT=1
+    (the test suite): `1_sources/` is only the user's."""
+    from .layout_index import sentinel_files_in_sources
+
+    name = "sentinel files in 1_sources"
+    found: list[str] = []
+    for project in _workspace_folders(root):
+        if layout.is_legacy_workspace(project):
+            continue
+        found += [f"{project.name}/{path}" for path in sentinel_files_in_sources(project)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "1_sources/ holds only your files"}
+    strict = os.environ.get("SENTINEL_STRICT_LAYOUT") == "1"
+    return {"name": name, "status": "FAIL" if strict else "WARN",
+            "detail": f"Sentinel wrote {len(found)} file(s) where only yours belong: {', '.join(found)}; reports go to 2_work/"}
 
 
 def path_check(root: Path, relative: str, label: str) -> dict[str, str]:
