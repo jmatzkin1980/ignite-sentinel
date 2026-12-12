@@ -249,7 +249,6 @@ Memory tags each chunk with a domain taken from the kind of its source, never fr
 | `product/` | `business` |
 | `quality/` | `quality` |
 | the root (unsorted) | `product` |
-<!-- verify-domain-by-kind: on 02ba180 a source registered by /sync (with or without --source) is indexed through its graph node as artifact_type `change`, domain `product`, whatever its kind; only files indexed by the folder pass get the kind's domain, and `regulations/` falls to the root (`product`). -->
 
 The table is the `kinds` block of `sentinel/templates/source_routing.json`. A file you drop in a kind folder and a file Sentinel copied there from outside with `--kind` are the same thing to memory: what counts is the folder the source sits in. More on bringing in a source in [A new source midway](10-new-source-midway.md).
 

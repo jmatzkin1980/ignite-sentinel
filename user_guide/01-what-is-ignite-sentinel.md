@@ -173,7 +173,7 @@ What to know before you do it:
 
 ## Good to know
 
-- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under `workspaces/_own/projects/` (or under `workspaces/<CLIENT>/projects/` with `--client`), and `/dashboard` shows every project of that root. See [organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).  <!-- verify-vs-T12 -->
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under `workspaces/_own/projects/` (or under `workspaces/<CLIENT>/projects/` with `--client`), and `/dashboard` shows every project of that root. See [organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
 - **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](#what-you-may-edit).
 - **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
@@ -187,7 +187,7 @@ Write in plain language, as you would to a colleague, one step at a time. The gu
 
 ### Workspace
 
-A **workspace** is the folder of one project: `workspaces/_own/projects/ALTA_PROV/` (or `workspaces/COMPRAS/projects/ALTA_PROV/` when the project belongs to a client). <!-- verify-vs-T12 --> Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. The folder has four doors:
+A **workspace** is the folder of one project: `workspaces/_own/projects/ALTA_PROV/` (or `workspaces/COMPRAS/projects/ALTA_PROV/` when the project belongs to a client). Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. The folder has four doors:
 
 - `1_sources/`: everything you give, one sub-folder per kind of document (`request/`, `answers/`, `meetings/`, `conversations/`, `design/`, `technology/`, `regulations/`, `product/`, `quality/`). The folder you drop a file in declares its kind.
 - `2_work/`: what you review and answer while the requirement matures (the gaps list, the interview script, reports).
