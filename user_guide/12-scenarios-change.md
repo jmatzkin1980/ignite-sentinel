@@ -7,7 +7,7 @@ Use it when the work is about something that already exists or something too big
 > [!NOTE]
 > Every company, person, number and quote below is invented. The example is **ALTA_PROV**, a supplier registration form for the Purchasing team. Nothing here is real client data. Every output on this page comes from a real run of these exact commands in an empty folder, with the fixture files in `tests/fixtures/inc9b/`. Paths are shortened to start at `workspaces/`, and long outputs are marked "(abridged)": the lines kept are real and keep their shape.
 
-Every scenario starts the same way: you tell the assistant what happened. For example, **tell the assistant:** "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-request.md." The command comes second, for people who work in a terminal.
+Every scenario starts the same way: you tell the assistant what happened. For example, **tell the assistant:** "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: ../compras/change-request.md." The command comes second, for people who work in a terminal.
 
 The scenarios of a project (a first request, a thin request, a change from the client, a prototype, building, a hole found by development) are on [page 11](11-scenarios-project.md). A command that refused is on [page 13](13-when-something-went-wrong.md).
 
@@ -37,7 +37,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 - "Propose a release series. Write the cut criteria first, then the releases, quoting the brief for every anchor."
 - "Confirm the split. The BA is Ana Ruiz; the technical team is Platform Team."
 - "For release r1, write the specs and the backlog, then check the quality."
-- "Close r1. The closing check is in input/r1-closing-check.md."
+- "Close r1. The closing check is in ../compras/r1-closing-check.md."
 - "Move payment setup (item C-03) from r3 to r2: the client asked for it together with approval."
 
 ### What comes out
@@ -59,7 +59,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 
    (abridged)
 
-2. **Propose.** The assistant writes the cut criteria and the releases from the brief, with an anchor quoted for each. `/split ALTA_PROV --propose --source input/proposal.json` stores it as a proposal and previews what confirming would refuse. A refused proposal lists every finding (`layer_cut`, `empty_release`, `criterion_not_written`, `criterion_without_source`).
+2. **Propose.** The assistant writes the cut criteria and the releases from the brief, with an anchor quoted for each. `/split ALTA_PROV --propose --source ../compras/proposal.json` stores it as a proposal and previews what confirming would refuse. A refused proposal lists every finding (`layer_cut`, `empty_release`, `criterion_not_written`, `criterion_without_source`).
 
    ```json
    {
@@ -115,7 +115,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
 5. **Close r1 when it is done.** The evidence is a local file with the result of the release's closing check. While a story is open the close is refused; once the story is Done (`/story-status ... --set Done --evidence ...`) it goes through and r2 is unblocked.
 
    ```text
-   /split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
+   /split ALTA_PROV --close r1 --evidence ../compras/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
    ```
 
    ```text
@@ -128,7 +128,7 @@ The supplier portal of Purchasing has a confirmed brief: the analyst registers t
      "release": "r1",
      "closed": {
        "date": "2026-11-28",
-       "evidence": "input/r1-closing-check.md",
+       "evidence": "../compras/r1-closing-check.md",
        "closed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
        "stories": ["US-001"]
      },
@@ -199,9 +199,9 @@ Purchasing wants the supplier registration to send high-amount registrations for
 
 ### What to ask
 
-- "Start ALTA_PROV from input/request.md. It integrates with an existing system and has a user interface; it extends what exists. It's something to build."
+- "Start ALTA_PROV from ../compras/request.md. It integrates with an existing system and has a user interface; it extends what exists. It's something to build."
 - "Harvest the registration service at ../suppliers-api for ALTA_PROV. Read the code block by block and tag every claim."
-- "Register the harvest: input/harvest.md."
+- "Register the harvest: ../compras/harvest.md."
 - "Update the brief for ALTA_PROV."
 - "Do a technical scrutiny of ALTA_PROV against the harvest."
 - "Write a context request for the technology team. When their pack arrives, mark it answered, then close it: technology pack delivered and synced."
@@ -212,7 +212,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
 
    ```text
    /init ALTA_PROV
-   /ingest ALTA_PROV --source input/request.md
+   /ingest ALTA_PROV --source ../compras/request.md
    /brief ALTA_PROV --profile MIG --genesis greenfield
    /brief ALTA_PROV --profile INT,UI --genesis brownfield-extension --validation-direction to-build
    ```
@@ -290,7 +290,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
 3. **Register the harvest.** One badly tagged line rejects the whole file, with every reason; a line without a tag is skipped. You can deliver one block at a time: each run adds its blocks, and a block delivered again replaces only that block. The first file must list the repositories (or documents) in B0.
 
    ```text
-   /harvest ALTA_PROV --source input/harvest-bad.md
+   /harvest ALTA_PROV --source ../compras/harvest-bad.md
    ```
 
    ```text
@@ -302,7 +302,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
    (The dash may print as a question mark on some terminals.)
 
    ```text
-   /harvest ALTA_PROV --source input/harvest.md
+   /harvest ALTA_PROV --source ../compras/harvest.md
    ```
 
    ```json
@@ -336,7 +336,7 @@ Purchasing wants the supplier registration to send high-amount registrations for
 5. **Check the request against the code.** The request asks for an approval that the code does not have. The assistant writes the scrutiny finding (it reads the project's domain context, and the harvest is part of it) and Sentinel merges it as a question; scrutiny proposes questions and never closes one. To check that each sentence of the brief holds against its source, ask for the anchor review: it grades each line (holds, says less, says the opposite) and failures open questions (`GAP-ANC-...`); the request to make is "Check that each sentence of the brief holds against its source", and the command is `/scrutinize ALTA_PROV --mode anchors --source review.json` (see [`/scrutinize`](16-command-reference.md#scrutinize)). It does not go with `--change`, so run it on a project, not on a change.
 
    ```text
-   /scrutinize ALTA_PROV --lens technical --source input/scrutiny.json
+   /scrutinize ALTA_PROV --lens technical --source ../compras/scrutiny.json
    ```
 
    ```json
@@ -402,7 +402,7 @@ A brief whose technical places cite the code, two questions from the harvest (on
 
 ### The situation
 
-Purchasing runs a supplier backoffice that is already in production. Supplier registrations are signed on paper. The head of Purchasing asks for approval by amount inside the system: high-amount registrations go to an approval inbox, the analyst sees the status, and the auditor can look up who approved what. This is not a new project: the system exists and one piece of it changes. You want the change matured on its own, with its own questions and a clear border around what it touches, with its own brief, specs and stories, and no PRD of the whole product. The project is `ALTA_PROV`, the request is `input/change-request.md`, and the change gets the id `CHG-001`.
+Purchasing runs a supplier backoffice that is already in production. Supplier registrations are signed on paper. The head of Purchasing asks for approval by amount inside the system: high-amount registrations go to an approval inbox, the analyst sees the status, and the auditor can look up who approved what. This is not a new project: the system exists and one piece of it changes. You want the change matured on its own, with its own questions and a clear border around what it touches, with its own brief, specs and stories, and no PRD of the whole product. The project is `ALTA_PROV`, the request is `../compras/change-request.md`, and the change gets the id `CHG-001`.
 
 The request is one page with an objective, three users, a four-step process, three stories, six business rules, five acceptance criteria, three decisions, what is preserved and what is out of scope. You can read it in `tests/fixtures/inc9b/change_request_en.md`.
 
@@ -412,9 +412,9 @@ The request is one page with an objective, three users, a four-step process, thr
 
 The whole scenario is one habit: after every step, ask "What is next for CHG-001?" and do what it says. The steps below are what `/next --change` asked for, in the order it asked, in one real run.
 
-- "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-request.md."
+- "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: ../compras/change-request.md."
 - "What is next for CHG-001?" (after every step)
-- "Process the border in input/scope.md for CHG-001." (one answer file per round)
+- "Process the border in ../compras/scope.md for CHG-001." (one answer file per round)
 - "Here are the architecture document and the operations manual of the current system. Load them as the baseline of CHG-001, then close the questions they answer, quoting them."
 - "Cross the request with the prototype, and with itself." / "Go through every rule, criterion and story of the request."
 - "Compile the brief of CHG-001." / "Give me the final brief." / "Generate the specs, the backlog and the quality check of CHG-001."
@@ -425,21 +425,21 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 
 | `/next` says | You ask the assistant | Command and what came out |
 | --- | --- | --- |
-| (first) | "Open this change." | `/init ALTA_PROV`, then `/ingest ALTA_PROV --source input/change-request.md --change`: `CHG-001`, round `scope`, 3 questions, 2 blocking |
-| `scope` | "Process the border in input/scope.md." | `/resolve-gaps ... --source input/scope.md --change CHG-001`: `GAP-SCOPE` closed, six surfaces confirmed, round `lenses`, 15 more questions open |
-| `baseline` | "Load the architecture document and the manual as the baseline." | `/sources ... --load input/sad.md --role linea_de_base --change CHG-001` (`F-03`) and the same for `manual.md` (`F-04`) |
-| `lenses` | "Close the questions the documents answer, quoting them." | `/resolve-gaps ... --source input/baseline-answers.md`: 6 closed with `by_baseline`, 9 open, 1 blocking |
-| `lenses` | "Here are the answers to the objective and the current process." | `/resolve-gaps ... --source input/answers.md`: `GAP-OBJECTIVE` and `GAP-PRODUCT-ASIS-TOBE` closed, no blocking question left |
-| `crosses` | "Read the existing system's document as a harvest." | `/harvest ... --source input/harvest.md --change CHG-001` (`F-07`): fact 1, not found 2 |
-| `crosses` | "Design sent a prototype. Load it, then cross the request with it." | `/sources ... --load input/prototype.html --role diseno_nuevo --change CHG-001` (`F-08`); then `/next` also asks for the design cross-read. `/cross --kind diseno --claims input/cross-design.md`: backed 2, not in design 1, only in design 1, divergence 1; 3 questions |
-| `lenses`, `crosses` | "The head answered the design question." / "Now cross the request with itself." | `/resolve-gaps ... --source input/answers-crosses.md`, then `/cross --kind contradicciones --claims input/cross-contradictions.md` (1 contradiction), then the same answer file again: `GAP-DIS-...` and `GAP-CON-...` closed |
+| (first) | "Open this change." | `/init ALTA_PROV`, then `/ingest ALTA_PROV --source ../compras/change-request.md --change`: `CHG-001`, round `scope`, 3 questions, 2 blocking |
+| `scope` | "Process the border in ../compras/scope.md." | `/resolve-gaps ... --source ../compras/scope.md --change CHG-001`: `GAP-SCOPE` closed, six surfaces confirmed, round `lenses`, 15 more questions open |
+| `baseline` | "Load the architecture document and the manual as the baseline." | `/sources ... --load ../compras/sad.md --role linea_de_base --change CHG-001` (`F-03`) and the same for `manual.md` (`F-04`) |
+| `lenses` | "Close the questions the documents answer, quoting them." | `/resolve-gaps ... --source ../compras/baseline-answers.md`: 6 closed with `by_baseline`, 9 open, 1 blocking |
+| `lenses` | "Here are the answers to the objective and the current process." | `/resolve-gaps ... --source ../compras/answers.md`: `GAP-OBJECTIVE` and `GAP-PRODUCT-ASIS-TOBE` closed, no blocking question left |
+| `crosses` | "Read the existing system's document as a harvest." | `/harvest ... --source ../compras/harvest.md --change CHG-001` (`F-07`): fact 1, not found 2 |
+| `crosses` | "Design sent a prototype. Load it, then cross the request with it." | `/sources ... --load ../compras/prototype.html --role diseno_nuevo --change CHG-001` (`F-08`); then `/next` also asks for the design cross-read. `/cross --kind diseno --claims ../compras/cross-design.md`: backed 2, not in design 1, only in design 1, divergence 1; 3 questions |
+| `lenses`, `crosses` | "The head answered the design question." / "Now cross the request with itself." | `/resolve-gaps ... --source ../compras/answers-crosses.md`, then `/cross --kind contradicciones --claims ../compras/cross-contradictions.md` (1 contradiction), then the same answer file again: `GAP-DIS-...` and `GAP-CON-...` closed |
 | `cross_new_surfaces` | "The harvest found two things that are not built. The inbox is already in the border; the history is new." | `/cross --decline-new NEW-B2EECD --reason ...` and `/cross --accept-new NEW-44DEE9 --type pantalla --name "Approval history"`: a seventh surface joins the border |
-| `coherence` | "Look at the view of the change by lenses and tell me what does not fit." | `/self-review --crosses --change CHG-001` (writes `4_changes/CHG-001/2_work/coherence/view.md`), then `/self-review ... --source input/coherence.json` with `{"crosses": []}`: `state: done` |
+| `coherence` | "Look at the view of the change by lenses and tell me what does not fit." | `/self-review --crosses --change CHG-001` (writes `4_changes/CHG-001/2_work/coherence/view.md`), then `/self-review ... --source ../compras/coherence.json` with `{"crosses": []}`: `state: done` |
 | `extract_inventory` | "Go through every element of the request." | `/extract ... --change CHG-001`: 23 elements (rules 6, criteria 5, stories 3, decisions 3, sections 6) |
-| `extract_proposals` | "Propose what to do with each one, quoting the request." | `/extract ... --proposals input/proposals.md`: 23 recorded, 1 flagged (`Story 3`) |
+| `extract_proposals` | "Propose what to do with each one, quoting the request." | `/extract ... --proposals ../compras/proposals.md`: 23 recorded, 1 flagged (`Story 3`) |
 | `extract_confirm` (twice) | "Confirm everything that is not flagged." / "Confirm Story 3." | `--confirm all`: 22 confirmed, `REQ-EARS-001` to `-008` written. `--confirm-item "Story 3"`: `REQ-EARS-009`. Coverage 23 of 23 |
 | `brief` | "Compile the brief of CHG-001." | `/brief ... --change CHG-001`: pending 9, blocking 0 |
-| `consolidate`, then `consolidate_confirm` (three times) | "The head chose the design's threshold. Apply it to the text of the request, and let me confirm each replacement." | `/extract ... --consolidate input/consolidation.md` records 3 elements (`BR-02`, `Decision 1`, `Decision 3`); then `--confirm-replacement` once for each |
+| `consolidate`, then `consolidate_confirm` (three times) | "The head chose the design's threshold. Apply it to the text of the request, and let me confirm each replacement." | `/extract ... --consolidate ../compras/consolidation.md` records 3 elements (`BR-02`, `Decision 1`, `Decision 3`); then `--confirm-replacement` once for each |
 | `export_final` (nine times) | "Class each open item as operational, with the reason." | `/gaps ... --id GAP-... --impact operativo --reason "..."` once per deferred item; the verdict goes from `NOT_READY` to `READY_WITH_WARNINGS` at the ninth |
 | `export_final` | "Give me the final brief." | `/export ... --artifact brief --change CHG-001 --final`: `deliverable: final`, `pending_marks: 0`, `deferred_marks: 9` |
 | `specs` | "Generate the specs." | `/specs ... --change CHG-001`: 7 units, 4 functionalities, 2 preserved requirements |
@@ -551,7 +551,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 
 | Goes in | Comes out |
 | --- | --- |
-| `input/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view), `4_changes/CHG-001/3_deliverables/brief` (requirements, extraction, brief) |
+| `../compras/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view), `4_changes/CHG-001/3_deliverables/brief` (requirements, extraction, brief) |
 | The final brief | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
 | `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
 
@@ -566,15 +566,15 @@ next step: Known changes: CHG-001.
 
 This variant shows only the part about `Affects`. It goes from the answers to the brief, the specs and the stories without the border and cross-read rounds of the walk above, so `/next --change CHG-001` still asks for the cross-reads (`crosses`) afterwards. In a real change you do those first.
 
-**Tell the assistant:** "Process the answers in input/rules.md for change CHG-001 of ALTA_PROV." The answer to `GAP-BUSINESS-RULES` has `- Delta: MODIFIED` and no `Affects` line.
+**Tell the assistant:** "Process the answers in ../compras/rules.md for change CHG-001 of ALTA_PROV." The answer to `GAP-BUSINESS-RULES` has `- Delta: MODIFIED` and no `Affects` line.
 
 **You'll see:** The acceptance answer closes; this one stays answered, with a message: `Affects is missing (US-nnn stories or `none`) for a MODIFIED Delta; candidates: none`. When the evidence of the answer mentions an existing story, it is listed as a candidate.
 
 **What it means:** Once a workspace has stories, a `MODIFIED` or `REMOVED` requirement must say which stories it affects, with `- Affects: US-001, US-007` (`- Afecta:` in Spanish files) or `none` when it affects none. Sentinel proposes candidates but never fills the line in: you decide. On `ADDED` and `UNCHANGED` the line is ignored.
 
 ```text
-/resolve-gaps ALTA_PROV --source input/rules.md --change CHG-001
-/resolve-gaps ALTA_PROV --source input/rules-affects.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/rules.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/rules-affects.md --change CHG-001
 /brief ALTA_PROV --change CHG-001
 /specs ALTA_PROV --change CHG-001
 /backlog ALTA_PROV --change CHG-001
@@ -697,14 +697,14 @@ The same works on a new project, without `--change`, when the request carries wr
 
 ### Variant: I answer the change again with fewer rules
 
-**Tell the assistant:** "Process the new answer in input/acc.md for CHG-001." The answer to `GAP-ACCEPTANCE` has one rule and the first answer had two.
+**Tell the assistant:** "Process the new answer in ../compras/acc.md for CHG-001." The answer to `GAP-ACCEPTANCE` has one rule and the first answer had two.
 
 **What it means:** The earlier rules are not replaced in silence. Sentinel adds the new row, keeps the earlier ones active and opens `GAP-COV-...`, which does not block. An answer with no rule at all (prose only) opens the same question. Since 0.52.0 the number of rules does not decide: the same number reworded or with another rule (R1, R2 answered again as R1, R3), or more rules, ask too; only a word-for-word repeat of the active rows asks nothing. Only an input that declares `Delta: REMOVED` retires without asking.
 
 While the question is open, another answer to the same gap does not open a second one: the question now asks about the newest rows (its row in the change's `gaps.md` is rewritten and the result lists it under `coverage_questions`). The earlier pending answer is not superseded either: the question names it as an earlier pending answer, A retires it and B keeps it, as on the project side. Only an answer identical to the rules the question holds makes it moot (it closes, "no longer needed"), and then the pending rows are superseded. An answer in prose while it is open changes nothing. The change compares with every active row of the question, including the rules an earlier coverage answer kept; a project answer does the same since 0.48.0 ([Scenario 9](11-scenarios-project.md#scenario-9-the-client-changes-scope-after-the-backlog-is-ready)).
 
 ```text
-/resolve-gaps ALTA_PROV --source input/acc.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/acc.md --change CHG-001
   "coverage_questions": ["GAP-COV-A78EC2B6"],
   "superseded_rows": [],
   "ears_rows": ["REQ-EARS-003"]
@@ -728,7 +728,7 @@ If the question must stop the build, class it `construccion` with `/gaps ... --i
 **What it means:** A question of the change can be born `Already decided in GAP-...` ([page 07](07-open-a-change.md)): for example, a contradiction read again with its quotes in the other order. If you answer it with an answer that differs from the EARS rules of that earlier decision (fewer rules, the same number reworded or with another value, more rules, or prose with no rule at all), Sentinel does not mark the earlier decision overridden in silence: it opens the change's `GAP-COV-...` question. Only an answer with exactly the earlier statements asks nothing. Real result, after the first contradiction was answered with two rules (`REQ-EARS-001`, `REQ-EARS-002`) and the second one, `GAP-CON-474BBC31`, is answered with one:
 
 ```text
-/resolve-gaps ALTA_PROV --source input/answer.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/answer.md --change CHG-001
   "ears_rows": ["REQ-EARS-003"], "prior_overridden": [], "coverage_questions": ["GAP-COV-F29D6D36"]
 
 GAP-COV-F29D6D36   OPEN   medium
@@ -768,7 +768,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 - "Should CHG-001 be split into releases?"
 - "Propose a release series for CHG-001, quoting the final brief for every cut. Then confirm it: the BA is Ana Ruiz, the technical team is Platform Team."
 - "Build the specs and the stories of release r1 only."
-- "Close r1. The closing check is in input/r1-closing-check.md."
+- "Close r1. The closing check is in ../compras/r1-closing-check.md."
 - "A new answer arrived after r1 closed. What do I do with it?"
 - "Move SPEC-U-008 to r2: the late row belongs to the approval, which r1 already delivered."
 
@@ -778,7 +778,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
    ```text
    /split ALTA_PROV --assess --change CHG-001
-   /split ALTA_PROV --propose --source input/proposal.json --change CHG-001
+   /split ALTA_PROV --propose --source ../compras/proposal.json --change CHG-001
    /split ALTA_PROV --confirm --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
    ```
 
@@ -824,7 +824,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
    ```text
    /specs ALTA_PROV --change CHG-001 --release r1
    /backlog ALTA_PROV --change CHG-001 --release r1
-   /split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
+   /split ALTA_PROV --close r1 --evidence ../compras/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
    ```
 
    ```json
@@ -865,7 +865,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
      "release": "r1",
      "closed": {
        "date": "2026-11-28",
-       "evidence": "input/r1-closing-check.md",
+       "evidence": "../compras/r1-closing-check.md",
        "closed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
        "stories": ["US-001", "US-002"]
      },
@@ -881,7 +881,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 3. **A late answer lands on a closed release.** The client answers one more question: "When a registration is saved to the suppliers table, the system shall record the user who entered it" (`Delta: ADDED`, surface `Suppliers table`). The answer is processed, the brief is compiled again and the final export is sealed again. Then the specs of the whole change put the new unit on `r1`, which is closed.
 
    ```text
-   /resolve-gaps ALTA_PROV --source input/late-row.md --change CHG-001
+   /resolve-gaps ALTA_PROV --source ../compras/late-row.md --change CHG-001
    /brief ALTA_PROV --change CHG-001
    /export ALTA_PROV --artifact brief --change CHG-001 --final
    /specs ALTA_PROV --change CHG-001
@@ -990,7 +990,7 @@ The Purchasing team started the supplier registration project before using Senti
 ### What to ask
 
 - "The project is already under way. I have the team's brief and the backlog the team built. Where do I start?"
-- "Use input/brief-team.md as the main request for ALTA_PROV, and load the team's backlog input/backlog-team.md as one more source."
+- "Use ../compras/brief-team.md as the main request for ALTA_PROV, and load the team's backlog ../compras/backlog-team.md as one more source."
 - "What is next for ALTA_PROV?"
 - "Go through every rule and criterion of the team's brief."
 
@@ -1000,8 +1000,8 @@ The Purchasing team started the supplier registration project before using Senti
 
    ```text
    /init ALTA_PROV
-   /ingest ALTA_PROV --source input/brief-team.md
-   /sync ALTA_PROV --source input/backlog-team.md
+   /ingest ALTA_PROV --source ../compras/brief-team.md
+   /sync ALTA_PROV --source ../compras/backlog-team.md --kind product
    ```
 
    ```text

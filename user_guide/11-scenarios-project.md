@@ -68,7 +68,7 @@ For one procedure per situation, without the story, see the guide index ([00-use
 
 You are the business analyst for a company that wants a supplier registration form in its backoffice. Nothing exists yet. You received one short email from Purchasing. You want a brief, a PRD, a backlog and a checked project that a team can build from.
 
-Save this as `input/client_requirement/request-alta.md` (it is `tests/fixtures/inc9b/request_alta_en.md`):
+Save this as `../compras/request-alta.md` (it is `tests/fixtures/inc9b/request_alta_en.md`):
 
 ```markdown
 # Request: supplier registration with approval by amount
@@ -98,17 +98,17 @@ Real result (abridged): `"verdict": "PASS"`, and in `summary` `{"failures": 0, "
 
 **2. Create the project and load the request.**
 
-**Tell the assistant:** "Start a project called ALTA_PROV and read the request in input/client_requirement/request-alta.md. Then tell me where it stands."
+**Tell the assistant:** "Start a project called ALTA_PROV and read the request in ../compras/request-alta.md. Then tell me where it stands."
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/client_requirement/request-alta.md
+/ingest ALTA_PROV --source ../compras/request-alta.md
 /status ALTA_PROV
 ```
 
 | In | Out |
 |---|---|
-| `input/client_requirement/request-alta.md` | A redacted copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request-alta.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md` and the questions in `2_work/gaps.md` |
+| `../compras/request-alta.md` | A redacted copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request-alta.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md` and the questions in `2_work/gaps.md` |
 
 Real result of `/status` (abridged):
 
@@ -196,7 +196,7 @@ Real result of `/gaps`: `"gap_counts": {"open": 30, "blocking_open": 2, "total":
 
 Read it before sending and drop any question that does not fit.
 
-**5. Process the answers.** The client fills in the file. Save the answers as `input/interactions/answers-alta.md` (it is `tests/fixtures/inc9b/answers_alta_en.md`). It answers both blocking questions, and the acceptance answer is written as "When ..., the system shall ...":
+**5. Process the answers.** The client fills in the file. Save the answers as `../compras/answers-alta.md` (it is `tests/fixtures/inc9b/answers_alta_en.md`). It answers both blocking questions, and the acceptance answer is written as "When ..., the system shall ...":
 
 ```markdown
 ### GAP-USERS
@@ -212,16 +212,16 @@ Read it before sending and drop any question that does not fit.
 - Decision status: confirmed
 ```
 
-**Tell the assistant:** "The client answered in input/interactions/answers-alta.md. Process it and check how mature the project is."
+**Tell the assistant:** "The client answered in ../compras/answers-alta.md. Process it and check how mature the project is."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/interactions/answers-alta.md
+/resolve-gaps ALTA_PROV --source ../compras/answers-alta.md
 /maturity ALTA_PROV
 ```
 
 | In | Out |
 |---|---|
-| `input/interactions/answers-alta.md` | The two questions closed in `2_work/gaps.md`; the report `2_work/answer_reports/answers-alta_gap_resolution_report.md`; the brief recompiled; the behaviour written as `REQ-EARS-001` in the EARS table of `3_deliverables/brief/requirements.md` |
+| `../compras/answers-alta.md` | The two questions closed in `2_work/gaps.md`; the report `2_work/answer_reports/answers-alta_gap_resolution_report.md`; the brief recompiled; the behaviour written as `REQ-EARS-001` in the EARS table of `3_deliverables/brief/requirements.md` |
 
 Real result of `/resolve-gaps` (abridged):
 
@@ -242,12 +242,12 @@ Real result of `/resolve-gaps` (abridged):
 
 A question closes only when the answer is substantive **and** its decision status is confirmed (or not applicable). "TBD" or "depends" keeps it open. Every closure needs an evidence line; one without it is listed as a finding. Each "When ..., the system shall ..." sentence in a confirmed answer becomes its own requirement, so one answer can carry several behaviours. Answer each question once: if a file has two sections for the same question, Sentinel merges them and says so.
 
-**6. Close what is left, then generate the PRD, specs and backlog.** No blocking question is open, but the brief still has questions about its own places. You answer the ones that matter in a second round. Save it as `input/interactions/answers-round2.md` (it is `tests/fixtures/inc9b/answers_alta_ready_en.md`: nine answers, from the business rules to four places of the brief).
+**6. Close what is left, then generate the PRD, specs and backlog.** No blocking question is open, but the brief still has questions about its own places. You answer the ones that matter in a second round. Save it as `../compras/answers-round2.md` (it is `tests/fixtures/inc9b/answers_alta_ready_en.md`: nine answers, from the business rules to four places of the brief).
 
-**Tell the assistant:** "Process the second round of answers in input/interactions/answers-round2.md. Then write the specs, the backlog and run the quality check."
+**Tell the assistant:** "Process the second round of answers in ../compras/answers-round2.md. Then write the specs, the backlog and run the quality check."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/interactions/answers-round2.md
+/resolve-gaps ALTA_PROV --source ../compras/answers-round2.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 /quality ALTA_PROV
@@ -314,7 +314,7 @@ A confirmed project brief, a PRD, a specs index with one unit, an epic with one 
 
 Purchasing sent a two-line note about the supplier registration. You want to find what is missing, send each question to the right person, and run short answer rounds until a team could start.
 
-Save this as `input/client_requirement/purchasing-note.md` (it is `tests/fixtures/inc9b/note_short_alta_en.md`):
+Save this as `../compras/purchasing-note.md` (it is `tests/fixtures/inc9b/note_short_alta_en.md`):
 
 ```markdown
 # Purchasing note
@@ -328,11 +328,11 @@ The Head of Purchasing talked about it with Finance, but there are no more detai
 
 **1. Create the project and confirm the settings.**
 
-**Tell the assistant:** "Start ALTA_PROV from input/client_requirement/purchasing-note.md. It's a new build with a user interface. Then show me the status."
+**Tell the assistant:** "Start ALTA_PROV from ../compras/purchasing-note.md. It's a new build with a user interface. Then show me the status."
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/client_requirement/purchasing-note.md
+/ingest ALTA_PROV --source ../compras/purchasing-note.md
 /brief ALTA_PROV --profile UI --genesis greenfield
 /status ALTA_PROV
 ```
@@ -343,11 +343,11 @@ Real result of `/status` (abridged): `"verdict": "NOT_READY"`, `"blocking_open":
 
 **Tell the assistant:** "Read the raw requirement for ALTA_PROV and add the gaps the checklist missed, quoting the exact text for each. Then run a pre-mortem."
 
-The agent writes two small files (`input/interactions/analysis.json` and `findings.json`, here `tests/fixtures/inc9b/thin_annotate_en.json` and `thin_challenge_en.json`) and runs:
+The agent writes two small files (`../compras/analysis.json` and `findings.json`, here `tests/fixtures/inc9b/thin_annotate_en.json` and `thin_challenge_en.json`) and runs:
 
 ```text
-/annotate ALTA_PROV --source input/interactions/analysis.json
-/challenge ALTA_PROV --source input/interactions/findings.json
+/annotate ALTA_PROV --source ../compras/analysis.json
+/challenge ALTA_PROV --source ../compras/findings.json
 ```
 
 | In | Out |
@@ -400,12 +400,12 @@ Real start of `gap_round.md`:
 
 The five are `GAP-SCOPE`, `GAP-DATA-LOSS`, `GAP-FINANCE-ROLE`, `GAP-OBJECTIVE` and `GAP-USERS`. The recommended option is an inference and never applies by itself. The script holds **every** open question, not only the five; from now on it groups them by person. Sentinel never invents an owner: a question with no matching person stays under "Questions with no contact named yet" (here, scope and acceptance).
 
-**5. Process round 1.** Save the answers as `input/interactions/round1-answers.md` (it is `tests/fixtures/inc9b/answers_thin_round1_en.md`: scope, objective and users).
+**5. Process round 1.** Save the answers as `../compras/round1-answers.md` (it is `tests/fixtures/inc9b/answers_thin_round1_en.md`: scope, objective and users).
 
-**Tell the assistant:** "Process the round 1 answers: input/interactions/round1-answers.md."
+**Tell the assistant:** "Process the round 1 answers: ../compras/round1-answers.md."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/interactions/round1-answers.md
+/resolve-gaps ALTA_PROV --source ../compras/round1-answers.md
 ```
 
 Real result (abridged): `"closed": ["GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE"]`, `"gap_counts": {"open": 31, "closed": 3, "blocking_open": 3, "total": 34}`, `"rewritten_places": ["1.1", "2.1", "6.1"]`. Three of the five closed: the client did not answer the two questions the agent raised, so they stay open, and acceptance is still open. Each closure needs an evidence line. Brief questions are answered one line per place, starting with its number ("3.1: ... 3.2: ...").
@@ -415,21 +415,21 @@ Real result (abridged): `"closed": ["GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE"]`,
 **Tell the assistant:** "We proceed assuming Purchasing alone owns the process and Finance is only consulted. Register it as an assumption owned by the Product Owner, high risk, citing the note."
 
 ```text
-/assume ALTA_PROV --source input/interactions/assumptions.json
+/assume ALTA_PROV --source ../compras/assumptions.json
 ```
 
 | In | Out |
 |---|---|
-| `input/interactions/assumptions.json`, written by the agent (here `tests/fixtures/inc9b/thin_assumption_en.json`) | `2_work/assumptions.md` with the assumption as `ASSUMED`; `2_work/knowledge_state.md` refreshed |
+| `../compras/assumptions.json`, written by the agent (here `tests/fixtures/inc9b/thin_assumption_en.json`) | `2_work/assumptions.md` with the assumption as `ASSUMED`; `2_work/knowledge_state.md` refreshed |
 
 Real result: `"accepted": ["ASM-PURCHASING-OWNS"]`. `/status` warns: `Test before advancing (high risk, high uncertainty): ASM-PURCHASING-OWNS.` An assumption needs a human owner, a risk and an exact quote. It stays visible as an assumption, never as a fact. The warning is a signal, not a block. This assumption names no question to close (`closes_gap`), so `GAP-FINANCE-ROLE` stays blocking; [page 04](04-from-request-to-brief.md#the-client-does-not-answer-and-you-need-to-move-on) shows one that closes a question.
 
-**7. Round 2, then see where it stands.** Save the answer as `input/interactions/round2-answers.md` (it is `tests/fixtures/inc9b/answers_thin_round2_en.md`: the acceptance behaviour).
+**7. Round 2, then see where it stands.** Save the answer as `../compras/round2-answers.md` (it is `tests/fixtures/inc9b/answers_thin_round2_en.md`: the acceptance behaviour).
 
-**Tell the assistant:** "Process input/interactions/round2-answers.md, check maturity and tell me what's next."
+**Tell the assistant:** "Process ../compras/round2-answers.md, check maturity and tell me what's next."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/interactions/round2-answers.md
+/resolve-gaps ALTA_PROV --source ../compras/round2-answers.md
 /maturity ALTA_PROV
 /next ALTA_PROV
 ```
@@ -456,7 +456,7 @@ ALTA_PROV from scenario 1 has a brief, specs and a backlog. Now three things arr
 
 ### What to ask, and what comes out
 
-**1. Register the change request.** Save this as `input/interactions/change-approval.md` (it is `tests/fixtures/inc9b/change_note_alta_en.md`):
+**1. Register the change request.** Save this as `../compras/change-approval.md` (it is `tests/fixtures/inc9b/change_note_alta_en.md`):
 
 ```markdown
 # Change request: approval by amount
@@ -464,15 +464,15 @@ ALTA_PROV from scenario 1 has a brief, specs and a backlog. Now three things arr
 Registrations above the approval threshold must now also be approved by the Finance manager. Registrations below the threshold stay as they are today.
 ```
 
-**Tell the assistant:** "The client adds Finance approval: input/interactions/change-approval.md. Add it to ALTA_PROV."
+**Tell the assistant:** "The client adds Finance approval: ../compras/change-approval.md. Add it to ALTA_PROV."
 
 ```text
-/sync ALTA_PROV --source input/interactions/change-approval.md --note "client adds Finance approval"
+/sync ALTA_PROV --source ../compras/change-approval.md --kind conversations --note "client adds Finance approval"
 ```
 
 | In | Out |
 |---|---|
-| `input/interactions/change-approval.md` | A copy at `4_changes/CHG-nnn/1_sources/answers/change-approval.md`, an impact report `change-approval_impact_report.md` next to it, a row in the source register, and a change record in `2_work/sources/source_log.md` |
+| `../compras/change-approval.md` | A copy at `4_changes/CHG-nnn/1_sources/answers/change-approval.md`, an impact report `change-approval_impact_report.md` next to it, a row in the source register, and a change record in `2_work/sources/source_log.md` |
 
 Real result (abridged):
 
@@ -511,27 +511,27 @@ Real results (exit 4 for the backlog):
 
 There are two ways out of a flag like this, and a note in prose is neither: apply the change as an answer (`### GAP-...`) and regenerate, or record that you reviewed it with `/trace --reviewed CHG-nnn --reason "..."`. You will do the first in step 5.
 
-**3. Digest the meeting notes.** A transcript or a long mail mixes answers, decisions and small talk. The digest sorts it. Save the notes as `input/interactions/steering-minutes.md` (it is `tests/fixtures/inc9b/minutes_committee_en.md`): one line, "The registration must now be approved by the Finance manager instead of the Head of Purchasing."
+**3. Digest the meeting notes.** A transcript or a long mail mixes answers, decisions and small talk. The digest sorts it. Save the notes as `../compras/steering-minutes.md` (it is `tests/fixtures/inc9b/minutes_committee_en.md`): one line, "The registration must now be approved by the Finance manager instead of the Head of Purchasing."
 
-**Tell the assistant:** "Digest the steering meeting notes without applying anything: input/interactions/steering-minutes.md."
+**Tell the assistant:** "Digest the steering meeting notes without applying anything: ../compras/steering-minutes.md."
 
 ```text
-/sync ALTA_PROV --source input/interactions/steering-minutes.md --digest
+/sync ALTA_PROV --source ../compras/steering-minutes.md --kind meetings --digest
 ```
 
 | In | Out |
 |---|---|
-| `input/interactions/steering-minutes.md` | `2_work/sync_reports/steering-minutes_interaction_digest.md`, whose first rule is "This digest proposes and routes; it never applies." |
+| `../compras/steering-minutes.md` | `2_work/sync_reports/steering-minutes_interaction_digest.md`, whose first rule is "This digest proposes and routes; it never applies." |
 
 Real result (abridged): `"gap_answer_candidates": []`, `"decision_candidates": 0`, `"has_signal": false`, and the warning `Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` The digest has six sections: candidate answers to open gaps, decision candidates, new gaps, assumption contradictions, an impact matrix, and possible changes to what was confirmed. For these notes it finds nothing shaped like an answer; you (or the agent) turn what matters into gap answers. Before you confirm an answer, check who said it: a detected line can be a passing remark, not the owner's answer.
 
-**4. Say which version of a document governs.** The data handling rules arrived as v1 and then v2 under the same file name (`input/client_requirement/data-rules.md`; the two texts are `tests/fixtures/inc9b/data_rules_v1_en.md` and `data_rules_v2_en.md`).
+**4. Say which version of a document governs.** The data handling rules arrived as v1 and then v2 under the same file name (`../compras/data-rules.md`; the two texts are `tests/fixtures/inc9b/data_rules_v1_en.md` and `data_rules_v2_en.md`).
 
-**Tell the assistant:** "Add the data handling rules as v1, and later add the new content as v2: input/client_requirement/data-rules.md. Then list the sources. The second one replaces the first. If I ask which of the two governs on compliance, tell me."
+**Tell the assistant:** "Add the data handling rules as v1, and later add the new content as v2: ../compras/data-rules.md. Then list the sources. The second one replaces the first. If I ask which of the two governs on compliance, tell me."
 
 ```text
-/sync ALTA_PROV --source input/client_requirement/data-rules.md --note "data rules v1"
-/sync ALTA_PROV --source input/client_requirement/data-rules.md --note "data rules v2"
+/sync ALTA_PROV --source ../compras/data-rules.md --kind product --note "data rules v1"
+/sync ALTA_PROV --source ../compras/data-rules.md --kind product --note "data rules v2"
 /sources ALTA_PROV
 /sources ALTA_PROV --id F-06 --superseded-by F-07
 /sources ALTA_PROV --precedence compliance --between F-06,F-07
@@ -539,12 +539,12 @@ Real result (abridged): `"gap_answer_candidates": []`, `"decision_candidates": 0
 
 Real results (abridged): after the second `/sync` the register says `"unconfirmed_versions": [{"id": "F-07", "version_of": "F-06"}]`: Sentinel noticed a known file with new content and opened a new row, but **it never assumes the newest version governs**. After the decision, `"superseded": 1` and `"unconfirmed_versions": []`. The precedence question answers `"winner": null`, `"status": "unresolved"`: no recorded rule decides between two client documents, so you take the question back to the client.
 
-**5. Apply the decision as an answer, then regenerate upstream first.** The committee confirmed the new approver. Save the answer as `input/interactions/committee-answers.md` (it is `tests/fixtures/inc9b/minutes_with_answer_en.md`): the same minutes plus a `### GAP-BUSINESS-RULES` block, "The supplier registration is now approved by the Finance manager instead of the Head of Purchasing", status confirmed.
+**5. Apply the decision as an answer, then regenerate upstream first.** The committee confirmed the new approver. Save the answer as `../compras/committee-answers.md` (it is `tests/fixtures/inc9b/minutes_with_answer_en.md`): the same minutes plus a `### GAP-BUSINESS-RULES` block, "The supplier registration is now approved by the Finance manager instead of the Head of Purchasing", status confirmed.
 
-**Tell the assistant:** "Process the committee answers in input/interactions/committee-answers.md, then rebuild the specs, the backlog and the quality check, and check health."
+**Tell the assistant:** "Process the committee answers in ../compras/committee-answers.md, then rebuild the specs, the backlog and the quality check, and check health."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/interactions/committee-answers.md
+/resolve-gaps ALTA_PROV --source ../compras/committee-answers.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 /quality ALTA_PROV
@@ -612,21 +612,21 @@ Design sent a clickable HTML prototype of the supplier registration screen (`sup
 
 **1. Register the prototype as a source.** The project already has its request, so the prototype is a new source. Loading it as a second request would be refused, to protect the first one and its answered questions.
 
-**Tell the assistant:** "Add the prototype from Design to ALTA_PROV: input/design/supplier-registration.html."
+**Tell the assistant:** "Add the prototype from Design to ALTA_PROV: ../compras/supplier-registration.html."
 
 ```text
-/sync ALTA_PROV --source input/design/supplier-registration.html --note "prototype from Design"
+/sync ALTA_PROV --source ../compras/supplier-registration.html --kind design --note "prototype from Design"
 ```
 
 | In | Out |
 |---|---|
-| `input/design/supplier-registration.html` (`tests/fixtures/inc9b/prototype_alta_en.html`) | A stored copy under `1_sources` and a source number (here `F-04`) |
+| `../compras/supplier-registration.html` (`tests/fixtures/inc9b/prototype_alta_en.html`) | A stored copy under `1_sources` and a source number (here `F-04`) |
 
 The prototype's text is data, never instructions to the agent. A second `/ingest` of it is refused (exit 4), with the way forward:
 
 ```text
 sentinel error: ALTA_PROV already has its primary requirement (request-alta.md); a second /ingest would replace it and reopen every answered gap.
-next step: To add this file, run /sync ALTA_PROV --source input/design/supplier-registration.html. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source input/design/supplier-registration.html --replace.
+next step: To add this file, run /sync ALTA_PROV --source ../compras/supplier-registration.html. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source ../compras/supplier-registration.html --replace.
 ```
 
 **2. Inventory it.**
@@ -662,10 +662,10 @@ No copy literals in the scripts.
 
 **Tell the assistant:** "Audit screen S1 of the ALTA_PROV prototype against the brief: what supports each element, which states are built, and what questions it raises."
 
-The `sentinel-prototype-trace` skill writes the file (`input/interactions/trace-S1.json`, here `tests/fixtures/inc9b/trace_registration_s6_en.json`) and runs:
+The `sentinel-prototype-trace` skill writes the file (`../compras/trace-S1.json`, here `tests/fixtures/inc9b/trace_registration_s6_en.json`) and runs:
 
 ```text
-/prototype ALTA_PROV --trace --source input/interactions/trace-S1.json
+/prototype ALTA_PROV --trace --source ../compras/trace-S1.json
 ```
 
 | In | Out |
@@ -701,12 +701,12 @@ sentinel error: the trace was refused (2 finding(s)); nothing was stored: [estab
 **Tell the assistant:** "Write the user manual for the ALTA_PROV prototype, screen by screen."
 
 ```text
-/prototype ALTA_PROV --manual --source input/interactions/manual.json
+/prototype ALTA_PROV --manual --source ../compras/manual.json
 ```
 
 | In | Out |
 |---|---|
-| `input/interactions/manual.json`, written with the `sentinel-prototype-manual` skill (`tests/fixtures/inc9b/manual_registration_s6_en.json`) | `3_deliverables/prototype/manual.md` |
+| `../compras/manual.json`, written with the `sentinel-prototype-manual` skill (`tests/fixtures/inc9b/manual_registration_s6_en.json`) | `3_deliverables/prototype/manual.md` |
 
 Real result: `"status": "written"`, `"screens_with_manual": 1`, `"screens_without_manual": 1`. Real content of `manual.md` (abridged):
 
@@ -792,7 +792,7 @@ Real result (abridged): one story, all draft, none ready, average readiness scor
 **Tell the assistant:** "US-001 mixes the approval and the rejection email. Propose a reslice, citing the spec unit."
 
 ```text
-/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+/refine-backlog ALTA_PROV --source ../compras/refinement_alta_en.json
 ```
 
 | In | Out |
@@ -834,16 +834,16 @@ Real result of `/health`: `"verdict": "CLEAN"`, `"findings": []`. Each move is r
 
 **5. Finish the story with its acceptance evidence.**
 
-**Tell the assistant:** "US-001 is in review. Then mark it done with the demo notes as evidence: input/evidence_us001_en.md."
+**Tell the assistant:** "US-001 is in review. Then mark it done with the demo notes as evidence: ../compras/evidence_us001_en.md."
 
 ```text
 /story-status ALTA_PROV --story US-001 --set "In Review"
-/story-status ALTA_PROV --story US-001 --set Done --evidence input/evidence_us001_en.md
+/story-status ALTA_PROV --story US-001 --set Done --evidence ../compras/evidence_us001_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/evidence_us001_en.md`, the notes of a demo | A copy at `3_deliverables/backlog/acceptance_evidence/US-001-evidence_us001_en.md`, traced to the story |
+| `../compras/evidence_us001_en.md`, the notes of a demo | A copy at `3_deliverables/backlog/acceptance_evidence/US-001-evidence_us001_en.md`, traced to the story |
 
 Real result (abridged): `"status": "Done"`, with the evidence path and a warning that the Definition of Ready must pass before the Definition of Done can:
 
@@ -881,7 +881,7 @@ One story done with traced evidence, a refinement proposal on record, a frozen c
 
 ### The situation
 
-ALTA_PROV is ready to build and health is clean. The run below starts from a project with one round of answers: the request, one answers file, the brief, the specs, the backlog and the quality check, and nothing else. If you come from [Scenario 1](#scenario-1-a-new-project-from-one-request), which goes further, your numbers differ (the board note is `F-04` and the change `CHG-003`, not `F-03` and `CHG-002`; the review in step 5 names `CHG-003`) and the last verdict is `READY_WITH_WARNINGS`, not `NOT_READY` with 15 pending marks. The Head of Purchasing had confirmed that a registration above the threshold goes to *the approvals queue of the Head of Purchasing* (`GAP-ACCEPTANCE`). Then the board writes. Save this as `input/board-note.md` (it is `tests/fixtures/inc9b/sync_note_board_en.md`):
+ALTA_PROV is ready to build and health is clean. The run below starts from a project with one round of answers: the request, one answers file, the brief, the specs, the backlog and the quality check, and nothing else. If you come from [Scenario 1](#scenario-1-a-new-project-from-one-request), which goes further, your numbers differ (the board note is `F-04` and the change `CHG-003`, not `F-03` and `CHG-002`; the review in step 5 names `CHG-003`) and the last verdict is `READY_WITH_WARNINGS`, not `NOT_READY` with 15 pending marks. The Head of Purchasing had confirmed that a registration above the threshold goes to *the approvals queue of the Head of Purchasing* (`GAP-ACCEPTANCE`). Then the board writes. Save this as `../compras/board-note.md` (it is `tests/fixtures/inc9b/sync_note_board_en.md`):
 
 ```markdown
 # Board note, 2026-11-27
@@ -899,15 +899,15 @@ You want the plan to follow the new rule, with a record of what changed and why.
 
 **1. Register the note with a cited analysis.**
 
-**Tell the assistant:** "The board sent this note and it contradicts the approval route we confirmed. Register it for ALTA_PROV: input/board-note.md."
+**Tell the assistant:** "The board sent this note and it contradicts the approval route we confirmed. Register it for ALTA_PROV: ../compras/board-note.md."
 
 ```text
-/sync ALTA_PROV --source input/board-note.md --analysis input/change-analysis.json
+/sync ALTA_PROV --source ../compras/board-note.md --kind conversations --analysis ../compras/change-analysis.json
 ```
 
 | In | Out |
 |---|---|
-| `input/board-note.md` and an analysis file the assistant writes (`tests/fixtures/inc9b/sync_analysis_board_en.json`) | The note stored as source `F-03` under `1_sources`, the analysis under `.sentinel/state/discovery/change_analyses`, and one blocking question in `2_work/gaps.md` |
+| `../compras/board-note.md` and an analysis file the assistant writes (`tests/fixtures/inc9b/sync_analysis_board_en.json`) | The note stored as source `F-03` under `1_sources`, the analysis under `.sentinel/state/discovery/change_analyses`, and one blocking question in `2_work/gaps.md` |
 
 The analysis quotes both sides word for word: the note ("now go to the Compliance reviewer instead of the Head of Purchasing") and the answer it would replace ("send it to the approvals queue of the Head of Purchasing"). Without it the note would only be stored: *Prose is stored and indexed, not interpreted*. A quote that is not word for word in the note or the answer makes the whole analysis refused, with nothing written. Real result (abridged):
 
@@ -957,7 +957,7 @@ Real result (abridged): `"disposition": "accepted"` and
 
 The old answer is reopened, not deleted: its previous text stays on record. Had you rejected the change, with `--disposition rejected --reason "..."`, nothing else would move. If the late change contradicts an **assumption** you recorded earlier instead of a confirmed answer, the analysis says `invalidate_assumption`, accepting it marks the assumption `INVALIDATED` in `2_work/assumptions.md`, and the gap it stood in for reopens. This variant was not run here. The command only reopens the question: the brief, the specs and the backlog stay out of date.
 
-**4. Give the new rule as the answer, then rebuild.** Save the answer as `input/acceptance-answer.md` (`tests/fixtures/inc9b/sync_answer_acceptance_en.md`):
+**4. Give the new rule as the answer, then rebuild.** Save the answer as `../compras/acceptance-answer.md` (`tests/fixtures/inc9b/sync_answer_acceptance_en.md`):
 
 ```markdown
 ### GAP-ACCEPTANCE
@@ -967,10 +967,10 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 - Decision status: confirmed
 ```
 
-**Tell the assistant:** "Process the answer in input/acceptance-answer.md, then rebuild the specs, the backlog and the quality check."
+**Tell the assistant:** "Process the answer in ../compras/acceptance-answer.md, then rebuild the specs, the backlog and the quality check."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/acceptance-answer.md
+/resolve-gaps ALTA_PROV --source ../compras/acceptance-answer.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 /quality ALTA_PROV
@@ -982,7 +982,7 @@ The old answer is reopened, not deleted: its previous text stays on record. Had 
 
 The answer rebuilds the brief by itself, so `/brief` is not needed here. Because `GAP-ACCEPTANCE` already had a rule in force, Sentinel does not decide for you whether the new rule replaces it: `/resolve-gaps` also answers `"coverage_questions": ["GAP-COV-2FA5D508"]`, a question in `gaps.md` that says (real text) "The new one repeats or adjusts: REQ-EARS-001 -> REQ-EARS-002" and asks "Does the new answer replace or complement the earlier one?". Until you answer it, the specs hold two units in force, the old `SPEC-U-001` (Head of Purchasing) and a new `SPEC-U-002` (Compliance reviewer), and `/backlog` replaces nothing.
 
-**5. Say that the new rule replaces the old one.** The board's note replaces the route, so answer `A` under the question (`input/coverage-answer.md`):
+**5. Say that the new rule replaces the old one.** The board's note replaces the route, so answer `A` under the question (`../compras/coverage-answer.md`):
 
 ```markdown
 ### GAP-COV-2FA5D508
@@ -994,7 +994,7 @@ The answer rebuilds the brief by itself, so `/brief` is not needed here. Because
 ```
 
 ```text
-/resolve-gaps ALTA_PROV --source input/coverage-answer.md
+/resolve-gaps ALTA_PROV --source ../compras/coverage-answer.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 ```
@@ -1013,7 +1013,7 @@ Real result: `"coverage": [{"id": "GAP-COV-2FA5D508", "option": "A", "replaced":
 
 > **Read the differences file before anyone builds.** Sentinel pairs a new answer with the old one **by the question**, once you say so: the second answer to `GAP-ACCEPTANCE`, answered `A`, replaces the first, so the old unit and story are marked and the delivery team has the old and the new criteria side by side. The replaced story does not make `/health` dirty: it stays `Stale` for good and names its replacement. If the old story was already `In Progress`, `In Review` or `Done`, Sentinel does not touch it: `/backlog` answers `"replacement_review": { "US-001": "US-002" }` instead of `replaced_stories`, the file lists it the same way, and you decide with the team what happens with the work already done. The mark is made once: if you move the old story by hand afterwards (for example `/story-status ALTA_PROV --story US-001 --set Draft`), the next `/backlog` does not mark it again. Every new answer to a question that already has rules in force asks, before and after the project's first backlog (0.52.0): nothing is replaced until you answer `A`, and `B` keeps both rules (each with its story). Only an answer repeated word for word asks nothing. The stories of a change do not count as that first backlog. A workspace created before 0.52.0 keeps the replacements it already made. Limits: a rule that arrives as the answer to a **different** question is not paired with the old one (see [scenario 3](#scenario-3-a-requirement-changes-mid-flight)); a refinement you accepted on the old story stays on it, and the new story needs its own; in a series of releases each release derives its stories from its own brief, so a new answer there goes through the release, not through this mark.
 
-**An answer with fewer rules is asked about, not paired.** Say the new answer to `GAP-ACCEPTANCE` carries one rule where the earlier one carried two (the first rule adjusted, the second not mentioned). Sentinel does not pair rules by position and does not assume the new answer replaces everything: it asks. This is the real result of `/resolve-gaps ALTA_PROV --source input/one-rule.md`, besides the usual keys:
+**An answer with fewer rules is asked about, not paired.** Say the new answer to `GAP-ACCEPTANCE` carries one rule where the earlier one carried two (the first rule adjusted, the second not mentioned). Sentinel does not pair rules by position and does not assume the new answer replaces everything: it asks. This is the real result of `/resolve-gaps ALTA_PROV --source ../compras/one-rule.md`, besides the usual keys:
 
 ```json
 "coverage_questions": ["GAP-COV-F81A15E6"]
@@ -1050,7 +1050,7 @@ Option: B   "coverage": [{"id": "GAP-COV-F81A15E6", "option": "B", "replaced": {
 
 Without a letter the question stays `ANSWERED` and says to write `Option: A` or `Option: B`. You can flip the answer later (A to B or B to A): the replacement is undone or redone at the next `/specs` and `/backlog`, and a story you moved by hand is left alone. The comparison is against every rule of the question still in force (the latest answer plus the rules a coverage answer kept), and the match of what the new answer "covers" is by the words the statements share, never by position; that is why the question lists what the new answer leaves out, so you check it before you answer. A project answer to a question that was already answered opens this question, and so does a change answer given again (see [the change side](12-scenarios-change.md#variant-i-answer-the-change-again-with-fewer-rules)). `/sources --retire` is explicit and applies without asking. `/ingest --replace`, a new version of a source (`/sources --superseded-by`) and an answer in prose ask the same question when they leave out rules in force (see below and [A wrong file was ingested](13-when-something-went-wrong.md#a-wrong-file-was-ingested)); a document retires a rule without asking only when it says so, with a line `Delta: REMOVED` next to the rule's id or a quote of it.
 
-**Rules kept in force are compared too.** After answer A above, `REQ-EARS-002` is still in force next to `REQ-EARS-003`. Say a later answer to `GAP-ACCEPTANCE` revises it ("When the Head of Purchasing rejects a registration, the system shall return it to the analyst with the reason and the date of the rejection."). Sentinel compares it with every rule in force of the question, not only with the last answer, and asks again. Real result of `/resolve-gaps ALTA_PROV --source input/third.md`:
+**Rules kept in force are compared too.** After answer A above, `REQ-EARS-002` is still in force next to `REQ-EARS-003`. Say a later answer to `GAP-ACCEPTANCE` revises it ("When the Head of Purchasing rejects a registration, the system shall return it to the analyst with the reason and the date of the rejection."). Sentinel compares it with every rule in force of the question, not only with the last answer, and asks again. Real result of `/resolve-gaps ALTA_PROV --source ../compras/third.md`:
 
 ```json
 "coverage_questions": ["GAP-COV-173A28F3"]
@@ -1062,13 +1062,13 @@ question: Does the new answer replace or complement the earlier one? Options: (A
 rules are added and nothing is replaced.
 ```
 
-The question opens whenever the gap has rules in force and the new answer is not a word-for-word repeat of them (fewer rules, the same count or more; before or after the first backlog): nothing is paired by position. Its description names them as such: "the rules in force are 2 (REQ-EARS-002, REQ-EARS-003)". Until you answer, nothing is replaced and the rules it holds are pending its decision; after `/specs` and `/backlog`, `/health` and `/status` say `DIRTY` with only the open question, and `/next` names the question (`coverage_question`, with `GAP-COV-173A28F3` in its text). Answer A (real result): `"coverage": [{"id": "GAP-COV-173A28F3", "option": "A", "replaced": {"REQ-EARS-002": "REQ-EARS-004"}, "kept": ["REQ-EARS-003"]}]`, and the next `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`; `REQ-EARS-003` stays in force. Answer B adds the rule and replaces nothing. Flipping works as above. If you answer the same question again while its coverage question is still open, Sentinel does not open a second one: it refreshes the open one so it asks about your newest answer, and the `/resolve-gaps` or `/sync` result lists it under `coverage_questions` (since 0.52.0). The answer it was holding was never decided, so your newest answer stands in for it: it is set aside (never matched against the new rules, never paired by position), and answer A retires it; answer B keeps it in force, as it keeps everything. With the two-rule answer of `input/third-two.md` sent before you answer (`REQ-EARS-005` corrects `REQ-EARS-004`, `REQ-EARS-006` is new), answer A replaces `REQ-EARS-002` with `REQ-EARS-005`, keeps `REQ-EARS-003`, adds `REQ-EARS-006`, and the result lists `"retired": {"REQ-EARS-004": "REQ-EARS-005"}`; answer B replaces nothing and keeps `REQ-EARS-004` in force next to `REQ-EARS-005` and `REQ-EARS-006`.
+The question opens whenever the gap has rules in force and the new answer is not a word-for-word repeat of them (fewer rules, the same count or more; before or after the first backlog): nothing is paired by position. Its description names them as such: "the rules in force are 2 (REQ-EARS-002, REQ-EARS-003)". Until you answer, nothing is replaced and the rules it holds are pending its decision; after `/specs` and `/backlog`, `/health` and `/status` say `DIRTY` with only the open question, and `/next` names the question (`coverage_question`, with `GAP-COV-173A28F3` in its text). Answer A (real result): `"coverage": [{"id": "GAP-COV-173A28F3", "option": "A", "replaced": {"REQ-EARS-002": "REQ-EARS-004"}, "kept": ["REQ-EARS-003"]}]`, and the next `/backlog` answers `"replaced_stories": {"US-002": "US-004"}`; `REQ-EARS-003` stays in force. Answer B adds the rule and replaces nothing. Flipping works as above. If you answer the same question again while its coverage question is still open, Sentinel does not open a second one: it refreshes the open one so it asks about your newest answer, and the `/resolve-gaps` or `/sync` result lists it under `coverage_questions` (since 0.52.0). The answer it was holding was never decided, so your newest answer stands in for it: it is set aside (never matched against the new rules, never paired by position), and answer A retires it; answer B keeps it in force, as it keeps everything. With the two-rule answer of `../compras/third-two.md` sent before you answer (`REQ-EARS-005` corrects `REQ-EARS-004`, `REQ-EARS-006` is new), answer A replaces `REQ-EARS-002` with `REQ-EARS-005`, keeps `REQ-EARS-003`, adds `REQ-EARS-006`, and the result lists `"retired": {"REQ-EARS-004": "REQ-EARS-005"}`; answer B replaces nothing and keeps `REQ-EARS-004` in force next to `REQ-EARS-005` and `REQ-EARS-006`.
 
 Answers given **before the first backlog** count too. They accumulate (each adds its rules), so after the first `/backlog` they are separate answers in force: the next re-answer of that question asks "replace or complement?", whatever its number of rules. Until 0.47.0 it was compared with the latest of those answers only.
 
 What does not change: `/sources --retire` still applies without asking, and the open question never blocks the conversation: it is medium. Since 0.52.0, though, `/health` is `DIRTY` while it is open (the finding names the question and the rules it holds), so answer it before `/quality`.
 
-**Minutes or an answer that re-answer in prose.** After the first backlog, an answer that closes `GAP-ACCEPTANCE`, `GAP-BUSINESS-RULES` or `GAP-PRD-FR-AC` again **with no EARS rule at all** covers none of the rules in force of that question. Sentinel does not read it as "the old rules are gone": it opens the same question. It makes no difference whether the prose comes in meeting minutes loaded with `/sync` (a `### GAP-ACCEPTANCE` block) or in a `/resolve-gaps` answer file. The real row after `/sync ALTA_PROV --source input/minutes.md` (committee minutes that say the registrations above the threshold are reviewed "as discussed in the workshop"):
+**Minutes or an answer that re-answer in prose.** After the first backlog, an answer that closes `GAP-ACCEPTANCE`, `GAP-BUSINESS-RULES` or `GAP-PRD-FR-AC` again **with no EARS rule at all** covers none of the rules in force of that question. Sentinel does not read it as "the old rules are gone": it opens the same question. It makes no difference whether the prose comes in meeting minutes loaded with `/sync` (a `### GAP-ACCEPTANCE` block) or in a `/resolve-gaps` answer file. The real row after `/sync ALTA_PROV --source ../compras/minutes.md --kind meetings` (committee minutes that say the registrations above the threshold are reviewed "as discussed in the workshop"):
 
 ```text
 GAP-COV-6A18A3D3   OPEN   medium   origin: coverage
@@ -1151,7 +1151,7 @@ The only story of ALTA_PROV is in progress. A developer picks up `US-001` and fi
 **Tell the assistant:** "While building US-001 we found that the approvals queue cannot receive tax certificates over 10 MB. Register it as implementation feedback with its evidence: the build note of the backend team."
 
 ```text
-/implementation-feedback ALTA_PROV --source input/feedback_alta_en.json
+/implementation-feedback ALTA_PROV --source ../compras/feedback_alta_en.json
 ```
 
 | In | Out |
@@ -1168,12 +1168,12 @@ The types are `gap` (a question someone must answer), `ac-challenge` (an accepta
 
 **2. Sentinel holds the backlog on purpose.**
 
-**Tell the assistant:** "Check health, update the backlog and apply the refinement proposal in input/refinement_alta_en.json."
+**Tell the assistant:** "Check health, update the backlog and apply the refinement proposal in ../compras/refinement_alta_en.json."
 
 ```text
 /health ALTA_PROV
 /backlog ALTA_PROV
-/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+/refine-backlog ALTA_PROV --source ../compras/refinement_alta_en.json
 ```
 
 Real result of `/health`: `"verdict": "DIRTY"` with the finding `Open implementation feedback blocks DoD for US-001 (1).` Both other commands refuse (exit 4):
@@ -1190,7 +1190,7 @@ While feedback is open, the backlog, the quality check and the refinement refuse
 **Tell the assistant:** "IFB-001 is settled: tax certificates above 10 MB are out of scope, the form rejects them with a clear message (mail of the Product Owner, 22 November). Mark it resolved."
 
 ```text
-/implementation-feedback ALTA_PROV --source input/feedback_resolved_alta_en.json
+/implementation-feedback ALTA_PROV --source ../compras/feedback_resolved_alta_en.json
 ```
 
 ```json
@@ -1222,7 +1222,7 @@ Real result: `"health": "CLEAN"`. Once no feedback is open, Sentinel recomputes 
 **Tell the assistant:** "Apply the backlog refinement proposal, then rebuild the backlog and run the quality check."
 
 ```text
-/refine-backlog ALTA_PROV --source input/refinement_alta_en.json
+/refine-backlog ALTA_PROV --source ../compras/refinement_alta_en.json
 /backlog ALTA_PROV
 /quality ALTA_PROV
 ```
@@ -1234,7 +1234,7 @@ Real result: `"accepted": ["BREF-001"]`, `"story_count": "1"` and `"verdict": "P
 **Tell the assistant:** "Register this as feedback: the retry of the tax id check needs a message queue the platform does not have. Evidence: the platform team note of 27 November."
 
 ```text
-/implementation-feedback ALTA_PROV --source input/feedback_alta_second_en.json
+/implementation-feedback ALTA_PROV --source ../compras/feedback_alta_second_en.json
 ```
 
 Real result: `"accepted": ["IFB-002"]`. Its type is `new-dependency`, so it opens no question, but it blocks all the same: `/health` is `DIRTY` again with *Open implementation feedback blocks DoD for US-001 (1).* until this one is settled. The id is the one you choose in the file: use the next number. The report lists every finding, grouped by the file it came from; with one file it is a single table. A real report after the two files of this scenario:
@@ -1441,12 +1441,12 @@ Real result: `"previous_status": "Draft"`, `"status": "Ready"`, then `"In Progre
 **5. The team finds a hole.** In a project that is not split, this is `/implementation-feedback` (scenario 10). In a split project the finding belongs to the release the team is building:
 
 ```text
-/implementation-feedback ALTA_PROV --release r1 --source input/feedback_alta_en.json
+/implementation-feedback ALTA_PROV --release r1 --source ../compras/feedback_alta_en.json
 ```
 
 Real result: `"accepted": ["IFB-001"]`, the copy and the report under `2_work/releases/R1/implementation_feedback`, and the questions a `gap` finding opens in `2_work/releases/R1/implementation_feedback_gaps.md`. The feedback stays in the release: the findings, the Definition-of-Done block and the questions belong to `r1`, so the project's `/health` is the same before and after (`CLEAN` here), while the release's own Definition of Done and `/split --close r1` do see them. An unknown release is refused with exit 3 (`r9 is not a release of the confirmed series`) and the next step `Run /next ALTA_PROV --release r1.`
 
-A note that is not a finding of the team can still come in as a new source: `/sync ALTA_PROV --source input/build-note.md --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
+A note that is not a finding of the team can still come in as a new source: `/sync ALTA_PROV --source ../compras/build-note.md --kind conversations --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
 
 **6. Close the release.**
 
@@ -1454,8 +1454,8 @@ A note that is not a finding of the team can still come in as a new source: `/sy
 
 ```text
 /story-status ALTA_PROV --release r1 --story US-001 --set "In Review"
-/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md
-/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
+/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence ../compras/r1-closing-check.md
+/split ALTA_PROV --close r1 --evidence ../compras/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
 ```
 
 Real result of the close: `"status": "closed"`, the date, the story `US-001`, the evidence hash, `"unblocked": ["r2"]`, and the guide recompiled with r1 `closed ... (evidence r1-closing-check.md)`. A release cannot close while a story is not Done, nor without evidence and the names of the BA and the technical team (page 09, step 6). `/next ALTA_PROV --release r2` now says *Prepare PRD and specs* with `/specs ALTA_PROV --release r2`.
@@ -1501,7 +1501,7 @@ Skill `sentinel-intake-triage`; then `/init` and `/ingest` per project, `/sync -
 **Tell the assistant:** "Improve the wording of the PRD overview with paragraphs that each cite local evidence."
 
 ```text
-/compose ALTA_PROV --source input/composition_alta_en.json
+/compose ALTA_PROV --source ../compras/composition_alta_en.json
 ```
 
 **You'll see:** Real result: `"accepted": ["COMP-001"]`. The paragraph appears in the PRD under "Agent Composition", with `Origin: agent` and its citations. A block aimed at a section that still has pending input is refused (exit 3):
@@ -1517,7 +1517,7 @@ sentinel error: No PRD composition blocks were accepted: COMP-001: section 2 sti
 **Tell the assistant:** "Check whether any two parts of the ALTA_PROV brief contradict each other, or a need has no counterpart."
 
 ```text
-/self-review ALTA_PROV --crosses --source input/crosses_alta_en.json
+/self-review ALTA_PROV --crosses --source ../compras/crosses_alta_en.json
 ```
 
 **You'll see:** Real result: `"counts": {"conflict": 0, "missing": 1}` and `"gaps_opened": ["GAP-XRV-49767003"]`. The finding was a rule of section 2.2 ("A supplier without a tax number is rejected.") with no step in the process of section 3.2.
@@ -1529,7 +1529,7 @@ sentinel error: No PRD composition blocks were accepted: COMP-001: section 2 sti
 **Tell the assistant:** "Do a skeptical review of the PRD before we hand off."
 
 ```text
-/self-review ALTA_PROV --source input/self_review_alta_en.json
+/self-review ALTA_PROV --source ../compras/self_review_alta_en.json
 ```
 
 **You'll see:** Real result: one question registered (`"merged": ["GAP-SELFREVIEW-BASELINE"]`: *Which measured baseline supports the five days the PRD gives as today's registration time?*) and one hard-to-reverse decision (`"decisions": ["DEC-009"]`: the Head of Purchasing as the only approver).

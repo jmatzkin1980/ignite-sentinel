@@ -190,7 +190,7 @@ The file has one block per element: `### BR-02`, `Decision: GAP-...`, `Lines: 31
 ```
 
 ```text
-/extract ALTA_PROV --change CHG-001 --consolidate input/consolidation.md
+/extract ALTA_PROV --change CHG-001 --consolidate ../compras/consolidation.md
 /extract ALTA_PROV --change CHG-001 --confirm-replacement BR-02
 /extract ALTA_PROV --change CHG-001 --keep-text BR-02 --gap GAP-DIS-23156935 --reason "the decision only affects the prototype"
 ```
@@ -382,8 +382,8 @@ Two commands let the assistant improve the stories and the PRD of a change witho
 **Tell the assistant:** "Refine this change's stories." It reads the stories against the specs and proposes reslicing or missing stories, each with a citation. Then: "Compose the PRD of this change." It writes narrative blocks for the PRD, each with a citation.
 
 ```text
-/refine-backlog ALTA_PROV --source input/refinement.json --change CHG-001
-/compose ALTA_PROV --source input/composition.json --change CHG-001
+/refine-backlog ALTA_PROV --source ../compras/refinement.json --change CHG-001
+/compose ALTA_PROV --source ../compras/composition.json --change CHG-001
 ```
 
 ```json
@@ -428,7 +428,7 @@ Along the way you can decide things the questions do not force you to decide wit
 **What it means:** The assistant only transcribes what you said. An assumption, a delegation or a decision to keep one change is yours: it is never taken on your behalf.
 
 ```text
-/assume ALTA_PROV --change CHG-001 --source input/assumptions.json
+/assume ALTA_PROV --change CHG-001 --source ../compras/assumptions.json
 /assume ALTA_PROV --change CHG-001 --id ASM-HISTORY-SCREEN --validate --reason "Design confirmed it in the review"
 /assume ALTA_PROV --change CHG-001 --id ASM-HISTORY-SCREEN --invalidate --reason "Design does not accept it"
 /extract ALTA_PROV --change CHG-001 --confirm all --delegated --note "the BA delegated the confirmation"

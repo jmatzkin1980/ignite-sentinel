@@ -10,10 +10,10 @@ Tell the assistant what you want in your own words. Each request below is a sect
 
 | You say | Section |
 |---|---|
-| "We just got a request. Start a project called ALTA_PROV and read input/request_alta_en.md." | [A new request arrives](#a-new-request-arrives) |
+| "We just got a request. Start a project called ALTA_PROV and read ../compras/request_alta_en.md." | [A new request arrives](#a-new-request-arrives) |
 | "Give me the five most important open questions, and write the interview script for the client." | [The request is only a few lines long](#the-request-is-only-a-few-lines-long) |
 | "Add the Head of Purchasing as the business contact. Then pick the questions for tomorrow's meeting." | [Preparing a meeting and processing the minutes](#preparing-a-meeting-and-processing-the-minutes) |
-| "The client returned the answers in input/answers_alta_en.md. Process them." | [The client sent answers](#the-client-sent-answers) |
+| "The client returned the answers in ../compras/answers_alta_en.md. Process them." | [The client sent answers](#the-client-sent-answers) |
 | "The client is not answering. Register this as an assumption and let me decide." | [The client does not answer and you need to move on](#the-client-does-not-answer-and-you-need-to-move-on) |
 | "Read the request again and find what a reassuring word hid." | [You want the agent to find what you missed](#you-want-the-agent-to-find-what-you-missed) |
 | "Write a context request for the technology team." | [A domain team must provide context](#a-domain-team-must-provide-context) |
@@ -82,7 +82,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
 1. Create the project and load the request.
 
-   **Tell the assistant:** "We just got a request from Purchasing for a supplier registration form. Start a project called ALTA_PROV and read this request: input/request_alta_en.md."
+   **Tell the assistant:** "We just got a request from Purchasing for a supplier registration form. Start a project called ALTA_PROV and read this request: ../compras/request_alta_en.md."
 
    **You'll see:** The assistant confirms that the project is created and that it read the request. It keeps a copy of the request with any secrets masked. It lists the ids of what it created, not a count of questions: ask for the status to see how many open questions (the *gaps*) there are.
 
@@ -90,14 +90,14 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
    ```text
    /init ALTA_PROV
-   /ingest ALTA_PROV --source input/request_alta_en.md
+   /ingest ALTA_PROV --source ../compras/request_alta_en.md
    ```
 
    In a Claude Code clone, if `/init` starts Claude Code's own project setup, send `/sentinel /init ALTA_PROV` instead.
 
    | In | Out |
    |---|---|
-   | `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md` and the open questions in `2_work/gaps.md` |
+   | `../compras/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md` and the open questions in `2_work/gaps.md` |
 
    Real result of `/ingest` (abridged):
 
@@ -188,14 +188,14 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
 4. Load every later file (a guide, meeting notes, a prototype) as a new source, never as a second request.
 
-   **Tell the assistant:** "Add the committee minutes to the project as a new source: input/minutes_committee_en.md."
+   **Tell the assistant:** "Add the committee minutes to the project as a new source: ../compras/minutes_committee_en.md."
 
    **You'll see:** The assistant confirms the file was added and says what it changed in what the project knows.
 
    **What it means:** The project learns from the new file without replacing the first request or reopening questions already answered. The record it opens is an event, `EVT-001`: the log entry for the new source. Change ids (`CHG-nnn`) only exist for a change in the sense of [Open a change](07-open-a-change.md).
 
    ```text
-   /sync ALTA_PROV --source input/minutes_committee_en.md --note "committee 2026-11-14"
+   /sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings --note "committee 2026-11-14"
    ```
 
    Real result (abridged). Loading the same file twice is harmless: the second call answers `already_loaded` and writes nothing.
@@ -215,7 +215,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
      "project_id": "ALTA_PROV",
      "already_loaded": { "source_id": "F-02", "event_id": "EVT-001" },
      "source_id": "F-02",
-     "source": "input/minutes_committee_en.md",
+     "source": "../compras/minutes_committee_en.md",
      "message": "minutes_committee_en.md is already loaded as F-02 (EVT-001); nothing was written."
    }
    ```
@@ -233,14 +233,14 @@ If the request is a mature brief whose rules, criteria, stories or decisions car
 One thing may surprise you. A mature brief is still asked what it already says: Sentinel does not read the headings of the brief (for example "Objetivo", "Usuarios") as answers, so right after `/ingest` it opens the blocking questions `GAP-OBJECTIVE`, `GAP-SCOPE` and `GAP-ACCEPTANCE`, and `/next` says *Waiting for client answers* before it offers the cross-reads. Answer them first, quoting the brief as the evidence; the page describes the behavior as it is today. In the run below, the mature brief is a Spanish file (the cross-read files use Spanish markers), so its workspace is in Spanish; the commands and the order are the same in any language.
 
 ```text
-/ingest ALTA_PROV --source input/brief_alta_proveedores.md
+/ingest ALTA_PROV --source ../compras/brief_alta_proveedores.md
 /brief ALTA_PROV --profile UI --genesis brownfield-extension
-/resolve-gaps ALTA_PROV --source input/answers_brief_maduro_es.md
-/sources ALTA_PROV --load input/prototipo-alta-proveedor.html --role diseno_nuevo
-/cross ALTA_PROV --kind diseno --claims input/cruce_diseno.md
-/cross ALTA_PROV --kind contradicciones --claims input/cruce_contradicciones.md
+/resolve-gaps ALTA_PROV --source ../compras/answers_brief_maduro_es.md
+/sources ALTA_PROV --load ../compras/prototipo-alta-proveedor.html --role diseno_nuevo
+/cross ALTA_PROV --kind diseno --claims ../compras/cruce_diseno.md
+/cross ALTA_PROV --kind contradicciones --claims ../compras/cruce_contradicciones.md
 /extract ALTA_PROV
-/extract ALTA_PROV --proposals input/propuestas.md
+/extract ALTA_PROV --proposals ../compras/propuestas.md
 /extract ALTA_PROV --confirm all
 /brief ALTA_PROV
 ```
@@ -263,8 +263,8 @@ What the real run showed:
 
 **If something goes wrong.** More cases are in [When something went wrong](13-when-something-went-wrong.md).
 
-- The assistant says it cannot find the file: the path is read from the folder you work in. Check the name and where the file is. Real: `sentinel error: --source file not found: input/missing.md`, exit 3, with the next step *Check the path; it is read relative to the folder you run Sentinel from*.
-- A second `/ingest` is refused, because it would replace the original and reopen every answered question. Real: `sentinel error: ALTA_PROV already has its primary requirement (request_alta_en.md); a second /ingest would replace it and reopen every answered gap.` (exit 4). The next step names both ways out: `/sync ALTA_PROV --source input/note_short_alta_en.md` to add the file, or `/ingest ... --replace` to replace the first request on purpose (see [a wrong file was ingested](13-when-something-went-wrong.md#a-wrong-file-was-ingested)).
+- The assistant says it cannot find the file: the path is read from the folder you work in. Check the name and where the file is. Real: `sentinel error: --source file not found: ../compras/missing.md`, exit 3, with the next step *Check the path; it is read relative to the folder you run Sentinel from*.
+- A second `/ingest` is refused, because it would replace the original and reopen every answered question. Real: `sentinel error: ALTA_PROV already has its primary requirement (request_alta_en.md); a second /ingest would replace it and reopen every answered gap.` (exit 4). The next step names both ways out: `/sync ALTA_PROV --source ../compras/note_short_alta_en.md` to add the file, or `/ingest ... --replace` to replace the first request on purpose (see [a wrong file was ingested](13-when-something-went-wrong.md#a-wrong-file-was-ingested)).
 - `/brief` with an unknown profile stops and lists the valid values (`unknown profile: XX; use UI, API, BAT, INT, MIG, REG, MT`, exit 3). Several profiles go together as `--profile UI,REG`. A `MIG` profile needs `--genesis brownfield-replacement`; a contradictory pair keeps `GAP-BRIEF-PROFILE` open.
 - If you skip step 2, the assistant keeps asking for it (`/next` and `/status`), and `/specs` and `/backlog` refuse.
 - A binary file that is not `.docx` (a PDF, a corrupt Word file) is refused with exit 3; convert it to Markdown. Other UTF-8 text files are stored as Markdown with a warning.
@@ -273,7 +273,7 @@ What the real run showed:
 
 ## The request is only a few lines long
 
-**When this happens.** The request is a paragraph or a vague idea, and the list of open questions comes back long (thirty or more is normal). The example here is a two-line note from Purchasing (`input/note_short_alta_en.md`: "The supplier registration has to improve: today it takes too long and data gets lost."), loaded as the request of a new project.
+**When this happens.** The request is a paragraph or a vague idea, and the list of open questions comes back long (thirty or more is normal). The example here is a two-line note from Purchasing (`../compras/note_short_alta_en.md`: "The supplier registration has to improve: today it takes too long and data gets lost."), loaded as the request of a new project.
 
 **What to do.**
 
@@ -406,18 +406,18 @@ If you received many unrelated requests at once and are not sure how many projec
 
 3. After the meeting, bring the result in. If you have the answered interview script, tell the assistant so; if you have free-text minutes, an email or a call note, give it as a new source.
 
-   **Tell the assistant:** "The client answered the interview script: input/answers_alta_en.md. Process it." Or: "Here are the minutes of the committee of 14 November: input/minutes_committee_en.md. Add them to the project."
+   **Tell the assistant:** "The client answered the interview script: ../compras/answers_alta_en.md. Process it." Or: "Here are the minutes of the committee of 14 November: ../compras/minutes_committee_en.md. Add them to the project."
 
    **You'll see:** For answers: which questions closed, which closed partly and which were not recognised. For minutes: the record is stored, checked against the other sources, and its impact is reported. Free text is stored and searchable, but not interpreted; the assistant tells you which lines changed nothing and suggests writing them as answers.
 
    **What it means:** Only an answer with the decision status "confirmed" closes a question; a "pending" answer is recorded but leaves it open. Minutes can also contain answer blocks, which close questions with the same rules. For a long raw transcript, ask for a digest: it proposes the answers and decisions it can cite and applies nothing.
 
    ```text
-   /resolve-gaps ALTA_PROV --source input/answers_alta_en.md
-   /sync ALTA_PROV --source input/minutes_committee_en.md --note "committee 2026-11-14"
+   /resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md
+   /sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings --note "committee 2026-11-14"
    ```
 
-   The answer blocks are the `### GAP-...` sections. In the real run, minutes that were a plain sentence changed nothing, and `/sync` said so (the warning is on [A new request arrives](#a-new-request-arrives)). Minutes that carry an answer block (`input/minutes_with_answer_en.md`, with a `### GAP-BUSINESS-RULES` block under the sentence) closed that question: the result lists `"sync_closed_gaps": ["GAP-BUSINESS-RULES"]`, and the sentence above the block still changed nothing. For a raw transcript add `--digest`; to turn a sentence into a cited change, pass `--analysis FILE` (the agent writes it with a skill).
+   The answer blocks are the `### GAP-...` sections. In the real run, minutes that were a plain sentence changed nothing, and `/sync` said so (the warning is on [A new request arrives](#a-new-request-arrives)). Minutes that carry an answer block (`../compras/minutes_with_answer_en.md`, with a `### GAP-BUSINESS-RULES` block under the sentence) closed that question: the result lists `"sync_closed_gaps": ["GAP-BUSINESS-RULES"]`, and the sentence above the block still changed nothing. For a raw transcript add `--digest`; to turn a sentence into a cited change, pass `--analysis FILE` (the agent writes it with a skill).
 
 **How you know it worked.** The script groups questions under each person's name. Questions answered as confirmed show as closed in the open-questions list.
 
@@ -435,7 +435,7 @@ If you received many unrelated requests at once and are not sure how many projec
 
 1. Load the answers and look at where the project stands.
 
-   **Tell the assistant:** "The client returned the answers in input/answers_alta_en.md. Process them and tell me what's next."
+   **Tell the assistant:** "The client returned the answers in ../compras/answers_alta_en.md. Process them and tell me what's next."
 
    **You'll see:** The questions closed, closed partly and not recognised, then the next step. The brief is rewritten in place with the new facts.
 
@@ -458,7 +458,7 @@ If you received many unrelated requests at once and are not sure how many projec
    ```
 
    ```text
-   /resolve-gaps ALTA_PROV --source input/answers_alta_en.md
+   /resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md
    /next ALTA_PROV
    ```
 
@@ -497,7 +497,7 @@ If you received many unrelated requests at once and are not sure how many projec
    /next ALTA_PROV
    ```
 
-   A second round, with a file that has every case at once (`input/answers_alta_round2_en.md`: a confirmed answer without evidence, a vague answer, a pending answer and an id that is not in the project), answered like this (abridged):
+   A second round, with a file that has every case at once (`../compras/answers_alta_round2_en.md`: a confirmed answer without evidence, a vague answer, a pending answer and an id that is not in the project), answered like this (abridged):
 
    ```json
    {
@@ -543,7 +543,7 @@ and the matrix summary was 7 cells confirmed, 0 assumed, 17 open. Before the ans
 
 `/resolve-gaps` does take `--change`, for the answers of one change: `/resolve-gaps ALTA_PROV --source PATH --change CHG-001` (this is the command `/next --change` names for a change in the project's workspace).
 
-**If the project already has specs, health goes `DIRTY` after an answer.** Say the specs were written and a new answer arrives (`input/answers_alta_round3_en.md` confirms `GAP-TECH-DATA-SOURCE`). `/resolve-gaps` changes what the project knows, the specs no longer match it, and `/health` says so until you regenerate. Real result of `/health` right after (abridged):
+**If the project already has specs, health goes `DIRTY` after an answer.** Say the specs were written and a new answer arrives (`../compras/answers_alta_round3_en.md` confirms `GAP-TECH-DATA-SOURCE`). `/resolve-gaps` changes what the project knows, the specs no longer match it, and `/health` says so until you regenerate. Real result of `/health` right after (abridged):
 
 ```json
 {
@@ -587,7 +587,7 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    **What it means:** The guess stays visible in the brief, the PRD and the readiness report. The assistant must quote, word for word, the evidence it rests on.
 
    ```text
-   /assume ALTA_PROV --source input/assumptions_alta_en.json
+   /assume ALTA_PROV --source ../compras/assumptions_alta_en.json
    ```
 
    | In | Out |
@@ -651,7 +651,7 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    }
    ```
 
-3. Take the decision in your own name. Save this as `input/ba_decision_alta_en.md`:
+3. Take the decision in your own name. Save this as `../compras/ba_decision_alta_en.md`:
 
    ```markdown
    ### GAP-USERS
@@ -661,14 +661,14 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    - Decision status: confirmed
    ```
 
-   **Tell the assistant:** "Process my decision in input/ba_decision_alta_en.md."
+   **Tell the assistant:** "Process my decision in ../compras/ba_decision_alta_en.md."
 
    **You'll see:** The question closes, and an assumption linked to it is marked validated.
 
    **What it means:** The project moves on, and the record shows who decided.
 
    ```text
-   /resolve-gaps ALTA_PROV --source input/ba_decision_alta_en.md
+   /resolve-gaps ALTA_PROV --source ../compras/ba_decision_alta_en.md
    ```
 
    In the real run the result listed `"closed": ["GAP-USERS"]` and `assumptions.md` then read `ASM-USERS-SCOPE ... test before advancing ... GAP-USERS | VALIDATED`.
@@ -700,9 +700,9 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    The agent writes a file with the matching skill (`sentinel-annotate`, `sentinel-challenge`, `sentinel-scrutiny`) and the command checks and merges it.
 
    ```text
-   /annotate ALTA_PROV --source input/annotate_alta_en.json
-   /challenge ALTA_PROV --source input/challenge_alta_en.json
-   /scrutinize ALTA_PROV --source input/scrutiny_alta_en.json
+   /annotate ALTA_PROV --source ../compras/annotate_alta_en.json
+   /challenge ALTA_PROV --source ../compras/challenge_alta_en.json
+   /scrutinize ALTA_PROV --source ../compras/scrutiny_alta_en.json
    ```
 
    | Command | Writes | What a finding looks like |
@@ -794,14 +794,14 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 
 2. When the answer arrives, load it. The answer file should name the request, for example a first line "Answer to CTX-001".
 
-   **Tell the assistant:** "The technology team answered CTX-001: input/tech_answer_alta_en.md. Add it."
+   **Tell the assistant:** "The technology team answered CTX-001: ../compras/tech_answer_alta_en.md. Add it."
 
    **You'll see:** The assistant adds the file and lists the request among the answered ones. If the answer arrived some other way, tell it to mark the request answered.
 
    **What it means:** Only the file's text is read for the request id, not your note.
 
    ```text
-   /sync ALTA_PROV --source input/tech_answer_alta_en.md --note "technology answer"
+   /sync ALTA_PROV --source ../compras/tech_answer_alta_en.md --kind technology --note "technology answer"
    /context-request ALTA_PROV --id CTX-001 --status answered
    ```
 
@@ -856,14 +856,14 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 
 1. Load it like any later file.
 
-   **Tell the assistant:** "Add the prototype from Design: input/prototype_alta_en.html."
+   **Tell the assistant:** "Add the prototype from Design: ../compras/prototype_alta_en.html."
 
    **You'll see:** The assistant confirms it was added.
 
    **What it means:** It is a source like any other; its text is data, never instructions.
 
    ```text
-   /sync ALTA_PROV --source input/prototype_alta_en.html
+   /sync ALTA_PROV --source ../compras/prototype_alta_en.html --kind design
    ```
 
    Use `/ingest` if it is the project's first material. Before it is loaded, `/prototype --inventory` refuses: `no HTML prototype among the ingested sources; add it first (/sync ALTA_PROV --source prototype.html; /ingest only takes the first requirement of a new project)` (exit 4).
@@ -910,7 +910,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    **What it means:** A trace with a wrong quote is refused whole.
 
    ```text
-   /prototype ALTA_PROV --trace --source input/trace_registration_alta_en.json
+   /prototype ALTA_PROV --trace --source ../compras/trace_registration_alta_en.json
    ```
 
    The file names the prototype by its source id (`"prototype": "F-08"` in the example file). The id is the one `/prototype --inventory` printed: if your project loaded one file more or less before the prototype, it is another number (for example `F-09`) and the file with `F-08` is refused (`[unknown_prototype] prototype: 'F-08' is not an inventoried prototype`). Change the id in the file to the one you read. The `sentinel-prototype-trace` skill writes the file. Each element is `established` (the brief says it, with a verbatim quote and its place), `inferred`, `unsupported` (an open gap names what would support it) or `demo`. Real result (abridged): four of the five elements of screen S1 traced (two established, one inferred, one unsupported); the verdict is `not_executed` because the agent said it did not walk the screen in a browser (`"executed": false`).
@@ -941,7 +941,7 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    **What it means:** The manual cannot drift from the screen: every screen element it mentions is cited by its inventory id.
 
    ```text
-   /prototype ALTA_PROV --manual --source input/manual_alta_en.json
+   /prototype ALTA_PROV --manual --source ../compras/manual_alta_en.json
    ```
 
    Skill: `sentinel-prototype-manual`. As with the trace, the file carries the prototype's source id (`"prototype": "F-08"`); use the id from the inventory. Real result: `"status": "written"`, `"screens_with_manual": 1`, `"screens_without_manual": 1`, and the manual at `3_deliverables/prototype/manual.md`.

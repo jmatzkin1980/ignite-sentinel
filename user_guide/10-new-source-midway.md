@@ -10,8 +10,8 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 | You say | Where it goes |
 |---|---|
-| "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
-| "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
+| "Add the notes of the steering meeting to ALTA_PROV: ../compras/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
+| "This board note may reverse a decision we already confirmed: ../compras/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
 | "The client sent a new version of the request for CHG-001." | [A new version of a document for a change](#a-new-version-of-a-document-for-a-change) |
 | "Add the steering minutes. They disagree with the client's reply." | [Two sources contradict each other](#two-sources-contradict-each-other) |
 | "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
@@ -21,10 +21,10 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 ## Something changed after a meeting or an email
 
-**Tell the assistant:** "Add the notes of the steering meeting to ALTA_PROV: input/meeting-notes.md."
+**Tell the assistant:** "Add the notes of the steering meeting to ALTA_PROV: ../compras/meeting-notes.md."
 
 ```text
-/sync ALTA_PROV --source input/meeting-notes.md --note "steering meeting"
+/sync ALTA_PROV --source ../compras/meeting-notes.md --kind meetings --note "steering meeting"
 ```
 
 | Goes in | Comes out |
@@ -62,7 +62,7 @@ sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) change
   "project_id": "ALTA_PROV",
   "already_loaded": {"source_id": "F-03", "event_id": "EVT-002"},
   "source_id": "F-03",
-  "source": "input/meeting-notes.md",
+  "source": "../compras/meeting-notes.md",
   "message": "meeting-notes.md is already loaded as F-03 (EVT-002); nothing was written."
 }
 ```
@@ -75,12 +75,12 @@ No new change, no new copy, no new review. If the same document sits under a sec
 
 A note that reverses a scope decision, or replaces an assumption, does not reopen anything by itself. Ask the assistant to read the note and prove the change with quotes.
 
-**Tell the assistant:** "This board note may reverse a decision we already confirmed: input/board-note.md. Analyse it with quotes and register it."
+**Tell the assistant:** "This board note may reverse a decision we already confirmed: ../compras/board-note.md. Analyse it with quotes and register it."
 
 The assistant (skill `sentinel-sync`) reads the note and the confirmed question, copies one quote from each side word for word and writes a small analysis file (`tests/fixtures/inc9b/sync_analysis_board_en.json`). Sentinel checks the quotes and opens one blocking question per change it proves:
 
 ```text
-/sync ALTA_PROV --source input/board-note.md --analysis input/change-analysis.json
+/sync ALTA_PROV --source ../compras/board-note.md --kind conversations --analysis ../compras/change-analysis.json
 ```
 
 ```json
@@ -130,10 +130,10 @@ If something goes wrong with a note, see [When something went wrong](13-when-som
 
 When the client sends a new version of the request, a prototype or the baseline of a change, do not use the project `/sync`. Say it in chat.
 
-**Tell the assistant:** "The client sent a new version of the request for CHG-001: input/v2/change-request.md."
+**Tell the assistant:** "The client sent a new version of the request for CHG-001: ../compras/v2/change-request.md."
 
 ```text
-/sync ALTA_PROV --change CHG-001 --source input/v2/change-request.md --role pedido --supersedes F-01
+/sync ALTA_PROV --change CHG-001 --source ../compras/v2/change-request.md --role pedido --supersedes F-01
 ```
 
 `--role` says what the document is (`pedido` for the request, `linea_de_base`, `plan_previo`, `diseno_nuevo`). A file is a candidate new version when it has the same path as a loaded one, or the same role and file name as a current one. Sentinel never decides which version governs: `--supersedes F-01` is your confirmation. Without it the old source stays and the next step is `/sources ALTA_PROV --id F-01 --superseded-by F-12` (or `--id F-12 --current` if both stay).
@@ -169,8 +169,8 @@ The claims of the cross-reads whose quotes are still word for word in the new ve
 **Tell the assistant:** "Add the client's reply and then the steering minutes to ALTA_PROV."
 
 ```text
-/sync ALTA_PROV --source input/client/threshold-reply.md --note "client reply"
-/sync ALTA_PROV --source input/meetings/steering-minutes.md --note "steering meeting minutes"
+/sync ALTA_PROV --source ../compras/threshold-reply.md --kind answers --note "client reply"
+/sync ALTA_PROV --source ../compras/steering-minutes.md --kind meetings --note "steering meeting minutes"
 ```
 
 **You'll see:** after the second file, a blocking question that quotes both lines with their sources and asks which value governs (`Which value governs for '<subject>'? Both sources stay anchored until someone decides.`). The result lists it as `"contradictions": ["GAP-CTR-2DBC01"]`, and `2_work/contradictions.md` keeps every contradiction:
@@ -209,7 +209,7 @@ Sentinel compares short statements (a subject and a value, with a number or at m
 
 Asking changes nothing. The rules are fixed and depend on the kind of source ("Minutes govern business."; "A spec governs over an example; an example never closes a rule."). The same two files on the topic `rule` give `"winner": null, "status": "unresolved"`: no rule settles it and a person decides. Precedence is asked for one of nine topics (`business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule`), it needs `--between` and takes no other option. The kinds a source can have are `minutes`, `decision_record`, `tech_lead`, `built`, `prototype`, `prototype_signoff`, `api_contract`, `norm`, `external_review`, `legacy_artifact`, `reconstruction`, `spec`, `example`, `own_artifact`, `client_document`, `interaction` and `unclassified`; the rules are in `sentinel/templates/source_routing.json`. Your answer to the question is still what settles it.
 
-**Settle it.** The contradiction is a question like any other. Save the decision as `input/threshold-decision.md` (`tests/fixtures/inc9b/sync_decision_threshold_en.md`):
+**Settle it.** The contradiction is a question like any other. Save the decision as `../compras/threshold-decision.md` (`tests/fixtures/inc9b/sync_decision_threshold_en.md`):
 
 ```markdown
 ### GAP-CTR-2DBC01
@@ -219,10 +219,10 @@ Asking changes nothing. The rules are fixed and depend on the kind of source ("M
 - Decision status: confirmed
 ```
 
-**Tell the assistant:** "Process the decision in input/threshold-decision.md."
+**Tell the assistant:** "Process the decision in ../compras/threshold-decision.md."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/threshold-decision.md
+/resolve-gaps ALTA_PROV --source ../compras/threshold-decision.md
 ```
 
 The result lists `GAP-CTR-2DBC01` under `"closed"`, and the value that governs and who decided are on record. While a contradiction is open, a resolved precedence gives an interim value marked `⏳` in the brief; an unresolved one gives none. A source that declares itself a draft only adds proposals, never facts. A source that cites a document never delivered opens a `GAP-CND-...` question.
@@ -308,7 +308,7 @@ The source is current again and its memory rows are current at once; the same se
 
 ### 1. A decision that reverses a confirmed item
 
-**Tell the assistant:** "The board sent a note that changes who approves: input/board-note.md. Analyse it with quotes and register it."
+**Tell the assistant:** "The board sent a note that changes who approves: ../compras/board-note.md. Analyse it with quotes and register it."
 
 The analysis and the question are as in [A late change to something already confirmed](#a-late-change-to-something-already-confirmed). Until you decide, the project cannot build on top of it. *Health* is Sentinel's structural check: clean means nothing is out of date or broken. Dirty means the documents no longer match what the project knows. Try to update the backlog:
 
@@ -333,7 +333,7 @@ Accept the change, give the new answer (`/resolve-gaps`) and regenerate in the o
 
 ```text
 /gaps ALTA_PROV --id GAP-CHG-CEC9DD --disposition accepted
-/resolve-gaps ALTA_PROV --source input/acceptance-answer.md
+/resolve-gaps ALTA_PROV --source ../compras/acceptance-answer.md
 /specs ALTA_PROV
 /backlog ALTA_PROV
 ```

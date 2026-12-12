@@ -13,7 +13,7 @@ The example is **ALTA_PROV**, the made-up supplier registration project of [From
 | You say | Section |
 |---|---|
 | "The assistant stopped. What should I do next on ALTA_PROV?" | [A command refused](#a-command-refused) |
-| "I loaded the wrong first request. Replace it with input/the-right-request.md." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
+| "I loaded the wrong first request. Replace it with ../compras/the-right-request.md." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
 | "The file F-05 was loaded by mistake. Stop using it." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
 | "The answer to the question about users was wrong. Reopen it: the premise was false." | [A wrong answer was applied](#a-wrong-answer-was-applied) |
 | "Someone edited a file by hand. Check the health of ALTA_PROV." | [Someone edited a generated file by hand](#someone-edited-a-generated-file-by-hand) |
@@ -116,7 +116,7 @@ A second request is also refused: it would replace the first one and reopen ever
 
 ```text
 sentinel error: ALTA_PROV already has its primary requirement (request_alta_en.md); a second /ingest would replace it and reopen every answered gap.
-next step: To add this file, run /sync ALTA_PROV --source input/request_alta_en.md. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source input/request_alta_en.md --replace.
+next step: To add this file, run /sync ALTA_PROV --source ../compras/request_alta_en.md. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source ../compras/request_alta_en.md --replace.
 ```
 
 ### The specs refuse because questions are still blocking (exit 4)
@@ -212,7 +212,7 @@ For `/quality` the list ends with a last item, `3. Run /quality again.` After th
 A later `/sync` without those words does not clear it, and neither does a note in plain prose: only a regeneration that applied the change, or your recorded review, does.
 
 ```text
-/sync ALTA_PROV --source input/minutes_committee_en.md
+/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings
 /backlog ALTA_PROV
 ```
 
@@ -336,7 +336,7 @@ sentinel error: DoR gate blocks Ready: Implementation readiness must be Ready Wi
 **What it means:** Fix all of them and submit again. Never paraphrase a quote to get past the check: shorten it to the exact words in the source, or drop the finding.
 
 ```text
-/annotate ALTA_PROV --source input/annotate_bad_quote_en.json
+/annotate ALTA_PROV --source ../compras/annotate_bad_quote_en.json
 ```
 
 ```text
@@ -382,7 +382,7 @@ next step: Pass one file at a time, or run /sync without --source to scan the in
 ```
 
 ```text
-sentinel error: --override file not found: input/nofile.json
+sentinel error: --override file not found: ../compras/nofile.json
 next step: Check the path; it is read relative to the folder you run Sentinel from (C:\...\w1).
 ```
 
@@ -463,12 +463,12 @@ It exits 3 for bad input: a folder passed to `--offline-from` that does not exis
 
 ## A wrong file was ingested
 
-**Tell the assistant:** "I loaded the wrong first request. Replace it with input/the-right-request.md." or "The file F-05 was loaded by mistake. Stop using it."
+**Tell the assistant:** "I loaded the wrong first request. Replace it with ../compras/the-right-request.md." or "The file F-05 was loaded by mistake. Stop using it."
 
 **If it was the first file (`/ingest`)** and it is not the client requirement you meant, replace the primary requirement on purpose:
 
 ```text
-/ingest ALTA_PROV --source input/the-right-request.md --replace
+/ingest ALTA_PROV --source ../compras/the-right-request.md --replace
 ```
 
 Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS rules decided so far stay in `requirements.md` (their ids are never reused), the open `GAP-COV-*` and `GAP-SPLIT-*` questions stay in `gaps.md` with their status, and an answered gap whose rules are kept stays `CLOSED` with its answer. The other answered gaps open again: the result lists them (`gaps_reopened`), counts them (`answered_gaps_reopened`) and names the saved answer files under `4_changes/CHG-nnn/1_sources/answers` that answer them. Real result of replacing `request_alta_v1_en.md` with itself after `answers.md` decided `GAP-USERS` in prose and `GAP-ACCEPTANCE` with two rules (abridged, paths shortened):
@@ -547,7 +547,7 @@ Use `--replacement F-NN` when another row takes its place. Retiring does not del
   ```
 
   ```text
-  /resolve-gaps ALTA_PROV --source input/close-retired-gaps.md
+  /resolve-gaps ALTA_PROV --source ../compras/close-retired-gaps.md
   ```
 
   The gap closes as out of scope: the result lists `GAP-QUALITY` under `closed`, and `decisions.md` records it as a `non-goal` decision. A disposition (`/gaps ALTA_PROV --id GAP-X --disposition irrelevant --reason "..."`) does not close anything: it only records that a gap an agent raised was a false alarm, and it is refused for gaps from the checklist, a contradiction or `/sync` (exit 3): `sentinel error: GAP-QUALITY-HANDOFF has origin 'checklist'; a disposition applies only to gaps an agentic channel raised (...)`.
@@ -570,7 +570,7 @@ Use `--replacement F-NN` when another row takes its place. Retiring does not del
 ```
 
 ```text
-/resolve-gaps ALTA_PROV --source input/reopen-users.md
+/resolve-gaps ALTA_PROV --source ../compras/reopen-users.md
 /maturity ALTA_PROV
 ```
 

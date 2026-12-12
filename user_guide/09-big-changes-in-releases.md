@@ -15,7 +15,7 @@ If one delivery is enough, skip this page: the normal path ([page 05](05-from-br
 | "Confirm the release split. The BA is Ana Ruiz and the technical team is Platform Team." | [3. Confirm it](#3-confirm-it) |
 | "Build the specs and the stories of release r1 only." | [4. Work one release at a time](#4-work-one-release-at-a-time) |
 | "Show me the release guide." / "Show me the release summary." | [5. Follow the whole series](#5-follow-the-whole-series) |
-| "Close r1. The closing check is in input/r1-closing-check.md." | [6. Close a release](#6-close-a-release) |
+| "Close r1. The closing check is in ../compras/r1-closing-check.md." | [6. Close a release](#6-close-a-release) |
 | "Move item C-03 from r3 to r2: the client asked for it." | [7. Move scope between releases](#7-move-scope-between-releases) |
 | "This change is too big. Split it into releases." | [8. Split a change](#8-split-a-change) |
 | "A new requirement arrived after r1 was closed." | [9. A new unit lands on a closed release](#9-a-new-unit-lands-on-a-closed-release) |
@@ -55,12 +55,12 @@ Without `--release` a command works on the whole project, and nothing changes fo
 
 ## 1. Ask whether to split
 
-**Before you start (a project).** The assessment reads a compiled brief of the current format. **Tell the assistant:** "Open ALTA_PROV from input/request.md, process the answers in input/answers.md and compile the brief for a UI project that starts from scratch." That is the request and one round of answers, then the brief with its profile and genesis (the files are `tests/fixtures/inc9b/series_request_en.md` and `series_answers_en.md`, saved as `input/request.md` and `input/answers.md`):
+**Before you start (a project).** The assessment reads a compiled brief of the current format. **Tell the assistant:** "Open ALTA_PROV from ../compras/request.md, process the answers in ../compras/answers.md and compile the brief for a UI project that starts from scratch." That is the request and one round of answers, then the brief with its profile and genesis (the files are `tests/fixtures/inc9b/series_request_en.md` and `series_answers_en.md`, saved as `../compras/request.md` and `../compras/answers.md`):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request.md
-/resolve-gaps ALTA_PROV --source input/answers.md
+/ingest ALTA_PROV --source ../compras/request.md
+/resolve-gaps ALTA_PROV --source ../compras/answers.md
 /brief ALTA_PROV --profile UI --genesis greenfield
 ```
 
@@ -132,8 +132,8 @@ The decision is recorded with the warning that triggered it, and the warning tur
 The assistant (skill `sentinel-release-split`) writes a proposal file and gives it to Sentinel. You do not write it, but you should know what it holds: the core of the product, the written criteria that decide the cuts, the contracts between releases, and for each release its goal, its closing check, what it contains and what it depends on. Each cut cites a place of the brief with a quote that must be word for word in it. For a project the places are the project brief (`1.1`, `1.3`, `6.1`, the build items `C-01`...); for a change they are the sealed final brief of the change, which is the `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` file (`6.1` lists the surfaces, `9.1` the `C-nn` build items). The two real proposals are `tests/fixtures/inc9b/series_proposal_en.json` and `series_change_proposal_en.json`.
 
 ```text
-/split ALTA_PROV --propose --source input/proposal.json
-/split ALTA_PROV --propose --source input/proposal.json --change CHG-001
+/split ALTA_PROV --propose --source ../compras/proposal.json
+/split ALTA_PROV --propose --source ../compras/proposal.json --change CHG-001
 ```
 
 **You'll see:** the proposal stored, and a preview of what confirming it would check.
@@ -212,7 +212,7 @@ When the BA and the technical team agree, confirm with their names. They give th
 **`GAP-SPLIT-CLIENT` is a question for the client, not a gate.** Confirming opens it: "Does the client confirm the release series?". The BA and the technical team confirmed; the client has not yet. In a change, Sentinel counts it among the operational questions (the ones that do not stop the build): `/status --change` lists it with the other operational items, and `/next --change` goes on to "Run /specs ... --release r1". In a project it stays open at medium severity and the specs and stories of r1 are built with it open, as in this example. It closes like any other question, with an answer file (`tests/fixtures/inc9b/series_client_confirms_en.md`) that you pass to `/resolve-gaps`:
 
 ```text
-/resolve-gaps ALTA_PROV --source input/client-confirms-series.md
+/resolve-gaps ALTA_PROV --source ../compras/client-confirms-series.md
 ```
 
 The result lists `GAP-SPLIT-CLIENT` under `"closed"`. The answer is recorded, and it does not rebuild the brief or hold anything: the next `/split --move` is accepted as it was before the answer. A different answer, one that changes the brief, does ask for the cut again (see [If something goes wrong](#if-something-goes-wrong)).
@@ -319,11 +319,11 @@ For a project, the guide is the Markdown file and the page above, and `/export -
 
 A release closes when all its stories are Done and its closing check ran. You give the evidence (a file with the result of the check) and the names of the BA and the technical team.
 
-**Tell the assistant:** "Close r1. The closing check is in input/r1-closing-check.md. Ana Ruiz and Platform Team confirm."
+**Tell the assistant:** "Close r1. The closing check is in ../compras/r1-closing-check.md. Ana Ruiz and Platform Team confirm."
 
 ```text
-/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
-/split ALTA_PROV --close r1 --evidence input/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
+/split ALTA_PROV --close r1 --evidence ../compras/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team"
+/split ALTA_PROV --close r1 --evidence ../compras/r1-closing-check.md --ba "Ana Ruiz" --tech "Platform Team" --change CHG-001
 ```
 
 While a story is not Done, it refuses and names it (exit 4, nothing is written):
@@ -332,7 +332,7 @@ While a story is not Done, it refuses and names it (exit 4, nothing is written):
 sentinel error: r1 cannot close: stories not Done: US-001 (/story-status --release r1)
 ```
 
-Without the two names it refuses too: `/split --close records who closes: --ba NAME and --tech NAME are both required` (exit 3); the evidence is required as well. Move each story with `/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence input/r1-closing-check.md` (for a change: `/story-status ALTA_PROV --story US-001 --set Done --evidence ...`). A story cannot go straight from `Draft` to `Done`, in a project or in a change: it goes through `Ready`, `In Progress` and `In Review` first, one move at a time (`Illegal story transition: Draft -> Done.`, exit 3).
+Without the two names it refuses too: `/split --close records who closes: --ba NAME and --tech NAME are both required` (exit 3); the evidence is required as well. Move each story with `/story-status ALTA_PROV --release r1 --story US-001 --set Done --evidence ../compras/r1-closing-check.md` (for a change: `/story-status ALTA_PROV --story US-001 --set Done --evidence ...`). A story cannot go straight from `Draft` to `Done`, in a project or in a change: it goes through `Ready`, `In Progress` and `In Review` first, one move at a time (`Illegal story transition: Draft -> Done.`, exit 3).
 
 **You'll see:** the release closed, with the evidence kept, and which releases it unblocks.
 
@@ -342,7 +342,7 @@ Without the two names it refuses too: `/split --close records who closes: --ba N
   "release": "r1",
   "closed": {
     "date": "2026-11-28",
-    "evidence": "input/r1-closing-check.md",
+    "evidence": "../compras/r1-closing-check.md",
     "evidence_sha256": "04f821f7e377507445820a726e264a6e42529c315601cf7c5c38dd223341d64b",
     "closed_by": {"ba": "Ana Ruiz", "technical_team": "Platform Team"},
     "stories": ["US-001"]

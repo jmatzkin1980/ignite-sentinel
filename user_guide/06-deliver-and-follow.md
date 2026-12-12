@@ -72,10 +72,10 @@ The verdict looks at the **pending marks** of the brief: the places where the cl
 
 Here is what that takes in ALTA_PROV. The 15 marks that block are named by nine questions: the business rules, the user flow, what the prototype must validate, the quality handoff, the glossary, and four questions about the brief itself (`GAP-BUSINESS-RULES`, `GAP-DESIGN-FLOW`, `GAP-DESIGN-PROTOTYPE-INPUT`, `GAP-QUALITY-HANDOFF`, `GAP-PRD-GLOSSARY-GOVERNANCE`, `GAP-BRIEF-S1` to `GAP-BRIEF-S4`).
 
-**Tell the assistant:** "The client answered the nine questions in input/answers_alta_ready_en.md. Process them and tell me if we can hand off."
+**Tell the assistant:** "The client answered the nine questions in ../compras/answers_alta_ready_en.md. Process them and tell me if we can hand off."
 
 ```text
-/resolve-gaps ALTA_PROV --source input/answers_alta_ready_en.md
+/resolve-gaps ALTA_PROV --source ../compras/answers_alta_ready_en.md
 /status ALTA_PROV
 ```
 
@@ -109,7 +109,7 @@ Real result of `/status` (abridged): the verdict changed.
 
 #### What the answers look like
 
-The client's file has one block per question, in the same four-line shape as the interview script (see [the client sent answers](04-from-request-to-brief.md#the-client-sent-answers)). In a clone the whole file is `tests/fixtures/inc9b/answers_alta_ready_en.md`; save it as `input/answers_alta_ready_en.md` to repeat this step. Five blocks answer a question in plain words. Here is the first one (the other four, `GAP-DESIGN-FLOW`, `GAP-DESIGN-PROTOTYPE-INPUT`, `GAP-QUALITY-HANDOFF` and `GAP-PRD-GLOSSARY-GOVERNANCE`, have the same shape):
+The client's file has one block per question, in the same four-line shape as the interview script (see [the client sent answers](04-from-request-to-brief.md#the-client-sent-answers)). In a clone the whole file is `tests/fixtures/inc9b/answers_alta_ready_en.md`; save it as `../compras/answers_alta_ready_en.md` to repeat this step. Five blocks answer a question in plain words. Here is the first one (the other four, `GAP-DESIGN-FLOW`, `GAP-DESIGN-PROTOTYPE-INPUT`, `GAP-QUALITY-HANDOFF` and `GAP-PRD-GLOSSARY-GOVERNANCE`, have the same shape):
 
 ```markdown
 ### GAP-BUSINESS-RULES
@@ -275,7 +275,7 @@ Loaded files are stored with secrets masked, but client names, figures and decis
 
 **When this happens.** The team has started and you keep the status of each story.
 
-**Tell the assistant:** "US-001 is in progress." Then "US-001 is in review." Then "US-001 is done; the evidence is input/evidence_us001_en.md."
+**Tell the assistant:** "US-001 is in progress." Then "US-001 is in review." Then "US-001 is done; the evidence is ../compras/evidence_us001_en.md."
 
 A story moves one step at a time: Draft, Ready, In Progress, **In Review**, Done. The tables, the real result and the refusal of a jump from In Progress to Done are in [From brief to backlog](05-from-brief-to-backlog.md#stories-need-reshaping-or-moving). The log of the moves is `3_deliverables/backlog/status_log.md`, and the evidence you attach is copied to `3_deliverables/backlog/acceptance_evidence`. Real log of this run:
 
@@ -694,9 +694,9 @@ Every view and the [dashboard](#dashboard) use the same shell: a skip link, a st
 **What it means:** The manual is a deliverable that depends on a prototype. The prototype enters first as a source (see [You have an HTML prototype](04-from-request-to-brief.md#you-have-an-html-prototype)); without it there is no manual to show. The words of the interface come from the prototype, quoted as the screen shows them; the sentences around them are written by the assistant.
 
 ```text
-/sync ALTA_PROV --source input/prototype_alta_en.html
+/sync ALTA_PROV --source ../compras/prototype_alta_en.html --kind design
 /prototype ALTA_PROV --inventory
-/prototype ALTA_PROV --manual --source input/manual_alta_f04_en.json
+/prototype ALTA_PROV --manual --source ../compras/manual_alta_f04_en.json
 /view ALTA_PROV --artifact prototype-manual
 ```
 

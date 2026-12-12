@@ -6,13 +6,13 @@ Read this page first if you have never used Ignite Sentinel. It says what the to
 
 ## Ask it like this
 
-**Tell the assistant:** "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing."
+**Tell the assistant:** "Create a Sentinel project ALTA_PROV from ../compras/request_alta_en.md and tell me what is missing."
 
 **What it does:** it creates the project folder, reads the request, and lists every missing or unclear point as a question for a person. Then it tells you the next step. These are the three commands behind that sentence, from a real run on a made-up request from Purchasing (supplier registration with approval by amount):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
 /next ALTA_PROV
 ```
 
@@ -97,7 +97,7 @@ Say which kind of system it is ("It is a screen-based system on a new build"), r
 
 | What goes in | What comes out |
 |---|---|
-| Your file `input/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. |
+| Your file `../compras/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. |
 | | The open questions: `workspaces/_own/projects/ALTA_PROV/2_work/gaps.md`. |
 | | The requirement and its parts: `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/requirements.md`. |
 | | The project brief (after `/brief`): `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md`, with a pending mark wherever an answer is missing. |
@@ -144,17 +144,17 @@ Two doors lead into a project, and a third path covers a change on something alr
 
 | Your situation | Tell the assistant | Go to |
 |---|---|---|
-| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
+| **Door 1: a new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from ../compras/request_alta_en.md and tell me what is missing." | [Your first project](03-first-project.md), then [From request to brief](04-from-request-to-brief.md) |
 | **Door 2: a project already started.** The team already has a request, minutes, a brief or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | [If the project was already started](03-first-project.md#if-the-project-was-already-started) (the full walk with real results), the commands below, then [New source midway](10-new-source-midway.md) |
-| **A change on something already built.** The system is in production and one piece of it changes. | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](07-open-a-change.md) |
+| **A change on something already built.** The system is in production and one piece of it changes. | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: ../compras/change-draft.md." | [Open a change](07-open-a-change.md) |
 | **You are not sure.** | "I have these documents, where do I start?" | The assistant runs its entry check: it classifies each document, picks the path and gives you the first commands. The table of starting points is in [Flow and step matrix](15-flow-step-matrix.md). |
 
 **If the project is already started (door 2).** Sentinel always starts from one main request. Pick the document that is the request (the original or the most complete one) and load it with `/ingest`. Load every other document with `/sync`, one at a time: minutes, notes, a document from another team, the backlog the team built. Each one is stored as evidence, with its impact on the questions already open. Then confirm the brief settings once and follow `/next`.
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta_en.md
-/sync ALTA_PROV --source input/backlog_external_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
+/sync ALTA_PROV --source ../compras/backlog_external_alta_en.md --kind product
 ```
 
 What to know before you do it:

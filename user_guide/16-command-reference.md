@@ -441,9 +441,9 @@ python -m sentinel /dashboard --theme my-theme.json
 **Syntax.**
 
 ```text
-/ingest ALTA_PROV --source input/request.md
-python -m sentinel /ingest ALTA_PROV --source input/request.docx
-/ingest ALTA_PROV --source input/request-v2.md --replace
+/ingest ALTA_PROV --source ../compras/request.md
+python -m sentinel /ingest ALTA_PROV --source ../compras/request.docx
+/ingest ALTA_PROV --source ../compras/request-v2.md --replace
 ```
 
 **Options.**
@@ -850,9 +850,9 @@ An assumption never unblocks a blocking gap, even with `closes_gap`: `/maturity`
 **Syntax.**
 
 ```text
-/resolve-gaps ALTA_PROV --source input/client-gap-response.md
-python -m sentinel /resolve-gaps ALTA_PROV --source input/client-gap-response.md
-/resolve-gaps ALTA_PROV --source input/change-answers.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/client-gap-response.md
+python -m sentinel /resolve-gaps ALTA_PROV --source ../compras/client-gap-response.md
+/resolve-gaps ALTA_PROV --source ../compras/change-answers.md --change CHG-001
 ```
 
 **Options.**
@@ -966,7 +966,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 /sources ALTA_PROV --id F-07 --cell specs/contracts --mark reviewed --reason "no change"
 /sources ALTA_PROV --precedence scope --between F-03,F-07
 /sources ALTA_PROV --report
-/sources ALTA_PROV --load input/sad-compras.md --role linea_de_base --change CHG-001
+/sources ALTA_PROV --load ../compras/sad-compras.md --role linea_de_base --change CHG-001
 /sources ALTA_PROV --id F-04 --role diseno_nuevo
 /sources ALTA_PROV --change CHG-001 --no-baseline --reason "the system is new, nothing is built yet"
 /sources ALTA_PROV --change CHG-001 --keep-single --reason "the release ships together"

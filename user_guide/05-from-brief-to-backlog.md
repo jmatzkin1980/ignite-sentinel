@@ -226,7 +226,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
 
 2. Move a story through delivery, one step at a time.
 
-   **Tell the assistant:** "Mark US-001 as ready and assign it to the Delivery Lead." Later: "US-001 is in progress." "US-001 is in review." "US-001 is done; the evidence is input/evidence_us001_en.md."
+   **Tell the assistant:** "Mark US-001 as ready and assign it to the Delivery Lead." Later: "US-001 is in progress." "US-001 is in review." "US-001 is done; the evidence is ../compras/evidence_us001_en.md."
 
    **You'll see:** The new status and owner, with warnings if the Definition of Ready or Done is not fully met.
 
@@ -248,7 +248,7 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
    /story-status ALTA_PROV --story US-001 --set Ready --owner "Delivery Lead"
    /story-status ALTA_PROV --story US-001 --set "In Progress"
    /story-status ALTA_PROV --story US-001 --set "In Review"
-   /story-status ALTA_PROV --story US-001 --set Done --evidence input/evidence_us001_en.md
+   /story-status ALTA_PROV --story US-001 --set Done --evidence ../compras/evidence_us001_en.md
    ```
 
    Real result of `--set Ready` (abridged): the new status, the owner, and what the Definition of Ready still misses. It warns, it does not refuse.

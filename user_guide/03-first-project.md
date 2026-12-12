@@ -10,11 +10,11 @@ Tell the assistant what you want in your own words. These are the requests this 
 
 | You say | What happens |
 |---|---|
-| "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
+| "Create a Sentinel project ALTA_PROV from ../compras/request_alta_en.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
 | "What kind of system is this? Suggest the settings." | You confirm the brief settings once (step 3). |
 | "What should I do now?" | Sentinel names the one next step (step 4). |
 | "Prepare the questions for the client." | You get a short list for your meeting and an interview script to send (step 5). |
-| "The client answered: input/answers_alta_en.md." | The answers are read and the brief is rewritten (step 6). |
+| "The client answered: ../compras/answers_alta_en.md." | The answers are read and the brief is rewritten (step 6). |
 | "Is the requirement ready for specs?" | The maturity check (step 7). |
 | "Write the PRD and specs, then the backlog and the test cases." | Steps 8, 9 and 10. |
 | "Check that everything is linked and healthy before I hand off." | The audit (step 11). |
@@ -28,7 +28,7 @@ The example is a made-up project, **ALTA_PROV**: a supplier registration form fo
 <!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
 ![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
 
-**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `input/request_alta_en.md`:
+**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `../compras/request_alta_en.md`:
 
 ```markdown
 # Request: supplier registration with approval by amount
@@ -72,15 +72,15 @@ Real result:
 
 ### 2. Load the request
 
-**Tell the assistant:** "Load input/request_alta_en.md as the request."
+**Tell the assistant:** "Load ../compras/request_alta_en.md as the request."
 
 ```text
-/ingest ALTA_PROV --source input/request_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md`, and the open questions in `2_work/gaps.md` |
+| `../compras/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md`, and the open questions in `2_work/gaps.md` |
 
 Real result (abridged):
 
@@ -255,7 +255,7 @@ Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/
 
 ### 6. Process the answers
 
-**Tell the assistant:** "The client answered: input/answers_alta_en.md. Process the answers."
+**Tell the assistant:** "The client answered: ../compras/answers_alta_en.md. Process the answers."
 
 Confirmed answers are what close gaps and fill the brief. The client writes each answer in the form under its question, keeping the `### GAP-...` heading. The answered file of this run:
 
@@ -273,15 +273,15 @@ Confirmed answers are what close gaps and fill the brief. The client writes each
 - Decision status: confirmed
 ```
 
-Save the answered copy as `input/answers_alta_en.md` and process it:
+Save the answered copy as `../compras/answers_alta_en.md` and process it:
 
 ```text
-/resolve-gaps ALTA_PROV --source input/answers_alta_en.md
+/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/answers_alta_en.md` | A report at `workspaces/_own/projects/ALTA_PROV/2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `development_readiness.json` refreshed |
+| `../compras/answers_alta_en.md` | A report at `workspaces/_own/projects/ALTA_PROV/2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `development_readiness.json` refreshed |
 
 Real result (abridged):
 
@@ -517,9 +517,9 @@ Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) us
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta_en.md
-/sync ALTA_PROV --source input/minutes_committee_en.md
-/sync ALTA_PROV --source input/backlog_external_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
+/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings
+/sync ALTA_PROV --source ../compras/backlog_external_alta_en.md --kind product
 /brief ALTA_PROV --profile UI --genesis brownfield-extension
 ```
 
@@ -548,7 +548,7 @@ Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the doc
 
 **Tell the assistant:** "What should I do now?" (after the client answered)
 
-After the answers of step 6 (`/resolve-gaps ALTA_PROV --source input/answers_alta_en.md`), `/next` does not name `/specs` yet. It asks for the review (real result):
+After the answers of step 6 (`/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md`), `/next` does not name `/specs` yet. It asks for the review (real result):
 
 ```json
 {
@@ -578,18 +578,18 @@ The commands of the walk, and the ones you reach next, with the example project:
 |---|---|
 | Check that Sentinel works | `/doctor` |
 | Start a project | `/init ALTA_PROV` |
-| Load the client's request | `/ingest ALTA_PROV --source input/request_alta_en.md` |
+| Load the client's request | `/ingest ALTA_PROV --source ../compras/request_alta_en.md` |
 | Confirm what kind of system it is (once) | `/brief ALTA_PROV --profile UI --genesis greenfield` |
 | Know what to do next | `/next ALTA_PROV` |
 | Get the questions to send to the client | `/export ALTA_PROV --artifact gaps --format interview` |
-| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/answers_alta_en.md` |
-| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minutes_committee_en.md` |
+| Process the client's answers | `/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md` |
+| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings` |
 | Check whether it is ready for specs | `/maturity ALTA_PROV` |
 | Write the PRD, the backlog and the test cases | `/specs ALTA_PROV`, then `/backlog ALTA_PROV`, then `/quality ALTA_PROV` |
 | See where the project stands | `/status ALTA_PROV` |
 | Review a document in your browser | `/view ALTA_PROV --artifact brief` |
 | See all projects of this client | `/dashboard` |
-| A change or new feature on something that already exists | `/ingest ALTA_PROV --source input/change-note.md --change` (walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
+| A change or new feature on something that already exists | `/ingest ALTA_PROV --source ../compras/change-note.md --change` (walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
 | Cross a change request with the existing system, the new prototype and itself | Say "cross the request with the prototype"; `/cross ALTA_PROV --change CHG-001` (the existing system is crossed by `/harvest --change`) |
 | Extract a change request element by element | `/extract ALTA_PROV --change CHG-001` |
 
