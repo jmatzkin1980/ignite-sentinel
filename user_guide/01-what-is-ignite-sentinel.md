@@ -97,7 +97,7 @@ Say which kind of system it is ("It is a screen-based system on a new build"), r
 
 | What goes in | What comes out |
 |---|---|
-| Your file `../compras/request_alta_en.md`. Sentinel never changes it. | A copy with passwords and keys masked: `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. |
+| Your file `../compras/request_alta_en.md`, in a folder of yours outside the Sentinel root. Sentinel never changes it. | Its one copy, the registered source, with passwords and keys masked in place: `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. (You can also drop the request in that folder yourself; then that file is the source and nothing is copied.) |
 | | The open questions: `workspaces/_own/projects/ALTA_PROV/2_work/gaps.md`. |
 | | The requirement and its parts: `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/requirements.md`. |
 | | The project brief (after `/brief`): `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md`, with a pending mark wherever an answer is missing. |
@@ -128,7 +128,7 @@ Sentinel does not replace your judgment, or that of product, design, technology 
 <!-- Diagram source: user_guide/images/readme-overview.mmd (re-render with tools/render_doc_diagrams.py) -->
 ![Two doors, a new requirement and a project already started, lead to the brief settings, the gaps, the answers and the maturity check, which loops back to the gaps until the requirement is ready; then come the PRD and specs, the backlog and the test cases. A change on something already built has its own path with questions, cross-reads, a final brief and its own specs, backlog and test cases. New material goes through the sync command into the gaps.](images/readme-overview.svg)
 
-1. **You load what the client gave you.** Sentinel keeps a copy in the project folder, masks anything that looks like a password or key, and lists every missing or unclear point as a question, called a **gap**.
+1. **You load what the client gave you.** Each document goes into the project's `1_sources/<kind>/` folder (you drop it there, or Sentinel copies it there once from a folder of yours), Sentinel masks anything that looks like a password or key, and lists every missing or unclear point as a question, called a **gap**.
 2. **You confirm what kind of system it is**, once: its profile (screens, API, batch, ...) and whether it is new or changes an existing system. Sentinel proposes the values; you decide.
 3. **You send the questions to the client** as an interview script. Each answer comes back under its question.
 4. **Sentinel reads the answers.** Only a confirmed answer closes a question. Each one fills its place in the project brief; whatever is still unknown stays visible as a pending mark, never a guess.
@@ -173,7 +173,7 @@ What to know before you do it:
 
 ## Good to know
 
-- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under `workspaces/_own/projects/` (or under `workspaces/<CLIENT>/projects/` with `--client`), and `/dashboard` shows every project of that root. See [organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).  <!-- verify-vs-T12 -->
 - **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](#what-you-may-edit).
 - **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
@@ -187,7 +187,14 @@ Write in plain language, as you would to a colleague, one step at a time. The gu
 
 ### Workspace
 
-A **workspace** is the folder of one project: `workspaces/ALTA_PROV/`. Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. Sentinel also keeps a search index so an AI assistant can find context quickly; if the index and a file ever disagree, the file wins.
+A **workspace** is the folder of one project: `workspaces/_own/projects/ALTA_PROV/` (or `workspaces/COMPRAS/projects/ALTA_PROV/` when the project belongs to a client). <!-- verify-vs-T12 --> Everything Sentinel knows about the project is a plain file in that folder: the evidence, the open questions, the brief, the specs, the backlog. Those files are the truth. The folder has four doors:
+
+- `1_sources/`: everything you give, one sub-folder per kind of document (`request/`, `answers/`, `meetings/`, `conversations/`, `design/`, `technology/`, `regulations/`, `product/`, `quality/`). The folder you drop a file in declares its kind.
+- `2_work/`: what you review and answer while the requirement matures (the gaps list, the interview script, reports).
+- `3_deliverables/`: what you hand over (brief, PRD, specs, backlog, test cases, traceability, views, exports).
+- `4_changes/CHG-NNN/`: one folder per change, with its own `1_sources/`, `2_work/` and `3_deliverables/`.
+
+Sentinel keeps its own files in `.sentinel/`: `.sentinel/state/` (versioned) and `.sentinel/cache/` (rebuildable, not versioned). Sentinel also keeps a search index so an AI assistant can find context quickly; if the index and a file ever disagree, the file wins.
 
 ### The lifecycle
 
@@ -231,8 +238,8 @@ Some files may only change through a Sentinel command, because other files are b
 | The gaps list (`2_work/gaps.md`) | `/ingest`, `/gaps`, `/resolve-gaps` and others |
 | The requirements (`3_deliverables/brief/requirements.md`) | `/ingest`, `/resolve-gaps` |
 | The brief (`3_deliverables/brief/project-brief.md`) | `/brief`, `/resolve-gaps`, `/maturity` |
-| The PRD and specs (`3_deliverables/specs`, top level) | `/specs` |
-| The backlog (`3_deliverables/backlog`, top level) | `/backlog`, `/story-status` |
+| The PRD and specs (`3_deliverables/prd/`, `3_deliverables/specs/`) | `/specs` |
+| The backlog (`3_deliverables/backlog/`) | `/backlog`, `/story-status` |
 
 In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it (Codex and Kilo Code carry their own guards). If someone edits one another way, `/health` reports it.
 
@@ -244,14 +251,15 @@ In Claude Code, an AI assistant that tries to edit one of these files by hand is
 | You may | You may not |
 |---|---|
 | The project settings in `sentinel.config.yaml` (domains, gate thresholds, language, privacy scan) | Any governed artifact (see the table above) |
-| Your own files in `input/` before you load them | `state.json`, the `.sentinel/` folder, the traceability files |
-| Bring in the first request with `/ingest`, and every later file (context, prototypes, notes) with `/sync --source` | Drop files into `1_sources` by hand and leave them: until `/sync` picks them up, they skip secret masking, the source list and the contradiction checks |
+| Everything under `1_sources/`: it is yours. Drop each file in its kind folder and run `/ingest` for the first request, a bare `/sync ALTA_PROV` for the rest (it registers what you dropped, in place) | Anything under `.sentinel/` (state, the source list, the traceability files) |
+| Your own files outside the root (for example `../compras/`): load them with `--source`; Sentinel copies each one once into its kind folder | Drop files into `1_sources/` and leave them unregistered: until `/sync` picks them up, they skip secret masking, the source list and the contradiction checks |
+| Answer in `2_work/gaps.md` or the interview script and run `/resolve-gaps` on it (Sentinel keeps a dated copy in `1_sources/answers/`) | Edit a registered source and expect a new one: a hand edit shows up in `/status` and `/health` as a candidate new version of the same source |
 
 ## Privacy
 
 - **Sentinel itself makes no network calls, with one exception that you start yourself.** Everything it writes stays in your project folder: the workspaces, the exports (`3_deliverables/exports`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too. The exception is `/setup --semantic-memory`, an optional step that downloads one pinned search model (about 512 MB, from `huggingface.co`, every file checked against a fixed checksum). Your assistant runs it only when you ask. On a machine without internet, copy the model from a folder with `--offline-from DIR`. Details for IT are in [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use).
 - **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
-- **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
+- **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the sources under `1_sources/`, in place, but it does not hide names, amounts or other business content. The unmasked original goes to `.sentinel/cache/originals/`, which is not versioned and never leaves your machine. A file you loaded from a folder outside the root (such as `../compras/`) is not changed.
 - **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md).
 - When you share an example or report a problem, use made-up data, never real client names, systems or data.
 
@@ -315,7 +323,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Validation direction** | Whether the brief describes what will be built (`to-build`, the default) or documents something that already exists (`built`), set with `/brief --validation-direction`. |
 | **Verdict** | The `/status` answer to "can the team build from this?": `READY`, `READY_WITH_WARNINGS` or `NOT_READY`, with its reasons. |
 | **View** | A read-only HTML page of one document (gaps, brief, PRD, backlog, ...), written by `/view` for review with a client or a team. |
-| **Workspace** | The folder of one project, `workspaces/<PROJECT_ID>/`, where every file about it lives. |
+| **Workspace** | The folder of one project, `workspaces/<CLIENT or _own>/projects/<PROJECT_ID>/`, where every file about it lives. |
 
 ## How chat maps to the CLI
 

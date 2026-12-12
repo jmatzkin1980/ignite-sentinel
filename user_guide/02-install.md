@@ -195,7 +195,7 @@ To check an installed model, ask "Is semantic memory installed?" (`/setup --stat
    ```
 4. Tell Claude: "What is the next step for ALTA_PROV?" It runs `sentinel /next ALTA_PROV` and prints the next step alone.
 
-**Check:** `claude plugin list` shows `ignite-sentinel` enabled, and `workspaces/ALTA_PROV/` appears in your project folder. To check the runtime, type `sentinel /doctor` (a bare `/doctor` is Claude Code's own diagnostic, not Sentinel's): in a plain project folder it runs in runtime mode (`"mode": "runtime"`), checking the interpreter, the folder and the optional extras, and skips the clone's files.
+**Check:** `claude plugin list` shows `ignite-sentinel` enabled, and `workspaces/_own/projects/ALTA_PROV/` appears in your project folder. To check the runtime, type `sentinel /doctor` (a bare `/doctor` is Claude Code's own diagnostic, not Sentinel's): in a plain project folder it runs in runtime mode (`"mode": "runtime"`), checking the interpreter, the folder and the optional extras, and skips the clone's files.
 
 To get a newer release later, see [Updating the plugin](18-appendix-integrations.md#updating-the-plugin). Channels, pinning and the optional MCP plugin are in the [Claude Code plugin guide](18-appendix-integrations.md).
 
@@ -337,7 +337,7 @@ Once installed, every command has four forms. They run the same code and write t
 | Terminal | `python -m sentinel /command PROJECT_ID [options]` | `python -m sentinel /ingest ALTA_PROV --source ../compras/request_alta_en.md` |
 | An MCP client (optional) | the tool `sentinel_<command>` | listed in the [integrations appendix](18-appendix-integrations.md) |
 
-**Claude Code, clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `3_deliverables/specs/*.md` and `3_deliverables/backlog/*.md` and names the owning command.
+**Claude Code, clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `2_work/gaps.md`, `3_deliverables/brief/requirements.md`, `3_deliverables/brief/project-brief.md`, `3_deliverables/prd/*.md`, `3_deliverables/specs/*.md` and `3_deliverables/backlog/*.md` and names the owning command.
 
 **Claude Code, plugin.** The plugin ships skills and the hook, not slash commands. Type `sentinel /gaps ALTA_PROV`, or ask in plain words ("show me the gaps for ALTA_PROV"); the `sentinel-command-router` skill runs the command. To call a skill explicitly, use the plugin prefix:
 

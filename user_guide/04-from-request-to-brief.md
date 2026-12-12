@@ -33,9 +33,9 @@ In the picture, `/next` is the thread: at any point it names the one step to tak
 
 ### Evidence and sources
 
-Every file you load becomes a numbered **source**: `F-01`, `F-02`, and so on. Sentinel keeps a copy in the workspace and replaces anything that looks like a secret (a password, a key, a token) with a placeholder such as `<SECRETO:credential>`; it lists what it replaced so you can check. It also flags passages that look like instructions to an AI and leaves them out of the analysis. When two sources contradict each other, Sentinel opens a blocking question instead of picking one. `/sources` lists the sources and lets you say which version governs.
+Every file you load becomes a numbered **source**: `F-01`, `F-02`, and so on. Sources live in the project's `1_sources/` folder, one sub-folder per kind of document: `request/`, `answers/`, `meetings/`, `conversations/`, `design/`, `technology/`, `regulations/`, `product/` and `quality/`. A file you drop in one of those folders *is* the source (Sentinel registers it where it is, with no copy); a file you pass from outside the project, such as `../compras/...`, is copied once into its kind folder. Sentinel replaces anything that looks like a secret (a password, a key, a token) in the file itself with a placeholder such as `<SECRETO:credential>`, keeps the original in `.sentinel/cache/originals/` (git-ignored, it never leaves your machine) and lists what it replaced so you can check. Sentinel also flags passages that look like instructions to an AI and leaves them out of the analysis. When two sources contradict each other, Sentinel opens a blocking question instead of picking one. `/sources` lists the sources and lets you say which version governs. A file left at the root of `1_sources/` is *unsorted*: it is registered but no cross-read and no precedence rule uses it until you give it a kind with `/sources ALTA_PROV --id F-NN --kind KIND`.
 
-The source register is `workspaces/_own/projects/ALTA_PROV/.sentinel/state/source_manifest.json`. A source loaded with `/sync` shows its role (its *authority*), for example `minutes` for committee minutes or `unclassified` when Sentinel cannot tell; `/sources ALTA_PROV --id F-06 --authority KIND` sets it.
+The source register is `workspaces/_own/projects/ALTA_PROV/.sentinel/state/source_manifest.json`. A source loaded with `/sync` shows its role (its *authority*), for example `minutes` for committee minutes or `unclassified` when Sentinel cannot tell; `/sources ALTA_PROV --id F-06 --authority KIND` sets it. Files Sentinel writes itself (a cross-read in `2_work/crosses/`, the harvest in `2_work/harvest/`) keep their row but are listed apart as Sentinel readings, and an agent analysis passed with `--source ANALYSIS.json` never gets a row.
 
 ### Gaps
 
@@ -198,6 +198,8 @@ These decide which parts of the brief are required. Sentinel proposes values fro
    /sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings --note "committee 2026-11-14"
    ```
 
+   A file from outside the project needs `--kind` (here `meetings`); Sentinel copies it once into `1_sources/meetings/`. If you saved the minutes straight into `workspaces/_own/projects/ALTA_PROV/1_sources/meetings/`, a bare `/sync ALTA_PROV` registers them where they are, with no copy and no `--kind`: the folder says the kind.
+
    Real result (abridged). Loading the same file twice is harmless: the second call answers `already_loaded` and writes nothing.
 
    ```json
@@ -333,8 +335,8 @@ What the real run showed:
      "project_id": "ALTA_PROV",
      "artifact": "gaps",
      "format": "interview",
-     "source": ".../01_discovery/gaps.md",
-     "path": ".../08_context_packs/exports/gaps-interview.md",
+     "source": ".../2_work/gaps.md",
+     "path": ".../3_deliverables/exports/gaps-interview.md",
      "deliverable": "working",
      "pending_marks": 0
    }
@@ -464,14 +466,14 @@ If you received many unrelated requests at once and are not sure how many projec
 
    | In | Out |
    |---|---|
-   | The answered file | A report at `workspaces/_own/projects/ALTA_PROV/2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `development_readiness.json` refreshed |
+   | The answered file | The answered file registered as a source in `workspaces/_own/projects/ALTA_PROV/1_sources/answers/answers_alta_en.md` (a file from outside the project is copied there once; if you answered a file inside `2_work/`, such as the interview script, Sentinel stores a dated snapshot `1_sources/answers/<YYYY-MM-DD>-<name>.md` and registers that), a report at `2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `.sentinel/state/discovery/development_readiness.json` refreshed |
 
    Real result of the first round (abridged; the real answer lists all 28 open ids):
 
    ```json
    {
      "event_id": "EVT-001",
-     "path": ".../07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+     "path": ".../2_work/answer_reports/answers_alta_en_gap_resolution_report.md",
      "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
      "answered": [],
      "partially_closed": [],
@@ -617,7 +619,7 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    ```json
    {
      "assumption_id": "DISC-005",
-     "path": ".../01_discovery/assumptions.md",
+     "path": ".../2_work/assumptions.md",
      "accepted": ["ASM-USERS-SCOPE"],
      "skipped_duplicates": [],
      "assumption_summary": {
@@ -716,7 +718,7 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    ```json
    {
      "challenge_id": "DISC-007",
-     "challenge_report": ".../01_discovery/challenge_report.md",
+     "challenge_report": ".../2_work/challenge_report.md",
      "merged": ["GAP-APPROVER-ABSENCE", "GAP-AUDIT-EXPORT"],
      "skipped_duplicates": [],
      "gap_counts": { "open": 31, "closed": 2, "blocking_open": 3, "total": 33, "challenge_origin": 2, "...": "..." }
@@ -781,14 +783,14 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
 
    | In | Out |
    |---|---|
-   | The domain | `workspaces/_own/projects/ALTA_PROV/2_work/context_requests/technology_context_request.md` (and the request register `ctx_lifecycle.json` next to it) |
+   | The domain | `workspaces/_own/projects/ALTA_PROV/2_work/context_requests/technology_context_request.md` (the request register is `.sentinel/state/context_requests/ctx_lifecycle.json`) |
 
    ```json
    {
      "project_id": "ALTA_PROV",
      "domain": "technology",
      "context_request_id": "CTX-001",
-     "path": ".../08_context_packs/requests/technology_context_request.md"
+     "path": ".../2_work/context_requests/technology_context_request.md"
    }
    ```
 
@@ -823,21 +825,21 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    { "context_request_id": "CTX-001", "from": "answered", "to": "closed", "via": "context-request", "reason": "contract confirmed" }
    ```
 
-4. Material the team keeps up to date (a design system, an architecture note) can live in the project as *domain context*. Put the file in the matching context folder of the project (technology, business, design or quality) and ask the assistant to pick up new files.
+4. Material the team keeps up to date (a design system, an architecture note) can live in the project as *domain context*. Put the file in the matching kind folder of the project (`technology/`, `product/`, `design/` or `quality/` under `1_sources/`) and ask the assistant to pick up new files.
 
-   **Tell the assistant:** "I put the design system notes in the design context folder of ALTA_PROV. Pick up the new files."
+   **Tell the assistant:** "I put the design system notes in the design folder of ALTA_PROV. Pick up the new files."
 
    **You'll see:** The assistant lists the new or changed files it picked up.
 
-   **What it means:** A file added as a plain source is recorded as a change, not as domain context.
+   **What it means:** The file you dropped is the source: Sentinel registers it where it is, with the kind of its folder, and reads it as domain context from then on.
 
-   Folders under `workspaces/_own/projects/ALTA_PROV/1_sources`: `01_business_context/`, `02_technology_context/`, `03_design_context/`, `04_quality_context/`.
+   Folders under `workspaces/_own/projects/ALTA_PROV/1_sources`: `product/` (business and product context), `technology/`, `design/`, `quality/`.
 
    ```text
    /sync ALTA_PROV
    ```
 
-   With no `--source`. In the real run it reported `"detected": 1, "processed": 1` and recorded `design_system_notes.md` as `F-07`. A file loaded with `/sync --source` is recorded as a change.
+   With no `--source`. In the real run it reported `"detected": 1, "processed": 1` and recorded `design_system_notes.md` as `F-07`. A file passed from outside with `/sync --source FILE --kind design` ends in the same place: Sentinel copies it once into `1_sources/design/` and registers the copy.
 
 **How you know it worked.** The request shows as closed, and the "pending domain" marks in the brief (`⏳ PENDING DOMAIN (GAP-X)`) disappear as the context arrives.
 
@@ -883,8 +885,8 @@ Checks on the brief, the PRD and the specs are in [Checking quality before handi
    ```json
    {
      "status": "inventoried",
-     "path": ".../02_requirements/prototype/inventory.json",
-     "view": ".../02_requirements/prototype/inventory.md",
+     "path": ".../.sentinel/state/prototype/inventory.json",
+     "view": ".../2_work/prototype/inventory.md",
      "prototypes": [ { "source": "F-08", "screens": 2, "elements": 7, "js_literals": 0 } ]
    }
    ```

@@ -52,7 +52,7 @@ Every command prints JSON on standard output. The fields to look at:
 | 5 | Unfavourable verdict: `/validate` not `VALID`, `/doctor` not `PASS` |
 | 6 | Workspace busy: another command holds the workspace lock (it waits 10 seconds first) |
 
-The durable project state is `state.json`. Values that can be recomputed live in `.sentinel/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/command_log.jsonl`; `/dashboard` adds nothing to it. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only look (such as `/status`, `/health`, `/next`, `/view`) change no document of the project and no answer. They still leave a trace: a line in `.sentinel/command_log.jsonl`, one in `.sentinel/state/command_protocol_log.md`, and the `last_command` record in `state.json`. Two of them also write their own result: `/health` refreshes `2_work/health/health_report.md` and `.json`, and `/view` writes its HTML page.
+The durable project state is `.sentinel/state/state.json`. Values that can be recomputed live in `.sentinel/cache/derived/state.json`. Every project command (all except `/init`, `/doctor` and `/dashboard`) appends one line to `.sentinel/state/command_log.jsonl`; `/dashboard` adds nothing to it. The full list is in the [command reference](16-command-reference.md#exit-codes). Commands that only look (such as `/status`, `/health`, `/next`, `/view`) change no document of the project and no answer. They still leave a trace: a line in `.sentinel/state/command_log.jsonl`, one in `.sentinel/state/command_protocol_log.md`, and the `last_command` record in `state.json`. Two of them also write their own result: `/health` refreshes `2_work/health/health_report.md` and `.sentinel/state/health_report.json`, and `/view` writes its HTML page.
 
 ## When to hand off
 
@@ -391,8 +391,8 @@ Which files are safe to share is in the table under [Handing off to the delivery
      "accepted": [ "IFB-001" ],
      "rejected": [],
      "staleness": [],
-     "source": ".../07_changes/05_implementation_feedback/feedback_alta_en.json",
-     "report": ".../07_changes/05_implementation_feedback/feedback_report.md"
+     "source": ".../.sentinel/state/implementation_feedback/feedback_alta_en.json",
+     "report": ".../2_work/implementation_feedback/feedback_report.md"
    }
    ```
 
@@ -456,7 +456,7 @@ Besides the Markdown files, Sentinel builds pages you open in the browser. They 
 | **User manual** | A printable manual of a prototype, screen by screen | An HTML prototype and `/prototype --manual` | "Show me the user manual" | `views/prototype-manual.html` |
 | **Release summary** | The status of each release of a split project | `/split --confirm` | "Show me the release summary" | `views/release-guide.html` |
 
-Every path is under `workspaces/_own/projects/ALTA_PROV/.sentinel/cache/packs`. There is no page for the test cases (they are Markdown under `3_deliverables/tests`) and no page that compares versions of the specs, the PRD or the backlog.
+Every path is under `workspaces/_own/projects/ALTA_PROV/3_deliverables/views`. There is no page for the test cases (they are Markdown under `3_deliverables/tests`) and no page that compares versions of the specs, the PRD or the backlog.
 
 Real results for this project (abridged; the pages were built in this order):
 
@@ -504,7 +504,7 @@ Real result (two projects in the folder):
 
 The command writes `dashboard.html` at `--root` (by default the folder you run it from). It is self-contained and opens offline. In a clone it is git-ignored because it can embed local workspace Markdown; with the plugin or the wheel it lands in your project folder, where nothing ignores it, so keep it out of commits yourself. Treat it as a rebuildable snapshot, not as a source of truth: it is not refreshed by other commands, so rerun `/dashboard` whenever workspace state changes.
 
-The dashboard lists every folder under `workspaces/` that has a `state.json` and a valid project id. It skips `_template` and any folder commands could not act on, and it does not read release series: it shows each project as a whole. `--release` is not supported.
+The dashboard lists every project folder under `workspaces/<client>/projects/` (the projects of `_own` first, then each client by name) that has a valid project id. It skips `_template` and any folder commands could not act on, and it does not read release series: it shows each project as a whole. `--release` is not supported.
 
 #### What it shows
 
@@ -575,7 +575,7 @@ python -m sentinel /view ALTA_PROV --artifact prd --open
 
 `/view` is read-only: it never changes a governed artifact. If the source artifact does not exist yet, it refuses with exit 4 (`Artifact not generated yet for /view: ...`) and the next step names the command that makes that artifact: `/prototype PROJECT_ID --inventory` for `prototype`, `/prototype PROJECT_ID --trace --source TRACE.json` for `prototype-trace`, `/prototype PROJECT_ID --manual --source MANUAL.json` for `prototype-manual`, and `/next PROJECT_ID` for the rest (the release guide, for one, is made by the step `/next` names); run that command first. In a Spanish workspace the message starts `El artefacto todavía no se generó para /view:`. The `diagrams` view needs the brief instead: without one it refuses with exit 4 and the next step "Run /brief PROJECT_ID first." (see [Diagrams](#diagrams)). An unknown name, such as `quality`, is refused with exit 2 and the list of the 13 valid names.
 
-**Output path.** The file is `workspaces/<PROJECT_ID>/08_context_packs/views/<artifact>.html`. With `--release rN` it is `workspaces/<PROJECT_ID>/08_context_packs/rN/views/<artifact>.html`. The workspace `.gitignore` keeps both paths out of git (a workspace created before release views were ignored gets the rule on its next `/init`, `/ingest` or release command). Views are safe to delete: rebuild them any time. The Markdown stays the source of truth; do not edit the HTML.
+**Output path.** The file is `workspaces/<client>/projects/<PROJECT_ID>/3_deliverables/views/<artifact>.html` (`<client>` is `_own` when the project has none). With `--release rN` it is `3_deliverables/releases/R<n>/views/<artifact>.html` in the same project. The workspace `.gitignore` keeps both paths out of git (a workspace created before release views were ignored gets the rule on its next `/init`, `/ingest` or release command). Views are safe to delete: rebuild them any time. The Markdown stays the source of truth; do not edit the HTML.
 
 #### The 13 artifacts
 
@@ -710,7 +710,7 @@ next step: /prototype ALTA_PROV --manual --source MANUAL.json (skill: sentinel-p
 `/next` does not lead to the manual: you ask for it. The manual file names the prototype by its source id (here `F-04`; read it in the inventory, because the same prototype can be another number in your project), and a manual written for an id that is not an inventoried prototype is refused. Real result of `--manual`:
 
 ```json
-{ "status": "written", "prototype": "F-04", "screens_with_manual": 1, "screens_without_manual": 1, "view": ".../02_requirements/prototype/manual.md" }
+{ "status": "written", "prototype": "F-04", "screens_with_manual": 1, "screens_without_manual": 1, "view": ".../3_deliverables/prototype/manual.md" }
 ```
 
 | In | Out |
@@ -802,7 +802,7 @@ For a split project the file is `3_deliverables/releases/release-guide.md` and t
 - The health check warns about hand edits: see [You edited a file by hand](13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand), and note that a hand edit is a warning, not a block.
 - Another chat is working on the same project: commands wait 10 seconds, then refuse. Wait for it to finish.
 
-The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent events in order.
+The project state is `.sentinel/state/state.json`. `/retrieve ALTA_PROV --timeline` lists recent events in order.
 
 ## Several projects for the same client
 
@@ -810,7 +810,7 @@ The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent
 
 **What to do.**
 
-1. Keep one folder per client and create one project per piece of work inside it. Work from the client folder.
+1. Keep one folder per client and create one project per piece of work inside it. With `--client COMPRAS` the client folder is `workspaces/COMPRAS/`, with its own `CLIENT.md` and `projects/`; it is the unit a team versions in git.
 
    **Tell the assistant:** "Create two projects for the same client: ALTA_PROV and ALTA_CATALOGO."
 
@@ -819,11 +819,11 @@ The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent
    **What it means:** A document that serves two projects is loaded in each. Name projects by the work, not the client; see [Organizing folders](03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
 
    ```text
-   /init ALTA_PROV
-   /init ALTA_CATALOGO
+   /init ALTA_PROV --client COMPRAS
+   /init ALTA_CATALOGO --client COMPRAS
    ```
 
-   Each project gets its own folder under `workspaces/`.
+   Each project gets its own folder under `workspaces/COMPRAS/projects/`; later commands take only the project id.
 
 2. See them side by side.
 
@@ -844,7 +844,7 @@ The project state is `state.json`. `/retrieve ALTA_PROV --timeline` lists recent
 **If something goes wrong.**
 
 - The assistant says the name differs only in letter case from an existing project ("differs only in letter case from the existing workspace"): names are case-sensitive but Windows folders are not. Use the existing name.
-- In a clone of the framework, the clone is the folder, so every client would share one dashboard. Keep one clone per client, or use the plugin or the wheel, which run in any folder.
+- In a clone of the framework, one dashboard covers every client under `workspaces/`. If each client needs its own dashboard, keep one clone per client, or use the plugin or the wheel, which run in any folder.
 
 ## Next
 

@@ -551,7 +551,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 
 | Goes in | Comes out |
 | --- | --- |
-| `../compras/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view), `4_changes/CHG-001/3_deliverables/brief` (requirements, extraction, brief) |
+| `../compras/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | The documents in `4_changes/CHG-001/1_sources` (`request/`, `answers/`, `technology/` for the baseline, `design/` for the prototype); `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view, extraction), `4_changes/CHG-001/3_deliverables/brief` (requirements, brief) |
 | The final brief | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
 | `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
 
@@ -964,7 +964,7 @@ The change of the previous scenario (`CHG-001`, approval of supplier registratio
 
 | Goes in | Comes out |
 | --- | --- |
-| The sealed final brief of the change | `4_changes/CHG-001/2_work/series` (proposal, confirmed cut, index, release guide, dated moves) and `4_changes/CHG-001/3_deliverables/releases/R<n>/project-brief.md` |
+| The sealed final brief of the change | `4_changes/CHG-001/2_work/series` (assessment, dated moves), the index and the release guide in `4_changes/CHG-001/3_deliverables/releases/`, and `4_changes/CHG-001/3_deliverables/releases/R<n>/project-brief.md` |
 | `--release rN` with `--change CHG-001` | `4_changes/CHG-001/3_deliverables/releases/R<n>/specs`, `4_changes/CHG-001/3_deliverables/releases/R<n>/backlog` (slice plan), the stories in `3_deliverables/backlog` |
 | The closing check of a release | The release closed in `partition.json`, evidence kept |
 | A late answer | A new requirement (`REQ-EARS-010`) and a unit that `/next` asks you to move |
@@ -1010,19 +1010,19 @@ The Purchasing team started the supplier registration project before using Senti
 
    ```json
    {
-     "change_id": "CHG-001",
+     "event_id": "EVT-001",
      "source_id": "F-02",
      "source_authority": {
        "source_id": "F-02",
-       "authority": "unclassified",
-       "next_step": "F-02 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-02 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...)."
+       "authority": "client_document"
      },
-     "path": "workspaces/_own/projects/ALTA_PROV/1_sources/backlog-team.md",
+     "impact_report": "workspaces/_own/projects/ALTA_PROV/2_work/sync_reports/backlog-team_impact_report.md",
+     "path": "workspaces/_own/projects/ALTA_PROV/1_sources/product/backlog-team.md",
      "affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]
    }
    ```
 
-   (abridged). The ten lines are lines of the backlog the file could not tie to any question. Nothing changed: no question closed, no story created. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. Set the source kind (`/sources --id F-02 --authority KIND`) when a rule of precedence may have to settle a contradiction with it.
+   (abridged). The ten lines are lines of the backlog the file could not tie to any question. Nothing changed: no question closed, no story created. If a decision in the old material still holds, write it as an answer to the matching question, or ask the assistant for a cited analysis. The kind `product` gives the file its authority (`client_document`); change it with `/sources --id F-02 --authority KIND` when a rule of precedence may have to settle a contradiction with it.
 
 2. **Ask what is next.** Sentinel asks for the brief settings once. The backlog warning rides along in the text until someone acts on it.
 
@@ -1072,7 +1072,7 @@ The Purchasing team started the supplier registration project before using Senti
 | Goes in | Comes out |
 | --- | --- |
 | The team brief, with `/ingest` | The main request `F-01`, questions in `2_work/gaps.md`, the interview script |
-| The team backlog, with `/sync` | Source `F-02` (authority `unclassified`) in `1_sources`, with the questions it touches; no story |
+| The team backlog, with `/sync` | Source `F-02` (kind `product`, authority `client_document`) in `1_sources/product`, with the questions it touches; no story |
 | `/brief --genesis brownfield-extension`, `/extract` | The brief settings confirmed once; `.sentinel/state/extraction/inventory.json` (11 elements) |
 
 ### What you have now

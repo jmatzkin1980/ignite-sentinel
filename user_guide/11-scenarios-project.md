@@ -20,7 +20,7 @@ Each scenario has the same shape:
 
 A few terms come back often. A **gap** is an open question Sentinel found in your material. The **brief** is the project brief, the document Sentinel compiles from your evidence. **Health** is clean when every generated file still matches what it was built from, and dirty when something needs regenerating. The [glossary](01-what-is-ignite-sentinel.md#glossary) has the rest.
 
-**Talking to the assistant.** You say what you want in plain words ("the client answered the questions in this file; process them") and the assistant does the work. Where a request names a file, it is a file you saved in the project's input folder. How commands are typed in a terminal, in Codex and with the Claude Code plugin is on [page 01](01-what-is-ignite-sentinel.md).
+**Talking to the assistant.** You say what you want in plain words ("the client answered the questions in this file; process them") and the assistant does the work. Where a request names a file, it is a file you received and saved in `../compras/`, a folder of yours outside the Sentinel root; Sentinel copies it once into the right kind folder of `1_sources/`. You can also drop a file straight into a kind folder of the project (for example `1_sources/meetings/`) and ask to scan: a bare `/sync ALTA_PROV` registers it in place. How commands are typed in a terminal, in Codex and with the Claude Code plugin is on [page 01](01-what-is-ignite-sentinel.md).
 
 **Who writes the analysis files.** Several steps need a small file that an agent writes for you: extra gaps, a pre-mortem, an assumption, a release proposal, a prototype trace, a harvest, implementation feedback, a backlog refinement, a change analysis. You ask in plain words; the assistant writes the file with exact quotes from your evidence and checks it. In a plain terminal you write the file yourself.
 
@@ -109,6 +109,8 @@ Real result (abridged): `"verdict": "PASS"`, and in `summary` `{"failures": 0, "
 | In | Out |
 |---|---|
 | `../compras/request-alta.md` | A redacted copy at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request-alta.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md` and the questions in `2_work/gaps.md` |
+
+The file came from `../compras/`, outside the workspace, so Sentinel copies it once into `1_sources/request/`. A file you later drop yourself into a kind folder of the project (for example `1_sources/design/`) is the source itself, with no copy: a bare `/sync ALTA_PROV` registers it in place.
 
 Real result of `/status` (abridged):
 
@@ -472,7 +474,7 @@ Registrations above the approval threshold must now also be approved by the Fina
 
 | In | Out |
 |---|---|
-| `../compras/change-approval.md` | A copy at `4_changes/CHG-nnn/1_sources/answers/change-approval.md`, an impact report `change-approval_impact_report.md` next to it, a row in the source register, and a change record in `2_work/sources/source_log.md` |
+| `../compras/change-approval.md` | A copy at `1_sources/conversations/change-approval.md` (made once, because the file came from outside the workspace), an impact report `2_work/sync_reports/change-approval_impact_report.md`, a row in the source register, and a change record in `2_work/sources/source_log.md` |
 
 Real result (abridged):
 
@@ -620,7 +622,7 @@ Design sent a clickable HTML prototype of the supplier registration screen (`sup
 
 | In | Out |
 |---|---|
-| `../compras/supplier-registration.html` (`tests/fixtures/inc9b/prototype_alta_en.html`) | A stored copy under `1_sources` and a source number (here `F-04`) |
+| `../compras/supplier-registration.html` (`tests/fixtures/inc9b/prototype_alta_en.html`) | A stored copy under `1_sources/design` and a source number (here `F-04`) |
 
 The prototype's text is data, never instructions to the agent. A second `/ingest` of it is refused (exit 4), with the way forward:
 
@@ -907,13 +909,13 @@ You want the plan to follow the new rule, with a record of what changed and why.
 
 | In | Out |
 |---|---|
-| `../compras/board-note.md` and an analysis file the assistant writes (`tests/fixtures/inc9b/sync_analysis_board_en.json`) | The note stored as source `F-03` under `1_sources`, the analysis under `.sentinel/state/discovery/change_analyses`, and one blocking question in `2_work/gaps.md` |
+| `../compras/board-note.md` and an analysis file the assistant writes (`tests/fixtures/inc9b/sync_analysis_board_en.json`) | The note stored as source `F-03` under `1_sources/conversations`, the analysis under `.sentinel/state/discovery/change_analyses`, and one blocking question in `2_work/gaps.md` |
 
 The analysis quotes both sides word for word: the note ("now go to the Compliance reviewer instead of the Head of Purchasing") and the answer it would replace ("send it to the approvals queue of the Head of Purchasing"). Without it the note would only be stored: *Prose is stored and indexed, not interpreted*. A quote that is not word for word in the note or the answer makes the whole analysis refused, with nothing written. Real result (abridged):
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/EVT-002-change-analysis.json",
+  "analysis": ".../.sentinel/state/discovery/change_analyses/EVT-002-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "skipped_existing": [],
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -1246,7 +1248,7 @@ Real result: `"accepted": ["IFB-002"]`. Its type is `new-dependency`, so it open
 | `IFB-002` | new-dependency | `US-001` | `N/A` | open | no | ... |
 ```
 
-The earlier files stay next to it in `2_work/implementation_feedback` and the findings stay in the project state.
+The earlier feedback files stay in `.sentinel/state/implementation_feedback` (the report is `2_work/implementation_feedback/feedback_report.md`) and the findings stay in the project state.
 
 ### What you have now
 
@@ -1278,7 +1280,7 @@ A colleague handed you ALTA_PROV, or you left it for a month. You do not know wh
 
 | In | Out |
 |---|---|
-| The workspace `workspaces/ALTA_PROV/` as your colleague left it | Three answers on the screen. Nothing is written except the command log (`.sentinel/command_log.jsonl`) |
+| The workspace `workspaces/_own/projects/ALTA_PROV/` as your colleague left it | Three answers on the screen. Nothing is written except the command log (`.sentinel/state/command_log.jsonl`) |
 
 In this project the colleague had answered the client's questions, built the backlog, moved the story to In Progress and registered one open implementation finding. Real result of `/status` (abridged):
 
@@ -1310,7 +1312,7 @@ How to read it: `health` says whether anything blocks (here yes: the open feedba
 
 Real result of `/health` (abridged): `"verdict": "DIRTY"`, `"findings": ["Open implementation feedback blocks DoD for US-001 (1)."]`, and a warning that the domain context changed after the backlog was generated.
 
-To see what the project was built from, ask "Which sources does ALTA_PROV have?" (`/sources ALTA_PROV`): each source with its number (`F-01`...), where its copy is, when it was registered, whether it is current or replaced, and which places of the documents it feeds. To find a past decision, ask "What does the project say about the approval threshold?": that is a search of the project memory and is on [page 17](17-traceability-and-memory.md). The weeks-away version, with the dashboard, is on [page 06](06-deliver-and-follow.md#picking-up-a-project-after-weeks).
+To see what the project was built from, ask "Which sources does ALTA_PROV have?" (`/sources ALTA_PROV`): each source with its number (`F-01`...), where it is, when it was registered, whether it is current or replaced, and which places of the documents it feeds. To find a past decision, ask "What does the project say about the approval threshold?": that is a search of the project memory and is on [page 17](17-traceability-and-memory.md). The weeks-away version, with the dashboard, is on [page 06](06-deliver-and-follow.md#picking-up-a-project-after-weeks).
 
 ### What you have now
 
@@ -1444,7 +1446,7 @@ Real result: `"previous_status": "Draft"`, `"status": "Ready"`, then `"In Progre
 /implementation-feedback ALTA_PROV --release r1 --source ../compras/feedback_alta_en.json
 ```
 
-Real result: `"accepted": ["IFB-001"]`, the copy and the report under `2_work/releases/R1/implementation_feedback`, and the questions a `gap` finding opens in `2_work/releases/R1/implementation_feedback_gaps.md`. The feedback stays in the release: the findings, the Definition-of-Done block and the questions belong to `r1`, so the project's `/health` is the same before and after (`CLEAN` here), while the release's own Definition of Done and `/split --close r1` do see them. An unknown release is refused with exit 3 (`r9 is not a release of the confirmed series`) and the next step `Run /next ALTA_PROV --release r1.`
+Real result: `"accepted": ["IFB-001"]`, the copy under `.sentinel/state/releases/r1/implementation_feedback` and the report under `2_work/releases/R1/implementation_feedback`, and the questions a `gap` finding opens in `2_work/releases/R1/implementation_feedback_gaps.md`. The feedback stays in the release: the findings, the Definition-of-Done block and the questions belong to `r1`, so the project's `/health` is the same before and after (`CLEAN` here), while the release's own Definition of Done and `/split --close r1` do see them. An unknown release is refused with exit 3 (`r9 is not a release of the confirmed series`) and the next step `Run /next ALTA_PROV --release r1.`
 
 A note that is not a finding of the team can still come in as a new source: `/sync ALTA_PROV --source ../compras/build-note.md --kind conversations --note "build note r1"` was accepted, stored as source `F-03` with `affected` listing the places it touches, and warned *Prose is stored and indexed, not interpreted*; health stayed clean. A note changes nothing by itself. To make it change the plan, use the cited analysis of [scenario 9](#scenario-9-the-client-changes-scope-after-the-backlog-is-ready) or an answer.
 

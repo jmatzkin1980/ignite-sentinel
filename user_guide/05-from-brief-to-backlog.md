@@ -69,8 +69,8 @@ Real result (abridged):
 {
   "prd_id": "PRD-001",
   "spec_id": "SPEC-001",
-  "prd_path": ".../03_specs/prd.md",
-  "path": ".../03_specs/specs.md",
+  "prd_path": ".../3_deliverables/prd/prd.md",
+  "path": ".../3_deliverables/specs/specs.md",
   "prd_section_readiness": { "coverage_score": 0.385, "sections_populated": 5, "sections_total": 13, "...": "..." },
   "warnings": [ "PRD section 2 (Scope) is below threshold; feed it via `GAP-PRODUCT-ASIS-TOBE`.", "..." ],
   "specs_gate": { "threshold": 0.75, "strict": false, "below_threshold": true }
@@ -120,9 +120,9 @@ Skill `sentinel-compose`. The file has `blocks` with a PRD `section` and `paragr
   "composition_id": "PRD-002",
   "accepted": [ "COMP-001" ],
   "rejected": [],
-  "source": ".../03_specs/compositions/composition_alta_en.json",
-  "report": ".../03_specs/compositions/composition_report.md",
-  "prd": ".../03_specs/prd.md"
+  "source": ".../.sentinel/state/compositions/composition_alta_en.json",
+  "report": ".../2_work/compositions/composition_report.md",
+  "prd": ".../3_deliverables/prd/prd.md"
 }
 ```
 
@@ -147,7 +147,7 @@ For a change to something already built, say it the same way ("Compose the PRD o
 
 | In | Out |
 |---|---|
-| The PRD and the spec units | `workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-001.md`, `3_deliverables/backlog/US-001.md`, `3_deliverables/backlog/BACKLOG.md`, `3_deliverables/backlog/SLICE-PLAN.md`, and under `.sentinel/cache/packs` the files `implementation_readiness.json` and `slice_plan.json` |
+| The PRD and the spec units | `workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-001.md`, `3_deliverables/backlog/US-001.md`, `3_deliverables/backlog/BACKLOG.md`, `3_deliverables/backlog/SLICE-PLAN.md`, and under `.sentinel/state/backlog` the files `implementation_readiness.json` and `slice_plan.json` |
 
 Real result of `/backlog` (abridged):
 
@@ -156,11 +156,11 @@ Real result of `/backlog` (abridged):
   "epic_id": "EPIC-001",
   "story_id": "US-001",
   "acceptance_id": "AC-001",
-  "path": ".../04_backlog/EPIC-001.md",
+  "path": ".../3_deliverables/backlog/EPIC-001.md",
   "story_count": "1",
   "epic_count": "1",
-  "backlog_board": ".../04_backlog/BACKLOG.md",
-  "slice_plan": ".../04_backlog/SLICE-PLAN.md",
+  "backlog_board": ".../3_deliverables/backlog/BACKLOG.md",
+  "slice_plan": ".../3_deliverables/backlog/SLICE-PLAN.md",
   "...": "..."
 }
 ```
@@ -297,9 +297,9 @@ Whatever is missing stays visible as `[PENDING INPUT]` or `[PENDING DOMAIN CONTE
      "accepted": [ "BREF-001" ],
      "unchanged": [],
      "rejected": [],
-     "source": ".../04_backlog/refinements/refinement_alta_en.json",
-     "report": ".../04_backlog/refinements/refinement_report.md",
-     "backlog": ".../04_backlog/EPIC-001.md"
+     "source": ".../.sentinel/state/refinements/refinement_alta_en.json",
+     "report": ".../2_work/refinements/refinement_report.md",
+     "backlog": ".../3_deliverables/backlog/EPIC-001.md"
    }
    ```
 
@@ -360,7 +360,7 @@ Real result (abridged):
 {
   "test_cases": [ "TC-001" ],
   "count": 1,
-  "audit": ".../05_quality/backlog_readiness_audit.md",
+  "audit": ".../2_work/quality/backlog_readiness_audit.md",
   "verdict": "PARTIAL",
   "story_quality": {
     "US-001": { "story_id": "US-001", "score": 0.833, "status": "WARN", "verdict": "review-before-handoff", "threshold": 0.8, "...": "..." }
@@ -424,9 +424,9 @@ Checks 4 and 5 need nothing from the agent.
 
 | In | Out |
 |---|---|
-| The whole workspace | The trace graph and matrix under `workspaces/_own/projects/ALTA_PROV/3_deliverables/traceability` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` and `health_report.json` in the same folder |
+| The whole workspace | The trace graph and matrix under `workspaces/_own/projects/ALTA_PROV/3_deliverables/traceability` (`traceability_graph.md`, `traceability_matrix.md`), the health report `2_work/health/health_report.md`, and their JSON (`traceability_graph.json`, `health_report.json`) in `.sentinel/state/` |
 
-Checks 1 to 3: `/challenge`, `/scrutinize`, `/self-review --sufficiency`, `/self-review --crosses`, `/scrutinize --mode anchors`, `/self-review`, `/compose` (skills `sentinel-challenge`, `sentinel-scrutiny`, `sentinel-self-review`, `sentinel-compose`). `/quality` answers `PASS`, `ATTENTION` (its audit in `3_deliverables/tests` names the stories to fix) or `PARTIAL`; `/validate` answers `VALID`, with warnings such as "assumption ASM-001 is not used anywhere in the body"; `/status` answers `READY`, `READY_WITH_WARNINGS` or `NOT_READY`.
+Checks 1 to 3: `/challenge`, `/scrutinize`, `/self-review --sufficiency`, `/self-review --crosses`, `/scrutinize --mode anchors`, `/self-review`, `/compose` (skills `sentinel-challenge`, `sentinel-scrutiny`, `sentinel-self-review`, `sentinel-compose`). `/quality` answers `PASS`, `ATTENTION` (its audit `2_work/quality/backlog_readiness_audit.md` names the stories to fix) or `PARTIAL`; `/validate` answers `VALID`, with warnings such as "assumption ASM-001 is not used anywhere in the body"; `/status` answers `READY`, `READY_WITH_WARNINGS` or `NOT_READY`.
 
 Real results for this run: `/health` answers `"verdict": "CLEAN"` with no findings and no warnings. `/validate` answers `"verdict": "VALID"` with no findings, and its warnings say how thin the documents still are (abridged):
 
@@ -478,10 +478,10 @@ Which questions to close to change that verdict is on [Deliver and follow](06-de
 
 - **Regenerating the brief** (for example after `/brief` again with the same settings) leaves the old PRD, specs and backlog in place, but they no longer match the new brief. `/validate` still says `VALID`, and `/next` asks for the specs again (real result: `"key": "specs"`, `"command": "/specs ALTA_PROV"`), then the backlog. Run `/specs`, then `/backlog`, then `/quality`. Refinements you accepted and the story statuses are kept.
 - **New answers** (`/resolve-gaps`) do the same: `/next` says *Regenerate what the change made stale* and names `/specs`, then `/backlog`. Health is dirty until you do it, so `/backlog`, `/quality` and `/refine-backlog` wait.
-- **Editing a governed file by hand** (the brief, a story, the PRD) is a warning, not a block. `/health` stays `CLEAN` and no command refuses; it reports the file and says the next command that writes it keeps a copy under `.sentinel/hand_edits/`. Real warning after a line was appended to the brief by hand:
+- **Editing a governed file by hand** (the brief, a story, the PRD) is a warning, not a block. `/health` stays `CLEAN` and no command refuses; it reports the file and says the next command that writes it keeps a copy under `.sentinel/cache/hand_edits/`. Real warning after a line was appended to the brief by hand:
 
   ```text
-  "Governed artifact edited outside the CLI: 3_deliverables/brief/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/hand_edits/ before it may change the file."
+  "Governed artifact edited outside the CLI: 3_deliverables/brief/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/cache/hand_edits/ before it may change the file."
   "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 3_deliverables/brief/project-brief.md. Reconcile by regenerating /specs through the CLI once the change is reviewed, or confirm the change is immaterial. Nothing was rewritten."
   ```
 

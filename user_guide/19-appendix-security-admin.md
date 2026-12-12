@@ -23,7 +23,7 @@ This section is for people who run Ignite Sentinel on a company laptop or a clie
 
 - It needs **Python 3.10+** and a **writable folder**. Nothing else is mandatory: the core uses only the Python standard library.
 - It makes **no network calls**, with one exception that you start yourself: `/setup --semantic-memory` downloads one model (about 512 MB) from `huggingface.co`. Client content never leaves the machine; the other network use belongs to the tools around Sentinel (your agent, GitHub, VS Code), which have their own approvals. The one exception is described in [Semantic embeddings](#semantic-embeddings) and in the [threat model, T5](#t5--network-exfiltration).
-- Everything it produces is plain text under `workspaces/<PROJECT_ID>/`.
+- Everything it produces is plain text under `workspaces/<client>/projects/<PROJECT_ID>/` (`<client>` is `_own` when the project has none).
 
 Pick your install on the [install page](02-install.md); the rest of this section covers what to do when a piece is blocked.
 
@@ -40,12 +40,12 @@ Pick your install on the [install page](02-install.md); the rest of this section
 
 ### No-install mode
 
-Run from a clone or the extracted ZIP, with no `pip` at all. `input\client_requirement\request.md` is your own request file; to try the example, copy `tests\fixtures\inc9b\request_alta_en.md` from the repository to that path first:
+Run from a clone or the extracted ZIP, with no `pip` at all. `..\compras\request.md` is your own request file, in a folder of yours outside the clone; to try the example, copy `tests\fixtures\inc9b\request_alta_en.md` from the repository to that path first:
 
 ```powershell
 python -m sentinel /doctor
 python -m sentinel /init ALTA_PROV
-python -m sentinel /ingest ALTA_PROV --source input\client_requirement\request.md
+python -m sentinel /ingest ALTA_PROV --source ..\compras\request.md
 ```
 
 On Windows, if `python` is the Microsoft Store alias, `.\installers\sentinel.ps1 /doctor` finds a real interpreter.
@@ -205,7 +205,7 @@ Technical requirements:
   on an approved machine; without any model the framework still works.
 
 How it works:
-- Project artifacts stay in local files under workspaces/[PROJECT_ID]/.
+- Project artifacts stay in local files under workspaces/[CLIENT]/projects/[PROJECT_ID]/.
 - The local memory is a rebuildable index, not the source of truth.
 - Without LanceDB the framework runs in a deterministic json-hybrid mode; its
   health check reports a warning for the optional piece and still passes.
@@ -252,17 +252,17 @@ Every control below is checked by a test in `tests/` and most of them also by `p
 
 ## System in one paragraph
 
-A business analyst (BA) gives Sentinel source documents: requirements, transcripts, specs. The runtime, a Python package with no mandatory third-party dependency, copies them into a workspace (`workspaces/<PROJECT_ID>/`), extracts gaps and units, and compiles governed Markdown artifacts (brief, specs, backlog), plus local HTML views and a dashboard. An agent (Claude Code, Codex, Kilo Code) can drive the commands and propose contributions, but the runtime validates each one against a verbatim citation before it touches an artifact. Sentinel is installed from a clone of the repository, as a Claude Code plugin (from the marketplace or a release archive), or as a wheel; a clone can also build a single-file `.pyz` locally. The plugin has an optional second plugin for MCP, which installs disabled.
+A business analyst (BA) gives Sentinel source documents: requirements, transcripts, specs. The runtime, a Python package with no mandatory third-party dependency, keeps them in a workspace (`workspaces/<client>/projects/<PROJECT_ID>/1_sources/`, copied once when they come from outside it), extracts gaps and units, and compiles governed Markdown artifacts (brief, specs, backlog), plus local HTML views and a dashboard. An agent (Claude Code, Codex, Kilo Code) can drive the commands and propose contributions, but the runtime validates each one against a verbatim citation before it touches an artifact. Sentinel is installed from a clone of the repository, as a Claude Code plugin (from the marketplace or a release archive), or as a wheel; a clone can also build a single-file `.pyz` locally. The plugin has an optional second plugin for MCP, which installs disabled.
 
 ## Assets
 
 | Asset | Where it lives | Why it matters |
 |-------|----------------|----------------|
-| Client source documents | The BA's original files, and their copy in `workspaces/<PROJECT_ID>/00_raw/` | Confidential business information, sometimes personal data or credentials pasted by mistake |
-| Derived artifacts | `workspaces/<PROJECT_ID>/01_discovery/` to `.sentinel/cache/packs` | Same confidentiality as the sources, plus the BA's decisions |
-| Release series working copies | `workspaces/<PROJECT_ID>/.series_work/<rN>/`, one per release built with `--release` | A full copy of the workspace for that release, client sources (`1_sources`) and change copies (`1_sources`) included |
-| Local memory index | `workspaces/<PROJECT_ID>/` (JSON, or LanceDB when enabled) | A searchable copy of the text |
-| Views and dashboard | `workspaces/<PROJECT_ID>/08_context_packs/views/*.html`, release views in `.sentinel/cache/packs<rN>/views/*.html`, `dashboard.html` | Rendered copies of the artifacts, opened from disk |
+| Client source documents | The BA's original files, and the sources in `workspaces/<client>/projects/<PROJECT_ID>/1_sources/` (and `4_changes/CHG-nnn/1_sources/`); when a source held a secret, its unmasked original in `.sentinel/cache/originals/<F-NN>/` (git-ignored, never leaves the machine) | Confidential business information, sometimes personal data or credentials pasted by mistake |
+| Derived artifacts | `2_work/`, `3_deliverables/`, `4_changes/CHG-nnn/2_work/` and `3_deliverables/`, the state in `.sentinel/state/` and the packs in `.sentinel/cache/packs/` of each project | Same confidentiality as the sources, plus the BA's decisions |
+| Release series working copies | `.sentinel/cache/series/<rN>/` of the project, one per release built with `--release` | A full copy of the workspace for that release, client sources (`1_sources`) and change sources (`4_changes/CHG-nnn/1_sources`) included |
+| Local memory index | `.sentinel/cache/memory/` of the project (JSON, or LanceDB when enabled) | A searchable copy of the text |
+| Views and dashboard | `3_deliverables/views/*.html` of the project, release views in `3_deliverables/releases/R<n>/views/*.html`, `dashboard.html` | Rendered copies of the artifacts, opened from disk |
 | Browser storage of the views | The browser's `localStorage` for `file://` pages | Feedback comments, guided answers and readiness marks the BA enters in a view stay there until cleared (see below) |
 | The BA's machine and project | Everything outside the workspace | Sentinel runs with the BA's user rights |
 | The release channel | Tags, releases and the `stable` branch on GitHub | What every installation trusts |
@@ -346,7 +346,7 @@ A source contains a private key, cloud key, token, JWT, URL with credentials, co
 - `token`: GitHub (`ghp_`, `gho_`, `ghu_`, `ghs_`, `ghr_`, `github_pat_`), GitLab (`glpat-`), Slack (`xoxb-`, `xoxp-` and similar), OpenAI / Anthropic style `sk-…`, Stripe secret and restricted keys (`sk_live_`, `sk_test_`, `rk_live_`, `rk_test_`), Stripe webhook secrets (`whsec_`), npm (`npm_`), SendGrid (`SG.…`), and `Bearer` tokens of 24 characters or more;
 - `credential`: a key-value line whose key is `password`, `passwd`, `pwd`, `secret`, `client_secret`, `api_key` / `apikey`, `access_key`, `secret_key`, `token` or `access_token` / `auth_token` / `api_token` / `refresh_token` (also with a prefix such as `DB_PASSWORD`, and quoted as in JSON or YAML), followed by `=` or `:` and a value. Only the value is redacted. The value must look like a secret: at least 6 characters with a letter and a digit, or at least 20 characters of key-like charset. Placeholders (`<your password>`, `***`, `xxxx`, `${VAR}`, `{{VAR}}`, `%VAR%`, `your-…`, `example…`) and prose (`Password: required`) are not redacted.
 
-Not detected: a credential with no key in front of it, a value that is a single plain word (`changeme`), a credential in a table cell or prose ("the password is …"), and provider formats not listed above. The BA's original file is only read; the workspace copy and everything extracted from it carry `<SECRETO:type>` instead. Each redaction is logged in `2_work/secret_alerts.md` with type, line and a SHA-256 fingerprint, never the value. False positives are allowlisted by fingerprint. Memory redacts everything it indexes. `/view` and the exports refuse to write an output that carries a secret or a reference to another workspace. Personal data is reported only, opt-in, in `2_work/pii_report.md`. In a clone, `/doctor` runs "tracked files carry no secrets" (`tracked_secrets_check`) over `git ls-files` and "workspaces/ is ignored by git" (`workspaces_ignored_check`), which fails when a new workspace would be committable.
+Not detected: a credential with no key in front of it, a value that is a single plain word (`changeme`), a credential in a table cell or prose ("the password is …"), and provider formats not listed above. A file loaded from outside the workspace is only read, and its workspace copy carries `<SECRETO:type>` instead; a file dropped into `1_sources/` is redacted in place, and its unmasked original goes to `.sentinel/cache/originals/<F-NN>/` (git-ignored, never leaves the machine). Everything extracted from the source carries the mark too. Each redaction is logged in `2_work/secret_alerts.md` with type, line and a SHA-256 fingerprint, never the value. False positives are allowlisted by fingerprint. Memory redacts everything it indexes. `/view` and the exports refuse to write an output that carries a secret or a reference to another workspace. Personal data is reported only, opt-in, in `2_work/pii_report.md`. In a clone, `/doctor` runs "tracked files carry no secrets" (`tracked_secrets_check`) over `git ls-files` and "workspaces/ is ignored by git" (`workspaces_ignored_check`), which fails when a new workspace would be committable.
 
 **Evidence:** `tests/test_secrets_ingest.py`: six seeded secrets, six redactions, none in any output. `tests/test_privacy_imp336.py`: each credential and provider kind is redacted, placeholders are not, and nothing reaches the workspace, memory or `/retrieve` after `/ingest`, `/sync --source`, `/resolve-gaps` or `/harvest`. `tests/test_payload_hygiene_imp342.py`: no secret from a payload reaches any workspace file, and each one is logged in `secret_alerts.md`, for each payload command. `tests/test_payload_hygiene_imp347.py`: the same for `/annotate`, `/challenge`, `/scrutinize` (every mode), `/self-review --crosses` and `/self-review --sufficiency`.
 
@@ -577,7 +577,7 @@ On one machine, before the rollout:
 3. Try another marketplace: `/plugin marketplace add anthropics/claude-plugins-official`. It fails with a message that contains `is blocked by enterprise policy`.
 4. From a shell, run `claude --plugin-dir .`. It exits with an error that names `disableSideloadFlags`.
 5. In an empty project, run `/ignite-sentinel:sentinel-views`. The skill runs, and anything it writes lands in that project.
-6. From the same project, ask Claude to edit `workspaces/_own/projects/<id>/3_deliverables/specs<file>.md` by hand: the plugin's hook denies it and names the command that owns the file.
+6. From the same project, ask Claude to edit `workspaces/_own/projects/<id>/3_deliverables/specs/specs.md` by hand: the plugin's hook denies it and names the command that owns the file.
 
 ## 4. Upgrade
 
@@ -617,7 +617,7 @@ Sentinel writes in six places. Client content is in the first four, and the fift
 
 | Where | What | How to clean it |
 |-------|------|-----------------|
-| `workspaces/<PROJECT_ID>/` in the user's project | Source copies, artifacts, views, exports (`3_deliverables/exports`), release working copies (`.sentinel/cache/series<rN>/`, a full copy of the workspace per release), the memory index | Delete the workspace folder when the engagement ends. `workspaces/` is git-ignored in a clone (a clone's `/doctor` checks it: "workspaces/ is ignored by git"). |
+| `workspaces/<client>/projects/<PROJECT_ID>/` in the user's project | Sources (`1_sources/`), artifacts, views, exports (`3_deliverables/exports`), and under the git-ignored `.sentinel/cache/`: release working copies (`series/<rN>/`, a full copy of the workspace per release), the unmasked originals of redacted sources (`originals/<F-NN>/`) and the memory index (`memory/`) | Delete the workspace folder when the engagement ends. `workspaces/` is git-ignored in a clone (a clone's `/doctor` checks it: "workspaces/ is ignored by git"). |
 | `dashboard.html` in the folder where `/dashboard` ran | A page with a summary card per workspace, with project names and counts. It is written **outside** `workspaces/`, in the project folder, so with the plugin or the wheel nothing ignores it | Delete the file by hand when the engagement ends. If the folder is a git repository, add `dashboard.html` to its `.gitignore` ([option 3](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder)). |
 | Browser `localStorage` for local files | Feedback comments and guided answers typed in views, and the sent/answered marks of the readiness view | **Clear Comments** in a view empties its comments only, and **Clear** in the readiness view empties its marks. Guided answers have no clear button: empty each field by hand, or clear the browser's site data for local files, which removes everything. Exporting as Markdown does not remove anything. |
 | Claude Code transcripts | Whatever the agent read or wrote in a session | Claude Code deletes them after `cleanupPeriodDays` (default 30). Set a lower value in managed settings. |
@@ -632,17 +632,17 @@ Each workspace keeps its state in three files:
 
 | File | What | If deleted |
 |------|------|------------|
-| `state.json` | The durable state: phase, health, story lifecycle and gates, language, privacy, artifact checksums. Carries `schema_version`. | Lost: once the workspace has artifacts (or a backup exists), commands refuse to run until you restore it, from `.sentinel/state.json.bak` (the state before the last update), git or a backup. `.sentinel/` is git-ignored, so `state.json.bak` exists only on the machine that ran the last command. |
-| `.sentinel/derived/state.json` | Counts, metrics and roll-ups the runtime recomputes. | Nothing is lost; commands rebuild it. |
-| `.sentinel/command_log.jsonl` | One line per command, append-only. | Only the history is lost. |
+| `.sentinel/state/state.json` | The durable state: phase, health, story lifecycle and gates, language, privacy, artifact checksums. Carries `schema_version`. | Lost: once the workspace has artifacts (or a backup exists), commands refuse to run until you restore it, from `.sentinel/state/state.json.bak` (the state before the last update), git or a backup. `.sentinel/state/` is versioned with the project, so the backup travels with it. |
+| `.sentinel/cache/derived/state.json` | Counts, metrics and roll-ups the runtime recomputes. | Nothing is lost; commands rebuild it. |
+| `.sentinel/state/command_log.jsonl` | One line per command, append-only. | Only the history is lost. |
 
-**Upgrading from 0.9.0.** The first command that opens a 0.9.0 workspace migrates it once. The original stays at `.sentinel/state.json.bak-0.9.0`.
+**Upgrading from 0.9.0.** The first command that opens a 0.9.0 workspace migrates it once. The original stays at `.sentinel/state/state.json.bak-0.9.0`.
 
 **Opening a workspace with an older Sentinel.** If a later Sentinel wrote the workspace, an older one refuses it with exit code 3 and does not touch it. Upgrade Sentinel.
 
 ## Moving or cloning a workspace
 
-The traceability graph, the memory (`.sentinel/cache/memory`) and the artifact pointers in `state.json` store paths relative to the workspace. You can move a workspace folder, or clone the repository elsewhere, and `/validate`, `/health` and `/retrieve` give the same results.
+The traceability graph, the memory (`.sentinel/cache/memory`) and the artifact pointers in `.sentinel/state/state.json` store paths relative to the workspace. You can move a workspace folder, or clone the repository elsewhere, and `/validate`, `/health` and `/retrieve` give the same results.
 
 **Workspaces from 0.9.0** stored absolute paths. Sentinel still reads them against the workspace's current folder. To rewrite them on disk:
 
@@ -653,7 +653,7 @@ The traceability graph, the memory (`.sentinel/cache/memory`) and the artifact p
 
 ## The workspace lock
 
-Each workspace has a lock file at `workspaces/<PROJECT_ID>/.sentinel/lock`. `.sentinel/` is git-ignored.
+Each workspace has a lock file at `workspaces/<client>/projects/<PROJECT_ID>/.sentinel/cache/lock`. `.sentinel/cache/` is git-ignored.
 
 **How it works.** A command holds the lock while it runs, and the file names that command, its process id and when it started. The lock belongs to the operating system, not to the file:
 
@@ -670,7 +670,7 @@ Each workspace has a lock file at `workspaces/<PROJECT_ID>/.sentinel/lock`. `.se
 
 ## Audit trail
 
-What happened in a project is recorded in append-only files in its workspace. A command that only reads (for example `/status` or `/next`) changes no artifact; it writes only the audit trail: a line in `.sentinel/command_log.jsonl`, `last_command` in `state.json`, and the last 25 commands in `.sentinel/state/command_protocol_log.md`. `/init`, `/doctor` and `/dashboard` are not logged.
+What happened in a project is recorded in append-only files in its workspace. A command that only reads (for example `/status` or `/next`) changes no artifact; it writes only the audit trail: a line in `.sentinel/state/command_log.jsonl`, `last_command` in `.sentinel/state/state.json`, and the last 25 commands in `.sentinel/state/command_protocol_log.md`. `/init`, `/doctor` and `/dashboard` are not logged.
 
 | File | Records |
 |------|---------|
@@ -691,7 +691,7 @@ On the Claude Code side:
 
 - **Sentinel itself makes no network calls, with one exception you start yourself:** `/setup --semantic-memory` downloads one model (about 512 MB). Everything it writes stays in your project folder: the workspaces, the exports (`3_deliverables/exports`), the HTML views and `dashboard.html` (written in the folder you run `/dashboard` from). Its search index is local too.
 - **Your AI assistant does read the content.** When you drive Sentinel from Claude Code, Codex or Kilo Code, the assistant reads the client's documents and the files Sentinel writes in order to help you, so that content goes to the assistant's model provider, under your organization's agreement with that provider. If a client does not allow that, run Sentinel from a plain terminal: then nothing leaves your machine.
-- **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the copies it keeps, but it does not hide names, amounts or other business content. Your original files in `input/` are not changed.
+- **Secrets are masked, names are not.** Sentinel replaces passwords, keys and tokens in the sources it keeps, but it does not hide names, amounts or other business content. A file you dropped into `1_sources/` is masked in place, and its unmasked original goes to `.sentinel/cache/originals/<F-NN>/` (git-ignored, never leaves the machine); a file loaded from outside the workspace (for example `../compras/`) is not changed: only its copy is masked.
 - **Comments typed in an HTML view stay in your browser** until you clear them; see [Artifact views](06-deliver-and-follow.md#artifact-views).
 - When you share an example or report a problem, use made-up data, never real client names, systems or data.
 

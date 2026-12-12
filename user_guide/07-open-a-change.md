@@ -8,6 +8,8 @@ A note that only updates what you are already maturing (a meeting, an email) is 
 
 The example is **ALTA_PROV**, the made-up supplier registration system of the Purchasing area. It is already in production. The head of Purchasing asks that registrations above an amount be approved inside the system and not on paper. The request is `../compras/change-request.md` and the change is `CHG-001`. The workspace holds only the change: there is no project brief. A change has no PRD of its own at this stage; it gets a brief, specs and stories later.
 
+**Where the change lives.** A change is one folder, `4_changes/CHG-001/`, inside the project (`workspaces/_own/projects/ALTA_PROV/`). It has the same three doors as the project: `1_sources/<kind>/` for the documents that belong only to this change (its request in `request/`, its new design in `design/`, the answers you give it in `answers/`), `2_work/` for what you review and answer (its questions, cross-reads, extraction, consolidation), and `3_deliverables/` for what you deliver (its brief, sealed final brief, specs, PRD, tests and exports). Its JSON state is under `.sentinel/state/changes/CHG-001/`. A file you drop in `4_changes/CHG-001/1_sources/request/` is the change's request (role `pedido`) and one in `4_changes/CHG-001/1_sources/design/` is its new design (role `diseno_nuevo`); no other kind folder gives a role. A document of the whole project, such as the as-is architecture document in `1_sources/technology/`, is not copied into the change: you give it a role for this change (step 3). In this release the stories of a change still go to the project backlog, tagged with the change.
+
 If your project started without Sentinel, or you hold a request, minutes and a backlog nobody loaded, start on [Door 2 of the first project](03-first-project.md#if-the-project-was-already-started) and come back here when one piece of it is a change.
 
 <!-- Diagram source: user_guide/images/journey-change.mmd (re-render with tools/render_doc_diagrams.py) -->
@@ -30,15 +32,15 @@ If your project started without Sentinel, or you hold a request, minutes and a b
 
 ## What goes in and what comes out
 
-| You give | Sentinel writes (under `workspaces/ALTA_PROV/`) |
+| You give | Sentinel writes (under `workspaces/_own/projects/ALTA_PROV/`) |
 |---|---|
-| The request, with `/ingest --change` | `4_changes/CHG-nnn/1_sources/request/change-request.md` (source `F-01`), `4_changes/CHG-001/2_work/gaps.md` |
-| The answers about the scope | `4_changes/CHG-nnn/1_sources/answers/scope.md` and a resolution report next to it |
-| The documents of the current system, with a role | `1_sources/technology` (baseline), `1_sources/design` (design of the change), `2_work/harvest` (harvest) |
-| The cross-reads | `.sentinel/state/changes/CHG-001/crosses` (`diseno.json`, `contradicciones.json`, `crosses.md`) and `4_changes/CHG-001/2_work/coherence/view.md` |
-| The extraction | `4_changes/CHG-001/2_work/extraction` (`inventory.json`, `proposals_template.md`, `reading_plan.md`, `proposals.json`, `review.md`, `submitted/`, `verify/`) |
+| The request, with `/ingest --change` | `4_changes/CHG-001/1_sources/request/change-request.md` (source `F-01`, copied once from `../compras/`), `4_changes/CHG-001/2_work/gaps.md` |
+| The answers about the scope | `4_changes/CHG-001/1_sources/answers/scope.md` and a resolution report in `2_work/answer_reports/` |
+| The documents of the current system, with a role | `1_sources/technology/` of the project (baseline, shared by every change), `4_changes/CHG-001/1_sources/design/` (design of the change), `2_work/harvest/` (harvest, a Sentinel reading) |
+| The cross-reads | `4_changes/CHG-001/2_work/crosses/` (your claims files) and `crosses.md`, `.sentinel/state/changes/CHG-001/crosses/` (`diseno.json`, `contradicciones.json`), and `4_changes/CHG-001/2_work/coherence/view.md` |
+| The extraction | `4_changes/CHG-001/2_work/extraction/` (`proposals_template.md`, `reading_plan.md`, `review.md`) and `.sentinel/state/changes/CHG-001/extraction/` (`inventory.json`, `proposals.json`, `submitted/`, `verify/`) |
 
-Every file Sentinel writes is changed only by Sentinel: you never edit it. The folder `1_sources` also receives what `/sync` brings in and the implementation findings; [What each step produces](14-what-each-step-produces.md) lists its sub-folders.
+Every file Sentinel writes is changed only by Sentinel: you never edit it. The kind folders of `1_sources/` (the project's and the change's) also receive what `/sync` brings in; [What each step produces](14-what-each-step-produces.md) lists every folder.
 
 ## 1. Open the change
 
@@ -126,7 +128,7 @@ Printed (abridged):
   "change_id": "CHG-001",
   "round": "lenses",
   "border": [
-    { "zone": "nuevo", "type": "pantalla", "name": "Approval inbox", "cite": "4_changes/CHG-nnn/1_sources/answers/scope.md#GAP-SCOPE" },
+    { "zone": "nuevo", "type": "pantalla", "name": "Approval inbox", "cite": "4_changes/CHG-001/1_sources/answers/scope.md#GAP-SCOPE" },
     ...
   ],
   "closed": ["GAP-SCOPE"],
@@ -158,7 +160,7 @@ Other roles you can name: "this is the prototype of the new design" (`diseno_nue
 
 **You'll see:** The document registered as a source with its role and its `F-NN`. If the request cites another version of it (by name or content), a blocking question opens asking which version governs.
 
-**What it means:** Do not copy the file into `1_sources` by hand: a file Sentinel did not register never closes a question. Only a document registered as the baseline can close a question by pointing at it (`Closure reason: by_baseline`). `/next --change` asks for the baseline before the lenses.
+**What it means:** A file from outside (here `../compras/sad.md`) is copied once into the project's `1_sources/technology/` (the default kind of the baseline role) and registered there; it is project context, so it stays out of the change folder and another change can use it too. If the document is already in `1_sources/technology/` (you dropped it there, or a bare `/sync ALTA_PROV` registered it), it is not copied: `/sources ALTA_PROV --load 1_sources/technology/sad.md --role linea_de_base --change CHG-001` records the role in place. A file in `1_sources/` without that role never closes a question: only a document registered as the baseline can close a question by pointing at it (`Closure reason: by_baseline`). `/next --change` asks for the baseline before the lenses.
 
 ```text
 /sources ALTA_PROV --load ../compras/sad.md --role linea_de_base --change CHG-001
@@ -196,7 +198,7 @@ The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
 
 In the example, six questions close (quality, technology deep dive, governance constraints, glossary, delivery readiness and rollout environments); `gap_counts` goes to `open 9, closed 7, blocking_open 1, total 16`. The one blocking question left is the objective, which no document answers.
 
-A question closes by the baseline only inside a change, only when you confirmed the answer, only when the cited file is a current source registered as the baseline, and only when the quote is a literal piece of that file, at least 20 characters long. A file copied by hand into `1_sources`, the harvest (it is Sentinel's reading, not a source), a prior plan, the design of what is new, or the note of the change itself is rejected, and the message says which and how to register it. If the quote is not found the question stays answered but open, with a message saying why. Copy the sentence; do not paraphrase it. When the assistant is not sure a document really answers a question, it should ask you instead of closing it.
+A question closes by the baseline only inside a change, only when you confirmed the answer, only when the cited file is a current source registered as the baseline, and only when the quote is a literal piece of that file, at least 20 characters long. A file in `1_sources/` that was never given the baseline role, the harvest (it is Sentinel's reading, not a source), a prior plan, the design of what is new, or the note of the change itself is rejected, and the message says which and how to register it. If the quote is not found the question stays answered but open, with a message saying why. Copy the sentence; do not paraphrase it. When the assistant is not sure a document really answers a question, it should ask you instead of closing it.
 
 **If nothing is built yet,** tell the assistant to waive the baseline and give the reason:
 
@@ -284,7 +286,7 @@ The harvest can list documents next to repositories. Its file starts with `## B0
 ```text
 $ python -m sentinel /harvest ALTA_PROV --source ../compras/harvest.md
 sentinel error: ALTA_PROV only has changes: the harvest gaps need a change
-next step: /harvest ALTA_PROV --source input\harvest.md --change CHG-001 (skill: sentinel-brownfield-harvest)
+next step: /harvest ALTA_PROV --source ..\compras\harvest.md --change CHG-001 (skill: sentinel-brownfield-harvest)
 [exit 4]
 ```
 
@@ -314,7 +316,7 @@ next step: /sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001 
 
 ### The new design and the request itself
 
-Load the prototype with its role, then record the cross-read in a claims file. You find the `F-NN` of each source under `sources` in `/status ALTA_PROV --change CHG-001`:
+Load the prototype with its role (it belongs only to this change, so it lands in `4_changes/CHG-001/1_sources/design/`; a file you drop there yourself gets the role `diseno_nuevo` on its own), then record the cross-read in a claims file. You find the `F-NN` of each source under `sources` in `/status ALTA_PROV --change CHG-001`:
 
 ```text
 /sources ALTA_PROV --load ../compras/prototype.html --role diseno_nuevo --change CHG-001
@@ -513,7 +515,7 @@ New source: F-12 (version of F-01), role pedido
 - `/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims FILE --delta`
 ```
 
-The delta of the design cross (`tests/fixtures/inc9b/change_cross_delta_en.md`) holds only the divergence claim, now quoting version 2. The result keeps `GAP-SRD-E040490D` and `GAP-SED-9C72B2D6`, drops `GAP-DIS-23156935` and opens `GAP-DIS-331914F2`. The contradiction cross is recorded as `[NOTHING FOUND]` for the touched elements. `/sync --change` without `--source` scans the shared role folders (the files not yet registered; it skips those of another change), so confirm with the BA which change they belong to. Confirming with `/sources --superseded-by` runs the same report. [Something changed after a meeting or an email](10-new-source-midway.md) covers the project side.
+The delta of the design cross (`tests/fixtures/inc9b/change_cross_delta_en.md`) holds only the divergence claim, now quoting version 2. The result keeps `GAP-SRD-E040490D` and `GAP-SED-9C72B2D6`, drops `GAP-DIS-23156935` and opens `GAP-DIS-331914F2`. The contradiction cross is recorded as `[NOTHING FOUND]` for the touched elements. With `--role pedido` the new version is copied into `4_changes/CHG-001/1_sources/request/`. `/sync --change` without `--source` scans the change's own kind folders and the project's (`request/`, `technology/`, `product/`, `design/`) for files not yet registered; it skips those of another change, so confirm with the BA which change they belong to. Confirming with `/sources --superseded-by` runs the same report. [Something changed after a meeting or an email](10-new-source-midway.md) covers the project side.
 
 ## Challenge the change
 
@@ -534,7 +536,7 @@ The first one answers (abridged):
 ```json
 {
   "challenge_id": "DISC-001",
-  "challenge_report": ".../01_discovery/CHG-001/challenge_report.md",
+  "challenge_report": ".../4_changes/CHG-001/2_work/challenge_report.md",
   "merged": ["GAP-APPROVER-ABSENCE"],
   "gap_counts": { "open": 10, "closed": 11, "blocking_open": 1, "total": 21, "challenge_origin": 1 },
   "change_id": "CHG-001"
@@ -558,11 +560,11 @@ The implementability probe and the anchors review do not go with `--change`.
 ```json
 {
   "action": "inventory",
-  "inventory_path": ".../02_requirements/CHG-001/extraction/inventory.json",
-  "worksheet_path": ".../02_requirements/CHG-001/extraction/proposals_template.md",
+  "inventory_path": ".../.sentinel/state/changes/CHG-001/extraction/inventory.json",
+  "worksheet_path": ".../4_changes/CHG-001/2_work/extraction/proposals_template.md",
   "total": 23,
   "by_kind": { "rule": 6, "criterion": 5, "story": 3, "decision": 3, "section": 6 },
-  "reading_plan": { "batches": 1, "path": ".../02_requirements/CHG-001/extraction/reading_plan.md" },
+  "reading_plan": { "batches": 1, "path": ".../4_changes/CHG-001/2_work/extraction/reading_plan.md" },
   "next_step": {
     "key": "extract_proposals",
     "title": "Propose the treatment of each element",
@@ -571,9 +573,9 @@ The implementability probe and the anchors review do not go with `--change`.
 }
 ```
 
-All the extraction files are in `4_changes/CHG-001/2_work/extraction` (not in `2_work`). Sentinel finds the elements by their ids: `BR-01`, `AC-01`, `Story 1`, `Decision 1` in an English request, or `RN-`, `CA-`, `HU-`, `PD-` in a Spanish one, and by the headings (Rules, Acceptance criteria, Stories, Decisions). The rest are sections.
+The extraction files of the change are in `4_changes/CHG-001/2_work/extraction/` (the ones you read) and `.sentinel/state/changes/CHG-001/extraction/` (the JSON), not in the project's `2_work/extraction/`. Sentinel finds the elements by their ids: `BR-01`, `AC-01`, `Story 1`, `Decision 1` in an English request, or `RN-`, `CA-`, `HU-`, `PD-` in a Spanish one, and by the headings (Rules, Acceptance criteria, Stories, Decisions). The rest are sections.
 
-**The proposals.** The assistant fills a copy of `proposals_template.md` (copy it outside `3_deliverables/brief`), one block per element: how it is treated, the lines it read, and a quote word for word.
+**The proposals.** The assistant fills a copy of `proposals_template.md` (keep the copy outside the workspace, for example `../compras/proposals.md`), one block per element: how it is treated, the lines it read, and a quote word for word.
 
 | Treatment | Use it for | Fields |
 |---|---|---|
@@ -679,7 +681,7 @@ The first one confirms 22 and answers `"held": ["Story 3"]`. The second one conf
 /extract ALTA_PROV --change CHG-001 --verify-result verification.md
 ```
 
-The first line writes `extraction/verify/001-sample.md` with ten elements chosen by Sentinel; the second one records what the assistant found.
+The first line writes `.sentinel/state/changes/CHG-001/extraction/verify/001-sample.md` with ten elements chosen by Sentinel; the second one records what the assistant found.
 
 ## When the code is on your machine
 

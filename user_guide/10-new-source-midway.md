@@ -6,6 +6,8 @@ Use it when something arrives after the work started and it is not an answered i
 
 The examples use the supplier registration project, `ALTA_PROV`, with its specs and stories already built. The real runs and the files they read are in `tests/fixtures/inc9b/` (`sync_*_en.*`).
 
+**The short version.** Save the new document in the folder of its kind under the project's `1_sources/` (minutes in `meetings/`, a mail or chat thread in `conversations/`, a prototype in `design/`, an API contract or SAD in `technology/`, and so on) and ask the assistant to pick up new files: `/sync ALTA_PROV`, with no `--source`. That file *is* the source: Sentinel registers it where it is, with the kind of its folder, and makes no copy. A file that stays outside the project (here, in `../compras/`) goes in with `--source FILE --kind KIND`; Sentinel copies it once into that kind folder and registers the copy. If you edit a source that is already registered, it is not a new source: `/status` and `/health` show it as a candidate new version of the same row (see [A new version of a document](#a-new-version-of-a-document-for-a-change)).
+
 ## Ask it like this
 
 | You say | Where it goes |
@@ -29,9 +31,9 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 
 | Goes in | Comes out |
 |---|---|
-| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file under `1_sources` (`01_meetings/meeting-notes.md`) |
+| One file and a short note on why it matters | An event record (`EVT-002`) and a copy of the file in `workspaces/_own/projects/ALTA_PROV/1_sources/meetings/meeting-notes.md` (no copy if you had saved it there yourself and run a bare `/sync ALTA_PROV`) |
 | | An impact report: what the change may affect, the questions it closed, the new questions it opened, and any contradiction with other sources |
-| | A source number (`F-03`) and its kind (`minutes`, taken from the path) |
+| | A source number (`F-03`), its kind `meetings` (from `--kind`, or from the folder) and the authority of that kind (`minutes`) |
 
 **You'll see:** the result as JSON. These are the parts that matter (abridged):
 
@@ -67,7 +69,7 @@ sentinel warning: Prose is stored and indexed, not interpreted: 4 line(s) change
 }
 ```
 
-No new change, no new copy, no new review. If the same document sits under a second path it joins the same source number. A known path with new content is a candidate new version: see [A new version of a document for a change](#a-new-version-of-a-document-for-a-change).
+No new change, no new copy, no new review. If the same document sits under a second path it joins the same source number. A registered file whose content changed (you edited it by hand, or saved a new version over it) is never a new source: it is a candidate new version of the same row, shown by `/status` and `/health`, and you confirm it. See [A new version of a document for a change](#a-new-version-of-a-document-for-a-change).
 
 **What to do with a note that says something decisive.** Rewrite what it decides as answers to the open questions and give them to `/resolve-gaps` ([page 04](04-from-request-to-brief.md)), or add a cited analysis, below.
 
@@ -85,7 +87,7 @@ The assistant (skill `sentinel-sync`) reads the note and the confirmed question,
 
 ```json
 "change_analysis": {
-  "analysis": ".../01_discovery/change_analyses/EVT-003-change-analysis.json",
+  "analysis": ".../.sentinel/state/discovery/change_analyses/EVT-003-change-analysis.json",
   "opened": ["GAP-CHG-CEC9DD"],
   "gap_counts": {"open": 29, "answered": 0, "partially_closed": 0, "closed": 2, "blocking_open": 1, "total": 31},
   "next": "Ask the BA to confirm each one: /gaps ALTA_PROV --id GAP-CHG-x --disposition accepted|rejected"
@@ -108,15 +110,23 @@ After an acceptance, answer the reopened question with `/resolve-gaps` (here `te
 `/sync` takes one file at a time. A folder is refused with a next step:
 
 ```text
-sentinel error: --source must be a file, not a folder: input
+sentinel error: --source must be a file, not a folder: ../compras
 next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
 ```
 
-To pick up every new or changed file in the input folders, ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`).
+To pick up several files at once, save them in their kind folders under `1_sources/` and ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`): every new or changed file there is picked up. (The "input and context folders" of the message are the project's `1_sources/`.)
 
 ### When the kind of the source is not clear
 
-Sentinel takes the kind of a source from its path: a path that says meeting or minutes is meeting minutes, mail or slack is a mail or chat note, client, response or interaction is a client document. For a file whose path says none of this the kind stays `unclassified`, and the result tells you what to do. Known limit: the authority comes from the **folder**, not from the type of file (a design file in `design_context/` counts as a prototype, the same file loaded from elsewhere does not), because labelling every HTML file as a prototype would be false. A file loaded with `--source` outside the known folders is `external` and then `unclassified`; `/sync` is the command that gives it the authority its path implies. Set it yourself with the step below:
+The folder declares the kind and the source row stores it: a file in `1_sources/meetings/` is minutes, one in `1_sources/design/` is design material, and so on; nothing guesses from the file name or the type of file. A file from outside the project needs `--kind KIND`; without it `/sync` refuses and lists the kinds (`request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`). Each kind gives a default authority (`meetings` gives `minutes`, `design` gives `prototype`, `technology` gives `tech_lead`, and so on).
+
+A file saved at the root of `1_sources/`, or in a folder that is not a kind, is *unsorted*: it is registered and indexed, but no cross-read and no precedence rule uses it, and `/status` and `/next` ask you to say what it is. `/sources ALTA_PROV --id F-NN --kind KIND` moves the file into that kind folder and keeps the old path as an alias:
+
+```text
+F-05 sits at the root of 1_sources/ (kind `unsorted`): it is indexed, but out of cross-reads and precedence. Say what it is: /sources ALTA_PROV --id F-05 --kind KIND (the file moves into that folder).
+```
+
+A finer authority inside a kind (an API contract in `technology/`, a board decision record in `meetings/`) is set with `--authority`, or afterwards with the step below; a source with no authority shows this:
 
 ```text
 F-04 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-04 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...).
@@ -154,13 +164,13 @@ When the client sends a new version of the request, a prototype or the baseline 
       "/cross ALTA_PROV --change CHG-001 --kind diseno --claims FILE --delta",
       "/cross ALTA_PROV --change CHG-001 --kind contradicciones --claims FILE --delta"
     ],
-    "report_path": ".../01_discovery/CHG-001/sync_report.md"
+    "report_path": ".../4_changes/CHG-001/2_work/sync_report.md"
   }],
   "next_step": {"key": "crosses", "title": "Record the cross-reads of the request", "...": "..."}
 }
 ```
 
-The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `4_changes/CHG-001/2_work/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Without `--source` Sentinel scans the shared role folders and loads the files not yet registered: confirm with the BA which change they belong to.
+The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `4_changes/CHG-001/2_work/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Documents that belong only to the change live in `4_changes/CHG-001/1_sources/<kind>/` (a request in `request/` gets the role `pedido`, a design in `design/` gets `diseno_nuevo`); a project document the change uses, such as the baseline in `1_sources/technology/`, is not copied: `/sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001` records the role where the file is. Without `--source` Sentinel scans the source folders and loads the files not yet registered: confirm with the BA which change they belong to.
 
 ## Two sources contradict each other
 
@@ -379,7 +389,7 @@ sentinel error: EVT-003 is not the change waiting for review; /health names EVT-
 next step: Run /trace ALTA_PROV --reviewed EVT-005. (skill: sentinel-health)
 ```
 
-`/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
+`/health` and the `/backlog` refusal use the same text, and `/next` titles it *Review the semantic change*. The review is stored in `.sentinel/state/state.json#suspicious_trace_links.reviewed` and on each flagged link of the traceability graph (`review_status: reviewed`).
 
 ### 4. Stale stories
 

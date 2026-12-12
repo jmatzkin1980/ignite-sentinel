@@ -8,6 +8,8 @@ The example is the same: change `CHG-001` of **ALTA_PROV**, the approval of supp
 
 A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, stories and test cases are Markdown files you read in the workspace (the paths are below). There is no export of the backlog, the stories or the test cases to other tools: no Jira, no Azure DevOps, no spreadsheet, and Sentinel does not estimate. What a change does have as pages and exports is listed in [What you can look at and send](#what-you-can-look-at-and-send).
 
+Everything of the change is in its folder, `4_changes/CHG-001/`: its working brief in `3_deliverables/brief/`, the sealed final brief in `3_deliverables/brief/sealed/`, its specs, PRD and tests in `3_deliverables/`, the consolidation worksheet in `2_work/`, and its JSON under `.sentinel/state/changes/CHG-001/`. In this release the epic and the stories of the change are the exception: they are written to the project backlog (`3_deliverables/backlog/`), tagged with the change.
+
 ## Ask it like this
 
 | You say | Section |
@@ -26,16 +28,16 @@ A change has **no PRD page, no backlog page and no spec page**. Its specs, PRD, 
 
 ## What goes in and what comes out
 
-| You give | Sentinel writes (under `workspaces/ALTA_PROV/`) |
+| You give | Sentinel writes (under `workspaces/_own/projects/ALTA_PROV/`) |
 |---|---|
 | The consolidation of each decision that touches the request | `4_changes/CHG-001/2_work/consolidation_control.md` (internal, not for sending) |
 | The class of each open question (`--impact`) | the verdict of the change and the seal of the final brief |
 | `/brief --change` | `4_changes/CHG-001/3_deliverables/brief/project-brief.md` (the working brief) |
-| `/export` without `--final` | the working draft: `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` until a final exists, then `CHG-001-project-brief-draft.md` |
+| `/export` without `--final` | the working draft: `4_changes/CHG-001/3_deliverables/exports/project-brief.md` until a final exists, then `exports/project-brief-draft.md` |
 | `/export --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
 | `/specs --change` | `4_changes/CHG-001/3_deliverables/specs/specs.md`, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `4_changes/CHG-001/3_deliverables/specs/units` |
 | `/backlog --change` | `3_deliverables/backlog/EPIC-CHG-001.md`, `3_deliverables/backlog/US-001.md` ..., `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md` |
-| `/quality --change` | `4_changes/CHG-001/3_deliverables/tests` (test cases `TC-001.md` ... and `backlog_readiness_audit.md`) |
+| `/quality --change` | `4_changes/CHG-001/3_deliverables/tests` (test cases `TC-001.md` ...) and `4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md` |
 | `/refine-backlog --change`, `/compose --change` | `4_changes/CHG-001/2_work/refinements`, `4_changes/CHG-001/2_work/compositions` |
 
 ## 1. See whether the change is ready
@@ -70,7 +72,7 @@ This is the longest part of the page, and the order matters. The real order is: 
 {
   "project_id": "ALTA_PROV",
   "change_id": "CHG-001",
-  "path": ".../02_requirements/CHG-001/project-brief.md",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/project-brief.md",
   "report": {
     "language": "en",
     "pending_gaps": ["GAP-BUSINESS-RULE-WEAK-WORD-SMELL", "GAP-CTP-MANUAL-STEP", "...", "GAP-SED-9C72B2D6"],
@@ -96,21 +98,21 @@ This is the longest part of the page, and the order matters. The real order is: 
   "project_id": "ALTA_PROV",
   "artifact": "brief",
   "format": "md",
-  "source": ".../02_requirements/CHG-001/project-brief.md",
-  "path": ".../08_context_packs/exports/CHG-001-project-brief.md",
+  "source": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/project-brief.md",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/exports/project-brief.md",
   "deliverable": "draft",
   "pending_marks": 0,
   "deferred_marks": 9
 }
 ```
 
-**The file name is not the status: read the header, and the `deliverable` field agrees with it.** Before a final brief exists, the working draft is written to the same file name the final will use, `CHG-001-project-brief.md`, and the file carries the draft banner right under the title (`> **DRAFT** — this is a working document, not a deliverable.`; in a Spanish change `> **BORRADOR** — es un documento de trabajo, no un entregable.`), followed by the status line:
+**Read the header: it says the status, and the `deliverable` field agrees with it.** The working draft is written to the change's exports folder, `4_changes/CHG-001/3_deliverables/exports/project-brief.md`, never to `brief/sealed/`, and the file carries the draft banner right under the title (`> **DRAFT** — this is a working document, not a deliverable.`; in a Spanish change `> **BORRADOR** — es un documento de trabajo, no un entregable.`), followed by the status line:
 
 ```text
 > **Status:** draft · **Date:** ... · **Verdict:** NOT_READY
 ```
 
-Only `--final` writes `Status: final` (below). `deliverable` says `draft` for every export without `--final`, whether marks are pending or not; with `--final` after the seal it says `final` and the banner is gone. Once a final is sealed and current, a later `/export` without `--final` goes to `CHG-001-project-brief-draft.md` instead and never touches the final (shown after the final export, below). In both cases the draft is for you, not for sending.
+Only `--final` writes `Status: final` (below). `deliverable` says `draft` for every export without `--final`, whether marks are pending or not; with `--final` after the seal it says `final` and the banner is gone. Once a final is sealed and current, a later `/export` without `--final` goes to `exports/project-brief-draft.md` instead and never touches the final (shown after the final export, below). In both cases the draft is for you, not for sending.
 
 ### Apply the decisions to the brief text
 
@@ -254,8 +256,8 @@ In the example there are nine such questions. The first eight leave the verdict 
   "project_id": "ALTA_PROV",
   "artifact": "brief",
   "format": "md",
-  "source": ".../02_requirements/CHG-001/project-brief.md",
-  "path": ".../08_context_packs/exports/CHG-001-project-brief.md",
+  "source": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/project-brief.md",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md",
   "deliverable": "final",
   "pending_marks": 0,
   "deferred_marks": 9
@@ -273,21 +275,21 @@ The header of the final brief reads `Status: final · Date: ... · Verdict: READ
 | GAP-DIS-23156935 | 2.2 | The design governs: the approval threshold is 1,000,000 and the request is corrected in the extraction. | A | Head of Purchasing |
 ```
 
-The final brief is the milestone before `/specs --change`. If the change changes afterwards, the export is out of date and `/next --change` asks for it again.
+The sealed final brief is `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md`. It is the milestone before `/specs --change`. If the change changes afterwards, the export is out of date and `/next --change` asks for it again.
 
-**The draft and the final are two files once a final exists.** From now on `/export` without `--final` writes the working draft to `CHG-001-project-brief-draft.md` (header `Status: draft`) and never touches the sealed final:
+**The draft and the final are two files once a final exists.** From now on `/export` without `--final` writes the working draft to `4_changes/CHG-001/3_deliverables/exports/project-brief-draft.md` (header `Status: draft`) and never touches the sealed final:
 
 ```json
 {
   "artifact": "brief",
-  "path": ".../08_context_packs/exports/CHG-001-project-brief-draft.md",
+  "path": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/exports/project-brief-draft.md",
   "deliverable": "draft",
   "pending_marks": 0,
   "deferred_marks": 9
 }
 ```
 
-Send the file whose header says `Status: final`, which is `CHG-001-project-brief.md`. `/next --change` still says `done` after a draft export.
+Send the file whose header says `Status: final`, which is `brief/sealed/CHG-001-project-brief.md`. `/next --change` still says `done` after a draft export.
 
 ## 3. Specs and PRD of the change
 
@@ -354,7 +356,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 
 **Tell the assistant:** "Check the quality of this change's stories."
 
-**You'll see:** `/quality --change CHG-001` audits only the stories of the change, writes `4_changes/CHG-001/3_deliverables/tests` (test cases and the readiness audit, in the change's language) and keeps the verdict in the change, so `/status --change CHG-001` shows it and the project's own `/quality` is untouched. `/next --change CHG-001` asks for it between the backlog and the validation; if you edit a story afterwards it asks again.
+**You'll see:** `/quality --change CHG-001` audits only the stories of the change, writes the test cases to `4_changes/CHG-001/3_deliverables/tests` and the readiness audit to `4_changes/CHG-001/2_work/quality/` (both in the change's language) and keeps the verdict in the change, so `/status --change CHG-001` shows it and the project's own `/quality` is untouched. `/next --change CHG-001` asks for it between the backlog and the validation; if you edit a story afterwards it asks again.
 
 ```text
 /quality ALTA_PROV --change CHG-001
@@ -366,7 +368,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 {
   "test_cases": ["TC-001", "TC-002", "TC-003", "TC-004", "TC-005"],
   "count": 5,
-  "audit": ".../05_quality/CHG-001/backlog_readiness_audit.md",
+  "audit": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md",
   "verdict": "PARTIAL"
 }
 ```
@@ -374,6 +376,8 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 Then `/next --change CHG-001` answers `"key": "done"`, "Change up to date: request covered". `/validate --change CHG-001` checks the change against its border (each answer names its surfaces with `Surface`) and prints `"verdict": "VALID"` with four checks that pass: `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`.
 
 In a workspace that only holds changes, "check the project quality" is refused and points to the same command with `--change`.
+
+**After delivery the change stays open.** `done` means the change is delivered and up to date, not closed. In this release nothing closes a change: it stays `open`, its folder `4_changes/CHG-001/` keeps everything it produced, and its epic and stories stay in the project backlog (`3_deliverables/backlog/`), tagged with the change (`EPIC-CHG-001`), where `/backlog-status` and `/story-status` handle them like any other story. An explicit close step (working name `/change --close`: it checks the gates, seals the change, writes a close record, moves the stories and leaves the change read-only) comes in a later release; it is not available yet.
 
 ## 6. Refine the stories and compose the PRD
 
@@ -393,8 +397,8 @@ Two commands let the assistant improve the stories and the PRD of a change witho
   "accepted": ["BREF-001"],
   "unchanged": [],
   "rejected": [],
-  "report": ".../04_backlog/CHG-001/refinements/refinement_report.md",
-  "backlog": ".../04_backlog/EPIC-CHG-001.md"
+  "report": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/refinements/refinement_report.md",
+  "backlog": ".../workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-CHG-001.md"
 }
 ```
 
@@ -404,12 +408,12 @@ Two commands let the assistant improve the stories and the PRD of a change witho
   "composition_id": "PRD-001",
   "accepted": ["COMP-001"],
   "rejected": [],
-  "report": ".../03_specs/CHG-001/compositions/composition_report.md",
-  "prd": ".../03_specs/CHG-001/prd.md"
+  "report": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/compositions/composition_report.md",
+  "prd": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/prd/prd.md"
 }
 ```
 
-The refinement is recorded in the epic and in the story (`## Agent Backlog Refinements`); the story text itself does not move. The composition is kept in `compositions/accepted_blocks.json` and `/specs --change` keeps it when it regenerates the PRD. A refinement makes the quality audit old: `/next --change` asks for `/quality --change` again. Nothing of the project moves. The files of the example are `tests/fixtures/inc9b/change_refinement_en.json` and `tests/fixtures/inc9b/change_composition_en.json`.
+The refinement is recorded in the epic and in the story (`## Agent Backlog Refinements`); the story text itself does not move. The composition is kept in `.sentinel/state/changes/CHG-001/compositions/accepted_blocks.json` and `/specs --change` keeps it when it regenerates the PRD. A refinement makes the quality audit old: `/next --change` asks for `/quality --change` again. Nothing of the project moves. The files of the example are `tests/fixtures/inc9b/change_refinement_en.json` and `tests/fixtures/inc9b/change_composition_en.json`.
 
 ## Moving on without an answer, delegating and reviewing
 
@@ -463,8 +467,8 @@ In an answer file, an assumption is `Decision status: assumption` with `Validate
 | The decisions by domain | `/view ... --artifact decisiones --change CHG-001` | `3_deliverables/views/CHG-001-decisiones.html` |
 | The diagrams of the change | `/view ... --artifact diagrams --change CHG-001` | `3_deliverables/views/CHG-001-diagrams.html` |
 | The brief to send | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
-| The border and the decisions to send | `/export ... --artifact borde --change CHG-001`, `--artifact decisiones` | `4_changes/CHG-001/3_deliverables/exports/borde.md`, `CHG-001-decisiones.md` |
-| The questions to send | `/export ... --artifact gaps --change CHG-001` (`--format interview` or `faq`) | `3_deliverables/exports` |
+| The border and the decisions to send | `/export ... --artifact borde --change CHG-001`, `--artifact decisiones` | `4_changes/CHG-001/3_deliverables/exports/borde.md`, `decisiones.md` |
+| The questions to send | `/export ... --artifact gaps --change CHG-001` (`--format interview` or `faq`) | `4_changes/CHG-001/3_deliverables/exports/` |
 | Specs, PRD, stories, test cases | open the files | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog`, `4_changes/CHG-001/3_deliverables/tests` |
 
 **What accepts `--change`.** `/view --change` takes `brief`, `gaps`, `borde`, `decisiones`, `diagrams`, `prototype`, `prototype-manual`, `prototype-trace` and `release-guide`; the last four need their source (a prototype, a split): without it they answer `Artifact not generated yet`. `/export --change` takes `brief`, `gaps`, `borde`, `decisiones` and `release-guide` (which needs a split: it answers `release-guide.md is missing ... it was not generated yet`). The commands that take `--change` are `/ingest`, `/gaps`, `/resolve-gaps`, `/sources`, `/harvest`, `/cross`, `/self-review`, `/sync`, `/challenge`, `/scrutinize`, `/annotate`, `/extract`, `/brief`, `/export`, `/view`, `/specs`, `/backlog`, `/quality`, `/validate`, `/next`, `/status`, `/assume`, `/split`, `/prototype`, `/refine-backlog` and `/compose`.
@@ -489,7 +493,7 @@ next step: /view ALTA_PROV --artifact diagrams --change CHG-001 (skill: sentinel
 [exit 4]
 ```
 
-`/status ALTA_PROV` without `--change` in that workspace says `READY_WITH_WARNINGS` with the warning "Development certainty: NOT_READY_OPEN_UNCERTAINTY.". A change that is done adds no warning about a missing project backlog: the verdict does not ask for one. Read-only commands (`/status`, `/next`, `/view`) do not rewrite the files of the change: they only append to `.sentinel/command_log.jsonl` and `command_protocol_log.md`, and update `last_command`.
+`/status ALTA_PROV` without `--change` in that workspace says `READY_WITH_WARNINGS` with the warning "Development certainty: NOT_READY_OPEN_UNCERTAINTY.". A change that is done adds no warning about a missing project backlog: the verdict does not ask for one. Read-only commands (`/status`, `/next`, `/view`) do not rewrite the files of the change: they only append to `.sentinel/state/command_log.jsonl` and `.sentinel/state/command_protocol_log.md`, and update `last_command`.
 
 ## If something goes wrong
 

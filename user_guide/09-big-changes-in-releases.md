@@ -26,32 +26,38 @@ If one delivery is enough, skip this page: the normal path ([page 05](05-from-br
 
 The picture draws a change. A project follows the same steps without `--change`, from the project brief instead of the change's final brief.
 
-Nothing moves to another folder. Each release gets a sub-folder next to the files of the whole.
+Each release gets its own folder under `3_deliverables/releases/`, next to the files of the whole. The folder is `R1`, `R2` ... in capitals; the id you type stays `r1`, `r2`.
 
 ```text
-workspaces/ALTA_PROV/
-  3_deliverables/brief
-    project-brief.md       the whole project's brief
-    series/                proposal, confirmed partition, index, release guide, scope changes
-    r1/project-brief.md    the brief of release 1 (never edit it by hand)
-    r2/project-brief.md
-    r3/project-brief.md
-  3_deliverables/releases/R1/specs   3_deliverables/releases/R1/backlog   3_deliverables/releases/R1/tests   3_deliverables/releases/R1/traceability   .sentinel/cache/releases/r1/packs
+workspaces/_own/projects/ALTA_PROV/
+  3_deliverables/
+    brief/project-brief.md     the whole project's brief
+    releases/
+      index.md                 the series index
+      release-guide.md         the release guide
+      R1/project-brief.md      the brief of release 1 (never edit it by hand)
+      R1/specs/  R1/backlog/  R1/tests/  R1/traceability/  R1/views/
+      R2/project-brief.md
+      R3/project-brief.md
+  2_work/series/               split assessment, scope changes
+  .sentinel/state/series/      proposal, confirmed partition, scope changes, unit routes (JSON)
+  .sentinel/state/releases/r1/ the JSON of release 1
+  .sentinel/cache/releases/r1/packs
 ```
 
-A change keeps the same layout one level down: `4_changes/CHG-001/2_work/series`, `4_changes/CHG-001/3_deliverables/releases/R1`, `4_changes/CHG-001/3_deliverables/releases/R1/specs`, `4_changes/CHG-001/3_deliverables/releases/R1/backlog` and `.sentinel/cache/changes/CHG-001/releases/r1/packs`. The briefs of the releases are rebuilt whenever the whole brief changes.
+A change keeps the same layout inside its folder: `4_changes/CHG-001/2_work/series`, `4_changes/CHG-001/3_deliverables/releases/` (`index.md`, `release-guide.md`, `R1/project-brief.md`, `R1/specs`, `R1/backlog`, `R1/tests`), `.sentinel/state/changes/CHG-001/series/` and `.sentinel/cache/changes/CHG-001/releases/r1/packs`. The briefs of the releases are rebuilt whenever the whole brief changes.
 
 | Goes in | Comes out |
 |---|---|
-| The brief (the project brief, or the sealed final brief of the change) | `series/proposal.json` (the proposed cut), then `series/partition.json` (the confirmed cut, with who closed which release), `series/index.md`, `series/release-guide.md`, and one `rN/project-brief.md` per release |
-| Your decision to move a unit | `series/scope_changes.md` and `.json` (dated record of every move) |
+| The brief (the project brief, or the sealed final brief of the change) | `.sentinel/state/series/proposal.json` (the proposed cut), then `.sentinel/state/series/partition.json` (the confirmed cut, with who closed which release), `3_deliverables/releases/index.md`, `3_deliverables/releases/release-guide.md`, and one `3_deliverables/releases/R<n>/project-brief.md` per release |
+| Your decision to move a unit | `2_work/series/scope_changes.md` and `.sentinel/state/series/scope_changes.json` (dated record of every move) |
 | The closing check of a release | The release marked closed in `partition.json`, with the evidence file kept |
-| `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next`, `/health` | Their usual files, in the sub-folder `<layer>/rN/` |
+| `--release rN` on `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status`, `/next`, `/health` | Their usual files, in `3_deliverables/releases/R<n>/` (`specs/`, `backlog/`, `tests/`, `traceability/`, `views/`), their JSON in `.sentinel/state/releases/r<n>/` |
 | `--release rN` on `/implementation-feedback` | `2_work/releases/R<n>/implementation_feedback` (copy and `feedback_report.md`) and `2_work/releases/R<n>/implementation_feedback_gaps.md` |
 
 The feedback of the development team goes to the release it was found in: `/implementation-feedback ALTA_PROV --release r1 --source FILE`. Its findings, its Definition-of-Done block and its questions belong to `r1` (the release's own Definition of Done and `/split --close r1` see them); the project's `/health` does not change. An unknown release is refused with the next step `Run /next ALTA_PROV --release r1.`
 
-Without `--release` a command works on the whole project, and nothing changes for a project that was never split. The state of the project (`state.json`) is not touched by a release run.
+Without `--release` a command works on the whole project, and nothing changes for a project that was never split. The state of the project (`.sentinel/state/state.json`) is not touched by a release run.
 
 ## 1. Ask whether to split
 
@@ -207,7 +213,7 @@ When the BA and the technical team agree, confirm with their names. They give th
 }
 ```
 
-(Abridged.) It writes `.sentinel/state/series/partition.json`, `index.md`, `release-guide.md` and one `rN/project-brief.md` per release.
+(Abridged.) It writes `.sentinel/state/series/partition.json`, `3_deliverables/releases/index.md`, `3_deliverables/releases/release-guide.md` and one `3_deliverables/releases/R<n>/project-brief.md` per release (for a change, the same under `4_changes/CHG-001/` and `.sentinel/state/changes/CHG-001/series/`).
 
 **`GAP-SPLIT-CLIENT` is a question for the client, not a gate.** Confirming opens it: "Does the client confirm the release series?". The BA and the technical team confirmed; the client has not yet. In a change, Sentinel counts it among the operational questions (the ones that do not stop the build): `/status --change` lists it with the other operational items, and `/next --change` goes on to "Run /specs ... --release r1". In a project it stays open at medium severity and the specs and stories of r1 are built with it open, as in this example. It closes like any other question, with an answer file (`tests/fixtures/inc9b/series_client_confirms_en.md`) that you pass to `/resolve-gaps`:
 
@@ -284,7 +290,7 @@ Real result, after r1 went through `/specs`, `/backlog` and `/quality` (abridged
 /view ALTA_PROV --artifact release-guide --change CHG-001
 ```
 
-**You'll see:** the guide as a page you open in the browser, `3_deliverables/views/release-guide.html` (`CHG-001-release-guide.html` for a change), built from `3_deliverables/releases/release-guide.md`:
+**You'll see:** the guide as a page you open in the browser, `3_deliverables/views/release-guide.html` (`CHG-001-release-guide.html` for a change), built from `3_deliverables/releases/release-guide.md` (for a change, `4_changes/CHG-001/3_deliverables/releases/release-guide.md`):
 
 ```json
 {
@@ -439,7 +445,7 @@ Something arrives after r1 was closed: a late answer adds a requirement (`Delta:
 /split ALTA_PROV --change CHG-001 --move --unit SPEC-U-008 --from r1 --to r2 --reason "the late row belongs to the approval, which r1 already delivered" --ba "Ana Ruiz" --tech "Platform Team"
 ```
 
-The move is recorded in `4_changes/CHG-001/2_work/series/scope_changes.md` and `unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
+The move is recorded in `4_changes/CHG-001/2_work/series/scope_changes.md` and `.sentinel/state/changes/CHG-001/series/unit_routes.json`, and `releases_changed` says r2: derive it with `/specs` and `/backlog ... --release r2`; the new unit appears in its specs. A unit that was already routed is not routed again (`SPEC-U-008 was already routed to r2`).
 
 **When no release is open.** If every release is closed and another unit lands (here `SPEC-U-009` on r3), there is no open release to take it, so there is nothing to move it to. `/next --change CHG-001` gives the same key and asks for a new release:
 
