@@ -21,10 +21,10 @@
   },
   "borrador": {
     ".sentinel/state/backlog/backlog_generation.json": "92c3ea9e1be311045bc794fbefb91343375bab79dff1926f5e85f96b1fcf999c",
-    ".sentinel/state/backlog/implementation_readiness.json": "6bbc238710477e1c4d2b681c548bb56ad34206d15e84a84dad3889bc58f26512",
+    ".sentinel/state/backlog/implementation_readiness.json": "9331580149bb1ee7378501b68cd063de74dc666b55317e26f14fea72038ea79c",
     ".sentinel/state/changes/CHG-001/backlog/backlog_generation.json": "9aba6acdc60887f01d13cfe2409bc57a9ab4ae3e2448664a6d29bac649d901af",
     ".sentinel/state/changes/CHG-001/backlog/backlog_report.json": "b05f1a7e5a08b3589d0391c083518a25a8b0a6b10dd0b34aa926c4c7ee1be76d",
-    ".sentinel/state/changes/CHG-001/backlog/slice_plan.json": "0f3685935e244aa5101cf98af3c62bdd45e333730727801f5c40eeb3b8d938ba",
+    ".sentinel/state/changes/CHG-001/backlog/slice_plan.json": "91a1d0d511e795d63f70677eb0bee1502b1281b82884f8a957fa15a87407285b",
     ".sentinel/state/changes/CHG-001/brief/change_brief_report.json": "a20b1c4642b739ae6efa6c2e8575bc36d139424cbdfbf47ed2082fa8eb6d24ef",
     ".sentinel/state/changes/CHG-001/extraction/inventory.json": "7423cace26ea1ba475dd28328f336043e9cdf0a1f05d41c82a5aaed52c936aca",
     ".sentinel/state/changes/CHG-001/extraction/proposals.json": "d94101e7b2e5dcdde6e234e0758f72d04c7101c647236622735a5a98037a88c4",

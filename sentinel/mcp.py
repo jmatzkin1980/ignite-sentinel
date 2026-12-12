@@ -579,6 +579,9 @@ def build_server():
         summary_only: bool = False,
         as_of: str = "",
         include_history: bool = False,
+        kind: str = "",
+        change: str = "",
+        client: str = "",
     ) -> dict:
         # IMP-333: the CLI defaults hold (no pack unless write_pack; workflow is required unless timeline).
         return run_cli(["retrieve", project_id, *option_arguments(
@@ -586,7 +589,7 @@ def build_server():
             timeline=timeline, write_pack=write_pack, limit=limit, artifact_type=artifact_type, domain=domain,
             trace_id=trace_id, iteration_min=iteration_min, status=status, language=language,
             sensitivity=sensitivity, section=section, max_chars=max_chars, summary_only=summary_only,
-            as_of=as_of, include_history=include_history)])
+            as_of=as_of, include_history=include_history, kind=kind, change=change, client=client)])
 
     @tool(name="sentinel_specs", description=TOOL_DESCRIPTIONS["specs"])
     def sentinel_specs(project_id: str, release: str = "", change: str = "") -> dict:

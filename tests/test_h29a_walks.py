@@ -270,7 +270,6 @@ def _backends() -> list[str]:
 
 
 class TestRetrievalByKind(unittest.TestCase):
-    @expected_defect("H29-21")
     def test_an_api_contract_in_technology_is_found_by_the_technical_domain(self) -> None:
         """Q07/Q08: the domain comes from the row's kind, and each chunk says where it came from."""
         for backend in _backends():

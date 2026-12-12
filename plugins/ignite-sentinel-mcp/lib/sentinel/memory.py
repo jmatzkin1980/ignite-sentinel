@@ -34,26 +34,33 @@ RECENCY_WEIGHT = 0.15
 COVERAGE_WEIGHT = 0.05
 DEFAULT_MODEL2VEC_MODEL = "minishlab/potion-multilingual-128M"
 DEFAULT_SENTENCE_TRANSFORMERS_MODEL = "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2"
-# The source folders memory indexes as context, by layout key, project kinds first: in v2 the role folders share the
-# kind folders and `changes_root` is `1_sources` itself, so the first pair of a folder wins and a file is indexed by the
-# most specific folder that holds it (ruling R17).
-CONTEXT_FOLDER_KEYS = (
-    ("raw_client_requirement", ("raw_context", "product")),
-    ("raw_business_context", ("business_context", "business")),
-    ("raw_technology_context", ("technology_context", "technical")),
-    ("raw_design_context", ("design_context", "design")),
-    ("raw_quality_context", ("quality_context", "quality")),
-    ("raw_interactions", ("interaction_context", "product")),
-    ("raw_baseline", ("baseline_context", "technical")),
-    ("raw_prior_plan", ("prior_plan_context", "product")),
-    ("raw_new_design", ("design_context", "design")),
-    ("raw_change_request", ("raw_context", "product")),
-    ("changes_root", ("change_context", "product")),
-)
-CONTEXT_FOLDERS = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
-# v2: a source loaded with a role is indexed as its role's kind, whatever kind folder holds it (ruling R17).
-ROLE_CONTEXT_KEYS = {"pedido": "raw_change_request", "linea_de_base": "raw_baseline", "plan_previo": "raw_prior_plan",
-                     "diseno_nuevo": "raw_new_design"}
+
+
+# H29a (spec §8): the memory domain and item type of a source come from its row's kind through the kind registry
+# (`templates/source_routing.json`), never from its folder; a role is metadata on the chunk, it changes no domain.
+def context_kind_spec(kind: str | None) -> tuple[str, str]:
+    """`(item_type, domain)` of a kind; an unknown kind (or none) is `unsorted`'s."""
+    kinds = layout.kinds()
+    spec = kinds.get(str(kind or "")) or kinds[layout.UNSORTED]
+    return spec.item_type, spec.domain
+
+
+# H29a (spec §8): what every chunk says about where it came from. `client_id` is the project's client (the D1
+# `scope.client_id` stays the sharing scope, null until the KB library); `linked` is a library source (always False
+# in R-a: the library comes with R-b).
+PROVENANCE_KEYS = ("source_id", "kind", "role", "change_id", "client_id", "linked")
+
+
+def project_client_id(project_id: str) -> str:
+    """The client of the project (`_own` when it has none, or when its workspace is not there yet)."""
+    from .core.paths import project_client
+
+    try:
+        return project_client(project_id)
+    except Exception:  # noqa: BLE001 - a broker of a project with no workspace (a unit test) keeps the default
+        return layout.DEFAULT_CLIENT
+
+
 INDEXABLE_SUFFIXES = {".md", ".txt", ".html", ".htm"}
 # IMP-336: graph nodes whose file is a copy of client material (the /ingest raw copy,
 # a /sync or /resolve-gaps change copy); memory indexes them behind the injection shield.
@@ -61,13 +68,13 @@ CLIENT_SOURCE_NODE_TYPES = {"raw_input", "change"}
 # IMP-126: artifact types that make up the episodic/temporal timeline — changes,
 # their impact/metabolism trail, and client/domain interactions. The timeline is
 # derived read-only from indexed chunks; it never duplicates the graph.
+# H29a (spec §8): the interactions are the item types of the `answers`, `meetings` and `conversations` kinds.
 EPISODIC_ARTIFACT_TYPES = {
     "change",
     "impact_report",
     "gap_resolution_report",
     "metabolism_log",
-    "interaction_context",
-    "change_context",
+    *(context_kind_spec(kind)[0] for kind in ("answers", "meetings", "conversations")),
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
 # 0.53.0 (D2): memory row statuses. Rows are marked, never deleted; "current" is what a
@@ -751,6 +758,11 @@ class ContextBroker:
             "embedder": self.embedder_status.name,
             "embedding_version": self.embedder_status.version,
             "client_id": None,
+            "source_id": None,
+            "kind": None,
+            "role": None,
+            "change_id": None,
+            "linked": False,
             "valid_from": indexed_at,
             "invalid_at": None,
             "superseded_by": None,
@@ -843,7 +855,10 @@ class ContextBroker:
         skip_unchanged: bool = False,
         client_source: bool = False,
         client_id: str | None = None,
+        provenance: dict[str, Any] | None = None,
     ) -> bool:
+        """Index one artifact. `provenance` (H29a, spec §8): the source row's `source_id`, `kind`, `role` and
+        `change_id`; every chunk carries all of `PROVENANCE_KEYS` (a Sentinel output: no source id nor kind)."""
         trace_ids = trace_ids or [artifact_id]
         metadata = dict(metadata or {})
         if Path(str(source_path)).suffix.lower() == ".json":
@@ -854,7 +869,16 @@ class ContextBroker:
         sensitivity = metadata.get("sensitivity", "internal")
         text = memory_text(self.project_id, text, client_source)
         source_hash = content_hash(text)
-        if skip_unchanged and self.artifact_is_current(artifact_id, source_hash):
+        relative = self._relative(source_path)
+        if layout.is_under_sources(relative):
+            # H29a (spec §8): a source file takes the domain of its row's kind, whoever indexes it (the CTX pass, or
+            # /ingest and /sync indexing the file as a graph node, which keeps its node id and type).
+            if provenance is None:
+                provenance = source_provenance(self.project_id, relative, self._source_row(source_path))
+            domain = context_kind_spec(provenance.get("kind"))[1]
+        found = self._provenance(source_path, provenance)
+        if skip_unchanged and self.artifact_is_current(artifact_id, source_hash) and self._same_labels(
+                artifact_id, artifact_type, domain, found):
             return False
         indexed_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
         previous = next((a for a in self.data["artifacts"] if a["artifact_id"] == artifact_id), None)
@@ -900,6 +924,7 @@ class ContextBroker:
             "indexed_at": indexed_at,
             # 0.53.0 (D1): per-project base; the client scope is null until it is set.
             "scope": {"client_id": client_id},
+            **found,
             # 0.53.0 (D2): validity window. Rows are marked, never deleted; while a row
             # is current `invalid_at` and `superseded_by` stay null.
             # KB-08: JSON-only (the Lance table has no column for it; nothing filters on it there).
@@ -962,6 +987,24 @@ class ContextBroker:
     def _relative(self, value: object) -> str:
         return workspace_relative(self.project_id, value)
 
+    def _same_labels(self, artifact_id: str, artifact_type: str, domain: str, found: dict[str, Any]) -> bool:
+        """H29a: the stored artifact has this type, domain and provenance (a role declared later, or a row indexed
+        before 0.55.0, re-indexes the unchanged file)."""
+        artifact = next((a for a in self.data.get("artifacts", []) if a.get("artifact_id") == artifact_id), {})
+        return (artifact.get("artifact_type") == artifact_type and artifact.get("domain") == domain
+                and all(artifact.get(key) == value for key, value in found.items()))
+
+    def _provenance(self, source_path: object, given: dict[str, Any] | None) -> dict[str, Any]:
+        """H29a (spec §8): the `PROVENANCE_KEYS` of an artifact; the change comes from its path unless given."""
+        if getattr(self, "_client_id", None) is None:
+            self._client_id = project_client_id(self.project_id)
+        found: dict[str, Any] = {"source_id": None, "kind": None, "role": None,
+                                 "change_id": layout.change_for_path(self._relative(source_path)),
+                                 "client_id": self._client_id, "linked": False}
+        found.update({key: value for key, value in (given or {}).items() if key in PROVENANCE_KEYS})
+        found["linked"] = bool(found["linked"])
+        return found
+
     def _next_index_seq(self) -> int:
         return 1 + max((int(a.get("index_seq", 0) or 0) for a in self.data["artifacts"]), default=0)
 
@@ -971,6 +1014,12 @@ class ContextBroker:
         Reads the manifest through `source_rows_by_file` (the one registry -> file
         mapping), cached until the manifest file changes.
         """
+        moment = _parse_utc((self._source_row(source_path) or {}).get("registered_at"))
+        return moment.isoformat() if moment is not None else None
+
+    def _source_row(self, source_path: object) -> dict[str, Any] | None:
+        """The source registry row this file belongs to, if any (`source_rows_by_file`, the one registry -> file
+        mapping), cached until the manifest file changes."""
         try:
             stat = source_manifest_path(self.project_id).stat()
         except OSError:
@@ -980,9 +1029,7 @@ class ContextBroker:
         if cache is None or cache[0] != state:
             cache = (state, source_rows_by_file(self.project_id))
             self._registry_cache = cache
-        row = cache[1].get(memory_key(self.project_id, source_path))
-        moment = _parse_utc((row or {}).get("registered_at"))
-        return moment.isoformat() if moment is not None else None
+        return cache[1].get(memory_key(self.project_id, source_path))
 
     def _save(self) -> None:
         """IMP-301: persist with paths relative to the workspace (in memory they stay absolute)."""
@@ -1092,7 +1139,13 @@ class ContextBroker:
                 "status": chunk["status"],
                 "embedder": chunk.get("embedder", self.embedder_status.name),
                 "embedding_version": chunk.get("embedding_version", self.embedder_status.version),
-                "client_id": (chunk.get("scope") or {}).get("client_id"),
+                # H29a (spec §8): the project's client; a row indexed before it falls back to the D1 scope.
+                "client_id": chunk.get("client_id") or (chunk.get("scope") or {}).get("client_id"),
+                "source_id": chunk.get("source_id"),
+                "kind": chunk.get("kind"),
+                "role": chunk.get("role"),
+                "change_id": chunk.get("change_id"),
+                "linked": bool(chunk.get("linked", False)),
                 "valid_from": chunk.get("valid_from") or indexed_at,
                 "invalid_at": chunk.get("invalid_at"),
                 "superseded_by": chunk.get("superseded_by"),
@@ -1337,6 +1390,9 @@ class ContextBroker:
         recency_weight: float | None = None,
         as_of: str | None = None,
         include_history: bool = False,
+        kind: str | None = None,
+        change_id: str | None = None,
+        client_id: str | None = None,
     ) -> list[dict[str, Any]]:
         # 0.53.0 (D2): by default only current rows (active, contradicted); an explicit
         # status, `include_history` or `as_of` reach the marked ones. One filter decides
@@ -1353,6 +1409,9 @@ class ContextBroker:
             section=section,
             as_of=as_of,
             include_history=include_history,
+            kind=kind,
+            change_id=change_id,
+            client_id=client_id,
             **legacy_mark_keys(self.project_id),
         )
         lancedb_candidates = self._lancedb_candidates(query, limit=max(limit * 4, 20), filters=filters)
@@ -1508,6 +1567,9 @@ class ContextBroker:
             include_history=filters["include_history"],
             legacy_retired=bool(filters["retired_keys"]),
             legacy_superseded=bool(filters.get("superseded_keys")),
+            kind=filters.get("kind"),
+            change_id=filters.get("change_id"),
+            client_id=filters.get("client_id"),
         )
         candidates: dict[str, dict[str, float | int]] = {}
         try:
@@ -1557,6 +1619,9 @@ class ContextBroker:
         order: str = "relevance",
         as_of: str | None = None,
         include_history: bool = False,
+        kind: str | None = None,
+        change_id: str | None = None,
+        client_id: str | None = None,
     ) -> dict[str, Any]:
         results = self.retrieve(
             query,
@@ -1575,6 +1640,9 @@ class ContextBroker:
             order,
             as_of=as_of,
             include_history=include_history,
+            kind=kind,
+            change_id=change_id,
+            client_id=client_id,
         )
         pack = {
             "project_id": self.project_id,
@@ -1603,6 +1671,9 @@ class ContextBroker:
                 "order": order,
                 "as_of": normalize_as_of(as_of),
                 "include_history": include_history,
+                # H29a (spec §8): only the scope filters asked for (a pack without them keeps its 0.54 shape).
+                **{name: value for name, value in zip(("kind", "change_id", "client_id"),
+                                                      normalize_scope_filters(kind, change_id, client_id)) if value},
             },
             "source_hashes": sorted({row.get("source_hash", "") for row in results if row.get("source_hash")}),
             "results": results,
@@ -1619,6 +1690,9 @@ class ContextBroker:
         artifact_type: str | None = None,
         trace_id: str | None = None,
         include_history: bool = False,
+        kind: str | None = None,
+        change_id: str | None = None,
+        client_id: str | None = None,
     ) -> dict[str, Any]:
         """IMP-126: read-only episodic timeline of "what changed and when".
 
@@ -1634,6 +1708,7 @@ class ContextBroker:
         events_by_artifact: dict[str, dict[str, Any]] = {}
         filters = retrieve_filters(
             self.project_id, trace_id=trace_id, include_history=include_history,
+            kind=kind, change_id=change_id, client_id=client_id,  # H29a (spec §8)
             **legacy_mark_keys(self.project_id),  # IMP-341 / 0.53.0
         )
         for chunk in self.data.get("chunks", []):
@@ -2041,22 +2116,43 @@ def get_multi_domain_context(query: str, project_id: str, iteration_min: int = 1
     }
 
 
-def _context_folders(base: Path) -> dict[str, tuple[str, str]]:
-    """The context folders of the active layout; in v2 also each change's `1_sources/` (the 0.5x copy of a change
-    request sat under the 0.5x `changes_root`, which that key already covered)."""
-    folders = layout.folder_table(CONTEXT_FOLDER_KEYS, bare=False)
-    if layout.ACTIVE != "legacy":
-        for change in sorted((Path(base) / layout.DOORS[3]).glob("CHG-*")):
-            if change.is_dir():
-                folders.setdefault(layout.sources_dir(base, change=change.name).relative_to(base).as_posix(),
-                                   ("change_context", "product"))
-    return folders
+def _source_trees(base: Path) -> list[Path]:
+    """The folders that hold sources: `1_sources/` of the project and of each change (v2). The 0.5x layout (only
+    `/migrate` reads it): the raw folder and the changes folder."""
+    if layout.ACTIVE == "legacy":
+        return layout.outermost([layout.sources_dir(base), layout.artifact_path(base, "changes_root")])
+    trees = [layout.sources_dir(base)]
+    for change in sorted((Path(base) / layout.DOORS[3]).glob("CHG-*")):
+        if change.is_dir():
+            trees.append(layout.sources_dir(base, change=change.name))
+    return trees
+
+
+def source_provenance(project_id: str, relative: str, row: dict[str, Any] | None) -> dict[str, Any]:
+    """H29a (spec §8): `source_id`, `kind` and `role` of a file under `1_sources/`.
+
+    The kind is the row's (the folder declared it when the row was registered; `/sources --kind` moves both); a file
+    no row knows yet (dropped, not synced) takes the kind its folder declares. The role is the declared one (or the
+    default role of a change's kind folder), `pedido` for the request `/ingest --change` registered, none for a
+    Sentinel reading (harvest, cross) - as `source_registry.declared_role_files` says."""
+    from .source_registry import is_harvested
+
+    if row is None:
+        return {"source_id": None, "kind": layout.kind_for_path(relative), "role": None}
+    kind = str(row.get("kind") or "")
+    if kind not in layout.kinds():
+        kind = layout.kind_for_path(relative) or layout.UNSORTED
+    events = row.get("events") or []
+    change_request = bool(events) and isinstance(events[0], dict) and events[0].get("via") == "change_ingested"
+    role = None if is_harvested(row) else (row.get("role") or ("pedido" if change_request else None))
+    return {"source_id": row.get("id"), "kind": kind, "role": role}
 
 
 def index_context_folders(
     project_id: str, broker: ContextBroker | None = None, full: bool = False, mark: bool = True
 ) -> dict[str, list[str]]:
-    """Index the context folders; then (unless the caller marks once itself) mark retired/superseded sources (D2)."""
+    """Index the source files (`1_sources/` of the project and its changes) by their rows' kind; then (unless the
+    caller marks once itself) mark retired/superseded sources (D2). The name is kept for its callers."""
     broker = broker or ContextBroker(project_id)
     with broker.deferred_saves():
         result = _index_context_folders(project_id, broker, full)
@@ -2087,13 +2183,17 @@ def _sentinel_output_paths(project_id: str, nodes: list[dict[str, Any]] | None =
 
 
 def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -> dict[str, list[str]]:
-    """Index the context-folder files as CTX artifacts, each file and each content once (KB-07).
+    """Index the source files as CTX artifacts, each file and each content once (KB-07).
 
-    A file that is a graph node already in memory is left to the node pass (its node
-    id/type: /sync's copy in the change-inputs folder is a `change` node). A file whose stored
-    (redacted, shielded) content equals an artifact a command indexed with its own id
-    (a node, /sync's METABOLISM-LOG) or an earlier file of this pass is a copy of the
-    same content: skipped and reported under `duplicates`. A CTX row such a file left
+    H29a (spec §8): every file under `1_sources/` (of the project and of each change) is indexed with the item type
+    and domain of its source row's kind (`context_kind_spec`), never of its folder, and carries the row's
+    `PROVENANCE_KEYS`. Change material has no domain of its own any more: its `change_id` is the filter. What is no
+    row (Sentinel's outputs) is indexed through the graph, as before; `.sentinel/cache/` (unredacted originals) is
+    never read.
+
+    A file that is a graph node already in memory is left to the node pass. A file whose stored (redacted, shielded)
+    content equals an artifact a command indexed with its own id (a node, /sync's METABOLISM-LOG) or an earlier file
+    of this pass is a copy of the same content: skipped and reported under `duplicates`. A CTX row such a file left
     from before is a derived index row, so it is dropped (`forget_artifacts`).
     """
     from .core.graph import load_graph
@@ -2111,12 +2211,11 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
     # a default retrieve serves: a retired/superseded row (legacy marks included, as in
     # `chunk_status`) or a ghost row (its file deleted, or its path now another node's)
     # would leave the copy's content reachable only as non-current or broken.
-    context_types = {artifact_type for artifact_type, _ in CONTEXT_FOLDERS.values()}
     status_filters = retrieve_filters(project_id, **legacy_mark_keys(project_id))
     by_hash: dict[str, str] = {}
     for artifact in broker.data.get("artifacts", []):
         artifact_id = str(artifact.get("artifact_id") or "")
-        if artifact_id.startswith("CTX-") and artifact.get("artifact_type") in context_types:
+        if artifact_id.startswith("CTX-"):
             continue
         if not artifact.get("source_hash") or chunk_status(artifact, status_filters) not in CURRENT_STATUSES:
             continue
@@ -2127,23 +2226,16 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
         if owner is not None and owner != artifact_id:
             continue
         by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
-    folders = _context_folders(base)
-    from .source_registry import declared_role_files
-
-    with_role = declared_role_files(project_id, base)
-    kind_of_key = dict(CONTEXT_FOLDER_KEYS)
-    for relative, (folder_type, folder_domain) in folders.items():
-        folder = base / relative
-        if not folder.exists():
+    rows = source_rows_by_file(project_id)
+    for tree in _source_trees(base):
+        if not tree.is_dir():
             continue
-        deeper = [base / other for other in folders if other != relative and other.startswith(relative + "/")]
-        for path in sorted(folder.rglob("*")):
+        for path in sorted(tree.rglob("*")):
             if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
                 continue
-            if any(inner in path.parents for inner in deeper):
-                continue  # the most specific folder indexes it (v2: `1_sources` holds the kind folders)
-            role = with_role.get(path.relative_to(base).as_posix())
-            artifact_type, domain = kind_of_key[ROLE_CONTEXT_KEYS[role]] if role in ROLE_CONTEXT_KEYS else (folder_type, folder_domain)
+            relative = path.relative_to(base).as_posix()
+            provenance = source_provenance(project_id, relative, rows.get(memory_key(project_id, path)))
+            artifact_type, domain = context_kind_spec(provenance["kind"])
             artifact_id = context_artifact_id(project_id, path)
             node_id = node_by_key.get(memory_key(project_id, path))
             if node_id and node_id != artifact_id and node_id in in_memory:
@@ -2153,7 +2245,7 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             try:
                 text = path.read_text(encoding="utf-8")
             except UnicodeDecodeError:
-                continue  # not UTF-8 text: never indexed (v2: any file a person drops in `1_sources/` is in a context folder)
+                continue  # not UTF-8 text: never indexed (any file a person drops in `1_sources/` is read here)
             stored = memory_text(project_id, text, client_source)
             digest = content_hash(stored)
             first = by_hash.get(digest) if stored.strip() else None
@@ -2169,6 +2261,7 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
                 trace_ids=[artifact_id],
                 skip_unchanged=not full,
                 client_source=client_source,
+                provenance=provenance,
             )
             by_hash.setdefault(digest, artifact_id)
             if changed:
@@ -2240,7 +2333,8 @@ def _pyarrow() -> Any:
 def memory_schema(dimensions: int) -> Any:
     """0.53.0: the one definition of the `ba_memory` LanceDB table; a new column is one edit here.
 
-    `trace_ids` is a list (LABEL_LIST index), `client_id` the D1 scope (null for now),
+    `trace_ids` is a list (LABEL_LIST index), `client_id` the project's client (H29a; the D1 scope before it),
+    `source_id` / `kind` / `role` / `change_id` / `linked` where the chunk came from (H29a, spec §8),
     `valid_from` / `invalid_at` / `superseded_by` the D2 validity window (null while current).
     """
     pa = _pyarrow()
@@ -2277,6 +2371,11 @@ def memory_schema(dimensions: int) -> Any:
             ("embedder", text),
             ("embedding_version", text),
             ("client_id", text),
+            ("source_id", text),
+            ("kind", text),
+            ("role", text),
+            ("change_id", text),
+            ("linked", pa.bool_()),
             ("valid_from", text),
             ("invalid_at", text),
             ("superseded_by", text),
@@ -2331,6 +2430,9 @@ def lancedb_where(
     include_history: bool = False,
     legacy_retired: bool = False,
     legacy_superseded: bool = False,
+    kind: str | None = None,
+    change_id: str | None = None,
+    client_id: str | None = None,
 ) -> str:
     """The LanceDB prefilter: an accelerator, never stricter than `chunk_passes_filters`.
 
@@ -2363,6 +2465,9 @@ def lancedb_where(
     if trace_id:
         # 0.53.0: `trace_ids` is a list column (LABEL_LIST index); same test as the JSON filter.
         clauses.append(f"array_has_any(trace_ids, ['{lancedb_literal(trace_id)}'])")
+    for column, value in (("kind", kind), ("change_id", change_id), ("client_id", client_id)):  # H29a (spec §8)
+        if value:
+            clauses.append(f"{column} = '{lancedb_literal(value)}'")
     return " AND ".join(clauses)
 
 
@@ -2408,6 +2513,9 @@ def retrieve_filters(
     retired_keys: set[str] | None = None,
     key: Callable[[object], str] | None = None,
     superseded_keys: set[str] | None = None,
+    kind: str | None = None,
+    change_id: str | None = None,
+    client_id: str | None = None,
 ) -> dict[str, Any]:
     """0.53.0: the retrieve filters, one value read by `chunk_passes_filters` (and `lancedb_where`).
 
@@ -2417,6 +2525,7 @@ def retrieve_filters(
     retired / superseded.
     """
     normalized = normalize_as_of(as_of)
+    kind, change_id, client_id = normalize_scope_filters(kind, change_id, client_id)
     if key is None:
         spelled: dict[object, str] = {}
 
@@ -2441,7 +2550,30 @@ def retrieve_filters(
         "retired_keys": set(retired_keys or ()),
         "superseded_keys": set(superseded_keys or ()),
         "key": key,
+        "kind": kind,
+        "change_id": change_id,
+        "client_id": client_id,
     }
+
+
+_CHANGE_ID_RE = re.compile(r"CHG-\d{3,}", re.IGNORECASE)
+
+
+def normalize_scope_filters(
+    kind: str | None, change_id: str | None, client_id: str | None
+) -> tuple[str | None, str | None, str | None]:
+    """H29a (spec §8): `--kind` one of the kind registry, `--change` a change id (any letter case), `--client` a name.
+
+    Raises ValueError (the CLI refuses with the message) for a kind or change that cannot match a row."""
+    kind = (kind or "").strip().casefold() or None
+    if kind is not None and kind not in layout.kinds():
+        raise ValueError(f"--kind {kind!r} is not a kind; kinds: {', '.join(layout.kinds())}")
+    change_id = (change_id or "").strip() or None
+    if change_id is not None:
+        if not _CHANGE_ID_RE.fullmatch(change_id):
+            raise ValueError(f"--change needs a change id (CHG-NNN), got {change_id!r}")
+        change_id = change_id.upper()
+    return kind, change_id, (client_id or "").strip() or None
 
 
 def chunk_status(chunk: dict[str, Any], filters: dict[str, Any] | None = None) -> str:
@@ -2477,6 +2609,9 @@ def chunk_passes_filters(chunk: dict[str, Any], filters: dict[str, Any]) -> bool
         return False
     if filters["trace_id"] and filters["trace_id"] not in (chunk.get("trace_ids") or []):
         return False
+    for name in ("kind", "change_id", "client_id"):  # H29a (spec §8); a filter dict built before them has none
+        if filters.get(name) and chunk.get(name) != filters[name]:
+            return False
     if int(chunk.get("iteration", 1) or 1) < filters["iteration_min"]:
         return False
     if filters["language"] and str(chunk.get("language", "")).lower() != filters["language"]:

@@ -168,6 +168,11 @@ def _retrieve(p: argparse.ArgumentParser) -> None:
     # (active, contradicted); these reach superseded and retired ones.
     p.add_argument("--as-of", metavar="DATE", help="rows valid at this ISO date/time (a bare date = end of that day, UTC)")
     p.add_argument("--include-history", action="store_true", help="also superseded and retired rows, with their status")
+    # H29a (spec §8): where a chunk came from, as each chunk says it.
+    p.add_argument("--kind", help="only sources of this kind: request, answers, meetings, conversations, design, "
+                                  "technology, regulations, product, quality or unsorted")
+    p.add_argument("--change", metavar="CHG-NNN", help="only material of this change (4_changes/CHG-NNN/)")
+    p.add_argument("--client", metavar="CLIENT", help="only chunks of this client (_own: the projects with no client)")
 
 
 def _sync(p: argparse.ArgumentParser) -> None:
