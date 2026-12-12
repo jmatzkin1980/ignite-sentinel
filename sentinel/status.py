@@ -54,7 +54,7 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         # spec §3.4: Sentinel readings listed apart from client evidence (inside `sources`: the top-level keys stay)
         "sources": {**verdict["sources"], **_source_groups(project_id)},
         "next_step": verdict["next_step"]["text"],
-        "next_action": verdict["next_step"],
+        "next_action": {**verdict["next_step"], "readme": readme_hint(project_id)},  # equals /next (Task 13b)
         "layout": layout_block(project_id),  # H29a (spec §7): where the README is, unsorted files, open changes
     }
     if "changes" in verdict:  # IMP-396: only a workspace with changes grows the key

@@ -260,7 +260,7 @@ class ChangeRefusalsTest(ChangeSplitCase):
         self.propose()
         run_ok(["split", PID, "--confirm", "--ba", "Ana", "--tech", "Equipo", "--change", CID])
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
-        self.assertTrue((layout.artifact_path(self.base(), "views_dir") / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(self.base(), "views_dir", change=CID) / f"{CID}-release-guide.html").is_file())
         code, out = self.cli(["view", PID, "--artifact", "prd", "--change", CID])
         self.assertNotEqual(code, 0)
         self.assertIn("sólo admite", out)

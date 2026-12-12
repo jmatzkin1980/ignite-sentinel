@@ -83,7 +83,7 @@ class Inc7dWalk(SyncCase):
         rows = {line.split("|")[1].split()[0]: line for line in guide.splitlines() if re.match(r"^\| r\d", line)}
         self.assertIn("cerrado", rows["r1"])
         self.assertIn("abierto", rows["r2"])
-        self.assertTrue((layout.artifact_path(self.base(), "views_dir") / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(self.base(), "views_dir", change=CID) / f"{CID}-release-guide.html").is_file())
         # r2 to its end, nothing patched: the series walk ends in done and /validate --change is VALID
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
         self.build_and_close("r2")
