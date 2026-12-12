@@ -95,17 +95,21 @@ class ChangeViewExport(SnapshotWorkspaceCase):
 
     def test_view_change_brief_html(self):
         out = json.loads(run_ok(["view", "BORR", "--artifact", "brief", "--change", CHG]))
-        views = layout.artifact_path(self.base, "views_dir")
+        views = layout.artifact_path(self.base, "views_dir", change=CHG)  # H29a (R23): the change's own views folder
         self.assertTrue((views / f"{CHG}-brief.html").exists())
         self.assertEqual(str(views / f"{CHG}-brief.html"), out["path"])
-        self.assertFalse((views / "brief.html").exists())
+        project_views = layout.artifact_path(self.base, "views_dir")
+        self.assertFalse((project_views / "brief.html").exists())
+        self.assertFalse((project_views / f"{CHG}-brief.html").exists())
         self.assertIn(layout.rel("brief", change=CHG), out["source_path"])
 
     def test_view_change_gaps_html(self):
         run_ok(["view", "BORR", "--artifact", "gaps", "--change", CHG])
-        views = layout.artifact_path(self.base, "views_dir")
+        views = layout.artifact_path(self.base, "views_dir", change=CHG)
         self.assertTrue((views / f"{CHG}-gaps.html").exists())
-        self.assertFalse((views / "gaps.html").exists())
+        project_views = layout.artifact_path(self.base, "views_dir")
+        self.assertFalse((project_views / "gaps.html").exists())
+        self.assertFalse((project_views / f"{CHG}-gaps.html").exists())
 
     def test_project_exports_untouched(self):
         exports = layout.artifact_path(self.base, "exports_dir")

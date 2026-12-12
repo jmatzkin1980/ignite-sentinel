@@ -626,7 +626,7 @@ Review feedback that changes scope or answers a gap must enter through `/resolve
 
 `/view PROJECT_ID --artifact release-guide --change CHG-001` shows the series guide of a change that was split with `/split --change --confirm` (`CHG-001-release-guide.html`, from `4_changes/CHG-001/3_deliverables/releases/release-guide.md`); it needs no project brief, and `/export --artifact release-guide --change CHG-001` gives the Markdown. In chat: "Show me the release guide of the change."
 
-`/view PROJECT_ID --artifact borde --change CHG-001` and `--artifact decisiones` write `3_deliverables/views/CHG-001-borde.html` and `CHG-001-decisiones.html`; without `--change` they are refused. The Markdown versions are `/export --artifact borde|decisiones --change CHG-001`, and take no `--format`. In chat: "Give me something to review the border with the client."
+`/view PROJECT_ID --artifact borde --change CHG-001` and `--artifact decisiones` write `4_changes/CHG-001/3_deliverables/views/CHG-001-borde.html` and `CHG-001-decisiones.html`; without `--change` they are refused. The Markdown versions are `/export --artifact borde|decisiones --change CHG-001`, and take no `--format`. In chat: "Give me something to review the border with the client."
 
 - **`borde`** lists each surface of the confirmed border (what it is, where it comes from, open doubts), so someone who did not write it can confirm it.
 - **`decisiones`** lists the closed decisions by domain: the chosen option, who decided and, when the BA delegated it, "confirmado por delegación del BA". A decision that a clash question replaced is listed apart as "Decisiones reemplazadas", never as a fact. The assumptions are in a separate section, "Supuestos (no son decisiones: a validar)"; an assumption is never shown as a decision.
@@ -639,7 +639,7 @@ Both are read-only views of the change's files: nothing in them closes a questio
 
 ##### Diagrams and prototype views of a change
 
-`/view PROJECT_ID --artifact diagrams --change CHG-001` writes `3_deliverables/views/CHG-001-diagrams.html` from the deliverable of the change; it needs no project brief. The architecture card is the to-be of the change, and the as-is card lists the systems the harvests of the change registered. A component's status (`new`, `extends`, `unchanged`, `retired`) comes only from the `Name (status)` notation of section 5.1 of the deliverable; a system without that notation reads `sin dato registrado`, never a guessed status. `--artifact prototype`, `prototype-manual` and `prototype-trace` with `--change` show what `/prototype --change CHG-001` wrote.
+`/view PROJECT_ID --artifact diagrams --change CHG-001` writes `4_changes/CHG-001/3_deliverables/views/CHG-001-diagrams.html` from the deliverable of the change; it needs no project brief. The architecture card is the to-be of the change, and the as-is card lists the systems the harvests of the change registered. A component's status (`new`, `extends`, `unchanged`, `retired`) comes only from the `Name (status)` notation of section 5.1 of the deliverable; a system without that notation reads `sin dato registrado`, never a guessed status. `--artifact prototype`, `prototype-manual` and `prototype-trace` with `--change` show what `/prototype --change CHG-001` wrote.
 
 #### Readiness
 

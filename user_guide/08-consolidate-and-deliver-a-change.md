@@ -461,11 +461,11 @@ In an answer file, an assumption is `Decision status: assumption` with `Validate
 
 | You need | Command | File |
 |---|---|---|
-| The brief as a page | `/view ALTA_PROV --artifact brief --change CHG-001` | `3_deliverables/views/CHG-001-brief.html` |
-| The questions as a page | `/view ... --artifact gaps --change CHG-001` | `3_deliverables/views/CHG-001-gaps.html` |
-| The border explained, surface by surface | `/view ... --artifact borde --change CHG-001` | `3_deliverables/views/CHG-001-borde.html` |
-| The decisions by domain | `/view ... --artifact decisiones --change CHG-001` | `3_deliverables/views/CHG-001-decisiones.html` |
-| The diagrams of the change | `/view ... --artifact diagrams --change CHG-001` | `3_deliverables/views/CHG-001-diagrams.html` |
+| The brief as a page | `/view ALTA_PROV --artifact brief --change CHG-001` | `4_changes/CHG-001/3_deliverables/views/CHG-001-brief.html` |
+| The questions as a page | `/view ... --artifact gaps --change CHG-001` | `4_changes/CHG-001/3_deliverables/views/CHG-001-gaps.html` |
+| The border explained, surface by surface | `/view ... --artifact borde --change CHG-001` | `4_changes/CHG-001/3_deliverables/views/CHG-001-borde.html` |
+| The decisions by domain | `/view ... --artifact decisiones --change CHG-001` | `4_changes/CHG-001/3_deliverables/views/CHG-001-decisiones.html` |
+| The diagrams of the change | `/view ... --artifact diagrams --change CHG-001` | `4_changes/CHG-001/3_deliverables/views/CHG-001-diagrams.html` |
 | The brief to send | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
 | The border and the decisions to send | `/export ... --artifact borde --change CHG-001`, `--artifact decisiones` | `4_changes/CHG-001/3_deliverables/exports/borde.md`, `decisiones.md` |
 | The questions to send | `/export ... --artifact gaps --change CHG-001` (`--format interview` or `faq`) | `4_changes/CHG-001/3_deliverables/exports/` |

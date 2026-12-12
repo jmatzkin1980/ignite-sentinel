@@ -1846,7 +1846,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 | `--format` (alias `--fmt`) | `md`, `mdx`, `interview`, `faq` | `md` | `mdx` only for `prd`; `interview` and `faq` only for `gaps`. |
 | `--domain` | a context-request domain | none | Required with `--artifact context-request`. |
 | `--final` | flag | off | Refuse while pending marks remain. |
-| `--change` | `CHG-NNN` | none | Export the brief or the gaps (`md`, `interview`) of one change to `3_deliverables/exports/CHG-nnn-<name>`; the project's exports are untouched. Details below. |
+| `--change` | `CHG-NNN` | none | Export the brief or the gaps (`md`, `interview`) of one change to its own `4_changes/CHG-nnn/3_deliverables/exports/<name>`; the project's exports are untouched. Details below. |
 
 **`--change` in detail.**
 
@@ -2538,7 +2538,7 @@ Every next step also carries `skill`: the skill that holds the format and the ru
 
 **`--change` in detail.**
 
-- the to-be of the change with its as-is, written to `CHG-nnn-diagrams.html`; a component's status comes only from the `Name (new\|extends\|unchanged\|retired)` notation of the deliverable's section 5.1, else `sin dato registrado`) or the prototype (`prototype`, `prototype-manual`, `prototype-trace`) or the series guide (`release-guide`, after `/split --change --confirm`: `CHG-nnn-release-guide.html`) of one change, written to `3_deliverables/views/CHG-nnn-<artifact>.html`.
+- the to-be of the change with its as-is, written to `CHG-nnn-diagrams.html`; a component's status comes only from the `Name (new\|extends\|unchanged\|retired)` notation of the deliverable's section 5.1, else `sin dato registrado`) or the prototype (`prototype`, `prototype-manual`, `prototype-trace`) or the series guide (`release-guide`, after `/split --change --confirm`: `CHG-nnn-release-guide.html`) of one change, written to `4_changes/CHG-nnn/3_deliverables/views/CHG-nnn-<artifact>.html`.
 - Another artifact is refused.
 - A workspace that only has changes refuses a view without it and names the `--change` form (`readiness` is the exception: it works without).
 
