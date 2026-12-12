@@ -247,9 +247,9 @@ class ChangeReadings(SnapshotWorkspaceCase):
         request = self.request_row()["id"]
         for command in ("sources", "status"):
             with self.subTest(command=command):
-                result = ok(command, PA)
-                groups = result.json
-                self.assertIn("registry" if command == "sources" else "sources", groups)  # the existing keys stay
+                result = ok(command, PA).json
+                groups = result if command == "sources" else result["sources"]  # /status: inside `sources`, keys stay
+                self.assertIn("registry" if command == "sources" else "rows", groups)
                 self.assertEqual(set(groups["sentinel_readings"]["ids"]), readings)
                 self.assertEqual(groups["sentinel_readings"]["heading"], "Sentinel readings")
                 self.assertFalse(readings & set(groups["client_evidence"]["ids"]))
@@ -301,8 +301,8 @@ class ChangeReadings(SnapshotWorkspaceCase):
         self.assertTrue(str(second_run["submitted"]).endswith("002-p.md"), second_run["submitted"])
         status = ok("cross", PA, "--change", "CHG-001").json
         self.assertIn("contradicciones", json.dumps(status, ensure_ascii=False))
-        for command in ("sources", "status"):
-            self.assertIn(crossed["id"], ok(command, PA).json["sentinel_readings"]["ids"])
+        self.assertIn(crossed["id"], ok("sources", PA).json["sentinel_readings"]["ids"])
+        self.assertIn(crossed["id"], ok("status", PA).json["sources"]["sentinel_readings"]["ids"])
 
 
 if __name__ == "__main__":

@@ -50,8 +50,8 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         "verdict": verdict,
         "gap_counts": {**verdict["counts"], **gap_origin_counts(project_id)},
         "maturity_score": verdict["maturity_score"],
-        "sources": verdict["sources"],
-        **_source_groups(project_id),  # spec §3.4: Sentinel readings listed apart from client evidence
+        # spec §3.4: Sentinel readings listed apart from client evidence (inside `sources`: the top-level keys stay)
+        "sources": {**verdict["sources"], **_source_groups(project_id)},
         "next_step": verdict["next_step"]["text"],
         "next_action": verdict["next_step"],
     }
