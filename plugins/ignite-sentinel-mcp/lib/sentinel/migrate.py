@@ -38,7 +38,7 @@ from typing import Any, Callable
 
 from .core import layout
 from .core.hashing import content_sha256, file_content_hash
-from .core.io import move, read_json, remove, write_json, write_text
+from .core.io import move, parse_json, read_json, remove, write_json, write_text
 from .core.paths import (
     client_path, forget_workspace, is_client_dir, is_valid_project_id, repo_root,
     validate_project_id, workspace_path_for,
@@ -886,7 +886,7 @@ def _rewrite_json(text: str, mapper: Callable[[str], str | None], table: dict[st
     whose encoded form is not found (another escape style) is left as it was and listed as unmapped: never a silent
     dangling path. None when ``text`` is not JSON."""
     try:
-        data = json.loads(text)
+        data = parse_json(text)
     except ValueError:
         return None
     strings: set[str] = set()

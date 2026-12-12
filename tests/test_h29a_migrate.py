@@ -383,7 +383,7 @@ class TestMigrateUserFiles(SharedBuild):
         state_file = base / "state.json"  # the change lists its new source, so the anexo belongs to CHG-002
         state = load_json(state_file)
         state["changes"]["CHG-002"]["sources"].append("F-13")
-        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        state_file.write_text(json.dumps(state, indent=2), encoding="utf-8")  # injects: a 0.5x state whose change lists the new source F-13 (the fixture predates it)
         cls.result = ok("migrate", PID, "--client", "COMPRAS", "--apply").json
         cls.new_base = new_base_in(folder, "COMPRAS")
         cls.manifest = load_json(cls.new_base / ".sentinel" / "state" / "source_manifest.json")
