@@ -16,6 +16,7 @@ from .core.io import read_json, write_text_if_changed
 LANGUAGES = ("es", "en")
 TEXT: dict[str, dict[str, str]] = {
     "es": {
+        "readings": "Lecturas de Sentinel (cruces y harvest): tienen su F-NN, pero no son evidencia del cliente: {ids}",
         "readme_title": "{pid}: dónde va cada cosa",
         "doors": "Las cuatro puertas",
         "door_sources": "`1_sources/`: TODO lo que vos das (tus archivos, en su lugar). Sentinel no escribe acá salvo para registrar o redactar.",
@@ -62,6 +63,7 @@ TEXT: dict[str, dict[str, str]] = {
         "w_sentinel": "Sentinel escribió un archivo en 1_sources/: {path}. 1_sources/ es solo tuyo; los reportes van a 2_work/.",
     },
     "en": {
+        "readings": "Sentinel readings (cross-reads and the harvest): they keep their F-NN, but are not client evidence: {ids}",
         "readme_title": "{pid}: where everything goes",
         "doors": "The four doors",
         "door_sources": "`1_sources/`: EVERYTHING you give (your files, in place). Sentinel writes here only to register or redact.",
@@ -258,9 +260,13 @@ def render_project_readme(project_id: str, root: Path | None = None) -> str:
     language = _language(project_id)
     text = _text(language)
     base = _base(project_id, root)
+    from .source_registry import is_harvested as is_harvested_row
+
     rows = _current_rows(project_id)
     counts: dict[str, int] = {}
     for row in rows:
+        if is_harvested_row(row):
+            continue  # a reading is listed apart (spec §3.4), never counted as a source of its kind
         if all(layout.change_for_path(str(key)) for key in row.get("paths") or []) and row.get("paths"):
             continue  # a source of a change is counted in that change, not in the project's table
         kind = str(row.get("kind") or layout.UNSORTED)
@@ -272,6 +278,10 @@ def render_project_readme(project_id: str, root: Path | None = None) -> str:
     for spec in layout.kinds().values():
         folder = f"{spec.folder}/" if spec.folder else text["root_folder"]
         lines.append(f"| {folder} | {spec.description[language]} | {spec.example[language]} | {counts.get(spec.kind, 0)} |")
+    from .source_registry import is_harvested
+
+    readings = [str(row["id"]) for row in rows if is_harvested(row)]
+    lines += ["", text["readings"].format(ids=", ".join(readings) or "-")]
     waiting = unsorted_sources(project_id)
     lines += ["", f"## 3. {text['unsorted']}", ""]
     lines += [text["unsorted_line"].format(id=item["id"], path=item["path"], pid=project_id) for item in waiting] or [text["unsorted_none"]]

@@ -118,6 +118,18 @@ class TestIndexes(IndexWorkspace):
         self.assertNotIn("PROV_ALTA", index)  # another client's project
         self.assertFalse((self.folder / "workspaces" / "_own" / "CLIENT.md").exists())
 
+    def test_readme_lists_sentinel_readings_apart(self) -> None:
+        """The README has the 'Sentinel readings' line (cross-reads and harvest), apart from the client's sources."""
+        self.assertIn("Sentinel readings", readme_of(self.base))
+        self.assertIn("Lecturas de Sentinel", readme_of(self.es_base))
+
+    def test_change_view_is_written_in_the_change_folder(self) -> None:
+        """R23: `/view --change` lands in `4_changes/CHG-NNN/3_deliverables/views/`, not in the project's views."""
+        path = Path(ok("view", PA, "--artifact", "gaps", "--change", self.change).json["path"])
+        self.assertEqual(path.parent, self.base / "4_changes" / self.change / "3_deliverables" / "views")
+        self.assertTrue(path.is_file())
+        self.assertFalse(list((self.base / "3_deliverables" / "views").glob(f"{self.change}-*")))
+
     def test_change_index_open(self) -> None:
         """`/ingest --change` writes `4_changes/CHG-NNN/CHANGE.md`: status open, its request and its folders."""
         text = (self.base / "4_changes" / self.change / "CHANGE.md").read_text(encoding="utf-8")
