@@ -140,6 +140,22 @@ class TestIndexes(IndexWorkspace):
         self.assertIn("not closed", text.lower())
 
 
+class TestStaleDeliverable(unittest.TestCase):
+    def test_deliverable_whose_input_changed_shows_stale_since(self) -> None:
+        """The README says `stale since <date>` for specs once the brief they came from was edited (the `/health` drift signal)."""
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            ok("brief", PA, "--profile", "UI", "--genesis", "greenfield")
+            ok("resolve-gaps", PA, "--source", str(FX / "answers_alta_en.md"))
+            ok("specs", PA)
+            self.assertRegex(readme_of(base), r"(?m)^\| specs \|.*\| exists \|$")
+            brief = base / "3_deliverables" / "brief" / "project-brief.md"
+            brief.write_text(brief.read_text(encoding="utf-8") + "\nEdited by hand.\n", encoding="utf-8")
+            ok("sync", PA)
+            self.assertRegex(readme_of(base), r"(?m)^\| specs \|.*\| stale since \d{4}-\d{2}-\d{2} \|$")
+
+
 class TestStatusAndNext(IndexWorkspace):
     def test_status_layout_block(self) -> None:
         """`/status` carries the `layout` block and says where the README is; `/next` says it too."""

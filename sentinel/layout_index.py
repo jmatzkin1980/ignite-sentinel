@@ -31,6 +31,7 @@ TEXT: dict[str, dict[str, str]] = {
         "deliverables": "Entregables",
         "deliverables_head": "| Entregable | Ruta | Estado |",
         "exists": "existe",
+        "stale": "desactualizado desde {date}",
         "missing": "todavía no",
         "changes": "Cambios",
         "changes_none": "Ninguno todavía (`/ingest {pid} --source NOTA --change` abre uno).",
@@ -78,6 +79,7 @@ TEXT: dict[str, dict[str, str]] = {
         "deliverables": "Deliverables",
         "deliverables_head": "| Deliverable | Path | Status |",
         "exists": "exists",
+        "stale": "stale since {date}",
         "missing": "not yet",
         "changes": "Changes",
         "changes_none": "None yet (`/ingest {pid} --source NOTE --change` opens one).",
@@ -288,10 +290,12 @@ def render_project_readme(project_id: str, root: Path | None = None) -> str:
     lines += ["", f"## 3. {text['unsorted']}", ""]
     lines += [text["unsorted_line"].format(id=item["id"], path=item["path"], pid=project_id) for item in waiting] or [text["unsorted_none"]]
     lines += ["", f"## 4. {text['deliverables']}", "", text["deliverables_head"], "|---|---|---|"]
+    stale = _stale_since(project_id, base)
     for label, key, is_folder in DELIVERABLES:
         target = layout.artifact_path(base, key)
         present = (target.is_dir() and any(target.iterdir())) if is_folder else target.is_file()
-        lines.append(f"| {label} | `{_relative(target, base)}` | {text['exists'] if present else text['missing']} |")
+        state = text["stale"].format(date=stale[label]) if present and label in stale else text["exists"] if present else text["missing"]
+        lines.append(f"| {label} | `{_relative(target, base)}` | {state} |")
     lines += ["", f"## 5. {text['changes']}", ""]
     changes = _changes(project_id)
     for change_id, entry in changes.items():
@@ -307,6 +311,25 @@ def render_project_readme(project_id: str, root: Path | None = None) -> str:
     else:
         lines.append(text["next_unknown"].format(pid=project_id))
     return "\n".join(lines) + "\n"
+
+
+def _stale_since(project_id: str, base: Path) -> dict[str, str]:
+    """Deliverable label -> the date (UTC, YYYY-MM-DD) its newest changed input was modified, from the drift signal `/health`
+    already computes (`drift._drifted_sources`): nothing new is computed here."""
+    from datetime import datetime, timezone
+
+    from .drift import _drifted_sources
+
+    found: dict[str, str] = {}
+    try:
+        drifted = _drifted_sources(project_id)
+    except Exception:  # noqa: BLE001 - a view never fails on a signal it cannot read
+        return found
+    for derived, changed in drifted.items():
+        stamps = [(base / rel).stat().st_mtime for rel in changed if (base / rel).is_file()]
+        if stamps:
+            found[derived] = datetime.fromtimestamp(max(stamps), timezone.utc).strftime("%Y-%m-%d")
+    return found
 
 
 def _changes(project_id: str) -> dict[str, dict]:
