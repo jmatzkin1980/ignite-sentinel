@@ -13,9 +13,9 @@ Lightweight contract for downstream agents (planners, implementers, testers) rep
 python -m sentinel /implementation-feedback PROJECT_ID --source FINDINGS.json
 ```
 
-Requires `04_backlog/` to exist (run only after `/backlog`).
+Requires `3_deliverables/backlog/` to exist (run only after `/backlog`).
 
-For a release of a confirmed series add `--release rN` (IMP-441): `python -m sentinel /implementation-feedback PROJECT_ID --source FINDINGS.json --release r1`. The stories are those of `04_backlog/r1/`; the source and `feedback_report.md` go to `07_changes/05_implementation_feedback/r1/` and the `GAP-FEEDBACK-*` rows to `01_discovery/r1/`. The feedback stays in the release and does not touch the project's `/health`. In chat: "this story of release r1 hits a blocker".
+For a release of a confirmed series add `--release rN` (IMP-441): `python -m sentinel /implementation-feedback PROJECT_ID --source FINDINGS.json --release r1`. The stories are those of `3_deliverables/releases/R1/backlog/`; the source and `feedback_report.md` go to `2_work/releases/R1/implementation_feedback/` and the `GAP-FEEDBACK-*` rows to `2_work/releases/R1/`. The feedback stays in the release and does not touch the project's `/health`. In chat: "this story of release r1 hits a blocker".
 
 ## Input Schema
 
@@ -79,7 +79,7 @@ The example of a finding on a story of a change: it is parsed by the real valida
 
 ## What Acceptance Triggers
 
-- An `EVT` trace anchor (`event_id`) plus `07_changes/05_implementation_feedback/feedback_report.md`, which accumulates every feedback file of the scope, grouped by file; rejected findings are listed with the rejection reason. If no finding is accepted the command exits 3 and changes nothing but that report; its message lists why each finding was refused.
+- An `EVT` trace anchor (`event_id`) plus `2_work/implementation_feedback/feedback_report.md`, which accumulates every feedback file of the scope, grouped by file; rejected findings are listed with the rejection reason. If no finding is accepted the command exits 3 and changes nothing but that report; its message lists why each finding was refused.
 - `type: gap` findings open `GAP-FEEDBACK-*` entries in the discovery gap lifecycle for the BA to route.
 - `mark_stale` findings mark the affected stories `Stale`, scoped by `source_units`; each story marked `Stale` is recorded as an event, `EVT-nnn`, also on a story of a change (since 0.50.0; `CHG-nnn` is only a change (opened with `/ingest --change`)).
 - Open findings can block a story's DoD through the `implementation_feedback_resolved` gate until they are resolved.

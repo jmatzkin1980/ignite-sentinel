@@ -16,7 +16,7 @@ Parse `PROJECT_ID`, optional `--lens LENS`, optional `--mode MODE`, and `--sourc
 /scrutinize PROJECT_ID --source PATH --change CHG-NNN
 ```
 
-The `--source` file is JSON with systematic findings by Ignite lens. Each gap has `id`, `lens`, `severity`, `finding_type`, `question`, and a verbatim `evidence` quote from the raw input or local domain context folders.
+The `--source` file is JSON with systematic findings by Ignite lens. Each gap has `id`, `lens`, `severity`, `finding_type`, `question`, and a verbatim `evidence` quote from the raw input or the domain folders of `1_sources/`.
 
 `--mode` selects the pass (default `scrutiny`):
 - `scrutiny`: systematic per-lens gap finding; `finding_type` is `unstated-assumption`, `contradiction`, `mention-without-counterpart`, or `domain-conflict`; tags `origin: scrutiny`; writes `2_work/scrutiny_report.md`.

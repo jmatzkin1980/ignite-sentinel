@@ -46,15 +46,16 @@ No git, a locked-down machine, no internet, or a terminal only? Every path, step
 
 | Your situation | Tell the assistant | Then read |
 |---|---|---|
-| **A new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | [Your first project](user_guide/03-first-project.md) |
+| **A new requirement.** You have a request and nothing else. | "Create a Sentinel project ALTA_PROV from request_alta_en.md and tell me what is missing." | [Your first project](user_guide/03-first-project.md) |
 | **A project already started.** The team already has a request, minutes or a backlog, and Sentinel has never seen it. | "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?" | [Where do I start?](user_guide/01-what-is-ignite-sentinel.md#where-do-i-start) |
-| **A change on something already built.** | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: input/change-draft.md." | [Open a change](user_guide/07-open-a-change.md) |
+| **A change on something already built.** | "This is a change on something that already exists, not a new project. Open it for ALTA_PROV: change-draft.md." | [Open a change](user_guide/07-open-a-change.md) |
 
-The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV --source input/request_alta_en.md` and `/next ALTA_PROV`. Add the prefix for your tool (see [How to type the commands](user_guide/01-what-is-ignite-sentinel.md#ask-it-like-this)). At every point `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
+The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV --source request_alta_en.md` (Sentinel copies the file once into the project's `1_sources/request/` folder) and `/next ALTA_PROV`. Add the prefix for your tool (see [How to type the commands](user_guide/01-what-is-ignite-sentinel.md#ask-it-like-this)). At every point `/next` tells you the one thing to do, and a command that cannot run yet says why and what to run first.
 
 ## Good to know
 
-- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under its `workspaces/` folder, and `/dashboard` shows every project of that root. See [organizing folders](user_guide/03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under `workspaces/<CLIENT>/projects/`, `_own` unless you pass `/init ALTA_PROV --client COMPRAS`, and `/dashboard` shows every project of that root, grouped by client. See [organizing folders](user_guide/03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
+- **Your files go in `1_sources/`.** Each project keeps what you bring in `1_sources/<kind>/`: `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product` or `quality`. Drop a file in its folder and `/sync` registers it where it is; a file from elsewhere goes in with `/sync ALTA_PROV --source FILE --kind meetings`. A workspace made by a version before 0.55 moves to this layout once with `/migrate ALTA_PROV`.
 - **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/01-what-is-ignite-sentinel.md#what-you-may-edit).
 - **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](user_guide/18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
@@ -84,6 +85,15 @@ Start at the [guide index](user_guide/00-user-guide.md), which picks a page by w
 | [18 Integrations](user_guide/18-appendix-integrations.md) | Kilo Code, Codex, Claude Code, the plugin, the skills catalog |
 | [19 Security and administration](user_guide/19-appendix-security-admin.md) | Secure environments, portability, threat model, admin guide |
 | [20 Customization and team](user_guide/20-appendix-customization-team.md) | Themes, versioning workspaces in git |
+
+## Every command
+
+You rarely type these: ask in your own words and the assistant runs them. The [command reference](user_guide/16-command-reference.md) has each one in full.
+
+- **Set up and move:** `/doctor`, `/setup` (the optional local search model), `/init`, `/migrate` (a workspace from before 0.55), `/dashboard`.
+- **From request to brief:** `/ingest`, `/sync`, `/sources`, `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/stakeholders`, `/harvest`, `/cross`, `/extract`, `/maturity`, `/brief`, `/context-request`, `/split`, `/prototype`.
+- **From brief to backlog:** `/specs`, `/compose`, `/self-review`, `/backlog`, `/refine-backlog`, `/backlog-status`, `/story-status`, `/implementation-feedback`, `/quality`.
+- **Check, find and show:** `/status`, `/next`, `/health`, `/validate`, `/trace`, `/reindex`, `/retrieve`, `/view`, `/export`.
 
 ## For IT and security
 
