@@ -64,6 +64,7 @@ LINE_TEXT: dict[str, dict[str, str]] = {
                                    "{sources}. Regenerá /{id} por el CLI antes de apoyarte en {command}, o confirmá que el cambio no es material.",
         "story_replaced_in_progress": _AS_PRODUCED,
         "change_stale_stories": _AS_PRODUCED,
+        "source_candidate_version": _AS_PRODUCED,
         "backlog_privacy_warned": "Hallazgo del escaneo de privacidad del backlog en {path}:{line} ({kind}).",
         "needs_context_soft": "El proyecto tiene {chunks} fragmentos indexados pero ningún paquete de contexto de foco {pack}; consultá la "
                               "recuperación enfocada en lugar de leer artefactos completos.{tail}",

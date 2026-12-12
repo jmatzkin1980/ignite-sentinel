@@ -56,11 +56,14 @@ SAMPLES = {  # code -> (kind, a real line of that code)
                                                   "changed (02_requirements/project-brief.md). Regenerate /specs."),
     "story_replaced_in_progress": ("warning", "US-002 fue reemplazada por US-003 y está en curso: revisá el reemplazo."),
     "change_stale_stories": ("warning", "CHG-001 tiene historias Stale: US-009. No frenan al proyecto."),
+    "source_candidate_version": ("warning", "F-03 tiene una posible versión nueva: 1_sources/technology/api.md cambió después de "
+                                            "registrarse. No se registró nada; para registrarla como versión nueva de F-03: "
+                                            "/sync PROV_ALTA --source 1_sources/technology/api.md"),
     "backlog_privacy_warned": ("warning", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
     "needs_context_soft": ("warning", "Project holds 90 indexed chunks but no focus context pack (08_context_packs/*_focus.json); consult "
                                       "focused retrieval instead of reading whole artifacts."),
 }
-SPANISH_ALREADY = {"story_replaced_in_progress", "change_stale_stories"}  # the producer writes es/en itself
+SPANISH_ALREADY = {"story_replaced_in_progress", "change_stale_stories", "source_candidate_version"}  # the producer writes es/en itself
 ENGLISH = ("has no ", " is not ", "remain", "Run /", " points ", "does not exist", "Raw input", "Metric without", "Open implementation",
            "Backlog contains", "Knowledge changed", "Semantic change", "Domain context", "Governed artifact", "Hand edit",
            "Derived artifact", "Foundation for", "Project holds", "Blocking gaps", "Move the file", "Coverage question", "pending its")

@@ -136,7 +136,7 @@ CATALOG: tuple[Entry, ...] = (
        "story_lifecycle_warnings", "has Stale stories: {stories}. They do not block the project",
        note="A change's Stale story waits for its change (D-46). The producer writes es/en itself."),
     _e("source_candidate_version", "warning",
-       r"^(?P<id>F-\d+) (has a candidate new version|tiene una posible versión nueva \(new version\)): (?P<path>.+?) (changed after|cambió después).*$",
+       r"^(?P<id>F-\d+) (has a candidate new version|tiene una posible versión nueva): (?P<path>.+?) (changed after|cambió después).*$",
        WARNS, PR, "candidate_version_notices", "has a candidate new version: {path} changed after", "sources.py",
        note="SC-15 (H29a spec §3.3): a registered file of 1_sources/ edited by hand; `/sync --source` registers it as a new "
             "version of its row. The producer writes es/en itself."),

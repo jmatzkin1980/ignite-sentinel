@@ -746,7 +746,7 @@ def hand_edited_sources(project_id: str) -> list[dict[str, Any]]:
 def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
     source_id, path = item["source_id"], item["path"]
     return _text(_language(project_id),
-                 f"{source_id} tiene una posible versión nueva (new version): {path} cambió después de registrarse. No se "
+                 f"{source_id} tiene una posible versión nueva: {path} cambió después de registrarse. No se "
                  f"registró nada; para registrarla como versión nueva de {source_id}: /sync {project_id} --source {path}",
                  f"{source_id} has a candidate new version: {path} changed after it was registered. Nothing was "
                  f"registered; to register it as a new version of {source_id}: /sync {project_id} --source {path}")

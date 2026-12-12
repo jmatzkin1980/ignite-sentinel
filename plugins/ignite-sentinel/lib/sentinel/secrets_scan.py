@@ -387,7 +387,7 @@ def in_place_digest(workspace: Path, path: Path) -> str:
     findings = detect_secrets(extracted.text, load_allowlist(workspace))
     if not findings:
         return file_content_hash(path)
-    if _binary(path):
+    if extracted.kind != "text":
         extracted = read_source(path, media_stem=_replacement_path(path).stem)
         findings = detect_secrets(extracted.text, load_allowlist(workspace))
     return content_sha256(redact(extracted.text, findings).encode("utf-8"))
