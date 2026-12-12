@@ -107,6 +107,12 @@ class TestInPlace(unittest.TestCase):
             shutil.rmtree(base / ".sentinel" / "cache")  # a fresh clone has no cache
             self.assertIn("valida el CUIT contra el padron", read_extraction(base, row["id"], docx))
             self.assertIn("valida el CUIT contra el padron", scrutiny_grounding_text(base))
+            # the grounding text is the stored extraction, not a live read of the binary
+            header = stored.splitlines(keepends=True)[0]
+            extracted.write_text(header + "Texto guardado de la extraccion versionada.\n", encoding="utf-8")
+            grounding = scrutiny_grounding_text(base)
+            self.assertIn("Texto guardado de la extraccion versionada.", grounding)
+            self.assertNotIn("valida el CUIT contra el padron", grounding)
             docx.write_bytes(docx.read_bytes() + b"\0")  # other bytes: the stored extraction no longer applies
             self.assertIsNone(read_extraction(base, row["id"], docx))
 
@@ -178,6 +184,44 @@ class TestInPlace(unittest.TestCase):
             self.assertEqual(record["status"], "snapshot_origin")  # never offered for deletion as an outside original
 
 
+    def test_new_version_reads_the_newest_extraction(self) -> None:
+        from sentinel.discovery.intake import load_domain_context
+
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            docx = make_docx(base / "1_sources" / "technology" / "relevamiento.docx", ["Primera version del relevamiento"])
+            ok("sync", PA)
+            first = row_with_path(registry(), "1_sources/technology/relevamiento.docx")["id"]
+            make_docx(docx, ["Segunda version del relevamiento"])
+            second = ok("sync", PA, "--source", str(docx)).json["source_id"]
+            self.assertNotEqual(first, second)
+            stored = base / ".sentinel" / "state" / "extracted" / f"{second}.md"
+            header = stored.read_text(encoding="utf-8").splitlines(keepends=True)[0]
+            stored.write_text(header + "Cuerpo guardado de la version nueva.\n", encoding="utf-8")
+            self.assertIn("Cuerpo guardado de la version nueva.", load_domain_context(base)["technical"])
+
+    def test_planned_id_is_the_id_opened(self) -> None:
+        from sentinel.sources import check_planned_id
+
+        check_planned_id({"planned_id": "F-03"}, "F-03")
+        check_planned_id({}, "F-07")  # nothing filed under a planned id
+        with self.assertRaisesRegex(RuntimeError, "planned F-09 but the row is F-03"):
+            check_planned_id({"planned_id": "F-09"}, "F-03")
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            drop(base, "1_sources/technology/conexion-batch.md", NOTE)
+            with mock.patch("sentinel.sources.planned_source_id", return_value="F-99"):
+                res = cli("sync", PA)
+            self.assertNotEqual(res.code, 0)
+            self.assertIn("planned F-99", res.err + res.out)
+            # the real prediction matches: the original sits under the id of the row that was opened
+            base2_note = drop(base, "1_sources/technology/conexion-otra.md", NOTE.replace("batch", "proceso"))
+            res = ok("sync", PA, "--source", str(base2_note))
+            self.assertEqual(res.json["redaction"]["source_id"], res.json["source_id"])
+
+
 class TestOriginalsSafety(unittest.TestCase):
     """The unredacted original kept in the cache never leaves the machine and never reaches memory."""
 
@@ -207,6 +251,24 @@ class TestOriginalsSafety(unittest.TestCase):
             self.assertEqual(_git(repo, "check-ignore", "-q", "--no-index", relative).returncode, 0)
 
     def test_original_is_never_indexed_in_memory(self) -> None:
+        """Memory redacts secrets everywhere, so a secret proves nothing here: the original gets a line of plain text only
+        it holds (no secret pattern), and no indexed record may carry that text, the original's hash or its path."""
+        from sentinel.core.hashing import file_content_hash as content_hash_of
+        from sentinel.memory import ContextBroker
+
+        marker = "Linea exclusiva del original guardado en la cache de Compras"
+
+        def leaks(base: Path, original: Path) -> list[str]:
+            found: list[str] = []
+            digest = content_hash_of(original)
+            for path in (base / ".sentinel" / "cache" / "memory").rglob("*"):
+                if path.is_file() and path.suffix in (".json", ".jsonl"):
+                    text = path.read_text(encoding="utf-8", errors="replace")
+                    flat = text.replace("\\\\", "/").replace("\\", "/")
+                    found += [f"{path.name}: {what}" for what, hit in
+                              (("text", marker in text), ("hash", digest in text), ("path", "/originals/" in flat)) if hit]
+            return found
+
         for backend in _backends():
             with self.subTest(backend=backend), workdir():
                 env = {"SENTINEL_MEMORY_BACKEND": "json"} if backend == "json" else {}
@@ -214,17 +276,42 @@ class TestOriginalsSafety(unittest.TestCase):
                     if backend != "json":
                         os.environ.pop("SENTINEL_MEMORY_BACKEND", None)
                     base, original = self._redacted_project()
+                    original.write_text(original.read_text(encoding="utf-8") + marker + "\n", encoding="utf-8")
                     ok("reindex", PA, "--full")
-                    chunks = ok("retrieve", PA, "--query", "password batch padron", "--workflow", "discovery").json
-                    self.assertTrue(chunks)
-                    self.assertNotIn(SECRET, json.dumps(chunks, ensure_ascii=False))
-                    self.assertFalse([c for c in chunks if "originals" in json.dumps(c).replace("\\\\", "/")])
-                    memory = base / ".sentinel" / "cache" / "memory"
-                    for path in memory.rglob("*"):
-                        if path.is_file() and path.suffix in (".json", ".jsonl"):
-                            text = path.read_text(encoding="utf-8", errors="replace")
-                            self.assertNotIn(SECRET, text, path.name)
-                            self.assertNotIn("/originals/", text.replace("\\\\", "/").replace("\\", "/"), path.name)
+                    chunks = ok("retrieve", PA, "--query", marker, "--workflow", "discovery").json
+                    self.assertFalse([c for c in chunks if marker in json.dumps(c, ensure_ascii=False)
+                                      or "originals" in json.dumps(c).replace("\\\\", "/")])
+                    self.assertEqual(leaks(base, original), [])
+                    # control: were the originals folder indexed, the same check would see it
+                    ContextBroker(PA).index_artifact("CTX-PROBE", "context", original, original.read_text(encoding="utf-8"))
+                    self.assertTrue(leaks(base, original))
+
+    def test_live_binary_read_is_redacted(self) -> None:
+        """A .docx with no stored extraction (not registered yet, or a candidate version) is read live: redacted too."""
+        from sentinel.discovery.intake import load_domain_context
+
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            make_docx(base / "1_sources" / "technology" / "acceso.docx", ["Acceso al padron", f"password={SECRET}"])
+            context = load_domain_context(base)["technical"]
+            self.assertIn("Acceso al padron", context)
+            self.assertIn("<SECRETO:credential>", context)
+            self.assertNotIn(SECRET, context)
+            ok("reindex", PA, "--full")
+            for path in (base / ".sentinel" / "cache" / "memory").rglob("*"):
+                if path.is_file() and path.suffix in (".json", ".jsonl"):
+                    self.assertNotIn(SECRET, path.read_text(encoding="utf-8", errors="replace"), path.name)
+
+    def test_series_mirror_never_copies_originals(self) -> None:
+        from sentinel.release_scope import _not_copied_roots, _project_files
+
+        with workdir():
+            base, original = self._redacted_project()
+            relative = original.relative_to(base).as_posix()
+            self.assertIn(relative, [rel for _path, rel in _project_files(base, [])])  # control: the walk would find it
+            copied = [rel for _path, rel in _project_files(base, _not_copied_roots())]
+            self.assertEqual([rel for rel in copied if "/originals/" in "/" + rel], [])
 
     def test_original_is_never_exported_or_packaged(self) -> None:
         from sentinel.adapters import render_skills

@@ -55,6 +55,9 @@ _OUTPUT_FILE_KEYS = ("prd", "readiness_audit", "health_report", "health_report_j
 # the source log (the other `sources` the brief cites resolve to) is input, not mirrored back; neither is the memory,
 # the mirrors themselves or the project's state file
 _NOT_COPIED_KEYS = ("memory_dir", "series_work_dir", "state")
+# H29a (spec §3.3): the unredacted originals of in-place redactions never leave their folder, not even into a mirror's
+# cache (no 0.5x form, so outside the legacy-equivalence exclusions)
+_NEVER_COPIED_V2_KEYS = ("originals_dir",)
 # IMP-441 (D-29): the feedback outputs of the mirror go to their release form; the project's own are not copied into the mirror
 _FEEDBACK_DIR_KEY, _FEEDBACK_FILE_KEY = "feedback_dir", "feedback_gaps"
 # R22: the change-scoped outputs the 0.5x output folders carried back (the specs and the exports folders)
@@ -377,6 +380,8 @@ def _not_copied_roots() -> list[str]:
     roots = [source for source, _target, _is_dir in output_pairs("r1")]
     roots += [layout.rel(key) for key in _NOT_COPIED_KEYS]
     roots.append(layout.rel("requirements_dir"))
+    if layout.ACTIVE != "legacy":
+        roots += [layout.rel(key) for key in _NEVER_COPIED_V2_KEYS]
     return [*roots, *_requirements_peer_roots(), *_translated_exclusions(), *_release_form_roots()]
 
 

@@ -357,16 +357,22 @@ def registered_text(base: Path, path: Path) -> str:
     extraction (`extraction_path` of its row), read again from the binary only when none matches its bytes."""
     if not _binary(path):
         return path.read_text(encoding="utf-8")
-    from .source_registry import row_for_path
+    from .source_registry import row_for_hash, row_for_path
 
     manifest = read_json(layout.artifact_path(base, "source_manifest"), {})
     try:
         relative = path.resolve().relative_to(Path(base).resolve()).as_posix()
     except ValueError:
         relative = path.as_posix()
-    row = row_for_path(manifest, relative)
-    stored = read_extraction(base, str(row["id"]), path) if row else None
-    return stored if stored is not None else read_source(path).text
+    # the row of these very bytes first (after a new version the path names the old row too), then the row of the path
+    for row in (row_for_hash(manifest, file_content_hash(path)), row_for_path(manifest, relative)):
+        stored = read_extraction(base, str(row["id"]), path) if row else None
+        if stored is not None:
+            return stored
+    # no stored extraction for these bytes (not registered yet, or a candidate version): read live, redacted like any
+    # source, without recording alerts (the registration that follows records them)
+    text = read_source(path).text
+    return redact(text, detect_secrets(text, load_allowlist(base)))
 
 
 def _binary(path: Path) -> bool:
@@ -414,7 +420,10 @@ def register_in_place(workspace: Path, path: Path, source_id: str, *, pii_report
         if binary:
             write_extraction(workspace, source_id, path, extracted, result.text)
         return replace(result, path=path, extracted=extracted)
-    original = originals_path(workspace, source_id) / path.name
+    from .core.text import unique_path
+
+    # a free name: two files whose redacted texts match share one row (R29), and each original is kept
+    original = unique_path(originals_path(workspace, source_id) / path.name)
     copy_file(path, original)
     if target == path:
         write_text(path, result.text, newline="")

@@ -118,9 +118,9 @@ def snapshot_answers(project_id: str, source: Path, change_id: str | None, *, te
     """Spec §3.5: the BA answered in `2_work/` (gaps.md, the interview script): a dated copy goes to `1_sources/answers/`
     (the change's own with `change_id`) as `<YYYY-MM-DD>-<stem>.md` (a free name) and is the registered source; the
     working file itself is never a row. `text` is the redacted content when the answers carried secrets."""
-    from datetime import datetime, timezone
+    from datetime import datetime
 
-    day = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    day = datetime.now().strftime("%Y-%m-%d")  # the BA's local date, the one they answered on
     folder = layout.sources_dir(workspace_path(project_id), "answers", change_id)
     target = unique_path(folder / f"{day}-{source.stem}.md")
     if text is None:

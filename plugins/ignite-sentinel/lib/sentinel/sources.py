@@ -266,6 +266,7 @@ def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str
     sanitized = register_in_place(base, source, source_id, pii_report=pii)
     target = sanitized.path or source
     staged: dict[str, Any] = {"target": target, "in_place": True, "copied": False, "sanitized": sanitized,
+                              "planned_id": source_id,
                               "text": sanitized.text.replace("\r\n", "\n").replace("\r", "\n"),
                               "extracted": sanitized.extracted}
     if sanitized.replaced is not None:
@@ -273,6 +274,15 @@ def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str
     if sanitized.original is not None:
         staged["redaction"] = redaction_notice(project_id, source_id, target, sanitized)
     return staged
+
+
+def check_planned_id(staged: dict[str, Any], source_id: str) -> None:
+    """The original of an in-place redaction was filed under the id the row was expected to get (`planned_source_id`);
+    a different id would leave it, and the notice, under another row's name: a bug, so it fails loudly."""
+    planned = staged.get("planned_id")
+    if planned is not None and str(planned) != str(source_id):
+        raise RuntimeError(f"in-place registration planned {planned} but the row is {source_id}: "
+                           f"the original was filed under {planned}")
 
 
 def redaction_notice(project_id: str, source_id: str, target: Path, sanitized: Any) -> dict[str, Any]:
@@ -310,12 +320,6 @@ def place_outside_path(project_id: str, source: Path, kind: str, change: str | N
     return unique_path(folder / f"{source.stem}{target_suffix(source)}")
 
 
-def place_outside_file(project_id: str, source: Path, kind: str, change: str | None = None) -> Path:
-    """Copy a file from outside the workspace once into `1_sources/<kind>/` (of `change` when given) and return the
-    copy; content already registered returns its file and copies nothing (Review Focus 4)."""
-    return Path(stage_source(project_id, source, check_kind(kind), change)["target"])
-
-
 def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: str, event_id: str | None = None) -> str:
     """Open the F-NN row of a staged source on its registered file (`stage_source`) and return its id.
 
@@ -324,6 +328,7 @@ def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: 
     version of that row, as before H29a (the copy itself takes a free name each time)."""
     target = Path(staged["target"])
     source_id = open_source_row(project_id, target, via, event_id)
+    check_planned_id(staged, source_id)
     if staged.get("aliases"):  # a binary replaced by its redacted extraction: its old path still names the row
         manifest = load_source_manifest(project_id)
         row = find_row(manifest, source_id)
@@ -464,6 +469,8 @@ def load_source(
         shield_source(base, source.name, staged["text"])
     if reused:
         source_id = str(existing["id"])
+        if staged.get("redaction"):  # an original was filed under the planned id: it must be this row's
+            check_planned_id(staged, source_id)
         if in_place or staged["copied"]:  # the hand-dropped path (or a new copy of a row left with none) joins its row
             mark_source_processed(project_id, target, "role_loaded", source_id=source_id)
     else:
