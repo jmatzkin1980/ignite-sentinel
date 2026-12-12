@@ -6,6 +6,8 @@ import tempfile
 import zipapp
 from pathlib import Path
 
+from .core import layout
+
 
 ROOT = Path(__file__).resolve().parents[1]
 PACKAGE_DIR = ROOT / "sentinel"
@@ -39,6 +41,8 @@ def _ignore_build_artifacts(directory: str, names: list[str]) -> set[str]:
         name
         for name in names
         if name == "__pycache__" or name.endswith(".pyc") or name.endswith(".pyo")
+        # H29a: a stray workspace or Sentinel cache (unredacted originals of in-place redactions) never ships
+        or name in (layout.rel("sentinel_dir"), "workspaces")
     }
     # IMP-273: the minimal .pyz leaves the vendored mermaid out (~3.5 MB); /view diagrams
     # then shows each diagram's code unrendered.

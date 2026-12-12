@@ -24,6 +24,7 @@ import re
 from pathlib import Path
 
 from .adapters import render_skills
+from .core import layout
 from .core.io import parse_json, remove, write_bytes
 
 PLUGIN_NAME = "ignite-sentinel"
@@ -42,7 +43,8 @@ PYTHON_INVOCATION = f'sh "${{CLAUDE_PLUGIN_ROOT}}/{PYTHON_SHIM}"'
 CATEGORY = "productivity"
 KEYWORDS = ["requirements", "business-analysis", "product", "traceability", "local-first"]
 
-_PACKAGE_SKIP_DIRS = {"__pycache__"}
+# H29a: a stray workspace or Sentinel folder (its cache keeps unredacted originals) inside the package never ships
+_PACKAGE_SKIP_DIRS = {"__pycache__", layout.rel("sentinel_dir"), "workspaces"}
 _PACKAGE_SKIP_SUFFIXES = {".pyc", ".pyo"}
 
 PYTHON_SHIM_SCRIPT = r"""#!/bin/sh

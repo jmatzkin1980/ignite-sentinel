@@ -117,6 +117,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         project_ids_check(root),
         workspace_portability_check(root),
         leftover_input_check(root),
+        cache_tracked_check(root),
         write_check(root),
         memory_dependency_check(),
         semantic_embedder_check(),
@@ -176,6 +177,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         skill_spec_compliance_check(root),
         tracked_secrets_check(root),
         workspaces_ignored_check(root),
+        cache_tracked_check(root),
         network_isolation_check(),
         skill_naming_check(root),
         claude_plugin_check(root),
@@ -561,6 +563,28 @@ def tracked_secrets_check(root: Path) -> dict[str, str]:
     if findings:
         return {"name": label, "status": "FAIL", "detail": "; ".join(findings[:20]) + (f"; +{len(findings) - 20} more" if len(findings) > 20 else "")}
     return {"name": label, "status": "PASS", "detail": "no private key, cloud key, JWT, token, URL credential or connection string in git ls-files"}
+
+
+def cache_tracked_check(root: Path) -> dict[str, str]:
+    """H29a (spec §3.3): Sentinel's cache is git-ignored, and it holds the unredacted original of every file redacted in
+    place (the originals folder). A tracked original is a FAIL: it would leave the machine with the secret in it.
+    Anything else tracked under the cache is a WARN (rebuildable files that do not belong in git)."""
+    label = "Sentinel cache (unredacted originals) is not tracked by git"
+    listing = _git(root, "ls-files", "-z")
+    if listing is None or listing.returncode != 0:
+        return {"name": label, "status": "PASS", "detail": "not a git checkout (or git unavailable): nothing is tracked"}
+    cache, originals = f"/{layout.CACHE}/", f"/{layout.rel('originals_dir')}/"
+    tracked = sorted(name for name in listing.stdout.split("\0") if name and cache in "/" + name)
+    leaked = [name for name in tracked if originals in "/" + name]
+    if leaked:
+        return {"name": label, "status": "FAIL",
+                "detail": f"unredacted original(s) tracked: {', '.join(leaked[:10])}" + (f"; +{len(leaked) - 10} more" if len(leaked) > 10 else "")
+                + f". Run `git rm -r --cached` on them (the files stay on disk), keep `{layout.CACHE}/` in .gitignore and rotate the secrets if they were pushed"}
+    if tracked:
+        return {"name": label, "status": "WARN",
+                "detail": f"cache file(s) tracked: {', '.join(tracked[:10])}. `{layout.CACHE}/` is rebuildable and git-ignored: "
+                          "run `git rm -r --cached` on them"}
+    return {"name": label, "status": "PASS", "detail": f"nothing under {layout.CACHE}/ is tracked"}
 
 
 def workspaces_ignored_check(root: Path) -> dict[str, str]:
