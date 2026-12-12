@@ -596,7 +596,7 @@ Sentinel 0.55.0 changed the folders of a workspace. A workspace written by 0.5x 
 
 1. Tell the assistant "Move ALTA_PROV to the new folders, but show me first." It runs `/migrate ALTA_PROV`: a dry run that moves nothing and writes `2_work/migration_report.md` (and `.sentinel/state/migration_report.json`) with where every file would go. <!-- verify-vs-T12 -->
 2. Read the report, then say "Go ahead": `/migrate ALTA_PROV --apply` backs the workspace up to `.sentinel/cache/migration_backup.zip`, moves every file, and the memory index is rebuilt (`/reindex --full`). Add `--client COMPRAS` to move the project into a client folder instead of `_own`. <!-- verify-vs-T12 -->
-3. Nothing is lost: ids never change, every moved source keeps its old path as an alias, two old files that land on the same name get a `-2` suffix, and files the map does not cover go to `2_work/unmapped/`. A second run is a no-op. If a file already exists in the new layout with different content, `/migrate` refuses and moves nothing. See [`migrate`](16-command-reference.md#migrate-a-05x-workspace). <!-- verify-vs-T12 -->
+3. Nothing is lost: ids never change, every moved source keeps its old path as an alias, two old files that land on the same name get a `-2` suffix, and files the map does not cover go to `2_work/unmapped/`. A second run is a no-op. If a file already exists in the new layout with different content, `/migrate` refuses and moves nothing. See [`migrate`](16-command-reference.md#migrate). <!-- verify-vs-T12 -->
 
 The map `/migrate` applies, so you can find an old file:
 

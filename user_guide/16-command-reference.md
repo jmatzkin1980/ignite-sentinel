@@ -203,7 +203,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 | `/validate`, `/backlog-status`, `/quality` with `--override` | The file does not exist | `--override file not found: FILE` | 3 | Check the path |
 | `/validate` | Verdict is not `VALID` | (result printed) | 5 | Fix the findings or `--override` |
 | `/doctor` | Verdict is `FAIL` | (result printed) | 5 | Fix the failing checks |
-| `/migrate --apply` | A file already exists in the new layout with different content (a workspace half moved by hand) | the files in conflict | 2 | Resolve the files named, then run `/migrate` again; nothing was moved <!-- verify-vs-T12 --> |
+| `/migrate --apply` | A file already exists in the new layout with different content (a workspace half moved by hand) | the files in conflict | 2 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 
 ## Command index
 
@@ -361,9 +361,8 @@ In Kilo Code the assistant asks before it runs `/setup`.
 /init ALTA_PROV
 python -m sentinel /init ALTA_PROV
 python -m sentinel /init ALTA_PROV --brief-version 1
+/init ALTA_PROV --client COMPRAS
 ```
-
-For a client: `/init ALTA_PROV --client COMPRAS`. <!-- verify-vs-T12: --client is not in the parser of this build yet; once it is, move this line into the block above -->
 
 In a Claude Code clone, if `/init` starts Claude Code's own built-in project setup (it writes a `CLAUDE.md`), send `/sentinel /init ALTA_PROV`.
 
@@ -373,7 +372,7 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 |---|---|---|---|
 | `PROJECT_ID` | see [`PROJECT_ID`](#project_id) | required | The workspace to create. |
 | `--brief-version` | `1`, `2` | `2` | Which brief compiler the project uses. `1` keeps the v1 brief. |
-| `--client` | a client id (same rules as `PROJECT_ID`; `_own` and `_template` are reserved) | `_own` | The client folder the project goes in: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets `.sentinel/state/client.json` (what makes it a client), `CLIENT.md`, a `.gitignore` and `projects/`. The shared client library (`library/`) comes in a later release. <!-- verify-vs-T12 --> |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own` and `_template` are reserved) | `_own` | The client folder the project goes in: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets `.sentinel/state/client.json` (what makes it a client), `CLIENT.md`, a `.gitignore` and `projects/`. The shared client library (`library/`) comes in a later release. |
 
 **Reads.** Nothing.
 
@@ -384,7 +383,8 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 - `PROJECT_ID` is invalid → exit 3.
 - The workspace exists but its `state.json` is missing while there is a backup (`.sentinel/state/state.json.bak`) or the workspace already holds artifacts → exit 3. `/init` does not recreate it; restore it as described under [exit codes](#exit-codes).
 - The workspace's `state.json` does not parse → exit 3.
-- `--client` is `_own` or `_template` (reserved), or breaks the `PROJECT_ID` rules → exit 3. <!-- verify-vs-T12 -->
+- `--client` is `_own` or `_template` (reserved), breaks the `PROJECT_ID` rules, names a folder under `workspaces/` that is not a client (a 0.5x project, for example), or differs only in letter case from an existing client → exit 3.
+- `PROJECT_ID` already exists under another client (project ids are unique across clients) → exit 3.
 
 **You get.** `{"workspace": "<path>"}`, for example `{"workspace": ".../workspaces/_own/projects/ALTA_PROV"}`.
 
@@ -432,66 +432,15 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
 
-## Migrate a 0.5x workspace
-
-<!-- verify-vs-T12: once /migrate is registered, rename this heading to ## `migrate` (test_command_registry needs one section per command), point the index link back to #migrate, put the syntax lines in a text block, and update the command counts. This whole block is written from the H29a spec; check every flag, path and message against the built command -->
-
-**Ask it like this.** Tell the assistant: "This workspace is from Sentinel 0.5x. Show me what moving it to the new folders would do." Then, after reading the report: "Move it."
-
-**What it does.** Moves a workspace written by Sentinel 0.5x (numbered folders `00_raw/`, `01_discovery/` ... `08_context_packs/`, `memory.lancedb/`, `.series_work/`) into the new layout, once: `1_sources/<kind>/`, `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/` and `.sentinel/state/` + `.sentinel/cache/`, inside its client folder (`workspaces/<CLIENT or _own>/projects/PROJECT_ID/`). The map of every old folder to its new place is in [Coming from 0.5x](14-what-each-step-produces.md#coming-from-05x-old--new). Ids never change (`F-NN`, `GAP-*`, `DEC-*`, `US-NNN`, `EPIC-*`, `SPEC-U-*`, `TC-*`, `CHG-NNN`, `EVT-*`), and every old path still resolves: each moved source keeps its old path as an alias on its `F-NN` row, and the path strings inside the manifest, the graph, the id registry and the governed Markdown and JSON are rewritten. Without `--apply` it moves nothing and writes only the report.
-
-**Type.** Runs on a workspace in the 0.5x layout, where every other command except `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`). On such a workspace `/status` and `/next` show only that notice and the `/migrate` step.
-
-**Use it when.** A command says the workspace uses the 0.5x layout, or `/doctor` names a workspace that needs it.
-
-**Syntax.**
-
-- `/migrate ALTA_PROV` (dry run: only the report)
-- `/migrate ALTA_PROV --apply`
-- `/migrate ALTA_PROV --client COMPRAS --apply`
-- `python -m sentinel /migrate ALTA_PROV --dry-run`
-
-<!-- verify-vs-T12 -->
-
-**Options.**
-
-| Flag | Values | Default | Meaning |
-|---|---|---|---|
-| `PROJECT_ID` | id | required | The 0.5x workspace to move. |
-| `--apply` | flag | off | Move the files. Without it the command is a dry run. |
-| `--dry-run` | flag | on | Write only the report. The default; accepted to say it explicitly. |
-| `--client` | a client id | `_own` | The client folder the project moves into: `workspaces/COMPRAS/projects/ALTA_PROV/`. `/migrate` writes the client's `.sentinel/state/client.json` when the folder is new. |
-
-<!-- verify-vs-T12 -->
-
-**Reads.** Every file of the 0.5x workspace, its `state.json` and its source manifest.
-
-**Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md`, which list every file, where it would go and every path string that could not be mapped. With `--apply`, first a backup `.sentinel/cache/migration_backup.zip` (git-ignored), then every file in its new place, `layout_version: 2` in `.sentinel/state/state.json`, the rewritten path strings, the same two reports, and the memory rebuilt with `/reindex --full`. Two old files that land on the same name (`00_raw/06_baseline/sad.md` and `00_raw/02_technology_context/sad.md` both go to `1_sources/technology/`) do not overwrite each other: the second gets a `-2` suffix (`sad-2.md`) and keeps its old path as an alias. A file the map does not cover goes to `2_work/unmapped/` and is listed in the report; nothing is dropped. `sentinel.config.yaml` and the workspace `.gitignore` stay at the project root: the `memory.context_folders` key is removed from the config (the kind folders replace it) and the `.gitignore` is rewritten, keeping the lines you added. <!-- verify-vs-T12 -->
-
-**Refuses when.**
-
-- A file already exists in the new layout with different content (a workspace someone started to move by hand) → exit 2, listing the files; nothing is moved. <!-- verify-vs-T12 -->
-- `--client` is `_own` or `_template`, or breaks the `PROJECT_ID` rules → exit 3. <!-- verify-vs-T12 -->
-
-A second run on a workspace already migrated is a no-op.
-
-**You get.** The report path, the count of files moved (or that would move) by destination, the aliases kept, the unmapped files and the path strings left as they were. <!-- verify-vs-T12 -->
-
-**Next step.** After the dry run, read `2_work/migration_report.md`, then run `/migrate PROJECT_ID --apply`. After it, `/status PROJECT_ID` and `/health PROJECT_ID`; the report says where each old folder went.
-
-**See also.** [Where everything lives](14-what-each-step-produces.md) · [`doctor`](#doctor).
-
----
-
 ## `migrate`
 
 **Ask it like this.** Tell the assistant: "This workspace is from Sentinel 0.5x. Show me what moving it to the new folders would do." Then, after reading the report: "Move it."
 
-**What it does.** Moves a workspace written by Sentinel 0.5x (numbered `0x_` folders, `memory.lancedb/`, `.series_work/`, flat under `workspaces/PROJECT_ID/`) into the new layout, once: `1_sources/<kind>/`, `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/`, `.sentinel/state/` and `.sentinel/cache/`, inside its client folder (`workspaces/<CLIENT or _own>/projects/PROJECT_ID/`). Ids never change, and every old source path still resolves: each moved source keeps its old path as an alias on its `F-NN` row. Without `--apply` it moves nothing and writes only the report.
+**What it does.** Moves a workspace written by Sentinel 0.5x (numbered folders `00_raw/`, `01_discovery/` ... `08_context_packs/`, `memory.lancedb/`, `.series_work/`, flat under `workspaces/PROJECT_ID/`) into the new layout, once: `1_sources/<kind>/`, `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/`, `.sentinel/state/` and `.sentinel/cache/`, inside its client folder (`workspaces/<CLIENT or _own>/projects/PROJECT_ID/`). The map of every old folder to its new place is in [Coming from 0.5x](14-what-each-step-produces.md#coming-from-05x-old--new). Ids never change (`F-NN`, `GAP-*`, `DEC-*`, `US-NNN`, `EPIC-*`, `SPEC-U-*`, `TC-*`, `CHG-NNN`, `EVT-*`), and every old path still resolves: each moved source keeps its old path as an alias on its `F-NN` row, and the path strings inside the governed Markdown and JSON of `2_work/`, `3_deliverables/`, `4_changes/` and `.sentinel/state/` are rewritten. Without `--apply` it moves nothing and writes only the report.
 
-**Type.** Exempt. On a workspace in the 0.5x layout every other command except `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`).
+**Type.** Exempt (it runs before the v2 state and its protocol log exist). On a workspace in the 0.5x layout every other command except `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`); there `/status` and `/next` show only that notice and the `/migrate` step.
 
-**Use it when.** A command says the workspace uses the 0.5x layout.
+**Use it when.** A command says the workspace uses the 0.5x layout, or the `legacy workspaces` check of `/doctor` names it.
 
 **Syntax.**
 
@@ -506,21 +455,28 @@ python -m sentinel /migrate ALTA_PROV --dry-run
 
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
-| `--apply` | flag | off | Move the files. Without it the command is a dry run. |
-| `--dry-run` | flag | on | Write only the report. The default, accepted to say it explicitly. |
-| `--client` | a client id | `_own` | The client folder the project moves into (`workspaces/COMPRAS/projects/ALTA_PROV/`); a new client folder gets its `.sentinel/state/client.json`. |
+| `PROJECT_ID` | id | required | The 0.5x workspace to move. |
+| `--apply` | flag | off | Move the files (after a backup). Without it the command is a dry run. MCP: `apply`. |
+| `--dry-run` | flag | on | Write only the report. The default, accepted to say it explicitly. CLI only: the MCP tool dry-runs unless `apply` is true. |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own` and `_template` are reserved) | `_own` | The client folder the project moves into: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets its `.sentinel/state/client.json`, `CLIENT.md`, a `.gitignore` and `projects/`, as with `/init --client`. |
 
-**Reads.** Every file of the 0.5x workspace, its state and its source manifest.
+**Reads.** Every file of the 0.5x workspace, its `state.json` and its source manifest.
 
-**Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md` (inside the 0.5x folder): every file, where it goes and why, the files never registered, and the path strings no rule maps. With `--apply`: a backup `.sentinel/cache/migration_backup.zip` first, then every file in its new place, the rewritten path strings, `layout_version: 2` in `.sentinel/state/state.json`, the same two reports, and the memory rebuilt (`/reindex --full`). Two old files that land on one name get a `-2` suffix; a file no rule covers goes to `2_work/unmapped/`; nothing is deleted but empty old folders. `memory.context_folders` leaves `sentinel.config.yaml`, and the workspace `.gitignore` gets the new rules, keeping the lines you added. An interrupted run (a file another program holds open) resumes from its journal on the next `--apply`.
+**Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md`, inside the 0.5x folder: every file, where it goes and why, the files never registered, the path strings no rule maps, and the conflicts. With `--apply`, first a backup `.sentinel/cache/migration_backup.zip` (git-ignored; without the memory index, which is rebuilt), then every file in its new place, the rewritten path strings, `layout_version: 2` and `client_id` in `.sentinel/state/state.json`, the generated `README.md` (and `CHANGE.md`, `CLIENT.md`), the same two reports, and the memory rebuilt (`/reindex --full`). Two old files that land on the same name (`00_raw/06_baseline/sad.md` and `00_raw/02_technology_context/sad.md` both go to `1_sources/technology/`) do not overwrite each other: the second gets a `-2` suffix (`sad-2.md`) and keeps its old path as an alias. A file no rule covers goes to `2_work/unmapped/` and is listed in the report. Nothing is deleted except the empty old folders and Sentinel's own runtime files (a stale lock, the temporary file of an interrupted write), which stay in the backup. `sentinel.config.yaml` and the workspace `.gitignore` stay at the project root: `memory.context_folders` leaves the config (the kind folders replace it) and the `.gitignore` gets the v2 rules, keeping the lines you added. An interrupted run (a file another program holds open) stops with exit 6 and resumes from its journal (`.sentinel/state/migration_journal.json`) on the next `--apply`.
 
-**Refuses when.** A destination of the new layout already holds other content (a workspace half moved by hand) → exit 2, listing the files in `conflicts`; nothing is moved. `--client` breaks the `PROJECT_ID` rules or is `_own` or `_template` → exit 3.
+**Refuses when.**
 
-**You get.** `moved`, `not_registered` (the next `/sync` registers them), `unmapped_files`, `unmapped_strings`, `rewritten` and the report paths. A second run on a migrated workspace is a no-op (`already_v2`).
+- With `--apply`, a destination of the new layout already holds other content (a workspace half moved by hand) → exit 2, listing the files in `conflicts`; nothing is moved. The dry run lists the same conflicts and exits 0.
+- `--client` is `_own` or `_template`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
+- There is neither a 0.5x nor a migrated workspace for `PROJECT_ID` → exit 3.
 
-**Next step.** After the dry run, read `2_work/migration_report.md`, then `/migrate PROJECT_ID --apply`; after it, `/status PROJECT_ID` and `/health PROJECT_ID`.
+A second run on a workspace already migrated is a no-op (`already_v2`).
 
-**See also.** [`doctor`](#doctor) · [`status`](#status).
+**You get.** The dry run: `moves` (the count of files that would move), `not_registered` (files the next `/sync` registers), `unmapped_files`, `unmapped_strings`, `rewrites`, `conflicts` and the `report` paths. `--apply`: `moved`, `backup`, `not_registered`, `unmapped_files`, `unmapped_strings`, `rewritten`, `notes`, `reindex` and the `report` paths.
+
+**Next step.** After the dry run, read `2_work/migration_report.md`, then run `/migrate PROJECT_ID --apply`. After it, `/status PROJECT_ID` and `/health PROJECT_ID`; the report says where each old folder went.
+
+**See also.** [Where everything lives](14-what-each-step-produces.md) · [`doctor`](#doctor) · [`status`](#status).
 
 ---
 
@@ -2636,8 +2592,8 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "I have these documents, where do I start?" | `sentinel-intake-triage` skill (entry check), then the first step it names | The skill classifies what you hold (request, baseline, earlier plan, design, domains, people's answers) and proposes a starting point from the [flow matrix](15-flow-step-matrix.md); nothing runs until you confirm. |
 | "I got a pile of requests, how many projects is this?" | `sentinel-intake-triage` skill, then `/init` | Groups requests by theme before any project exists. |
 | "I have a new client requirement in this file" | `/init` → `/ingest --source FILE` → `/brief --profile ... --genesis ...` → `/next` | `gaps.md` is ready after `/ingest`. Confirm the brief settings right after the first `/ingest`; `/next` asks for it and suggests values. In a Claude Code clone, if `/init` starts Claude Code's own setup, send `/sentinel /init`. |
-| "Start ALTA_PROV for the client COMPRAS" | `/init --client COMPRAS` | The project goes in `workspaces/COMPRAS/projects/ALTA_PROV/`; every later command takes only the project id. Without `--client` it goes under `_own`. <!-- verify-vs-T12 --> |
-| "I have a 0.5x workspace" / "Sentinel says this workspace uses the 0.5x layout" | `/migrate` → read `2_work/migration_report.md` → `/migrate --apply` | Dry run first: it writes only the report. `--apply` backs up first, moves every file once, keeps every id and every old source path as an alias, and the memory is rebuilt (`/reindex --full`). Until then only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` run. See [`migrate`](#migrate-a-05x-workspace). <!-- verify-vs-T12 --> |
+| "Start ALTA_PROV for the client COMPRAS" | `/init --client COMPRAS` | The project goes in `workspaces/COMPRAS/projects/ALTA_PROV/`; every later command takes only the project id. Without `--client` it goes under `_own`. |
+| "I have a 0.5x workspace" / "Sentinel says this workspace uses the 0.5x layout" | `/migrate` → read `2_work/migration_report.md` → `/migrate --apply` | Dry run first: it writes only the report. `--apply` backs up first, moves every file once, keeps every id and every old source path as an alias, and the memory is rebuilt (`/reindex --full`). Until then only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` run. See [`migrate`](#migrate). |
 | "Keep the older v1 brief on this new project" | `/init --brief-version 1` | New projects get the brief v2. Switch an existing project with `/brief --brief-version N`; `/init` on an existing workspace does not change it. |
 | "The client sent a new version of the main requirement" | `/ingest --source FILE --replace` | Replaces the primary requirement on purpose: gaps are rebuilt, answered ones open again, and the result lists the saved answer files to re-apply with `/resolve-gaps`. Without `--replace` a second `/ingest` is refused; to add a file instead, use `/sync --source FILE`. |
 | "Set up the brief for a new screen-based system" | `/brief` → `/brief --profile UI --genesis greenfield` | Required once on a new project, right after the first `/ingest`. If skipped, see [what happens](03-first-project.md#if-you-skip-the-brief-settings). |
