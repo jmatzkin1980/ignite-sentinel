@@ -645,7 +645,14 @@ def _read_text(base: Path, relative: str) -> str | None:
 
 
 def row_text(base: Path, row: dict) -> str | None:
-    """The text of a registered source row (its first copy, else its path); None if it cannot be read."""
+    """The text of a registered source row (its first copy, else its path); None if it cannot be read.
+
+    R-b (spec §6): a linked row reads its library file only while it is the pinned one (a hand-edited file is a
+    candidate version, not evidence)."""
+    from ..evidence_scope import LINK_PINNED, link_state
+
+    if link_state(base, row) not in (None, LINK_PINNED):
+        return None
     return _read_text(base, _row_path(row))
 
 

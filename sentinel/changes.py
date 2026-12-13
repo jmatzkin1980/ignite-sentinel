@@ -867,6 +867,13 @@ def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
     if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
         return target
     row = row_for_path(load_source_manifest(project_id), rel, records=False)  # R1: never an outside original
+    if row is not None and row.get("link"):
+        # R-b (spec §6): a citation of the library key names the project's linked row; its file is read only while
+        # it is the pinned one (a hand-edited library file is a candidate version: the citation finds no target)
+        from .evidence_scope import LINK_PINNED, link_state, linked_file
+
+        found = linked_file(base, row) if link_state(base, row) == LINK_PINNED else None
+        return found.resolve() if found is not None else None
     for key in (row or {}).get("paths") or []:
         found = (Path(key) if Path(key).is_absolute() else Path.cwd() / key).resolve()
         try:

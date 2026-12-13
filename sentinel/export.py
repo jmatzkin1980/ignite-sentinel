@@ -64,9 +64,72 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
     if change_id and artifact.lower() == "brief" and fmt == "md" and not final and verdict["deliverable"] == "final":
         verdict = {**verdict, "deliverable": "draft"}  # IMP-441 (D-24): the file says Status: draft without --final
     result = _export(project_id, artifact, fmt, source, verdict, change_id, final)
+    linked = bundle_linked(project_id, _bundle_dir(base, result, change_id))  # R-b (spec §6, §8): a link is not self-contained
+    if linked:
+        result = {**result, "linked": [path.as_posix() for path in linked]}
     if final and change_id and artifact.lower() == "brief" and fmt == "md":
         _record_final_export(project_id, change_id, result["path"])
     return {**result, **verdict}
+
+
+def _bundle_dir(base: Path, result: dict[str, str], change_id: str | None) -> Path:
+    """The folder an export wrote to: the mdx folder itself, else the export folder of the project or of the change."""
+    if result.get("format") == "mdx":
+        return Path(result["path"])
+    return _export_file(base, "x", change_id).parent
+
+
+def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
+    """R-b (spec §6, §8): copy the library files of the project's current linked rows into `<export_dir>/linked/<kind>/`
+    and list them in `linked/LINKED.md` (F-NN, L-NN, sha256, library path). Only the registered, redacted library file
+    is copied (never a `.sentinel/cache/originals/` file: a link names a file of `library/1_sources/` or none), and
+    only while it is still the file the link pinned: an edited, missing or foreign one is listed as not bundled. Every
+    text is checked for secrets before anything is written. No linked rows: no `linked/` folder. Returns what it wrote."""
+    from .core.paths import project_client
+    from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+    from .sources import load_source_manifest
+
+    base = workspace_path(project_id)
+    rows = linked_rows(load_source_manifest(project_id))
+    if not rows:
+        return []
+    folder = export_dir / "linked"
+    entries: list[tuple[dict, str, Path | None]] = []
+    for row in rows:
+        state = link_state(base, row)
+        entries.append((row, str(state), linked_file(base, row) if state == LINK_PINNED else None))
+    for _row, _state, path in entries:  # refuse before writing: a secret in a library file never travels
+        if path is not None:
+            try:
+                text = path.read_text(encoding="utf-8")
+            except (OSError, UnicodeDecodeError):
+                continue
+            assert_no_leaks(project_id, text, base, f"export bundle of {path.name}")
+    written: list[Path] = []
+    lines = [f"# Linked library files - {project_id}", "",
+             f"Client: `{project_client(project_id)}`. The documents of the client library this project links, pinned by hash. "
+             "Only the registered (redacted) file is bundled.", "",
+             "| F-NN | L-NN | Kind | sha256 | Library path | Bundled |", "|---|---|---|---|---|---|"]
+    for row, state, path in sorted(entries, key=lambda e: str(e[0]["id"])):
+        link = row["link"]
+        kind = str(row.get("kind") or "")
+        kind = kind if kind in layout.kinds() else layout.UNSORTED
+        bundled = "-"
+        if path is not None:
+            target = folder / kind / path.name
+            written.append(copy_file(path, target, root=export_dir))
+            media = path.parent / f"{path.stem}_media"
+            if media.is_dir():
+                for image in sorted(p for p in media.rglob("*") if p.is_file()):
+                    written.append(copy_file(image, folder / kind / media.name / image.relative_to(media), root=export_dir))
+            bundled = f"linked/{kind}/{path.name}"
+        else:
+            bundled = f"not bundled ({state})"
+        lines.append(f"| {row['id']} | {link.get('library_id')} | {kind} | `{link.get('sha256')}` | `{link.get('path')}` | {bundled} |")
+    index = folder / "LINKED.md"
+    write_text(index, "\n".join(lines) + "\n")
+    written.append(index)
+    return written
 
 
 def _refuse_project_release_guide(project_id: str) -> None:

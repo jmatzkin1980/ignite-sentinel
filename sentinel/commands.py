@@ -317,6 +317,9 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
     p.add_argument("--kind", help="request, answers, meetings, conversations, design, technology, regulations, product or "
                                   "quality: with --load, the folder an outside file is copied to (default: the role's); "
                                   "with --id F-NN, moves the row's file to that folder")
+    # R-b (spec §6): a document of the client library, as the project's own F-NN row (pinned by hash)
+    p.add_argument("--link", metavar="L-NN", help="give the project its own F-NN row for this document of the client library "
+                                                  "(cited, crossed and indexed like its own sources; goes with --change and --role)")
 
 
 def _export(p: argparse.ArgumentParser) -> None:
