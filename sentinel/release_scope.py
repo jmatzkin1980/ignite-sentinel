@@ -30,6 +30,7 @@ import io
 import json
 import os
 import re
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterator
 
@@ -360,8 +361,14 @@ def _translated_exclusions() -> list[str]:
     """H29a: every key the 0.5x mirror-in kept out (it lay under an excluded root), at its H29a path (and its state
     JSON root), so the exclusion is the exact translation of the legacy one. None in the 0.5x layout. Files of a
     `{name}` family sit inside a folder key that is excluded already (the equivalence test asserts it)."""
-    if layout.ACTIVE == "legacy":
-        return []
+    return list(_translated_exclusions_for(layout.ACTIVE))
+
+
+@lru_cache(maxsize=4)
+def _translated_exclusions_for(active: str) -> tuple[str, ...]:
+    """The pure part of ``_translated_exclusions``, one result per layout (the catalog is a constant)."""
+    if active == "legacy":
+        return ()
     out: set[str] = set()
     with layout.active("legacy"):
         kept_out = [key for key, entry in layout.CATALOG.items()
@@ -371,7 +378,7 @@ def _translated_exclusions() -> list[str]:
         out.add(layout.rel(key, **_key_probe(key)))
         if layout.CATALOG[key].dir and (json_root := _state_json_root(key)) is not None:
             out.add(json_root)
-    return sorted(out)
+    return tuple(sorted(out))
 
 
 def _not_copied_roots() -> list[str]:

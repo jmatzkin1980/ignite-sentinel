@@ -902,7 +902,7 @@ def _rewrite_text(rel: str, text: str, mapper: Callable[[str], str | None], tabl
         for line in text.split("\n"):
             done = _rewrite_json(line, mapper, table, project_id, client) if line.strip() else (line, [])
             if done is None:
-                done = layout.rewrite_paths(line, mapper, project_id, client, json_text=True)
+                done = layout.rewrite_paths(_spaced_moves(line, table), mapper, project_id, client, json_text=True)
             out.append(done[0])
             missed.extend(done[1])
         return "\n".join(out), missed
@@ -1034,7 +1034,7 @@ def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[
 
 
 _HASH_FIELD = re.compile(r"^(?:hash|sha256|.+_hash|.+_sha256)$", re.IGNORECASE)
-_SERIES_FILES = ("series_proposal", "series_partition", "series_map", "split_assessment_json")
+_SERIES_FILES = ("series_proposal", "series_partition", "series_map", "series_report", "split_assessment_json")
 
 
 def _pairs(entry: dict[str, Any]) -> dict[str, str]:
@@ -1136,7 +1136,8 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
     new, translated = _v2_gitignore(old or "", plan)
     if new != old:
         write_text(gitignore, new, root=base, newline="")
-        notes.append(text["gitignore_note"])
+        if _effective_ignore_lines(new) != _effective_ignore_lines(old or ""):  # N5: a reorder or a resumed step 6 says nothing
+            notes.append(text["gitignore_note"])
     for line, forms in translated:
         notes.append(text["gitignore_rewritten"].format(line=line, new=", ".join(f"`{form}`" for form in forms)))
     state_file = layout.artifact_path(base, "state")
@@ -1266,6 +1267,11 @@ def _glob_forms(path: str, folder: bool, plan: MigrationPlan, prefix: str) -> li
     slash = "/" if folder else ""
     return [prefix + p + slash for p in patterns] + [prefix + p + (slash if p not in (m.new for m in matched) else "")
                                                       for p in dict.fromkeys(extra)]
+
+
+def _effective_ignore_lines(text: str) -> set[str]:
+    """The rules of a ``.gitignore`` (blank lines, comments and order do not change what it ignores)."""
+    return {line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")}
 
 
 def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, list[str]]]]:

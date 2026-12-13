@@ -291,6 +291,14 @@ class TestInverse(unittest.TestCase):
 
 
 class TestV2Paths(unittest.TestCase):
+    def test_the_change_prefix_matches_in_any_letter_case(self) -> None:
+        """Task 1 minor: `4_Changes/chg-001/` (a Windows citation) is a change folder for every path helper."""
+        path = "4_Changes/chg-001/1_Sources/Technology/x.md"
+        self.assertEqual(layout.kind_for_path(path), "technology")
+        self.assertEqual(layout.change_for_path(path), "CHG-001")
+        self.assertTrue(layout.is_own_artifact("4_CHANGES/CHG-001/2_Work/gaps.md"))
+        self.assertFalse(layout.is_own_artifact("4_CHANGES/CHG-001/1_sources/request/r.md"))
+
     def test_kind_for_path(self) -> None:
         self.assertEqual(layout.kind_for_path("1_sources/technology/api.yaml"), "technology")
         self.assertEqual(layout.kind_for_path("1_sources/notes.md"), "unsorted")

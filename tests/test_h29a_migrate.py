@@ -338,6 +338,7 @@ def write_series(base: Path, sha: str, change: str | None = None) -> None:
                                                      indent=2) + "\n")
     drop(base, f"{folder}/series_map.json", json.dumps({"proposal_sha256": proposal, "brief_sha256": sha, "releases": {}}, indent=4))
     drop(base, assessment, json.dumps({"brief_sha256": sha, "recommendation": "split"}, indent=2) + "\n")
+    drop(base, f"{folder}/series_report.json", json.dumps({"status": "compiled", "brief_sha256": sha, "releases": ["r1", "r2"]}, indent=2) + "\n")
 
 
 class TestMigrateSeries(SharedBuild):
@@ -391,13 +392,13 @@ class TestMigrateSeries(SharedBuild):
     def stored(self, key: str, change: str | None) -> dict:
         folder = self.new_base / ".sentinel" / "state" / ("changes/" + change + "/" if change else "") / "series"
         return load_json(folder / {"series_proposal": "proposal.json", "series_partition": "partition.json",
-                                   "series_map": "series_map.json", "split_assessment_json": "split_assessment.json"}[key])
+                                   "series_map": "series_map.json", "series_report": "series_report.json", "split_assessment_json": "split_assessment.json"}[key])
 
     def test_series_brief_hash_follows_the_rewritten_brief(self) -> None:
         self.shared()
         self.assertNotEqual(self.scope_now[CHANGE], self.change_before)  # step 5 did change the change brief
         for change in (None, CHANGE):
-            for key in ("series_proposal", "series_partition", "series_map", "split_assessment_json"):
+            for key in ("series_proposal", "series_partition", "series_map", "series_report", "split_assessment_json"):
                 self.assertEqual(self.stored(key, change)["brief_sha256"], self.scope_now[change], f"{change} {key}")
 
     def test_release_specs_hash_follows_the_rewritten_specs(self) -> None:
@@ -719,6 +720,39 @@ class TestMigrateRestoredBackup(_Legacy):
         self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
 
 
+class TestMigrateMinors(_Legacy):
+    """0.55.0 leftovers: the overwrite guard of step 4 and the .gitignore note of step 6."""
+
+    def test_apply_never_overwrites_an_existing_destination(self) -> None:
+        """N6: a destination that appears after the plan (another process, an editor) holds its bytes; step 4 refuses."""
+        from sentinel.errors import InputError
+        from sentinel.migrate import _apply_moves, plan_migration
+
+        plan = plan_migration(PID)
+        item = next(m for m in plan.moves if m.old == "00_raw/request_alta_en.md")
+        held = drop(self.base, item.new, "Otro contenido que ya estaba.\n")
+        before = held.read_bytes()
+        with self.assertRaises(InputError) as caught:
+            _apply_moves(self.base, plan)
+        self.assertIn(item.new, str(caught.exception))
+        self.assertEqual(held.read_bytes(), before)
+        self.assertTrue((self.base / item.old).is_file())
+
+    def test_gitignore_note_only_when_the_effective_rules_changed(self) -> None:
+        """N5: a resumed step 6, or the same rules in another order, adds no "rules v2" note."""
+        from sentinel.migrate import _finish_settings, plan_migration
+
+        ok("migrate", PID, "--apply")
+        gitignore = self.new_base / ".gitignore"
+        plan = plan_migration(PID)
+        self.assertEqual(_finish_settings(self.new_base, plan), [])  # a second step 6 on the v2 file
+        lines = gitignore.read_text(encoding="utf-8").splitlines()
+        gitignore.write_text("\n".join(reversed(lines)) + "\n", encoding="utf-8")  # the same rules, another order
+        self.assertEqual(_finish_settings(self.new_base, plan), [])
+        gitignore.write_text("", encoding="utf-8")  # the rules are gone: step 6 writes them back and says so
+        self.assertTrue(_finish_settings(self.new_base, plan))
+
+
 class TestMigrateInterrupted(_Legacy):
     def _hook(self, after: int | None) -> None:
         import sentinel.migrate as migrate
@@ -834,6 +868,24 @@ class TestRewriteRules(unittest.TestCase):
                          '{"a": "workspaces/_own/projects/PROV_LEG/2_work/gaps.md\\nnext"}')
         self.assertEqual(self.rewrite('{"a": "workspaces\\\\PROV_LEG\\\\01_discovery\\\\gaps.md"}', json_text=True),
                          '{"a": "workspaces/_own/projects/PROV_LEG/2_work/gaps.md"}')
+
+    def test_a_literal_backslash_n_after_a_markdown_path_is_not_part_of_it(self) -> None:
+        """Minor (Task 12): in Markdown `\\n` before a delimiter ends the path; a Windows path through `\\notes` still maps."""
+        self.assertEqual(self.rewrite("`workspaces/PROV_LEG/01_discovery/gaps.md\\n` y 01_discovery/gaps.md\\n"),
+                         "`workspaces/_own/projects/PROV_LEG/2_work/gaps.md\\n` y 2_work/gaps.md\\n")
+        self.assertEqual(self.rewrite("01_discovery\\gaps.md"), "2_work/gaps.md")
+
+    def test_a_non_json_jsonl_line_rewrites_a_spaced_file_name(self) -> None:
+        """Minor (Task 12): the `.jsonl` fallback for a line that is not JSON replaces a moved name with a space whole."""
+        from sentinel.migrate import _mapper, _rewrite_text
+
+        table = {"00_raw/mi nota.md": "1_sources/technology/mi nota.md"}
+        mapper = _mapper(table, lambda rel: None)
+        text, missed = _rewrite_text("log.jsonl", "ver workspaces/PROV_LEG/00_raw/Mi Nota.md y listo\n" + '{"a": "00_raw/mi nota.md"}',
+                                     mapper, table, PID, "_own")
+        self.assertEqual(missed, [])
+        self.assertIn("1_sources/technology/mi nota.md y listo", text.split("\n")[0])
+        self.assertNotIn("00_raw", text)
 
     def test_a_folder_keeps_its_trailing_slash_and_09_request_maps(self) -> None:
         self.assertEqual(self.rewrite("see workspaces/PROV_LEG/00_raw/09_request/ now"),

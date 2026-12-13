@@ -251,7 +251,7 @@ class TestHandEditedSource(unittest.TestCase):
             for command in ("status", "health"):
                 text = ok(command, PA).out
                 rid = row["id"].lower()
-                self.assertRegex(text.lower(), rf"{rid}[^\n]*new version|new version[^\n]*{rid}", command)
+                self.assertRegex(text.lower(), rf"\b{rid}\b[^\n]*new version|new version[^\n]*\b{rid}\b", command)
             ok("sync", PA)  # no --source: it registers nothing new
             self.assertEqual(len(registry()), rows_before)
 
