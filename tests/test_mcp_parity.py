@@ -36,6 +36,9 @@ class _FakeServer:
 
         return decorator
 
+    def resource(self, uri, **_):
+        return lambda fn: fn
+
 
 def _tools() -> dict[str, object]:
     mcp = types.ModuleType("mcp")

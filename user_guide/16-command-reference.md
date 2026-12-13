@@ -34,7 +34,18 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/knowledge` has no MCP tool of its own: its read side is the `kb_*` knowledge tools, not a mirror of the command.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 43 tools: the 42 commands other than `/setup` and `/knowledge`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers four tools with no command: `sentinel_gap_elicitation` and the three read-only `sentinel_kb_*` tools (see Knowledge base (read-only) below). In all it offers 46 tools: the 42 commands other than `/setup` and `/knowledge`, plus those four (`python -m sentinel.mcp --describe` lists them).
+
+#### Knowledge base (read-only)
+
+Three MCP-only tools read the typed knowledge pieces of a project. None writes or deletes anything; any client can use them.
+
+- `sentinel_kb_search(project_id, query, kind, lens, status, certainty, entity, change, source, as_of, include_history, response_format, limit)`: ranked hits, each with a snippet citing `F-NN:line`, a `resource_link` and `why_retrieved`, plus the `evidence` flag. `kind`, `lens` and `status` accept comma-separated lists; `response_format` is `concise` (default) or `detailed`; `limit` defaults to 10 (at most 50).
+- `sentinel_kb_get(project_id, piece_id, as_of, expand, response_format)`: one piece (`detailed` by default) and its neighbours up to `expand` hops (0 to 2).
+- `sentinel_kb_history(project_id, piece_id)`: every version of a piece, oldest first.
+- Resources: `sentinel://{project_id}/kb/core` (confirmed decisions, OPEN critical and high gaps and the first ten terms, each cited, at most 4000 characters) and `sentinel://{project_id}/piece/{piece_id}` (one piece with its neighbours, JSON; escape `#` as `%23`). Servers whose `mcp` version has no resources offer the tools only.
+- The `evidence` flag is `none`, `weak` or `present`. Rule: search the KB before asking the BA; evidence `none` means register a gap or `[PENDING INPUT]`, never answer.
+- A project with no pieces ledger answers `evidence: none` and no hits (run `/reindex` first).
 
 ### `PROJECT_ID`
 
