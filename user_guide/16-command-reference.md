@@ -210,7 +210,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 
 ## Command index
 
-All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31 mutating and 6 exempt; 41 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31 mutating and 6 exempt; 42 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
