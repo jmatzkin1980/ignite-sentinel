@@ -426,7 +426,7 @@ def _run_project_command(args) -> int:
 
             print_json(run_knowledge(args))
         elif args.command == "retrieve":
-            from .memory import ContextBroker
+            from .memory import KB_RETRIEVE_WORKFLOWS, ContextBroker
 
             broker = ContextBroker(args.project_id)
             if args.timeline:
@@ -460,6 +460,7 @@ def _run_project_command(args) -> int:
                     kind=args.kind,
                     change_id=args.change,
                     client_id=args.client,
+                    include_kb=args.workflow in KB_RETRIEVE_WORKFLOWS,
                 )
             else:
                 result = broker.retrieve(
@@ -482,6 +483,7 @@ def _run_project_command(args) -> int:
                     kind=args.kind,
                     change_id=args.change,
                     client_id=args.client,
+                    include_kb=args.workflow in KB_RETRIEVE_WORKFLOWS,
                 )
             print_json(result)
         elif args.command == "sync":

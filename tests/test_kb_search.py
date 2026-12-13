@@ -193,6 +193,22 @@ class BridgeAndRefreshTests(SearchCase):
         self.assertIn("term:razon_social", rows[0]["trace_ids"])
         self.assertEqual(rows[0]["metadata"]["piece_id"], "term:razon_social")
 
+    def test_plain_retrieve_shows_pieces_only_for_the_named_workflows(self):
+        from sentinel.memory import KB_RETRIEVE_WORKFLOWS
+
+        self.assertEqual(KB_RETRIEVE_WORKFLOWS, {"specs", "backlog", "implementation"})
+        reindex_workspace(PID, full=True)
+        query = "denominación nombre legal proveedor registrado"
+
+        def kb_rows(workflow):
+            rows = json.loads(run_ok(["retrieve", PID, "--query", query, "--workflow", workflow, "--limit", "20"]))
+            return [row for row in rows if str(row.get("artifact_type", "")).startswith("kb_")]
+
+        self.assertEqual(kb_rows("discovery"), [])  # plain /retrieve stays as it was
+        self.assertTrue(kb_rows("specs"))
+        internal = ContextBroker(PID).retrieve(query, "specs", limit=20)  # generation's own retrieve never opts in
+        self.assertEqual([row for row in internal if row["artifact_type"].startswith("kb_")], [])
+
     def test_only_current_pieces_are_rendered_and_stale_ones_forgotten(self):
         reindex_workspace(PID, full=True)
         broker = ContextBroker(PID)

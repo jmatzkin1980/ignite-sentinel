@@ -392,9 +392,9 @@ The ledger is the authority; the memory rows derived from it are an aid. A piece
 - **Soft warning.** `/health` warns, without blocking, about a gap that was opened without a KB lookup.
 - **Retrieval plans.** The `/specs` and `/backlog` plans include a `kb` section, so generation reads the confirmed pieces too.
 
-### Plain `/retrieve` hides the pieces
+### Plain `/retrieve` hides the pieces (except in downstream workflows)
 
-The pieces are also rendered into memory as documents of type `kb_<kind>` (`kb_term`, `kb_decision`...). A plain `/retrieve` does not return them, so they do not crowd out source passages. They appear when you give `--artifact-type kb_<kind>` or a `--trace-id`. To query the pieces as pieces, use `/knowledge`.
+The pieces are also rendered into memory as documents of type `kb_<kind>` (`kb_term`, `kb_decision`...). A plain `/retrieve` does not return them, so they do not crowd out source passages. They appear for the downstream workflows `--workflow specs`, `--workflow backlog` and `--workflow implementation`, or when you give `--artifact-type kb_<kind>` or a `--trace-id`. Every other workflow (`discovery`, `sync`, `maturity`...) and the retrieval that `/specs` and `/backlog` run internally leave them out. To query the pieces as pieces, use `/knowledge`.
 
 The MCP tools `sentinel_kb_search`, `sentinel_kb_get`, `sentinel_kb_history` and the resources `sentinel://<project>/kb/core` and `sentinel://<project>/piece/<id>` are described in the [command reference](16-command-reference.md#knowledge-base-read-only); the `/knowledge` options are under [`knowledge`](16-command-reference.md#knowledge).
 
