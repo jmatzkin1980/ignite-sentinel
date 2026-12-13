@@ -238,9 +238,9 @@ class Borrador(SnapshotWorkspaceCase):
             self.assertEqual(gap_id in text, gap_id in open_ids, gap_id)
 
     def test_done_text_says_coverage(self):
-        for language, expected in (("es", ("Cambio al día: pedido cubierto", "La extracción cubre 3 de 4 (Reglas 3 de 4)",
+        for language, expected in (("es", ("Cerrar el cambio", "La extracción cubre 3 de 4 (Reglas 3 de 4)",
                                            "cada superficie preservada tiene su fila UNCHANGED")),
-                                   ("en", ("Change up to date: request covered", "The extraction covers 3 of 4 (Rules 3 of 4)",
+                                   ("en", ("Close the change", "The extraction covers 3 of 4 (Rules 3 of 4)",
                                            "each preserved surface has its UNCHANGED row"))):
             set_change("BORR", language=language)
             cover = {"state": "current", "total": 4, "pending": 0, "proposed": 0, "flagged": 0,
@@ -251,7 +251,7 @@ class Borrador(SnapshotWorkspaceCase):
             self.assertEqual(s["title"], expected[0])
             self.assertIn(expected[1], s["text"])
             self.assertIn(expected[2], s["text"])
-            self.assertEqual(s["command"], "")
+            self.assertTrue(s["command"].startswith("/change BORR --close"), s["command"])  # R-b: the finished change proposes its close
         self.assertNotIn("Sentinel todavía no mide", json.dumps(CHANGE_TEXT, ensure_ascii=False))
         self.assertNotIn("does not yet measure", json.dumps(CHANGE_TEXT))
 
@@ -277,7 +277,7 @@ class Borrador(SnapshotWorkspaceCase):
         self.assertEqual(set(CHANGE_COMMANDS), {
             "scope", "baseline", "lenses", "coverage_question", "crosses", "cross_new_surfaces", "coherence", "coherence_view", "extract_inventory", "extract_unreadable", "extract_proposals", "extract_confirm",
             "extract_confirm_flagged", "extract_partial", "extract_orphans", "preserved", "preserved_answer", "preserved_source",
-            "brief", "requirements", "consolidate", "consolidate_confirm", "export_final", "export_not_ready", "extract_verify", "extract_verify_result", "specs", "backlog", "series_closed_units", "series_closed_units_none", "quality", "validate", "done"})
+            "brief", "requirements", "consolidate", "consolidate_confirm", "export_final", "export_not_ready", "extract_verify", "extract_verify_result", "specs", "backlog", "series_closed_units", "series_closed_units_none", "quality", "validate", "done", "close", "closed"})
 
 
 if __name__ == "__main__":

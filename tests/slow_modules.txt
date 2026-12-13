@@ -64,6 +64,7 @@ test_golden_artifacts  # 115 s
 test_h27_change_final_6a  # 114 s
 test_h28_fix_round  # 114 s
 test_h28_walk  # 113 s
+test_rel056_change_close  # 112 s
 test_inc9d_series_preview  # 111 s
 test_h29a_migrate  # 110 s
 test_h27_touched_set  # 109 s

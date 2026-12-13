@@ -463,7 +463,7 @@ class SeriesWalkTest(ReleaseFlowCase):
         self.assertEqual(self.step()["command"], f"/backlog {PID} --change {CID} --release r1")  # its stories are the old ones
         run_ok(["backlog", PID, "--change", CID, "--release", "r1"])
         step = self.step()  # r1 is whole again
-        self.assertEqual(step["key"], "done")
+        self.assertEqual(step["key"], "close")
         self.assertIn("--close r1", step["text"])
 
     def test_move_refuses_a_closed_release(self) -> None:
@@ -493,7 +493,7 @@ class SeriesWalkTest(ReleaseFlowCase):
             seen.append(step["command"])
             run_ok(["backlog", PID, "--change", CID, "--release", rid])
             step = self.step()
-            self.assertEqual(step["key"], "done")
+            self.assertEqual(step["key"], "close")
             self.assertEqual(step["command"], "")  # M5: the close is not a command while stories are not Done
             self.assertIn(f"--close {rid}", step["text"])
             self.finish(rid)
@@ -508,7 +508,7 @@ class SeriesWalkTest(ReleaseFlowCase):
         seen.append(step["command"])
         run_ok(["quality", PID, "--change", CID])
         step = self.step()
-        self.assertEqual(step["key"], "done", step)
+        self.assertEqual(step["key"], "close", step)
         self.assertEqual(step["command"], "")
         self.assertNotIn("--close", step["text"])
         self.assertEqual(len(seen), len(set(seen)))
@@ -534,7 +534,7 @@ class SeriesWalkTest(ReleaseFlowCase):
         step = self.step()
         self.assertEqual((step["key"], step["command"]), ("backlog", f"/backlog {PID} --change {CID} --release r2"))
         run_ok(["backlog", PID, "--change", CID, "--release", "r2"])
-        self.assertEqual(self.step()["key"], "done")
+        self.assertEqual(self.step()["key"], "close")
 
     def test_close_refuses_a_release_whose_derivation_is_old(self) -> None:
         """I4: a unit moved into r1 after its backlog has no story: r1 does not close until it is derived again."""
@@ -595,7 +595,7 @@ class SeriesWalkTest(ReleaseFlowCase):
     def test_next_names_the_release_when_stories_are_not_done(self) -> None:
         self.derive("r1")
         step = self.step()
-        self.assertEqual(step["key"], "done")
+        self.assertEqual(step["key"], "close")
         self.assertIn("r1", step["text"])
         self.assertIn("Done", step["text"])
 

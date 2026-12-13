@@ -218,7 +218,7 @@ EXPECT = {
         "test_cases": (["TC-001", "TC-002", "TC-003", "TC-004", "TC-005"], "consolidate", "## 5. Quality of the change stories",
                        '"test_cases": ["TC-001", "TC-002", "TC-003", "TC-004", "TC-005"]'),
         "quality_verdict": ("PARTIAL", "consolidate", "## 5. Quality of the change stories", '"verdict": "PARTIAL"'),
-        "next_done": ("done", "consolidate", "## 5. Quality of the change stories", '"key": "done"'),
+        "next_done": ("close", "consolidate", "## 5. Quality of the change stories", '"key": "close"'),
         "validate_verdict": ("VALID", "consolidate", "## 5. Quality of the change stories", '"verdict": "VALID"'),
         "validate_checks": (["unit_citations", "preserved_pass_to_pass", "rows_have_surfaces", "stories_inside_border"], "consolidate",
                             "## 5. Quality of the change stories",
@@ -721,7 +721,7 @@ class TestChangeChain(ScenarioCase):
         self.assertTrue(draft["path"].endswith(layout.rel("change_export", change=self.cid, name="project-brief-draft.md")), draft["path"])
         self.assertEqual(draft["deliverable"], "draft")
         self.assertIn("exports/project-brief-draft.md", page_text("consolidate"))
-        self.assertEqual(self.step("next_after_draft_export").json["key"], "done")
+        self.assertEqual(self.step("next_after_draft_export").json["key"], "close")
 
     def test_specs_stories_quality_validate(self) -> None:
         specs = self.step("specs").json
@@ -794,7 +794,7 @@ class TestConsolidationValue(ScenarioCase):
         self.assertTrue(step["command"].startswith("/extract "), step)
         self.assertIn("--proposals", step["command"])
         self.assertIn("propose BR-02, Decision 1 again", step["text"])
-        self.assertEqual(self.good["next_done"].json["key"], "done")
+        self.assertEqual(self.good["next_done"].json["key"], "close")
 
     def test_the_pages_document_what_validate_does_and_its_limit(self) -> None:
         self.check("value", "limit_text", "`/validate --change` then says `INVALID`")

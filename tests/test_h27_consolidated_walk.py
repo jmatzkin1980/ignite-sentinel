@@ -64,7 +64,7 @@ class WalkReachesDoneWithThePrd(test_change_next.ChangeNextSequence):
     def test_each_row_of_the_table_in_order(self):
         super().test_each_row_of_the_table_in_order()
         status = json.loads(run_ok(["status", "BORR", "--change", CID]))
-        self.assertEqual(status["next_action"]["key"], "done")
+        self.assertEqual(status["next_action"]["key"], "close")
         self.assertTrue((layout.artifact_path(workspace_path("BORR"), "prd", change=CID)).is_file())
 
 

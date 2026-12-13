@@ -39,8 +39,9 @@ def _is_closed(base: Path, change_id: str) -> bool:
 
 def change_backlog_dir(base: Path, change_id: str) -> Path:
     """Where the stories and the epic of an open change live (R-b): its own `3_deliverables/backlog/`.
-    The 0.5x layout never had a change folder: its change stories sit in the project backlog."""
-    if layout.ACTIVE == "legacy":
+    The 0.5x layout never had a change folder: its change stories sit in the project backlog. A closed change (R-b) moved
+    its epic and stories into the project backlog."""
+    if layout.ACTIVE == "legacy" or _is_closed(base, change_id):
         return layout.artifact_path(base, "backlog_dir")
     return layout.artifact_path(base, "backlog_dir", change=change_id)
 

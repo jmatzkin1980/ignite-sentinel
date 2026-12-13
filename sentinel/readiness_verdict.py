@@ -286,7 +286,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     if change_only and overview is not None:
         # IMP-402: `done` means the request is fully extracted (its coverage is in the change's step), so a done
         # change adds no warning; a pending one blocks with its step
-        pending = [item for item in overview if item["next_step"]["key"] != "done"]
+        pending = [item for item in overview if item["next_step"]["key"] not in ("done", "close")]
         blockers[:0] = [_change_blocker(project_id, item) for item in pending]
 
     verdict = decide_verdict(blockers, warnings, partial)
@@ -316,7 +316,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     # release scope: changes are project-level, a release verdict covers the release only.
     if overview is not None and release is None:
         result["changes"] = overview
-        if not layout.artifact_path(base, "requirements").exists():
+        if result["changes"] and not layout.artifact_path(base, "requirements").exists():
             # a change-only workspace has no project to ingest or write a PRD for: the next step is the change's
             result["next_step"] = _first_change_step(result["changes"])
     return result
@@ -838,6 +838,10 @@ CHANGE_TEXT = {
         "validate": ("Validar el cambio", "Corré /validate --change {cid}: hay hallazgos por corregir."),
         "done": ("Cambio al día: pedido cubierto",
                  "Las piezas de {cid} están al día. La extracción cubre {coverage} y cada superficie preservada tiene su fila UNCHANGED."),
+        "close": ("Cerrar el cambio",
+                  "Las piezas de {cid} están al día. La extracción cubre {coverage} y cada superficie preservada tiene su fila UNCHANGED. Cerralo con /change --close {cid} --by NOMBRE: sella el brief, escribe el registro de "
+                  "cierre en CHANGE.md y pasa las historias al backlog del proyecto; después {cid} queda de solo lectura."),
+        "closed": ("Cambio cerrado el {date}", "{cid} se cerró el {date} y es de solo lectura: no hay un paso siguiente."),
     },
     "en": {
         "scope": ("Close the change border",
@@ -957,6 +961,10 @@ CHANGE_TEXT = {
         "validate": ("Validate the change", "Run /validate --change {cid}: there are findings to fix."),
         "done": ("Change up to date: request covered",
                  "The pieces of {cid} are up to date. The extraction covers {coverage} and each preserved surface has its UNCHANGED row."),
+        "close": ("Close the change",
+                  "The pieces of {cid} are up to date. The extraction covers {coverage} and each preserved surface has its UNCHANGED row. Close it with /change --close {cid} --by NAME: it seals the brief, writes the "
+                  "close record into CHANGE.md and moves the stories into the project backlog; after that {cid} is read-only."),
+        "closed": ("Change closed on {date}", "{cid} was closed on {date} and is read-only: there is no next step."),
     },
 }
 CHANGE_COMMANDS = {
@@ -994,6 +1002,8 @@ CHANGE_COMMANDS = {
     "quality": "/quality {pid} --change {cid}",
     "validate": "/validate {pid} --change {cid}",
     "done": "",
+    "close": "/change {pid} --close {cid} --by \"...\"",
+    "closed": "",
 }
 
 
@@ -1276,8 +1286,13 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
     from .extraction.coverage import extraction_coverage, preserved_coverage
 
     change = get_change(project_id, change_id)
-    key = _change_step_key(project_id, change_id, change)
     texts = CHANGE_TEXT.get(change_language(project_id, change), CHANGE_TEXT["es"])
+    if str(change.get("status", "")).lower() == "closed":  # R-b: a closed change has no step; never the empty `done`
+        title, text = texts["closed"]
+        date = str(change.get("closed_at", ""))[:10]
+        return {"change_id": change_id, "key": "closed", "title": title.format(date=date),
+                "text": text.format(cid=change_id, date=date), "command": "", "needs_input": [], "skill": skill_for_command("")}
+    key = _change_step_key(project_id, change_id, change)
     base = workspace_path(project_id)
     stale = key == "brief" and layout.artifact_path(base, "brief", change=change_id).is_file()
     ears_gaps = _open_ears_gaps(base, change_id) if key in ("requirements", "preserved") else []
@@ -1302,6 +1317,12 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
     if key == "preserved" and cover["total"] == 0:
         # nothing in the request to quote: the UNCHANGED row comes from an answer, or from a note loaded as a source
         text_key = "preserved_answer" if ears_gaps else "preserved_source"
+    if key == "done":  # R-b: the change is complete: the step is its close (a series release to close keeps `done`)
+        from .change_release import series_step
+
+        walking = series_step(project_id, change_id, change)
+        if walking is None or walking["key"] != "done":
+            key = text_key = "close"
     title, text = texts[text_key]
     orphans = cover.get("orphans", []) if key == "extract_orphans" else []
     ctx = {
@@ -1507,7 +1528,8 @@ def changes_overview(project_id: str) -> list[dict[str, Any]]:
     return [
         {"change_id": change_id, "next_step": change_next_step(project_id, change_id),
          "warnings": escalation_warnings(project_id, change_id)}
-        for change_id in sorted(list_changes(project_id))
+        for change_id, entry in sorted(list_changes(project_id).items())
+        if str(entry.get("status", "")).lower() != "closed"  # R-b: the project lists the open changes
     ]
 
 
@@ -1515,8 +1537,9 @@ def _first_change_step(overview: list[dict[str, Any]]) -> dict[str, str]:
     """The first change with a pending step (or the first change when all are done).
 
     Its `change_id` is exposed at top level only in a change-only workspace, where this replaces the project step."""
-    pending = [item["next_step"] for item in overview if item["next_step"]["key"] != "done"]
-    step = dict((pending or [overview[0]["next_step"]])[0])
+    pending = [item["next_step"] for item in overview if item["next_step"]["key"] not in ("done", "close")]
+    closing = [item["next_step"] for item in overview if item["next_step"]["key"] == "close"]
+    step = dict((pending or closing or [overview[0]["next_step"]])[0])
     step.pop("pre_decided", None)  # IMP-410: that list belongs to the change's own /next and /status
     return step
 

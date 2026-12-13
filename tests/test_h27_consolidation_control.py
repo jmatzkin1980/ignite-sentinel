@@ -187,7 +187,7 @@ class OldChange(test_change_next.ChangeNextSequence):
     def test_each_row_of_the_table_in_order(self):
         super().test_each_row_of_the_table_in_order()
         status = json.loads(run_ok(["status", "BORR", "--change", CID]))
-        self.assertEqual(status["next_action"]["key"], "done")
+        self.assertEqual(status["next_action"]["key"], "close")
         self.assertEqual(status["consolidation"]["pendiente"], 0)
         consolidation = layout.artifact_path(workspace_path("BORR"), "extraction_consolidation", change=CID)
         self.assertFalse(consolidation.exists())

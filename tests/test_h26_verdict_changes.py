@@ -63,7 +63,7 @@ class ChangeOnly(SnapshotWorkspaceCase):
         for command in ("specs", "backlog", "quality"):
             run_ok([command, "BORR", "--change", CID])
         verdict = build_readiness_verdict("BORR")
-        self.assertEqual(verdict["changes"][0]["next_step"]["key"], "done")
+        self.assertEqual(verdict["changes"][0]["next_step"]["key"], "close")
         self.assertEqual(verdict["blockers"], [])
         self.assertEqual(verdict["verdict"], "READY_WITH_WARNINGS")
         # done means the request is fully extracted: the coverage is measured in the change's step, never "not measured"

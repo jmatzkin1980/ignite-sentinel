@@ -208,7 +208,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 
 ## Command index
 
-All 42 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 6 exempt; 41 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31 mutating and 6 exempt; 41 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -219,6 +219,7 @@ All 42 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30
 | Setup | [`/migrate`](#migrate) | exempt | | Move a 0.5x workspace into the new folder layout, once |
 | Setup | [`/library`](#library) | exempt | | The client's shared documents: add, promote a project source, register a new version |
 | Discover | [`/ingest`](#ingest) | mutating | | Bring in raw input, create discovery artifacts |
+| Discover | [`/change`](#change) | mutating | | Close a change: gates, seal, close record, its stories join the project backlog |
 | Discover | [`/sync`](#sync) | mutating | | Bring in changes, meeting notes, feedback |
 | Discover | [`/harvest`](#harvest) | mutating | | Bring in a tagged harvest of an existing codebase |
 | Discover | [`/gaps`](#gaps) | mutating | | Regenerate gaps, plan a question round, dispose agent gaps |
@@ -433,6 +434,35 @@ python -m sentinel /dashboard --theme my-theme.json
 **Next step.** `/status PROJECT_ID` on the project you want to work on.
 
 **See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
+
+## `change`
+
+**Ask it like this.** Tell the assistant: "CHG-001 is done: close it, I am María."
+
+**What it does.** Closes a change (`/change PROJECT_ID --close CHG-NNN --by NAME`). It evaluates five gates and, if any is unmet, refuses listing every miss with the command that fixes it: `quality` (the change's quality audit is current: `/quality --change`), `gaps` (no blocking question of the change is open, unless it is deferred as `operativo` with a reason: `/resolve-gaps --change`), `sources` (every F-NN row of the change is closed: `/sources --id F-NN --close`), `impact` (no impact cell of those rows is pending: `/sources --id F-NN --cell DOCUMENT/SECTION --mark reviewed --reason "..."`) and `seal` (the sealed brief is current; if it is not, the close calls the final export itself and, if that export refuses, its refusal is this gate's miss). When every gate passes it seals the brief, writes the close record into `CHANGE.md` (date, who closed it, what of the project it supersedes with ids: units, stories, rules, decisions; the deferred questions with their reason), moves the change's epic and stories into the project `3_deliverables/backlog/` (tagged `change: CHG-NNN`, ids unchanged), regenerates `BACKLOG.md` and marks the change `closed`. The spec units and the slice plan stay in the change folder.
+
+**Type.** Mutating. After the close every mutating command with `--change CHG-NNN` is refused (exit 4, `CHG-NNN is closed (DATE): read-only`); `/status`, `/next`, `/view` and `/trace` keep working. `/next --change CHG-NNN` proposes the close when the change is complete, and says `closed` afterwards.
+
+**Syntax.**
+
+```text
+/change ALTA_PROV --close CHG-001 --by "María"
+python -m sentinel /change ALTA_PROV --close CHG-001 --by "María"
+```
+
+**Options.**
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `PROJECT_ID` | id | required | The project. |
+| `--close` | `CHG-NNN` | required | The change to close. |
+| `--by` | a name | required | Who closes it; goes into the close record. |
+
+**Refuses when.**
+
+- A gate is unmet → exit 4, naming every unmet gate and the command that fixes it; nothing is sealed or moved.
+- The change is already closed → exit 4, `already closed`.
+- The project backlog already holds a file with the name of one to move → exit 4; nothing moves.
 
 ## `migrate`
 

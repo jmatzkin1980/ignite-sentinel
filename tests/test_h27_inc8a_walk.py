@@ -52,7 +52,7 @@ class Inc8aWalk(SnapshotWorkspaceCase):
         self.assertEqual(next_step()["key"], "quality")
         audited = json.loads(run_ok(["quality", PID, "--change", CID]))
         self.assertEqual(audited["change_id"], CID)
-        self.assertEqual(next_step()["key"], "done")
+        self.assertEqual(next_step()["key"], "close")
         status = cli_json(["status", PID, "--change", CID])
         self.assertIn(status["quality"]["verdict"], ("PASS", "PARTIAL", "ATTENTION"))
         self.assertTrue(status["quality"]["current"])

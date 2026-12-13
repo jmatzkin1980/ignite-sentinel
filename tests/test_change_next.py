@@ -119,7 +119,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
 
         run_ok(["quality", "BORR", "--change", CID])
         s = step()
-        self.assertEqual(s["key"], "done")
+        self.assertEqual(s["key"], "close")
         self.assertEqual(s["command"], "")
         self.assertNotIn("prd", " ".join(v for v in s.values() if isinstance(v, str)).lower())
 
@@ -174,18 +174,18 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         run_ok(["backlog", "BORR", "--change", CID])
         self.assertEqual(step()["key"], "quality")  # RF 3: the backlog was regenerated, the audit is old
         run_ok(["quality", "BORR", "--change", CID])
-        self.assertEqual(step()["key"], "done")
+        self.assertEqual(step()["key"], "close")
 
     def test_quality_stale_after_story_edit(self):
         """RF 3: editing a story of the change (no regeneration) makes the audit old; auditing again clears it."""
         self.test_each_row_of_the_table_in_order()
-        self.assertEqual(step()["key"], "done")
+        self.assertEqual(step()["key"], "close")
         base = workspace_path("BORR")
         story = layout.artifact_path(base, "backlog_item", change=CID, name=_change_story_ids(base, CID)[0])
         story.write_text(story.read_text(encoding="utf-8") + "\nNota del equipo.\n", encoding="utf-8")
         self.assertEqual(step()["key"], "quality")
         run_ok(["quality", "BORR", "--change", CID])
-        self.assertEqual(step()["key"], "done")
+        self.assertEqual(step()["key"], "close")
 
     def test_validate_when_the_change_is_not_valid(self):
         self.test_each_row_of_the_table_in_order()
@@ -212,7 +212,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
     def test_change_only_picks_the_first_change_with_something_pending(self):
         self.test_each_row_of_the_table_in_order()
         out = cli_json(["next", "BORR"])
-        self.assertEqual(out["key"], "done")  # every change is done: the first one is reported
+        self.assertEqual(out["key"], "close")  # every change is done: the first one is reported
         shutil.copy(FIXTURES / "change_borrador.md", Path.cwd() / "otro.md")
         second = json.loads(run_ok(["ingest", "BORR", "--source", "otro.md", "--change"]))["change_id"]
         out = cli_json(["next", "BORR"])

@@ -344,6 +344,11 @@ def _run_project_command(args) -> int:
             result = migrate(args.project_id, client=args.client, apply=bool(args.apply))
             print_json(result)
             return EXIT_USAGE if result.get("conflicts") and args.apply else EXIT_OK  # B2: refused, nothing moved
+        elif args.command == "change":
+            from .change_close import close_change
+
+            result = close_change(args.project_id, args.close, args.by)
+            print_json(result)
         elif args.command == "doctor":
             from .doctor import run_doctor
 

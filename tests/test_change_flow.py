@@ -153,7 +153,7 @@ class ChangeFlow(SnapshotWorkspaceCase):
         run_ok(["quality", "BORR", "--change", cid])
         next_out = json.loads(run_ok(["next", "BORR", "--change", cid]))
         # IMP-402: `done` says how much of the request the extraction covers and that each preserved surface has its row.
-        self.assertEqual(next_out["key"], "done")
+        self.assertEqual(next_out["key"], "close")
         self.assertIn("La extracción cubre 1 de 1", next_out["text"])
         self.assertEqual(next_out["warnings"], [])
         final_brief = (layout.artifact_path(workspace_path("BORR"), "brief", change=cid)).read_text(encoding="utf-8")
