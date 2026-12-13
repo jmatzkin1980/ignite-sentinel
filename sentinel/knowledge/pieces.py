@@ -44,7 +44,7 @@ def canonical_key(text: str) -> str:
 
 def _under_cache(path: object) -> bool:
     """Unredacted originals live in ``.sentinel/cache/originals``: no piece ever cites a path in the cache."""
-    return "/.sentinel/cache/" in "/" + str(path or "").replace("\\", "/").casefold().lstrip("/")
+    return f"/{layout.CACHE}/".casefold() in "/" + str(path or "").replace("\\", "/").casefold().lstrip("/")
 
 
 def _citation(raw: dict[str, Any]) -> dict[str, Any] | None:
@@ -246,9 +246,12 @@ def as_of(payload: dict[str, Any], timestamp: str) -> list[dict[str, Any]]:
     if not ts:
         return []
     rows = [*payload.get("pieces", []), *payload.get("history", [])]
-    return [row for row in rows
+    held = [row for row in rows
             if row.get("recorded_at") and str(row["recorded_at"]) <= ts
             and (row.get("retracted_at") is None or str(row["retracted_at"]) > ts)]
+    # A row that turned ``superseded`` in place after ``ts`` was ``current`` at ``ts``: show it as it stood then.
+    return [{**row, "status": "current", "status_reason": None, "retracted_at": None}
+            if row.get("status") == "superseded" and row.get("retracted_at") else row for row in held]
 
 
 def history_of(payload: dict[str, Any], piece_id: str) -> list[dict[str, Any]]:

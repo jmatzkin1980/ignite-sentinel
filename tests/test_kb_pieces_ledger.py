@@ -187,7 +187,8 @@ class AsOf(unittest.TestCase):
     def test_as_of_excludes_retracted_in_place(self):
         first = ledger(term(), now=T1)
         second = pieces.merge_pieces(first, [], T2)
-        self.assertEqual(len(pieces.as_of(second, "2026-12-01T12:00:00+00:00")), 1)
+        then = pieces.as_of(second, "2026-12-01T12:00:00+00:00")
+        self.assertEqual([(p["status"], p["status_reason"]) for p in then], [("current", None)])  # as it stood then
         self.assertEqual(pieces.as_of(second, "2026-12-02T12:00:00+00:00"), [])
 
     def test_history_of_lists_versions_oldest_first(self):
