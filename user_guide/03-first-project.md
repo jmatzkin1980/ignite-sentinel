@@ -654,7 +654,7 @@ C:\work\                          the folder you open: the root
 - **A folder is a client when it holds `.sentinel/state/client.json`.** The client folder also gets `CLIENT.md` (a generated index, not to edit), its own `.gitignore` and `projects/`.
 - **The project id is unique across all clients.** Every command takes only the project id (`/status ALTA_PROV`), never the client, so keep the id short (`ALTA_PROV`, not `ALTA_PROV_COMPRAS_2026`).
 - **`/dashboard` shows every project of the root.** It covers every workspace under the folder you run it from and writes `dashboard.html` there.
-- **Each project is independent.** It has its own questions, brief, backlog and links. For now, material that serves two projects is loaded into each; a shared client library, where a document is stored once and linked by the projects that use it, comes in a later release.
+- **Each project is independent.** It has its own questions, brief, backlog and links. A document that serves several projects of the same client is stored once in the client library (`/library COMPRAS --add FILE --kind KIND`, or `--promote PROJECT F-NN` for one a project already has) and each project links it with `/sources PROJECT --link L-NN`; see [`library`](16-command-reference.md#library).
 - **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client shares the clone's `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
 - **The client folder is the unit a team versions in git**: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
 

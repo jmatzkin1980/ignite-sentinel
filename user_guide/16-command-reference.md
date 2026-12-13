@@ -2111,11 +2111,13 @@ By default the Definition of Ready and Definition of Done only warn. With `backl
 
 Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The event record (`EVT-NNN`, in the result as `event_id`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
 
+**Stories of an open change.** A story of a change that is still open lives in `4_changes/CHG-NNN/3_deliverables/backlog/`, not in the project backlog. `/story-status` finds it by its id there, without `--change`, and changes it like any other story. Story ids are unique across the project, so the id is enough. After `/change --close` the story is in the project backlog and the change is read-only.
+
 **Reads.** The story file, `state.json`, the gate config.
 
 **Writes.** `state.json` (lifecycle, gates, criteria freezes), the story's frontmatter and checklists, `3_deliverables/backlog/status_log.md`, `3_deliverables/backlog/BACKLOG.md`, the local memory.
 
-**Refuses when.** The story does not exist → exit 4. Strict DoR or DoD incomplete → exit 4. Privacy scan in `block` mode → exit 4. Illegal transition, unknown status or a malformed story id → exit 3.
+**Refuses when.** The story does not exist (neither in the project backlog nor in an open change) → exit 4. Strict DoR or DoD incomplete → exit 4. Privacy scan in `block` mode → exit 4. Illegal transition, unknown status or a malformed story id → exit 3.
 
 **You get.** The new status and owner, the gate result with any warnings, the criteria freeze.
 
@@ -2541,7 +2543,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | The next step for one release. |
-| `--change` | `CHG-NNN` | none | The next step of that change only. The sequence is `scope`, `baseline`, `lenses`, `crosses`, `cross_new_surfaces`, `extract_inventory`, `extract_proposals`, `extract_confirm`, `preserved`, `brief`, `requirements`, `specs`, `backlog`, `validate`, `done`. Details below. |
+| `--change` | `CHG-NNN` | none | The next step of that change only. The sequence is `scope`, `baseline`, `lenses`, `crosses`, `cross_new_surfaces`, `extract_inventory`, `extract_proposals`, `extract_confirm`, `preserved`, `brief`, `requirements`, `specs`, `backlog`, `validate`, `done`, `close`. Details below. |
 
 **`--change` in detail.**
 
@@ -2550,6 +2552,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 - The extraction steps come from the coverage of the request: `extract_inventory` until `/extract` has inventoried it (or again when it changed), `extract_proposals` while elements have no proposal, `extract_confirm` while proposals wait for the BA, `preserved` while a preserved surface has no UNCHANGED row; `done` has an empty `command` and needs full coverage; it never reaches the PRD.
 - With a confirmed series the `specs`, `backlog` and `done` steps name the release: `/specs P --change CHG --release rN`, `/backlog P --change CHG --release rN`, then `/split P --change CHG --close rN`, one open release after another; a closed release is never asked for again and the `done` of the change comes when all are closed.
 - A unit added later whose release is already closed is named under `series_closed_units`, with the `/split --move` that sends it to the open release. With every release closed, `/next --change` (same key) and `/validate` ask for a new release (`/split --propose`).
+- `close` comes after `done`: the pieces of the change are up to date, so it proposes `/change PROJECT --close CHG-NNN --by "..."`. After the close the step is `closed` and the change is read-only.
 - It does not combine with `--release` (exit 3).
 
 **Reads.** The same as `/status`.

@@ -377,7 +377,17 @@ Then `/next --change CHG-001` answers `"key": "done"`, "Change up to date: reque
 
 In a workspace that only holds changes, "check the project quality" is refused and points to the same command with `--change`.
 
-**After delivery the change stays open.** `done` means the change is delivered and up to date, not closed. In this release nothing closes a change: it stays `open`, its folder `4_changes/CHG-001/` keeps everything it produced, and its epic and stories stay in the project backlog (`3_deliverables/backlog/`), tagged with the change (`EPIC-CHG-001`), where `/backlog-status` and `/story-status` handle them like any other story. An explicit close step (working name `/change --close`: it checks the gates, seals the change, writes a close record, moves the stories and leaves the change read-only) comes in a later release; it is not available yet.
+**After delivery the change stays open until you close it.** `done` means the change is delivered and up to date, not closed. While it is open, its epic and stories (`EPIC-CHG-001`, `US-nnn.md`) live in `4_changes/CHG-001/3_deliverables/backlog/`, and `/story-status` finds them by story id there. They are not on the project board yet. When the work is finished, say "CHG-001 is done: close it, I am María" and the assistant runs `/change ALTA_PROV --close CHG-001 --by "María"`. It checks five gates and, if any is unmet, refuses (exit 4) and lists every miss with the command that fixes it:
+
+| Gate | It asks | Fix |
+|---|---|---|
+| `quality` | The quality audit of the change is current. | `/quality ALTA_PROV --change CHG-001` |
+| `gaps` | No blocking question of the change is open (one deferred as `operativo` with a reason does not count). | `/resolve-gaps --change`, or `/gaps --impact operativo` with a reason |
+| `sources` | Every `F-NN` row of the change is closed. | `/sources ALTA_PROV --id F-NN --close` |
+| `impact` | No impact cell of those rows is pending. | `/sources ALTA_PROV --id F-NN --cell DOCUMENT/SECTION --mark reviewed --reason "..."` |
+| `seal` | The sealed brief is current. If it is not, the close runs the final export itself; if that export refuses, its refusal is this gate's miss. | `/export ... --final` |
+
+When every gate passes, the close seals the brief, writes the close record into `CHANGE.md` (date, who closed it, what of the project the change supersedes with ids, the deferred questions with their reason), moves the epic and the stories into the project backlog `3_deliverables/backlog/` (tagged `change: CHG-001`, ids unchanged), regenerates `BACKLOG.md` and marks the change `closed`. The spec units and the slice plan stay in the change folder. From then on the change is read-only: every mutating command with `--change CHG-001` is refused (exit 4, `CHG-001 is closed (DATE): read-only`), while `/status`, `/next`, `/view` and `/trace` keep working. When the change is complete, `/next --change CHG-001` proposes `close`; afterwards it reports `closed`. See [`change`](16-command-reference.md#change).
 
 ## 6. Refine the stories and compose the PRD
 
