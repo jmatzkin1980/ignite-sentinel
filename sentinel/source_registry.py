@@ -34,6 +34,11 @@ from .core.time import utc_now
 from .core.words import display_role, normalize_role  # noqa: F401  (H29-10)
 
 SOURCE_ID_RE = re.compile(r"^F-(\d{2,})$")
+# R-b (spec §6): the client library keeps its rows in the same module under the prefix `L` (`id_prefix` in its manifest);
+# a project manifest has no `id_prefix` and keeps `F`.
+LIBRARY_ID_RE = re.compile(r"^L-(\d{2,})$")
+DEFAULT_ID_PREFIX = "F"
+_ID_RES = {DEFAULT_ID_PREFIX: SOURCE_ID_RE, "L": LIBRARY_ID_RE}
 # Commands whose `source` argument is information entering the project.
 REGISTERING_STATUSES = {"initial_ingested", "change_ingested", "synced", "gap_resolved", "harvested", "crossed", "role_loaded"}  # IMP-262: a code harvest
 # Sentinel's verbatim copies of a registered source (redacted, so the hash may differ).
@@ -203,8 +208,13 @@ def folder_role(key: str) -> str | None:
     return spec.default_role if spec is not None else None
 
 
-def format_source_id(number: int) -> str:
-    return f"F-{number:02d}"
+def format_source_id(number: int, prefix: str = DEFAULT_ID_PREFIX) -> str:
+    return f"{prefix}-{number:02d}"
+
+
+def id_prefix(manifest: dict[str, Any]) -> str:
+    """The id prefix of a manifest's rows: `F` for a project, the one it declares (`L` for a client library)."""
+    return str(manifest.get("id_prefix") or DEFAULT_ID_PREFIX)
 
 
 def ensure_registry(manifest: dict[str, Any]) -> dict[str, Any]:
@@ -214,7 +224,7 @@ def ensure_registry(manifest: dict[str, Any]) -> dict[str, Any]:
     current row, in the order it was processed. Copies attach by event id.
     """
     if isinstance(manifest.get("registry"), list):
-        manifest.setdefault("next_source_number", _max_number(manifest["registry"]) + 1)
+        manifest.setdefault("next_source_number", _max_number(manifest["registry"], id_prefix(manifest)) + 1)
         for row in manifest["registry"]:
             # IMP-250b: rows written before the impact matrix keep an empty one.
             row.setdefault("authority", None)
@@ -251,8 +261,9 @@ def ensure_registry(manifest: dict[str, Any]) -> dict[str, Any]:
     return manifest
 
 
-def _max_number(rows: list[dict[str, Any]]) -> int:
-    numbers = [int(match.group(1)) for row in rows if (match := SOURCE_ID_RE.match(str(row.get("id", ""))))]
+def _max_number(rows: list[dict[str, Any]], prefix: str = DEFAULT_ID_PREFIX) -> int:
+    pattern = _ID_RES.get(prefix, SOURCE_ID_RE)
+    numbers = [int(match.group(1)) for row in rows if (match := pattern.match(str(row.get("id", ""))))]
     return max(numbers, default=0)
 
 
@@ -383,7 +394,7 @@ def open_row(manifest: dict[str, Any], key: str, digest: str, via: str, event_id
     now = utc_now()
     row = row_for_hash(manifest, digest)
     if row is None:
-        row = _new_row(format_source_id(int(manifest["next_source_number"])), digest, key, now)
+        row = _new_row(format_source_id(int(manifest["next_source_number"]), id_prefix(manifest)), digest, key, now)
         manifest["next_source_number"] = int(manifest["next_source_number"]) + 1
         previous_id = manifest.get("sources", {}).get(key, {}).get("source_id")
         previous = find_row(manifest, str(previous_id)) if previous_id else None

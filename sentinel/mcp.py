@@ -43,6 +43,7 @@ from .gaps import candidate_options_for_gap, expected_format_for_gap, parse_gap_
 TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("doctor", "Validate that Ignite Sentinel is ready in this repository.", []),
     ("dashboard", "Generate the local read-only HTML portfolio dashboard for all workspaces.", []),
+    ("library", "The client library (H29a R-b): documents shared by the projects of one client, in workspaces/<client>/library/1_sources/<kind>/ with its own rows L-NN. Client-level: client names the client (_own for projects with no client); no project id. Exactly one action. add=PATH with kind: registers a shared document (copied once, a secret redacted with the unredacted original kept in the library cache; the same content is the same row). promote_project with promote_source (F-NN): moves that project source into the library; the project row keeps its F-NN, gains a link to the L-NN row and keeps its old path as an alias; refused, nothing moved, when the project is of another client, the row is not current or is already linked, it belongs to a change only, the file was hand-edited, or the library holds another content under that name. version_id (L-NN) with version_path: a new version of a shared document; the old row is superseded and each project linked to it gets a candidate new version of its row (pending_version_of), which its BA confirms with sources superseded_by. Refreshes CLIENT.md.", ["client"]),
     ("migrate", "Move a 0.5x workspace (numbered 0x_ folders) into the v2 layout, once (H29a). Without apply it only writes the report (2_work/migration_report.md): every file and where it goes. With apply=true it refuses before moving anything when a destination already holds other content, writes a backup zip, moves every file (ids never change; each old source path stays an alias of its F-NN row), rewrites the paths, sets layout_version 2 and rebuilds the memory; a second run is a no-op. client puts the project under workspaces/<client>/projects/.", ["project_id"]),
     ("init", "Create a new Sentinel project workspace. client puts it under workspaces/<client>/projects/ (default _own; project ids stay unique across clients).", ["project_id"]),
     ("ingest", "Ingest raw client/domain evidence and run inquisitive discovery. A file in 1_sources/request/ is registered in place; a file from outside the workspace is copied there once (H29a). With change=true (IMP-382) the source opens a CHG-nnn, a change or new feature on an existing system, with only its scope round (objective, users, scope, product as-is/to-be) in 4_changes/CHG-NNN/2_work/gaps.md; the project's requirement and gaps are not touched. With replace=true (IMP-450) the decided EARS rules and the open GAP-COV/GAP-SPLIT questions are kept; an element the new file no longer mentions, whose rules are decided, opens GAP-COV (replace or complement), unless the file retires the rule with a `Delta: REMOVED` line naming its id or quoting it (result: replaced.rules_carried, rules_retired, questions_opened, questions_carried, questions_retired, questions_released, gaps_reopened; answered_gaps_reopened counts only the answered gaps open again).", ["project_id", "source"]),
@@ -374,6 +375,17 @@ def build_server():
     @tool(name="sentinel_dashboard", description=TOOL_DESCRIPTIONS["dashboard"])
     def sentinel_dashboard(open_browser: bool = False, theme: str = "") -> dict:
         return run_cli(dashboard_arguments(open_browser, theme))
+
+    @tool(name="sentinel_library", description=TOOL_DESCRIPTIONS["library"])
+    def sentinel_library(client: str, add: str = "", kind: str = "", promote_project: str = "", promote_source: str = "",
+                         version_id: str = "", version_path: str = "") -> dict:
+        if bool(promote_project) != bool(promote_source):
+            raise ValueError("promote needs both promote_project and promote_source (the F-NN)")
+        if bool(version_id) != bool(version_path):
+            raise ValueError("version needs both version_id (L-NN) and version_path")
+        return run_cli(["library", client, *option_arguments("library", add=add, kind=kind),
+                        *(["--promote", promote_project, promote_source] if promote_project else []),
+                        *(["--version", version_id, version_path] if version_id else [])])
 
     @tool(name="sentinel_migrate", description=TOOL_DESCRIPTIONS["migrate"])
     def sentinel_migrate(project_id: str, client: str = "", apply: bool = False) -> dict:

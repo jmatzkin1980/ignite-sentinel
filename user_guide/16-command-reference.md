@@ -29,10 +29,11 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `--open` is `open_browser`.
 - `/split` takes `mode` (`assess`, `propose`, `confirm`, `move`, `close`) instead of the mode flags, and `release` for the release to close. The CLI requires a mode; the tool defaults to `assess`.
 - `/prototype` takes `mode` (`inventory`, `trace`, `manual`). The CLI requires a mode; the tool defaults to `inventory`.
+- `/library` takes `promote_project` and `promote_source` instead of `--promote PROJECT F-NN`, and `version_id` and `version_path` instead of `--version L-NN PATH`.
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 41 tools: the 40 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 42 tools: the 41 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
@@ -207,7 +208,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 
 ## Command index
 
-All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 5 exempt; 40 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 42 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 6 exempt; 41 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -216,6 +217,7 @@ All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30
 | Setup | [`/init`](#init) | exempt | | Create a project workspace |
 | Setup | [`/dashboard`](#dashboard) | exempt | | Portfolio view of every workspace |
 | Setup | [`/migrate`](#migrate) | exempt | | Move a 0.5x workspace into the new folder layout, once |
+| Setup | [`/library`](#library) | exempt | | The client's shared documents: add, promote a project source, register a new version |
 | Discover | [`/ingest`](#ingest) | mutating | | Bring in raw input, create discovery artifacts |
 | Discover | [`/sync`](#sync) | mutating | | Bring in changes, meeting notes, feedback |
 | Discover | [`/harvest`](#harvest) | mutating | | Bring in a tagged harvest of an existing codebase |
@@ -483,6 +485,49 @@ A second run on a workspace already migrated is a no-op (`already_v2`).
 ---
 
 # Discover
+
+## `library`
+
+**Ask it like this.** Tell the assistant: "Put the supplier catalogue in the COMPRAS library", or "Share the SAD of PROV_ALTA with every COMPRAS project."
+
+**What it does.** Manages the client library, the documents shared by the projects of one client: `workspaces/<CLIENT>/library/1_sources/<kind>/`, the same nine kind folders as a project, with its own registry whose rows are `L-NN` (same rows as a project's `F-NN`, different prefix). Projects never write to it; it changes only through the three actions below. `--add` registers a shared document: a file from outside is copied once into its kind folder, a secret is redacted like in any source and the unredacted original stays in `library/.sentinel/cache/originals/` (git-ignored, it never leaves the machine); the same content is the same row. `--promote` moves a project source into the library: the project row keeps its `F-NN`, gains a `link` (`client_id`, `library_id`, `path`, `sha256`) and keeps its old path as an alias. `--version` registers a new version of a shared document: the old `L-NN` row is `superseded`, and each project with a current row linked to it gets a candidate new version of that row (`pending_version_of`), the existing flow; its BA confirms with `/sources PROJECT --id OLD --superseded-by NEW`. No project changes silently. Every action refreshes the library section of `CLIENT.md`.
+
+**Type.** Exempt (client-level: no single project workspace to log into). It takes the CLIENT, not a PROJECT_ID (`_own` for projects with no client).
+
+**Use it when.** Several projects of one client need the same document, pinned by hash.
+
+**Syntax.**
+
+```text
+/library COMPRAS --add catalogo.md --kind product
+/library COMPRAS --promote PROV_ALTA F-03
+/library COMPRAS --version L-01 catalogo-v2.md
+```
+
+**Options.** Exactly one of `--add`, `--promote`, `--version` per call.
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `CLIENT` | a client id (`_own` allowed) | required | The client whose library changes. |
+| `--add` | a file | | Register a shared document. Needs `--kind`. MCP: `add`. |
+| `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | | With `--add`: the library folder of the document. |
+| `--promote` | `PROJECT F-NN` | | Move that project source into the library and link its row. MCP: `promote_project` and `promote_source`. |
+| `--version` | `L-NN PATH` | | A new version of that library document. MCP: `version_id` and `version_path`. |
+
+**Reads.** The library manifest, the project's source manifest and the file to move or add; `--version` also reads the source manifest of each project of the client.
+
+**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays); for `--version`, a candidate row in each linked project; `CLIENT.md`.
+
+**Refuses when.** Always exit 3 and nothing moved:
+
+- `--promote`: the project belongs to another client; the row is not `current`; it is already linked; it belongs to a change only (`4_changes/*/1_sources`); the file on disk is not the registered one (hand-edited or missing); the library already holds a file of that name with other content.
+- `--version`: `L-NN` is unknown or already superseded; the new file has the content of a row already registered.
+- `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
+- The CLIENT is unknown (it has no `.sentinel/state/client.json`) or its library resolves outside the client folder.
+
+**You get.** `library_row`; for `--promote` also `project_row`; for `--version` the `candidates` per project and `confirm_with`, the commands that confirm each; `redaction` when a secret was redacted.
+
+**Next step.** After `--add`, link it from a project; after `--promote`, `/reindex PROJECT`; after `--version`, each project's BA confirms its candidate with `/sources PROJECT --id OLD --superseded-by NEW`.
 
 ## `ingest`
 

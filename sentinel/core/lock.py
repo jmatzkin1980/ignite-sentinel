@@ -125,12 +125,40 @@ def command_scope(command: str, workspace: Path | None, timeout: float | None = 
         return
     descriptor = _acquire(workspace, command, lock_timeout() if timeout is None else timeout)
     _STATE.depth, _STATE.descriptor, _STATE.command = 1, descriptor, command
+    held: set[str] = _STATE.__dict__.setdefault("held", set())
+    key = os.path.normcase(str(workspace.resolve()))
+    held.add(key)
     try:
         yield
     finally:
+        held.discard(key)
         _STATE.depth = 0
         _release(_STATE.descriptor)
         _STATE.descriptor = None
+
+
+@contextlib.contextmanager
+def exclusive(command: str, workspace: Path, timeout: float | None = None) -> Iterator[None]:
+    """R-b: hold the lock of one more folder (a client's library, then a project) for a command that touches several.
+
+    ``command_scope`` holds one workspace per command and nested scopes are free; ``/library`` also has to write the
+    library and, in turn, each linked project. This takes the lock of ``workspace`` on its own descriptor and gives it
+    back on exit. A folder this thread already holds (its command scope, or an enclosing ``exclusive``) is not taken
+    twice: the same process cannot lock a byte twice on Windows. Lock order: always the client library first, then a project
+    (never a project and then the library: two commands would deadlock); `/library` and `/sources --link` follow it.
+    """
+    held: set[str] = _STATE.__dict__.setdefault("held", set())
+    key = os.path.normcase(str(Path(workspace).resolve()))
+    if key in held or not Path(workspace).is_dir():
+        yield
+        return
+    descriptor = _acquire(Path(workspace), command, lock_timeout() if timeout is None else timeout)
+    held.add(key)
+    try:
+        yield
+    finally:
+        held.discard(key)
+        _release(descriptor)
 
 
 def _acquire(workspace: Path, command: str, wait: float) -> int:
