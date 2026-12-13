@@ -71,6 +71,9 @@ def normalize_plan(workflow: str, data: dict[str, Any]) -> dict[str, Any]:
         filters = raw.get("filters", {})
         if not isinstance(filters, dict):
             raise ValueError(f"Retrieval plan section {name} filters must be an object.")
+        kb = raw.get("kb")
+        if kb is not None and not isinstance(kb, dict):
+            raise ValueError(f"Retrieval plan section {name} kb must be an object.")
         normalized_sections[str(name)] = {
             "query": query,
             "domain": raw.get("domain"),
@@ -80,6 +83,8 @@ def normalize_plan(workflow: str, data: dict[str, Any]) -> dict[str, Any]:
             "summary_chars": int(raw.get("summary_chars", data.get("default_summary_chars", 240))),
             "lenses": [str(item) for item in raw.get("lenses", [])],
             "source_sections": [str(item) for item in raw.get("source_sections", [])],
+            # H29b R4: pointer-only knowledge-base hits for this section (kinds of pieces, at most `limit` hits)
+            **({"kb": {"kinds": [str(k) for k in kb.get("kinds", [])], "limit": int(kb.get("limit", 3))}} if kb else {}),
         }
     return {
         "workflow": str(data.get("workflow", workflow)),

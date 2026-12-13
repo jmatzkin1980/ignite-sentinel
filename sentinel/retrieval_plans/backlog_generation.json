@@ -10,6 +10,7 @@
       "query": "business outcome scope mvp kpi users product goal",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["term"], "limit": 3},
       "lenses": ["business", "product"],
       "source_sections": ["Executive Summary", "Scope", "Business Success"]
     },
@@ -17,6 +18,7 @@
       "query": "functional requirements acceptance criteria given when then business rules jtbd",
       "domain": "product",
       "filters": {},
+      "kb": {"kinds": ["business_rule", "acceptance_criterion", "decision"], "limit": 3},
       "lenses": ["product", "quality"],
       "source_sections": ["Functional Requirements", "Spec Units", "Normalized Requirement"]
     },
@@ -24,6 +26,7 @@
       "query": "architecture integrations dependencies data ownership contracts failure behavior nfr",
       "domain": "technical",
       "filters": {},
+      "kb": {"kinds": ["system_fact", "service", "endpoint", "field", "data_entity"], "limit": 3},
       "lenses": ["technical"],
       "source_sections": ["Dependency Map", "Non-Functional Requirements"]
     },
@@ -31,6 +34,7 @@
       "query": "journey screens states validations copy accessibility empty loading error success permission",
       "domain": "design",
       "filters": {},
+      "kb": {"kinds": ["screen", "component", "message"], "limit": 3},
       "lenses": ["design", "quality"],
       "source_sections": ["Users And Personas", "Risks And Assumptions"]
     },
@@ -38,6 +42,7 @@
       "query": "acceptance testability edge cases regression security privacy auditability evidence",
       "domain": "quality",
       "filters": {},
+      "kb": {"kinds": ["business_rule", "acceptance_criterion", "decision"], "limit": 3},
       "lenses": ["quality", "compliance"],
       "source_sections": ["Acceptance", "Risks", "Functional Requirements"]
     },
@@ -45,6 +50,7 @@
       "query": "pending input gaps assumptions decisions dependencies roadmap blockers",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["decision"], "limit": 3},
       "lenses": ["product", "delivery"],
       "source_sections": ["Risks And Assumptions", "Mandatory Constraints"]
     },
@@ -52,6 +58,7 @@
       "query": "SAD architecture as-is to-be frontend backend prototype enabler foundation cross-cutting precondition",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["system_fact", "service", "endpoint", "field", "data_entity"], "limit": 3},
       "lenses": ["technical", "design", "delivery"],
       "source_sections": ["Dependency Map", "Backlog-Relevant Contract"]
     },
@@ -66,6 +73,7 @@
       "query": "files routes modules components database schema api contract tests critical surfaces blast radius",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["system_fact", "service", "endpoint", "field", "data_entity"], "limit": 3},
       "lenses": ["technical", "quality"],
       "source_sections": ["Backlog-Relevant Contract", "Dependency Map"]
     },
@@ -80,6 +88,7 @@
       "query": "figma prototype component tokens design system visual states interaction accessibility",
       "domain": "design",
       "filters": {},
+      "kb": {"kinds": ["screen", "component", "message"], "limit": 3},
       "lenses": ["design"],
       "source_sections": ["Users And Personas", "Suggested Or Assigned Team"]
     },
@@ -87,6 +96,7 @@
       "query": "test suite regression fail-to-pass pass-to-pass test data automation quality gate evidence",
       "domain": "quality",
       "filters": {},
+      "kb": {"kinds": ["acceptance_criterion", "business_rule"], "limit": 3},
       "lenses": ["quality"],
       "source_sections": ["Acceptance", "Traceability", "Quality"]
     }

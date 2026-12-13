@@ -60,6 +60,7 @@ def _e(code: str, kind: str, pattern: str, cls: str, scopes: tuple[str, ...], si
 
 PR = (PROJECT, RELEASE)
 _NEEDS_CONTEXT = r"^Project holds (?P<chunks>\d+) indexed chunks but no focus context pack (?P<rest>.+)$"
+_KB_LOOKUP = r"^(?P<count>\d+) OPEN gap\(s\) opened without a knowledge-base lookup: (?P<ids>.+?)\. Run (?P<cmd>/gaps \S+) to record the lookup before asking the client\.$"
 _PRIVACY = r"^Backlog privacy scan finding in (?P<path>.+):(?P<line>\d+) \((?P<kind>.+)\)\.$"
 _DRIFTED = r"^Derived artifact `(?P<id>[^`]+)` may have DRIFTED: (?P<rest>.+)$"
 # `site` keys: see `collect_sites` in the test. Constant text of an f-string, the function called, or the variable extended.
@@ -105,6 +106,9 @@ CATALOG: tuple[Entry, ...] = (
        "Open implementation feedback blocks DoD for", fix="feedback", note="A release keeps its own (`implementation_feedback` is in RELEASE_STATE_KEYS)."),
     _e("needs_context_strict", "finding", _NEEDS_CONTEXT, BLOCKS, (PROJECT,), "needs_context['message']",
        "Project holds ", "protocols.py", fix="other", note="Only with `needs_context_gate.strict`; otherwise the warning `needs_context_soft`."),
+    _e("kb_lookup_strict", "finding", _KB_LOOKUP, BLOCKS, (PROJECT,), "needs_context['kb_message']",
+       "opened without a knowledge-base lookup", "protocols.py", fix="other",
+       note="H29b R4. Only with `needs_context_gate.kb_strict`; otherwise the warning `kb_lookup_soft`. Needs >= 1 current piece."),
     # --- warnings (never stop a command) ---------------------------------------------------------------------------
     _e("domain_context_changed", "warning", r"^Domain context changed after backlog generation; (?P<rest>.+)$", WARNS, PR, "domain_context_freshness_findings",
        "Domain context changed after backlog generation;"),
@@ -158,6 +162,8 @@ CATALOG: tuple[Entry, ...] = (
        note="Scan mode `warn`: the commands print it to stderr and go on."),
     _e("needs_context_soft", "warning", _NEEDS_CONTEXT, WARNS, (PROJECT,), "needs_context['message']",
        "Project holds ", "protocols.py"),
+    _e("kb_lookup_soft", "warning", _KB_LOOKUP, WARNS, (PROJECT,), "needs_context['kb_message']",
+       "opened without a knowledge-base lookup", "protocols.py"),
     # --- a synthetic line with no producer text: a flow that has not started -----------------------------------------
     Entry("initialized_dirty", "state", "", TRANSIENT, (PROJECT,), "state.phase", "Nothing has been ingested yet.", "health_text.py", "", "",
           "Phase `initialized`: nothing was ingested yet. `workspace_state` adds it to `pending` with the step `/ingest PID`; "

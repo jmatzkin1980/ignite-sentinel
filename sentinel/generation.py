@@ -90,6 +90,7 @@ from .gaps import parse_non_goals
 from .maturity import evaluate, known_gap_ids, parse_gap_answers, prd_gate_warnings, prd_section_readiness
 from .backlog.refinement import rerender_refinements, strip_refinement_section
 from .prd import render_prd_compositions
+from .knowledge.plan_hits import attach_kb
 from .retrieval_plans import compose_plan_query, load_retrieval_plan, select_source_context
 from .slice_plan import generate_slice_plan
 from .core.graph import add_edge, add_node, nodes_by_type, upsert_node
@@ -657,6 +658,7 @@ def build_backlog_generation_context(
             ],
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
+    attach_kb(project_id, sections, plan)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
     domain_snapshot = domain_context_snapshot(project_id)
     ears_rows = load_ears_requirements(project_id)
     pack = {
@@ -1033,6 +1035,7 @@ def build_specs_generation_context(
             ],
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
+    attach_kb(project_id, sections, plan)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
     coverage_map: dict[str, str] = {}
     for section, payload in sections.items():
         count = len(payload.get("results", []))
