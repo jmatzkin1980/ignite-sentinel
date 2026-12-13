@@ -149,6 +149,21 @@ class EvidenceTests(SearchCase):
         self.assertEqual(weak["evidence"], "weak")
         self.assertLess(weak["hits"][0]["score"], 2)
 
+    def test_short_or_mostly_unrelated_queries_are_at_most_weak(self):
+        for text in ("bicicleta proveedor", "estacionamiento proveedor", "feriados proveedor", "aprobación vacaciones",
+                     "garantía alta", "proveedor", "supplier"):
+            with self.subTest(text):
+                self.assertNotEqual(search.search(PID, KBQuery(text))["evidence"], "present")
+        self.assertEqual(search.search(PID, KBQuery("proveedor"))["evidence"], "weak")
+
+    def test_include_history_keeps_explicit_statuses(self):
+        write_glossary(PID, [])
+        backfill.refresh_pieces(PID, now=LATER)
+        only = search.search(PID, KBQuery("CUIT clave tributaria", statuses=("superseded",)))
+        self.assertIn("term:cuit", self.ids(only))  # explicit opt-in, no include_history needed
+        kept = search.search(PID, KBQuery("CUIT clave tributaria", statuses=("current",), include_history=True))
+        self.assertNotIn("term:cuit", self.ids(kept))
+
     def test_no_ledger_is_empty_not_a_crash(self):
         run_ok(["init", "KBN"])
         result = search.search("KBN", KBQuery("proveedor"))

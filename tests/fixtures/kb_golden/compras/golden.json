@@ -449,6 +449,36 @@
    "query": "alta de proveedor extranjero con retención de impuestos",
    "lang": "es",
    "expect_evidence": "weak"
+  },
+  {
+   "id": "KW04-es",
+   "query": "bicicleta proveedor",
+   "lang": "es",
+   "expect_evidence": "weak"
+  },
+  {
+   "id": "KW05-es",
+   "query": "proveedor",
+   "lang": "es",
+   "expect_evidence": "weak"
+  },
+  {
+   "id": "KW06-es",
+   "query": "aprobación vacaciones",
+   "lang": "es",
+   "expect_evidence": "weak"
+  },
+  {
+   "id": "KW07",
+   "query": "supplier",
+   "lang": "en",
+   "expect_evidence": "weak"
+  },
+  {
+   "id": "KW08",
+   "query": "bicycle supplier",
+   "lang": "en",
+   "expect_evidence": "weak"
   }
  ]
 }

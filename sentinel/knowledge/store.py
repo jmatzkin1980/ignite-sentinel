@@ -117,6 +117,21 @@ def _degrade(reason: str) -> None:
     last_degraded = reason
 
 
+def table_is_current(project_id: str) -> bool:
+    """Read-only: Lance usable and the table holds exactly the ledger as it stands (fingerprint and table present)."""
+    _degrade("")
+    if not lance_available():
+        return False
+    try:
+        embedder = memory.detect_embedder()
+        fingerprint = ledger_fingerprint(pieces.load_ledger(project_id), embedder.status.version)
+        meta = read_json(_meta_path(project_id), {}) or {}
+        return meta.get("fingerprint") == fingerprint and TABLE_NAME in memory.lancedb_table_names(_connect(project_id))
+    except Exception as exc:  # noqa: BLE001
+        _degrade(f"{type(exc).__name__}: {exc}")
+        return False
+
+
 def sync_table(project_id: str) -> str:
     """Rebuild the ``kb_pieces`` table from the ledger when its content changed; the backend name.
 
@@ -171,9 +186,9 @@ def _where(q: Any) -> str | None:
 
 def candidates(project_id: str, q: Any) -> list[dict[str, Any]] | None:
     """The ledger rows that pass the query's scalar filters in the Lance table (``piece_id``, ``status``, ``kind``);
-    ``None`` when Lance is unavailable, the table is missing or stale, or it fails (the caller scans JSON)."""
-    if sync_table(project_id) != "lancedb":
-        return None
+    ``None`` when Lance is unavailable, the table is missing or stale, or it fails (the caller scans JSON). Never writes."""
+    if not table_is_current(project_id):
+        return None  # reads never write: only refresh/reindex rebuild the table; the JSON scan answers identically
     try:
         table = _connect(project_id).open_table(TABLE_NAME)
         total = table.count_rows()

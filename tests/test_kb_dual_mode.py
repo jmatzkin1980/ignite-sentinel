@@ -39,6 +39,7 @@ class DualModeCase(BackfillCase):
         patcher.start()
         self.addCleanup(patcher.stop)
         backfill.refresh_pieces(PID, now=NOW)
+        store.sync_table(PID)  # the refresh/reindex step: reads below never write the table
 
 
 class JsonFallbackTests(DualModeCase):
@@ -111,7 +112,22 @@ class LanceTests(DualModeCase):
     def test_a_missing_table_is_rebuilt_from_the_ledger(self):
         store.sync_table(PID)
         store._connect(PID).drop_table("kb_pieces")
+        before = search.search(PID, QUERIES[0], backend="json")
+        read = search.search(PID, QUERIES[0])
+        self.assertEqual((read["backend"], read["hits"]), ("json", before["hits"]))  # a read never rebuilds the table
+        self.assertNotIn("kb_pieces", store.memory.lancedb_table_names(store._connect(PID)))
+        self.assertEqual(store.sync_table(PID), "lancedb")
         self.assertEqual(search.search(PID, QUERIES[0])["backend"], "lancedb")
+
+    def test_a_stale_table_is_not_written_by_a_search(self):
+        meta_path = layout.artifact_path(workspace_path(PID), "kb_pieces_table_json")
+        write_glossary(PID, [])
+        backfill.refresh_pieces(PID, now=LATER)
+        stamp = meta_path.stat().st_mtime_ns
+        result = search.search(PID, QUERIES[1])
+        self.assertEqual(result["backend"], "json")
+        self.assertEqual(result["hits"], search.search(PID, QUERIES[1], backend="json")["hits"])
+        self.assertEqual(meta_path.stat().st_mtime_ns, stamp)
 
 
 if __name__ == "__main__":

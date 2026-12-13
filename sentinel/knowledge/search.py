@@ -12,7 +12,8 @@ and ``reciprocal_rank`` to fuse the lexical and the embedding ranking.
 
 The flag ``evidence`` is deterministic: ``none`` when no hit shares a non-stopword token with the query (the agent
 must register a gap or ``[PENDING INPUT]``, never answer), ``present`` when the top hit covers at least
-``PRESENT_MIN_COVERAGE`` of the query's content words, else ``weak``.
+strictly more than ``PRESENT_MIN_COVERAGE`` of the query's content words with at least ``PRESENT_MIN_SHARED`` shared
+words (the best coverage among the hits), else ``weak``.
 """
 from __future__ import annotations
 
@@ -27,7 +28,8 @@ from . import pieces, registry, store
 DEFAULT_STATUSES = ("current", "contradicted")
 ALL_STATUSES = registry.STATUSES
 # R-11: calibrated on the KB golden items (tests/fixtures/kb_golden/compras/golden.json `kb_items`).
-PRESENT_MIN_COVERAGE = 0.5
+PRESENT_MIN_COVERAGE = 0.5  # coverage must be strictly above it ...
+PRESENT_MIN_SHARED = 2  # ... and the best hit shares at least this many content words (a 1-word query is at most weak)
 # A semantic (model) embedder may relate words a query does not share; below this cosine it is noise.
 SEMANTIC_MIN_COSINE = 0.55
 BOOST_CONFIRMED = 0.05
@@ -49,6 +51,10 @@ _EMBEDDINGS: dict[tuple[str, str], list[float]] = {}
 
 @dataclass(frozen=True)
 class KBQuery:
+    """A KB search. ``statuses`` defaults to current + contradicted; naming ``("superseded",)`` returns superseded
+    pieces without ``include_history``. ``include_history`` adds the replaced versions and widens the *default*
+    statuses to all four; explicitly given ``statuses`` are kept as given."""
+
     query: str
     kinds: tuple[str, ...] = ()
     lenses: tuple[str, ...] = ()
@@ -265,7 +271,9 @@ def search(project_id: str, q: KBQuery, *, backend: str | None = None) -> dict[s
     if not scored or not any(s["shared"] for s in scored):
         evidence = "none"
     else:
-        evidence = "present" if scored[0]["coverage"] >= PRESENT_MIN_COVERAGE else "weak"
+        best = max(scored, key=lambda s: (s["coverage"], len(s["shared"])))
+        evidence = ("present" if best["coverage"] > PRESENT_MIN_COVERAGE and len(best["shared"]) >= PRESENT_MIN_SHARED
+                    else "weak")
     top = scored[: max(int(q.limit), 0)]
     detailed = q.response_format == "detailed"
     hits = [_hit(project_id, s["row"], s["score"], s["why"], detailed) for s in top]
