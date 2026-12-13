@@ -69,6 +69,7 @@ DERIVED_OUTPUTS: dict[str, tuple[str, ...]] = {
 ARGV: dict[str, list[str]] = {
     "view": ["--artifact", "brief"],
     "retrieve": ["--query", "risk queues", "--workflow", "discovery", "--write-pack"],
+    "knowledge": ["--list"],
 }
 
 

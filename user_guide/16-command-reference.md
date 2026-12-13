@@ -32,8 +32,9 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `/library` takes `promote_project` and `promote_source` instead of `--promote PROJECT F-NN`, and `version_id` and `version_path` instead of `--version L-NN PATH`.
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
+- `/knowledge` has no MCP tool of its own: its read side is the `kb_*` knowledge tools, not a mirror of the command.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 43 tools: the 42 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 43 tools: the 42 commands other than `/setup` and `/knowledge`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
@@ -144,7 +145,7 @@ A command that fails runs no postflight and is not logged. `/validate` is the ex
 
 | Type | Commands | What it means |
 |---|---|---|
-| Read-only | `/next`, `/health`, `/validate`, `/status`, `/view`, `/retrieve` | Changes no governed artifact and adds only the audit trail (log line, `last_command`, protocol log). Still takes the lock and is logged. Some write a report or a view (`/health`, `/view`, `/retrieve --write-pack`, `/validate --override`), listed under **Writes**. |
+| Read-only | `/next`, `/health`, `/validate`, `/status`, `/view`, `/retrieve`, `/knowledge` | Changes no governed artifact and adds only the audit trail (log line, `last_command`, protocol log). Still takes the lock and is logged. Some write a report or a view (`/health`, `/view`, `/retrieve --write-pack`, `/validate --override`), listed under **Writes**. |
 | Mutating | the other 30 project commands, including `/trace` and `/maturity` | Writes workspace artifacts. Gets the full postflight. |
 | Exempt | `/doctor`, `/dashboard`, `/init`, `/setup` | Outside the protocol: `/doctor`, `/dashboard` and `/setup` have no project, and `/init` creates the workspace the protocol needs. `/init` takes the workspace lock when the workspace folder already exists; a first `/init` runs without it. |
 
@@ -210,7 +211,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 
 ## Command index
 
-All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31 mutating and 6 exempt; 42 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 44 commands, grouped by lifecycle stage (the registry counts 7 read-only, 31 mutating and 6 exempt; 42 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -236,6 +237,7 @@ All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31
 | Discover | [`/cross`](#cross) | mutating | | Cross-read a change request (or the project request) with the new design and with itself |
 | Discover | [`/context-request`](#context-request) | mutating | | Ask a domain for context; move a request along |
 | Discover | [`/retrieve`](#retrieve) | read-only | | Focused retrieval from local memory |
+| Discover | [`/knowledge`](#knowledge) | read-only | | List, show, trace and search the cited knowledge pieces |
 | Discover | [`/reindex`](#reindex) | mutating | | Rebuild local memory |
 | Define | [`/maturity`](#maturity) | mutating | | Evaluate readiness for specs |
 | Define | [`/brief`](#brief) | mutating | | Confirm brief settings and compile the project brief |
@@ -1229,6 +1231,48 @@ Pass one validity change at a time. The newest source never wins by default: an 
 **Next step.** Send the request; bring the answer in with `/sync --source`.
 
 **See also.** [From request to brief](04-from-request-to-brief.md) · skill `sentinel-domain-request`.
+
+## `knowledge`
+
+**Ask it like this.** Tell the assistant: "Does the project already say who approves a supplier registration?"
+
+**What it does.** Reads the pieces ledger, the typed and cited facts the governed artifacts state (decisions, glossary terms, harvest entries, prototype screens, extracted rules, answered gaps), and answers from it. `--search` also says whether there is evidence at all: `none` means the knowledge base holds nothing on the question, so the right move is a gap or `[PENDING INPUT]`, not an answer. It never builds the ledger: `/reindex` and the mutating commands refresh it.
+
+**Type.** Read-only.
+
+**Use it when.** Before asking the client something the project may already have answered, or to see what changed about a fact and when.
+
+**Syntax.**
+
+```text
+/knowledge ALTA_PROV --list --kind decision
+/knowledge ALTA_PROV --show decision:GAP-SCOPE --expand 1
+/knowledge ALTA_PROV --show term:cuit --as-of 2026-12-13T12:00:00+00:00
+/knowledge ALTA_PROV --history term:cuit
+/knowledge ALTA_PROV --search "who approves a high-value registration"
+```
+
+**Options.**
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `PROJECT_ID` | id | required | The workspace. |
+| `--list` / `--show ID` / `--history ID` / `--search QUERY` | one of them | required | The mode. They exclude each other. |
+| `--kind`, `--lens`, `--status` | text (repeatable) | none; status `current` and `contradicted` | Filter the pieces. |
+| `--change` | `CHG-NNN` | none | Only the pieces of this change. |
+| `--source` | `F-NN` | none | Only the pieces citing this source. |
+| `--entity` | text | none | Only the pieces about this entity. |
+| `--as-of` | UTC ISO-8601 time | none | The knowledge base as it stood then. |
+| `--include-history` | flag | off | Add the superseded versions. |
+| `--format` | `concise`, `detailed` | `concise` | `detailed` adds narrative, attributes, citations and links. |
+| `--limit` | integer | `10` | Maximum pieces (`0` lists all). |
+| `--expand` | `0` to `2` | `0` | `--show`: neighbour hops. |
+
+**You get.** `--list`: `total` and `pieces` (`piece_id`, `kind`, `lens`, `status`, `certainty`, `title`, `snippet`). `--show`: `piece` and `neighbors`. `--history`: `versions`, oldest first. `--search`: `evidence` (`none`, `weak`, `present`), `coverage` and `hits` with `why_retrieved`. A project with no ledger (a 0.56 workspace before its first `/reindex`) answers `pieces: []` and `next_step: /reindex PROJECT_ID`, exit 0.
+
+**Errors.** An unknown piece id exits 3.
+
+**Next step.** `/reindex` when the ledger is missing; otherwise cite the piece's `F-NN:line` or register the gap.
 
 ## `retrieve`
 

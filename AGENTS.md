@@ -87,6 +87,7 @@ Accepted forms:
 - `/sync PROJECT_ID`
 - `/sync PROJECT_ID --source PATH --note "NOTE"`
 - `/retrieve PROJECT_ID --query "TEXT" --workflow WORKFLOW`
+- `/knowledge PROJECT_ID --list | --show PIECE_ID | --history PIECE_ID | --search "QUERY"` (read-only; `evidence: none` means register a gap, never answer)
 - `/reindex PROJECT_ID`
 - `/specs PROJECT_ID`
 - `/self-review PROJECT_ID --source ANALYSIS.json`
