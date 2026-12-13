@@ -252,6 +252,10 @@ Memory tags each chunk with a domain taken from the kind of its source, never fr
 
 The table is the `kinds` block of `sentinel/templates/source_routing.json`. A file you drop in a kind folder and a file Sentinel copied there from outside with `--kind` are the same thing to memory: what counts is the folder the source sits in. More on bringing in a source in [A new source midway](10-new-source-midway.md).
 
+### Linked library documents
+
+A document of the client library that a project linked with `/sources PROJECT --link L-NN` is indexed like the project's own sources: its memory chunks carry `linked: true` and `client_id`, and a citation of its library path names the project's `F-NN` row. The row pins the library file's `sha256`; if the file is edited by hand afterwards it is a candidate new version, shown in `/status` and `/health` and not read as evidence until you restore it or register it with `/library CLIENT --version L-NN PATH`. A library file the project did not link is never evidence for it, and neither is one linked only by another project. A bare `/sync` reads the project's `1_sources/` and the files of its current linked rows. `/export` bundles the linked files under `<export folder>/linked/` with `LINKED.md`, so what you hand over keeps its provenance (F-NN, L-NN, hash, library path). See [`sources`](16-command-reference.md#sources) and [`library`](16-command-reference.md#library).
+
 ### Retired and superseded sources stay in memory, marked
 
 When you retire a source with `/sources PROJECT_ID --id F-NN --retire`, or replace it with `--superseded-by F-NN`, its memory rows are **marked**, not removed: the rows of the path it came in under and of Sentinel's copy in its kind folder under `1_sources/` get the status `retired` or `superseded`. A file belongs to the source row its latest record in `.sentinel/state/source_manifest.json` points at, so a file whose content later changed belongs to the newer row and stays current.

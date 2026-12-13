@@ -77,7 +77,9 @@ Accepted forms:
 - `/context-request PROJECT_ID --domain technology|design|quality|frontend|backend`
 - `/context-request PROJECT_ID --id CTX-NNN --status answered|closed|obsolete|active [--reason TEXT]`
 - `/stakeholders PROJECT_ID [--add --name NAME --domain DOMAIN]`
-- `/sources PROJECT_ID [--id F-NN ...] [--precedence SCOPE --between F-NN,F-MM] [--report]`
+- `/sources PROJECT_ID [--id F-NN ...] [--precedence SCOPE --between F-NN,F-MM] [--report] [--link L-NN [--change CHG-NNN --role ROLE]]`
+- `/change PROJECT_ID --close CHG-NNN --by NAME`
+- `/library CLIENT --add PATH --kind KIND | --promote PROJECT F-NN | --version L-NN PATH`
 - `/status PROJECT_ID`
 - `/next PROJECT_ID`
 - `/export PROJECT_ID --artifact gaps|brief|context-request|prd --format md|mdx|interview|faq`
@@ -119,7 +121,7 @@ Execution rule:
 - `/init PROJECT_ID [--client CLIENT]` creates the project under `workspaces/<CLIENT>/projects/PROJECT_ID/`; without `--client` the client is `_own`. Project ids stay unique across clients, so every other command takes only `PROJECT_ID`.
 - Sources live in `1_sources/<kind>/` (`request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`): a file dropped there is registered in place, never copied. There is no repo `input/` staging folder; `/doctor` warns about leftover `input/` files.
 - `/sync PROJECT_ID` without `--source` is the autonomous novelty scan: it detects new or modified files in `1_sources/` by hash, creates `CHG` events, impact reports, trace edges, and memory entries. `/sync PROJECT_ID --source PATH` with a file from outside the workspace needs `--kind KIND` (copied once into that folder); `/sources PROJECT_ID --id F-NN --kind KIND` moves a registered file to another kind folder.
-- `/migrate PROJECT_ID [--client CLIENT] [--apply]` moves a 0.5x flat workspace (`workspaces/PROJECT_ID/` with numbered `0x_` folders) into the v2 layout once: without `--apply` it only writes the report; ids never change and old source paths stay aliases. Until then that workspace runs only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next`.
+- `/migrate PROJECT_ID [--client CLIENT] [--apply]` moves a 0.5x flat workspace (`workspaces/PROJECT_ID/` with numbered `0x_` folders) into the v2 layout once (a 0.55.0 workspace with open changes runs `/migrate PROJECT_ID --apply` once to reach layout 3: the stories and epic of each open change move into its change folder, ids unchanged): without `--apply` it only writes the report; ids never change and old source paths stay aliases. Until then that workspace runs only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next`.
 - `/cross PROJECT_ID [--change CHG-NNN] --kind K --claims PATH` records a cross-read (request against design, against itself, or against the baseline). Draft the claims file in `.sentinel/cache/crosses/`; the registered reading lives in `2_work/crosses/`. A cross-read, `2_work/crosses.md` and `gaps.md` are never evidence: cite the source file.
 - `/extract PROJECT_ID [--change CHG-NNN]` extracts a request element by element (proposals, confirm, verify, consolidate) so a mature request is confirmed with citations instead of rewritten.
 - `/setup --semantic-memory` is the one optional step that downloads a local search model (`--offline-from DIR` installs it without network); everything else runs offline.
@@ -134,7 +136,9 @@ Execution rule:
 - `/split` manages a release series over a brief v2: `--assess` recommends, `--propose` validates a proposal, `--confirm`, `--move` and `--close` need the BA's and the technical team's names, given by them (use `sentinel-release-split`).
 - `/prototype PROJECT_ID --inventory` lists the screens and elements of the ingested HTML prototypes; `--trace` and `--manual` validate a screen trace or a user manual (use `sentinel-prototype-trace` and `sentinel-prototype-manual`).
 - `/next PROJECT_ID` prints only the next recommended step, the same decision as `next_action` in `/status`.
-- `/sources PROJECT_ID` manages the `F-NN` source registry (supersession, retirement, authority, precedence, closing report); never hand-edit `2_work/sources/source_log.md`, and ask the BA which version governs instead of picking the newest.
+- `/sources PROJECT_ID` manages the `F-NN` source registry (supersession, retirement, authority, precedence, closing report); never hand-edit `2_work/sources/source_log.md`, and ask the BA which version governs instead of picking the newest. `/sources PROJECT_ID --link L-NN` gives the project its own `F-NN` row for a document of the client library, pinned by hash; a library file the project did not link, or one edited by hand after linking (a candidate version), is never evidence.
+- `/library CLIENT` (`--add`, `--promote PROJECT F-NN`, `--version L-NN PATH`) is the only writer of `workspaces/<CLIENT>/library/`; never edit that folder by hand. A new library version reaches each linked project as a candidate (`pending_version_of`) that its BA confirms with `/sources --id OLD --superseded-by NEW`.
+- `/change PROJECT_ID --close CHG-NNN --by NAME` closes a change only when five gates pass (quality, gaps, sources, impact, seal); a refusal (exit 4) lists every miss with its command. Until the close, the epic and stories of a change live in `4_changes/CHG-NNN/3_deliverables/backlog/` (`/story-status` finds them by id); the close moves them to the project backlog and leaves the change read-only (every mutating command with `--change` is refused). `/next --change` proposes `close` and then reports `closed`. Never move or edit change stories by hand.
 - If a Codex surface intercepts a native slash command before it reaches the agent, ask the user to send the same request as `sentinel /COMMAND PROJECT_ID`.
 
 ## Verification

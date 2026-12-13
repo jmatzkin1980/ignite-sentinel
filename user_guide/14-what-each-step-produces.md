@@ -15,9 +15,13 @@ Every project lives inside a client folder. `/init ALTA_PROV --client COMPRAS` c
 ```text
 workspaces/
   COMPRAS/                              a client (client id = folder name)
-    CLIENT.md                           generated index of the client
+    CLIENT.md                           generated index of the client (with its library section)
     .gitignore
     .sentinel/state/client.json         what makes this folder a client
+    library/                            documents shared by the client's projects (only /library writes here)
+      1_sources/<kind>/                 the nine kind folders; each document is an L-NN row
+      .sentinel/state/library_manifest.json   the L-NN registry
+      .sentinel/cache/originals/        unredacted originals of redacted files, git-ignored, never leave the machine
     projects/
       ALTA_PROV/                        a project (below)
       ORDENES_COMPRA/
@@ -27,7 +31,11 @@ workspaces/
   _template/                            the versioned skeleton of a workspace (/doctor checks it); never a client
 ```
 
-The client folder is the unit a team versions in git (see [Versioning your workspaces](20-appendix-customization-team.md#versioning-your-workspaces-in-git)). `_own`, `_template`, `projects` and `library` are reserved names. A shared client library (`library/`), which projects link to instead of copying a document, comes in a later release.
+The client folder is the unit a team versions in git (see [Versioning your workspaces](20-appendix-customization-team.md#versioning-your-workspaces-in-git)). `_own`, `_template`, `projects` and `library` are reserved names. The client library (`library/`) holds the documents several projects share: you add them with `/library` and a project links one with `/sources --link L-NN` instead of copying it (see [the client library](#the-client-library)).
+
+### The client library
+
+`workspaces/<CLIENT>/library/` holds the documents that several projects of one client share, stored once: `1_sources/<kind>/` with the same nine kind folders as a project, and its own registry `.sentinel/state/library_manifest.json` whose rows are `L-NN`. Projects never write to it: only `/library` does (`--add` registers a document, `--promote PROJECT F-NN` moves a project source into it, `--version L-NN PATH` registers a new version). A project uses a library document by linking it: `/sources PROJECT --link L-NN` opens the project's own `F-NN` row pinned to the library file's hash (nothing is copied), and the project cites and indexes it like its own source. A library file the project did not link is never evidence for it, and one edited by hand is a candidate new version, not evidence, until you restore it or register it with `/library --version`. `/export` copies the linked files to `<export folder>/linked/<kind>/` with a `linked/LINKED.md` index. `CLIENT.md` carries a library section listing the documents and the projects that link each. The original of a redacted library file stays in `library/.sentinel/cache/originals/` and never leaves the machine. Do not edit anything under `library/` by hand. Reference: [`library`](16-command-reference.md#library).
 
 ### One project
 
@@ -72,7 +80,9 @@ workspaces/_own/projects/ALTA_PROV/
       CHANGE.md                         generated: status, request, round, sources, close record
       1_sources/<kind>/                 documents of this change only
       2_work/                           the change's gaps, cross-reads, coherence, extraction, consolidation, sync report
-      3_deliverables/                   the change's brief (and sealed/), PRD, specs, slice plan, tests, exports, views
+      3_deliverables/                   the change's brief (and sealed/), PRD, specs, tests, exports, views
+        backlog/                        EPIC-CHG-001.md, US-nnn.md, SLICE-PLAN.md while the change is open;
+                                        /change --close moves the epic and the stories to the project backlog
   .sentinel/                            SENTINEL'S OWN (never edit)
     state/                              versioned: state.json, source_manifest.json, traceability_graph.json,
                                         id_registry.json, command_log.jsonl, the ledgers and JSON reports
@@ -128,6 +138,7 @@ A change keeps all its material in `4_changes/CHG-nnn/`, with its own `1_sources
 | "Prepare the specs of the change" | `/specs ALTA_PROV --change CHG-001` | The brief of the change. | **`4_changes/CHG-001/3_deliverables/specs/specs.md`**, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `specs/units/SPEC-U-nnn.md`, `.sentinel/state/changes/CHG-001/specs/change_specs_report.json`. |
 | "Prepare the stories of the change" | `/backlog ALTA_PROV --change CHG-001` | `4_changes/CHG-001/3_deliverables/specs/`. | `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-nnn.md` (tagged with the change) and `SLICE-PLAN.md`, `.sentinel/state/changes/CHG-001/backlog/` (`backlog_generation.json`, `backlog_report.json`, `slice_plan.json`). |
 | "Check the stories of the change" | `/quality ALTA_PROV --change CHG-001` | The stories of the change. | `4_changes/CHG-001/3_deliverables/tests/TC-nnn.md`, **`4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md`**. |
+| "Close the change" | `/change ALTA_PROV --close CHG-001 --by "María"` | The five gates (quality, gaps, sources, impact, seal). | The close record in **`4_changes/CHG-001/CHANGE.md`**, the sealed brief, the epic and stories now in `3_deliverables/backlog/` (tagged `change: CHG-001`), `BACKLOG.md` refreshed; the change is read-only. |
 
 ### Looking at things without changing them
 
@@ -189,9 +200,10 @@ The baseline (`linea_de_base`) and an earlier plan (`plan_previo`) of a change u
 
 | File | What it is | What to do | Written by |
 |---|---|---|---|
-| `4_changes/CHG-nnn/3_deliverables/backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. | **Read** | `/backlog --change` |
-| `3_deliverables/backlog/US-nnn.md` | One file per story; the story knows its change. | **Read**; change its status with `/story-status` | `/backlog --change` |
-| `3_deliverables/backlog/BACKLOG.md` | The board of the project backlog: `/backlog --change` also refreshes it. | **Read** | `/backlog --change` |
+| `4_changes/CHG-nnn/3_deliverables/backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. After `/change --close` it is in the project `3_deliverables/backlog/`. | **Read** | `/backlog --change`; moved by `/change --close` |
+| `4_changes/CHG-nnn/3_deliverables/backlog/US-nnn.md` | One file per story of the change; the story knows its change. While the change is open it is here, not on the project board; `/story-status` finds it by story id. After the close it is in `3_deliverables/backlog/`, tagged `change: CHG-nnn`. | **Read**; change its status with `/story-status` | `/backlog --change`; moved by `/change --close` |
+| `3_deliverables/backlog/BACKLOG.md` | The board of the project backlog. It lists the stories of a change only after the close, when `/change --close` refreshes it. | **Read** | `/backlog`, `/change --close` |
+| `4_changes/CHG-nnn/CHANGE.md` | Generated page of the change: status (`closed` after the close), request, sources and, once closed, the close record (date, who, what it supersedes with ids, deferred questions). | **Read** | `/change --close` and every command of the change |
 | `.sentinel/state/discovery/glossary.json` | The domain glossary (project level). | Ignore | `/specs --change` |
 | `.sentinel/state/backlog/backlog_generation.json`, `implementation_readiness.json` | The project-level copies that `/backlog --change` also writes. | Ignore | `/backlog --change` |
 | `.sentinel/state/id_registry.json` | The ids handed out so far. | Ignore | `/specs --change`, `/backlog --change` |
@@ -519,7 +531,7 @@ Paths without a folder are in `3_deliverables/specs/`. Agent paragraphs accepted
 | `BACKLOG.md` | The board: totals, roll-up by epic, stories grouped by status. | BA, PM | Never edit (hook) | `/backlog`, `/story-status`, `/backlog-status` |
 | `EPIC-001.md` | The main epic with its story map and embedded stories (narrative, Given/When/Then criteria, Definition of Ready and Done, retrieval plan). | BA, reviewers | Never edit (hook) | `/backlog`; `/refine-backlog` adds an "Agent Backlog Refinements" section |
 | `EPIC-002-cross-cutting-enablers.md` | Optional epic for concrete cross-cutting foundations (shared UI structure, authentication, persistence, integration contracts). Only created when evidence names such work. | Tech lead | Never edit (hook) | `/backlog` |
-| `EPIC-CHG-nnn.md` | The epic of a change. The stories of a change live beside it, tagged with their change, while the change is open. | BA, reviewers | Never edit (hook) | `/backlog --change` |
+| `EPIC-CHG-nnn.md` | The epic of a change, here only after `/change --close`. While the change is open, it and its stories are in `4_changes/CHG-nnn/3_deliverables/backlog/`. | BA, reviewers | Never edit (hook) | `/backlog --change` |
 | `US-NNN.md` | One file per story, with lifecycle `status` and `owner` in the frontmatter. | Coding and test agents | Never edit (hook); change status with `/story-status` | `/backlog`, `/story-status`; `/refine-backlog` adds an "Agent Backlog Refinements" section to each story it targets; `/implementation-feedback` updates the Definition of Done items |
 | `SLICE-PLAN.md` | Implementation order: enabler phase, waves, checkpoints. | Delivery, planning agents | Never edit (hook) | `/backlog` |
 | `status_log.md` | Append-only log of story status changes. | PM | Never edit | `/story-status` |
@@ -597,7 +609,9 @@ Sentinel 0.55.0 changed the folders of a workspace. A workspace written by 0.5x 
 3. Nothing is lost: ids never change, every moved source keeps its old path as an alias, two old files that land on the same name get a `-2` suffix, and files the map does not cover go to `2_work/unmapped/`. A second run is a no-op. If a file already exists in the new layout with different content, `/migrate` refuses and moves nothing. See [`migrate`](16-command-reference.md#migrate).
 4. If your repository versions the old workspace (a `!workspaces/ALTA_PROV/` line in its `.gitignore`, or files of it tracked by git), `/migrate` does not edit that file: the report and the notes name the line to add (`!workspaces/COMPRAS/`, or `!workspaces/_own/`), because without it the migrated workspace falls under `workspaces/*` and stops being versioned. `/doctor` warns about the same situation.
 
-The map `/migrate` applies, so you can find an old file:
+From 0.55.0 to 0.56.0 (layout 2 to layout 3) the move is smaller. 0.56.0 keeps the stories and the epic of an open change in the change's own folder, so a 0.55.0 workspace is guarded: the commands that read or write the backlog stop until you run `/migrate ALTA_PROV --apply` once. It moves the epic and the stories of every open change from the project `3_deliverables/backlog/` into `4_changes/CHG-nnn/3_deliverables/backlog/`; ids never change, and nothing else moves. Closed changes and plain project stories stay where they are. See [`migrate`](16-command-reference.md#migrate).
+
+The map `/migrate` applies to a 0.5x workspace, so you can find an old file:
 
 | Old (0.5x) | New |
 |---|---|
@@ -679,7 +693,7 @@ For people who consume Sentinel output from code or from a coding agent. Nothing
 
 ### `state.json`
 
-`.sentinel/state/state.json` has `schema_version` `1` and, from 0.55.0, `layout_version: 2` (a 0.5x workspace has none, and only `/migrate` moves it). A `state.json` with a newer schema is refused (exit code 3) and left untouched. A workspace from 0.9.0 (no `schema_version`) is migrated once by the first command that opens it, after a backup to `.sentinel/state/state.json.bak-0.9.0`; the old in-file command log moves to `.sentinel/state/command_log.jsonl`.
+`.sentinel/state/state.json` has `schema_version` `1` and, from 0.55.0, `layout_version` (`2` for 0.55.0, `3` from 0.56.0; a 0.5x workspace has none, and only `/migrate` moves it). A `state.json` with a newer schema is refused (exit code 3) and left untouched. A workspace from 0.9.0 (no `schema_version`) is migrated once by the first command that opens it, after a backup to `.sentinel/state/state.json.bak-0.9.0`; the old in-file command log moves to `.sentinel/state/command_log.jsonl`.
 
 Before each update the previous `state.json` is copied to `.sentinel/state/state.json.bak` (one copy, replaced each time). A missing `state.json` is never rebuilt on a workspace that has a backup or artifacts, and a `state.json` that does not parse is never overwritten: both stop the command with exit code 3, naming the file and the restore step.
 
