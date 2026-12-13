@@ -59,6 +59,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "source_candidate_version": ("warning", "F-03 tiene una posible versión nueva: 1_sources/technology/api.md cambió después de "
                                             "registrarse. No se registró nada; para registrarla como versión nueva de F-03: "
                                             "/sync PROV_ALTA --source 1_sources/technology/api.md"),
+    "source_link_missing": ("warning", "F-03 (vinculada a L-01) no tiene su archivo en la biblioteca: library/api.md no está. Su evidencia quedó fuera de lectura; restaurá el archivo en la biblioteca"),
     "unsorted_sources": ("warning", "1 fuente(s) en la raíz de 1_sources/ sin kind: F-02. Darle su kind a cada una: /sources PROV_ALTA --id F-NN --kind KIND."),
     "sentinel_file_in_sources": ("warning", "Sentinel escribió un archivo en 1_sources/: 1_sources/technology/x_impact_report.md. 1_sources/ es solo tuyo; los reportes van a 2_work/."),
     "backlog_privacy_warned": ("warning", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
@@ -66,7 +67,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
                                       "focused retrieval instead of reading whole artifacts."),
 }
 SPANISH_ALREADY = {"story_replaced_in_progress", "change_stale_stories", "source_candidate_version",
-                   "unsorted_sources", "sentinel_file_in_sources"}  # the producer writes es/en itself
+                   "unsorted_sources", "sentinel_file_in_sources", "source_link_missing"}  # the producer writes es/en itself
 ENGLISH = ("has no ", " is not ", "remain", "Run /", " points ", "does not exist", "Raw input", "Metric without", "Open implementation",
            "Backlog contains", "Knowledge changed", "Semantic change", "Domain context", "Governed artifact", "Hand edit",
            "Derived artifact", "Foundation for", "Project holds", "Blocking gaps", "Move the file", "Coverage question", "pending its")

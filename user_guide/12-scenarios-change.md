@@ -468,10 +468,10 @@ The last one proposes the close (after `/change --close` it says `closed` and ha
 ```json
 {
   "change_id": "CHG-001",
-  "key": "done",
-  "title": "Change up to date: request covered",
-  "text": "The pieces of CHG-001 are up to date. The extraction covers 23 of 23 (Rules 6 of 6, Criteria 5 of 5, Stories 3 of 3, Decisions 3 of 3, Sections 6 of 6) and each preserved surface has its UNCHANGED row.",
-  "command": "",
+  "key": "close",
+  "title": "Close the change",
+  "text": "The pieces of CHG-001 are up to date. The extraction covers 23 of 23 (Rules 6 of 6, Criteria 5 of 5, Stories 3 of 3, Decisions 3 of 3, Sections 6 of 6) and each preserved surface has its UNCHANGED row. Close it with /change --close CHG-001 --by NAME: it seals the brief, writes the close record into CHANGE.md and moves the stories into the project backlog; after that CHG-001 is read-only.",
+  "command": "/change ALTA_PROV --close CHG-001 --by \"...\"",
   "warnings": []
 }
 ```

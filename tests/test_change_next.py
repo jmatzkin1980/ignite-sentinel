@@ -120,7 +120,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         run_ok(["quality", "BORR", "--change", CID])
         s = step()
         self.assertEqual(s["key"], "close")
-        self.assertEqual(s["command"], "")
+        self.assertEqual(s["command"], f'/change BORR --close {CID} --by "..."')
         self.assertNotIn("prd", " ".join(v for v in s.values() if isinstance(v, str)).lower())
 
     def test_stale_change_brief_sends_back_to_brief(self):

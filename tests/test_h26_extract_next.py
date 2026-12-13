@@ -141,7 +141,7 @@ class BorradorDone(SnapshotWorkspaceCase):
         s = change_next_step("BORR", CID)
         self.assertEqual(s["key"], "close")
         self.assertIn("1 de 1", s["text"])
-        self.assertEqual(s["command"], "")
+        self.assertEqual(s["command"], '/change BORR --close CHG-001 --by "..."')
 
     def test_english_done(self):
         self.walk()

@@ -373,7 +373,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 }
 ```
 
-Then `/next --change CHG-001` answers `"key": "done"`, "Change up to date: request covered". `/validate --change CHG-001` checks the change against its border (each answer names its surfaces with `Surface`) and prints `"verdict": "VALID"` with four checks that pass: `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`.
+Then `/next --change CHG-001` answers `"key": "close"`, "Close the change": the pieces are up to date and the step is `/change PROJECT --close CHG-001 --by "..."`. `/validate --change CHG-001` checks the change against its border (each answer names its surfaces with `Surface`) and prints `"verdict": "VALID"` with four checks that pass: `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`.
 
 In a workspace that only holds changes, "check the project quality" is refused and points to the same command with `--change`.
 

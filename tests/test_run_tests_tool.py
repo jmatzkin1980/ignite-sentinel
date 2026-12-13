@@ -152,7 +152,8 @@ class MeasuredSlowListTests(unittest.TestCase):
         tool = _tool()
         self.assertEqual(tool.refresh_env(argparse.Namespace(refresh_slow=True)), {"SENTINEL_REFRESHING_SLOW": "1"})
         self.assertEqual(tool.refresh_env(argparse.Namespace(refresh_slow=False)), {})
-        self.assertNotIn("SENTINEL_REFRESHING_SLOW", os.environ)  # the helper itself changes nothing
+        if not os.environ.get("SENTINEL_REFRESHING_SLOW"):  # a --refresh-slow run exports it to this very process
+            self.assertNotIn("SENTINEL_REFRESHING_SLOW", os.environ)  # the helper itself changes nothing
 
     def test_the_committed_list_and_timings_describe_the_current_suite(self) -> None:
         tool = _tool()
