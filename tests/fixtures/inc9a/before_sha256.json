@@ -1,12 +1,12 @@
 {
   "alta": {
     ".sentinel/cache/packs/discovery_focus.json": "02aa14a1dc5ef8398cfe80ae482ba9bc529dd0b3bfbd80ce6da49304ccfba63f",
-    ".sentinel/state/backlog/backlog_generation.json": "c008406cf806bee81db86a0873252a8140e75b6c36853ae09a84f76674102f05",
+    ".sentinel/state/backlog/backlog_generation.json": "5bb3523e6040bc1dc799e32f58ccf6fd17de6db7223bfd33c65b768f5cb6efb8",
     ".sentinel/state/backlog/implementation_readiness.json": "599079d2f1d6059b5b2d7ac76495f9fe0613772946e34dfb6b4ec6b59bfbb12c",
     ".sentinel/state/backlog/slice_plan.json": "61fdf434b8640b07b192ff3d6bcd458c7b46f87cfc91b9534d0e59ba394f8d03",
     ".sentinel/state/brief/brief_compile_report.json": "7f0e0b4859d096a7911bb636ec3e37f7ae03083330ffc1e2a0b047250357335d",
     ".sentinel/state/discovery/assumptions_projection.json": "8e49c6ab5b1d83723780abb03a5c54dbcb4a11f83c197e5a1a80717ff3fe067c",
-    ".sentinel/state/specs/specs_generation.json": "8aededb4d3ce9f34238278bf002441be3c73a3b84a8bbf02c304827503184cfa",
+    ".sentinel/state/specs/specs_generation.json": "2bd038a9b57fd5e72a1be8258b3b155efebbaf7f56443a12f85252abf4283d12",
     "2_work/quality/backlog_readiness_audit.md": "247254a5e3740bf20539b161b3b61ef82e3a5d6ae9f044b378df995b0311faa8",
     "3_deliverables/backlog/BACKLOG.md": "dccd84422b92338b4145cb9ecb9db47d730c73704e728300efaa9fe37037ec7f",
     "3_deliverables/backlog/EPIC-001.md": "7f19bffc85317fd61bb199401d0efbb7485a5864392fde48686ec3e997683dd7",
@@ -20,9 +20,9 @@
     "3_deliverables/tests/TC-001.md": "c576b30084368cd848652de309d7464acc8053f7261d209a013e05a49275c7b4"
   },
   "borrador": {
-    ".sentinel/state/backlog/backlog_generation.json": "92c3ea9e1be311045bc794fbefb91343375bab79dff1926f5e85f96b1fcf999c",
+    ".sentinel/state/backlog/backlog_generation.json": "61acbab3aa7b3e8dce87af8e5cbde82aaa59f2e048645d757ae75922acd65651",
     ".sentinel/state/backlog/implementation_readiness.json": "9331580149bb1ee7378501b68cd063de74dc666b55317e26f14fea72038ea79c",
-    ".sentinel/state/changes/CHG-001/backlog/backlog_generation.json": "9aba6acdc60887f01d13cfe2409bc57a9ab4ae3e2448664a6d29bac649d901af",
+    ".sentinel/state/changes/CHG-001/backlog/backlog_generation.json": "b539d2a2de3b80eb41f119d3d2027e6309838b154eb5b6181fe8a97caa2907c0",
     ".sentinel/state/changes/CHG-001/backlog/backlog_report.json": "b05f1a7e5a08b3589d0391c083518a25a8b0a6b10dd0b34aa926c4c7ee1be76d",
     ".sentinel/state/changes/CHG-001/backlog/slice_plan.json": "91a1d0d511e795d63f70677eb0bee1502b1281b82884f8a957fa15a87407285b",
     ".sentinel/state/changes/CHG-001/brief/change_brief_report.json": "a20b1c4642b739ae6efa6c2e8575bc36d139424cbdfbf47ed2082fa8eb6d24ef",
@@ -54,11 +54,11 @@
   "series": {
     ".sentinel/cache/packs/discovery_focus.json": "5196f2ee87709d7b6a9424f2804044d8bd90b95869041921cb833a1d5f0323f9",
     ".sentinel/state/brief/brief_compile_report.json": "cae7fd9d2948bd3f572628cb77a4f7e14f10c6231596a26cd65e528679c25fd9",
-    ".sentinel/state/releases/r1/backlog/backlog_generation.json": "41491fb790867f5f350fe4fe60755fabcb0ff7b2e303bad4307402c6860024aa",
+    ".sentinel/state/releases/r1/backlog/backlog_generation.json": "d990d981d22bea0c27ad9de9896ba3a4a9a08ef3fb1cb00e4f6ddcbcda1364f6",
     ".sentinel/state/releases/r1/backlog/implementation_readiness.json": "9e6f9696f15c6286d627c151e8e97f556aa896ec2caeb64c76c96531aadd0f8c",
     ".sentinel/state/releases/r1/backlog/slice_plan.json": "dcc8ec75f1cfadac35ec68b3d1d16e4a13332ca22ec6f2b6b22715ce5845e622",
     ".sentinel/state/releases/r1/discovery/assumptions_projection.json": "2532a59f2de6b13251cf6c2f7213eac241d058589813f8a1bcc65fa0dd521362",
-    ".sentinel/state/releases/r1/specs/specs_generation.json": "43c199b5760668df00e1efd4d3a359959c04b26504d9e47114970abf9810ba13",
+    ".sentinel/state/releases/r1/specs/specs_generation.json": "7544f625a3cb2a1c1f7ef8a0a14255166d51bfc00be2c2aaeb98b9c87032ce24",
     ".sentinel/state/series/partition.json": "0385e505faad29dc429f53d8c280aa735200146f6046debd6d959b9d7146e072",
     ".sentinel/state/series/proposal.json": "78bb8b64699c87179c5898afa259dbeb0988a967f5b63ac17b184cbb8eac475e",
     ".sentinel/state/series/scope_changes.json": "99e086aca1c99a6d72fd36ea0043bb2fd04dafbc8bff47dafd345f34b65e0107",
