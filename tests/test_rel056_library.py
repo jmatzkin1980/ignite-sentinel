@@ -334,6 +334,59 @@ class TestVersions(unittest.TestCase):
             self.assertEqual(library.load_library(CLIENT)["registry"][0]["id"], "L-01")
 
 
+class TestFixRound1(unittest.TestCase):
+    def test_add_refuses_a_cached_original(self) -> None:
+        with workdir():
+            _setup()
+            drop(project_dir(PA, CLIENT), "1_sources/technology/conexion.md", SECRET_NOTE)
+            ok("sync", PA)
+            cached = next((project_dir(PA, CLIENT) / ".sentinel" / "cache" / "originals").rglob("conexion.md"))
+            before = _snapshot()
+            res = cli("library", CLIENT, "--add", str(cached), "--kind", "technology")
+            self.assertEqual(res.code, 3, res.err)
+            self.assertIn(".sentinel/cache", res.err)
+            self.assertEqual(_snapshot(), before)
+            self.assertFalse((LIBRARY / ".sentinel" / "state" / "library_manifest.json").exists())
+            self.assertEqual(cli("library", CLIENT, "--version", "L-01", str(cached)).code, 3)
+
+    def test_superseded_twin_is_refused_naming_the_current_version(self) -> None:
+        with workdir():
+            _setup()
+            ok("library", CLIENT, "--add", str(_write("sad.md", SAD)), "--kind", "technology")
+            ok("library", CLIENT, "--version", "L-01", str(_write("sad.md", SAD + "\nVersion 2.\n")))
+            row = _project_source(PA, "sad-viejo.md", SAD)
+            before = _snapshot()
+            res = cli("library", CLIENT, "--promote", PA, row["id"])
+            self.assertEqual(res.code, 3, res.err)
+            self.assertIn("L-02", res.err)
+            self.assertEqual(_snapshot(), before)
+            res = cli("library", CLIENT, "--add", str(_write("otra.md", SAD)), "--kind", "technology")
+            self.assertEqual(res.code, 3, res.err)
+            self.assertIn("L-02", res.err)
+
+    def test_twin_promote_keeps_the_project_media_and_rollback_keeps_an_orphan(self) -> None:
+        with workdir():
+            _setup()
+            ok("library", CLIENT, "--add", str(_write("sad-compartido.md", SAD)), "--kind", "technology")
+            row = _project_source(PA, "sad.md", SAD)
+            media = project_dir(PA, CLIENT) / "1_sources" / "technology" / "sad_media"
+            media.mkdir()
+            (media / "img.png").write_bytes(b"png")
+            ok("library", CLIENT, "--promote", PA, row["id"])
+            self.assertTrue((media / "img.png").is_file())
+            # an unregistered file with identical bytes already at the destination survives a failed promote
+            row2 = _project_source(PA, "otro.md", SAD + "\nOtro.\n")
+            orphan = drop(Path("workspaces") / CLIENT / "library", "1_sources/technology/otro.md", SAD + "\nOtro.\n")
+            from unittest.mock import patch
+
+            from sentinel import library
+
+            with patch.object(library, "save_library", side_effect=RuntimeError("boom")):
+                self.assertEqual(cli("library", CLIENT, "--promote", PA, row2["id"]).code, 1)
+            self.assertTrue(orphan.is_file())
+            self.assertTrue((project_dir(PA, CLIENT) / "1_sources" / "technology" / "otro.md").is_file())
+
+
 class TestClientIndex(unittest.TestCase):
     def test_client_md_lists_library_and_pending_versions(self) -> None:
         with workdir():

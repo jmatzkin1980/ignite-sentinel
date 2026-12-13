@@ -195,6 +195,32 @@ def _check_kind(client: str, kind: str | None) -> str:
     return check_kind(kind, _language(client))
 
 
+def _refuse_cache_source(source: Path) -> None:
+    """An unredacted original lives in a `.sentinel/cache/` (project, change or library): it never reaches the library."""
+    parts = [part.casefold() for part in Path(os.path.realpath(source)).parts]
+    asked = [part.casefold() for part in Path(os.path.abspath(source)).parts]
+    for names in (parts, asked):
+        if any(f"{a}/{b}" == layout.CACHE for a, b in zip(names, names[1:])):
+            raise InputError(f"{source.name} is inside a .sentinel/cache/ folder: cached originals never enter the library",
+                             next_step="add the registered (redacted) file of the project instead")
+
+
+def _current_or_refuse(manifest: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+    """`row` when it is current; else a refusal naming the current version it leads to (or its own validity)."""
+    if row.get("validity", "current") == "current":
+        return row
+    seen, head = {row["id"]}, row
+    while head.get("superseded_by") and head["superseded_by"] not in seen:
+        seen.add(head["superseded_by"])
+        head = find_row(manifest, str(head["superseded_by"])) or head
+        if head.get("validity", "current") == "current":
+            break
+    if head is not row and head.get("validity", "current") == "current":
+        raise InputError(f"that content is {row['id']}, superseded: the current version is {head['id']}",
+                         next_step=f"use the file of {head['id']}, or /library CLIENT --version {head['id']} PATH for a newer one")
+    raise InputError(f"that content is {row['id']}, which is {row.get('validity')}: it is not reused")
+
+
 def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, via: str, *, reuse: bool) -> tuple[dict[str, Any], dict[str, Any]]:
     """Register `source` in the library under `kind`: the row and what was done (`reused`, `copied`, `redaction`).
 
@@ -209,12 +235,14 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
     folder = layout.library_sources_dir(client, kind)
     if not _inside(folder, root):
         raise InputError("the library kind folder resolves outside the library (a link or junction?)")
+    _refuse_cache_source(source)
     home = _kind_in_library(client, source)
     if home is not None and home != kind:
         raise InputError(f"{source.name} sits in library/1_sources/{home}/, not in {kind}/",
                          next_step=f"/library {client} --add {source.as_posix()} --kind {home}")
     existing = row_for_content(manifest, file_content_hash(source))
     if existing is not None and reuse:
+        _current_or_refuse(manifest, existing)
         return existing, {"reused": True, "copied": False, "redaction": None}
     cache = layout.library_cache_dir(client)
     in_place = home is not None
@@ -256,6 +284,7 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
         remove(target, root=root)
         if not reuse:
             raise InputError(f"that content is already {twin['id']}: it is not a new version")
+        _current_or_refuse(manifest, twin)
         return twin, {"reused": True, "copied": False, "redaction": None}
     key = library_key(target)
     row = open_row(manifest, key, digest, via)
@@ -292,6 +321,7 @@ def _add(client: str, path: str | Path, kind: str | None) -> tuple[dict[str, Any
     source = Path(path)
     if not source.is_file():
         raise InputError(f"--add must be a file: {path}", next_step="pass the file itself, with --kind KIND")
+    _refuse_cache_source(source)
     with _locked(client):
         manifest = load_library(client)
         row, info = _register(client, manifest, source, kind, LIBRARY_VIA["add"], reuse=True)
@@ -379,6 +409,8 @@ def _check_promotable(client: str, project_id: str, source_id: str, lm: dict[str
     if not _inside(folder, layout.library_root(client)):
         raise InputError("the library kind folder resolves outside the library (a link or junction?)")
     twin = row_for_hash(lm, digest)
+    if twin is not None:
+        _current_or_refuse(lm, twin)  # a superseded twin would pin the project to a dead version
     twin_file = _file_of(twin) if twin is not None else None
     destination = twin_file if twin_file is not None else folder / path.name
     if twin_file is None:
@@ -410,7 +442,10 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
     from .core.paths import workspace_path
     from .sources import _repoint_moved_file, load_source_manifest, save_source_manifest, source_key
 
+    from .core.paths import validate_project_id
+
     check_client(client)
+    validate_project_id(project_id)  # before any lock is taken on a folder it names
     with _locked(client), exclusive("library", workspace_path(project_id)):
         lm = load_library(client)
         plan = _check_promotable(client, project_id, source_id, lm)
@@ -423,8 +458,10 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         old_key = source_key(source)
         try:
             if plan["twin_file"] is None:
+                existed = destination.exists()  # identical bytes already there (an orphan): rollback must keep them
                 copy_file(source, destination, root=root)
-                created.append(destination)
+                if not existed:
+                    created.append(destination)
                 if file_content_hash(destination) != digest:
                     raise InputError("the library copy does not match the project file; nothing was moved")
                 if plan["media"] is not None:
@@ -457,7 +494,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         leftover: list[str] = []
         try:  # the project's file goes last, once both manifests hold the link: until here nothing was lost
             remove(source)
-            if plan["media"] is not None:
+            if plan["media"] is not None and plan["twin_file"] is None:  # only what was moved
                 _remove_tree(plan["media"])
         except OSError as exc:  # held open by another program: the library copy and the link are valid, the file is a duplicate
             leftover.append(f"{source_key(source)}: {exc}")
@@ -485,8 +522,10 @@ def _extract_into_library(client: str, library_id: str, path: Path, project_id: 
 def _copy_tree(folder: Path, target: Path, root: Path, created: list[Path]) -> None:
     for child in sorted(folder.rglob("*")):
         if child.is_file():
+            existed = (target / child.relative_to(folder)).exists()
             copied = copy_file(child, target / child.relative_to(folder), root=root)
-            created.append(copied)
+            if not existed:
+                created.append(copied)
 
 
 def _remove_tree(folder: Path) -> None:
@@ -616,6 +655,7 @@ def version(client: str, library_id: str, path: str | Path) -> dict[str, Any]:
     source = Path(path)
     if not source.is_file():
         raise InputError(f"--version needs a file: {path}", next_step="pass the new version of the document")
+    _refuse_cache_source(source)
     with _locked(client):
         lm = load_library(client)
         old = _row(lm, library_id)
