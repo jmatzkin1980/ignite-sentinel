@@ -13,7 +13,9 @@ durations (see below), so the fast tier is reproducible and reviewable.
 ``tests/slow_modules.txt`` is GENERATED from ``tests/module_timings.json`` (the per-module
 seconds of a full parallel run); do not edit it by hand. ``--refresh-slow`` runs the whole
 suite and, when it passes, rewrites both files. ``tests/test_run_tests_tool.py`` fails when
-the list no longer matches the timings or the timings no longer cover the suite.
+the list no longer matches the timings or the timings no longer cover the suite; the
+``--refresh-slow`` run itself skips that check (R48), so a refresh works when the timings
+are stale, for example with more than 10 unmeasured modules.
 
 Measure on a quiet machine with ``--jobs auto`` (the committed timings come from 16 workers
 on 16 CPUs; seconds inflate with load, so a refresh on a smaller or busy machine moves
@@ -278,6 +280,11 @@ def run_parallel(modules: list[str], jobs: int) -> MergedResult:
     return MergedResult(summaries)
 
 
+def refresh_env(args: argparse.Namespace) -> dict[str, str]:
+    """Environment for the run: ``--refresh-slow`` tells the committed-timings test to stand down."""
+    return {"SENTINEL_REFRESHING_SLOW": "1"} if getattr(args, "refresh_slow", False) else {}
+
+
 def main(argv: list[str] | None = None) -> int:
     # A failure message with a non-ASCII character (an arrow, an accent) used to crash the
     # final report on a Windows cp1252 console and hide which test failed.
@@ -314,6 +321,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.slowest:
             print("\n" + slowest_report(result, args.slowest), flush=True)
         return 0 if result.wasSuccessful() else 1
+    os.environ.update(refresh_env(args))  # before the pool: spawned workers inherit os.environ
     start = time.perf_counter()
     merged = run_parallel(modules, jobs)
     print(merged.report(time.perf_counter() - start), flush=True)
