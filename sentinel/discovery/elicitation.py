@@ -279,7 +279,7 @@ def build_interview_script(project_id: str, change_id: str | None = None) -> str
     from ..knowledge.candidates import candidate_snippets
 
     return render_interview_script(project_id, gaps, language, load_stakeholders(project_id),
-                                   candidate_snippets(base, change_id))
+                                   candidate_snippets(project_id, change_id))
 
 
 def build_faq(project_id: str) -> str:

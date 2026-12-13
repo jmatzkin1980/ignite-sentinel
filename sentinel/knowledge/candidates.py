@@ -63,10 +63,12 @@ def kb_candidates_for_gap(project_id: str, gap: dict, change_id: str | None = No
     entry["evidence"] = found["evidence"]
     if found["evidence"] != "present":
         return entry
+    entry["evidence"] = "none"  # back to present below only when a piece of this scope backs it
     for hit in found["hits"]:
         scope_change = (hit.get("scope") or {}).get("change_id")
         if scope_change and scope_change != change_id:
             continue  # another change's piece is not this question's answer
+        entry["evidence"] = "present"
         entry["pieces"].append(hit["piece_id"])
         entry["snippets"][hit["piece_id"]] = hit["snippet"]
         if len(entry["pieces"]) >= MAX_CANDIDATES:
@@ -76,6 +78,7 @@ def kb_candidates_for_gap(project_id: str, gap: dict, change_id: str | None = No
 
 def record_lookups(project_id: str, gaps: list[dict], change_id: str | None = None) -> dict[str, dict[str, Any]]:
     """Look up each gap once and merge the entries into the side file (an existing gap entry is never overwritten).
+    An existing entry is never re-searched: a reworded or reopened gap keeps its first lookup.
     Returns the entries written now. A failure of the KB never fails the command that opened the gaps."""
     base = workspace_path(project_id)
     path = candidates_path(base, change_id)
@@ -101,12 +104,15 @@ def candidate_map(entries: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
     return {gid: list(e["pieces"]) for gid, e in entries.items() if e.get("pieces")}
 
 
-def candidate_snippets(base: Path, change_id: str | None = None) -> dict[str, list[dict[str, str]]]:
-    """``{gap_id: [{piece_id, snippet}]}`` read from the side file only (no search at render time)."""
+def candidate_snippets(project_id: str, change_id: str | None = None) -> dict[str, list[dict[str, str]]]:
+    """``{gap_id: [{piece_id, snippet}]}`` from the side file, each piece re-validated against the ledger (loaded once, no
+    search): a piece that is no longer ``current`` and ``confirmed`` is dropped, and a gap left with none is not listed."""
+    live = {r["piece_id"] for r in pieces.load_ledger(project_id).get("pieces", [])
+            if r.get("status") == "current" and r.get("certainty") == "confirmed"}
     out: dict[str, list[dict[str, str]]] = {}
-    for gap_id, entry in load_lookups(base, change_id).items():
+    for gap_id, entry in load_lookups(workspace_path(project_id), change_id).items():
         snippets = entry.get("snippets") or {}
-        rows = [{"piece_id": pid, "snippet": str(snippets.get(pid, ""))} for pid in entry.get("pieces") or []]
+        rows = [{"piece_id": pid, "snippet": str(snippets.get(pid, ""))} for pid in entry.get("pieces") or [] if pid in live]
         if rows:
             out[gap_id] = rows
     return out

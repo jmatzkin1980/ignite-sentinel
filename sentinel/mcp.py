@@ -239,7 +239,7 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
 
     from .knowledge.candidates import candidate_snippets
 
-    kb_rows = candidate_snippets(base).get(normalized_gap_id, [])  # H29b R4: the side file only, no search here
+    kb_rows = candidate_snippets(project_id).get(normalized_gap_id, [])  # H29b R4: the side file only, no search here
     options = candidate_options_for_gap(gap, language)
     properties = {
         "answer": {"type": "string"},

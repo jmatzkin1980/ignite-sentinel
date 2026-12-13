@@ -152,6 +152,26 @@ class InterviewTests(KBCandidatesCase):
         quiet = gap_elicitation(PID, "GAP-ZZZ", {"elicitation": {}})["output"]
         self.assertEqual((quiet["kb_candidates"], quiet["already_answered"]), ([], False))
 
+    def test_stale_candidate_is_revalidated_at_render_time(self):
+        from sentinel.glossary import write_glossary
+
+        self.annotate(LEGAL)
+        self.assertNotIn("### GAP-NOMBRE-LEGAL", build_interview_script(PID))
+        ledger = candidates.pieces.load_ledger(PID)
+        for row in ledger["pieces"]:  # the candidate pieces stop being current + confirmed (superseded / downgraded)
+            if row["piece_id"] in self.lookups()["GAP-NOMBRE-LEGAL"]["pieces"]:
+                row["status"] = "superseded"
+        candidates.pieces.save_ledger(PID, ledger)
+        self.assertIn("### GAP-NOMBRE-LEGAL", build_interview_script(PID))
+        out = gap_elicitation(PID, "GAP-NOMBRE-LEGAL", {"elicitation": {}})["output"]
+        self.assertEqual((out["kb_candidates"], out["already_answered"]), ([], False))
+
+    def test_hits_of_another_change_record_none(self):
+        with mock.patch.object(candidates.search, "search", return_value={"evidence": "present", "hits": [
+                {"piece_id": "x", "snippet": "s", "scope": {"change_id": "CHG-009"}}]}):
+            entry = candidates.kb_candidates_for_gap(PID, LEGAL, CID)
+        self.assertEqual((entry["evidence"], entry["pieces"]), ("none", []))
+
 
 if __name__ == "__main__":
     unittest.main()
