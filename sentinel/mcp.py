@@ -302,8 +302,10 @@ def _piece_summary(project_id: str, row: dict[str, object], detailed: bool) -> d
         "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
     }
     if detailed:
-        summary.update({name: row.get(name) for name in ("narrative", "attrs", "citations", "links", "scope",
-                                                          "recorded_at", "valid_from", "valid_to", "superseded_by")})
+        defaults: dict[str, object] = {"narrative": "", "attrs": {}, "citations": [], "links": [], "scope": {}}
+        summary.update({name: row.get(name) or default for name, default in defaults.items()})
+        summary.update({name: row.get(name) for name in ("recorded_at", "valid_from", "valid_to", "superseded_by")})
+        summary["lens"] = row.get("lens") or ""
     return summary
 
 
@@ -338,7 +340,7 @@ def kb_search(project_id: str, query: str, kind: str = "", lens: str = "", statu
 
 def kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
            response_format: str = "detailed") -> dict[str, object]:
-    from .knowledge import mcp_schema
+    from .knowledge import mcp_schema, pieces
     from .knowledge.search import get_piece
 
     if (bad := _kb_project(project_id)) is not None:
@@ -349,7 +351,10 @@ def kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
     if found is None:
         return _kb_error(f"unknown piece {piece_id!r} in project {project_id}"
                          + (f" as of {as_of}" if as_of else ""), "sentinel_kb_search to find the piece_id")
-    neighbors = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])} for n in found["neighbors"]]
+    # Neighbours are the pieces in force: a superseded one is left out unless the read is as of a time.
+    state = {r["piece_id"]: r.get("status") for r in pieces.load_ledger(project_id).get("pieces", [])}
+    neighbors = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])} for n in found["neighbors"]
+                 if as_of or state.get(n["piece_id"]) != "superseded"]
     piece = _piece_summary(project_id, found["piece"], response_format == "detailed")
     return {"exit_code": 0, "output": {"project_id": project_id, "piece": piece, "neighbors": neighbors}}
 
@@ -374,10 +379,10 @@ def kb_history(project_id: str, piece_id: str) -> dict[str, object]:
 
 
 def _cited(row: dict[str, object]) -> str:
-    """``F-07:31`` (source id and first line) of the first citation, else its path; empty when it cites nothing."""
+    """``F-07:31`` (source id and first line) of the first citation with a source id; empty when none has one."""
     for cite in row.get("citations") or []:
-        where = str(cite.get("source_id") or cite.get("path") or "")
-        if where:
+        where = str(cite.get("source_id") or "")
+        if where.startswith("F-"):
             return where + (f":{cite['line_start']}" if cite.get("line_start") else "")
     return ""
 
@@ -397,9 +402,8 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
         raise ValueError(str(bad["error"]))
     spanish = read_state(project_id).get("project_language") == "es"
     rows = [r for r in pieces.load_ledger(project_id).get("pieces", []) if r.get("status") == "current"]
-    decisions = [f"- [{r['piece_id']}] {_one_line((r.get('attrs') or {}).get('answer') or r.get('narrative'))}"
-                 + (f" — {_cited(r)}" if _cited(r) else "")
-                 for r in rows if r["kind"] == "decision" and r.get("certainty") == "confirmed"]
+    decisions = [f"- [{r['piece_id']}] {_one_line((r.get('attrs') or {}).get('answer') or r.get('narrative'))} — {_cited(r)}"
+                 for r in rows if r["kind"] == "decision" and r.get("certainty") == "confirmed" and _cited(r)]
     gaps: list[str] = []
     gaps_path = layout.artifact_path(workspace_path(project_id), "gaps")
     if gaps_path.exists():
@@ -408,8 +412,8 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
             severity = str(gap.get("severity", "")).strip("`").lower()
             if state == "OPEN" and severity in ("critical", "high"):
                 gaps.append(f"- [{gap.get('id')} OPEN {severity}] {_one_line(gap.get('question'))}")
-    terms = [f"- [{r['piece_id']}] {_one_line(r.get('narrative'))}" + (f" — {_cited(r)}" if _cited(r) else "")
-             for r in sorted((r for r in rows if r["kind"] == "term"), key=lambda r: r["piece_id"])[:10]]
+    terms = [f"- [{r['piece_id']}] {_one_line(r.get('narrative'))} — {_cited(r)}"
+             for r in sorted((r for r in rows if r["kind"] == "term" and _cited(r)), key=lambda r: r["piece_id"])[:10]]
     titles = ("Decisiones confirmadas", "Brechas abiertas criticas y altas", "Terminos") if spanish else \
         ("Confirmed decisions", "Open critical and high gaps", "Terms")
     lines = [f"# {project_id} - {'nucleo de conocimiento' if spanish else 'knowledge core'}"]

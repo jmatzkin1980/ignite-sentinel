@@ -59,6 +59,18 @@ class _FakeServer:
         return decorator
 
 
+class _SchemaServer(_FakeServer):
+    """tool() takes output_schema (and structured_output): the schema is what must be passed."""
+
+    def tool(self, name=None, description=None, output_schema=None, structured_output=None, **_):
+        def decorator(fn):
+            self.tools[name] = fn
+            self.options[name] = {"output_schema": output_schema, "structured_output": structured_output}
+            return fn
+
+        return decorator
+
+
 class _OldServer:
     """An older `mcp`: tool() takes no structured_output and there is no resource()."""
 
@@ -147,6 +159,12 @@ class Resources(KbToolCase):
         core = sentinel_mcp.kb_core(PID)
         self.assertIn("[decision:", core)
         self.assertRegex(core, r"— F-\d+")
+        import re
+
+        body = [l for l in core.splitlines()[1:] if l.startswith("- ") and not l.startswith("... ")]
+        self.assertTrue(body)
+        for line in body:
+            self.assertTrue(re.search(r"— F-\d+(:\d+(-\d+)?)?$", line) or line.startswith("- [GAP-"), line)
         self.assertLessEqual(len(core), mcp_schema.KB_CORE_MAX_CHARS)
         small = sentinel_mcp.kb_core(PID, max_chars=300)
         self.assertLessEqual(len(small), 300)
@@ -172,6 +190,12 @@ class Registration(unittest.TestCase):
         self.assertIn("never answer", server.kwargs["instructions"])
         self.assertIn("sentinel_kb_search", sentinel_mcp.TOOL_DESCRIPTIONS["retrieve"])
         self.assertTrue({"kb_search", "kb_get", "kb_history"} <= sentinel_mcp.MCP_ONLY_TOOLS)
+
+    def test_output_schema_is_passed_when_accepted(self):
+        server = build(_SchemaServer)
+        for name in ("kb_search", "kb_get", "kb_history"):
+            self.assertEqual(server.options[f"sentinel_{name}"]["output_schema"], mcp_schema.KB_OUTPUT_SCHEMAS[name])
+            self.assertIsNone(server.options[f"sentinel_{name}"]["structured_output"])
 
     def test_older_server_still_builds(self):
         server = build(_OldServer)
