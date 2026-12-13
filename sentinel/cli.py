@@ -379,6 +379,13 @@ def _run_project_command(args) -> int:
 
             result = generate_dashboard(Path(args.root), open_browser=bool(args.open), theme=args.theme)
             print_json(result)
+        elif args.command == "library":
+            from .library import run_library
+
+            # R-b: client-level like /dashboard (no PROJECT_ID); a refusal is an InputError, exit 3, with nothing moved
+            result = run_library(args.client, add_path=args.add, kind=args.kind, promote_args=args.promote,
+                                 version_args=args.version)
+            print_json(result)
         elif args.command == "view":
             from .view import generate_artifact_view
 

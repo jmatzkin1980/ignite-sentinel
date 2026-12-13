@@ -48,9 +48,13 @@ TEXT: dict[str, dict[str, str]] = {
         "client_projects_none": "Ninguno todavía.",
         "client_project_line": "- [{pid}]({link}): fase `{phase}`",
         "client_library": "Documentos compartidos (library)",
-        "client_library_none": "Ninguno: la biblioteca compartida llega en una versión posterior.",
+        "client_library_none": "Ninguno todavía (`/library CLIENTE --add RUTA --kind KIND` registra el primero).",
+        "client_library_line": "- {id} · {kind} · `{path}`{state} · vinculado por: {linked}",
+        "client_library_unlinked": "ningún proyecto",
+        "client_library_superseded": " (reemplazado por {id})",
         "client_pending": "Versiones pendientes de la biblioteca",
         "client_pending_none": "Ninguna.",
+        "client_pending_line": "- {project}: {old} → {candidate} (candidata, {library}): `/sources {project} --id {old} --superseded-by {candidate}`",
         "change_title": "{cid}: {origin}",
         "change_status": "Estado",
         "change_opened": "Abierto el",
@@ -96,9 +100,13 @@ TEXT: dict[str, dict[str, str]] = {
         "client_projects_none": "None yet.",
         "client_project_line": "- [{pid}]({link}): phase `{phase}`",
         "client_library": "Shared documents (library)",
-        "client_library_none": "None: the shared library arrives in a later release.",
+        "client_library_none": "None yet (`/library CLIENT --add PATH --kind KIND` registers the first).",
+        "client_library_line": "- {id} · {kind} · `{path}`{state} · linked by: {linked}",
+        "client_library_unlinked": "no project",
+        "client_library_superseded": " (superseded by {id})",
         "client_pending": "Pending library versions",
         "client_pending_none": "None.",
+        "client_pending_line": "- {project}: {old} → {candidate} (candidate, {library}): `/sources {project} --id {old} --superseded-by {candidate}`",
         "change_title": "{cid}: {origin}",
         "change_status": "Status",
         "change_opened": "Opened on",
@@ -371,14 +379,22 @@ def render_client_index(client_id: str, root: Path | None = None) -> str:
         link = f"projects/{project.name}/{layout.CATALOG['project_readme'].v2}"
         lines_projects.append((project.name, link, str(state.get("phase", "unknown"))))
     text = _text(language)
-    library = client / "library" / layout.DOORS[0]
-    shared = sorted(p.relative_to(client).as_posix() for p in library.rglob("*") if p.is_file()) if library.is_dir() else []
+    from .library import library_report
+
+    report = library_report(client_id, root)  # R-b: the library's own rows (L-NN) and who is linked to each
     lines = [f"> {layout.INDEX_HEADER}", "", f"# {text['client_title'].format(cid=client_id)}", "", f"## {text['client_projects']}", ""]
     lines += [text["client_project_line"].format(pid=pid, link=link, phase=phase) for pid, link, phase in lines_projects] \
         or [text["client_projects_none"]]
     lines += ["", f"## {text['client_library']}", ""]
-    lines += [f"- `{path}`" for path in shared] or [text["client_library_none"]]
-    lines += ["", f"## {text['client_pending']}", "", text["client_pending_none"]]
+    lines += [text["client_library_line"].format(
+        id=doc["id"], kind=doc["kind"], path=doc["path"],
+        state=text["client_library_superseded"].format(id=doc["superseded_by"]) if doc["validity"] == "superseded" and doc["superseded_by"] else "",
+        linked=", ".join(f"{item['project']} ({item['id']})" for item in doc["linked_by"]) or text["client_library_unlinked"])
+        for doc in report["documents"]] or [text["client_library_none"]]
+    lines += ["", f"## {text['client_pending']}", ""]
+    lines += [text["client_pending_line"].format(project=item["project"], old=item["old"], candidate=item["candidate"],
+                                                 library=item["library_id"]) for item in report["pending"]] \
+        or [text["client_pending_none"]]
     return "\n".join(lines) + "\n"
 
 
@@ -404,6 +420,7 @@ def refresh_indexes(project_id: str, root: Path | None = None) -> list[Path]:
         put(layout.artifact_path(base, "change_index", change=change_id), render_change_index(project_id, change_id, root))
     client_id = project_client(project_id, root)
     client = client_path(client_id, root)
-    if client_id != layout.DEFAULT_CLIENT and is_client_dir(client):
+    if is_client_dir(client) and (client_id != layout.DEFAULT_CLIENT or (client / layout.CLIENT_INDEX).is_file()):
+        # `_own` has a CLIENT.md only once its library is used (`/library _own ...` writes it)
         put(client / layout.CLIENT_INDEX, render_client_index(client_id, root))
     return written

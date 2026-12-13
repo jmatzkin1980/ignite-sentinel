@@ -630,6 +630,29 @@ def sources_dir(base: Path, kind: str | None = None, change: str | None = None) 
     return root / folder if folder else root
 
 
+# --- the client library (spec §6, R-b) ---------------------------------------------------------------------
+
+
+def library_root(client: str, root: Path | None = None) -> Path:
+    """``workspaces/<client>/library``: the shared documents of a client (the client folder is the versioning unit)."""
+    return (Path(root) if root is not None else Path.cwd()) / "workspaces" / client / CLIENT_LAYOUT_WORDS[1]
+
+
+def library_sources_dir(client: str, kind: str | None = None, root: Path | None = None) -> Path:
+    """``library/1_sources/<kind>/``: the kind folders of a project, in the library (the root without a kind)."""
+    return sources_dir(library_root(client, root), kind)
+
+
+def library_manifest_path(client: str, root: Path | None = None) -> Path:
+    """``library/.sentinel/state/library_manifest.json``: the library's own registry (rows ``L-NN``)."""
+    return library_root(client, root) / STATE / "library_manifest.json"
+
+
+def library_cache_dir(client: str, root: Path | None = None) -> Path:
+    """``library/.sentinel/cache``: git-ignored (``CLIENT_GITIGNORE``); unredacted originals and the lock live here."""
+    return library_root(client, root) / CACHE
+
+
 def _normalize(rel_path: str) -> str:
     text = str(rel_path or "").replace("\\", "/")
     while "//" in text:

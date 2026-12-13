@@ -12,6 +12,7 @@ Translate short chat commands into Sentinel CLI executions.
 - `/doctor`
 - `/dashboard`
 - `/migrate PROJECT_ID [--client CLIENT] [--apply | --dry-run]` (a 0.5x flat workspace to the v2 layout: the dry run, the default, writes only the report; `--apply` moves, refuses with exit 2 on a conflict and resumes an interrupted run)
+- `/library CLIENT --add PATH --kind KIND | --promote PROJECT F-NN | --version L-NN PATH` (the client's shared documents; client-level, it takes the CLIENT, never a PROJECT_ID)
 - `/setup --semantic-memory [--offline-from DIR] [--status]`
 - `/init PROJECT_ID [--client CLIENT]` (the project goes under `workspaces/<CLIENT>/projects/PROJECT_ID/`; without `--client` the client is `_own`; project ids stay unique across clients, so every other command takes only `PROJECT_ID`)
 - `/ingest PROJECT_ID --source PATH [--replace] [--change]` (once per project; every later file goes through `/sync PROJECT_ID --source PATH` (with `--kind KIND` when the file comes from outside the workspace), or is dropped in `1_sources/<kind>/` and registered by `/sync PROJECT_ID`; a second `/ingest` is refused with exit 4 unless `--replace` is given on purpose. This note does not apply with `--change`: each `/ingest --change` opens a new change and returns its id, so it can be run as many times as there are changes)
@@ -117,6 +118,7 @@ When a command leaves the user a decision or a next step, end with one short que
 - Documents in hand and no command ("¿por dónde arranco?", "armá el brief del release 2 con todo esto"): use `sentinel-intake-triage` (entry check) before running anything.
 - `/init`, `/ingest`, `/gaps`: use `sentinel-discovery` guidance after execution.
 - `/migrate`: a command that answers "this workspace uses the 0.5x layout" (exit 3) means a flat `workspaces/PROJECT_ID/` with numbered `0x_` folders; only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` run there. Run `/migrate PROJECT_ID` (the dry run), show the user the report (`2_work/migration_report.md`), and run `--apply` only when they confirm; ids never change and old source paths stay aliases.
+- `/library`: use `sentinel-sync`; it takes the CLIENT (`_own` for projects with no client) and exactly one action. `--promote` moves a project file into `workspaces/<CLIENT>/library/` and refuses (exit 3, nothing moved) on any condition it names; run it only when the user asks to share that document, and say it is a move. `--version` leaves each linked project a candidate new version: report them and the confirm commands, and never confirm for a project's BA.
 - `/init` for a project of a client: ask which client it belongs to and pass `--client CLIENT`; without it the project lands in `_own`.
 - `/gaps --change --id --accept-prior`: use `sentinel-gap-response` (Already decided): it confirms a `PRE_DECIDED` question only when the BA says so; a memory suggestion or a request to Design is never confirmed on its own.
 - `/annotate`: use `sentinel-annotate` to author the analysis JSON before executing.

@@ -445,6 +445,18 @@ def _migrate(p: argparse.ArgumentParser) -> None:
     mode.add_argument("--dry-run", action="store_true", help="only the report (the default, said explicitly)")
 
 
+def _library(p: argparse.ArgumentParser) -> None:
+    # R-b (spec §6): the client library. Client-level: its first positional is the CLIENT, there is no PROJECT_ID.
+    p.add_argument("client", metavar="CLIENT", help="the client whose shared library this changes (`_own` for projects with no client)")
+    p.add_argument("--add", metavar="PATH", help="register a shared document (with --kind): copied once into library/1_sources/<kind>/")
+    p.add_argument("--kind", help="with --add: the library folder of the document (request, answers, meetings, conversations, "
+                                  "design, technology, regulations, product, quality)")
+    p.add_argument("--promote", nargs=2, metavar=("PROJECT", "F-NN"),
+                   help="move that project source into the library; the project row keeps its F-NN and links to the L-NN row")
+    p.add_argument("--version", nargs=2, metavar=("L-NN", "PATH"),
+                   help="a new version of a shared document; each linked project gets a candidate new version of its row")
+
+
 ROOT_OMIT = {"root": "the MCP server runs at the repository root; --root is a CLI convenience"}
 
 REGISTRY: tuple[Command, ...] = (
@@ -455,6 +467,9 @@ REGISTRY: tuple[Command, ...] = (
             mcp=False, skill="sentinel-health"),
     Command("dashboard", EXEMPT, _dashboard, exempt_reason="read-only portfolio view across workspaces, no single project",
             mcp_params={"open_browser": ("open",)}, mcp_omits=ROOT_OMIT, skill="sentinel-views"),
+    Command("library", EXEMPT, _library, exempt_reason="client-level: the shared library of a client has no single project workspace to log into",
+            mcp_params={"promote_project": ("promote",), "promote_source": ("promote",), "version_id": ("version",), "version_path": ("version",)},
+            skill="sentinel-sync"),
     Command("view", READ_ONLY, _view, release=True, mcp_params={"open_browser": ("open",)}, skill="sentinel-views"),
     Command("migrate", EXEMPT, _migrate,
             exempt_reason="moves a 0.5x workspace into the v2 layout; runs before the v2 state and its protocol log exist",
