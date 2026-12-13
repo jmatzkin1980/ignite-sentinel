@@ -69,8 +69,25 @@ def load_layout() -> dict[str, Any]:
     return json.loads((FIXTURE / "layout.json").read_text(encoding="utf-8"))
 
 
+def _golden_file() -> dict[str, Any]:
+    data = json.loads((FIXTURE / "golden.json").read_text(encoding="utf-8"))
+    return data if isinstance(data, dict) else {"items": data, "kb_items": []}
+
+
 def load_golden() -> list[dict[str, Any]]:
-    return json.loads((FIXTURE / "golden.json").read_text(encoding="utf-8"))
+    """The R1 chunk-retrieval items (`ContextBroker.retrieve`)."""
+    return _golden_file()["items"]
+
+
+def load_kb_items() -> list[dict[str, Any]]:
+    """H29b R2: the typed-piece items (`knowledge.search.search`): `{id, query, lang, filters?, expected_pieces?,
+    expect_abstain?}`."""
+    return _golden_file().get("kb_items", [])
+
+
+def load_kb_state() -> dict[str, Any]:
+    """The synthetic glossary, KLU units and harvest the runner writes so the workspace has pieces."""
+    return json.loads((FIXTURE / "kb_state.json").read_text(encoding="utf-8"))
 
 
 @contextlib.contextmanager
@@ -148,8 +165,26 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
         "next_source_number": int(layout["next_source_number"]),
     }
     write_json(core_layout.artifact_path(base, "source_manifest"), manifest)
-    reindex_workspace(project_id, full=True)
+    seed_kb_state(project_id, base)
+    reindex_workspace(project_id, full=True)  # also refreshes the pieces ledger, the kb_pieces table and the KB- documents
     return project_id
+
+
+def seed_kb_state(project_id: str, base: Path) -> None:
+    """Write the governed structures the pieces are derived from (glossary, KLU units, harvest)."""
+    from sentinel.core import layout as core_layout
+    from sentinel.core.io import write_json
+    from sentinel.glossary import write_glossary
+
+    state = load_kb_state()
+    write_glossary(project_id, state["glossary"])
+    write_json(core_layout.artifact_path(base, "knowledge_state_json"), {
+        "project_id": project_id, "artifact": "knowledge_state", "version": 1,
+        "units": [{**unit, "valid_at": "2026-11-20T00:00:00+00:00", "invalid_at": None} for unit in state["klu"]],
+        "invalidated_units": [], "promotion_events": []})
+    write_json(core_layout.artifact_path(base, "harvest_json"), {
+        "artifact": "harvest", "source_id": "F-05", "source_ids": ["F-05"], "direction": "built", "repos": [],
+        "docs": ["technical-survey-as-is"], "coverage": {}, "entries": state["harvest"]})
 
 
 def _relative_source(project_id: str, citation: str) -> str:
@@ -226,7 +261,46 @@ def score_item(item: dict[str, Any], hits: list[dict[str, Any]]) -> dict[str, An
     }
 
 
-def run_backend(backend: str, layout: dict[str, Any], golden: list[dict[str, Any]]) -> dict[str, Any]:
+def run_kb_items(project_id: str, backend: str, kb_items: list[dict[str, Any]]) -> dict[str, Any]:
+    """H29b R2: every `kb_items` entry through `knowledge.search.search` on `backend` (json forces the ledger scan).
+
+    A recall item is scored on its `expected_pieces` in the top 5 (recall@5, reciprocal rank) and carries the
+    evidence flag; an abstain item passes when the flag is `none`."""
+    from sentinel.knowledge.search import KBQuery, search
+
+    out: list[dict[str, Any]] = []
+    for item in kb_items:
+        filters = {key: tuple(value) if isinstance(value, list) else value for key, value in (item.get("filters") or {}).items()}
+        result = search(project_id, KBQuery(item["query"], limit=10, **filters), backend="json" if backend == "json" else None)
+        ids = [hit["piece_id"] for hit in result["hits"]]
+        row: dict[str, Any] = {"id": item["id"], "lang": item["lang"], "evidence": result["evidence"],
+                               "search_backend": result["backend"], "top5": ids[:5]}
+        if item.get("expect_abstain"):
+            row.update(status="abstain", passed=result["evidence"] == "none")
+        elif item.get("expect_evidence"):  # an on-domain word is shared but the content is not there: "weak", never "present"
+            row.update(status="graded", passed=result["evidence"] == item["expect_evidence"])
+        else:
+            expected = list(dict.fromkeys(item["expected_pieces"]))
+            ranks = [ids.index(p) + 1 for p in expected if p in ids]
+            row.update(status="scored", **{"recall@5": round(sum(1 for r in ranks if r <= 5) / len(expected), 4),
+                                           "mrr": round(1 / min(ranks), 4) if ranks else 0.0,
+                                           "top_score": result["hits"][0]["score"] if result["hits"] else 0.0})
+        out.append(row)
+    scored = [r for r in out if r["status"] == "scored"]
+    abstain = [r for r in out if r["status"] == "abstain"]
+    graded = [r for r in out if r["status"] == "graded"]
+    aggregate = {"scored": len(scored), "abstain": len(abstain),
+                 "recall@5": round(sum(r["recall@5"] for r in scored) / len(scored), 4) if scored else 0.0,
+                 "mrr": round(sum(r["mrr"] for r in scored) / len(scored), 4) if scored else 0.0,
+                 "abstain_ok": sum(r["passed"] for r in abstain), "graded": len(graded),
+                 "graded_ok": sum(r["passed"] for r in graded),
+                 "present": sum(r["evidence"] == "present" for r in scored),
+                 "evidence_none_on_recall_items": sum(r["evidence"] == "none" for r in scored)}
+    return {"items": out, "aggregate": aggregate}
+
+
+def run_backend(backend: str, layout: dict[str, Any], golden: list[dict[str, Any]],
+                kb_items: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """Build the workspace for `backend`, run every golden item, return items + aggregates."""
     from sentinel.memory import ContextBroker
 
@@ -257,9 +331,10 @@ def run_backend(backend: str, layout: dict[str, Any], golden: list[dict[str, Any
                           "top5": [f"{h['source']}#{h['section']}" for h in hits[:5]]}
                 items.append(result)
             backend_name = broker.backend
+            kb = run_kb_items(project_id, backend, load_kb_items() if kb_items is None else kb_items)
     finally:
         shutil.rmtree(temp, ignore_errors=True)
-    return {"backend": backend, "retrieval_backend": backend_name, "items": items, "aggregate": aggregate(items)}
+    return {"backend": backend, "retrieval_backend": backend_name, "items": items, "aggregate": aggregate(items), "kb": kb}
 
 
 def aggregate(items: list[dict[str, Any]]) -> dict[str, Any]:
@@ -295,6 +370,10 @@ def format_report(report: dict[str, Any], per_question: bool = False) -> str:
     lines += ["", header, "-" * len(header)]
     for metric in (*METRICS, "stale@5", "duplicate@5", "scored", "not_supported"):
         lines.append(f"{metric:<12}" + "".join(f"{backends[n]['aggregate'][metric]:>10}" for n in live))
+    lines += ["", "typed pieces (kb_items): recall@5 / MRR / abstain ok / evidence=present on recall items"]
+    for n in live:
+        k = backends[n]["kb"]["aggregate"]
+        lines.append(f"  [{n}] {k['recall@5']} / {k['mrr']} / {k['abstain_ok']} of {k['abstain']} / {k['present']} of {k['scored']}")
     if per_question and live:
         lines += ["", "per question (R@5 / R@20 / MRR / nDCG@10 / stale@5 / dup@5):"]
         by_id = {n: {i["id"]: i for i in backends[n]["items"]} for n in live}

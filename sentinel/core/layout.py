@@ -129,6 +129,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _d("memory_dir", "memory.lancedb", f"{CACHE}/memory"),
     _f("memory_json", "memory.lancedb/memory.json", f"{CACHE}/memory/memory.json"),
     _f("memory_artifact_manifest", "memory.lancedb/artifact_manifest.json", f"{CACHE}/memory/artifact_manifest.json"),
+    _f("kb_pieces_table_json", "", f"{CACHE}/memory/kb_pieces_table.json"),
     _d("series_work_dir", ".series_work", f"{CACHE}/series"),
     # --- v2 only: generated indexes, migration, redaction and extraction (spec §3.3, §7, §9) ---
     _f("project_readme", "", "README.md"),

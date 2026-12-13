@@ -108,6 +108,9 @@ class BackfillCase(SnapshotWorkspaceCase):
                           "statements": [], "flags": []},
                 "RN-01": {"status": "proposed", "treatment": "requisito", "element_sha": "x", "quote": "pendiente",
                           "statements": [], "flags": []}}})
+        # the commands above already refreshed the ledger (postflight, R-7) against a half-built workspace: these tests
+        # drive the refresh themselves, from a workspace with no ledger yet
+        layout.artifact_path(base, "kb_pieces_json").unlink(missing_ok=True)
 
     def setUp(self):
         super().setUp()

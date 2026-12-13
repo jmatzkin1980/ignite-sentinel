@@ -346,6 +346,15 @@ def _postflight(command: str, project_id: str | None, result: Any) -> None:
         except Exception as exc:  # noqa: BLE001 - memory is retrieval, never authority
             print(f"sentinel warning: could not index the new records ({exc}); run /reindex {project_id}.",
                   file=sys.stderr)
+    from .knowledge.refresh import KB_REFRESH_COMMANDS, refresh_kb
+
+    if command in MUTATING_COMMANDS and command in KB_REFRESH_COMMANDS:
+        # H29b R2 (R-7): a piece may have appeared or changed; the refresh writes only when the ledger bytes change.
+        try:
+            refresh_kb(project_id)
+        except Exception as exc:  # noqa: BLE001 - the pieces index is derived, never a reason to fail the command
+            print(f"sentinel warning: could not refresh the knowledge pieces ({exc}); run /reindex {project_id}.",
+                  file=sys.stderr)
     if command in MUTATING_COMMANDS:
         # IMP-147: a mutating command is the only sanctioned writer of governed
         # artifacts. IMP-332: refresh the checksum of the artifacts it wrote only,
