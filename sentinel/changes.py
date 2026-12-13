@@ -903,6 +903,12 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
     quote = _squash(quote_match.group(1) if quote_match.group(1) is not None else quote_match.group(2))
     target = _baseline_target(project_id, base, rel)
     if target is None:
+        from .source_registry import ambiguity_message, rows_for_path
+        from .sources import load_source_manifest
+
+        candidates = rows_for_path(load_source_manifest(project_id), rel, records=False)
+        if len(candidates) > 1:  # R47: a bare name several registered files end with names none of them
+            return "by_baseline: " + ambiguity_message(rel, candidates, "es" if es else "en")
         return msg(
             f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace (del proyecto o de un cambio).",
             f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/ (of the project or of a change).",

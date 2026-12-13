@@ -1599,6 +1599,10 @@
   "seconds": 0.4,
   "tests": 8
  },
+ "test_source_registry_paths": {
+  "seconds": 10.0,
+  "tests": 7
+ },
  "test_path_aliases": {
   "seconds": 0.4,
   "tests": 2

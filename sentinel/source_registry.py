@@ -294,28 +294,77 @@ def row_for_hash(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None
     return next((row for row in manifest.get("registry", []) if row.get("hash") == digest), None)
 
 
-def row_for_path(manifest: dict[str, Any], path: str, *, records: bool = True) -> dict[str, Any] | None:
-    """The row one of whose paths (current path, alias or copy) is `path`: the same key, or a key ending in it (a
-    citation relative to the project, such as a 0.5x raw-sources path that `/migrate` kept as an alias). A path the
-    registry only knows as a manifest record of the row (the outside original a file was copied from, record
-    `outside_origin`) names the row too, unless `records` is False (a by_baseline citation must name a file of the
-    workspace, ruling R1). Windows separators and letter case do not matter."""
-    wanted = str(path).replace("\\", "/").strip("/").casefold()
+def _norm_key(value: object) -> str:
+    return str(value).replace("\\", "/").strip("/").casefold()
+
+
+def _names(key: object, wanted: str) -> tuple[bool, bool]:
+    """(exact, suffix) for one registry key against a normalized citation."""
+    text = str(key).replace("\\", "/").casefold()
+    return text == wanted, text.endswith("/" + wanted)
+
+
+def _path_tiers(manifest: dict[str, Any], path: str, records: bool) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    """(rows with a key equal to `path`, rows with a key ending in `/path` and none equal), distinct, registry order."""
+    wanted = _norm_key(path)
     if not wanted:
-        return None
+        return [], []
+    registry = manifest.get("registry", [])
+    exact: dict[str, dict[str, Any]] = {}
+    suffix: dict[str, dict[str, Any]] = {}
 
-    def names(key: object) -> bool:
-        text = str(key).replace("\\", "/").casefold()
-        return text == wanted or text.endswith("/" + wanted)
+    def note(row: dict[str, Any] | None, key: object) -> None:
+        if row is None:
+            return
+        is_exact, is_suffix = _names(key, wanted)
+        if is_exact:
+            exact.setdefault(str(row.get("id")), row)
+        elif is_suffix:
+            suffix.setdefault(str(row.get("id")), row)
 
-    rows = manifest.get("registry", [])
-    for row in rows:
-        if any(names(key) for key in [*(row.get("paths") or []), *(row.get("copies") or [])]):
-            return row
+    for row in registry:
+        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+            note(row, key)
     for key, record in (manifest.get("sources") or {}).items() if records else ():
-        if isinstance(record, dict) and record.get("source_id") and names(key):
-            return find_row(manifest, str(record["source_id"]))
-    return None
+        if isinstance(record, dict) and record.get("source_id"):
+            note(find_row(manifest, str(record["source_id"])), key)
+    return ([row for row in registry if str(row.get("id")) in exact],
+            [row for row in registry if str(row.get("id")) in suffix and str(row.get("id")) not in exact])
+
+
+def rows_for_path(manifest: dict[str, Any], path: str, *, records: bool = True) -> list[dict[str, Any]]:
+    """The distinct rows that `path` names, in registry order. A key equal to `path` is an exact match and, when any
+    row has one, the only answer; otherwise the rows with a key ending in `/path` (a citation relative to the project,
+    such as a 0.5x raw-sources path that `/migrate` kept as an alias). With `records` a manifest record of the row
+    (the outside original a file was copied from) counts as a key too; a by_baseline citation passes False (ruling
+    R1). Windows separators and letter case do not matter. Several rows is an ambiguous name (ruling R47)."""
+    exact, suffix = _path_tiers(manifest, path, records)
+    return exact or suffix
+
+
+def row_for_path(manifest: dict[str, Any], path: str, *, records: bool = True) -> dict[str, Any] | None:
+    """The row `path` names: an exact key wins (the first, in registry order, when a hand-edited file left the same key
+    on its old and new row); else the one row a key ends with `/path`. A name that several rows end with is ambiguous
+    and resolves to None, never to the first (ruling R47: fail closed; `rows_for_path` lists the candidates)."""
+    exact, suffix = _path_tiers(manifest, path, records)
+    if exact:
+        return exact[0]
+    return suffix[0] if len(suffix) == 1 else None
+
+
+def ambiguity_message(path: str, rows: list[dict[str, Any]], language: str = "es") -> str:
+    """The finding for a citation several rows answer to: it names the candidate keys, so the citation can be longer."""
+    wanted = _norm_key(path)
+    keys = []
+    for row in rows:
+        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+            if any(_names(key, wanted)):
+                keys.append(str(key).replace("\\", "/"))
+                break
+    listed = ", ".join(f"`{key}`" for key in keys)
+    if language == "en":
+        return f"`{path}` is ambiguous: {len(rows)} registered sources end with that name ({listed}). Cite the full path."
+    return f"`{path}` es ambigua: {len(rows)} fuentes registradas terminan con ese nombre ({listed}). Citá la ruta completa."
 
 
 def row_for_content(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
