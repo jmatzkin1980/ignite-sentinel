@@ -357,8 +357,7 @@ def _postflight(command: str, project_id: str | None, result: Any) -> None:
                   file=sys.stderr)
         try:
             # H29b R4: every OPEN gap carries a lookup; a gap that already has one is not searched again
-            change_id = result.get("change_id") if isinstance(result, dict) else None
-            record_missing_kb_lookups(project_id, change_id if isinstance(change_id, str) and change_id else None)
+            record_missing_kb_lookups(project_id)
         except Exception as exc:  # noqa: BLE001 - derived help, never a reason to fail the command
             print(f"sentinel warning: could not record the knowledge lookups ({exc}).", file=sys.stderr)
     if command in MUTATING_COMMANDS:
@@ -449,35 +448,47 @@ def evaluate_needs_context(project_id: str, indexed_chunks: int) -> dict[str, An
 KB_LOOKUP_LISTED = 8
 
 
+def _kb_unlooked_gaps(project_id: str) -> list[tuple[str | None, list[dict]]]:
+    """The one scope of the KB lookup gate and recorder: the OPEN gaps of the project and of every change that is not
+    closed, minus the gaps that already have an entry in that scope's lookup side file. ``[(change_id, gaps)]``."""
+    from .changes import list_changes
+    from .gaps import parse_gap_rows
+    from .knowledge import candidates
+
+    base = workspace_path(project_id)
+    changes = list_changes(project_id)
+    scopes: list[str | None] = [None] + [cid for cid, rec in changes.items()
+                                         if not (isinstance(rec, dict) and str(rec.get("status", "")).lower() == "closed")]
+    out: list[tuple[str | None, list[dict]]] = []
+    for scope in scopes:
+        gaps_file = layout.artifact_path(base, "gaps", **({"change": scope} if scope else {}))
+        if candidates.candidates_path(base, scope) is None or not gaps_file.exists():
+            continue
+        stored = candidates.load_lookups(base, scope)
+        pending = [g for g in parse_gap_rows(gaps_file.read_text(encoding="utf-8"))
+                   if str(g.get("status", "OPEN")).strip("`").upper() == "OPEN"
+                   and str(g.get("id", "")).strip("`") not in ("", "NONE")
+                   and str(g.get("id", "")).strip("`") not in stored]
+        if pending:
+            out.append((scope, pending))
+    return out
+
+
 def kb_lookup_missing(project_id: str) -> list[str]:
-    """H29b R4: ids of the OPEN gaps (project and changes) that have no entry in the KB lookup side file.
+    """H29b R4: ids of the OPEN gaps (project and open changes) that have no entry in the KB lookup side file.
 
     Only when the pieces ledger holds at least one current piece: a project without pieces has nothing to look up, and a
     workspace upgraded from 0.56 gets its legacy gaps recorded by the first mutating KB command. Derived help, so any
     failure reads as "nothing missing"."""
     try:
-        from .changes import list_changes
-        from .gaps import parse_gap_rows
-        from .knowledge import candidates, pieces
+        from .knowledge import pieces
 
         if not any(row.get("status") == "current" for row in pieces.load_ledger(project_id).get("pieces", [])):
             return []
-        base = workspace_path(project_id)
-        missing: list[str] = []
-        for change_id in (None, *list_changes(project_id)):
-            path = candidates.candidates_path(base, change_id)
-            if path is None:
-                continue
-            gaps_file = layout.artifact_path(base, "gaps", **({"change": change_id} if change_id else {}))
-            if not gaps_file.exists():
-                continue
-            stored = candidates.load_lookups(base, change_id)
-            for gap in parse_gap_rows(gaps_file.read_text(encoding="utf-8")):
-                gap_id = str(gap.get("id") or "").strip("`")
-                if gap_id and gap_id != "NONE" and str(gap.get("status", "OPEN")).strip("`").upper() == "OPEN" \
-                        and gap_id not in stored and gap_id not in missing:
-                    missing.append(gap_id)
-        return missing
+        ids: list[str] = []
+        for _scope, gaps in _kb_unlooked_gaps(project_id):
+            ids.extend(i for i in (str(g["id"]).strip("`") for g in gaps) if i not in ids)
+        return ids
     except Exception:  # noqa: BLE001
         return []
 
@@ -489,23 +500,13 @@ def _kb_lookup_message(project_id: str, missing: list[str]) -> str:
             f"Run /gaps {project_id} to record the lookup before asking the client.")
 
 
-def record_missing_kb_lookups(project_id: str, change_id: str | None = None) -> None:
-    """H29b R4: the KB postflight records a lookup for each OPEN gap of the project (and of ``change_id``) that has none;
-    a gap that already has an entry is never searched again."""
-    from .gaps import parse_gap_rows
+def record_missing_kb_lookups(project_id: str) -> None:
+    """H29b R4: the KB postflight records a lookup for each OPEN gap in the gate's scope that has none; a gap that already
+    has an entry is never searched again."""
     from .knowledge import candidates
 
-    base = workspace_path(project_id)
-    for scope in dict.fromkeys((None, change_id)):
-        gaps_file = layout.artifact_path(base, "gaps", **({"change": scope} if scope else {}))
-        if candidates.candidates_path(base, scope) is None or not gaps_file.exists():
-            continue
-        stored = candidates.load_lookups(base, scope)
-        pending = [g for g in parse_gap_rows(gaps_file.read_text(encoding="utf-8"))
-                   if str(g.get("status", "OPEN")).strip("`").upper() == "OPEN" and g.get("id") != "NONE"
-                   and str(g.get("id", "")).strip("`") not in stored]
-        if pending:
-            candidates.record_lookups(project_id, pending, scope)
+    for scope, gaps in _kb_unlooked_gaps(project_id):
+        candidates.record_lookups(project_id, gaps, scope)
 
 
 def summarize_result(result: Any) -> str:

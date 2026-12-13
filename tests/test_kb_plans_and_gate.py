@@ -10,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_cli  # noqa: E402
-from test_kb_backfill import NOW, PID, BackfillCase  # noqa: E402
+from test_kb_backfill import CID, NOW, PID, BackfillCase  # noqa: E402
 
 from sentinel.core import layout  # noqa: E402
 from sentinel.generation import build_specs_generation_context  # noqa: E402
@@ -21,7 +21,7 @@ from sentinel.health_text import line_text  # noqa: E402
 from sentinel.knowledge import backfill, candidates, pieces  # noqa: E402
 from sentinel.protocols import evaluate_needs_context, kb_lookup_missing  # noqa: E402
 from sentinel.retrieval_plans import load_retrieval_plan, normalize_plan  # noqa: E402
-from sentinel.workspace import config_path, workspace_path  # noqa: E402
+from sentinel.workspace import config_path, update_state, workspace_path  # noqa: E402
 
 POINTER = {"piece_id", "title", "kind", "status", "snippet", "resource_link"}
 PLAN = {"workflow": "specs_generation", "sections": {
@@ -77,6 +77,23 @@ class GenerationContextTests(KBCase):
         self.assertNotIn("kb", pack["sections"]["plain"])
         self.assertIn("results", pack["sections"]["terms"])  # chunk results are untouched
 
+    def test_query_is_composed_with_the_requirement_text(self):
+        from sentinel.knowledge import search as kb_search
+        plan = {"workflow": "specs_generation", "sections": {"terms": {
+            "query": "proveedor", "source_sections": ["Alcance"], "kb": {"kinds": ["term"], "limit": 2}}}}
+        seen = []
+        real = kb_search.search
+
+        def spy(project_id, q, **kw):
+            seen.append(q.query)
+            return real(project_id, q, **kw)
+
+        with mock.patch.object(kb_search, "search", spy):
+            build_specs_generation_context(PID, "# Alcance\nregistrar la razon social del proveedor", plan_override=plan)
+            build_specs_generation_context(PID, "# Otro\nnada", plan_override=plan)
+        self.assertIn("razon social", seen[0])
+        self.assertNotEqual(seen[0], seen[1])
+
     def test_no_ledger_no_kb_key(self):
         pieces._path(PID).unlink()
         pack = build_specs_generation_context(PID, "Alta de proveedores.", plan_override=PLAN)
@@ -128,6 +145,36 @@ class GateTests(KBCase):
         health = collect_health(PID)
         self.assertIn(gate["kb_message"], health["findings"])
         self.assertIs(classify(gate["kb_message"], "finding"), BY_CODE["kb_lookup_strict"])
+
+
+class ScopeTests(KBCase):
+    def only_project_recorded(self):
+        """Project lookups recorded; the change's side file gone (its open gaps have no lookup)."""
+        for scope in (None, CID):
+            path = candidates.candidates_path(self.base, scope)
+            if path and path.exists():
+                path.unlink()
+        gaps = parse_gap_rows(layout.artifact_path(self.base, "gaps").read_text(encoding="utf-8"))
+        candidates.record_lookups(PID, gaps)
+
+    def test_open_change_gap_warns_and_gaps_command_clears_it(self):
+        self.only_project_recorded()
+        self.assertTrue(kb_lookup_missing(PID))  # the change's open gaps
+        code, out = run_cli(["gaps", PID])  # not the change's command
+        self.assertEqual(code, 0, out)
+        self.assertEqual(kb_lookup_missing(PID), [])
+        self.assertTrue(candidates.load_lookups(self.base, CID))
+
+    def test_closed_change_gaps_never_warn_nor_get_recorded(self):
+        self.only_project_recorded()
+        from sentinel.changes import list_changes
+        changes = {k: dict(v) for k, v in list_changes(PID).items()}
+        changes[CID]["status"] = "closed"
+        update_state(PID, changes=changes)
+        self.assertEqual(kb_lookup_missing(PID), [])
+        code, out = run_cli(["gaps", PID])
+        self.assertEqual(code, 0, out)
+        self.assertEqual(candidates.load_lookups(self.base, CID), {})
 
 
 class PostflightTests(KBCase):

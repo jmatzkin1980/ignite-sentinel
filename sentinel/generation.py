@@ -658,7 +658,7 @@ def build_backlog_generation_context(
             ],
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
-    attach_kb(project_id, sections, plan)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
+    attach_kb(project_id, sections, plan, source_documents)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
     domain_snapshot = domain_context_snapshot(project_id)
     ears_rows = load_ears_requirements(project_id)
     pack = {
@@ -1035,7 +1035,7 @@ def build_specs_generation_context(
             ],
         }
     disclosure_budget = apply_pack_disclosure_budget(sections, int(plan.get("global_budget_chars", 0)))
-    attach_kb(project_id, sections, plan)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
+    attach_kb(project_id, sections, plan, source_documents)  # H29b R4: pointer-only KB hits, after the chunk budget (it stays neutral)
     coverage_map: dict[str, str] = {}
     for section, payload in sections.items():
         count = len(payload.get("results", []))

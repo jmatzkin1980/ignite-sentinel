@@ -9,12 +9,13 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..retrieval_plans import compose_plan_query, select_source_context
 from . import pieces, search
 
 POINTER_FIELDS = ("piece_id", "title", "kind", "status", "snippet", "resource_link")
 
 
-def kb_section(project_id: str, retrieval: dict[str, Any]) -> dict[str, Any] | None:
+def kb_section(project_id: str, retrieval: dict[str, Any], source_context: str = "") -> dict[str, Any] | None:
     """``{evidence, hits}`` for one normalized plan section, or None (no ``kb`` declared, no pieces, or the KB failed)."""
     spec = retrieval.get("kb")
     if not isinstance(spec, dict) or not spec.get("kinds"):
@@ -23,15 +24,15 @@ def kb_section(project_id: str, retrieval: dict[str, Any]) -> dict[str, Any] | N
         if not pieces.load_ledger(project_id).get("pieces"):
             return None
         found = search.search(project_id, search.KBQuery(
-            str(retrieval.get("query", "")), kinds=tuple(spec["kinds"]), limit=int(spec.get("limit", 3))))
+            compose_plan_query(retrieval, source_context), kinds=tuple(spec["kinds"]), limit=int(spec.get("limit", 3))))
     except Exception:  # noqa: BLE001 - the KB is derived help; generation never fails because of it
         return None
     return {"evidence": found["evidence"], "hits": [{k: hit.get(k) for k in POINTER_FIELDS} for hit in found["hits"]]}
 
 
-def attach_kb(project_id: str, sections: dict[str, Any], plan: dict[str, Any]) -> None:
+def attach_kb(project_id: str, sections: dict[str, Any], plan: dict[str, Any], source_documents: dict[str, str] | None = None) -> None:
     """Add ``kb`` to each pack section whose plan section declares one (in place)."""
     for name, retrieval in plan.get("sections", {}).items():
-        block = kb_section(project_id, retrieval) if name in sections else None
+        block = kb_section(project_id, retrieval, select_source_context(source_documents or {}, retrieval)) if name in sections else None
         if block is not None:
             sections[name]["kb"] = block
