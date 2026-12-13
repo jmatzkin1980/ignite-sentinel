@@ -37,9 +37,11 @@ from .channels import (
 from .elicitation import (
     build_faq,
     build_interview_script,
+    build_kb_confirmation,
     interview_probing_for_gap,
     render_faq,
     render_interview_script,
+    render_kb_confirmation,
 )
 from ..gaps import (
     brief_section_for_gap,
@@ -62,6 +64,7 @@ __all__ = [
     "brief_section_for_gap",
     "build_faq",
     "build_interview_script",
+    "build_kb_confirmation",
     "candidate_options_for_gap",
     "detect_gaps",
     "detect_unit_anchored_gaps",
@@ -87,6 +90,7 @@ __all__ = [
     "render_faq",
     "render_gaps",
     "render_interview_script",
+    "render_kb_confirmation",
     "scrutiny_grounding_text",
     "split_evidence_sentences",
     "unblocks_for_gap",

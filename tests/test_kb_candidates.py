@@ -13,7 +13,9 @@ from helpers import run_cli, run_ok  # noqa: E402
 from test_kb_backfill import CID, NOW, PID, BackfillCase  # noqa: E402
 
 from sentinel import changes  # noqa: E402
-from sentinel.discovery.elicitation import build_interview_script, render_interview_script  # noqa: E402
+from sentinel.discovery.elicitation import (  # noqa: E402
+    build_interview_script, build_kb_confirmation, render_interview_script, render_kb_confirmation,
+)
 from sentinel.gaps import parse_gap_rows  # noqa: E402
 from sentinel.core import layout  # noqa: E402
 from sentinel.knowledge import backfill, candidates  # noqa: E402
@@ -121,26 +123,53 @@ class InterviewTests(KBCandidatesCase):
             {"id": "GAP-B", "lens": "business", "severity": "high", "status": "OPEN", "question": "¿Qué plazo hay?"}]
     ANSWERED = {"GAP-A": [{"piece_id": "decision:GAP-A", "snippet": "F-02:3-4 «La jefa de Compras aprueba»"}]}
 
-    def test_interview_moves_answered_gap_to_confirm_block(self):
-        es = render_interview_script("P", self.GAPS, "es", None, self.ANSWERED)
-        en = render_interview_script("P", self.GAPS, "en", None, self.ANSWERED)
-        self.assertIn("## Confirmar con el BA — ya está en la base de conocimiento", es)
-        self.assertIn("## Confirm with the BA — already in the knowledge base", en)
-        for text in (es, en):
-            confirm = text[text.index("## Confirm"):]
-            self.assertIn("`GAP-A`", confirm)
-            self.assertIn("critical", confirm)  # a critical gap stays visible with its severity
-            self.assertIn("`decision:GAP-A` F-02:3-4 «La jefa de Compras aprueba»", confirm)
-            self.assertNotIn("### GAP-A", text)  # not asked to the client
-            self.assertIn("### GAP-B", text)
+    def test_interview_moves_answered_gap_to_the_ba_only_page(self):
+        for language, heading in (("es", "## Confirmar con el BA — ya está en la base de conocimiento"),
+                                  ("en", "## Confirm with the BA — already in the knowledge base")):
+            client = render_interview_script("P", self.GAPS, language, None, self.ANSWERED)
+            self.assertNotIn(heading, client)  # the client never sees the KB block
+            self.assertNotIn("GAP-A", client)  # nor the answered question
+            self.assertNotIn("decision:GAP-A", client)
+            self.assertIn("### GAP-B", client)
+            ba = render_kb_confirmation("P", self.GAPS, language, self.ANSWERED)
+            self.assertIn(heading, ba)
+            self.assertIn("no enviar al cliente" if language == "es" else "do not send to the client", ba)
+            self.assertIn("`GAP-A`", ba)
+            self.assertIn("critical", ba)  # a critical gap stays visible with its severity
+            self.assertIn("`decision:GAP-A` F-02:3-4 «La jefa de Compras aprueba»", ba)
+            self.assertNotIn("GAP-B", ba)
         self.assertEqual(render_interview_script("P", self.GAPS, "en"), render_interview_script("P", self.GAPS, "en", None, {}))
+        self.assertEqual(render_kb_confirmation("P", self.GAPS, "en", {}), "")
 
     def test_interview_built_from_the_side_file(self):
         self.annotate(LEGAL)
         script = build_interview_script(PID)
-        self.assertIn("## Confirmar con el BA — ya está en la base de conocimiento", script)  # the project is Spanish
-        self.assertIn("`term:razon_social`", script)
+        self.assertNotIn("Confirmar con el BA", script)
+        self.assertNotIn("term:razon_social", script)
         self.assertNotIn("### GAP-NOMBRE-LEGAL", script)
+        ba = build_kb_confirmation(PID)
+        self.assertIn("## Confirmar con el BA — ya está en la base de conocimiento", ba)  # the project is Spanish
+        self.assertIn("`term:razon_social`", ba)
+
+    def test_export_writes_the_ba_page_beside_the_client_script_and_drops_it_when_stale(self):
+        from sentinel.core import layout
+        from sentinel.core.paths import workspace_path
+        from sentinel.export import export_interview
+
+        self.annotate(LEGAL)
+        out = export_interview(PID, "gaps")
+        exports = layout.artifact_path(workspace_path(PID), "exports_dir")
+        self.assertEqual(Path(out["ba_path"]).name, "gaps-interview-ba.md")
+        self.assertIn("term:razon_social", (exports / "gaps-interview-ba.md").read_text(encoding="utf-8"))
+        self.assertNotIn("term:razon_social", (exports / "gaps-interview.md").read_text(encoding="utf-8"))
+        ledger = candidates.pieces.load_ledger(PID)
+        for row in ledger["pieces"]:
+            row["status"] = "superseded"
+        candidates.pieces.save_ledger(PID, ledger)
+        out = export_interview(PID, "gaps")
+        self.assertNotIn("ba_path", out)
+        self.assertFalse((exports / "gaps-interview-ba.md").exists())
+        self.assertIn("### GAP-NOMBRE-LEGAL", (exports / "gaps-interview.md").read_text(encoding="utf-8"))
 
     def test_gap_elicitation_reports_kb_candidates(self):
         self.annotate(LEGAL)
@@ -205,7 +234,7 @@ class FinalReviewTests(KBCandidatesCase):
         candidates.pieces.save_ledger(PID, ledger)
         shown = candidates.candidate_snippets(PID)["GAP-NOMBRE-LEGAL"]
         self.assertIn("texto vigente actualizado", next(r["snippet"] for r in shown if r["piece_id"] == "term:razon_social"))
-        self.assertIn("texto vigente actualizado", build_interview_script(PID))
+        self.assertIn("texto vigente actualizado", build_kb_confirmation(PID))
         out = gap_elicitation(PID, "GAP-NOMBRE-LEGAL", {"elicitation": {}})["output"]
         self.assertIn("texto vigente actualizado", out["kb_candidates"][0]["snippet"])
 

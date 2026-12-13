@@ -222,7 +222,6 @@ def render_interview_script(
         )
         blocking_heading = "## Preguntas bloqueantes"
         followup_heading = "## Preguntas de seguimiento"
-        confirm_heading = "## Confirmar con el BA — ya está en la base de conocimiento"
         empty = "_No hay preguntas abiertas para la entrevista._"
     else:
         header = (
@@ -237,9 +236,8 @@ def render_interview_script(
         )
         blocking_heading = "## Blocking questions"
         followup_heading = "## Follow-up questions"
-        confirm_heading = "## Confirm with the BA — already in the knowledge base"
         empty = "_No open questions: there are no interview questions._"
-    if not open_gaps:
+    if not open_gaps_to_ask:
         return header + "\n" + empty + "\n"
     parts = [header]
     number = 1
@@ -249,15 +247,41 @@ def render_interview_script(
     if followup:
         sections, number = group(followup, number)
         parts.append(followup_heading + "\n\n" + "\n\n".join(sections))
-    if answered:
-        entries = [_confirm_entry(gap, (kb_candidates or {})[str(gap.get("id", "")).strip("`")], language)
-                   for gap in _by_severity(answered)]
-        parts.append(confirm_heading + "\n\n" + "\n\n".join(entries))
     return "\n\n".join(parts) + "\n"
 
 
-def build_interview_script(project_id: str, change_id: str | None = None) -> str:
-    """Read open gaps from the canonical gaps.md (the change's, with change_id) and render the interview script."""
+def render_kb_confirmation(project_id: str, gaps: list[dict[str, str]], language: str = "en",
+                           kb_candidates: dict[str, list[dict[str, str]]] | None = None) -> str:
+    """0.57.0 (BA ruling "BA-only export"): the open questions the KB already answers, for the BA alone.
+
+    The client script leaves them out; this page lists each with the confirmed pieces that state the answer. It is
+    never sent to the client and closes nothing: the BA confirms with `/resolve-gaps`. Empty when nothing is answered."""
+    from ..brief_schema import SETTINGS_GAP_ID
+
+    answered = [gap for gap in gaps if str(gap.get("status", "OPEN")).strip("`").upper() != "CLOSED"
+                and str(gap.get("id", "")).strip("`") != SETTINGS_GAP_ID
+                and (kb_candidates or {}).get(str(gap.get("id", "")).strip("`"))]
+    if not answered:
+        return ""
+    if language == "es":
+        header = (f"# Confirmación del BA - {project_id}\n\n"
+                  "Solo para el BA: no enviar al cliente. Estas preguntas abiertas no están en el guion de entrevista "
+                  "porque la base de conocimiento ya tiene una respuesta confirmada y citada. Revisar cada una: si la "
+                  "respuesta vale, cerrar el gap con `/resolve-gaps`; si no, la pregunta vuelve al guion.\n")
+        heading = "## Confirmar con el BA — ya está en la base de conocimiento"
+    else:
+        header = (f"# BA confirmation - {project_id}\n\n"
+                  "For the BA only: do not send to the client. These open questions are left out of the interview "
+                  "script because the knowledge base already holds a confirmed, cited answer. Review each one: if the "
+                  "answer holds, close the gap with `/resolve-gaps`; if not, the question goes back to the script.\n")
+        heading = "## Confirm with the BA — already in the knowledge base"
+    entries = [_confirm_entry(gap, (kb_candidates or {})[str(gap.get("id", "")).strip("`")], language)
+               for gap in _by_severity(answered)]
+    return header + "\n" + heading + "\n\n" + "\n\n".join(entries) + "\n"
+
+
+def _interview_inputs(project_id: str, change_id: str | None) -> tuple[list[dict[str, str]], str]:
+    """The open-gap rows and the language of the project's (or the change's) gaps.md."""
     base = workspace_path(project_id)
     if change_id:  # IMP-386: only the change's questions
         from ..changes import change_gaps_path, change_language, get_change
@@ -274,12 +298,26 @@ def build_interview_script(project_id: str, change_id: str | None = None) -> str
         state = read_json(layout.artifact_path(base, "state"), {})
         configured = state.get("project_language", load_config(project_id).get("project_language", "auto"))
         language = configured if configured in {"es", "en"} else "en"
+    return gaps, language
+
+
+def build_interview_script(project_id: str, change_id: str | None = None) -> str:
+    """Read open gaps from the canonical gaps.md (the change's, with change_id) and render the client interview script
+    (KB-answered questions are left out: see `build_kb_confirmation`)."""
+    from ..knowledge.candidates import candidate_snippets
     from ..stakeholders import load_stakeholders
 
-    from ..knowledge.candidates import candidate_snippets
-
+    gaps, language = _interview_inputs(project_id, change_id)
     return render_interview_script(project_id, gaps, language, load_stakeholders(project_id),
                                    candidate_snippets(project_id, change_id))
+
+
+def build_kb_confirmation(project_id: str, change_id: str | None = None) -> str:
+    """0.57.0: the BA-only page of KB-answered open questions ("" when there are none)."""
+    from ..knowledge.candidates import candidate_snippets
+
+    gaps, language = _interview_inputs(project_id, change_id)
+    return render_kb_confirmation(project_id, gaps, language, candidate_snippets(project_id, change_id))
 
 
 def build_faq(project_id: str) -> str:

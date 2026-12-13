@@ -362,15 +362,24 @@ def _export(project_id: str, artifact: str, fmt: str, source: Path, verdict: dic
 def export_interview(project_id: str, artifact: str, change_id: str | None = None) -> dict[str, str]:
     if artifact.lower() != "gaps":
         raise InputError("Interview export is currently supported only for --artifact gaps.")
-    from .discovery import build_interview_script
+    from .discovery import build_interview_script, build_kb_confirmation
 
     script = build_interview_script(project_id, change_id=change_id)
     target = _export_file(workspace_path(project_id), "gaps-interview.md", change_id)
     target.parent.mkdir(parents=True, exist_ok=True)
     assert_no_leaks(project_id, script, workspace_path(project_id), "interview export")
+    # 0.57.0 (BA ruling): questions the KB already answers go to a BA-only page, never to the client's script
+    confirmation = build_kb_confirmation(project_id, change_id=change_id)
+    ba_target = _export_file(workspace_path(project_id), "gaps-interview-ba.md", change_id)
+    if confirmation:
+        assert_no_leaks(project_id, confirmation, workspace_path(project_id), "interview BA export")
     write_text(target, script)
+    if confirmation:
+        write_text(ba_target, confirmation)
+    elif ba_target.is_file():
+        ba_target.unlink()  # nothing left to confirm: a stale page would list questions that are back in the script
     update_state(project_id, last_export=workspace_relative(project_id, target))
-    return {
+    result = {
         "project_id": project_id,
         "artifact": "gaps",
         "format": "interview",
@@ -378,6 +387,9 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
                        else layout.artifact_path(workspace_path(project_id), "gaps")).as_posix()),
         "path": str(target.as_posix()),
     }
+    if confirmation:
+        result["ba_path"] = str(ba_target.as_posix())
+    return result
 
 
 def export_faq(project_id: str, artifact: str, change_id: str | None = None) -> dict[str, str]:

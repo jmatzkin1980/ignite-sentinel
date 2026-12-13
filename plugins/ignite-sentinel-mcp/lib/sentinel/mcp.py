@@ -35,6 +35,7 @@ import json
 import re
 import sys
 import threading
+from typing import Any
 from .gaps import candidate_options_for_gap, expected_format_for_gap, parse_gap_rows, unblocks_for_gap
 
 
@@ -183,6 +184,18 @@ def failing_tools_raise(tool_decorator):
         return tool_decorator(tool)
 
     return register
+
+
+def publish_output_schema(server: object, name: str, schema: dict) -> bool:
+    """H29b R4: swap the generic `dict[str, Any]` output schema real mcp derives for the KB tool's own (never fails)."""
+    try:
+        registered = server._tool_manager.get_tool(name)  # type: ignore[attr-defined]
+        if registered is None or getattr(registered, "fn_metadata", None) is None:
+            return False
+        registered.fn_metadata.output_schema = dict(schema)
+        return True
+    except Exception:  # noqa: BLE001 - an mcp without this plumbing keeps the derived schema
+        return False
 
 
 def describe_tools() -> list[dict[str, object]]:
@@ -574,12 +587,21 @@ def build_server():
                         if p.kind is not inspect.Parameter.VAR_KEYWORD}
         except (TypeError, ValueError):
             accepted = set()
+        schema = KB_OUTPUT_SCHEMAS[name.removeprefix("sentinel_")]
         extra: dict[str, object] = {}
         if "output_schema" in accepted:
-            extra["output_schema"] = KB_OUTPUT_SCHEMAS[name.removeprefix("sentinel_")]
+            extra["output_schema"] = schema
         elif "structured_output" in accepted:
-            extra["structured_output"] = True
-        return tool(name=name, description=TOOL_DESCRIPTIONS[name.removeprefix("sentinel_")], **extra)
+            extra["structured_output"] = True  # needs a `dict[str, Any]` return: a bare `dict` is refused by real mcp
+        register = tool(name=name, description=TOOL_DESCRIPTIONS[name.removeprefix("sentinel_")], **extra)
+
+        def decorate(function):
+            registered = register(function)
+            if "structured_output" in extra:  # mcp 1 (fastmcp) / 2 (mcpserver): publish our schema, not the generic one
+                publish_output_schema(server, name, schema)
+            return registered
+
+        return decorate
 
     @tool(name="sentinel_doctor", description=TOOL_DESCRIPTIONS["doctor"])
     def sentinel_doctor() -> dict:
@@ -968,17 +990,17 @@ def build_server():
     def sentinel_kb_search(project_id: str, query: str, kind: str = "", lens: str = "", status: str = "",
                            certainty: str = "", entity: str = "", change: str = "", source: str = "",
                            as_of: str = "", include_history: bool = False, response_format: str = "concise",
-                           limit: int = 10) -> dict:
+                           limit: int = 10) -> dict[str, Any]:
         return kb_search(project_id, query, kind, lens, status, certainty, entity, change, source, as_of,
                          include_history, response_format, limit)
 
     @kb_tool("sentinel_kb_get")
     def sentinel_kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
-                        response_format: str = "detailed") -> dict:
+                        response_format: str = "detailed") -> dict[str, Any]:
         return kb_get(project_id, piece_id, as_of, expand, response_format)
 
     @kb_tool("sentinel_kb_history")
-    def sentinel_kb_history(project_id: str, piece_id: str) -> dict:
+    def sentinel_kb_history(project_id: str, piece_id: str) -> dict[str, Any]:
         return kb_history(project_id, piece_id)
 
     if hasattr(server, "resource"):  # H29b R4: resources need a server that offers them (older mcp: tools only)

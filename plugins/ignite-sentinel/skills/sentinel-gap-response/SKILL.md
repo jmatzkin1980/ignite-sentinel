@@ -149,7 +149,7 @@ The same contract holds for assumptions (IMP-182). A **test before advancing** a
 
 ## Knowledge Base First (H29b)
 
-Before asking the client again, search the KB (`/knowledge PROJECT_ID --search "QUESTION"` or `sentinel_kb_search`). A gap opened with `kb_candidates` already has a cited piece that may answer it: the interview script lists it under "Confirm with the BA — already in the knowledge base". It is a candidate, not an answer: the gap closes only when the BA confirms it through `/resolve-gaps`. Evidence `none` means keep the gap open or use `[PENDING INPUT]`; never fill the answer in.
+Before asking the client again, search the KB (`/knowledge PROJECT_ID --search "QUESTION"` or `sentinel_kb_search`). A gap opened with `kb_candidates` already has a cited piece that may answer it: the interview export leaves it out of the client script and lists it on the BA-only page `gaps-interview-ba.md` ("Confirm with the BA — already in the knowledge base"), which never goes to the client. It is a candidate, not an answer: the gap closes only when the BA confirms it through `/resolve-gaps`. Evidence `none` means keep the gap open or use `[PENDING INPUT]`; never fill the answer in.
 
 ## Rounds, Kinds and Closure Reasons (IMP-257)
 
