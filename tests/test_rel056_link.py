@@ -269,7 +269,7 @@ def _open_change(base: Path) -> str:
 
 
 class TestStaleLinkedReaders(unittest.TestCase):
-    TOKEN = "TOKENEDITADOSINCONFIRMAR"
+    TOKEN = "".join(("TOKEN", "EDITADO", "SIN", "CONFIRMAR"))  # assembled at run time: the scanner reads the source
 
     def test_edited_linked_request_reaches_no_extraction_output_or_reader(self) -> None:
         from sentinel.extraction.inventory import _read_text
@@ -357,6 +357,29 @@ class TestExport(unittest.TestCase):
                     self.assertNotIn(CANARY, path.read_bytes().decode("utf-8", "ignore"), path.as_posix())
                     self.assertNotIn("originals", path.as_posix())
 
+    def test_a_secret_in_a_linked_file_refuses_before_the_main_export_is_written(self) -> None:
+        from unittest import mock
+
+        from sentinel import export
+        from sentinel.errors import GateRefusal
+
+        real = export.assert_no_leaks
+
+        def leaky(project_id, text, workspace, what):
+            if what.startswith("export bundle of"):
+                raise GateRefusal("a secret in a linked file")
+            return real(project_id, text, workspace, what)
+
+        with workdir():
+            base = _setup()
+            _add("sad.md", SAD)
+            ok("sources", PA, "--link", "L-01")
+            with mock.patch.object(export, "assert_no_leaks", leaky):
+                res = cli("export", PA, "--artifact", "gaps")
+            self.assertNotEqual(res.code, 0)
+            exports = base / "3_deliverables" / "exports"
+            self.assertEqual([p for p in exports.rglob("*") if p.is_file()], [], "nothing was written")
+
     def test_export_without_linked_rows_has_no_linked_folder(self) -> None:
         with workdir():
             base = _setup()
@@ -374,6 +397,36 @@ class TestExport(unittest.TestCase):
             exports = base / "3_deliverables" / "exports" / "linked"
             self.assertFalse((exports / "technology" / "sad.md").exists())
             self.assertIn("not bundled (stale)", (exports / "LINKED.md").read_text(encoding="utf-8"))
+
+
+class TestLinkedNext(unittest.TestCase):
+    """Final review I2: a hand-edited or missing library file is never fixed with `/sync --source` of the library path."""
+
+    def test_next_for_a_hand_edited_linked_file_points_to_the_library(self) -> None:
+        with workdir():
+            _setup()
+            lrow = _add("sad.md", SAD)
+            ok("sources", PA, "--link", "L-01")
+            Path(lrow["paths"][0]).write_text(EDITED, encoding="utf-8", newline="\n")
+            step = ok("next", PA).json
+            self.assertEqual(step["key"], "hand_edit")
+            self.assertTrue(step["command"].startswith(f"/library {CLIENT} --version L-01 "), step["command"])
+            self.assertNotIn("/sync", step["command"])
+            self.assertNotIn("/sync", step["text"] if "text" in step else json.dumps(step))
+
+    def test_a_missing_library_file_is_reported_by_status_and_next(self) -> None:
+        with workdir():
+            _setup()
+            lrow = _add("sad.md", SAD)
+            linked = ok("sources", PA, "--link", "L-01").json["row"]
+            Path(lrow["paths"][0]).unlink()
+            status = json.dumps(ok("status", PA).json)
+            self.assertIn("has no library file", status)
+            self.assertIn(linked["id"], status)
+            step = ok("next", PA).json
+            self.assertEqual(step["key"], "hand_edit")
+            self.assertNotIn("/sync", step["command"])
+            self.assertIn("missing", json.dumps(step))
 
 
 if __name__ == "__main__":

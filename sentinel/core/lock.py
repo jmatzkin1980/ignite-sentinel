@@ -145,7 +145,8 @@ def exclusive(command: str, workspace: Path, timeout: float | None = None) -> It
     library and, in turn, each linked project. This takes the lock of ``workspace`` on its own descriptor and gives it
     back on exit. A folder this thread already holds (its command scope, or an enclosing ``exclusive``) is not taken
     twice: the same process cannot lock a byte twice on Windows. Lock order: always the client library first, then a project
-    (never a project and then the library: two commands would deadlock); `/library` and `/sources --link` follow it.
+    (never a project and then the library: two commands would deadlock); `/library` follows it. `/sources --link` takes only
+    the project lock: it reads the library manifest unlocked, and the version/link race resolves either way.
     """
     held: set[str] = _STATE.__dict__.setdefault("held", set())
     key = os.path.normcase(str(Path(workspace).resolve()))

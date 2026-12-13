@@ -494,12 +494,42 @@ HAND_EDIT_TEXT = {
 }
 
 
-def first_hand_edited_source(project_id: str) -> dict[str, str] | None:
-    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None."""
-    from .sources import hand_edited_sources
+LINKED_EDIT_TEXT = {
+    "en": (NEXT_STEPS["hand_edit"][0],
+           "{id} (linked to {library_id}) stands on the library file {path}, which changed after it was pinned. Nothing "
+           "reads the edit; restore the file, or register it in the library as a new version with "
+           "/library {client} --version {library_id} {path}."),
+    "es": ("Confirmar o revertir una fuente editada a mano",
+           "{id} (vinculada a {library_id}) se apoya en el archivo de la biblioteca {path}, que cambió después de fijarse. "
+           "Nada lee la edición; restaurá el archivo, o registralo en la biblioteca como versión nueva con "
+           "/library {client} --version {library_id} {path}."),
+}
+LINKED_MISSING_TEXT = {
+    "en": ("Restore a missing library file",
+           "{id} (linked to {library_id}) stands on the library file {path}, which is missing: its evidence is dropped. "
+           "Restore the file in the library."),
+    "es": ("Restaurar un archivo de la biblioteca que falta",
+           "{id} (vinculada a {library_id}) se apoya en el archivo de la biblioteca {path}, que no está: su evidencia "
+           "quedó fuera. Restaurá el archivo en la biblioteca."),
+}
 
-    edited = hand_edited_sources(project_id)
-    return {"id": str(edited[0]["source_id"]), "path": str(edited[0]["path"])} if edited else None
+
+def first_hand_edited_source(project_id: str) -> dict[str, Any] | None:
+    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None. A linked row
+    carries `linked`, `library_id` and `client`: the library owns its file, so the way out is `/library`, never `/sync`.
+    A linked row whose library file is gone follows (`missing`)."""
+    from .sources import hand_edited_sources, missing_linked_sources
+    from .workspace import workspace_path
+
+    found = (hand_edited_sources(project_id) or missing_linked_sources(project_id))
+    if not found:
+        return None
+    item = found[0]
+    result: dict[str, Any] = {"id": str(item["source_id"]), "path": str(item["path"])}
+    if item.get("linked"):
+        result.update(linked=True, missing=bool(item.get("missing")), library_id=str(item.get("library_id")),
+                      client=workspace_path(project_id).parent.parent.name)
+    return result
 
 
 def first_unsorted_source(project_id: str) -> str | None:
@@ -629,7 +659,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
     unsorted_id: str | None = None
-    hand_edit: dict[str, str] | None = None
+    hand_edit: dict[str, Any] | None = None
     if nothing_ingested(project_id, state):
         key = "ingest"
     elif (unsorted_id := first_unsorted_source(project_id)):
@@ -687,8 +717,15 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         command = command.replace("{id}", str(unsorted_id))
     if key == "hand_edit" and hand_edit is not None:
         title, text = HAND_EDIT_TEXT[project_language(project_id)]
-        text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
-        command = command.replace("{path}", hand_edit["path"])
+        if hand_edit.get("linked"):
+            title, text = (LINKED_MISSING_TEXT if hand_edit.get("missing") else LINKED_EDIT_TEXT)[project_language(project_id)]
+            text = text.format(id=hand_edit["id"], path=hand_edit["path"], library_id=hand_edit["library_id"],
+                               client=hand_edit["client"])
+            command = (f"/sources {project_id}" if hand_edit.get("missing") else
+                       f"/library {hand_edit['client']} --version {hand_edit['library_id']} {hand_edit['path']}")
+        else:
+            text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
+            command = command.replace("{path}", hand_edit["path"])
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):

@@ -63,6 +63,7 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
         _check_final_change(project_id, change_id)  # after the marks and the pending extraction, which say their own thing
     if change_id and artifact.lower() == "brief" and fmt == "md" and not final and verdict["deliverable"] == "final":
         verdict = {**verdict, "deliverable": "draft"}  # IMP-441 (D-24): the file says Status: draft without --final
+    precheck_linked(project_id)  # a secret in a linked file refuses before the main export file is written
     result = _export(project_id, artifact, fmt, source, verdict, change_id, final)
     linked = bundle_linked(project_id, _bundle_dir(base, result, change_id))  # R-b (spec §6, §8): a link is not self-contained
     if linked:
@@ -77,6 +78,24 @@ def _bundle_dir(base: Path, result: dict[str, str], change_id: str | None) -> Pa
     if result.get("format") == "mdx":
         return Path(result["path"])
     return _export_file(base, "x", change_id).parent
+
+
+def precheck_linked(project_id: str) -> None:
+    """Refuse (`assert_no_leaks`) when a pinned linked library file holds a secret: the check `bundle_linked` runs
+    before it writes, made first so a refused export leaves no main file behind either."""
+    from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+    from .sources import load_source_manifest
+
+    base = workspace_path(project_id)
+    for row in linked_rows(load_source_manifest(project_id)):
+        path = linked_file(base, row) if link_state(base, row) == LINK_PINNED else None
+        if path is None:
+            continue
+        try:
+            text = path.read_text(encoding="utf-8")
+        except (OSError, UnicodeDecodeError):
+            continue
+        assert_no_leaks(project_id, text, base, f"export bundle of {path.name}")
 
 
 def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:

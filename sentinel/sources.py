@@ -876,6 +876,27 @@ def _hand_edited_links(project_id: str, manifest: dict[str, Any]) -> list[dict[s
     return found
 
 
+def missing_linked_sources(project_id: str) -> list[dict[str, Any]]:
+    """R-b: a current linked row whose library file is gone. Its evidence is dropped (the link is never read); the BA
+    restores the file or removes the library entry's link. Nothing is written here."""
+    from .evidence_scope import LINK_MISSING, link_state
+
+    base = workspace_path(project_id)
+    manifest = load_source_manifest(project_id)
+    return [{"source_id": str(row["id"]), "path": str(row["link"]["path"]), "linked": True, "missing": True,
+             "library_id": str(row["link"].get("library_id"))}
+            for row in linked_rows(manifest) if link_state(base, row) == LINK_MISSING]
+
+
+def missing_link_message(project_id: str, item: dict[str, Any]) -> str:
+    source_id, path, library_id = item["source_id"], item["path"], item.get("library_id") or "L-NN"
+    return _text(_language(project_id),
+                 f"{source_id} (vinculada a {library_id}) no tiene su archivo en la biblioteca: {path} no está. Su "
+                 f"evidencia quedó fuera de lectura; restaurá el archivo en la biblioteca",
+                 f"{source_id} (linked to {library_id}) has no library file: {path} is missing. Its evidence is dropped "
+                 f"from every read; restore the file in the library")
+
+
 def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
     source_id, path = item["source_id"], item["path"]
     if item.get("linked"):  # the library owns the file: the project cannot register a new version of it
@@ -896,7 +917,8 @@ def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
 
 def candidate_version_notices(project_id: str) -> list[str]:
     """The /status and /health line per hand-edited source (`hand_edited_sources`)."""
-    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)]
+    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)] + [
+        missing_link_message(project_id, item) for item in missing_linked_sources(project_id)]
 
 
 def record_candidate_versions(project_id: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
