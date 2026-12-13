@@ -815,7 +815,7 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
 
 # --- rewriting path strings inside governed text --------------------------------------------------------------
 
-_PATH_CHARS = r"[^\s`'\"()<>|\[\]{},;]"
+_PATH_CHARS = r"(?:\\(?![nrt](?:[\s`'\"()<>|\[\]{},;]|$))|[^\s`'\"()<>|\[\]{},;\\])"  # a literal `\n` before a delimiter ends the path
 # Inside JSON text a backslash is an escape: `\\` is one separator, `\n` (or `\t`, `\"`) ends the path (Task 12).
 _JSON_PATH_CHARS = r"(?:\\\\|[^\s`'\"()<>|\[\]{},;\\])"
 _JSON_ESCAPE_BEFORE = r"|(?<=\\[nrt])"  # a path right after an escaped newline or tab starts a path too
