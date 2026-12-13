@@ -629,8 +629,28 @@ def _resolve(base: Path, relative: str) -> Path | None:
         return None
     for candidate in (base / relative, Path(relative)):
         if candidate.is_file():
+            if layout.is_library_key(_library_form(candidate)) and not _is_pinned_linked(base, candidate):
+                return None  # R-b: a library file is read only as a pinned file this project linked (stale = no text)
             return candidate
     return None
+
+
+def _library_form(path: Path) -> str:
+    """The repo-relative key of a library file ('' for any other path), however the path was written."""
+    from ..core.paths import _LIBRARY_FILE_RE
+
+    text = path.resolve().as_posix()
+    found = _LIBRARY_FILE_RE.match(text)
+    return found.group(1) if found else ""
+
+
+def _is_pinned_linked(base: Path, path: Path) -> bool:
+    import os
+
+    from ..evidence_scope import linked_evidence_files
+
+    wanted = os.path.normcase(os.path.realpath(path))
+    return any(os.path.normcase(os.path.realpath(p)) == wanted for p in linked_evidence_files(base))
 
 
 def _read_text(base: Path, relative: str) -> str | None:

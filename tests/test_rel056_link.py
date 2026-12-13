@@ -262,6 +262,78 @@ class TestEvidence(unittest.TestCase):
             self.assertNotIn(str(Path.cwd().as_posix()), texts.replace("\\\\", "/"), "memory keeps no machine path of the library")
 
 
+def _open_change(base: Path) -> str:
+    Path("outside").mkdir(exist_ok=True)
+    shutil.copy(FX / CHANGE_REQUEST, Path("outside") / CHANGE_REQUEST)
+    return ok("ingest", PA, "--source", str(Path("outside").resolve() / CHANGE_REQUEST), "--change").json["change_id"]
+
+
+class TestStaleLinkedReaders(unittest.TestCase):
+    TOKEN = "TOKENEDITADOSINCONFIRMAR"
+
+    def test_edited_linked_request_reaches_no_extraction_output_or_reader(self) -> None:
+        from sentinel.extraction.inventory import _read_text
+        from sentinel.source_versions import _read_row_text
+        from sentinel.workspace import workspace_path
+
+        with workdir():
+            base = _setup()
+            lrow = _add("pedido.md", "# Pedido compartido\n\nEl alta de proveedores exige validar el CUIT.\n", "request")
+            change = _open_change(base)
+            linked = ok("sources", PA, "--link", "L-01", "--change", change, "--role", "request").json["row"]
+            key = linked["link"]["path"]
+            ws = workspace_path(PA)
+            self.assertIn("validar el CUIT", _read_text(ws, key) or "")
+            Path(lrow["paths"][0]).write_text(f"# Pedido\n\nEl alta debe cumplir {self.TOKEN} siempre.\n", encoding="utf-8", newline="\n")
+            self.assertIsNone(_read_text(ws, key))
+            self.assertEqual(_read_row_text(linked), "")
+            cli("extract", PA, "--change", change)
+            seen = [p for p in ws.rglob("*") if p.is_file() and ".sentinel/cache" not in p.as_posix()
+                    and self.TOKEN in p.read_bytes().decode("utf-8", "ignore")]
+            self.assertEqual(seen, [])
+            Path(lrow["paths"][0]).write_text("# Pedido compartido\n\nEl alta de proveedores exige validar el CUIT.\n", encoding="utf-8", newline="\n")
+            self.assertIn("validar el CUIT", _read_text(ws, key) or "")
+
+    def test_by_baseline_target_resolves_only_a_valid_link(self) -> None:
+        from sentinel.changes import _baseline_target
+        from sentinel.workspace import workspace_path
+
+        with workdir():
+            _setup()
+            lrow = _add("sad.md", SAD)
+            _add("rubros.md", OTHER, "regulations")
+            ws = workspace_path(PA)
+            key, other = lrow["paths"][0], _add("sad2.md", SAD_V2)["paths"][0]
+            self.assertIsNone(_baseline_target(PA, ws, key), "not linked yet")
+            ok("sources", PA, "--link", "L-01")
+            found = _baseline_target(PA, ws, key)
+            self.assertIsNotNone(found)
+            self.assertTrue(found.is_file())
+            self.assertIsNone(_baseline_target(PA, ws, other), "another library file the project did not link")
+            Path(key).write_text(EDITED, encoding="utf-8", newline="\n")
+            self.assertIsNone(_baseline_target(PA, ws, key), "stale")
+
+
+class TestLibraryPathHelpers(unittest.TestCase):
+    def test_workspace_relative_and_absolute_library_branches(self) -> None:
+        from sentinel.core.paths import workspace_absolute, workspace_relative
+
+        with workdir():
+            _setup()
+            key = f"workspaces/{CLIENT}/library/1_sources/technology/sad.md"
+            absolute = (Path.cwd() / key).as_posix()
+            self.assertEqual(workspace_relative(PA, absolute), key)
+            self.assertEqual(workspace_relative(PA, "C:/other/checkout/" + key), key)
+            self.assertEqual(workspace_relative(PA, key), key)
+            self.assertEqual(workspace_absolute(PA, key), absolute)
+            other = "workspaces/OTROCLIENTE/library/1_sources/product/x.md"
+            self.assertEqual(workspace_relative(PA, other), other)
+            self.assertEqual(workspace_absolute(PA, other), (Path.cwd() / other).as_posix())
+            # a project path is untouched
+            own = f"workspaces/{CLIENT}/projects/{PA}/1_sources/request/a.md"
+            self.assertEqual(workspace_relative(PA, own), "1_sources/request/a.md")
+
+
 class TestExport(unittest.TestCase):
     def test_export_bundles_linked_files_without_originals(self) -> None:
         with workdir():

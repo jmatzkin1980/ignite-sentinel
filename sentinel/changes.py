@@ -864,7 +864,8 @@ def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
         relative = target.relative_to(base.resolve()).as_posix()
     except (OSError, ValueError):
         return None
-    if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
+    if (not layout.is_library_key(rel) and layout.is_under_sources(relative)
+            and relative.rstrip("/") not in ("", layout.rel("sources_root"))):
         return target
     row = row_for_path(load_source_manifest(project_id), rel, records=False)  # R1: never an outside original
     if row is not None and row.get("link"):

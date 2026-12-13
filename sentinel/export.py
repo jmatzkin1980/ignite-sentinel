@@ -98,11 +98,13 @@ def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
     for row in rows:
         state = link_state(base, row)
         entries.append((row, str(state), linked_file(base, row) if state == LINK_PINNED else None))
+    unchecked: set[Path] = set()
     for _row, _state, path in entries:  # refuse before writing: a secret in a library file never travels
         if path is not None:
             try:
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):
+                unchecked.add(path)  # what cannot be read as text cannot be checked for secrets: it is not bundled
                 continue
             assert_no_leaks(project_id, text, base, f"export bundle of {path.name}")
     written: list[Path] = []
@@ -115,14 +117,12 @@ def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
         kind = str(row.get("kind") or "")
         kind = kind if kind in layout.kinds() else layout.UNSORTED
         bundled = "-"
-        if path is not None:
+        if path is not None and path in unchecked:
+            bundled = "not bundled (not text: it cannot be checked for secrets)"
+        elif path is not None:
             target = folder / kind / path.name
             written.append(copy_file(path, target, root=export_dir))
-            media = path.parent / f"{path.stem}_media"
-            if media.is_dir():
-                for image in sorted(p for p in media.rglob("*") if p.is_file()):
-                    written.append(copy_file(image, folder / kind / media.name / image.relative_to(media), root=export_dir))
-            bundled = f"linked/{kind}/{path.name}"
+            bundled = f"linked/{kind}/{path.name}"  # its `_media` images are never bundled: they cannot be checked
         else:
             bundled = f"not bundled ({state})"
         lines.append(f"| {row['id']} | {link.get('library_id')} | {kind} | `{link.get('sha256')}` | `{link.get('path')}` | {bundled} |")
