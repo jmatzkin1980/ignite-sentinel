@@ -28,6 +28,7 @@ The example is **ALTA_PROV**, the made-up supplier registration project, in the 
 | "Prepare a context bundle about the approval threshold for the developers." | [Give an agent a focused bundle](#give-an-agent-a-focused-bundle) |
 | "What happened on ALTA_PROV recently? Last ten events." | [See what happened recently](#see-what-happened-recently) |
 | "Where did US-001 come from? Rebuild the traceability and show me the matrix." | [Traceability: where did this come from](#traceability-where-did-this-come-from) |
+| "Does the project already say who approves a high-value registration?" | [The knowledge base: typed pieces](#the-knowledge-base-typed-pieces) |
 | "I moved the project folder. Rebuild the search memory, then check health." | [You moved or cloned a project](#you-moved-or-cloned-a-project) |
 | "Is semantic memory installed? Turn it on." | [Search by meaning (semantic memory)](#search-by-meaning-semantic-memory) |
 | "The machine cannot install LanceDB. Does Sentinel still work?" | [When memory runs in degraded mode](#when-memory-runs-in-degraded-mode) |
@@ -335,6 +336,67 @@ Sentinel records evidence, staleness and feedback. It does not run your tests an
 `2_work/knowledge_state.md` consolidates what is known by lens (`CONFIRMED`, `ASSUMED`, `OPEN`, `INFERRED`). `/resolve-gaps` and `/sync` rebuild it after confirmations or explicit invalidations. Impact reports name the affected `KLU-*` units and the stale downstream artifacts. Sentinel never invents a replacement fact: a validated assumption becomes confirmed because a gap answer closed it, and an invalidated assumption goes back to open until a BA supplies new evidence.
 
 When a change note carries scope cues such as "no longer", "replace", "out of scope" or "instead", `/sync` marks the affected links as suspicious and lists them in the impact report and in `/health`. A BA decides whether to regenerate. If a semantic embedder is active, `/sync` also lists assumptions that look related to the change by meaning, as **Associative Impact Candidates (BA review)**. These are suggestions only; nothing is closed or invalidated automatically.
+
+## The knowledge base: typed pieces
+
+The knowledge base (KB) is the list of **pieces**: small, typed and cited facts that the governed artifacts already state. A piece is never invented: it exists only because a decision, a glossary term, a harvest entry, a prototype screen, an extracted rule or an answered gap says it, and it always carries the `F-NN:line` of its citation.
+
+**Tell the assistant:** "Does ALTA_PROV already say who approves a high-value registration?"
+
+```text
+/knowledge ALTA_PROV --search "who approves a high-value registration"
+/knowledge ALTA_PROV --list --kind decision
+/knowledge ALTA_PROV --show decision:GAP-SCOPE --expand 1
+/knowledge ALTA_PROV --history term:cuit
+/knowledge ALTA_PROV --show term:cuit --as-of 2026-12-13T12:00:00+00:00
+```
+
+### Kinds, by lens
+
+| Lens | Kinds (examples) |
+|---|---|
+| `interactions` | `decision`, `feedback`, `commitment`, `question_raised` |
+| `design` | `screen`, `journey`, `journey_step`, `behaviour`, `message`, `component` |
+| `technical` | `service`, `endpoint`, `contract`, `data_entity`, `field`, `format`, `system_fact` |
+| `business` | `business_rule`, `regulation`, `policy`, `term`, `actor`, `requirement`, `acceptance_criterion`, `fact`, `assumption` |
+
+Filter with `--kind` and `--lens`. A piece id is stable and readable (`term:cuit`, `decision:GAP-SCOPE`).
+
+### Statuses and the four timestamps
+
+A piece is `current` (in force) or `superseded` (its statement changed, or nothing states it any more). Nothing is deleted: a superseded piece stays queryable with `--include-history`, `--history` or `--status superseded`. A search returns `current` and `contradicted` pieces by default.
+
+Each piece carries four times:
+
+| Time | Meaning |
+|---|---|
+| `valid_from` / `valid_to` | When the fact holds in the world, when the source says so. |
+| `recorded_at` | When Sentinel first recorded it. It does not move while the statement stays the same. |
+| `retracted_at` | When the piece stopped being stated. Empty while it is current. |
+
+`--as-of TIME` answers "what did the project know at that moment?" from `recorded_at` and `retracted_at`.
+
+### Where it lives and what feeds it
+
+The ledger is `.sentinel/state/discovery/knowledge_pieces.json`, one per project. It is rebuilt from the governed artifacts: closed decisions (a deterministic backfill, so a workspace from before 0.57 gets its pieces on the first `/reindex`), the prototype inventory, `/harvest`, the glossary, the `KLU-*` units of the knowledge ledger and a confirmed `/extract`. `/reindex` and the mutating commands refresh it; `/knowledge` never builds it. A project without a ledger answers `pieces: []` and `/reindex PROJECT_ID` as the next step.
+
+The ledger is the authority; the memory rows derived from it are an aid. A piece id never changes across `/reindex --full`, and LanceDB and the JSON fallback return the same hits.
+
+### Search before asking
+
+> [!IMPORTANT]
+> Search the KB (`/knowledge --search`, or `sentinel_kb_search` over MCP) before asking the BA or the client. The answer carries an `evidence` flag: `present` (cite the piece's `F-NN:line`), `weak` (a lead, not an answer) or `none`. With `none`, register a gap or `[PENDING INPUT]`; never answer.
+
+- **Candidates on new gaps.** When a gap opens, Sentinel looks its question up once and records the lookup in `.sentinel/state/discovery/kb_candidates.json` (one per project and one per change). Only a `current`, confirmed piece with `evidence: present` becomes a candidate. The gap stays `OPEN`: a candidate never closes or pre-decides it.
+- **The interview confirm block.** The client interview script lists those questions apart, under "Confirm with the BA — already in the knowledge base", with the piece and its citation. The BA confirms or corrects; only then does `/resolve-gaps` close the gap.
+- **Soft warning.** `/health` warns, without blocking, about a gap that was opened without a KB lookup.
+- **Retrieval plans.** The `/specs` and `/backlog` plans include a `kb` section, so generation reads the confirmed pieces too.
+
+### Plain `/retrieve` hides the pieces
+
+The pieces are also rendered into memory as documents of type `kb_<kind>` (`kb_term`, `kb_decision`...). A plain `/retrieve` does not return them, so they do not crowd out source passages. They appear when you give `--artifact-type kb_<kind>` or a `--trace-id`. To query the pieces as pieces, use `/knowledge`.
+
+The MCP tools `sentinel_kb_search`, `sentinel_kb_get`, `sentinel_kb_history` and the resources `sentinel://<project>/kb/core` and `sentinel://<project>/piece/<id>` are described in the [command reference](16-command-reference.md#knowledge-base-read-only); the `/knowledge` options are under [`knowledge`](16-command-reference.md#knowledge).
 
 ## Search by meaning (semantic memory)
 
