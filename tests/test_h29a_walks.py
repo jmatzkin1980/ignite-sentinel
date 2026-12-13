@@ -69,7 +69,7 @@ class TestInitDoors(unittest.TestCase):
                 self.assertTrue((base / folder).is_dir(), folder)
             for name in ("README.md", ".sentinel/state/state.json"):
                 self.assertTrue((base / name).is_file(), name)
-            self.assertEqual(load_json(base / ".sentinel" / "state" / "state.json").get("layout_version"), 2)
+            self.assertEqual(load_json(base / ".sentinel" / "state" / "state.json").get("layout_version"), 3)
             self.assertEqual([p.name for p in base.iterdir() if re.match(r"^0\d_", p.name)], [])
             self.assertFalse((Path("workspaces") / PA).exists())
 
@@ -413,7 +413,7 @@ class TestIndexesAndLayoutBlock(unittest.TestCase):
             ok("sync", PA)
             status = ok("status", PA)
             block = status.json["layout"]
-            self.assertEqual(block["layout_version"], 2)
+            self.assertEqual(block["layout_version"], 3)
             self.assertTrue(slash(str(block["readme"])).endswith("README.md"))
             self.assertIn("unsorted_sources", block)
             self.assertIn("open_changes", block)

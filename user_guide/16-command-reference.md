@@ -160,6 +160,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 | Every project command | The workspace does not exist | `Workspace not found ... Run /init` | 4 | `/init PROJECT_ID` |
 | Every command with a project | `PROJECT_ID` is invalid | `invalid PROJECT_ID 'x': use 1-64 letters, digits, '_' or '-' ... (for example ALTA_PROV)`. Known limit: English only, because no workspace exists yet to give a language | 3 | Fix the id |
 | Every project command | Another command holds the workspace | `Workspace ... is busy` | 6 | Wait, run again |
+| Every project command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` | The workspace is at layout 2 (0.55.0): `this workspace uses layout 2; run /migrate PROJECT --apply` (one step) | `/status` and `/next` print only that notice | 3 | `/migrate PROJECT_ID --apply` |
 | Every project command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` | The workspace is still in the 0.5x layout (numbered `0x_` folders) | `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`; `/status` and `/next` print only that notice and the `/migrate` step | 3 | `/migrate PROJECT_ID` (report), then `/migrate PROJECT_ID --apply` |
 | Every project command | `state.json` is missing or does not parse | `state.json ... is missing` / `... is not valid JSON` | 3 | Copy `.sentinel/state/state.json.bak` over `.sentinel/state/state.json`, or restore it from git ([Recovery](13-when-something-went-wrong.md)) |
 | Any command | A workspace JSON file does not parse | `<file> in workspace ... is not valid JSON` | 3 | Restore or regenerate the file named |
@@ -204,6 +205,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 | `/validate`, `/backlog-status`, `/quality` with `--override` | The file does not exist | `--override file not found: FILE` | 3 | Check the path |
 | `/validate` | Verdict is not `VALID` | (result printed) | 5 | Fix the findings or `--override` |
 | `/doctor` | Verdict is `FAIL` | (result printed) | 5 | Fix the failing checks |
+| `/migrate --apply` (layout 2 -> 3) | A story or epic of an open change already exists in its change folder with different content | the files in conflict | 4 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 | `/migrate --apply` | A file already exists in the new layout with different content (a workspace half moved by hand) | the files in conflict | 2 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 
 ## Command index
@@ -504,7 +506,9 @@ python -m sentinel /migrate ALTA_PROV --dry-run
 - `--client` is `_own`, `_template`, `projects` or `library`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
 - There is neither a 0.5x nor a migrated workspace for `PROJECT_ID` → exit 3.
 
-A second run on a workspace already migrated is a no-op (`already_v2`).
+A second run on a workspace already migrated is a no-op (`already_v3`).
+
+**0.55.0 -> 0.56.0 (layout 3).** A workspace migrated by 0.55.0 (`layout_version: 2`) needs one more step, and `/migrate PROJECT_ID --apply` does it: the epic (`EPIC-CHG-NNN.md`) and the stories (`US-*.md` with `change: CHG-NNN`) of every change that is still open move from `3_deliverables/backlog/` into `4_changes/CHG-NNN/3_deliverables/backlog/`, ids unchanged. The stories of a closed change stay in the project backlog. Until then every command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses layout 2; run /migrate PROJECT --apply: one step, moves the stories of open changes into their change folder`). Without `--apply` it writes only the report, with a section `layout v3` that lists each move. With `--apply` it refuses first (exit 4, nothing moved) when a destination already holds other content, backs up what it will move or rewrite (`.sentinel/cache/migration_v3_backup.zip`), journals each move (`.sentinel/cache/migration_v3_journal.json`; an interrupted run exits 6 and resumes on the next `--apply`), rewrites the paths that cite the moved files in `.sentinel/state/`, `2_work/` and `3_deliverables/` (a recorded hash tied to a rewritten file follows it), sets `layout_version: 3`, regenerates the indexes and the board (`/backlog-status`), and lists any citation no rule maps. A 0.5x workspace goes to layout 2 and then to layout 3 in the same `--apply`; a workspace already at layout 3 answers `already_v3` and exits 0.
 
 **You get.** The dry run: `moves` (the count of files that would move), `not_registered` (files the next `/sync` registers), `unmapped_files`, `unmapped_strings`, `rewrites`, `conflicts` and the `report` paths. `--apply`: `moved`, `backup`, `not_registered`, `unmapped_files`, `unmapped_strings`, `rewritten`, `notes`, `reindex` and the `report` paths.
 

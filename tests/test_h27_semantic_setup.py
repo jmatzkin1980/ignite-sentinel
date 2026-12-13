@@ -60,10 +60,10 @@ def no_fetch(url, dest, hosts, max_bytes):
 
 
 def _v2_project(root: Path, name: str) -> Path:
-    """A v2 project folder with its state (`layout_version: 2`), as /init leaves it."""
+    """A v2 project folder with its state (`layout_version: 3`), as /init leaves it."""
     base = workspace_path(name, root)
     (base / layout.rel("state")).parent.mkdir(parents=True)
-    (base / layout.rel("state")).write_text('{"layout_version": 2}', encoding="utf-8")
+    (base / layout.rel("state")).write_text('{"layout_version": 3}', encoding="utf-8")
     return base
 
 
@@ -201,7 +201,7 @@ class InstallTests(_Base):
             _v2_project(root, name)
         template = root / "workspaces" / layout.TEMPLATE_DIR / "projects" / "_project"  # the scaffold: never reindexed
         (template / layout.rel("state")).parent.mkdir(parents=True)
-        (template / layout.rel("state")).write_text('{"layout_version": 2}', encoding="utf-8")
+        (template / layout.rel("state")).write_text('{"layout_version": 3}', encoding="utf-8")
         (workspace_path("NOSTATE", root)).mkdir(parents=True)
         with mock.patch("sentinel.memory.reindex_workspace") as reindex:
             result = install_semantic_memory(home=self.home, manifest=self.manifest, fetch=self.fake_fetch(), root=root)

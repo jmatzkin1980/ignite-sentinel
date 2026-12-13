@@ -37,7 +37,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-LAYOUT_VERSION = 2
+LAYOUT_VERSION = 3  # R-b (0.56.0): 3 = the stories and epic of an open change live in its change folder
 DOORS = ("1_sources", "2_work", "3_deliverables", "4_changes")
 STATE, CACHE = ".sentinel/state", ".sentinel/cache"
 DEFAULT_CLIENT, TEMPLATE_DIR = "_own", "_template"
@@ -137,6 +137,8 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("migration_report_md", "", "2_work/migration_report.md"),
     _f("migration_backup", "", f"{CACHE}/migration_backup.zip"),
     _f("migration_journal", "", f"{STATE}/migration_journal.json"),  # /migrate --apply: the step it resumes from
+    _f("migration_v3_backup", "", f"{CACHE}/migration_v3_backup.zip"),  # R-b: the layout 2 -> 3 step
+    _f("migration_v3_journal", "", f"{CACHE}/migration_v3_journal.json"),
     _d("unmapped_dir", "", UNMAPPED_DIR),
     _d("originals_dir", "", f"{CACHE}/originals"),
     _d("extracted_dir", "", f"{STATE}/extracted"),
@@ -930,21 +932,29 @@ def _rewrite_bare(chunk: str, bare: re.Pattern[str], convert: Callable[[str], st
     return bare.sub(on_bare, chunk)
 
 
-def is_legacy_workspace(base: Path) -> bool:
-    """True for a 0.5x workspace: a root ``state.json``, a state without ``layout_version: 2``, or a project
-    folder straight under ``workspaces/`` (not ``workspaces/<client>/projects/``)."""
+def workspace_layout_version(base: Path) -> int:
+    """The layout of a workspace folder: 0 for a 0.5x one (a root ``state.json``, a state without ``layout_version``, or
+    a project folder straight under ``workspaces/``), else its ``layout_version`` (2, 3). A folder with no state, or an
+    unreadable one, answers the current version: it is not a workspace /migrate can upgrade."""
     from .io import read_json
 
     base = Path(base)
     if (base / "state.json").is_file():
-        return True
+        return 0
     v2_state = base / STATE / "state.json"
     if not v2_state.is_file():
-        return False
+        return LAYOUT_VERSION
     if base.parent.name == "workspaces" and base.name != TEMPLATE_DIR:
-        return True
+        return 0
     try:
         data = read_json(v2_state, {}) or {}
-    except ValueError:  # an unreadable v2 state is not a 0.5x workspace: the command's state reader names the fix
-        return False
-    return not (isinstance(data, dict) and data.get("layout_version") == LAYOUT_VERSION)
+    except ValueError:  # an unreadable state is not an old layout: the command's state reader names the fix
+        return LAYOUT_VERSION
+    version = data.get("layout_version") if isinstance(data, dict) else None
+    return version if isinstance(version, int) and not isinstance(version, bool) else 0
+
+
+def is_legacy_workspace(base: Path) -> bool:
+    """True for a workspace older than ``LAYOUT_VERSION`` (0.5x, or layout 2 until /migrate moves the stories of its open
+    changes into their change folder): it runs only what leads to /migrate."""
+    return workspace_layout_version(base) < LAYOUT_VERSION

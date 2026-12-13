@@ -374,14 +374,17 @@ class TestV2Paths(unittest.TestCase):
             v2 = root / "_own" / "projects" / "PROV_PORTAL"
             (v2 / ".sentinel" / "state").mkdir(parents=True)
             state = v2 / ".sentinel" / "state" / "state.json"
-            state.write_text(json.dumps({"layout_version": 2}), encoding="utf-8")  # injects: no command writes v2 state yet
+            state.write_text(json.dumps({"layout_version": 3}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertFalse(layout.is_legacy_workspace(v2))
             # another size than before: read_json caches by mtime and size
             state.write_text(json.dumps({"layout_version": 1, "project_id": "PROV_PORTAL"}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertTrue(layout.is_legacy_workspace(v2))
+            state.write_text(json.dumps({"layout_version": 2, "project_id": "PROV_PORTAL", "x": 1}), encoding="utf-8")  # injects: no command writes layout 2 any more
+            self.assertTrue(layout.is_legacy_workspace(v2))  # R-b: layout 2 runs only what leads to /migrate
+            self.assertEqual(layout.workspace_layout_version(v2), 2)
             moved = root / "LAB"
             (moved / ".sentinel" / "state").mkdir(parents=True)
-            (moved / ".sentinel" / "state" / "state.json").write_text(json.dumps({"layout_version": 2}), encoding="utf-8")  # injects: no command writes v2 state yet
+            (moved / ".sentinel" / "state" / "state.json").write_text(json.dumps({"layout_version": 3}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertTrue(layout.is_legacy_workspace(moved))  # a v2 project straight under workspaces/
             self.assertTrue(layout.is_legacy_workspace(FIXTURE))
 

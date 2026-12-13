@@ -128,14 +128,30 @@ TEXT_LEGACY = {
            "notice": "This workspace uses the 0.5x layout (numbered 0x_ folders). No other command runs until it is migrated.",
            "step": "Next step: /migrate {project} (shows the report), then /migrate {project} --apply."},
 }
+# R-b (0.56.0): a workspace of layout 2 needs one step: the stories of its open changes move into their change folder.
+TEXT_LAYOUT2 = {
+    "es": {"refusal": "este workspace usa el layout 2; corré /migrate {project} --apply: un solo paso, mueve las historias "
+                      "de los cambios abiertos a la carpeta de su cambio",
+           "notice": "Este workspace usa el layout 2. Ningún otro comando corre hasta migrarlo.",
+           "step": "Próximo paso: /migrate {project} --apply (un solo paso: mueve las historias de los cambios abiertos a "
+                   "la carpeta de su cambio; /migrate {project} muestra antes el reporte)."},
+    "en": {"refusal": "this workspace uses layout 2; run /migrate {project} --apply: one step, moves the stories of open "
+                      "changes into their change folder",
+           "notice": "This workspace uses layout 2. No other command runs until it is migrated.",
+           "step": "Next step: /migrate {project} --apply (one step: it moves the stories of open changes into their "
+                   "change folder; /migrate {project} shows the report first)."},
+}
 
 
 def _legacy_language(workspace: Path) -> str:
-    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there)."""
+    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there); a layout 2 workspace
+    from its own state."""
     from .core.io import read_json
 
     try:
         data = read_json(Path(workspace) / layout.CATALOG["state"].legacy, {}) or {}
+        if not data:
+            data = read_json(layout.artifact_path(Path(workspace), "state"), {}) or {}
     except ValueError:
         data = {}
     return "es" if isinstance(data, dict) and data.get("project_language") == "es" else "en"
@@ -148,14 +164,17 @@ def legacy_workspace_guard(args, argv: list[str]) -> int:
     from .errors import InputError
 
     project = args.project_id
-    text = TEXT_LEGACY[_legacy_language(workspace_path(project))]
+    base = workspace_path(project)
+    table = TEXT_LAYOUT2 if layout.workspace_layout_version(base) >= 2 else TEXT_LEGACY
+    text = table[_legacy_language(base)]
     if args.command in ("status", "next"):
         print(text["notice"])
         print(text["step"].format(project=project))
         return EXIT_OK
     if args.command in LEGACY_ALLOWED:
         return run_command(args, argv)
-    raise InputError(text["refusal"].format(project=project), next_step=f"/migrate {project}")
+    step = f"/migrate {project} --apply" if table is TEXT_LAYOUT2 else f"/migrate {project}"
+    raise InputError(text["refusal"].format(project=project), next_step=step)
 
 
 def command_workspace(args) -> Path | None:

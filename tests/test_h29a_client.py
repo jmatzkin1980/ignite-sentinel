@@ -45,7 +45,7 @@ class TestInitWithClient(unittest.TestCase):
                 self.assertTrue((project / "1_sources" / kind).is_dir(), kind)
             state = load_json(project / ".sentinel" / "state" / "state.json")
             self.assertEqual(state["client_id"], CLIENT)
-            self.assertEqual(state["layout_version"], 2)
+            self.assertEqual(state["layout_version"], 3)
             self.assertFalse((WS / OWN / "projects" / PORTAL).exists())
             self.assertFalse((WS / PORTAL).exists())
             # the client is created once: a second project of COMPRAS keeps its marker as it was

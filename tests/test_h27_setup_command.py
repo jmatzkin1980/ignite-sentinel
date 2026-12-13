@@ -116,7 +116,7 @@ class SetupCommandTests(unittest.TestCase):
     def test_reindex_failure_keeps_model_and_warns(self) -> None:
         ws = workspace_path("ALPHA", self.root)
         (ws / layout.rel("state")).parent.mkdir(parents=True)
-        (ws / layout.rel("state")).write_text('{"layout_version": 2}', encoding="utf-8")
+        (ws / layout.rel("state")).write_text('{"layout_version": 3}', encoding="utf-8")
         with mock.patch.object(semantic_setup.memory, "reindex_workspace", side_effect=RuntimeError("boom")):
             code, out, _ = run_cli_err(["/setup", "--semantic-memory", "--offline-from", str(self._source()), "--root", str(self.root)])
         self.assertEqual(code, 0)
