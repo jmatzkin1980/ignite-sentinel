@@ -217,6 +217,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("maturity_report", "01_discovery/requirement_maturity_report.md", "2_work/requirement_maturity_report.md"),
     _f("knowledge_state_json", "01_discovery/knowledge_state.json", f"{STATE}/discovery/knowledge_state.json"),
     _f("knowledge_state_md", "01_discovery/knowledge_state.md", "2_work/knowledge_state.md"),
+    _f("kb_pieces_json", "", f"{STATE}/discovery/knowledge_pieces.json"),
     _f("statement_ledger", "01_discovery/statement_ledger.json", f"{STATE}/discovery/statement_ledger.json"),
     _f("contradictions", "01_discovery/contradictions.md", "2_work/contradictions.md"),
     _f("glossary_json", "01_discovery/glossary.json", f"{STATE}/discovery/glossary.json"),
