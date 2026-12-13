@@ -41,6 +41,8 @@ LINE_TEXT: dict[str, dict[str, str]] = {
         "implementation_feedback_open": "El feedback de implementación abierto bloquea el DoD de {rest}.",
         "needs_context_strict": "El proyecto tiene {chunks} fragmentos indexados pero ningún paquete de contexto de foco {pack}; consultá la "
                                 "recuperación enfocada en lugar de leer artefactos completos.{tail}",
+        "kb_lookup_strict": "{count} gap(s) OPEN se abrieron sin consulta a la base de conocimiento: {ids_es}. "
+                            "Corré {cmd} para registrar la consulta antes de preguntarle al cliente.",
         # warnings
         "domain_context_changed": "El contexto de dominio cambió después de generar el backlog; corré /reindex y recuperá contexto enfocado "
                                   "antes de la entrega a implementación. Regenerá el backlog sólo si el cambio afecta materialmente el alcance, "
@@ -71,6 +73,8 @@ LINE_TEXT: dict[str, dict[str, str]] = {
         "backlog_privacy_warned": "Hallazgo del escaneo de privacidad del backlog en {path}:{line} ({kind}).",
         "needs_context_soft": "El proyecto tiene {chunks} fragmentos indexados pero ningún paquete de contexto de foco {pack}; consultá la "
                               "recuperación enfocada en lugar de leer artefactos completos.{tail}",
+        "kb_lookup_soft": "{count} gap(s) OPEN se abrieron sin consulta a la base de conocimiento: {ids_es}. "
+                            "Corré {cmd} para registrar la consulta antes de preguntarle al cliente.",
         # the two synthetic lines
         "initialized_dirty": "Todavía no se ingestó nada. Corré /ingest {pid} --source PATH.",
         "unclassified": "Hallazgo sin clasificar: {key}",
@@ -156,6 +160,8 @@ def _extras(code: str, groups: dict[str, str], key: str) -> dict[str, str]:
         return {"units": f" Unidades de conocimiento afectadas: {units}." if units else ""}
     if code == "semantic_change_review":
         return _semantic(groups)
+    if code in {"kb_lookup_strict", "kb_lookup_soft"}:
+        return {"ids_es": re.sub(r", \+(\d+) more$", r", +\1 más", groups["ids"])}
     if code in {"needs_context_strict", "needs_context_soft"}:
         return _needs_context(groups)
     if code == "domain_context_changed":

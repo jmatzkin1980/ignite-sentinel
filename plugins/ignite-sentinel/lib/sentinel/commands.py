@@ -147,6 +147,26 @@ def _init(p: argparse.ArgumentParser) -> None:
     p.add_argument("--client", metavar="CLIENT", help="create the project under workspaces/<CLIENT>/projects/ (default _own)")
 
 
+def _knowledge(p: argparse.ArgumentParser) -> None:
+    p.add_argument("project_id")
+    mode = p.add_mutually_exclusive_group(required=True)
+    mode.add_argument("--list", action="store_true", help="the pieces of the knowledge base (current and contradicted by default)")
+    mode.add_argument("--show", metavar="PIECE_ID", help="one piece, as of --as-of when given, with --expand N hops of neighbours")
+    mode.add_argument("--history", metavar="PIECE_ID", help="every version of a piece, oldest first")
+    mode.add_argument("--search", metavar="QUERY", help="search the pieces; the result says whether evidence exists (none/weak/present)")
+    p.add_argument("--kind", action="append", metavar="KIND", help="filter by piece kind (repeatable)")
+    p.add_argument("--lens", action="append", metavar="LENS", help="filter by lens (repeatable)")
+    p.add_argument("--status", action="append", metavar="STATUS", help="filter by status (repeatable; default current and contradicted)")
+    p.add_argument("--change", metavar="CHG-NNN", help="only the pieces of this change")
+    p.add_argument("--source", metavar="F-NN", help="only the pieces citing this source")
+    p.add_argument("--entity", help="only the pieces about this entity")
+    p.add_argument("--as-of", help="the knowledge base as it stood at this UTC ISO-8601 time")
+    p.add_argument("--include-history", action="store_true", help="include superseded versions")
+    p.add_argument("--format", choices=("concise", "detailed"), default="concise")
+    p.add_argument("--limit", type=int, default=10)
+    p.add_argument("--expand", type=int, default=0, help="--show: neighbour hops (max 2)")
+
+
 def _retrieve(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--query")
@@ -487,6 +507,7 @@ REGISTRY: tuple[Command, ...] = (
     Command("init", EXEMPT, _init, exempt_reason="creates the workspace (state.json) that the protocol log needs", skill="sentinel-discovery"),
     Command("ingest", MUTATING, _ingest, skill="sentinel-discovery"),
     Command("retrieve", READ_ONLY, _retrieve, skill="sentinel-sync"),
+    Command("knowledge", READ_ONLY, _knowledge, mcp=False, skill="sentinel-sync"),
     Command("sync", MUTATING, _sync, skill="sentinel-sync", skill_variants=(("--change", "sentinel-sync §Change sync"),)),
     Command("resolve-gaps", MUTATING, _resolve_gaps, skill="sentinel-gap-response"),
     Command("annotate", MUTATING, _project_source_change, skill="sentinel-annotate", skill_variants=(("--change", "sentinel-annotate §Change"),)),

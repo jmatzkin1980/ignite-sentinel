@@ -129,6 +129,7 @@ _ENTRIES: tuple[Entry, ...] = (
     _d("memory_dir", "memory.lancedb", f"{CACHE}/memory"),
     _f("memory_json", "memory.lancedb/memory.json", f"{CACHE}/memory/memory.json"),
     _f("memory_artifact_manifest", "memory.lancedb/artifact_manifest.json", f"{CACHE}/memory/artifact_manifest.json"),
+    _f("kb_pieces_table_json", "", f"{CACHE}/memory/kb_pieces_table.json"),
     _d("series_work_dir", ".series_work", f"{CACHE}/series"),
     # --- v2 only: generated indexes, migration, redaction and extraction (spec §3.3, §7, §9) ---
     _f("project_readme", "", "README.md"),
@@ -217,6 +218,8 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("maturity_report", "01_discovery/requirement_maturity_report.md", "2_work/requirement_maturity_report.md"),
     _f("knowledge_state_json", "01_discovery/knowledge_state.json", f"{STATE}/discovery/knowledge_state.json"),
     _f("knowledge_state_md", "01_discovery/knowledge_state.md", "2_work/knowledge_state.md"),
+    _f("kb_pieces_json", "", f"{STATE}/discovery/knowledge_pieces.json"),
+    _f("kb_candidates", "", f"{STATE}/discovery/kb_candidates.json", scope="both"),  # H29b R4: KB lookups of new gaps
     _f("statement_ledger", "01_discovery/statement_ledger.json", f"{STATE}/discovery/statement_ledger.json"),
     _f("contradictions", "01_discovery/contradictions.md", "2_work/contradictions.md"),
     _f("glossary_json", "01_discovery/glossary.json", f"{STATE}/discovery/glossary.json"),

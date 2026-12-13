@@ -1,6 +1,10 @@
 """KB golden set (REL-053 R1): the fixture is well formed, the eval runner is deterministic,
 and retrieval quality stays above the floors measured after the R1 fixes.
 
+H29b R2 adds `kb_items` (typed pieces through `knowledge.search`): recall in the top 5, the evidence flag on
+abstain and weak items, and identical results on both backends. The R1 floors below are untouched: rendering the
+pieces into ba_memory must not move them.
+
 Floors = AFTER value measured by tests/evals/run_kb_evals.py (24 scored items) minus 0.05,
 per backend; stale@5 and duplicate@5 must stay at 0, and every as_of / include_history
 item must reach its expected sources in the top 5.
@@ -76,6 +80,25 @@ class FixtureTests(unittest.TestCase):
             self.assertRegex(row["registered_at"], r"^\d{4}-\d{2}-\d{2}T")
 
 
+class KBItemFixtureTests(unittest.TestCase):
+    def test_kb_items_shape(self):
+        items = kb.load_kb_items()
+        self.assertEqual(len({i["id"] for i in items}), len(items))
+        recall = [i for i in items if i.get("expected_pieces")]
+        abstain = [i for i in items if i.get("expect_abstain")]
+        self.assertGreaterEqual(len(recall), 5)
+        self.assertGreaterEqual(len(abstain), 3)
+        for group in (recall, abstain):
+            self.assertEqual({i["lang"] for i in group}, {"es", "en"})
+        for item in items:
+            self.assertEqual(sum(bool(item.get(k)) for k in ("expected_pieces", "expect_abstain", "expect_evidence")), 1, item["id"])
+
+    def test_fixture_state_is_synthetic_compras(self):
+        state = kb.load_kb_state()
+        self.assertEqual({"glossary", "klu", "harvest"}, set(state))
+        self.assertTrue(all(unit["status"] in {"CONFIRMED", "ASSUMED"} for unit in state["klu"]))
+
+
 class _RunnerChecks:
     backend = ""
 
@@ -127,8 +150,41 @@ class _RunnerChecks:
             self.assertEqual(item["first_relevant_rank"], 1, (item_id, item["top5"]))
 
 
+    def test_kb_expect_abstain_gives_evidence_none(self):
+        rows = [i for i in self.first["kb"]["items"] if i["status"] == "abstain"]
+        self.assertGreaterEqual(len(rows), 3)
+        for row in rows:
+            self.assertEqual((row["evidence"], row["top5"]), ("none", []), row["id"])
+
+    def test_kb_items_recall(self):
+        rows = [i for i in self.first["kb"]["items"] if i["status"] == "scored"]
+        self.assertGreaterEqual(len(rows), 5)
+        for row in rows:
+            self.assertEqual(row["recall@5"], 1.0, (row["id"], row["top5"]))
+            self.assertEqual(row["evidence"], "present", row["id"])
+        agg = self.first["kb"]["aggregate"]
+        self.assertGreaterEqual(agg["mrr"], 0.85)
+        self.assertEqual(agg["evidence_none_on_recall_items"], 0)
+
+    def test_kb_shared_domain_words_are_weak_not_present(self):
+        rows = [i for i in self.first["kb"]["items"] if i["status"] == "graded"]
+        self.assertGreaterEqual(len(rows), 3)
+        for row in rows:
+            self.assertTrue(row["passed"], (row["id"], row["evidence"]))
+
+    def test_kb_search_used_the_requested_backend(self):
+        used = {i["search_backend"] for i in self.first["kb"]["items"] if i["evidence"] != "none"}
+        self.assertEqual(used, {self.search_backend})
+
+    def test_r1_floors_hold_with_pieces_rendered_into_memory(self):
+        # the workspace holds typed pieces (ledger + KB- documents); the chunk ranking the floors measure ignores them
+        self.assertGreater(self.first["kb"]["aggregate"]["scored"], 0)
+        self.test_metric_floors()
+
+
 class JsonBackendEvalTests(_RunnerChecks, unittest.TestCase):
     backend = "json"
+    search_backend = "json"
 
     def test_uses_the_json_index(self) -> None:
         self.assertEqual(self.first["retrieval_backend"], "json-hybrid")
@@ -137,9 +193,19 @@ class JsonBackendEvalTests(_RunnerChecks, unittest.TestCase):
 @unittest.skipUnless(HAS_LANCEDB, "lancedb not installed")
 class LanceDBBackendEvalTests(_RunnerChecks, unittest.TestCase):
     backend = "lancedb"
+    search_backend = "lancedb"
 
     def test_uses_lancedb(self) -> None:
         self.assertEqual(self.first["retrieval_backend"], "lancedb-hybrid")
+
+    def test_kb_results_identical_on_both_backends(self) -> None:
+        other = kb.run_backend("json", kb.load_layout(), kb.load_golden())["kb"]
+
+        def view(report):
+            return [{k: v for k, v in item.items() if k != "search_backend"} for item in report["items"]]
+
+        self.assertEqual(view(self.first["kb"]), view(other))
+        self.assertEqual(self.first["kb"]["aggregate"], other["aggregate"])
 
 
 class ScoringTests(unittest.TestCase):

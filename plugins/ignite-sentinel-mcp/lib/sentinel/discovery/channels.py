@@ -219,6 +219,13 @@ def validate_agent_gaps(data: dict, raw_text: str, lenses_dir=None, origin: str 
     return validated
 
 
+def _kb_lookups(project_id: str, added: list[dict[str, str]]) -> dict[str, list[str]]:
+    """H29b R4: look the gaps this run opened up in the knowledge base (recorded; the gaps stay open)."""
+    from ..knowledge.candidates import candidate_map, record_lookups
+
+    return candidate_map(record_lookups(project_id, added))
+
+
 def _record_sweep(base: Path, channel: str, data: dict, gaps: list[dict[str, str]], log_path: Path | None = None) -> None:
     from ..agent_sweep import record_sweep
 
@@ -466,6 +473,7 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
         merged_new = [gap for gap in sunk["gaps"] if gap["id"] in added]
         skipped = sunk["skipped"]
         merged = sunk["gaps"]
+        kb_found = dict(sunk.get("kb_candidates") or {})
         annotations_dir = paths["annotations"]
         log_path = paths["annotation_log"]
     else:
@@ -481,6 +489,7 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
+        kb_found = _kb_lookups(project_id, merged_new)
         annotations_dir = layout.artifact_path(base, "annotations_dir")
         log_path = layout.artifact_path(base, "agent_annotation_log")
 
@@ -539,6 +548,8 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
     }
     if change_id is not None:
         result["change_id"] = change_id
+    if kb_found:
+        result["kb_candidates"] = kb_found
     return result
 
 
@@ -713,6 +724,7 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
         merged_new = [gap for gap in sunk["gaps"] if gap["id"] in added]
         skipped = sunk["skipped"]
         merged = sunk["gaps"]
+        kb_found = dict(sunk.get("kb_candidates") or {})
         challenges_dir = paths["challenges"]
         report_path = paths["challenge_report"]
     else:
@@ -728,6 +740,7 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
+        kb_found = _kb_lookups(project_id, merged_new)
         challenges_dir = layout.artifact_path(base, "challenges_dir")
         report_path = layout.artifact_path(base, "challenge_report")
 
@@ -786,6 +799,8 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
     }
     if change_id is not None:
         result["change_id"] = change_id
+    if kb_found:
+        result["kb_candidates"] = kb_found
     return result
 
 
@@ -1110,6 +1125,7 @@ def apply_scrutiny(
         merged_new: list[dict[str, str]] = [gap for gap in sunk["gaps"] if gap["id"] in added]
         skipped: list[str] = sunk["skipped"]
         merged = sunk["gaps"]
+        kb_found = dict(sunk.get("kb_candidates") or {})
         store_dir = paths["scrutiny"]
         report_path = paths["scrutiny_report"]
     else:
@@ -1125,6 +1141,7 @@ def apply_scrutiny(
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
+        kb_found = _kb_lookups(project_id, merged_new)
         store_dir = layout.artifact_path(base, str(spec["store_key"]))
         report_path = layout.artifact_path(base, str(spec["report_key"]))
 
@@ -1198,4 +1215,6 @@ def apply_scrutiny(
     else:
         result["scrutiny_id"] = report_id
         result["scrutiny_report"] = str(report_path.as_posix())
+    if kb_found:
+        result["kb_candidates"] = kb_found
     return result

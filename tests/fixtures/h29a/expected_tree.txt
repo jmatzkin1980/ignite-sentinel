@@ -16,6 +16,8 @@
 .sentinel/state/discovery/development_readiness.json
 .sentinel/state/discovery/gap_elicitation.json
 .sentinel/state/discovery/glossary.json
+.sentinel/state/discovery/kb_candidates.json
+.sentinel/state/discovery/knowledge_pieces.json
 .sentinel/state/discovery/knowledge_state.json
 .sentinel/state/discovery/statement_ledger.json
 .sentinel/state/source_manifest.json

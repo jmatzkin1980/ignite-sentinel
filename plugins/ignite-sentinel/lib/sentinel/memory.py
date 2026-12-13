@@ -4,6 +4,7 @@ import math
 import re
 import json
 import os
+import sys
 from hashlib import blake2b, sha256
 from collections import Counter
 from contextlib import contextmanager
@@ -77,6 +78,11 @@ EPISODIC_ARTIFACT_TYPES = {
     *(context_kind_spec(kind)[0] for kind in ("answers", "meetings", "conversations")),
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
+# H29b R2: artifact types of the typed knowledge pieces rendered into memory (`kb_term`, `kb_decision`...).
+KB_ARTIFACT_PREFIX = "kb_"
+# 0.57.0 (BA ruling "only in workflows"): the /retrieve workflows whose results include the rendered pieces; any other
+# workflow, and every internal retrieve (generation, packs, discovery), keeps them out of the chunk ranking.
+KB_RETRIEVE_WORKFLOWS = frozenset({"specs", "backlog", "implementation"})
 # 0.53.0 (D2): memory row statuses. Rows are marked, never deleted; "current" is what a
 # default retrieve serves. Nothing sets `contradicted` yet (reserved).
 CURRENT_STATUSES = ("active", "contradicted")
@@ -1393,6 +1399,7 @@ class ContextBroker:
         kind: str | None = None,
         change_id: str | None = None,
         client_id: str | None = None,
+        include_kb: bool = False,
     ) -> list[dict[str, Any]]:
         # 0.53.0 (D2): by default only current rows (active, contradicted); an explicit
         # status, `include_history` or `as_of` reach the marked ones. One filter decides
@@ -1414,6 +1421,7 @@ class ContextBroker:
             client_id=client_id,
             **legacy_mark_keys(self.project_id),
         )
+        filters["include_kb"] = bool(include_kb)  # 0.57.0: KB pieces join only where the caller opts in
         lancedb_candidates = self._lancedb_candidates(query, limit=max(limit * 4, 20), filters=filters)
         query_tokens = set(tokenize(lexical_text(query)))  # R24: a query composed from a document quotes its paths too
         query_vector = text_vector(lexical_text(query))
@@ -1622,6 +1630,7 @@ class ContextBroker:
         kind: str | None = None,
         change_id: str | None = None,
         client_id: str | None = None,
+        include_kb: bool = False,
     ) -> dict[str, Any]:
         results = self.retrieve(
             query,
@@ -1643,6 +1652,7 @@ class ContextBroker:
             kind=kind,
             change_id=change_id,
             client_id=client_id,
+            include_kb=include_kb,
         )
         pack = {
             "project_id": self.project_id,
@@ -1914,6 +1924,18 @@ def reindex_workspace(project_id: str, full: bool = False, optimize: bool = Fals
         decisions = index_change_decisions(project_id, broker=broker, full=full)  # IMP-410
         indexed = [*indexed, *decisions["indexed"]]
         skipped = [*skipped, *decisions["skipped"]]
+        # H29b R2 (R-7): the pieces ledger is refreshed here too; the table and the KB- documents are derived from it.
+        # A failure of this derived index never fails /reindex.
+        try:
+            from .knowledge.refresh import refresh_kb
+
+            refresh_kb(project_id, broker, force=True, full=full)
+            from .protocols import record_missing_kb_lookups
+
+            record_missing_kb_lookups(project_id)  # M5: /reindex records the lookups the gate asks for
+        except Exception as exc:  # noqa: BLE001 - memory is retrieval, never authority
+            print(f"sentinel warning: could not refresh the knowledge pieces ({exc}); run /reindex {project_id}.",
+                  file=sys.stderr)
         broker.mark_sources(source_status_marks(project_id))
     return {
         "project_id": project_id,
@@ -2638,6 +2660,12 @@ def chunk_passes_filters(chunk: dict[str, Any], filters: dict[str, Any]) -> bool
     `invalid_at` empty or later, any status), and the default keeps the current rows.
     """
     if filters["artifact_type"] and chunk.get("artifact_type") != filters["artifact_type"]:
+        return False
+    if (not filters["artifact_type"] and not filters["trace_id"] and not filters.get("include_kb")
+            and str(chunk.get("artifact_type") or "").startswith(KB_ARTIFACT_PREFIX)):
+        # H29b R2: a rendered knowledge piece restates a statement its sources already carry; served only to a query
+        # that asks for it (an artifact type, or a trace id such as a piece id or an F-NN), never mixed into the
+        # chunk ranking that specs, backlog and packs read.
         return False
     if filters["domain"] and chunk.get("domain") != filters["domain"]:
         return False

@@ -31,6 +31,9 @@ class _FakeServer:
 
         return decorator
 
+    def resource(self, uri, **_):
+        return lambda fn: fn
+
     def run(self, **kwargs):
         self.run_calls.append(kwargs)
 
@@ -90,7 +93,7 @@ class McpVersionTests(unittest.TestCase):
         v2 = self._build(_modules_v2("mcpserver"))
         v1 = self._build(_modules_v1())
         self.assertEqual(sorted(v2.tools), sorted(v1.tools))
-        self.assertEqual(len(v2.tools), 43)  # R-b sentinel_library, R-b sentinel_change, H29a sentinel_migrate, IMP-404 sentinel_cross, IMP-402 sentinel_extract, IMP-262 sentinel_harvest, IMP-263 sentinel_split, IMP-274 sentinel_prototype
+        self.assertEqual(len(v2.tools), 46)  # H29b R4 kb_search, kb_get, kb_history; R-b sentinel_library, R-b sentinel_change, H29a sentinel_migrate, IMP-404 sentinel_cross, IMP-402 sentinel_extract, IMP-262 sentinel_harvest, IMP-263 sentinel_split, IMP-274 sentinel_prototype
 
     def test_missing_dependency_message(self) -> None:
         from sentinel import mcp as sentinel_mcp

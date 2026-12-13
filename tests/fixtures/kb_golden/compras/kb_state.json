@@ -1,0 +1,160 @@
+{
+ "glossary": [
+  {
+   "term": "Tax id",
+   "definition": "Supplier tax identifier (CUIT in Argentina), 11 digits, mandatory and unique per supplier; identificación tributaria del proveedor.",
+   "canonical": "tax_id",
+   "not_confuse": "Bank account",
+   "source": "F-01",
+   "inferred": false
+  },
+  {
+   "term": "Umbral de aprobación",
+   "definition": "Monto anual estimado de compras a partir del cual el alta de un proveedor pasa a la cola de aprobación de la Jefatura de Compras (approval threshold).",
+   "canonical": "approval_threshold",
+   "not_confuse": "",
+   "source": "F-08",
+   "inferred": false
+  },
+  {
+   "term": "Approvals queue",
+   "definition": "Work list of the Head of Purchasing with the registrations above the approval threshold.",
+   "canonical": "",
+   "not_confuse": "",
+   "source": "F-01",
+   "inferred": true
+  }
+ ],
+ "klu": [
+  {
+   "id": "KLU-001",
+   "lens": "business",
+   "statement": "The approval threshold is 80,000 USD of estimated annual purchases.",
+   "status": "CONFIRMED",
+   "evidence": {
+    "trace_id": "F-08",
+    "quote": "The approval threshold is 80,000."
+   },
+   "links": [
+    {
+     "type": "seed",
+     "target": "SEED-001"
+    }
+   ]
+  },
+  {
+   "id": "KLU-002",
+   "lens": "business",
+   "statement": "Treasury validates the bank account within two working days of the registration being approved.",
+   "status": "CONFIRMED",
+   "evidence": {
+    "trace_id": "F-02",
+    "quote": "Treasury validates the bank account within two working days of the registration being approved."
+   },
+   "links": [
+    {
+     "type": "seed",
+     "target": "SEED-002"
+    }
+   ]
+  },
+  {
+   "id": "KLU-003",
+   "lens": "business",
+   "statement": "A draft older than 60 days is deleted automatically.",
+   "status": "ASSUMED",
+   "evidence": {
+    "trace_id": "F-15",
+    "quote": "A draft older than 60 days is deleted automatically."
+   },
+   "links": [
+    {
+     "type": "assumption",
+     "target": "ASM-001"
+    }
+   ]
+  },
+  {
+   "id": "KLU-004",
+   "lens": "business",
+   "statement": "A rejected registration can be resubmitted only once; a second rejection closes it.",
+   "status": "CONFIRMED",
+   "evidence": {
+    "trace_id": "F-02",
+    "quote": "A rejected registration can be resubmitted only once; a second rejection closes it."
+   },
+   "links": [
+    {
+     "type": "seed",
+     "target": "SEED-004"
+    }
+   ]
+  },
+  {
+   "id": "KLU-005",
+   "lens": "business",
+   "statement": "Un alta rechazada puede reenviarse una sola vez; un segundo rechazo la cierra.",
+   "status": "CONFIRMED",
+   "evidence": {
+    "trace_id": "F-01",
+    "quote": "A rejected registration must keep the rejection reason and can be resubmitted once."
+   },
+   "links": [
+    {
+     "type": "seed",
+     "target": "SEED-005"
+    }
+   ]
+  },
+  {
+   "id": "KLU-006",
+   "lens": "business",
+   "statement": "Un alta que espera más de 5 días hábiles en la cola de aprobaciones envía un recordatorio por e-mail a la Jefatura de Compras.",
+   "status": "CONFIRMED",
+   "evidence": {
+    "trace_id": "F-13",
+    "quote": "the system shall send an e-mail reminder to the Head of Purchasing and to the Purchasing analyst."
+   },
+   "links": [
+    {
+     "type": "seed",
+     "target": "SEED-006"
+    }
+   ]
+  }
+ ],
+ "harvest": [
+  {
+   "line": "7",
+   "block": "B8",
+   "kind": "fact",
+   "ref": "technical-survey-as-is:technical-survey-as-is.md",
+   "text": "There is no approval workflow; approvals are e-mails.",
+   "source_id": "F-05"
+  },
+  {
+   "line": "13",
+   "block": "B2",
+   "kind": "fact",
+   "ref": "technical-survey-as-is:technical-survey-as-is.md",
+   "text": "Table PURCH.SUPPLIER stores TAX_ID as a unique VARCHAR2(11).",
+   "source_id": "F-05"
+  },
+  {
+   "line": "30",
+   "block": "B1",
+   "kind": "fact",
+   "ref": "technical-survey-as-is:technical-survey-as-is.md",
+   "text": "The internal tax registry service is a read-only REST service used today by Accounting.",
+   "source_id": "F-05"
+  },
+  {
+   "line": "25",
+   "block": "B2",
+   "kind": "not_found",
+   "ref": "technical-survey-as-is:technical-survey-as-is.md",
+   "text": "Table PURCH.APPROVAL_REQUEST does not exist yet.",
+   "source_id": "F-05"
+  }
+ ]
+}

@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 from urllib.parse import unquote
 
-from sentinel.commands import COMMANDS, VIEW_ARTIFACTS, build_parser
+from sentinel.commands import BY_NAME, COMMANDS, VIEW_ARTIFACTS, build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 GUIDE = ROOT / "user_guide"
@@ -200,9 +200,12 @@ class GuideStructureTests(unittest.TestCase):
     def test_counts_match_the_registry(self):
         tool_names = mcp_tool_names()
         tools = len(tool_names)
-        with_tool = tools - 1  # every tool is a command's, except `sentinel_gap_elicitation`
+        no_tool = {name for name, command in BY_NAME.items() if not command.mcp}
+        # /setup can download; /knowledge is served by the kb_* tools, not by a mirror of the command (H29b R2)
+        self.assertEqual(no_tool, {"setup", "knowledge"}, "the only commands without an MCP tool")
+        with_tool = len(COMMANDS) - len(no_tool)
         self.assertIn("gap_elicitation", tool_names)
-        self.assertEqual(len(COMMANDS), with_tool + 1, "/setup (no tool) is the only command without an MCP tool")
+        self.assertGreaterEqual(tools - with_tool, 1, "every command with a tool has one, plus the tools with no command")
         expected = {
             "commands": {len(COMMANDS), with_tool},
             "tools": {tools},

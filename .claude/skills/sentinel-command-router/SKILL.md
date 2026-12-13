@@ -64,6 +64,7 @@ Translate short chat commands into Sentinel CLI executions.
 - `/sync PROJECT_ID --change CHG-NNN [--source PATH --role ROLE [--supersedes F-NN]] [--note "NOTE"]`
 - `/cross PROJECT_ID --change CHG-NNN [--kind KIND --claims PATH [--delta]]`
 - `/retrieve PROJECT_ID --query "TEXT" --workflow WORKFLOW`
+- `/knowledge PROJECT_ID --list | --show PIECE_ID | --history PIECE_ID | --search "QUERY"`
 - `/reindex PROJECT_ID`
 - `/specs PROJECT_ID [--change CHG-NNN]`
 - `/self-review PROJECT_ID --source FINDINGS.json`
@@ -149,7 +150,7 @@ When a command leaves the user a decision or a next step, end with one short que
 - `/brief`: use `sentinel-project-brief`.
 - `/context-request`: use `sentinel-domain-request`. A request is `CTX-NNN`: `active` -> `answered` (also when a file synced with `/sync --source` cites the id in its text; the `--note` is not read for it) -> `closed`, or `obsolete`; an `active` request cannot be closed directly, and closing needs a reason.
 - `/next`: give the step in one line with its command; it is the same decision as `next_action` in `/status`. If `needs_input` is not empty, fill those flags with the BA's words first; never run a command with a placeholder value.
-- `/sync`, `/retrieve`, `/reindex`: use `sentinel-sync`. A `/sync --source` of content already loaded answers `already_loaded` (its `F-NN` and `CHG-NNN`) and writes nothing; a `sentinel warning:` about prose means the note changed nothing until it is rewritten as gap answers or passed with `--analysis`.
+- `/sync`, `/retrieve`, `/knowledge`, `/reindex`: use `sentinel-sync`. A `/sync --source` of content already loaded answers `already_loaded` (its `F-NN` and `CHG-NNN`) and writes nothing; a `sentinel warning:` about prose means the note changed nothing until it is rewritten as gap answers or passed with `--analysis`.
 - `/dashboard` and `/view`: use `sentinel-views`.
 - `/specs`: use `sentinel-specs`.
 - `/self-review`: use `sentinel-self-review` to author the cited findings/decisions JSON before executing.

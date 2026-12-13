@@ -349,7 +349,7 @@ When something is waiting on you, the agent closes with one question and a few o
 | Terminal | `python -m sentinel /init ALTA_PROV` | The Python package | `.\installers\sentinel.ps1 /init ALTA_PROV` or `sh installers/sentinel.sh /init ALTA_PROV` when `python` is missing | [Install](02-install.md#path-e-terminal-only-no-agent) |
 | MCP client | Call the tool `sentinel_init` with `project_id` | `python -m sentinel.mcp` (clone, needs `.[mcp]`) or the `ignite-sentinel-mcp` plugin | Not applicable | [MCP](18-appendix-integrations.md#mcp) |
 
-All surfaces run the same 43 commands. The MCP server offers 43 tools: every command except `/setup`, plus the tool for gap elicitation. The full list with flags is in the [command reference](16-command-reference.md).
+All surfaces run the same 44 commands. The MCP server offers 46 tools: every command except `/setup` and `/knowledge`, plus the tool for gap elicitation and the three read-only knowledge tools. The full list with flags is in the [command reference](16-command-reference.md).
 
 ## Intent map
 

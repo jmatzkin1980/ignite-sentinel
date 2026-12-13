@@ -147,6 +147,10 @@ Every `/resolve-gaps` pass metabolizes the confirmed knowledge and returns a `kn
 
 The same contract holds for assumptions (IMP-182). A **test before advancing** assumption can carry "cited cheapest-validation candidates" in `2_work/assumptions.md` (and `cheapest_test_candidates` in `assumptions_projection.json`) — the smallest experiments that would validate it. A **candidate cheapest test is not a validation**: proposing one never moves the assumption. The assumption only flips `ASSUMED` → `VALIDATED`/`INVALIDATED` through the governed channels — this `/resolve-gaps` pass (via a closed linked gap, reported as `validated_assumptions` above), `/sync`, or an explicit BA decision. Present candidates as prompts for the BA to run, never as evidence that the assumption has been tested.
 
+## Knowledge Base First (H29b)
+
+Before asking the client again, search the KB (`/knowledge PROJECT_ID --search "QUESTION"` or `sentinel_kb_search`). A gap opened with `kb_candidates` already has a cited piece that may answer it: the interview export leaves it out of the client script and lists it on the BA-only page `gaps-interview-ba.md` ("Confirm with the BA — already in the knowledge base"), which never goes to the client. It is a candidate, not an answer: the gap closes only when the BA confirms it through `/resolve-gaps`. Evidence `none` means keep the gap open or use `[PENDING INPUT]`; never fill the answer in.
+
 ## Rounds, Kinds and Closure Reasons (IMP-257)
 
 - **Ask in rounds.** `python -m sentinel /gaps PROJECT_ID --top 5` gives the next batch: scope > security and privacy > UX > technical, one decision per question, the recommended option first and "leave pending" last. Ask exactly those, not the whole list.

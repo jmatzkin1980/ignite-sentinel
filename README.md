@@ -93,7 +93,8 @@ You rarely type these: ask in your own words and the assistant runs them. The [c
 - **Set up and move:** `/doctor`, `/setup` (the optional local search model), `/init`, `/migrate` (a workspace from before 0.55, or a 0.55.0 one with open changes), `/library` (documents shared by a client's projects), `/dashboard`.
 - **From request to brief:** `/ingest`, `/sync`, `/sources`, `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/stakeholders`, `/harvest`, `/cross`, `/extract`, `/maturity`, `/brief`, `/context-request`, `/split`, `/prototype`, `/change` (close a finished change).
 - **From brief to backlog:** `/specs`, `/compose`, `/self-review`, `/backlog`, `/refine-backlog`, `/backlog-status`, `/story-status`, `/implementation-feedback`, `/quality`.
-- **Check, find and show:** `/status`, `/next`, `/health`, `/validate`, `/trace`, `/reindex`, `/retrieve`, `/view`, `/export`.
+- **Check, find and show:** `/status`, `/next`, `/health`, `/validate`, `/trace`, `/reindex`, `/retrieve`, `/knowledge`, `/view`, `/export`.
+- **Knowledge base:** `/knowledge` searches, lists and traces the typed, cited pieces the project already states (decisions, terms, rules, screens, harvest entries). Search it before asking the client: evidence `none` means open a gap, never answer. See [Traceability and memory](user_guide/17-traceability-and-memory.md#the-knowledge-base-typed-pieces).
 
 ## For IT and security
 
