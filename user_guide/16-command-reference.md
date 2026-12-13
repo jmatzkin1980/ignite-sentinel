@@ -33,7 +33,7 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 42 tools: the 41 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 43 tools: the 42 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
