@@ -127,7 +127,7 @@ class ChangeFlow(SnapshotWorkspaceCase):
         self.assertEqual(backlog_out["change_requests"], [])
         self.assertEqual(backlog_out["stale"], [])
         self.assertEqual(backlog_out["report"]["pass_to_pass"], BACKLOG_PASS_TO_PASS)
-        backlog_dir = layout.artifact_path(workspace_path("BORR"), "backlog_dir")
+        backlog_dir = layout.artifact_path(workspace_path("BORR"), "backlog_dir", change=cid)  # R-b: the change's own folder
         self.assertTrue((backlog_dir / f"{BACKLOG_EPIC}.md").exists())
         covered = []
         for story_id in BACKLOG_STORIES:

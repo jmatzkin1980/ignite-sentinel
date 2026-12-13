@@ -315,9 +315,9 @@ _ENTRIES: tuple[Entry, ...] = (
        "2_work/compositions/regeneration_report.md", "change"),
     _f("accepted_blocks", "03_specs/compositions/accepted_blocks.json", f"{STATE}/compositions/accepted_blocks.json",
        "change"),
-    # --- 04_backlog (change stories stay in the project backlog in R-a, spec §9) ---
+    # --- 04_backlog (change stories and epic live in the change folder while it is open, R-b) ---
     _d("backlog_dir", "04_backlog", "3_deliverables/backlog", "both", v2_json=f"{STATE}/backlog"),
-    _f("backlog_item", "04_backlog/{name}.md", "3_deliverables/backlog/{name}.md", "release"),
+    _f("backlog_item", "04_backlog/{name}.md", "3_deliverables/backlog/{name}.md", "both"),
     _f("backlog_board", "04_backlog/BACKLOG.md", "3_deliverables/backlog/BACKLOG.md", "release"),
     _f("slice_plan_md", "04_backlog/SLICE-PLAN.md", "3_deliverables/backlog/SLICE-PLAN.md", "both"),
     _f("status_log", "04_backlog/status_log.md", "3_deliverables/backlog/status_log.md", "release"),

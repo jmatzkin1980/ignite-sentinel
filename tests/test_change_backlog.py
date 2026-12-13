@@ -31,8 +31,13 @@ def backlog_dir(project: str) -> Path:
     return layout.artifact_path(workspace_path(project), "backlog_dir")
 
 
+def change_dir(project: str, change_id: str = "CHG-001") -> Path:
+    """R-b: the stories and the epic of an open change live in its own folder."""
+    return layout.artifact_path(workspace_path(project), "backlog_dir", change=change_id)
+
+
 def story(project: str, story_id: str) -> str:
-    return (backlog_dir(project) / f"{story_id}.md").read_text(encoding="utf-8")
+    return (change_dir(project) / f"{story_id}.md").read_text(encoding="utf-8")
 
 
 def readiness(project: str) -> dict:
@@ -62,7 +67,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.assertEqual(res["stories"], ["US-001", "US-002"])  # IMP-416: one story per functionality x delta
         self.assertEqual(res["epic"], "EPIC-CHG-001")
         self.assertEqual((res["change_requests"], res["stale"], res["warnings"]), ([], [], []))
-        epic = (backlog_dir("BORR") / "EPIC-CHG-001.md").read_text(encoding="utf-8")
+        epic = (change_dir("BORR") / "EPIC-CHG-001.md").read_text(encoding="utf-8")
         self.assertIn("guardar borrador", epic.lower())
         self.assertFalse((backlog_dir("BORR") / "EPIC-001.md").exists())
         covered: list[str] = []
@@ -107,8 +112,8 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         self.assertNotIn("prd", res["next_step"].lower())
         self.assertIn("BACKLOG.md", res["next_step"])
         board = (backlog_dir("BORR") / "BACKLOG.md").read_text(encoding="utf-8")
-        self.assertIn("EPIC-CHG-001", board)
-        self.assertIn("US-002", board)
+        self.assertIn("CHG-001: 2 stories open in 4_changes/CHG-001/3_deliverables/backlog", board)  # R-b: a line, not the stories
+        self.assertNotIn("US-002", board)
 
     def test_unchanged_rows_become_pass_to_pass(self):
         res = self.run_backlog()
@@ -152,12 +157,12 @@ class ChangeBacklog(SnapshotWorkspaceCase):
     def test_rerun_with_same_inputs_is_identical(self):
         self.run_backlog()
         files = ["EPIC-CHG-001.md", "US-001.md", "US-002.md"]
-        before = {n: (backlog_dir("BORR") / n).read_text(encoding="utf-8") for n in files}
+        before = {n: (change_dir("BORR") / n).read_text(encoding="utf-8") for n in files}
         context = (layout.artifact_path(workspace_path("BORR"), "backlog_generation", change=self.cid)).read_text(encoding="utf-8")
         self.run_backlog()
         self.run_backlog()
         for name, text in before.items():
-            self.assertEqual((backlog_dir("BORR") / name).read_text(encoding="utf-8"), text, name)
+            self.assertEqual((change_dir("BORR") / name).read_text(encoding="utf-8"), text, name)
         after = (layout.artifact_path(workspace_path("BORR"), "backlog_generation", change=self.cid)).read_text(encoding="utf-8")
         self.assertEqual(after, context)
 
@@ -168,7 +173,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         second = self.run_backlog()
         self.assertEqual(second["stories"], ["US-001"])
         self.assertEqual(second["report"]["removed"], ["US-002"])
-        self.assertFalse((backlog_dir("BORR") / "US-002.md").exists())
+        self.assertFalse((change_dir("BORR") / "US-002.md").exists())
         self.assertEqual(story("BORR", "US-001").count("US-001"), kept.count("US-001"))
         self.assertEqual([i["story_id"] for i in readiness("BORR")["stories"]], ["US-001"])
         self.assertNotIn("US-002", state("BORR")["story_lifecycle"])
@@ -191,7 +196,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         with self.assertRaises(GateRefusal) as caught:
             compile_change_backlog("BORR", self.cid)
         self.assertEqual(caught.exception.next_step, f"/specs BORR --change {self.cid}")
-        self.assertFalse((backlog_dir("BORR") / "EPIC-CHG-001.md").exists())
+        self.assertFalse((change_dir("BORR") / "EPIC-CHG-001.md").exists())
 
     def test_refusal_after_forget_keeps_memory_indexed(self):
         from sentinel.memory import ContextBroker
@@ -215,7 +220,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
             compile_change_backlog("BORR", self.cid)
         self.assertIn("2 gap(s) bloqueante(s)", str(caught.exception))
         self.assertEqual(caught.exception.next_step, f"/resolve-gaps BORR --change {self.cid}")
-        self.assertFalse((backlog_dir("BORR") / "EPIC-CHG-001.md").exists())
+        self.assertFalse((change_dir("BORR") / "EPIC-CHG-001.md").exists())
 
     def test_refuses_when_specs_are_stale(self):
         answer("BORR", self.cid, "b.md", EXTRA)  # a new row after /specs --change
@@ -227,7 +232,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
                 compile_change_backlog("BORR", self.cid)
             self.assertIn(fragment, str(caught.exception))
             self.assertEqual(caught.exception.next_step, f"/specs BORR --change {self.cid}")
-        self.assertFalse((backlog_dir("BORR") / "EPIC-CHG-001.md").exists())
+        self.assertFalse((change_dir("BORR") / "EPIC-CHG-001.md").exists())
         run_ok(["specs", "BORR", "--change", self.cid])
         self.assertEqual(len(self.run_backlog()["stories"]), 2)  # IMP-416: the extra ADDED row joins its group
 
@@ -237,7 +242,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
         update_state("BORR", changes=changes)
         res = self.run_backlog()
         self.assertTrue(res["next_step"].startswith("Review the board"))
-        epic = (backlog_dir("BORR") / "EPIC-CHG-001.md").read_text(encoding="utf-8")
+        epic = (change_dir("BORR") / "EPIC-CHG-001.md").read_text(encoding="utf-8")
         self.assertIn("Deliver the change CHG-001", epic)
         self.assertIn("## Preserved behavior", epic)
         n = len(parse_frontmatter(story("BORR", "US-001"))["source_units"])
@@ -269,7 +274,7 @@ class ChangeBacklog(SnapshotWorkspaceCase):
             code = cli_main(["backlog", "BORR"])
         self.assertEqual(code, 4)
         self.assertIn(f"/backlog BORR --change {self.cid}", err.getvalue() + out.getvalue())
-        self.assertFalse((backlog_dir("BORR") / "EPIC-CHG-001.md").exists())
+        self.assertFalse((change_dir("BORR") / "EPIC-CHG-001.md").exists())
 
 
 class ChangeBacklogWithProject(SnapshotWorkspaceCase):
@@ -302,11 +307,11 @@ class ChangeBacklogWithProject(SnapshotWorkspaceCase):
 
     def test_project_backlog_after_change_keeps_change_stories(self):
         run_ok(["backlog", "MIX", "--change", self.cid])
-        change_files = {n: (backlog_dir("MIX") / n).read_text(encoding="utf-8")
+        change_files = {n: (change_dir("MIX") / n).read_text(encoding="utf-8")
                         for n in ("US-003.md", "US-004.md", f"EPIC-{self.cid}.md")}
         run_ok(["backlog", "MIX"])
         for name, text in change_files.items():
-            self.assertEqual((backlog_dir("MIX") / name).read_text(encoding="utf-8"), text)
+            self.assertEqual((change_dir("MIX") / name).read_text(encoding="utf-8"), text)
         self.assertEqual(state("MIX")["story_lifecycle"]["US-004"]["status"], "Draft")
         items = {i["story_id"] for i in readiness("MIX")["stories"]}
         # H29a Task 10a: the change's request and answers live in `4_changes/CHG-001/1_sources/`, so the project's backlog

@@ -27,7 +27,7 @@ SOURCE_UNITS_BLOCK = re.compile(r"^source_units:\n(?:  - .*\n)+", re.MULTILINE)
 
 
 def backlog_dir(project: str) -> Path:
-    return layout.artifact_path(workspace_path(project), "backlog_dir")
+    return layout.artifact_path(workspace_path(project), "backlog_dir", change="CHG-001")  # R-b: the change's own folder
 
 
 def front_of(project: str, story_id: str) -> dict:

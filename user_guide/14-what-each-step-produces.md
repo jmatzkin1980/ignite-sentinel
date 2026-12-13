@@ -109,7 +109,7 @@ If you answer in `2_work/` itself (you fill the answer fields of a copy of the i
 
 ### A change to something already built
 
-A change keeps all its material in `4_changes/CHG-nnn/`, with its own `1_sources/`, `2_work/` and `3_deliverables/`. In this release the stories of a change still live in the project backlog (`3_deliverables/backlog/`), tagged with their change; an explicit step that closes a change comes in a later release. Sentinel assigns the id: the tables below show `CHG-001`, which is what a workspace that only holds changes gives its first one. Only `/ingest --change` takes a change number. Every event is numbered `EVT-nnn`, inside a change too: what `/sync`, `/story-status`, `/implementation-feedback`, `/resolve-gaps` and `/refine-backlog` record, a story marked `Stale` and a delta of acceptance criteria. So the first change of a workspace that ran the project flow is also `CHG-001`, and each new change takes the next number. A workspace written before 0.50.0 keeps the `CHG-nnn` ids its events took then: it stays valid, nothing is renumbered, and a new change never reuses one of those numbers. Read the id from the `/ingest --change` result or from `/next`, and use it wherever the commands below say `CHG-001`. The steps run in the order `/next ALTA_PROV --change CHG-nnn` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
+A change keeps all its material in `4_changes/CHG-nnn/`, with its own `1_sources/`, `2_work/` and `3_deliverables/`. The stories and the epic of a change live in `4_changes/CHG-nnn/3_deliverables/backlog/` while the change is open, tagged with their change; closing the change moves them into the project backlog (`3_deliverables/backlog/`). Sentinel assigns the id: the tables below show `CHG-001`, which is what a workspace that only holds changes gives its first one. Only `/ingest --change` takes a change number. Every event is numbered `EVT-nnn`, inside a change too: what `/sync`, `/story-status`, `/implementation-feedback`, `/resolve-gaps` and `/refine-backlog` record, a story marked `Stale` and a delta of acceptance criteria. So the first change of a workspace that ran the project flow is also `CHG-001`, and each new change takes the next number. A workspace written before 0.50.0 keeps the `CHG-nnn` ids its events took then: it stays valid, nothing is renumbered, and a new change never reuses one of those numbers. Read the id from the `/ingest --change` result or from `/next`, and use it wherever the commands below say `CHG-001`. The steps run in the order `/next ALTA_PROV --change CHG-nnn` gives them; the [flow and step matrix](15-flow-step-matrix.md) lists that order.
 
 | Tell the assistant | Command | What goes in | What comes out |
 |---|---|---|---|
@@ -126,7 +126,7 @@ A change keeps all its material in `4_changes/CHG-nnn/`, with its own `1_sources
 | "Consolidate the brief" | `/extract ALTA_PROV --change CHG-001 --consolidate ../compras/consolidation.md` | The replacement texts, with quotes. | `.sentinel/state/changes/CHG-001/extraction/consolidation.json`; confirm each one with `--confirm-replacement`. |
 | "Seal the brief" | `/export ALTA_PROV --artifact brief --change CHG-001 --final` | The brief of the change, its seal. | **`4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md`**. |
 | "Prepare the specs of the change" | `/specs ALTA_PROV --change CHG-001` | The brief of the change. | **`4_changes/CHG-001/3_deliverables/specs/specs.md`**, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `specs/units/SPEC-U-nnn.md`, `.sentinel/state/changes/CHG-001/specs/change_specs_report.json`. |
-| "Prepare the stories of the change" | `/backlog ALTA_PROV --change CHG-001` | `4_changes/CHG-001/3_deliverables/specs/`. | `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md` (in the project backlog, tagged with the change), `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `.sentinel/state/changes/CHG-001/backlog/` (`backlog_generation.json`, `backlog_report.json`, `slice_plan.json`). |
+| "Prepare the stories of the change" | `/backlog ALTA_PROV --change CHG-001` | `4_changes/CHG-001/3_deliverables/specs/`. | `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-nnn.md` (tagged with the change) and `SLICE-PLAN.md`, `.sentinel/state/changes/CHG-001/backlog/` (`backlog_generation.json`, `backlog_report.json`, `slice_plan.json`). |
 | "Check the stories of the change" | `/quality ALTA_PROV --change CHG-001` | The stories of the change. | `4_changes/CHG-001/3_deliverables/tests/TC-nnn.md`, **`4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md`**. |
 
 ### Looking at things without changing them
@@ -189,7 +189,7 @@ The baseline (`linea_de_base`) and an earlier plan (`plan_previo`) of a change u
 
 | File | What it is | What to do | Written by |
 |---|---|---|---|
-| `3_deliverables/backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. | **Read** | `/backlog --change` |
+| `4_changes/CHG-nnn/3_deliverables/backlog/EPIC-CHG-nnn.md` | The epic of the change, with its story map. | **Read** | `/backlog --change` |
 | `3_deliverables/backlog/US-nnn.md` | One file per story; the story knows its change. | **Read**; change its status with `/story-status` | `/backlog --change` |
 | `3_deliverables/backlog/BACKLOG.md` | The board of the project backlog: `/backlog --change` also refreshes it. | **Read** | `/backlog --change` |
 | `.sentinel/state/discovery/glossary.json` | The domain glossary (project level). | Ignore | `/specs --change` |
@@ -519,7 +519,7 @@ Paths without a folder are in `3_deliverables/specs/`. Agent paragraphs accepted
 | `BACKLOG.md` | The board: totals, roll-up by epic, stories grouped by status. | BA, PM | Never edit (hook) | `/backlog`, `/story-status`, `/backlog-status` |
 | `EPIC-001.md` | The main epic with its story map and embedded stories (narrative, Given/When/Then criteria, Definition of Ready and Done, retrieval plan). | BA, reviewers | Never edit (hook) | `/backlog`; `/refine-backlog` adds an "Agent Backlog Refinements" section |
 | `EPIC-002-cross-cutting-enablers.md` | Optional epic for concrete cross-cutting foundations (shared UI structure, authentication, persistence, integration contracts). Only created when evidence names such work. | Tech lead | Never edit (hook) | `/backlog` |
-| `EPIC-CHG-nnn.md` | The epic of a change. In this release the stories of a change live here too, tagged with their change. | BA, reviewers | Never edit (hook) | `/backlog --change` |
+| `EPIC-CHG-nnn.md` | The epic of a change. The stories of a change live beside it, tagged with their change, while the change is open. | BA, reviewers | Never edit (hook) | `/backlog --change` |
 | `US-NNN.md` | One file per story, with lifecycle `status` and `owner` in the frontmatter. | Coding and test agents | Never edit (hook); change status with `/story-status` | `/backlog`, `/story-status`; `/refine-backlog` adds an "Agent Backlog Refinements" section to each story it targets; `/implementation-feedback` updates the Definition of Done items |
 | `SLICE-PLAN.md` | Implementation order: enabler phase, waves, checkpoints. | Delivery, planning agents | Never edit (hook) | `/backlog` |
 | `status_log.md` | Append-only log of story status changes. | PM | Never edit | `/story-status` |
@@ -641,7 +641,7 @@ The map `/migrate` applies, so you can find an old file:
 | `03_specs/self_review/` | `2_work/self_review/` |
 | `03_specs/compositions/` | `2_work/compositions/` (Markdown), `.sentinel/state/compositions/` (JSON) |
 | `03_specs/CHG-NNN/` | `4_changes/CHG-NNN/3_deliverables/specs/` (`prd.md` → `4_changes/CHG-NNN/3_deliverables/prd/`) |
-| `04_backlog/*.md` (EPIC, US, BACKLOG, SLICE-PLAN, status_log, deltas), `acceptance_evidence/` | `3_deliverables/backlog/` (the stories of a change too, in this release) |
+| `04_backlog/*.md` (EPIC, US, BACKLOG, SLICE-PLAN, status_log, deltas), `acceptance_evidence/` | `3_deliverables/backlog/` (the stories of a change live in `4_changes/CHG-nnn/3_deliverables/backlog/` while it is open) |
 | `04_backlog/refinements/*.md` / `*.json` | `2_work/refinements/` / `.sentinel/state/refinements/` |
 | `04_backlog/CHG-NNN/` | `4_changes/CHG-NNN/3_deliverables/backlog/` |
 | `05_quality/TC-*.md` | `3_deliverables/tests/` |

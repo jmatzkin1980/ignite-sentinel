@@ -17,7 +17,7 @@ from ..core import layout
 from ..core.markdown import parse_frontmatter, parse_table_rows, update_frontmatter_keys
 from ..core.graph import add_edge, add_node, nodes_by_type
 from ..deltas import DELTA_LEGEND, delta_marker
-from ..story_ids import is_change_story
+from ..story_ids import all_story_paths, find_story_path, is_change_story
 from ..ids import EVENT_PREFIX
 from ..workspace import read_json, state_path, update_state, utc_now, workspace_path
 from ..core.io import write_text
@@ -136,7 +136,8 @@ def apply_lifecycle_to_stories(project_id: str, stories: list[dict[str, Any]]) -
     # IMP-393: a change's stories are not the project run's to drop; project stories keep today's behaviour.
     base = workspace_path(project_id)
     for story_id, previous in lifecycle.items():
-        if story_id not in merged and is_change_story(layout.artifact_path(base, "backlog_item", name=story_id)):
+        found = find_story_path(base, story_id)
+        if story_id not in merged and found is not None and is_change_story(found):
             merged[story_id] = previous
     update_state(project_id, story_lifecycle=merged)
     return merged
@@ -153,9 +154,9 @@ def update_story_status(
     story_id = normalize_story_id(story_id, project_id)
     next_status = normalize_story_status(status, project_id)
     base = workspace_path(project_id)
-    story_path = layout.artifact_path(base, "backlog_item", name=story_id)
+    story_path = find_story_path(base, story_id) or layout.artifact_path(base, "backlog_item", name=story_id)
     if not story_path.exists():
-        known = sorted(path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md"))
+        known = sorted(path.stem for path in all_story_paths(base))
         if not known:
             raise StoryGateRefusal(text["no_backlog"].format(story=story_id),
                                    next_step=f"/backlog {project_id}")
@@ -245,7 +246,8 @@ def transition_warnings(status: str, gate_result: dict[str, Any]) -> list[str]:
 
 def story_for_gate(project_id: str, story_id: str, owner: str) -> dict[str, Any]:
     readiness = readiness_item_for_story(project_id, story_id)
-    story_path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
+    base = workspace_path(project_id)
+    story_path = find_story_path(base, story_id) or layout.artifact_path(base, "backlog_item", name=story_id)
     text = story_path.read_text(encoding="utf-8")
     return {
         "id": story_id,
@@ -292,7 +294,7 @@ def register_acceptance_criteria_freeze(project_id: str, story_id: str, story_pa
         "version": AC_FREEZE_VERSION,
         "story_id": story_id,
         "frozen_at": utc_now(),
-        "source": layout.rel("backlog_item", name=story_id),
+        "source": story_path.relative_to(workspace_path(project_id)).as_posix(),
         "trigger": "/story-status --set Ready",
         "items": acceptance_snapshot_from_items(acceptance_snapshot_from_story_markdown(text)),
     }

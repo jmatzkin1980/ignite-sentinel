@@ -547,6 +547,7 @@ Governed artifacts are written only by their command. A `PreToolUse` hook denies
 | `workspaces/*/projects/*/3_deliverables/prd/*.md` | `/specs` (`/compose` for the PRD) |
 | `workspaces/*/projects/*/3_deliverables/specs/*.md` | `/specs` |
 | `workspaces/*/projects/*/3_deliverables/backlog/*.md` | `/backlog`, `/refine-backlog`, `/story-status` |
+| `workspaces/*/projects/*/4_changes/CHG-*/3_deliverables/backlog/*.md` | `/backlog --change`, `/refine-backlog --change`, `/story-status` |
 
 The first `*` is the client folder (`_own` when the project has none), the second the project id. Until you run `/migrate`, the same files of a 0.5x workspace (`workspaces/<id>/01_discovery/gaps.md` and the rest) stay protected too.
 

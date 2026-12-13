@@ -181,7 +181,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         self.test_each_row_of_the_table_in_order()
         self.assertEqual(step()["key"], "done")
         base = workspace_path("BORR")
-        story = layout.artifact_path(base, "backlog_item", name=_change_story_ids(base, CID)[0])
+        story = layout.artifact_path(base, "backlog_item", change=CID, name=_change_story_ids(base, CID)[0])
         story.write_text(story.read_text(encoding="utf-8") + "\nNota del equipo.\n", encoding="utf-8")
         self.assertEqual(step()["key"], "quality")
         run_ok(["quality", "BORR", "--change", CID])
@@ -189,7 +189,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
 
     def test_validate_when_the_change_is_not_valid(self):
         self.test_each_row_of_the_table_in_order()
-        story = layout.artifact_path(workspace_path("BORR"), "backlog_item", name="US-002")
+        story = layout.artifact_path(workspace_path("BORR"), "backlog_item", change=CID, name="US-002")
         lines = [ln.replace("pass-to-pass", "regression") if ln.startswith("| AC-002-06 |") else ln
                  for ln in story.read_text(encoding="utf-8").splitlines()]
         story.write_text("\n".join(lines) + "\n", encoding="utf-8")

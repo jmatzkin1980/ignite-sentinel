@@ -22,6 +22,7 @@ from typing import Any
 from .core import layout
 from .core.io import remove, write_text
 from .errors import InputError
+from .story_ids import change_item_path, change_item_rel
 from .workspace import workspace_path
 
 LAYERS = ("specs_dir", "backlog_dir")  # layout keys: the release folders of the change
@@ -263,10 +264,10 @@ def write_release_stories(project_id: str, change_id: str, rid: str, stories: li
         remove(legacy)
     path = layout.artifact_path(workspace_path(project_id), "release_stories", change=change_id, release=rid)
     where = posixpath.dirname(layout.rel("release_stories", change=change_id, release=rid))
-    rows = [f"| [{s['id']}]({posixpath.relpath(layout.rel('backlog_item', name=s['id']), where)}) | "
+    rows = [f"| [{s['id']}]({posixpath.relpath(change_item_rel(change_id, s['id']), where)}) | "
             f"{table_cell(str(s.get('title', '')), 160)} |" for s in stories]
     body = [f"# {text['stories_title'].format(rid=rid, cid=change_id)}", "",
-            text["stories_intro"].format(rid=rid, cid=change_id, canonical=layout.rel("backlog_item", name="US-NNN")), "",
+            text["stories_intro"].format(rid=rid, cid=change_id, canonical=change_item_rel(change_id, "US-NNN")), "",
             text["stories_header"], "|---|---|", *rows, ""]
     write_text(path, "\n".join(body))
     return path
@@ -368,7 +369,7 @@ def _backlog_why(project_id: str, change_id: str, change: dict[str, Any], rid: s
         return "old"  # the specs of the release were derived again after its stories
     sources: set[str] = set()
     for sid in record.get("stories") or []:
-        path = layout.artifact_path(base, "backlog_item", name=sid)
+        path = change_item_path(base, change_id, sid)
         if not path.is_file():
             return "old"
         front = parse_frontmatter(path.read_text(encoding="utf-8"))

@@ -96,7 +96,9 @@ def _padded(cells: list[str]) -> list[str]:
 
 
 def story_files(base: Path) -> dict[str, Path]:
-    return {path.stem: path for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")) if _STORY_ID.fullmatch(path.stem)}
+    from .story_ids import all_story_paths
+
+    return {path.stem: path for path in all_story_paths(base) if _STORY_ID.fullmatch(path.stem)}
 
 
 def story_candidates(project_id: str, change_id: str, evidence: str) -> list[str]:
