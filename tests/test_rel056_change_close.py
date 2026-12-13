@@ -13,6 +13,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -24,6 +25,7 @@ from sentinel import mcp as sentinel_mcp  # noqa: E402
 from sentinel.cli import main  # noqa: E402
 from sentinel.core import layout  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
+from sentinel.errors import WorkspaceBusy  # noqa: E402
 from sentinel.source_routing import pending_cells  # noqa: E402
 from sentinel.sources import load_source_manifest  # noqa: E402
 from sentinel.workspace import read_json, update_state, workspace_path  # noqa: E402
@@ -366,6 +368,61 @@ class CloseSeals(SnapshotWorkspaceCase):
         self.assertTrue(sealed.is_file())
         self.assertEqual(change()["status"], "closed")
         self.assertGreaterEqual(change()["final_export"]["at"], before)
+
+
+class CloseConsistency(SnapshotWorkspaceCase):
+    """Final review I1, I4, M1: the close leaves the graph, the release index and the files consistent, or undoes itself."""
+
+    @classmethod
+    def build_workspace(cls):
+        walk_to_done()
+        mark_cells_reviewed()
+
+    def test_health_is_clean_after_the_close_and_ac_nodes_follow_their_story(self):
+        run_ok(["change", PROJECT, "--close", CID, "--by", BY])
+        code, out, err = cli(["health", PROJECT])
+        self.assertEqual(code, 0, err)
+        self.assertNotIn("points to a path that does not exist", out)
+        self.assertEqual(json.loads(out)["verdict"], "CLEAN", out[-800:])
+        graph = read_json(base() / ".sentinel/state/traceability_graph.json", {})
+        for node in graph["nodes"]:
+            if node.get("path"):
+                self.assertTrue((base() / node["path"]).exists(), f"{node['id']} -> {node['path']}")
+        self.assertEqual(cli(["backlog-status", PROJECT])[0], 0)
+
+    def test_a_move_that_fails_goes_back_and_the_close_runs_again(self):
+        original = change_close.move
+        calls: list[int] = []
+
+        def flaky(source, target, *args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise WorkspaceBusy("held by another program")
+            return original(source, target, *args, **kwargs)
+
+        change_dir = base() / "4_changes" / CID / "3_deliverables" / "backlog"
+        before = sorted(p.name for p in change_dir.glob("*.md"))
+        with mock.patch.object(change_close, "move", flaky):
+            code, _out, _err = cli(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(code, 6)
+        self.assertEqual(sorted(p.name for p in change_dir.glob("*.md")), before, "what moved went back")
+        self.assertEqual([p.name for p in (base() / "3_deliverables" / "backlog").glob("US-*.md")], [])
+        self.assertNotEqual(change().get("status"), "closed")
+        record = json.loads(run_ok(["change", PROJECT, "--close", CID, "--by", BY]))
+        self.assertEqual(sorted(Path(p).name for p in record["moved"]), ["EPIC-CHG-001.md", "US-001.md", "US-002.md"])
+        self.assertEqual(sorted(p.name for p in (base() / "3_deliverables" / "backlog").glob("*.md")),
+                         ["BACKLOG.md", "EPIC-CHG-001.md", "US-001.md", "US-002.md"])
+
+    def test_the_release_stories_index_links_resolve_after_the_close(self):
+        from sentinel.change_release import write_release_stories
+
+        index = write_release_stories(PROJECT, CID, "R1", [{"id": "US-001", "title": "a"}, {"id": "US-002", "title": "b"}])
+        run_ok(["change", PROJECT, "--close", CID, "--by", BY])
+        import re
+        links = re.findall(r"\]\(([^)]+US-\d+\.md)\)", index.read_text(encoding="utf-8"))
+        self.assertEqual(len(links), 2)
+        for link in links:
+            self.assertTrue((index.parent / link).resolve().is_file(), link)
 
 
 if __name__ == "__main__":

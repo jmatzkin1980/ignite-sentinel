@@ -146,9 +146,13 @@ def _write_journal(base: Path, journal: dict[str, Any]) -> None:
 
 # --- the rewrite of path strings ---------------------------------------------------------------------------------------
 
-_TAIL = re.compile(r"3_deliverables(?P<sep>[/\\]{1,2})backlog[/\\]{1,2}(?P<name>[A-Za-z0-9_\-]+)\.md", re.IGNORECASE)
+_WORK, _DELIVERABLES, _CHANGES = layout.DOORS[1], layout.DOORS[2], layout.DOORS[3]
+_BACKLOG = layout.rel("backlog_dir")  # `<deliverables>/<backlog>`: the folder the stories leave
+_BACKLOG_FOLDER = _BACKLOG.rsplit("/", 1)[-1]
+_TAIL = re.compile(re.escape(_DELIVERABLES) + r"(?P<sep>[/\\]{1,2})" + re.escape(_BACKLOG_FOLDER)
+                   + r"[/\\]{1,2}(?P<name>[A-Za-z0-9_\-]+)\.md", re.IGNORECASE)
 _RELATIVE_HEAD = re.compile(r"(?:^|[^\w.\-/\\])(?:\.{1,2}[/\\]{1,2})+$")
-_PATHLIKE = re.compile(r"3_deliverables", re.IGNORECASE)
+_PATHLIKE = re.compile(re.escape(_DELIVERABLES), re.IGNORECASE)
 _LOOKBEHIND = 400
 
 
@@ -165,7 +169,7 @@ def _make_rewriter(plan: V3Plan) -> Callable[[str], str]:
     head = _prefixed_head(plan.project_id)
 
     def rewrite(text: str) -> str:
-        if not table or "3_deliverables" not in text:
+        if not table or _DELIVERABLES not in text:
             return text
 
         def sub(match: re.Match[str]) -> str:
@@ -213,10 +217,10 @@ def _scan_rels(base: Path) -> list[str]:
     """The files whose strings may cite a moved story: the state, the working and deliverable folders, and the working
     folder of each change. Sealed or exported files of a change are never scanned (their hashes are the seal)."""
     found: list[str] = []
-    roots = [layout.STATE, "2_work", "3_deliverables"]
-    changes = base / "4_changes"
+    roots = [layout.STATE, _WORK, _DELIVERABLES]
+    changes = base / _CHANGES
     if changes.is_dir():
-        roots += [f"4_changes/{folder.name}/2_work" for folder in sorted(changes.iterdir()) if folder.is_dir()]
+        roots += [f"{_CHANGES}/{folder.name}/{_WORK}" for folder in sorted(changes.iterdir()) if folder.is_dir()]
     report_md = layout.rel("migration_report_md").casefold()
     for root in roots:
         folder = base / root
@@ -238,7 +242,8 @@ def _leftover_pattern(plan: V3Plan) -> re.Pattern[str] | None:
     names = sorted({re.escape(Path(m.old).stem) for m in plan.moves}, key=len, reverse=True)
     if not names:
         return None
-    return re.compile(rf"(?P<pre>(?:4_changes[/\\]{{1,2}}CHG-\d+[/\\]{{1,2}})?3_deliverables[/\\]{{1,2}})backlog[/\\]{{1,2}}"
+    return re.compile(rf"(?P<pre>(?:{re.escape(_CHANGES)}[/\\]{{1,2}}CHG-\d+[/\\]{{1,2}})?{re.escape(_DELIVERABLES)}[/\\]{{1,2}})"
+                      rf"{re.escape(_BACKLOG_FOLDER)}[/\\]{{1,2}}"
                       rf"(?:{'|'.join(names)})\.md", re.IGNORECASE)
 
 
@@ -438,7 +443,7 @@ def _rewrite_files(base: Path, plan: V3Plan, journal: dict[str, Any]) -> None:
             except (OSError, UnicodeDecodeError):
                 continue
             for match in pattern.finditer(text):
-                if "4_changes" not in match.group("pre").casefold():
+                if _CHANGES not in match.group("pre").casefold():
                     entry = f"{rel}: {match.group(0)}"
                     if entry not in unmapped:
                         unmapped.append(entry)
@@ -464,6 +469,10 @@ def _finish(base: Path, plan: V3Plan, root: Path) -> list[str]:
     forget_workspace(plan.project_id)
     refresh_indexes(plan.project_id, root=root)
     if plan.moves:
+        from .change_release import relink_release_stories
+
+        for cid in sorted({item.change for item in plan.moves}):  # the stories.md of a release links its stories
+            relink_release_stories(base, cid)
         try:
             from .backlog.rollup import backlog_status
 

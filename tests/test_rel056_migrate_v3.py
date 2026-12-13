@@ -209,6 +209,18 @@ class TestApply(_V2):
         self.assertEqual(dry.code, 0)
         self.assertEqual(snapshot(self.base), after_first)  # a dry run on layout 3 writes nothing
 
+    def test_release_stories_index_links_resolve_after_the_move(self) -> None:
+        index = self.base / "4_changes" / "CHG-002" / "3_deliverables" / "releases" / "R1" / "backlog" / "stories.md"
+        index.parent.mkdir(parents=True)
+        up = "../" * 6
+        index.write_text(f"# Stories\n\n| Story | Title |\n|---|---|\n| [US-003]({up}3_deliverables/backlog/US-003.md) | a |\n"
+                         f"| [US-004]({up}3_deliverables/backlog/US-004.md) | b |\n", encoding="utf-8", newline="\n")
+        ok("migrate", PID, "--apply")
+        links = re.findall(r"\]\(([^)]+US-\d+\.md)\)", index.read_text(encoding="utf-8"))
+        self.assertEqual(len(links), 2)
+        for link in links:
+            self.assertTrue((index.parent / link).resolve().is_file(), link)
+
     def test_interrupted_apply_resumes(self) -> None:
         """The journal says where the moves stopped; nothing is lost; the next run finishes."""
         before = snapshot(self.base)

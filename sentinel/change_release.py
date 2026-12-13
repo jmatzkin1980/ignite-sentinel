@@ -254,6 +254,38 @@ def release_story_ids(base: Path, change_id: str, rid: str) -> list[str]:
     return list(dict.fromkeys(_STORY_LINK.findall(index.read_text(encoding="utf-8"))))
 
 
+_STORY_LINK_ROW = re.compile(r"\[(US-\d+)\]\(([^)\s]*US-\d+\.md)\)")
+
+
+def relink_release_stories(base: Path, change_id: str) -> list[str]:
+    """Point each `stories.md` link of the releases of the change at where the story is now (the change folder while
+    the change is open, the project backlog after the close or the layout 3 migration). Returns the files rewritten."""
+    from .story_ids import find_story_path
+
+    if layout.ACTIVE == "legacy":
+        return []
+    sample = layout.artifact_path(base, "release_stories", change=change_id, release="R1")
+    tail = sample.relative_to(sample.parents[1])
+    root = sample.parents[2]
+    changed: list[str] = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        index = folder / tail
+        if not index.is_file():
+            continue
+        text = index.read_text(encoding="utf-8")
+
+        def fix(match: re.Match[str]) -> str:
+            found = find_story_path(base, match.group(1))
+            if found is None:
+                return match.group(0)
+            return f"[{match.group(1)}]({posixpath.relpath(found.relative_to(base).as_posix(), index.parent.relative_to(base).as_posix())})"
+        new = _STORY_LINK_ROW.sub(fix, text)
+        if new != text:
+            write_text(index, new)
+            changed.append(index.relative_to(base).as_posix())
+    return changed
+
+
 def write_release_stories(project_id: str, change_id: str, rid: str, stories: list[dict[str, Any]]) -> Path:
     """The `stories.md` of the release of the change: the ids of its stories, each linked to its canonical file."""
     from .core.markdown import table_cell

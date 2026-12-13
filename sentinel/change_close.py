@@ -16,7 +16,7 @@ from .core import layout
 from .core.io import move
 from .core.markdown import parse_frontmatter
 from .core.time import utc_now
-from .errors import GateRefusal, InputError
+from .errors import GateRefusal, InputError, WorkspaceBusy
 
 _CHANGE_ID = re.compile(r"^CHG-\d{3,}$")
 _UNIT_PREFIX = "SPEC-U-"
@@ -34,6 +34,7 @@ TEXT = {
         "seal": "el brief sellado no está al día y el export final lo rechaza: {why}",
         "closed": "{cid} ya está cerrado ({date}): es de solo lectura",
         "read_only": "{cid} está cerrado ({date}): es de solo lectura",
+        "move_failed": "{cid} no se cerró: no se pudo mover un archivo ({error}); lo movido volvió a su lugar. Cerrá el programa que lo tiene abierto y corré el cierre de nuevo",
         "by": "/change --close necesita --by NOMBRE: quién cierra el cambio",
         "conflict": "{cid} no se cierra: el backlog del proyecto ya tiene {files}; nada se movió",
         "unknown": "{cid} no es un cambio de {pid}",
@@ -49,6 +50,7 @@ TEXT = {
         "seal": "the sealed brief is not current and the final export refuses it: {why}",
         "closed": "{cid} is already closed ({date}): it is read-only",
         "read_only": "{cid} is closed ({date}): read-only",
+        "move_failed": "{cid} was not closed: a file could not be moved ({error}); what had moved is back in place. Close the program that holds it open and run the close again",
         "by": "/change --close needs --by NAME: who closes the change",
         "conflict": "{cid} is not closed: the project backlog already has {files}; nothing moved",
         "unknown": "{cid} is not a change of {pid}",
@@ -246,9 +248,10 @@ def _reindex_moved(project_id: str, moved: list[tuple[str, Path, Path]], change_
 
 
 def close_change(project_id: str, change_id: str, by: str) -> dict[str, Any]:
-    """The close of one change; returns the close record. Refuses (exit 3) with every unmet gate and its command."""
+    """The close of one change; returns the close record. Refuses (a GateRefusal, exit 4) with every unmet gate and its command."""
     from .changes import get_change
     from .core.graph import load_graph, save_graph
+    from .core.paths import workspace_relative
     from .core.state import read_state, update_state
     from .workspace import workspace_path
 
@@ -288,17 +291,32 @@ def close_change(project_id: str, change_id: str, by: str) -> dict[str, Any]:
     _held, deferred = _open_blocking_gaps(project_id, change_id, change)
 
     moved_paths: list[str] = []
-    for _name, source, target in moves:
-        move(source, target)
-        moved_paths.append(target.relative_to(base).as_posix())
+    done: list[tuple[Path, Path]] = []
+    try:
+        for _name, source, target in moves:
+            move(source, target)
+            done.append((source, target))
+            moved_paths.append(target.relative_to(base).as_posix())
+    except (OSError, WorkspaceBusy) as exc:  # nothing is lost: what moved goes back, and the close can be run again
+        for source, target in reversed(done):
+            move(target, source)
+        raise WorkspaceBusy(text["move_failed"].format(cid=change_id, error=exc),
+                            next_step=f"/change {project_id} --close {change_id} --by NAME") from exc
     graph = load_graph(project_id)
     new_rel = {name: target.relative_to(base).as_posix() for name, _s, target in moves}
+    by_old = {source.relative_to(base).as_posix().casefold(): target.relative_to(base).as_posix() for _n, source, target in moves}
     for node in graph.get("nodes", []):
+        stored = workspace_relative(project_id, str(node.get("path") or "")).replace("\\", "/").casefold() if node.get("path") else ""
         if node.get("id") in new_rel:
             node["path"] = new_rel[str(node["id"])]
+        elif stored in by_old:  # every node that cites a moved file (the AC-NNN nodes cite their story)
+            node["path"] = by_old[stored]
         elif node.get("id") == change_id and node.get("type") == "change":
             node["status"] = "closed"
     save_graph(project_id, graph)
+    from .change_release import relink_release_stories
+
+    relink_release_stories(base, change_id)
 
     record = {"supersedes": supersedes, "moved": moved_paths, "sealed": sealed, "deferred": deferred}
     changes = {key: dict(value) for key, value in (read_state(project_id, {}).get("changes") or {}).items()}
