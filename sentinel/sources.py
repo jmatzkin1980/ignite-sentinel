@@ -579,8 +579,10 @@ def link_source(project_id: str, library_id: str, change_id: str | None = None, 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
     if layout.is_legacy_workspace(base):
-        raise InputError(_text(language, f"{project_id} usa el layout 0.5x", f"{project_id} uses the 0.5x layout"),
-                         next_step=f"/migrate {project_id}")
+        old = layout.workspace_layout_version(base) >= 2  # R-b: layout 2 needs the one-step /migrate --apply
+        raise InputError(_text(language, f"{project_id} usa el layout {'2' if old else '0.5x'}",
+                               f"{project_id} uses the {'layout 2' if old else '0.5x layout'}"),
+                         next_step=f"/migrate {project_id}" + (" --apply" if old else ""))
     client = library.check_client(project_client(project_id))
     if not LIBRARY_ID_RE.match(str(library_id)):
         raise InputError(_text(language, f"{library_id!r} no es un id de biblioteca (L-NN)", f"{library_id!r} is not a library id (L-NN)"),

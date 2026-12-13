@@ -173,7 +173,8 @@ def legacy_workspace_guard(args, argv: list[str]) -> int:
         return EXIT_OK
     if args.command in LEGACY_ALLOWED:
         return run_command(args, argv)
-    raise InputError(text["refusal"].format(project=project), next_step=f"/migrate {project}")
+    step = f"/migrate {project} --apply" if table is TEXT_LAYOUT2 else f"/migrate {project}"
+    raise InputError(text["refusal"].format(project=project), next_step=step)
 
 
 def command_workspace(args) -> Path | None:

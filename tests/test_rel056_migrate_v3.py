@@ -114,6 +114,30 @@ class TestUpgradeFromLegacy(unittest.TestCase):
                 self.assertTrue((base / node["path"]).is_file(), node["path"])
 
 
+class TestRewriterContext(unittest.TestCase):
+    """`_make_rewriter`: a citation of a moved file is rewritten only in the contexts that mean this project's backlog."""
+
+    def test_context_rule(self) -> None:
+        from sentinel.migrate_v3 import Move, V3Plan, _make_rewriter
+
+        new = "4_changes/CHG-002/3_deliverables/backlog/US-003.md"
+        plan = V3Plan(PID, "_own", [Move("3_deliverables/backlog/US-003.md", new, "US-003", "CHG-002")], [], [], False)
+        rewrite = _make_rewriter(plan)
+        old = "3_deliverables/backlog/US-003.md"
+        self.assertEqual(rewrite(f"see {old}."), f"see {new}.")  # bare
+        self.assertEqual(rewrite(f"workspaces/_own/projects/{PID}/{old}"), f"workspaces/_own/projects/{PID}/{new}")
+        head = f"C:\\x\\workspaces\\_own\\projects\\{PID}\\"
+        self.assertEqual(rewrite(head + old.replace("/", "\\")), head + new.replace("/", "\\"))  # absolute, Windows
+        self.assertEqual(rewrite(f"../{old}"), f"../{new}")  # relative to the project
+        for same in (f"workspaces/_own/projects/OTHER/{old}",  # another project
+                     f"../OTHER/{old}",
+                     f"foo{old}",
+                     new,  # already in the change folder
+                     f"OTHER/4_changes/CHG-002/{old}",
+                     "3_deliverables/backlog/US-001.md"):  # not a moved file
+            self.assertEqual(rewrite(same), same, same)
+
+
 class TestGuard(unittest.TestCase):
     def test_v2_workspace_is_guarded_until_migrate(self) -> None:
         with workdir():
@@ -305,6 +329,32 @@ class TestApply(_V2):
         after = load_json(self.base / STATE)
         self.assertEqual(after["artifact_hashes"][matrix], new)
         self.assertEqual(after["unrelated_sha256"], old)
+
+    def test_moved_story_citing_other_moved_files_is_rewritten_at_its_destination(self) -> None:
+        """I1: US-003 cites the epic and US-004 by their old project paths: after the move both point at the change
+        folder; a citation no rule maps (a release mirror path) is listed, never silent."""
+        story = self.base / "3_deliverables/backlog/US-003.md"
+        story.write_text(story.read_text(encoding="utf-8")
+                         + "\nSee 3_deliverables/backlog/US-004.md and ../backlog/x and "
+                         "workspaces/_own/projects/PROV_LEG/3_deliverables/backlog/EPIC-CHG-002.md.\n", encoding="utf-8")
+        dry = ok("migrate", PID).json
+        self.assertNotIn("3_deliverables/backlog/US-003.md", dry["rewrites"])  # the source is not rewritten by apply
+        self.assertIn("4_changes/CHG-002/3_deliverables/backlog/US-003.md", dry["rewrites"])
+        result = ok("migrate", PID, "--apply").json
+        text = (self.base / MOVED["3_deliverables/backlog/US-003.md"]).read_text(encoding="utf-8")
+        self.assertIn("See 4_changes/CHG-002/3_deliverables/backlog/US-004.md", text)
+        self.assertIn("projects/PROV_LEG/4_changes/CHG-002/3_deliverables/backlog/EPIC-CHG-002.md", text)
+        self.assertEqual(result["unmapped_strings"], [])
+        self.assertNotIn("3_deliverables/backlog/US-003.md", result["rewritten"])
+        self.assertIn("4_changes/CHG-002/3_deliverables/backlog/US-003.md", result["rewritten"])
+
+    def test_citation_nobody_maps_is_listed(self) -> None:
+        story = self.base / "3_deliverables/backlog/US-003.md"
+        story.write_text(story.read_text(encoding="utf-8") + "\nSee releases/R1/3_deliverables/backlog/US-004.md\n",
+                         encoding="utf-8")
+        result = ok("migrate", PID, "--apply").json
+        self.assertTrue(any(entry.startswith("4_changes/CHG-002/3_deliverables/backlog/US-003.md: ") and "US-004.md" in entry for entry in result["unmapped_strings"]),
+                        result["unmapped_strings"])
 
     def test_backup_holds_what_moved_and_what_was_rewritten(self) -> None:
         before = {name: sha256(self.base / name) for name in (*MOVED, STATE, ".sentinel/state/traceability_graph.json")}

@@ -294,11 +294,25 @@ def _conflicts(base: Path, moves: list[Move]) -> list[str]:
     return [m.new for m in moves if (base / m.old).is_file() and (base / m.new).exists() and _differs(base / m.old, base / m.new)]
 
 
+def _files_to_read(base: Path, plan: V3Plan) -> list[tuple[str, str]]:
+    """(rel as it will be named, rel to read it from): the scanned files, minus the moved sources (they are rewritten at
+    their destination: a moved story cites other moved files too), plus each destination (read from the source until
+    the move is done)."""
+    sources = {m.old.casefold() for m in plan.moves}
+    found = [(rel, rel) for rel in _scan_rels(base) if rel.casefold() not in sources]
+    for item in plan.moves:
+        if (base / item.new).is_file():
+            found.append((item.new, item.new))
+        elif (base / item.old).is_file():
+            found.append((item.new, item.old))
+    return found
+
+
 def _rewrite_candidates(base: Path, plan: V3Plan, rewrite: Callable[[str], str]) -> list[tuple[str, bytes, bytes, list[str]]]:
     """(rel, old bytes, new bytes, missed strings) of each scanned file the rewrite changes."""
     found = []
-    for rel in _scan_rels(base):
-        raw = (base / rel).read_bytes()
+    for rel, read_rel in _files_to_read(base, plan):
+        raw = (base / read_rel).read_bytes()
         try:
             text = raw.decode("utf-8")
         except UnicodeDecodeError:
@@ -361,7 +375,8 @@ def _backup(base: Path, plan: V3Plan) -> None:
     backup = layout.artifact_path(base, "migration_v3_backup")
     if backup.is_file():
         return
-    wanted = [m.old for m in plan.moves] + list(plan.rewrites) + [layout.rel("state")]
+    state_files = [p.relative_to(base).as_posix() for p in sorted((base / layout.STATE).rglob("*.json"))]  # hash following edits these
+    wanted = [m.old for m in plan.moves] + list(plan.rewrites) + [layout.rel("state")] + state_files
     partial = backup.with_name(backup.name + ".partial")
     partial.parent.mkdir(parents=True, exist_ok=True)
     with zipfile.ZipFile(partial, "w", compression=zipfile.ZIP_DEFLATED) as archive:
@@ -417,7 +432,7 @@ def _rewrite_files(base: Path, plan: V3Plan, journal: dict[str, Any]) -> None:
     # a citation of a moved file that no rule reached stays visible (never a silent dangling path)
     pattern = _leftover_pattern(plan)
     if pattern is not None:
-        for rel in _scan_rels(base):
+        for rel, _read in _files_to_read(base, plan):
             try:
                 text = (base / rel).read_text(encoding="utf-8")
             except (OSError, UnicodeDecodeError):

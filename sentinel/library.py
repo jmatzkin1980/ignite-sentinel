@@ -382,8 +382,10 @@ def _check_promotable(client: str, project_id: str, source_id: str, lm: dict[str
     if not base.is_dir():
         raise InputError(f"unknown project: {project_id}")
     if layout.is_legacy_workspace(base):
-        raise InputError(_t(language, f"{project_id} usa el layout 0.5x", f"{project_id} uses the 0.5x layout"),
-                         next_step=f"/migrate {project_id}")
+        old = layout.workspace_layout_version(base) >= 2  # R-b: layout 2 needs the one-step /migrate --apply
+        raise InputError(_t(language, f"{project_id} usa el layout {'2' if old else '0.5x'}",
+                            f"{project_id} uses the {'layout 2' if old else '0.5x layout'}"),
+                         next_step=f"/migrate {project_id}" + (" --apply" if old else ""))
     owner = project_client(project_id)
     if owner != client:
         raise InputError(_t(language, f"{project_id} es del cliente {owner!r}, no de {client!r}: la biblioteca es de un solo cliente",
