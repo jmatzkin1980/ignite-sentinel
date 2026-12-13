@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .blocks import markdown_to_blocks
 from .core import layout
-from .core.io import copy_file, write_json, write_text
+from .core.io import copy_file, remove, write_json, write_text
 from .core.paths import workspace_citation, workspace_relative  # IMP-300: `last_export` is workspace-relative
 from .secrets_scan import assert_no_leaks
 from .changes import change_gaps_path
@@ -376,8 +376,8 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
     write_text(target, script)
     if confirmation:
         write_text(ba_target, confirmation)
-    elif ba_target.is_file():
-        ba_target.unlink()  # nothing left to confirm: a stale page would list questions that are back in the script
+    else:
+        remove(ba_target)  # nothing left to confirm: a stale page would list questions that are back in the script
     update_state(project_id, last_export=workspace_relative(project_id, target))
     result = {
         "project_id": project_id,
