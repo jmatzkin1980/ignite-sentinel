@@ -1,6 +1,6 @@
 """H29b R4: the read-only MCP knowledge tools, their output schemas and the kb/core + piece resources.
 
-`mcp` is not installed: a fake server records what build_server registers."""
+`mcp` is not installed: a fake server records what build_server registers; RealMcpServer runs where it is."""
 from __future__ import annotations
 
 import json
@@ -211,6 +211,49 @@ class Registration(unittest.TestCase):
         server = build(_OldServer)
         self.assertIn("sentinel_kb_search", server.tools)
         self.assertFalse(hasattr(server, "resource"))
+
+
+def _real_mcp() -> bool:
+    import importlib.util
+
+    try:
+        return importlib.util.find_spec("mcp.server") is not None
+    except ModuleNotFoundError:
+        return False
+
+
+def _structured(result):
+    """What a real server's call_tool hands back, as the structured payload (mcp 1 tuple, mcp 2 CallToolResult)."""
+    if isinstance(result, tuple):
+        return result[1]
+    for attr in ("structured_content", "structuredContent"):
+        if getattr(result, attr, None) is not None:
+            return getattr(result, attr)
+    return result
+
+
+@unittest.skipUnless(_real_mcp(), "needs the real `mcp` package (pip install -e .[mcp])")
+class RealMcpServer(KbToolCase):
+    """CI runs this with mcp 1 (fastmcp) and mcp 2 (mcpserver): a bare `dict` return broke both at build time."""
+
+    def test_kb_tools_build_publish_their_schema_and_return_structured_output(self):
+        import asyncio
+
+        server = sentinel_mcp.build_server()
+        listed = {tool.name: tool for tool in asyncio.run(server.list_tools())}
+        for name in ("kb_search", "kb_get", "kb_history"):
+            tool = listed[f"sentinel_{name}"]
+            schema = getattr(tool, "output_schema", None) or getattr(tool, "outputSchema", None)  # mcp 2 / mcp 1
+            self.assertEqual(schema, mcp_schema.KB_OUTPUT_SCHEMAS[name], name)
+        result = asyncio.run(server.call_tool("sentinel_kb_search", {"project_id": PID, "query": "razón social del proveedor"}))
+        payload = _structured(result)
+        self.assertEqual(payload["exit_code"], 0, payload)
+        validate(payload, mcp_schema.KB_OUTPUT_SCHEMAS["kb_search"])
+        piece_id = payload["output"]["hits"][0]["piece_id"]
+        got = _structured(asyncio.run(server.call_tool("sentinel_kb_get", {"project_id": PID, "piece_id": piece_id})))
+        validate(got, mcp_schema.KB_OUTPUT_SCHEMAS["kb_get"])
+        history = _structured(asyncio.run(server.call_tool("sentinel_kb_history", {"project_id": PID, "piece_id": piece_id})))
+        validate(history, mcp_schema.KB_OUTPUT_SCHEMAS["kb_history"])
 
 
 if __name__ == "__main__":
