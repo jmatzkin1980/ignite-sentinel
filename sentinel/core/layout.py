@@ -666,10 +666,23 @@ _PROJECT_PREFIX_RE = re.compile(r"(?:^|/)workspaces/[^/]+/projects/[^/]+/", re.I
 _CHANGE_PREFIX_RE = re.compile(r"^4_changes/CHG-\d{3,}/", re.IGNORECASE)
 
 
+_LIBRARY_PREFIX_RE = re.compile(rf"(?:^|/)workspaces/[^/]+/{CLIENT_LAYOUT_WORDS[1]}/", re.IGNORECASE)
+
+
+def is_library_key(rel_path: str) -> bool:
+    """A repo-relative path into a client's library (`workspaces/<client>/library/...`): where a linked row's file is."""
+    return _LIBRARY_PREFIX_RE.match(_normalize(rel_path)) is not None
+
+
 def _project_relative(rel_path: str) -> str:
+    """The path below its project folder; R-b (spec §6): below the client's `library/` for a library file, whose
+    `1_sources/<kind>/` has the kind folders of a project (only a project's linked rows ever cite it)."""
     text = _normalize(rel_path)
     matches = list(_PROJECT_PREFIX_RE.finditer(text))
-    return text[matches[-1].end():] if matches else text
+    if matches:
+        return text[matches[-1].end():]
+    library = list(_LIBRARY_PREFIX_RE.finditer(text))
+    return text[library[-1].end():] if library else text
 
 
 def kind_for_path(rel_path: str) -> str | None:

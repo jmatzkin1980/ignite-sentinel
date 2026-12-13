@@ -1077,6 +1077,8 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 /sources ALTA_PROV --load ../compras/api-contract.md --kind technology
 /sources ALTA_PROV --id F-05 --kind meetings
 /sources ALTA_PROV --id F-04 --role diseno_nuevo
+/sources ALTA_PROV --link L-01
+/sources ALTA_PROV --link L-02 --change CHG-001 --role baseline
 /sources ALTA_PROV --change CHG-001 --no-baseline --reason "the system is new, nothing is built yet"
 /sources ALTA_PROV --change CHG-001 --keep-single --reason "the release ships together"
 ```
@@ -1104,12 +1106,15 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 | `--report` | flag | off | Write the closing report. Takes no other option. |
 | `--load` | path | none | Register a document with the role it plays (`--role`), or with only its kind (`--kind`, no change role: the same as `/sync --source PATH --kind KIND`). Takes only `--role`, `--change`, `--kind` and, by role, `--derived-from` or `--reliability`. A file already inside `1_sources/` (of the project or a change) is registered in place, whatever its folder; a file from outside the workspace is copied once into the folder of `--kind`, or else of the role's default kind: `pedido` → `4_changes/CHG-nnn/1_sources/request/`, `diseno_nuevo` → `4_changes/CHG-nnn/1_sources/design/`, `linea_de_base` → `1_sources/technology/`, `plan_previo` → `1_sources/product/` (the last two are the project's, shared by its changes). The same content reuses its `F-NN`. The harvest and Sentinel's own outputs are refused. |
 | `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted; the stored key is the Spanish one) | none | What the document is: the request, the system as it stands (SAD, survey of what is built), the plan of an earlier release, or the design of what is new. Goes with `--load PATH` or `--id F-NN` (to correct a role). A role is not a folder: it is stored on the row, for one change. The harvest has no role. |
+| `--link` | `L-NN` | none | Give the project its own `F-NN` row for a document of the client library (`/library`), pinned by hash. See "Linking a library document" below. Takes only `--change` and `--role`. |
 | `--derived-from` | `F-NN` | none | With `--load` and `--role new_design` (and `--change`). Details below. |
 | `--reliability` | `documental`, `codigo`, `mixta` | `codigo` | With `--load` and `--role baseline`: how complete the baseline is. `codigo` is complete (the default). `documental` (only documents, nobody read the code) and `mixta` are partial: a NOT FOUND reads "not found in a partial baseline: confirm" and is asked once, as a new-surface candidate. Loading the same file again with the flag marks it afterwards. |
 | `--change` | `CHG-NNN` | none | With `--load`: the change the document belongs to (required for `pedido`). With `--no-baseline`: the change that waives its baseline. |
 | `--keep-single` | flag | off | The BA decides to keep the request as one change despite the escalation warning. Needs `--change` and `--reason`; takes no other option. The warning stops repeating for the size it had; if the same trigger grows or a new one appears it warns again. It does not combine with `--no-baseline`. Its threshold follows the size of the request. |
 | `--no-baseline` | flag | off | The change has no baseline to load (a system with nothing built). Needs `--change` and `--reason`; takes no other option. |
 | `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | none | With `--load PATH`: the folder an outside file is copied to (default: the role's kind). With `--id F-NN`: moves the row's file into that kind folder (of the same change, when it sits in one), sets the row's kind and keeps the old path as an alias, so every citation of the old path still resolves. Use it for a file at the root of `1_sources/` (kind `unsorted`) or one dropped in the wrong folder. The authority follows the new kind unless you set it yourself with `--authority`. |
+
+**Linking a library document.** `--link L-NN` opens the project's own `F-NN` row for a current document of its client's library: the row has the library row's kind, its path is the library file (the file stays in `workspaces/<CLIENT>/library/1_sources/<kind>/`, nothing is copied into the project), its hash is the library hash, and `link` holds `client_id`, `library_id`, `path` and `sha256`; its event is `via: link`. The project cites, crosses and indexes it like its own source (memory chunks carry `linked: true` and `client_id`); a citation of the library path names the linked row. Linking the same `L-NN` again returns the same row; a superseded `L-NN` is refused (exit 3) naming the current one. `--change CHG-NNN` records the row in that change's sources and `--role` gives it the role it plays there, as `--load` does. Evidence is fail-closed: a library file the project did not link is out of scope, like an unregistered file, and so is one linked by another project; a linked file whose bytes no longer match the pinned `sha256` (a hand edit) is a candidate new version, shown in `/status` and `/health`, and is not read as evidence until the BA restores it or registers it with `/library CLIENT --version L-NN PATH`. A bare `/sync` reads the project's own `1_sources/` and the files of its current linked rows, never an unlinked library file. `/export` copies the linked files (the redacted library file, never an unredacted original) to `<export folder>/linked/<kind>/` with a `linked/LINKED.md` index (F-NN, L-NN, sha256, library path).
 
 **`--derived-from` in detail.**
 
@@ -1919,7 +1924,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Reads.** The artifact.
 
-**Writes.** See the table; `last_export` in `state.json`.
+**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked file edited by hand after it was pinned is listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
 
 **Refuses when.**
 

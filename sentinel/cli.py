@@ -899,7 +899,7 @@ def _run_project_command(args) -> int:
                     raise ValueError("/sources --no-baseline needs --change CHG-NNN")
                 if args.keep_single:
                     raise ValueError("/sources --no-baseline and --keep-single are two decisions: run them one at a time")
-                if (args.load or args.role or args.precedence or args.between or args.report or args.source_id
+                if (args.load or args.link or args.role or args.precedence or args.between or args.report or args.source_id
                         or any(value for key, value in changes.items() if key != "reason")):
                     raise ValueError("/sources --no-baseline takes only --change and --reason")
                 from .sources import waive_baseline
@@ -909,12 +909,20 @@ def _run_project_command(args) -> int:
                 # T2-05: --change CHG --keep-single --reason TEXT records the BA's escalation decision.
                 if not args.change:
                     raise ValueError("/sources --keep-single needs --change CHG-NNN")
-                if (args.load or args.role or args.precedence or args.between or args.report or args.source_id
+                if (args.load or args.link or args.role or args.precedence or args.between or args.report or args.source_id
                         or any(value for key, value in changes.items() if key != "reason")):
                     raise ValueError("/sources --keep-single takes only --change and --reason")
                 from .sources import keep_single_change
 
                 result = keep_single_change(args.project_id, args.change, args.reason or "")
+            elif args.link:
+                # R-b (spec §6): --link L-NN [--change CHG] [--role ROLE] opens the project's row for a library document
+                if (args.load or args.kind or args.derived_from or args.reliability or args.precedence or args.between or args.report
+                        or args.source_id or any(value for value in changes.values())):
+                    raise ValueError("/sources --link takes only --change and --role")
+                from .sources import link_source
+
+                result = link_source(args.project_id, args.link, args.change or None, role_option or None)
             elif args.load and args.kind and not (args.role or args.change or args.derived_from or args.reliability):
                 # H29a (spec §3.2.2): a file with a kind and no change role is a /sync of that file
                 if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):
