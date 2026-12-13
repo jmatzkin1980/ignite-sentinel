@@ -10,7 +10,7 @@ from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
-    SnapshotWorkspaceCase, build_matured_workspace, complete_extraction, export_final_brief, gap_acceptance_answer, run_ok,
+    SnapshotWorkspaceCase, build_matured_workspace, complete_extraction, export_final_brief, gap_acceptance_answer, run_ok, story_file, story_files,
 )
 from sentinel.changes import get_change  # noqa: E402
 from sentinel.compilers.change_backlog import _change_story_ids, change_backlog_digest, read_change_units  # noqa: E402
@@ -55,7 +55,7 @@ def project_quality_hashes(work: Path) -> dict[str, str]:
 
 
 def project_stories(base: Path, cid: str = "CHG-001") -> list[str]:
-    ids = {path.stem for path in (layout.artifact_path(base, "backlog_dir")).glob("US-*.md")}
+    ids = {path.stem for path in story_files(base)}
     return sorted(ids - set(_change_story_ids(base, cid)))
 
 
@@ -141,19 +141,19 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         story_id = _change_story_ids(base, self.cid)[0]
         run_ok(["story-status", "MIX", "--story", story_id, "--set", "Blocked", "--owner", "ana"])
         forget_read_snapshots()
-        self.assertIn("Status: Blocked.", (layout.artifact_path(base, "backlog_dir") / f"{story_id}.md").read_text(encoding="utf-8"))
+        self.assertIn("Status: Blocked.", story_file(base, story_id).read_text(encoding="utf-8"))
         self.assertFalse(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
         run_ok(["story-status", "MIX", "--story", story_id, "--set", "Draft", "--owner", "luis"])
         forget_read_snapshots()
         self.assertFalse(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
-        path = layout.artifact_path(base, "backlog_dir") / f"{story_id}.md"
+        path = story_file(base, story_id)
         path.write_text(path.read_text(encoding="utf-8") + "\nnota\n", encoding="utf-8")
         self.assertTrue(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
 
     def test_override_is_recorded_with_the_change(self):
         """M2: `/quality --change --override` is the change's, not a project override."""
         base = workspace_path("MIX")
-        story = layout.artifact_path(base, "backlog_dir") / f"{_change_story_ids(base, self.cid)[0]}.md"
+        story = story_file(base, _change_story_ids(base, self.cid)[0])
         story.write_text("\n".join(line for line in story.read_text(encoding="utf-8").splitlines() if not line.startswith("| AC-")),
                          encoding="utf-8")
         brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8").splitlines()
@@ -232,7 +232,7 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         base = workspace_path("MIX")
         digest = change_backlog_digest("MIX", self.cid)
         self.assertEqual(digest, change_backlog_digest("MIX", self.cid))
-        path = layout.artifact_path(base, "backlog_dir") / f"{_change_story_ids(base, self.cid)[0]}.md"
+        path = story_file(base, _change_story_ids(base, self.cid)[0])
         path.write_text(path.read_text(encoding="utf-8") + "\nnota\n", encoding="utf-8")
         self.assertNotEqual(change_backlog_digest("MIX", self.cid), digest)
 
@@ -318,7 +318,7 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
     def test_change_without_stories_refuses(self):
         base = workspace_path("BORR")
         for sid in _change_story_ids(base, "CHG-001"):
-            (layout.artifact_path(base, "backlog_dir") / f"{sid}.md").unlink()
+            story_file(base, sid).unlink()
         changes = self.changes()  # every unit dropped on purpose: the backlog is current and has no story
         changes["CHG-001"]["backlog"]["dropped_units"] = [unit["id"] for unit in read_change_units("BORR", "CHG-001")]
         update_state("BORR", changes=changes)
@@ -396,7 +396,7 @@ class SeriesQuality(ReleaseFlowCase):
         self.assertEqual((step["key"], step["command"]), ("quality", f"/quality {PID} --change {CID}"))
         self.quality()
         self.assertEqual(self.step()["key"], "done")
-        path = layout.artifact_path(self.base(), "backlog_dir") / f"{self.stories('r1')[0]}.md"
+        path = story_file(self.base(), self.stories('r1')[0])
         path.write_text(path.read_text(encoding="utf-8") + "\nNota.\n", encoding="utf-8")
         self.assertEqual(self.step()["key"], "quality")
 

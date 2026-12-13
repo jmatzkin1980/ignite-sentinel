@@ -542,7 +542,8 @@ class TestDerivedFromTheTable(unittest.TestCase):
         from sentinel.governed_artifacts import LEGACY_GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 
         expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"), layout.rel("prd").rsplit("/", 1)[0] + "/*.md",
-                    layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
+                    layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md",
+                    layout.rel("backlog_dir", change="CHG-001").replace("CHG-001", "CHG-*") + "/*.md")  # R-b: an open change's stories
         self.assertEqual(WORKSPACE_GLOBS, expected)
         with layout.active("legacy"):
             legacy = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),

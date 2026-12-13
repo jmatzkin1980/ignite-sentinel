@@ -10,7 +10,7 @@ from unittest.mock import patch
 from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli, run_ok  # noqa: E402
+from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli, run_ok, story_file  # noqa: E402
 from sentinel.compilers.change_backlog import read_change_units  # noqa: E402
 from sentinel.generation import implementation_readiness_for_story  # noqa: E402
 from sentinel.quality import evaluate_story_quality  # noqa: E402
@@ -206,7 +206,7 @@ class NewSurfaceDocs(SnapshotWorkspaceCase):
     def test_enabler_does_not_borrow_requirements(self):  # M-7
         res = json.loads(run_ok(["backlog", tep.PID, "--change", self.cid]))
         enabler = next(s for s in res["stories"] if tep.front(s)["type"] == "cross_cutting_enabler")
-        text = (layout.artifact_path(workspace_path(tep.PID), "backlog_dir") / f"{enabler}.md").read_text(encoding="utf-8")
+        text = story_file(workspace_path(tep.PID), enabler).read_text(encoding="utf-8")
         line = next(l for l in text.splitlines() if l.startswith("- Product requirement") or f"`{self.cid}`, `FUN-" in l)
         self.assertNotRegex(line, r"REQ-EARS-\d+")
 

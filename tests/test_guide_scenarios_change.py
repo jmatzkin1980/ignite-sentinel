@@ -765,7 +765,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_corrected_fixture_has_no_loser_in_anything_derived(self) -> None:
         self.assertEqual(self.good.facts["with_losing"], [])
         decided = self.good.facts["with_decided"]
-        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", change="CHG-001", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, decided)
         self.assertEqual(self.good["validate"].code, 0)
         self.assertEqual(self.good["validate"].json["verdict"], "VALID")
@@ -773,7 +773,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_the_old_wording_carries_the_loser_into_the_derived_files(self) -> None:
         """Control: the defect's shape. The final brief says 1,000,000; the specs, the story and the test case say 5,000,000."""
         losing = self.old.facts["with_losing"]
-        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", change="CHG-001", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, losing)
         self.assertIn(f"above {DECIDED}", self.old.facts["final_text"])
         self.assertNotIn(LOSING, self.old.facts["final_text"])

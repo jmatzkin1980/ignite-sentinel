@@ -22,6 +22,7 @@ from .core import layout
 from . import health_catalog as catalog
 from .core.state import nothing_ingested, read_state
 from .core.text import placeholder_flags, project_language
+from .story_ids import change_story_paths
 from .core.words import display_kind, localize_words
 from .coverage_question import (
     open_change_question_ids as open_change_coverage_questions, open_overlap_question_ids, open_question_ids as open_coverage_questions,
@@ -1189,19 +1190,18 @@ def _backlog_behind(base: Path, change_id: str, units: list[dict[str, Any]], dro
     from .core.markdown import parse_frontmatter
 
     sources: set[str] = set()
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
+    for path in change_story_paths(base, change_id):
         try:
             front = parse_frontmatter(path.read_text(encoding="utf-8"))
         except OSError:
             continue
-        if str(front.get("change", "")).strip() == change_id:
-            grouped = front.get("source_units")  # IMP-416; a story of 0.31 has only the scalar `source_unit`
-            if isinstance(grouped, list) and grouped:
-                sources.update(str(unit).strip() for unit in grouped)
-            else:
-                single = front.get("source_unit", "")
-                if isinstance(single, str):  # an enabler's empty `source_unit:` parses as []
-                    sources.add(single.strip())
+        grouped = front.get("source_units")  # IMP-416; a story of 0.31 has only the scalar `source_unit`
+        if isinstance(grouped, list) and grouped:
+            sources.update(str(unit).strip() for unit in grouped)
+        else:
+            single = front.get("source_unit", "")
+            if isinstance(single, str):  # an enabler's empty `source_unit:` parses as []
+                sources.add(single.strip())
     sources.discard("")  # IMP-416: an enabler has no unit
     if not layout.artifact_path(base, "slice_plan_md", change=change_id).is_file():
         return True  # IMP-416: the change's own slice plan is part of its backlog

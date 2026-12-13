@@ -169,7 +169,7 @@ class ExtractionWalk(unittest.TestCase):
         self.assertEqual(validation["verdict"], "VALID")
         unchanged_ids = [r.split("|")[1].strip() for r in rows if "UNCHANGED" in r]
         self.assertEqual(len(unchanged_ids), 2)
-        stories = sorted((layout.artifact_path(base, "backlog_dir")).glob("US-*.md"))
+        stories = sorted((layout.artifact_path(base, "backlog_dir", change=CID)).glob("US-*.md"))
         self.assertTrue(stories)
         for story in stories:
             p2p = [line for line in story.read_text(encoding="utf-8").splitlines()

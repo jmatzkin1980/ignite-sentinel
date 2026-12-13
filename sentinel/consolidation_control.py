@@ -187,10 +187,10 @@ def _holds(token: str, text: str) -> bool:
 
 def _derived_files(project_id: str, change_id: str) -> list[Path]:
     """The files written from the extraction rows and the brief: EARS rows, specs and PRD, stories, test cases."""
-    from .core.markdown import parse_frontmatter
+    from .story_ids import change_item_path, change_story_paths
 
     base = workspace_path(project_id)
-    found: list[Path] = [layout.artifact_path(base, "requirements", change=change_id), layout.artifact_path(base, "backlog_item", name=f"EPIC-{change_id}")]
+    found: list[Path] = [layout.artifact_path(base, "requirements", change=change_id), change_item_path(base, change_id, f"EPIC-{change_id}")]
     from .core.io import read_json
 
     partition = read_json(layout.artifact_path(base, "series_partition", change=change_id), None)
@@ -200,14 +200,8 @@ def _derived_files(project_id: str, change_id: str) -> list[Path]:
     folders += [layout.artifact_path(base, key, change=change_id, release=rid) for rid in releases for key in keys]
     for folder in layout.outermost(folders):  # v2: a release's folders sit beside the change's, not inside them
         found += sorted(folder.rglob("*.md")) if folder.is_dir() else []
-    if layout.artifact_path(base, "backlog_dir").is_dir():
-        for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
-            try:
-                if str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip() == change_id:
-                    found.append(path)
-            except OSError:
-                continue
-    return [p for p in found if p.is_file()]
+    found += change_story_paths(base, change_id)  # the folder walk above already holds them while the change is open
+    return [p for p in dict.fromkeys(found) if p.is_file()]
 
 
 def _decided_value(decision: dict) -> str:
@@ -304,12 +298,17 @@ def stale_losing_stories(project_id: str, change_id: str) -> list[str]:
     from .backlog.hooks import mark_stories_stale
     from .backlog.status import story_lifecycle_state
 
+    from .story_ids import change_backlog_dir
+
     lifecycle = story_lifecycle_state(project_id)
+    base = workspace_path(project_id)
+    folders = {layout.rel("backlog_dir"), change_backlog_dir(base, change_id).relative_to(base).as_posix()}  # the change's own folder while open
     ids: list[str] = []
     for item in losing_values(project_id, change_id):
         for relative in item["derived_in"]:
             stem = Path(relative).stem
-            if relative.startswith(f"{layout.rel('backlog_dir')}/US-") and lifecycle.get(stem, {}).get("status", "Draft") in ("Draft", "Ready", "Blocked"):
+            if Path(relative).parent.as_posix() in folders and stem.startswith("US-") \
+                    and lifecycle.get(stem, {}).get("status", "Draft") in ("Draft", "Ready", "Blocked"):
                 ids.append(stem)
     if not ids:
         return []

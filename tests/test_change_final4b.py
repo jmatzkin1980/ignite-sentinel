@@ -10,6 +10,7 @@ from sentinel.core import layout
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, review_stale_stories, run_ok  # noqa: E402
 from sentinel.compilers.change_backlog import compile_change_backlog  # noqa: E402
+from sentinel.story_ids import find_story_path  # noqa: E402
 from sentinel.errors import GateRefusal, InputError  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
 from sentinel.change_requirements import change_requirements_path  # noqa: E402
@@ -46,12 +47,12 @@ class ChangeOnChangeStory(SnapshotWorkspaceCase):
         run_ok(["specs", "MIX", "--change", second])
         new = json.loads(run_ok(["backlog", "MIX", "--change", second]))
         self.assertEqual(new["change_requests"], new["stories"])
-        front = parse_frontmatter((layout.artifact_path(base, "backlog_item", name=original)).read_text(encoding="utf-8"))
+        front = parse_frontmatter((find_story_path(base, original)).read_text(encoding="utf-8"))
         self.assertEqual(front["modificada_por"], new["stories"])
         self.assertEqual(front["change"], self.first)
         self.assertIn({"from": new["stories"][0], "to": original, "relation": "modifies"}, load_graph("MIX")["edges"])
         run_ok(["backlog", "MIX", "--change", self.first])
-        again = parse_frontmatter((layout.artifact_path(base, "backlog_item", name=original)).read_text(encoding="utf-8"))
+        again = parse_frontmatter((find_story_path(base, original)).read_text(encoding="utf-8"))
         self.assertEqual(again["modificada_por"], new["stories"])
         self.assertEqual(again["status"], "Done")
 
@@ -112,9 +113,9 @@ class ChangeBacklogOptions(SnapshotWorkspaceCase):
         with self.assertRaises(InputError) as caught:
             compile_change_backlog("BORR", self.cid, with_task_seeds=True)
         self.assertIn("--with-task-seeds", str(caught.exception))
-        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "backlog_item", name="EPIC-CHG-001")).exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "backlog_item", change=self.cid, name="EPIC-CHG-001")).exists())
         res = json.loads(run_ok(["backlog", "BORR", "--change", self.cid, "--story-format", "job"]))
-        text = (layout.artifact_path(workspace_path("BORR"), "backlog_item", name=res['stories'][0])).read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("BORR"), "backlog_item", change=self.cid, name=res['stories'][0])).read_text(encoding="utf-8")
         self.assertIn("## Job Story", text)
 
 

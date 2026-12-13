@@ -494,14 +494,18 @@ class TestChangeMaterialLivesInTheChange(unittest.TestCase):
                 self.assertTrue((home / name).exists(), name)
             self.assertTrue(files_under(home / "1_sources" / "request"))
             self.assertTrue(files_under(home / "1_sources" / "answers"))
-            # nothing of the change is spread over the project's own folders (only the stories, tagged, and the state under .sentinel)
+            # nothing of the change is spread over the project's own folders (R-b: its epic and stories are in its folder too)
             allowed = ("4_changes/CHG-001/", ".sentinel/")
-            stray = [p for p in tree(base) if change in p and not p.startswith(allowed)
-                     and p != f"3_deliverables/backlog/EPIC-{change}.md"]  # the change's epic stays with its stories in R-a
+            stray = [p for p in tree(base) if change in p and not p.startswith(allowed)]
             self.assertEqual(stray, [])
-            stories = [p for p in files_under(base / "3_deliverables" / "backlog") if re.match(r"US-\d+\.md$", p)]
-            tagged = [p for p in stories if re.search(rf"(?m)^[-*\s]*change\W+{change}\b", (base / "3_deliverables" / "backlog" / p).read_text(encoding="utf-8"))]
-            self.assertTrue(tagged, "no story of the change is tagged `change: CHG-001` in the project backlog")
+            backlog = home / "3_deliverables" / "backlog"
+            self.assertTrue((backlog / f"EPIC-{change}.md").is_file())
+            stories = [p for p in files_under(backlog) if re.match(r"US-\d+\.md$", p)]
+            tagged = [p for p in stories if re.search(rf"(?m)^[-*\s]*change\W+{change}\b", (backlog / p).read_text(encoding="utf-8"))]
+            self.assertTrue(tagged, "no story of the change is tagged `change: CHG-001` in the change's backlog folder")
+            project_backlog = base / "3_deliverables" / "backlog"  # the project's own stories carry no tag of the change
+            self.assertFalse([p for p in files_under(project_backlog) if p.startswith(("US-", "EPIC-"))
+                              and re.search(rf"(?m)^[-*\s]*change\W+{change}\b", (project_backlog / p).read_text(encoding="utf-8"))])
 
 
 if __name__ == "__main__":

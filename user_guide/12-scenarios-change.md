@@ -553,7 +553,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 | --- | --- |
 | `../compras/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | The documents in `4_changes/CHG-001/1_sources` (`request/`, `answers/`, `technology/` for the baseline, `design/` for the prototype); `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view, extraction), `4_changes/CHG-001/3_deliverables/brief` (requirements, brief) |
 | The final brief | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
-| `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
+| `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-nnn.md` and `SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
 
 ### Variant: the project already has stories
 

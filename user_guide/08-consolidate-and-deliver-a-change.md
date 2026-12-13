@@ -36,7 +36,7 @@ Everything of the change is in its folder, `4_changes/CHG-001/`: its working bri
 | `/export` without `--final` | the working draft: `4_changes/CHG-001/3_deliverables/exports/project-brief.md` until a final exists, then `exports/project-brief-draft.md` |
 | `/export --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
 | `/specs --change` | `4_changes/CHG-001/3_deliverables/specs/specs.md`, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `4_changes/CHG-001/3_deliverables/specs/units` |
-| `/backlog --change` | `3_deliverables/backlog/EPIC-CHG-001.md`, `3_deliverables/backlog/US-001.md` ..., `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md` |
+| `/backlog --change` | `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-001.md` ... and `SLICE-PLAN.md` |
 | `/quality --change` | `4_changes/CHG-001/3_deliverables/tests` (test cases `TC-001.md` ...) and `4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md` |
 | `/refine-backlog --change`, `/compose --change` | `4_changes/CHG-001/2_work/refinements`, `4_changes/CHG-001/2_work/compositions` |
 
@@ -341,7 +341,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 {
   "change_id": "CHG-001",
   "epic": "EPIC-CHG-001",
-  "path": "3_deliverables/backlog/EPIC-CHG-001.md",
+  "path": "4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md",
   "stories": ["US-001", "US-002", "US-003", "US-004", "US-005"],
   "change_requests": [],
   "stale": [],
@@ -398,7 +398,7 @@ Two commands let the assistant improve the stories and the PRD of a change witho
   "unchanged": [],
   "rejected": [],
   "report": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/refinements/refinement_report.md",
-  "backlog": ".../workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-CHG-001.md"
+  "backlog": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md"
 }
 ```
 

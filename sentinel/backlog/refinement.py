@@ -14,6 +14,7 @@ from ..core.text import unique_path
 from ..ids import EVENT_PREFIX
 from ..memory import ContextBroker
 from ..payload_hygiene import archive_payload, sanitize_payload, shield_quote
+from ..story_ids import change_item_path, change_story_paths, find_story_path
 from ..workspace import state_path, update_state, workspace_path
 
 
@@ -51,7 +52,7 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
         from ..errors import GateRefusal
 
         change = get_change(project_id, change_id)
-        epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
+        epic_path = change_item_path(base, change_id, epic_id_for(change_id))
         if not epic_path.exists():
             language = "en" if change_language(project_id, change) == "en" else "es"
             raise GateRefusal(CHANGE_TEXT[language]["no_backlog"].format(cid=change_id),
@@ -355,9 +356,10 @@ def normalized_list(value: object) -> list[str]:
 def load_story_index(base: Path, change_id: str | None = None) -> dict[str, dict[str, Any]]:
     """The stories a refinement may target: those of the change `change_id`, or (project) those no change wrote."""
     stories: dict[str, dict[str, Any]] = {}
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
+    paths = change_story_paths(base, change_id) if change_id else sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md"))
+    for path in paths:
         text = path.read_text(encoding="utf-8")
-        if str(parse_frontmatter(text).get("change", "")).strip() != (change_id or ""):
+        if not change_id and str(parse_frontmatter(text).get("change", "")).strip():
             continue
         stories[path.stem] = {"path": path, "pending": is_pending_story_stub(text), "text": text}
     return stories
@@ -413,8 +415,8 @@ def change_refinement_evidence_text(project_id: str, change_id: str) -> str:
 
     base = workspace_path(project_id)
     parts = [change_grounding_text(project_id, change_id)]
-    files = [layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id)),
-             *(layout.artifact_path(base, "backlog_item", name=sid) for sid in _change_story_ids(base, change_id))]
+    files = [change_item_path(base, change_id, epic_id_for(change_id)),
+             *(change_item_path(base, change_id, sid) for sid in _change_story_ids(base, change_id))]
     refinements = _refinement_dir(base, change_id)
     # the change's folders, and each release's: nested in the change's in the 0.5x layout (they drop out), apart from them in v2
     scopes = [{"change": change_id, "release": rid} for rid in (None, *_derived_release_ids(base, change_id))]
@@ -427,7 +429,7 @@ def change_refinement_evidence_text(project_id: str, change_id: str) -> str:
         if root.exists():
             # IMP-433 review M4: the agent's earlier refinements (payloads, accepted records, report) never ground a new one
             files += [path for path in sorted(root.rglob("*")) if path.is_file() and refinements not in path.parents]
-    for path in files:
+    for path in dict.fromkeys(files):  # the change's backlog folder is a root too: its epic and stories are listed once
         if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
             # ...nor does the "Agent Backlog Refinements" section they wrote into the epic and the stories
             parts.append(strip_refinement_section(path.read_text(encoding="utf-8", errors="ignore")))
@@ -447,7 +449,7 @@ def render_backlog_refinements(base: Path, refinements: list[dict[str, Any]], ep
                 continue
             by_story.setdefault(str(story_id), []).append(refinement)
     for story_id, story_refinements in by_story.items():
-        story_path = layout.artifact_path(base, "backlog_item", name=story_id)
+        story_path = find_story_path(base, story_id) or layout.artifact_path(base, "backlog_item", name=story_id)
         if not story_path.exists():
             continue
         write_text(story_path, append_refinement_section(
@@ -472,7 +474,7 @@ def rerender_refinements(project_id: str, change_id: str | None = None) -> dict[
     if change_id:
         from ..compilers.change_backlog import epic_id_for
 
-        epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
+        epic_path = change_item_path(base, change_id, epic_id_for(change_id))
     else:
         epic_path = layout.artifact_path(base, "backlog_item", name="EPIC-001")
     if not epic_path.exists():
