@@ -568,9 +568,11 @@ class TestReleasesSeriesAndViewsPaths(unittest.TestCase):
                                                                    {"id": "US-002", "title": "Two"}])
                     self.assertEqual(path.relative_to(base).as_posix(), index)
                     text = path.read_text(encoding="utf-8")
-                    self.assertIn(layout.rel("backlog_item", name="US-NNN"), text)  # the intro names where a story lives
+                    # R-b: the stories of a change live in the change's folder (v2) while it is open; the 0.5x layout never had one
+                    where = {"change": CHG} if mode == "v2" else {}
+                    self.assertIn(layout.rel("backlog_item", name="US-NNN", **where), text)  # the intro names where a story lives
                     link = os.path.normpath(path.parent / text.split("[US-001](")[1].split(")")[0])
-                    self.assertEqual(link, os.path.normpath(base / layout.rel("backlog_item", name="US-001")))
+                    self.assertEqual(link, os.path.normpath(base / layout.rel("backlog_item", name="US-001", **where)))
                     self.assertEqual(release_story_ids(base, CHG, "r1"), ["US-001", "US-002"], mode)
                 finally:
                     os.chdir(old)

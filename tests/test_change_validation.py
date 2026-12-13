@@ -34,7 +34,7 @@ def edit(path: Path, old: str, new: str) -> None:
 
 
 def story_path(story_id: str = "US-001") -> Path:
-    return layout.artifact_path(workspace_path("BORR"), "backlog_item", name=story_id)
+    return layout.artifact_path(workspace_path("BORR"), "backlog_item", change="CHG-001", name=story_id)
 
 
 def checks(result: dict) -> dict:

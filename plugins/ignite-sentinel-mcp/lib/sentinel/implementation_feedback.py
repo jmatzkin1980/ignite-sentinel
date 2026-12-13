@@ -12,6 +12,7 @@ from .core.graph import add_edge, add_node, upsert_node
 from .core.markdown import parse_table_rows, split_table_row
 from .memory import ContextBroker
 from .payload_hygiene import archive_payload, sanitize_payload
+from .story_ids import all_story_paths, find_story_path, story_dirs
 from .workspace import read_json, state_path, update_state, utc_now, workspace_path
 from .core.io import write_text
 from .core.text import unique_path
@@ -30,7 +31,7 @@ GAP_ID_RE = re.compile(r"GAP-FEEDBACK-(\d+)")
 
 def apply_implementation_feedback(project_id: str, source: Path) -> dict[str, object]:
     base = workspace_path(project_id)
-    if not any(layout.artifact_path(base, "backlog_dir").glob("EPIC-*.md")):
+    if not any(any(folder.glob("EPIC-*.md")) for folder in story_dirs(base)):
         # IMP-312: /init creates the folder; the backlog exists once /backlog wrote an epic
         raise ImplementationFeedbackError(
             f"Cannot process implementation feedback before /backlog creates {layout.rel('backlog_item', name='EPIC-001')}.", gate=True)
@@ -265,7 +266,7 @@ def load_story_index(base: Path, project_id: str | None = None) -> dict[str, dic
         str(item.get("story_id")): item
         for item in readiness.get("stories", []) if isinstance(item, dict) and item.get("story_id")
     } if isinstance(readiness, dict) else {}
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
+    for path in all_story_paths(base):
         text = path.read_text(encoding="utf-8")
         story_id = path.stem
         readiness_item = readiness_by_story.get(story_id, {})
@@ -339,8 +340,8 @@ def refresh_feedback_story_gates(project_id: str, findings: list[dict[str, Any]]
         story = story_for_gate(project_id, story_id, owner)
         gate_result = evaluate_story_gates(project_id, story)
         update_story_gate_state(project_id, story_id, gate_result)
-        story_path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
-        if story_path.exists():
+        story_path = find_story_path(workspace_path(project_id), story_id)
+        if story_path is not None:
             update_story_gate_sections(story_path, gate_result)
 
 

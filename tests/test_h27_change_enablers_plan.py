@@ -11,6 +11,7 @@ from sentinel.core import layout
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, place_harvest_docs, run_ok  # noqa: E402
 from sentinel.compilers.change_backlog import read_change_units  # noqa: E402
+from sentinel.story_ids import find_story_path  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
 from sentinel.crosses.surfaces import accept_new_surface, new_surface_candidates  # noqa: E402
 from sentinel.readiness_verdict import _backlog_behind, change_next_step  # noqa: E402
@@ -51,7 +52,7 @@ def ws() -> Path:
 
 
 def front(story_id: str) -> dict:
-    return parse_frontmatter((layout.artifact_path(ws(), "backlog_dir") / f"{story_id}.md").read_text(encoding="utf-8"))
+    return parse_frontmatter((find_story_path(ws(), story_id)).read_text(encoding="utf-8"))
 
 
 class ChangeEnablersPlan(SnapshotWorkspaceCase):
@@ -77,7 +78,7 @@ class ChangeEnablersPlan(SnapshotWorkspaceCase):
         res = self.backlog()
         enablers = [s for s in res["stories"] if front(s)["type"] == "cross_cutting_enabler"]
         self.assertEqual(len(enablers), 1)
-        text = (layout.artifact_path(ws(), "backlog_dir") / f"{enablers[0]}.md").read_text(encoding="utf-8")
+        text = (find_story_path(ws(), enablers[0])).read_text(encoding="utf-8")
         meta = parse_frontmatter(text)
         self.assertIn("Construir pantalla «Bandeja de aprobación» para las historias que la usan", text)
         self.assertEqual(meta["surfaces"], [NEW])
@@ -119,7 +120,7 @@ class ChangeEnablersPlan(SnapshotWorkspaceCase):
         position = plan["phases"]["positions"][enabler]
         self.assertEqual((position["wave"], position["parallel_group"]), (0, f"EPIC-{self.cid}"))
         self.assertEqual(sorted(plan["handoff_packs"]), sorted(res["stories"]))
-        epic = (layout.artifact_path(ws(), "backlog_dir") / f"EPIC-{self.cid}.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(ws(), "backlog_dir", change=self.cid) / f"EPIC-{self.cid}.md").read_text(encoding="utf-8")
         self.assertIn(layout.rel("slice_plan_md", change=self.cid), epic)
 
     def test_enabler_does_not_block_next(self):

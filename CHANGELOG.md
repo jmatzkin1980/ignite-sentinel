@@ -6,6 +6,31 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.56.0] — 2026-12-13
+
+H29a R-b: the behaviours on top of layout v2. A change keeps its stories until it is closed, a client keeps its shared documents once in a library that projects link, and a 0.55.0 workspace takes one quick `/migrate` step.
+
+### Added
+
+- `/change PROJECT_ID --close CHG-NNN --by NAME` closes a change. Five gates, each refusal naming the command that fixes it (exit 4): `/quality --change` has run on the current backlog; no blocking gap of the change is open (closed, or deferred as `operativo` with a reason); every source row of the change is closed; no impact cell of those rows is `pending`; the sealed change brief is current (the close runs the final export itself). Then it writes the close record into `CHANGE.md` (date, who, what of the project it supersedes), moves the change's epic and stories into the project backlog (tagged `change: CHG-NNN`) and regenerates `BACKLOG.md`. A closed change is read-only: every mutating command with `--change` of it is refused, on the CLI, the `--release` route and MCP.
+- `/library CLIENT --add PATH --kind KIND | --promote PROJECT F-NN | --version L-NN PATH`: the client library (`workspaces/<CLIENT>/library/1_sources/<kind>/`, rows `L-NN` in the same source registry). `--promote` moves a project source into the library and leaves the project row linked to it; it refuses before touching anything on a hand-edited file, a change-only source, a superseded row, another client or a name clash. Files under any `.sentinel/cache/` (unredacted originals) are never accepted.
+- `/sources PROJECT_ID --link L-NN`: the project gets its own `F-NN` row pinned to the library document by hash. Linked sources are cited, crossed and indexed (`linked: true`) like the project's own. A new library version becomes a candidate new version in every linked project, confirmed per project with `/sources --superseded-by`; no project changes silently. A hand-edited or missing library file stops counting as evidence until it is restored or versioned, and `/status`/`/next` say so.
+- `/export` copies the linked library files of the project into `exports/linked/` with a `LINKED.md` manifest (never originals; a file it cannot check for secrets is listed, not copied).
+- `CLIENT.md` lists the library documents, which projects link each one, and the pending library versions.
+- MCP tools `sentinel_change` and `sentinel_library` (43 tools).
+
+### Changed
+
+- Stories and the epic of an open change live in `4_changes/CHG-NNN/3_deliverables/backlog/` (with its `SLICE-PLAN.md`) until the close; ids keep the project numbering. `/story-status` finds them by id. `/backlog-status` lists one line per open change with stories.
+- `/next --change` proposes `close` when the change is built, and reports `closed` afterwards (it no longer ends in an empty `done`; `done` stays only for a series release waiting on `/split --close`).
+- Layout version 3. A 0.55.0 workspace (layout 2) runs only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` until `/migrate PROJECT_ID --apply` moves the stories and epic of its open changes into their change folders (ids unchanged, citations rewritten, journal and backup, a no-op the second time). A 0.5x workspace goes to layout 3 in the same `--apply`.
+- A bare file name cited as evidence that matches more than one registered source no longer resolves to the first one: it stays unresolved and the message lists the candidates (0.55.0 follow-up M5).
+
+### Fixed
+
+- `tools/run_tests.py --refresh-slow` is no longer failed by the committed-timings check it is about to rewrite.
+- `/migrate` 0.5x→v2: no false `.gitignore` note on a resumed or reordered step; moved files with spaces in their names are rewritten in non-JSON `.jsonl` lines; `series_report.json` follows a rewritten brief's hash; a literal `\n` after a path in Markdown no longer joins the path.
+
 ## [0.55.0] — 2026-12-12
 
 H29a R-a: workspace layout v2. Every workspace has the same four doors, the folder says what each source is, and a 0.5x workspace moves to the new layout once, with an explicit `/migrate`, without changing any id.

@@ -29,10 +29,11 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `--open` is `open_browser`.
 - `/split` takes `mode` (`assess`, `propose`, `confirm`, `move`, `close`) instead of the mode flags, and `release` for the release to close. The CLI requires a mode; the tool defaults to `assess`.
 - `/prototype` takes `mode` (`inventory`, `trace`, `manual`). The CLI requires a mode; the tool defaults to `inventory`.
+- `/library` takes `promote_project` and `promote_source` instead of `--promote PROJECT F-NN`, and `version_id` and `version_path` instead of `--version L-NN PATH`.
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 41 tools: the 40 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 43 tools: the 42 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
@@ -159,6 +160,7 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 | Every project command | The workspace does not exist | `Workspace not found ... Run /init` | 4 | `/init PROJECT_ID` |
 | Every command with a project | `PROJECT_ID` is invalid | `invalid PROJECT_ID 'x': use 1-64 letters, digits, '_' or '-' ... (for example ALTA_PROV)`. Known limit: English only, because no workspace exists yet to give a language | 3 | Fix the id |
 | Every project command | Another command holds the workspace | `Workspace ... is busy` | 6 | Wait, run again |
+| Every project command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` | The workspace is at layout 2 (0.55.0): `this workspace uses layout 2; run /migrate PROJECT --apply` (one step) | `/status` and `/next` print only that notice | 3 | `/migrate PROJECT_ID --apply` |
 | Every project command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` | The workspace is still in the 0.5x layout (numbered `0x_` folders) | `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`; `/status` and `/next` print only that notice and the `/migrate` step | 3 | `/migrate PROJECT_ID` (report), then `/migrate PROJECT_ID --apply` |
 | Every project command | `state.json` is missing or does not parse | `state.json ... is missing` / `... is not valid JSON` | 3 | Copy `.sentinel/state/state.json.bak` over `.sentinel/state/state.json`, or restore it from git ([Recovery](13-when-something-went-wrong.md)) |
 | Any command | A workspace JSON file does not parse | `<file> in workspace ... is not valid JSON` | 3 | Restore or regenerate the file named |
@@ -203,11 +205,12 @@ Which command refuses under which condition. "Before `/ingest`" means `2_work/ga
 | `/validate`, `/backlog-status`, `/quality` with `--override` | The file does not exist | `--override file not found: FILE` | 3 | Check the path |
 | `/validate` | Verdict is not `VALID` | (result printed) | 5 | Fix the findings or `--override` |
 | `/doctor` | Verdict is `FAIL` | (result printed) | 5 | Fix the failing checks |
+| `/migrate --apply` (layout 2 -> 3) | A story or epic of an open change already exists in its change folder with different content | the files in conflict | 4 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 | `/migrate --apply` | A file already exists in the new layout with different content (a workspace half moved by hand) | the files in conflict | 2 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 
 ## Command index
 
-All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 5 exempt; 40 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 43 commands, grouped by lifecycle stage (the registry counts 6 read-only, 31 mutating and 6 exempt; 42 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -216,7 +219,9 @@ All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30
 | Setup | [`/init`](#init) | exempt | | Create a project workspace |
 | Setup | [`/dashboard`](#dashboard) | exempt | | Portfolio view of every workspace |
 | Setup | [`/migrate`](#migrate) | exempt | | Move a 0.5x workspace into the new folder layout, once |
+| Setup | [`/library`](#library) | exempt | | The client's shared documents: add, promote a project source, register a new version |
 | Discover | [`/ingest`](#ingest) | mutating | | Bring in raw input, create discovery artifacts |
+| Discover | [`/change`](#change) | mutating | | Close a change: gates, seal, close record, its stories join the project backlog |
 | Discover | [`/sync`](#sync) | mutating | | Bring in changes, meeting notes, feedback |
 | Discover | [`/harvest`](#harvest) | mutating | | Bring in a tagged harvest of an existing codebase |
 | Discover | [`/gaps`](#gaps) | mutating | | Regenerate gaps, plan a question round, dispose agent gaps |
@@ -432,6 +437,35 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
 
+## `change`
+
+**Ask it like this.** Tell the assistant: "CHG-001 is done: close it, I am María."
+
+**What it does.** Closes a change (`/change PROJECT_ID --close CHG-NNN --by NAME`). It evaluates five gates and, if any is unmet, refuses listing every miss with the command that fixes it: `quality` (the change's quality audit is current: `/quality --change`), `gaps` (no blocking question of the change is open, unless it is deferred as `operativo` with a reason: `/resolve-gaps --change`), `sources` (every F-NN row of the change is closed: `/sources --id F-NN --close`), `impact` (no impact cell of those rows is pending: `/sources --id F-NN --cell DOCUMENT/SECTION --mark reviewed --reason "..."`) and `seal` (the sealed brief is current; if it is not, the close calls the final export itself and, if that export refuses, its refusal is this gate's miss). When every gate passes it seals the brief, writes the close record into `CHANGE.md` (date, who closed it, what of the project it supersedes with ids: units, stories, rules, decisions; the deferred questions with their reason), moves the change's epic and stories into the project `3_deliverables/backlog/` (tagged `change: CHG-NNN`, ids unchanged), regenerates `BACKLOG.md` and marks the change `closed`. The spec units and the slice plan stay in the change folder.
+
+**Type.** Mutating. After the close every mutating command with `--change CHG-NNN` is refused (exit 4, `CHG-NNN is closed (DATE): read-only`); `/status`, `/next`, `/view` and `/trace` keep working. `/next --change CHG-NNN` proposes the close when the change is complete, and says `closed` afterwards.
+
+**Syntax.**
+
+```text
+/change ALTA_PROV --close CHG-001 --by "María"
+python -m sentinel /change ALTA_PROV --close CHG-001 --by "María"
+```
+
+**Options.**
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `PROJECT_ID` | id | required | The project. |
+| `--close` | `CHG-NNN` | required | The change to close. |
+| `--by` | a name | required | Who closes it; goes into the close record. |
+
+**Refuses when.**
+
+- A gate is unmet → exit 4, naming every unmet gate and the command that fixes it; nothing is sealed or moved.
+- The change is already closed → exit 4, `already closed`.
+- The project backlog already holds a file with the name of one to move → exit 4; nothing moves.
+
 ## `migrate`
 
 **Ask it like this.** Tell the assistant: "This workspace is from Sentinel 0.5x. Show me what moving it to the new folders would do." Then, after reading the report: "Move it."
@@ -472,7 +506,9 @@ python -m sentinel /migrate ALTA_PROV --dry-run
 - `--client` is `_own`, `_template`, `projects` or `library`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
 - There is neither a 0.5x nor a migrated workspace for `PROJECT_ID` → exit 3.
 
-A second run on a workspace already migrated is a no-op (`already_v2`).
+A second run on a workspace already migrated is a no-op (`already_v3`).
+
+**0.55.0 -> 0.56.0 (layout 3).** A workspace migrated by 0.55.0 (`layout_version: 2`) needs one more step, and `/migrate PROJECT_ID --apply` does it: the epic (`EPIC-CHG-NNN.md`) and the stories (`US-*.md` with `change: CHG-NNN`) of every change that is still open move from `3_deliverables/backlog/` into `4_changes/CHG-NNN/3_deliverables/backlog/`, ids unchanged. The stories of a closed change stay in the project backlog. Until then every command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses layout 2; run /migrate PROJECT --apply: one step, moves the stories of open changes into their change folder`). Without `--apply` it writes only the report, with a section `layout v3` that lists each move. With `--apply` it refuses first (exit 4, nothing moved) when a destination already holds other content, backs up what it will move or rewrite (`.sentinel/cache/migration_v3_backup.zip`), journals each move (`.sentinel/cache/migration_v3_journal.json`; an interrupted run exits 6 and resumes on the next `--apply`), rewrites the paths that cite the moved files in `.sentinel/state/`, `2_work/` and `3_deliverables/` (a recorded hash tied to a rewritten file follows it), sets `layout_version: 3`, regenerates the indexes and the board (`/backlog-status`), and lists any citation no rule maps. A 0.5x workspace goes to layout 2 and then to layout 3 in the same `--apply`; a workspace already at layout 3 answers `already_v3` and exits 0.
 
 **You get.** The dry run: `moves` (the count of files that would move), `not_registered` (files the next `/sync` registers), `unmapped_files`, `unmapped_strings`, `rewrites`, `conflicts` and the `report` paths. `--apply`: `moved`, `backup`, `not_registered`, `unmapped_files`, `unmapped_strings`, `rewritten`, `notes`, `reindex` and the `report` paths.
 
@@ -483,6 +519,49 @@ A second run on a workspace already migrated is a no-op (`already_v2`).
 ---
 
 # Discover
+
+## `library`
+
+**Ask it like this.** Tell the assistant: "Put the supplier catalogue in the COMPRAS library", or "Share the SAD of PROV_ALTA with every COMPRAS project."
+
+**What it does.** Manages the client library, the documents shared by the projects of one client: `workspaces/<CLIENT>/library/1_sources/<kind>/`, the same nine kind folders as a project, with its own registry whose rows are `L-NN` (same rows as a project's `F-NN`, different prefix). Projects never write to it; it changes only through the three actions below. `--add` registers a shared document: a file from outside is copied once into its kind folder, a secret is redacted like in any source and the unredacted original stays in `library/.sentinel/cache/originals/` (git-ignored, it never leaves the machine); the same content is the same row. `--promote` moves a project source into the library: the project row keeps its `F-NN`, gains a `link` (`client_id`, `library_id`, `path`, `sha256`) and keeps its old path as an alias. `--version` registers a new version of a shared document: the old `L-NN` row is `superseded`, and each project with a current row linked to it gets a candidate new version of that row (`pending_version_of`), the existing flow; its BA confirms with `/sources PROJECT --id OLD --superseded-by NEW`. No project changes silently. Every action refreshes the library section of `CLIENT.md`.
+
+**Type.** Exempt (client-level: no single project workspace to log into). It takes the CLIENT, not a PROJECT_ID (`_own` for projects with no client).
+
+**Use it when.** Several projects of one client need the same document, pinned by hash.
+
+**Syntax.**
+
+```text
+/library COMPRAS --add catalogo.md --kind product
+/library COMPRAS --promote PROV_ALTA F-03
+/library COMPRAS --version L-01 catalogo-v2.md
+```
+
+**Options.** Exactly one of `--add`, `--promote`, `--version` per call.
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `CLIENT` | a client id (`_own` allowed) | required | The client whose library changes. |
+| `--add` | a file | | Register a shared document. Needs `--kind`. MCP: `add`. |
+| `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | | With `--add`: the library folder of the document. |
+| `--promote` | `PROJECT F-NN` | | Move that project source into the library and link its row. MCP: `promote_project` and `promote_source`. |
+| `--version` | `L-NN PATH` | | A new version of that library document. MCP: `version_id` and `version_path`. |
+
+**Reads.** The library manifest, the project's source manifest and the file to move or add; `--version` also reads the source manifest of each project of the client.
+
+**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays); for `--version`, a candidate row in each linked project; `CLIENT.md`.
+
+**Refuses when.** Always exit 3 and nothing moved:
+
+- `--promote`: the project belongs to another client; the row is not `current`; it is already linked; it belongs to a change only (`4_changes/*/1_sources`); the file on disk is not the registered one (hand-edited or missing); the library already holds a file of that name with other content.
+- `--version`: `L-NN` is unknown or already superseded; the new file has the content of a row already registered.
+- `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
+- The CLIENT is unknown (it has no `.sentinel/state/client.json`) or its library resolves outside the client folder.
+
+**You get.** `library_row`; for `--promote` also `project_row`; for `--version` the `candidates` per project and `confirm_with`, the commands that confirm each; `redaction` when a secret was redacted.
+
+**Next step.** After `--add`, link it from a project; after `--promote`, `/reindex PROJECT`; after `--version`, each project's BA confirms its candidate with `/sources PROJECT --id OLD --superseded-by NEW`.
 
 ## `ingest`
 
@@ -1032,6 +1111,8 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 /sources ALTA_PROV --load ../compras/api-contract.md --kind technology
 /sources ALTA_PROV --id F-05 --kind meetings
 /sources ALTA_PROV --id F-04 --role diseno_nuevo
+/sources ALTA_PROV --link L-01
+/sources ALTA_PROV --link L-02 --change CHG-001 --role baseline
 /sources ALTA_PROV --change CHG-001 --no-baseline --reason "the system is new, nothing is built yet"
 /sources ALTA_PROV --change CHG-001 --keep-single --reason "the release ships together"
 ```
@@ -1059,12 +1140,15 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 | `--report` | flag | off | Write the closing report. Takes no other option. |
 | `--load` | path | none | Register a document with the role it plays (`--role`), or with only its kind (`--kind`, no change role: the same as `/sync --source PATH --kind KIND`). Takes only `--role`, `--change`, `--kind` and, by role, `--derived-from` or `--reliability`. A file already inside `1_sources/` (of the project or a change) is registered in place, whatever its folder; a file from outside the workspace is copied once into the folder of `--kind`, or else of the role's default kind: `pedido` → `4_changes/CHG-nnn/1_sources/request/`, `diseno_nuevo` → `4_changes/CHG-nnn/1_sources/design/`, `linea_de_base` → `1_sources/technology/`, `plan_previo` → `1_sources/product/` (the last two are the project's, shared by its changes). The same content reuses its `F-NN`. The harvest and Sentinel's own outputs are refused. |
 | `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted; the stored key is the Spanish one) | none | What the document is: the request, the system as it stands (SAD, survey of what is built), the plan of an earlier release, or the design of what is new. Goes with `--load PATH` or `--id F-NN` (to correct a role). A role is not a folder: it is stored on the row, for one change. The harvest has no role. |
+| `--link` | `L-NN` | none | Give the project its own `F-NN` row for a document of the client library (`/library`), pinned by hash. See "Linking a library document" below. Takes only `--change` and `--role`. |
 | `--derived-from` | `F-NN` | none | With `--load` and `--role new_design` (and `--change`). Details below. |
 | `--reliability` | `documental`, `codigo`, `mixta` | `codigo` | With `--load` and `--role baseline`: how complete the baseline is. `codigo` is complete (the default). `documental` (only documents, nobody read the code) and `mixta` are partial: a NOT FOUND reads "not found in a partial baseline: confirm" and is asked once, as a new-surface candidate. Loading the same file again with the flag marks it afterwards. |
 | `--change` | `CHG-NNN` | none | With `--load`: the change the document belongs to (required for `pedido`). With `--no-baseline`: the change that waives its baseline. |
 | `--keep-single` | flag | off | The BA decides to keep the request as one change despite the escalation warning. Needs `--change` and `--reason`; takes no other option. The warning stops repeating for the size it had; if the same trigger grows or a new one appears it warns again. It does not combine with `--no-baseline`. Its threshold follows the size of the request. |
 | `--no-baseline` | flag | off | The change has no baseline to load (a system with nothing built). Needs `--change` and `--reason`; takes no other option. |
 | `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | none | With `--load PATH`: the folder an outside file is copied to (default: the role's kind). With `--id F-NN`: moves the row's file into that kind folder (of the same change, when it sits in one), sets the row's kind and keeps the old path as an alias, so every citation of the old path still resolves. Use it for a file at the root of `1_sources/` (kind `unsorted`) or one dropped in the wrong folder. The authority follows the new kind unless you set it yourself with `--authority`. |
+
+**Linking a library document.** `--link L-NN` opens the project's own `F-NN` row for a current document of its client's library: the row has the library row's kind, its path is the library file (the file stays in `workspaces/<CLIENT>/library/1_sources/<kind>/`, nothing is copied into the project), its hash is the library hash, and `link` holds `client_id`, `library_id`, `path` and `sha256`; its event is `via: link`. The project cites, crosses and indexes it like its own source (memory chunks carry `linked: true` and `client_id`); a citation of the library path names the linked row. Linking the same `L-NN` again returns the same row; a superseded `L-NN` is refused (exit 3) naming the current one. `--change CHG-NNN` records the row in that change's sources and `--role` gives it the role it plays there, as `--load` does. Evidence is fail-closed: a library file the project did not link is out of scope, like an unregistered file, and so is one linked by another project; a linked file whose bytes no longer match the pinned `sha256` (a hand edit) is a candidate new version, shown in `/status` and `/health`, and is not read as evidence until the BA restores it or registers it with `/library CLIENT --version L-NN PATH`. A bare `/sync` reads the project's own `1_sources/` and the files of its current linked rows, never an unlinked library file. `/export` copies the linked files (the redacted library file, never an unredacted original) to `<export folder>/linked/<kind>/` with a `linked/LINKED.md` index (F-NN, L-NN, sha256, library path).
 
 **`--derived-from` in detail.**
 
@@ -1874,7 +1958,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Reads.** The artifact.
 
-**Writes.** See the table; `last_export` in `state.json`.
+**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked file edited by hand after it was pinned is listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
 
 **Refuses when.**
 
@@ -2031,11 +2115,13 @@ By default the Definition of Ready and Definition of Done only warn. With `backl
 
 Moving one story changes no other story: only a real change marks stories `Stale` (a `/sync` that touches their spec unit, or implementation feedback with `mark_stale`). The event record (`EVT-NNN`, in the result as `event_id`) and the evidence record (`EV-NNN`) the command creates are indexed in memory at once, so `/health` stays `CLEAN` without a `/reindex`.
 
+**Stories of an open change.** A story of a change that is still open lives in `4_changes/CHG-NNN/3_deliverables/backlog/`, not in the project backlog. `/story-status` finds it by its id there, without `--change`, and changes it like any other story. Story ids are unique across the project, so the id is enough. After `/change --close` the story is in the project backlog and the change is read-only.
+
 **Reads.** The story file, `state.json`, the gate config.
 
 **Writes.** `state.json` (lifecycle, gates, criteria freezes), the story's frontmatter and checklists, `3_deliverables/backlog/status_log.md`, `3_deliverables/backlog/BACKLOG.md`, the local memory.
 
-**Refuses when.** The story does not exist → exit 4. Strict DoR or DoD incomplete → exit 4. Privacy scan in `block` mode → exit 4. Illegal transition, unknown status or a malformed story id → exit 3.
+**Refuses when.** The story does not exist (neither in the project backlog nor in an open change) → exit 4. Strict DoR or DoD incomplete → exit 4. Privacy scan in `block` mode → exit 4. Illegal transition, unknown status or a malformed story id → exit 3.
 
 **You get.** The new status and owner, the gate result with any warnings, the criteria freeze.
 
@@ -2461,7 +2547,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | The next step for one release. |
-| `--change` | `CHG-NNN` | none | The next step of that change only. The sequence is `scope`, `baseline`, `lenses`, `crosses`, `cross_new_surfaces`, `extract_inventory`, `extract_proposals`, `extract_confirm`, `preserved`, `brief`, `requirements`, `specs`, `backlog`, `validate`, `done`. Details below. |
+| `--change` | `CHG-NNN` | none | The next step of that change only. The sequence is `scope`, `baseline`, `lenses`, `crosses`, `cross_new_surfaces`, `extract_inventory`, `extract_proposals`, `extract_confirm`, `preserved`, `brief`, `requirements`, `specs`, `backlog`, `validate`, `done`, `close`. Details below. |
 
 **`--change` in detail.**
 
@@ -2470,6 +2556,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 - The extraction steps come from the coverage of the request: `extract_inventory` until `/extract` has inventoried it (or again when it changed), `extract_proposals` while elements have no proposal, `extract_confirm` while proposals wait for the BA, `preserved` while a preserved surface has no UNCHANGED row; `done` has an empty `command` and needs full coverage; it never reaches the PRD.
 - With a confirmed series the `specs`, `backlog` and `done` steps name the release: `/specs P --change CHG --release rN`, `/backlog P --change CHG --release rN`, then `/split P --change CHG --close rN`, one open release after another; a closed release is never asked for again and the `done` of the change comes when all are closed.
 - A unit added later whose release is already closed is named under `series_closed_units`, with the `/split --move` that sends it to the open release. With every release closed, `/next --change` (same key) and `/validate` ask for a new release (`/split --propose`).
+- `close` comes after `done`: the pieces of the change are up to date, so it proposes `/change PROJECT --close CHG-NNN --by "..."`. After the close the step is `closed` and the change is read-only.
 - It does not combine with `--release` (exit 3).
 
 **Reads.** The same as `/status`.

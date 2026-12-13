@@ -140,6 +140,10 @@ CATALOG: tuple[Entry, ...] = (
        WARNS, PR, "candidate_version_notices", "has a candidate new version: {path} changed after", "sources.py",
        note="SC-15 (H29a spec §3.3): a registered file of 1_sources/ edited by hand; `/sync --source` registers it as a new "
             "version of its row. The producer writes es/en itself."),
+    _e("source_link_missing", "warning",
+       r"^(?P<id>F-\d+) \((?:linked to|vinculada a) (?P<lib>L-\d+)\) (?:has no library file|no tiene su archivo en la biblioteca): .*$",
+       WARNS, PR, "candidate_version_notices", "has no library file", "sources.py",
+       note="R-b: a linked row whose library file is gone; its evidence is dropped. The producer writes es/en itself."),
     _e("unsorted_sources", "warning",
        r"^(?P<n>\d+) (source\(s\) at the root of 1_sources/ have no kind|fuente\(s\) en la raíz de 1_sources/ sin kind): (?P<ids>.+?)\. .*$",
        WARNS, (PROJECT,), "layout_warnings", "source(s) at the root of 1_sources/ have no kind", "layout_index.py",

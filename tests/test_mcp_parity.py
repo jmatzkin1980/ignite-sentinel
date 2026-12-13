@@ -103,6 +103,10 @@ class McpForwardsEveryOption(unittest.TestCase):
                         expected[mode_value] = True
                         continue
                     dest = command.mcp_params.get(name, (name,))[0]
+                    if isinstance(actions[dest].nargs, int) and actions[dest].nargs > 1:  # several tool parameters, one option (`/library --promote PROJECT F-NN`)
+                        kwargs[name] = f"probe-{name}"
+                        expected.setdefault(dest, []).append(kwargs[name])
+                        continue
                     kwargs[name], expected[dest] = _probe(param, actions[dest])
                     if expected[dest] is True and not flags:
                         kwargs[name] = expected[dest] = False

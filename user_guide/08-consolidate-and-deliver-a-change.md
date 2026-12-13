@@ -36,7 +36,7 @@ Everything of the change is in its folder, `4_changes/CHG-001/`: its working bri
 | `/export` without `--final` | the working draft: `4_changes/CHG-001/3_deliverables/exports/project-brief.md` until a final exists, then `exports/project-brief-draft.md` |
 | `/export --final` | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` (the final brief, header `Status: final`) |
 | `/specs --change` | `4_changes/CHG-001/3_deliverables/specs/specs.md`, `4_changes/CHG-001/3_deliverables/prd/prd.md`, `4_changes/CHG-001/3_deliverables/specs/units` |
-| `/backlog --change` | `3_deliverables/backlog/EPIC-CHG-001.md`, `3_deliverables/backlog/US-001.md` ..., `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md` |
+| `/backlog --change` | `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-001.md` ... and `SLICE-PLAN.md` |
 | `/quality --change` | `4_changes/CHG-001/3_deliverables/tests` (test cases `TC-001.md` ...) and `4_changes/CHG-001/2_work/quality/backlog_readiness_audit.md` |
 | `/refine-backlog --change`, `/compose --change` | `4_changes/CHG-001/2_work/refinements`, `4_changes/CHG-001/2_work/compositions` |
 
@@ -341,7 +341,7 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 {
   "change_id": "CHG-001",
   "epic": "EPIC-CHG-001",
-  "path": "3_deliverables/backlog/EPIC-CHG-001.md",
+  "path": "4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md",
   "stories": ["US-001", "US-002", "US-003", "US-004", "US-005"],
   "change_requests": [],
   "stale": [],
@@ -373,11 +373,21 @@ next step: /specs ALTA_PROV --change CHG-001 (skill: sentinel-specs)
 }
 ```
 
-Then `/next --change CHG-001` answers `"key": "done"`, "Change up to date: request covered". `/validate --change CHG-001` checks the change against its border (each answer names its surfaces with `Surface`) and prints `"verdict": "VALID"` with four checks that pass: `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`.
+Then `/next --change CHG-001` answers `"key": "close"`, "Close the change": the pieces are up to date and the step is `/change PROJECT --close CHG-001 --by "..."`. `/validate --change CHG-001` checks the change against its border (each answer names its surfaces with `Surface`) and prints `"verdict": "VALID"` with four checks that pass: `unit_citations`, `preserved_pass_to_pass`, `rows_have_surfaces` and `stories_inside_border`.
 
 In a workspace that only holds changes, "check the project quality" is refused and points to the same command with `--change`.
 
-**After delivery the change stays open.** `done` means the change is delivered and up to date, not closed. In this release nothing closes a change: it stays `open`, its folder `4_changes/CHG-001/` keeps everything it produced, and its epic and stories stay in the project backlog (`3_deliverables/backlog/`), tagged with the change (`EPIC-CHG-001`), where `/backlog-status` and `/story-status` handle them like any other story. An explicit close step (working name `/change --close`: it checks the gates, seals the change, writes a close record, moves the stories and leaves the change read-only) comes in a later release; it is not available yet.
+**After delivery the change stays open until you close it.** `done` means the change is delivered and up to date, not closed. While it is open, its epic and stories (`EPIC-CHG-001`, `US-nnn.md`) live in `4_changes/CHG-001/3_deliverables/backlog/`, and `/story-status` finds them by story id there. They are not on the project board yet. When the work is finished, say "CHG-001 is done: close it, I am María" and the assistant runs `/change ALTA_PROV --close CHG-001 --by "María"`. It checks five gates and, if any is unmet, refuses (exit 4) and lists every miss with the command that fixes it:
+
+| Gate | It asks | Fix |
+|---|---|---|
+| `quality` | The quality audit of the change is current. | `/quality ALTA_PROV --change CHG-001` |
+| `gaps` | No blocking question of the change is open (one deferred as `operativo` with a reason does not count). | `/resolve-gaps --change`, or `/gaps --impact operativo` with a reason |
+| `sources` | Every `F-NN` row of the change is closed. | `/sources ALTA_PROV --id F-NN --close` |
+| `impact` | No impact cell of those rows is pending. | `/sources ALTA_PROV --id F-NN --cell DOCUMENT/SECTION --mark reviewed --reason "..."` |
+| `seal` | The sealed brief is current. If it is not, the close runs the final export itself; if that export refuses, its refusal is this gate's miss. | `/export ... --final` |
+
+When every gate passes, the close seals the brief, writes the close record into `CHANGE.md` (date, who closed it, what of the project the change supersedes with ids, the deferred questions with their reason), moves the epic and the stories into the project backlog `3_deliverables/backlog/` (tagged `change: CHG-001`, ids unchanged), regenerates `BACKLOG.md` and marks the change `closed`. The spec units and the slice plan stay in the change folder. From then on the change is read-only: every mutating command with `--change CHG-001` is refused (exit 4, `CHG-001 is closed (DATE): read-only`), while `/status`, `/next`, `/view` and `/trace` keep working. When the change is complete, `/next --change CHG-001` proposes `close`; afterwards it reports `closed`. See [`change`](16-command-reference.md#change).
 
 ## 6. Refine the stories and compose the PRD
 
@@ -398,7 +408,7 @@ Two commands let the assistant improve the stories and the PRD of a change witho
   "unchanged": [],
   "rejected": [],
   "report": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/2_work/refinements/refinement_report.md",
-  "backlog": ".../workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog/EPIC-CHG-001.md"
+  "backlog": ".../workspaces/_own/projects/ALTA_PROV/4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md"
 }
 ```
 

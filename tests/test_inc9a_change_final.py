@@ -57,7 +57,7 @@ class DoneChange(SnapshotWorkspaceCase):
         self.assertTrue(final.is_file())
         before = sha_of(final)
         forget_read_snapshots()
-        self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "done")
+        self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "close")
         forget_read_snapshots()
         result = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", BORR_CID]))
         draft = layout.artifact_path(workspace_path("BORR"), "change_export", change=BORR_CID, name="project-brief-draft.md")
@@ -66,7 +66,7 @@ class DoneChange(SnapshotWorkspaceCase):
         self.assertEqual(result["deliverable"], "draft")
         self.assertEqual(sha_of(final), before)
         forget_read_snapshots()
-        self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "done")
+        self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "close")
 
     def test_change_only_status_no_project_backlog_warning(self):
         """B-23: the project has no backlog to rebuild, so `/status` does not advise `/backlog BORR`."""

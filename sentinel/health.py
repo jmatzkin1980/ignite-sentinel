@@ -15,6 +15,7 @@ from .core.graph import children_of, load_graph, parents_of
 from .workspace import load_config, memory_path, read_json, state_path, update_state, workspace_path, write_json
 from .core import layout
 from .core.io import write_text
+from .story_ids import find_story_path
 from .core.markdown import parse_frontmatter, parse_table_rows
 from .core.paths import is_absolute_path, workspace_relative
 
@@ -311,8 +312,8 @@ def domain_context_freshness_findings(project_id: str, base) -> list[str]:
 
 def _story_change(project_id: str, story_id: str) -> str:
     """The change a story belongs to (`change:` of its front matter), '' for a project story or a story without a file."""
-    path = layout.artifact_path(workspace_path(project_id), "backlog_item", name=story_id)
-    if not path.is_file():
+    path = find_story_path(workspace_path(project_id), story_id)
+    if path is None or not path.is_file():
         return ""
     return str(parse_frontmatter(path.read_text(encoding="utf-8", errors="replace")).get("change", "")).strip()
 

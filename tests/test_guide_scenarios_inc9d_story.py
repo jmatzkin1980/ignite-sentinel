@@ -11,6 +11,7 @@ import re
 import unittest
 from pathlib import Path
 
+from sentinel.story_ids import all_story_paths
 from sentinel.core.paths import workspace_path
 from tests import test_guide_scenarios_change as C
 from tests.inc9d_support import JsonBackend
@@ -48,13 +49,13 @@ class TestStoryWhenWhen(unittest.TestCase):
             proposals.write_text(text.replace(PLAIN, DOUBLED), encoding="utf-8")
             C.inventory_to_final(run, work, cid)
             C.derive(run, cid)
-            stories = [p.read_text(encoding="utf-8") for p in sorted((layout.artifact_path(workspace_path(C.PID), "backlog_dir")).rglob("US-*.md"))]
+            stories = [p.read_text(encoding="utf-8") for p in sorted(all_story_paths(workspace_path(C.PID)))]
         C.restore(C.tmp_root() / "snap_done", work)  # leave the shared folder as the chain left it
         cls.story = next(line for text in stories for line in text.splitlines() if "approval inbox" in line and "I want" in line)
 
     def test_the_trigger_is_the_same_story_when_written_with_one_when(self) -> None:
         """Control, green today: the story of the unmodified chain says the same trigger."""
-        stories = [p.read_text(encoding="utf-8") for p in sorted((layout.artifact_path(workspace_path(C.PID, C.tmp_root() / "work"), "backlog_dir")).rglob("US-*.md"))]
+        stories = [p.read_text(encoding="utf-8") for p in sorted(all_story_paths(workspace_path(C.PID, C.tmp_root() / "work")))]
         plain = next(line for text in stories for line in text.splitlines() if "approval inbox" in line and "I want" in line)
         self.assertIn("when the Purchasing head opens the approval inbox", plain)
 

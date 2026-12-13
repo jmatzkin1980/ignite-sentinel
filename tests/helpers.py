@@ -432,3 +432,18 @@ class ProjectExtractionCase(SnapshotWorkspaceCase):
         shutil.copy(cls.FIXTURES / cls.SOURCE, Path.cwd() / cls.SOURCE)
         run_ok(["init", cls.PID])
         run_ok(["ingest", cls.PID, "--source", cls.SOURCE])
+
+
+def story_file(base: Path, story_id: str) -> Path:
+    """R-b: the file of a story or epic by id over the project backlog and the backlog of each open change (a change's
+    stories live in its own folder while it is open); the project path when none exists yet (a file a test writes)."""
+    from sentinel.story_ids import find_story_path
+
+    return find_story_path(base, story_id) or layout.artifact_path(base, "backlog_item", name=story_id)
+
+
+def story_files(base: Path) -> list[Path]:
+    """Every `US-*.md` of the project backlog and of the open changes, sorted by file name (what the project glob was)."""
+    from sentinel.story_ids import all_story_paths
+
+    return sorted(all_story_paths(base), key=lambda path: path.name)

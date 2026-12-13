@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import importlib
 import io
+import os
 import sys
 import unittest
 from pathlib import Path
@@ -128,8 +129,36 @@ class MeasuredSlowListTests(unittest.TestCase):
         self.assertEqual(names, ["test_b", "test_d", "test_c"])  # ties by name; test_a is under the threshold
         self.assertEqual(tool.render_slow_list(timings), text)  # deterministic: refreshing twice changes nothing
 
+    def test_refresh_run_skips_the_committed_timings_check(self) -> None:
+        from unittest import mock
+
+        tool = _tool()
+        case = MeasuredSlowListTests("test_the_committed_list_and_timings_describe_the_current_suite")
+        result = unittest.TestResult()
+        original = tool.staleness_problems
+        try:
+            tool.staleness_problems = lambda timings, modules: ["x"]  # stale on purpose
+            with mock.patch.dict(os.environ, {"SENTINEL_REFRESHING_SLOW": "1"}):
+                case.run(result)
+        finally:
+            tool.staleness_problems = original
+        self.assertFalse(result.failures, result.failures)
+        self.assertFalse(result.errors, result.errors)
+        self.assertEqual(len(result.skipped), 1)
+
+    def test_main_sets_refreshing_env_only_with_refresh_slow(self) -> None:
+        import argparse
+
+        tool = _tool()
+        self.assertEqual(tool.refresh_env(argparse.Namespace(refresh_slow=True)), {"SENTINEL_REFRESHING_SLOW": "1"})
+        self.assertEqual(tool.refresh_env(argparse.Namespace(refresh_slow=False)), {})
+        if not os.environ.get("SENTINEL_REFRESHING_SLOW"):  # a --refresh-slow run exports it to this very process
+            self.assertNotIn("SENTINEL_REFRESHING_SLOW", os.environ)  # the helper itself changes nothing
+
     def test_the_committed_list_and_timings_describe_the_current_suite(self) -> None:
         tool = _tool()
+        if os.environ.get("SENTINEL_REFRESHING_SLOW"):
+            self.skipTest("refreshing the timings in this run")
         modules = sorted(path.stem for path in (ROOT / "tests").glob("test_*.py"))
         self.assertEqual(tool.staleness_problems(tool.load_timings(), modules), [],
                          "run: python tools/run_tests.py --tier full --jobs auto --refresh-slow")

@@ -317,6 +317,9 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
     p.add_argument("--kind", help="request, answers, meetings, conversations, design, technology, regulations, product or "
                                   "quality: with --load, the folder an outside file is copied to (default: the role's); "
                                   "with --id F-NN, moves the row's file to that folder")
+    # R-b (spec §6): a document of the client library, as the project's own F-NN row (pinned by hash)
+    p.add_argument("--link", metavar="L-NN", help="give the project its own F-NN row for this document of the client library "
+                                                  "(cited, crossed and indexed like its own sources; goes with --change and --role)")
 
 
 def _export(p: argparse.ArgumentParser) -> None:
@@ -445,6 +448,24 @@ def _migrate(p: argparse.ArgumentParser) -> None:
     mode.add_argument("--dry-run", action="store_true", help="only the report (the default, said explicitly)")
 
 
+def _library(p: argparse.ArgumentParser) -> None:
+    # R-b (spec §6): the client library. Client-level: its first positional is the CLIENT, there is no PROJECT_ID.
+    p.add_argument("client", metavar="CLIENT", help="the client whose shared library this changes (`_own` for projects with no client)")
+    p.add_argument("--add", metavar="PATH", help="register a shared document (with --kind): copied once into library/1_sources/<kind>/")
+    p.add_argument("--kind", help="with --add: the library folder of the document (request, answers, meetings, conversations, "
+                                  "design, technology, regulations, product, quality)")
+    p.add_argument("--promote", nargs=2, metavar=("PROJECT", "F-NN"),
+                   help="move that project source into the library; the project row keeps its F-NN and links to the L-NN row")
+    p.add_argument("--version", nargs=2, metavar=("L-NN", "PATH"),
+                   help="a new version of a shared document; each linked project gets a candidate new version of its row")
+def _change(p: argparse.ArgumentParser) -> None:
+    # R-b (spec §5): closes a change: gates, seal, close record in CHANGE.md, stories into the project backlog, read-only after
+    p.add_argument("project_id")
+    p.add_argument("--close", metavar="CHG-NNN", required=True,
+                   help="close this change: it must pass the gates (quality, blocking gaps, sources, impact cells, seal)")
+    p.add_argument("--by", metavar="NAME", required=True, help="who closes the change (goes into the close record)")
+
+
 ROOT_OMIT = {"root": "the MCP server runs at the repository root; --root is a CLI convenience"}
 
 REGISTRY: tuple[Command, ...] = (
@@ -455,10 +476,14 @@ REGISTRY: tuple[Command, ...] = (
             mcp=False, skill="sentinel-health"),
     Command("dashboard", EXEMPT, _dashboard, exempt_reason="read-only portfolio view across workspaces, no single project",
             mcp_params={"open_browser": ("open",)}, mcp_omits=ROOT_OMIT, skill="sentinel-views"),
+    Command("library", EXEMPT, _library, exempt_reason="client-level: the shared library of a client has no single project workspace to log into",
+            mcp_params={"promote_project": ("promote",), "promote_source": ("promote",), "version_id": ("version",), "version_path": ("version",)},
+            skill="sentinel-sync"),
     Command("view", READ_ONLY, _view, release=True, mcp_params={"open_browser": ("open",)}, skill="sentinel-views"),
     Command("migrate", EXEMPT, _migrate,
             exempt_reason="moves a 0.5x workspace into the v2 layout; runs before the v2 state and its protocol log exist",
             mcp_omits={"dry_run": "the MCP tool dry-runs unless apply is true"}, skill="sentinel-command-router"),
+    Command("change", MUTATING, _change, skill="sentinel-command-router"),
     Command("init", EXEMPT, _init, exempt_reason="creates the workspace (state.json) that the protocol log needs", skill="sentinel-discovery"),
     Command("ingest", MUTATING, _ingest, skill="sentinel-discovery"),
     Command("retrieve", READ_ONLY, _retrieve, skill="sentinel-sync"),

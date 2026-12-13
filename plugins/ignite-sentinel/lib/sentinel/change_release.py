@@ -22,6 +22,7 @@ from typing import Any
 from .core import layout
 from .core.io import remove, write_text
 from .errors import InputError
+from .story_ids import change_item_path, change_item_rel
 from .workspace import workspace_path
 
 LAYERS = ("specs_dir", "backlog_dir")  # layout keys: the release folders of the change
@@ -253,6 +254,38 @@ def release_story_ids(base: Path, change_id: str, rid: str) -> list[str]:
     return list(dict.fromkeys(_STORY_LINK.findall(index.read_text(encoding="utf-8"))))
 
 
+_STORY_LINK_ROW = re.compile(r"\[(US-\d+)\]\(([^)\s]*US-\d+\.md)\)")
+
+
+def relink_release_stories(base: Path, change_id: str) -> list[str]:
+    """Point each `stories.md` link of the releases of the change at where the story is now (the change folder while
+    the change is open, the project backlog after the close or the layout 3 migration). Returns the files rewritten."""
+    from .story_ids import find_story_path
+
+    if layout.ACTIVE == "legacy":
+        return []
+    sample = layout.artifact_path(base, "release_stories", change=change_id, release="R1")
+    tail = sample.relative_to(sample.parents[1])
+    root = sample.parents[2]
+    changed: list[str] = []
+    for folder in sorted(root.iterdir()) if root.is_dir() else []:
+        index = folder / tail
+        if not index.is_file():
+            continue
+        text = index.read_text(encoding="utf-8")
+
+        def fix(match: re.Match[str]) -> str:
+            found = find_story_path(base, match.group(1))
+            if found is None:
+                return match.group(0)
+            return f"[{match.group(1)}]({posixpath.relpath(found.relative_to(base).as_posix(), index.parent.relative_to(base).as_posix())})"
+        new = _STORY_LINK_ROW.sub(fix, text)
+        if new != text:
+            write_text(index, new)
+            changed.append(index.relative_to(base).as_posix())
+    return changed
+
+
 def write_release_stories(project_id: str, change_id: str, rid: str, stories: list[dict[str, Any]]) -> Path:
     """The `stories.md` of the release of the change: the ids of its stories, each linked to its canonical file."""
     from .core.markdown import table_cell
@@ -263,10 +296,10 @@ def write_release_stories(project_id: str, change_id: str, rid: str, stories: li
         remove(legacy)
     path = layout.artifact_path(workspace_path(project_id), "release_stories", change=change_id, release=rid)
     where = posixpath.dirname(layout.rel("release_stories", change=change_id, release=rid))
-    rows = [f"| [{s['id']}]({posixpath.relpath(layout.rel('backlog_item', name=s['id']), where)}) | "
+    rows = [f"| [{s['id']}]({posixpath.relpath(change_item_rel(change_id, s['id']), where)}) | "
             f"{table_cell(str(s.get('title', '')), 160)} |" for s in stories]
     body = [f"# {text['stories_title'].format(rid=rid, cid=change_id)}", "",
-            text["stories_intro"].format(rid=rid, cid=change_id, canonical=layout.rel("backlog_item", name="US-NNN")), "",
+            text["stories_intro"].format(rid=rid, cid=change_id, canonical=change_item_rel(change_id, "US-NNN")), "",
             text["stories_header"], "|---|---|", *rows, ""]
     write_text(path, "\n".join(body))
     return path
@@ -368,7 +401,7 @@ def _backlog_why(project_id: str, change_id: str, change: dict[str, Any], rid: s
         return "old"  # the specs of the release were derived again after its stories
     sources: set[str] = set()
     for sid in record.get("stories") or []:
-        path = layout.artifact_path(base, "backlog_item", name=sid)
+        path = change_item_path(base, change_id, sid)
         if not path.is_file():
             return "old"
         front = parse_frontmatter(path.read_text(encoding="utf-8"))

@@ -864,9 +864,17 @@ def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
         relative = target.relative_to(base.resolve()).as_posix()
     except (OSError, ValueError):
         return None
-    if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
+    if (not layout.is_library_key(rel) and layout.is_under_sources(relative)
+            and relative.rstrip("/") not in ("", layout.rel("sources_root"))):
         return target
     row = row_for_path(load_source_manifest(project_id), rel, records=False)  # R1: never an outside original
+    if row is not None and row.get("link"):
+        # R-b (spec §6): a citation of the library key names the project's linked row; its file is read only while
+        # it is the pinned one (a hand-edited library file is a candidate version: the citation finds no target)
+        from .evidence_scope import LINK_PINNED, link_state, linked_file
+
+        found = linked_file(base, row) if link_state(base, row) == LINK_PINNED else None
+        return found.resolve() if found is not None else None
     for key in (row or {}).get("paths") or []:
         found = (Path(key) if Path(key).is_absolute() else Path.cwd() / key).resolve()
         try:
@@ -903,6 +911,12 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
     quote = _squash(quote_match.group(1) if quote_match.group(1) is not None else quote_match.group(2))
     target = _baseline_target(project_id, base, rel)
     if target is None:
+        from .source_registry import ambiguity_message, rows_for_path
+        from .sources import load_source_manifest
+
+        candidates = rows_for_path(load_source_manifest(project_id), rel, records=False)
+        if len(candidates) > 1:  # R47: a bare name several registered files end with names none of them
+            return "by_baseline: " + ambiguity_message(rel, candidates, "es" if es else "en")
         return msg(
             f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace (del proyecto o de un cambio).",
             f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/ (of the project or of a change).",

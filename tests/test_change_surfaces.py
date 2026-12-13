@@ -178,7 +178,7 @@ class ChangeSurfacesFlow(SnapshotWorkspaceCase):
             self.assertTrue(front.get("surfaces"), unit.name)
             by_unit[front["id"]] = front["surfaces"]
         run_ok(["backlog", "BORR", "--change", cid])
-        stories = sorted((layout.artifact_path(base, "backlog_dir")).glob("US-*.md"))
+        stories = sorted((layout.artifact_path(base, "backlog_dir", change=cid)).glob("US-*.md"))
         self.assertTrue(stories)
         for story in stories:
             front = parse_frontmatter(story.read_text(encoding="utf-8"))

@@ -149,9 +149,10 @@ def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, s
     """B-37: a `doc:` of B0 that points into the workspace's raw-sources folder is a document the workspace has (loaded
     with /sources or /sync); a harvest that cites one it does not have is rejected before anything is written."""
     missing = []
+    sources = layout.rel("sources_root") + "/"
     for name, path in doc_paths.items():
         target = base / path
-        if not path.startswith(layout.rel("sources_root") + "/") or target.is_file() or any(
+        if not path.startswith(sources) or target.is_file() or any(
                 other.stem == target.stem for other in target.parent.glob("*") if other.is_file()):
             continue  # an outside path (a repo or a share) is not the workspace's to check; a converted .docx keeps its stem
         missing.append((name, path))

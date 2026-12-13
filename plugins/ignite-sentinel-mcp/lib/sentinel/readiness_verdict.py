@@ -22,6 +22,7 @@ from .core import layout
 from . import health_catalog as catalog
 from .core.state import nothing_ingested, read_state
 from .core.text import placeholder_flags, project_language
+from .story_ids import change_story_paths
 from .core.words import display_kind, localize_words
 from .coverage_question import (
     open_change_question_ids as open_change_coverage_questions, open_overlap_question_ids, open_question_ids as open_coverage_questions,
@@ -285,7 +286,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     if change_only and overview is not None:
         # IMP-402: `done` means the request is fully extracted (its coverage is in the change's step), so a done
         # change adds no warning; a pending one blocks with its step
-        pending = [item for item in overview if item["next_step"]["key"] != "done"]
+        pending = [item for item in overview if item["next_step"]["key"] not in ("done", "close")]
         blockers[:0] = [_change_blocker(project_id, item) for item in pending]
 
     verdict = decide_verdict(blockers, warnings, partial)
@@ -315,7 +316,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     # release scope: changes are project-level, a release verdict covers the release only.
     if overview is not None and release is None:
         result["changes"] = overview
-        if not layout.artifact_path(base, "requirements").exists():
+        if result["changes"] and not layout.artifact_path(base, "requirements").exists():
             # a change-only workspace has no project to ingest or write a PRD for: the next step is the change's
             result["next_step"] = _first_change_step(result["changes"])
     return result
@@ -493,12 +494,42 @@ HAND_EDIT_TEXT = {
 }
 
 
-def first_hand_edited_source(project_id: str) -> dict[str, str] | None:
-    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None."""
-    from .sources import hand_edited_sources
+LINKED_EDIT_TEXT = {
+    "en": (NEXT_STEPS["hand_edit"][0],
+           "{id} (linked to {library_id}) stands on the library file {path}, which changed after it was pinned. Nothing "
+           "reads the edit; restore the file, or register it in the library as a new version with "
+           "/library {client} --version {library_id} {path}."),
+    "es": ("Confirmar o revertir una fuente editada a mano",
+           "{id} (vinculada a {library_id}) se apoya en el archivo de la biblioteca {path}, que cambió después de fijarse. "
+           "Nada lee la edición; restaurá el archivo, o registralo en la biblioteca como versión nueva con "
+           "/library {client} --version {library_id} {path}."),
+}
+LINKED_MISSING_TEXT = {
+    "en": ("Restore a missing library file",
+           "{id} (linked to {library_id}) stands on the library file {path}, which is missing: its evidence is dropped. "
+           "Restore the file in the library."),
+    "es": ("Restaurar un archivo de la biblioteca que falta",
+           "{id} (vinculada a {library_id}) se apoya en el archivo de la biblioteca {path}, que no está: su evidencia "
+           "quedó fuera. Restaurá el archivo en la biblioteca."),
+}
 
-    edited = hand_edited_sources(project_id)
-    return {"id": str(edited[0]["source_id"]), "path": str(edited[0]["path"])} if edited else None
+
+def first_hand_edited_source(project_id: str) -> dict[str, Any] | None:
+    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None. A linked row
+    carries `linked`, `library_id` and `client`: the library owns its file, so the way out is `/library`, never `/sync`.
+    A linked row whose library file is gone follows (`missing`)."""
+    from .sources import hand_edited_sources, missing_linked_sources
+    from .workspace import workspace_path
+
+    found = (hand_edited_sources(project_id) or missing_linked_sources(project_id))
+    if not found:
+        return None
+    item = found[0]
+    result: dict[str, Any] = {"id": str(item["source_id"]), "path": str(item["path"])}
+    if item.get("linked"):
+        result.update(linked=True, missing=bool(item.get("missing")), library_id=str(item.get("library_id")),
+                      client=workspace_path(project_id).parent.parent.name)
+    return result
 
 
 def first_unsorted_source(project_id: str) -> str | None:
@@ -628,7 +659,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
     unsorted_id: str | None = None
-    hand_edit: dict[str, str] | None = None
+    hand_edit: dict[str, Any] | None = None
     if nothing_ingested(project_id, state):
         key = "ingest"
     elif (unsorted_id := first_unsorted_source(project_id)):
@@ -686,8 +717,15 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         command = command.replace("{id}", str(unsorted_id))
     if key == "hand_edit" and hand_edit is not None:
         title, text = HAND_EDIT_TEXT[project_language(project_id)]
-        text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
-        command = command.replace("{path}", hand_edit["path"])
+        if hand_edit.get("linked"):
+            title, text = (LINKED_MISSING_TEXT if hand_edit.get("missing") else LINKED_EDIT_TEXT)[project_language(project_id)]
+            text = text.format(id=hand_edit["id"], path=hand_edit["path"], library_id=hand_edit["library_id"],
+                               client=hand_edit["client"])
+            command = (f"/sources {project_id}" if hand_edit.get("missing") else
+                       f"/library {hand_edit['client']} --version {hand_edit['library_id']} {hand_edit['path']}")
+        else:
+            text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
+            command = command.replace("{path}", hand_edit["path"])
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
@@ -837,6 +875,10 @@ CHANGE_TEXT = {
         "validate": ("Validar el cambio", "Corré /validate --change {cid}: hay hallazgos por corregir."),
         "done": ("Cambio al día: pedido cubierto",
                  "Las piezas de {cid} están al día. La extracción cubre {coverage} y cada superficie preservada tiene su fila UNCHANGED."),
+        "close": ("Cerrar el cambio",
+                  "Las piezas de {cid} están al día. La extracción cubre {coverage} y cada superficie preservada tiene su fila UNCHANGED. Cerralo con /change --close {cid} --by NOMBRE: sella el brief, escribe el registro de "
+                  "cierre en CHANGE.md y pasa las historias al backlog del proyecto; después {cid} queda de solo lectura."),
+        "closed": ("Cambio cerrado el {date}", "{cid} se cerró el {date} y es de solo lectura: no hay un paso siguiente."),
     },
     "en": {
         "scope": ("Close the change border",
@@ -956,6 +998,10 @@ CHANGE_TEXT = {
         "validate": ("Validate the change", "Run /validate --change {cid}: there are findings to fix."),
         "done": ("Change up to date: request covered",
                  "The pieces of {cid} are up to date. The extraction covers {coverage} and each preserved surface has its UNCHANGED row."),
+        "close": ("Close the change",
+                  "The pieces of {cid} are up to date. The extraction covers {coverage} and each preserved surface has its UNCHANGED row. Close it with /change --close {cid} --by NAME: it seals the brief, writes the "
+                  "close record into CHANGE.md and moves the stories into the project backlog; after that {cid} is read-only."),
+        "closed": ("Change closed on {date}", "{cid} was closed on {date} and is read-only: there is no next step."),
     },
 }
 CHANGE_COMMANDS = {
@@ -993,6 +1039,8 @@ CHANGE_COMMANDS = {
     "quality": "/quality {pid} --change {cid}",
     "validate": "/validate {pid} --change {cid}",
     "done": "",
+    "close": "/change {pid} --close {cid} --by \"...\"",
+    "closed": "",
 }
 
 
@@ -1189,19 +1237,18 @@ def _backlog_behind(base: Path, change_id: str, units: list[dict[str, Any]], dro
     from .core.markdown import parse_frontmatter
 
     sources: set[str] = set()
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
+    for path in change_story_paths(base, change_id):
         try:
             front = parse_frontmatter(path.read_text(encoding="utf-8"))
         except OSError:
             continue
-        if str(front.get("change", "")).strip() == change_id:
-            grouped = front.get("source_units")  # IMP-416; a story of 0.31 has only the scalar `source_unit`
-            if isinstance(grouped, list) and grouped:
-                sources.update(str(unit).strip() for unit in grouped)
-            else:
-                single = front.get("source_unit", "")
-                if isinstance(single, str):  # an enabler's empty `source_unit:` parses as []
-                    sources.add(single.strip())
+        grouped = front.get("source_units")  # IMP-416; a story of 0.31 has only the scalar `source_unit`
+        if isinstance(grouped, list) and grouped:
+            sources.update(str(unit).strip() for unit in grouped)
+        else:
+            single = front.get("source_unit", "")
+            if isinstance(single, str):  # an enabler's empty `source_unit:` parses as []
+                sources.add(single.strip())
     sources.discard("")  # IMP-416: an enabler has no unit
     if not layout.artifact_path(base, "slice_plan_md", change=change_id).is_file():
         return True  # IMP-416: the change's own slice plan is part of its backlog
@@ -1276,8 +1323,13 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
     from .extraction.coverage import extraction_coverage, preserved_coverage
 
     change = get_change(project_id, change_id)
-    key = _change_step_key(project_id, change_id, change)
     texts = CHANGE_TEXT.get(change_language(project_id, change), CHANGE_TEXT["es"])
+    if str(change.get("status", "")).lower() == "closed":  # R-b: a closed change has no step; never the empty `done`
+        title, text = texts["closed"]
+        date = str(change.get("closed_at", ""))[:10]
+        return {"change_id": change_id, "key": "closed", "title": title.format(date=date),
+                "text": text.format(cid=change_id, date=date), "command": "", "needs_input": [], "skill": skill_for_command("")}
+    key = _change_step_key(project_id, change_id, change)
     base = workspace_path(project_id)
     stale = key == "brief" and layout.artifact_path(base, "brief", change=change_id).is_file()
     ears_gaps = _open_ears_gaps(base, change_id) if key in ("requirements", "preserved") else []
@@ -1302,6 +1354,12 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
     if key == "preserved" and cover["total"] == 0:
         # nothing in the request to quote: the UNCHANGED row comes from an answer, or from a note loaded as a source
         text_key = "preserved_answer" if ears_gaps else "preserved_source"
+    if key == "done":  # R-b: the change is complete: the step is its close (a series release to close keeps `done`)
+        from .change_release import series_step
+
+        walking = series_step(project_id, change_id, change)
+        if walking is None or walking["key"] != "done":
+            key = text_key = "close"
     title, text = texts[text_key]
     orphans = cover.get("orphans", []) if key == "extract_orphans" else []
     ctx = {
@@ -1507,7 +1565,8 @@ def changes_overview(project_id: str) -> list[dict[str, Any]]:
     return [
         {"change_id": change_id, "next_step": change_next_step(project_id, change_id),
          "warnings": escalation_warnings(project_id, change_id)}
-        for change_id in sorted(list_changes(project_id))
+        for change_id, entry in sorted(list_changes(project_id).items())
+        if str(entry.get("status", "")).lower() != "closed"  # R-b: the project lists the open changes
     ]
 
 
@@ -1515,8 +1574,9 @@ def _first_change_step(overview: list[dict[str, Any]]) -> dict[str, str]:
     """The first change with a pending step (or the first change when all are done).
 
     Its `change_id` is exposed at top level only in a change-only workspace, where this replaces the project step."""
-    pending = [item["next_step"] for item in overview if item["next_step"]["key"] != "done"]
-    step = dict((pending or [overview[0]["next_step"]])[0])
+    pending = [item["next_step"] for item in overview if item["next_step"]["key"] not in ("done", "close")]
+    closing = [item["next_step"] for item in overview if item["next_step"]["key"] == "close"]
+    step = dict((pending or closing or [overview[0]["next_step"]])[0])
     step.pop("pre_decided", None)  # IMP-410: that list belongs to the change's own /next and /status
     return step
 

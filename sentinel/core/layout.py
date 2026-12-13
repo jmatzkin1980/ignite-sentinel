@@ -37,7 +37,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Callable, Iterable, Iterator
 
-LAYOUT_VERSION = 2
+LAYOUT_VERSION = 3  # R-b (0.56.0): 3 = the stories and epic of an open change live in its change folder
 DOORS = ("1_sources", "2_work", "3_deliverables", "4_changes")
 STATE, CACHE = ".sentinel/state", ".sentinel/cache"
 DEFAULT_CLIENT, TEMPLATE_DIR = "_own", "_template"
@@ -137,6 +137,8 @@ _ENTRIES: tuple[Entry, ...] = (
     _f("migration_report_md", "", "2_work/migration_report.md"),
     _f("migration_backup", "", f"{CACHE}/migration_backup.zip"),
     _f("migration_journal", "", f"{STATE}/migration_journal.json"),  # /migrate --apply: the step it resumes from
+    _f("migration_v3_backup", "", f"{CACHE}/migration_v3_backup.zip"),  # R-b: the layout 2 -> 3 step
+    _f("migration_v3_journal", "", f"{CACHE}/migration_v3_journal.json"),
     _d("unmapped_dir", "", UNMAPPED_DIR),
     _d("originals_dir", "", f"{CACHE}/originals"),
     _d("extracted_dir", "", f"{STATE}/extracted"),
@@ -315,9 +317,9 @@ _ENTRIES: tuple[Entry, ...] = (
        "2_work/compositions/regeneration_report.md", "change"),
     _f("accepted_blocks", "03_specs/compositions/accepted_blocks.json", f"{STATE}/compositions/accepted_blocks.json",
        "change"),
-    # --- 04_backlog (change stories stay in the project backlog in R-a, spec §9) ---
+    # --- 04_backlog (change stories and epic live in the change folder while it is open, R-b) ---
     _d("backlog_dir", "04_backlog", "3_deliverables/backlog", "both", v2_json=f"{STATE}/backlog"),
-    _f("backlog_item", "04_backlog/{name}.md", "3_deliverables/backlog/{name}.md", "release"),
+    _f("backlog_item", "04_backlog/{name}.md", "3_deliverables/backlog/{name}.md", "both"),
     _f("backlog_board", "04_backlog/BACKLOG.md", "3_deliverables/backlog/BACKLOG.md", "release"),
     _f("slice_plan_md", "04_backlog/SLICE-PLAN.md", "3_deliverables/backlog/SLICE-PLAN.md", "both"),
     _f("status_log", "04_backlog/status_log.md", "3_deliverables/backlog/status_log.md", "release"),
@@ -630,6 +632,29 @@ def sources_dir(base: Path, kind: str | None = None, change: str | None = None) 
     return root / folder if folder else root
 
 
+# --- the client library (spec §6, R-b) ---------------------------------------------------------------------
+
+
+def library_root(client: str, root: Path | None = None) -> Path:
+    """``workspaces/<client>/library``: the shared documents of a client (the client folder is the versioning unit)."""
+    return (Path(root) if root is not None else Path.cwd()) / "workspaces" / client / CLIENT_LAYOUT_WORDS[1]
+
+
+def library_sources_dir(client: str, kind: str | None = None, root: Path | None = None) -> Path:
+    """``library/1_sources/<kind>/``: the kind folders of a project, in the library (the root without a kind)."""
+    return sources_dir(library_root(client, root), kind)
+
+
+def library_manifest_path(client: str, root: Path | None = None) -> Path:
+    """``library/.sentinel/state/library_manifest.json``: the library's own registry (rows ``L-NN``)."""
+    return library_root(client, root) / STATE / "library_manifest.json"
+
+
+def library_cache_dir(client: str, root: Path | None = None) -> Path:
+    """``library/.sentinel/cache``: git-ignored (``CLIENT_GITIGNORE``); unredacted originals and the lock live here."""
+    return library_root(client, root) / CACHE
+
+
 def _normalize(rel_path: str) -> str:
     text = str(rel_path or "").replace("\\", "/")
     while "//" in text:
@@ -643,10 +668,23 @@ _PROJECT_PREFIX_RE = re.compile(r"(?:^|/)workspaces/[^/]+/projects/[^/]+/", re.I
 _CHANGE_PREFIX_RE = re.compile(r"^4_changes/CHG-\d{3,}/", re.IGNORECASE)
 
 
+_LIBRARY_PREFIX_RE = re.compile(rf"(?:^|/)workspaces/[^/]+/{CLIENT_LAYOUT_WORDS[1]}/", re.IGNORECASE)
+
+
+def is_library_key(rel_path: str) -> bool:
+    """A repo-relative path into a client's library (`workspaces/<client>/library/...`): where a linked row's file is."""
+    return _LIBRARY_PREFIX_RE.match(_normalize(rel_path)) is not None
+
+
 def _project_relative(rel_path: str) -> str:
+    """The path below its project folder; R-b (spec §6): below the client's `library/` for a library file, whose
+    `1_sources/<kind>/` has the kind folders of a project (only a project's linked rows ever cite it)."""
     text = _normalize(rel_path)
     matches = list(_PROJECT_PREFIX_RE.finditer(text))
-    return text[matches[-1].end():] if matches else text
+    if matches:
+        return text[matches[-1].end():]
+    library = list(_LIBRARY_PREFIX_RE.finditer(text))
+    return text[library[-1].end():] if library else text
 
 
 def kind_for_path(rel_path: str) -> str | None:
@@ -815,7 +853,7 @@ def legacy_to_new(rel_path: str, row: dict | None = None,
 
 # --- rewriting path strings inside governed text --------------------------------------------------------------
 
-_PATH_CHARS = r"[^\s`'\"()<>|\[\]{},;]"
+_PATH_CHARS = r"(?:\\(?![nrt](?:[\s`'\"()<>|\[\]{},;]|$))|[^\s`'\"()<>|\[\]{},;\\])"  # a literal `\n` before a delimiter ends the path
 # Inside JSON text a backslash is an escape: `\\` is one separator, `\n` (or `\t`, `\"`) ends the path (Task 12).
 _JSON_PATH_CHARS = r"(?:\\\\|[^\s`'\"()<>|\[\]{},;\\])"
 _JSON_ESCAPE_BEFORE = r"|(?<=\\[nrt])"  # a path right after an escaped newline or tab starts a path too
@@ -894,21 +932,29 @@ def _rewrite_bare(chunk: str, bare: re.Pattern[str], convert: Callable[[str], st
     return bare.sub(on_bare, chunk)
 
 
-def is_legacy_workspace(base: Path) -> bool:
-    """True for a 0.5x workspace: a root ``state.json``, a state without ``layout_version: 2``, or a project
-    folder straight under ``workspaces/`` (not ``workspaces/<client>/projects/``)."""
+def workspace_layout_version(base: Path) -> int:
+    """The layout of a workspace folder: 0 for a 0.5x one (a root ``state.json``, a state without ``layout_version``, or
+    a project folder straight under ``workspaces/``), else its ``layout_version`` (2, 3). A folder with no state, or an
+    unreadable one, answers the current version: it is not a workspace /migrate can upgrade."""
     from .io import read_json
 
     base = Path(base)
     if (base / "state.json").is_file():
-        return True
+        return 0
     v2_state = base / STATE / "state.json"
     if not v2_state.is_file():
-        return False
+        return LAYOUT_VERSION
     if base.parent.name == "workspaces" and base.name != TEMPLATE_DIR:
-        return True
+        return 0
     try:
         data = read_json(v2_state, {}) or {}
-    except ValueError:  # an unreadable v2 state is not a 0.5x workspace: the command's state reader names the fix
-        return False
-    return not (isinstance(data, dict) and data.get("layout_version") == LAYOUT_VERSION)
+    except ValueError:  # an unreadable state is not an old layout: the command's state reader names the fix
+        return LAYOUT_VERSION
+    version = data.get("layout_version") if isinstance(data, dict) else None
+    return version if isinstance(version, int) and not isinstance(version, bool) else 0
+
+
+def is_legacy_workspace(base: Path) -> bool:
+    """True for a workspace older than ``LAYOUT_VERSION`` (0.5x, or layout 2 until /migrate moves the stories of its open
+    changes into their change folder): it runs only what leads to /migrate."""
+    return workspace_layout_version(base) < LAYOUT_VERSION

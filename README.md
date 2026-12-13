@@ -90,8 +90,8 @@ Start at the [guide index](user_guide/00-user-guide.md), which picks a page by w
 
 You rarely type these: ask in your own words and the assistant runs them. The [command reference](user_guide/16-command-reference.md) has each one in full.
 
-- **Set up and move:** `/doctor`, `/setup` (the optional local search model), `/init`, `/migrate` (a workspace from before 0.55), `/dashboard`.
-- **From request to brief:** `/ingest`, `/sync`, `/sources`, `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/stakeholders`, `/harvest`, `/cross`, `/extract`, `/maturity`, `/brief`, `/context-request`, `/split`, `/prototype`.
+- **Set up and move:** `/doctor`, `/setup` (the optional local search model), `/init`, `/migrate` (a workspace from before 0.55, or a 0.55.0 one with open changes), `/library` (documents shared by a client's projects), `/dashboard`.
+- **From request to brief:** `/ingest`, `/sync`, `/sources`, `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/stakeholders`, `/harvest`, `/cross`, `/extract`, `/maturity`, `/brief`, `/context-request`, `/split`, `/prototype`, `/change` (close a finished change).
 - **From brief to backlog:** `/specs`, `/compose`, `/self-review`, `/backlog`, `/refine-backlog`, `/backlog-status`, `/story-status`, `/implementation-feedback`, `/quality`.
 - **Check, find and show:** `/status`, `/next`, `/health`, `/validate`, `/trace`, `/reindex`, `/retrieve`, `/view`, `/export`.
 

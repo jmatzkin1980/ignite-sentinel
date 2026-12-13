@@ -291,6 +291,14 @@ class TestInverse(unittest.TestCase):
 
 
 class TestV2Paths(unittest.TestCase):
+    def test_the_change_prefix_matches_in_any_letter_case(self) -> None:
+        """Task 1 minor: `4_Changes/chg-001/` (a Windows citation) is a change folder for every path helper."""
+        path = "4_Changes/chg-001/1_Sources/Technology/x.md"
+        self.assertEqual(layout.kind_for_path(path), "technology")
+        self.assertEqual(layout.change_for_path(path), "CHG-001")
+        self.assertTrue(layout.is_own_artifact("4_CHANGES/CHG-001/2_Work/gaps.md"))
+        self.assertFalse(layout.is_own_artifact("4_CHANGES/CHG-001/1_sources/request/r.md"))
+
     def test_kind_for_path(self) -> None:
         self.assertEqual(layout.kind_for_path("1_sources/technology/api.yaml"), "technology")
         self.assertEqual(layout.kind_for_path("1_sources/notes.md"), "unsorted")
@@ -366,14 +374,17 @@ class TestV2Paths(unittest.TestCase):
             v2 = root / "_own" / "projects" / "PROV_PORTAL"
             (v2 / ".sentinel" / "state").mkdir(parents=True)
             state = v2 / ".sentinel" / "state" / "state.json"
-            state.write_text(json.dumps({"layout_version": 2}), encoding="utf-8")  # injects: no command writes v2 state yet
+            state.write_text(json.dumps({"layout_version": 3}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertFalse(layout.is_legacy_workspace(v2))
             # another size than before: read_json caches by mtime and size
             state.write_text(json.dumps({"layout_version": 1, "project_id": "PROV_PORTAL"}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertTrue(layout.is_legacy_workspace(v2))
+            state.write_text(json.dumps({"layout_version": 2, "project_id": "PROV_PORTAL", "x": 1}), encoding="utf-8")  # injects: no command writes layout 2 any more
+            self.assertTrue(layout.is_legacy_workspace(v2))  # R-b: layout 2 runs only what leads to /migrate
+            self.assertEqual(layout.workspace_layout_version(v2), 2)
             moved = root / "LAB"
             (moved / ".sentinel" / "state").mkdir(parents=True)
-            (moved / ".sentinel" / "state" / "state.json").write_text(json.dumps({"layout_version": 2}), encoding="utf-8")  # injects: no command writes v2 state yet
+            (moved / ".sentinel" / "state" / "state.json").write_text(json.dumps({"layout_version": 3}), encoding="utf-8")  # injects: no command writes v2 state yet
             self.assertTrue(layout.is_legacy_workspace(moved))  # a v2 project straight under workspaces/
             self.assertTrue(layout.is_legacy_workspace(FIXTURE))
 
@@ -534,7 +545,8 @@ class TestDerivedFromTheTable(unittest.TestCase):
         from sentinel.governed_artifacts import LEGACY_GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 
         expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"), layout.rel("prd").rsplit("/", 1)[0] + "/*.md",
-                    layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md")
+                    layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md",
+                    layout.rel("backlog_dir", change="CHG-001").replace("CHG-001", "CHG-*") + "/*.md")  # R-b: an open change's stories
         self.assertEqual(WORKSPACE_GLOBS, expected)
         with layout.active("legacy"):
             legacy = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),

@@ -87,6 +87,14 @@ def _basenames(row: dict[str, Any]) -> set[str]:
 
 
 def _read_row_text(row: dict[str, Any]) -> str:
+    link = row.get("link")
+    if isinstance(link, dict):  # R-b: a linked library file is read only while it is the pinned one
+        from .core.hashing import file_content_hash
+
+        found = Path(str(link.get("path") or ""))
+        found = found if found.is_absolute() else Path.cwd() / found
+        if not found.is_file() or file_content_hash(found) != str(link.get("sha256") or ""):
+            return ""
     for candidate in [*(row.get("copies") or []), *(row.get("paths") or [])]:
         found = Path(str(candidate))
         if not found.is_absolute():

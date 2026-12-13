@@ -153,10 +153,15 @@ class TestMigrateGitignoreNotes(unittest.TestCase):
         with workdir() as folder:
             folder = Path(folder)
             unpack_legacy_as(folder, PID)
-            self.assertEqual(ok("migrate", PID).json["notes"], [])  # not a git repo: skipped quietly
+            self.assertEqual(ignore_notes(ok("migrate", PID).json["notes"]), [])  # not a git repo: skipped quietly
             self.assertEqual(_git(folder, "init", "-q").returncode, 0)
             (folder / ".gitignore").write_text("workspaces/*\n!workspaces/_own/\n", encoding="utf-8")
-            self.assertEqual(ok("migrate", PID).json["notes"], [])  # already covered
+            self.assertEqual(ignore_notes(ok("migrate", PID).json["notes"]), [])  # already covered
+
+
+def ignore_notes(notes: list[str]) -> list[str]:
+    """The dry run of a 0.5x workspace also carries the layout 3 note (R-b); only the gitignore notes matter here."""
+    return [note for note in notes if "layout 3" not in note]
 
 
 def layout_legacy_gitignore() -> str:

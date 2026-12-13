@@ -21,7 +21,8 @@ from ..core.io import read_json, remove, write_json, write_text
 from ..core.markdown import frontmatter_list, parse_frontmatter, table_cell
 from ..core.time import utc_now
 from ..errors import GateRefusal, InputError
-from ..story_ids import carry_modificada_por, ensure_story_ids_seeded, with_modificada_por
+from ..story_ids import (all_story_paths, carry_modificada_por, change_item_path, change_item_rel, change_story_paths,
+                         ensure_story_ids_seeded, with_modificada_por)
 from ..workspace import load_config, read_state, state_path, update_state, workspace_path
 from .change_brief import _note_title
 from .change_specs import UNIT_DELTAS
@@ -142,16 +143,8 @@ def change_unit_texts(project_id: str, change_id: str) -> dict[str, str]:
 
 
 def _change_story_ids(base: Path, change_id: str) -> list[str]:
-    """The ids of the stories on disk that this change wrote."""
-    found: list[str] = []
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
-        try:
-            front = parse_frontmatter(path.read_text(encoding="utf-8"))
-        except OSError:
-            continue
-        if str(front.get("change", "")).strip() == change_id:
-            found.append(path.stem)
-    return found
+    """The ids of the stories on disk that this change wrote (its own backlog folder while open; after close, the project's)."""
+    return [path.stem for path in change_story_paths(base, change_id)]
 
 
 _GATE_LINE = re.compile(r"- \[[ x]\] |\*\*(?:DoR|DoD) Gate")
@@ -192,12 +185,12 @@ def change_backlog_digest(project_id: str, change_id: str) -> str:
     base = workspace_path(project_id)
     digest = hashlib.sha256()
     for story_id in sorted(_change_story_ids(base, change_id)):
-        text = layout.artifact_path(base, "backlog_item", name=story_id).read_text(encoding="utf-8")
+        text = change_item_path(base, change_id, story_id).read_text(encoding="utf-8")
         digest.update(story_id.encode("utf-8") + b"\n" + _audited_story_text(text).encode("utf-8"))
     # IMP-433 review M1: a refinement that only writes the change epic (`missing-story`) leaves the audit behind too. Only the
     # epic's refinement section counts, and only when there is one, so a change never refined keeps its digest.
     marker = "## Agent Backlog Refinements"
-    epic = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
+    epic = change_item_path(base, change_id, epic_id_for(change_id))
     epic_text = epic.read_text(encoding="utf-8") if epic.is_file() else ""
     if marker in epic_text:
         digest.update(b"EPIC\n" + epic_text.split(marker, 1)[1].encode("utf-8"))
@@ -343,7 +336,7 @@ def _locked_pieces(project_id: str, base: Path, change_id: str, previous_ids: li
                 continue
         except StoryStatusError:
             continue
-        front = parse_frontmatter(layout.artifact_path(base, "backlog_item", name=story_id).read_text(encoding="utf-8"))
+        front = parse_frontmatter(change_item_path(base, change_id, story_id).read_text(encoding="utf-8"))
         grouped = front.get("source_units")
         single = front.get("source_unit")
         old = [str(u) for u in grouped] if isinstance(grouped, list) and grouped else (
@@ -371,7 +364,7 @@ def _droppable_units(project_id: str, base: Path, change_id: str, units: list[di
     from ..backlog.status import lifecycle_for_story
 
     rows_by_id = {str(row["id"]): row for row in rows}
-    on_disk = {path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md")}
+    on_disk = {path.stem for path in all_story_paths(base)}
     dropped: set[str] = set()
     warnings: list[str] = []
     to_stale: list[str] = []
@@ -407,7 +400,7 @@ def _classify_affected(project_id: str, base: Path, change_id: str, stories: lis
 
     rows_by_id = {str(row["id"]): row for row in rows}
     ears_of_unit = {unit["id"]: [e for e in unit["ears"] if e in rows_by_id] for unit in units}
-    on_disk = {path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md")}
+    on_disk = {path.stem for path in all_story_paths(base)}
     to_stale: list[str] = []
     all_stale: list[str] = []
     modified_by: dict[str, list[str]] = {}
@@ -440,7 +433,7 @@ def _classify_affected(project_id: str, base: Path, change_id: str, stories: lis
 def _write_modificada_por(base: Path, own: set[str], change_id: str, modified_by: dict[str, list[str]]) -> None:
     """Originals gain `modificada_por` (this change's stories that modify them); entries of this change that no
     longer apply are dropped. Only that key of the frontmatter is touched."""
-    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
+    for path in all_story_paths(base):
         front_text = path.read_text(encoding="utf-8")
         front = parse_frontmatter(front_text)
         if str(front.get("change", "")).strip() == change_id:
@@ -491,7 +484,7 @@ def _reindex_change_artifacts(project_id: str, change_id: str) -> None:
 
     base = workspace_path(project_id)
     epic_id = epic_id_for(change_id)
-    epic_path = layout.artifact_path(base, "backlog_item", name=epic_id)
+    epic_path = change_item_path(base, change_id, epic_id)
     pack_path = layout.artifact_path(base, "implementation_readiness")
     story_ids = _change_story_ids(base, change_id)
     if not epic_path.is_file() and not story_ids:
@@ -506,7 +499,7 @@ def _reindex_change_artifacts(project_id: str, change_id: str) -> None:
         broker.index_artifact(epic_id, "epic", epic_path, epic_path.read_text(encoding="utf-8"),
                               trace_ids=[epic_id, change_id, *story_ids])
     for story_id in story_ids:
-        path = layout.artifact_path(base, "backlog_item", name=story_id)
+        path = change_item_path(base, change_id, story_id)
         text = path.read_text(encoding="utf-8")
         trace = [str(t) for t in parse_frontmatter(text).get("trace", []) or []]
         broker.index_artifact(story_id, "user_story", path, text,
@@ -544,7 +537,7 @@ def _plain_stories_of(base: Path, change_id: str, unit_ids: set[str]) -> set[str
     for sid in _change_story_ids(base, change_id):
         if sid in listed:
             continue
-        front = parse_frontmatter(layout.artifact_path(base, "backlog_item", name=sid).read_text(encoding="utf-8"))
+        front = parse_frontmatter(change_item_path(base, change_id, sid).read_text(encoding="utf-8"))
         if set(_story_units(front)) & unit_ids:
             found.add(sid)
     return found
@@ -645,12 +638,12 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     # A rerun must not retrieve what the previous run derived (the change's epic, stories and readiness pack):
     # drop those rows from memory so the same inputs give the same stories; they are indexed again at the end.
     pack_path = layout.artifact_path(base, "implementation_readiness")
-    epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
+    epic_path = change_item_path(base, change_id, epic_id_for(change_id))
     shared_broker(project_id).forget_sources({
         memory_key(project_id, path)
         for path in (epic_path, pack_path, layout.artifact_path(base, "slice_plan_md", **scoped),
                      layout.artifact_path(base, "slice_plan_json", **scoped),
-                     *(layout.artifact_path(base, "backlog_item", name=sid) for sid in previous_ids))
+                     *(change_item_path(base, change_id, sid) for sid in previous_ids))
     })
     specs_text = (base / _specs_path(change_id, release or None)).read_text(encoding="utf-8")
     backlog_context = build_backlog_generation_context(project_id, specs_text, "")
@@ -714,11 +707,11 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     write_text(epic_path, _render_epic(project_id, change_id, title, epic_stories, preserved, text, pack_rel))
     story_paths: list[Path] = []
     for story in stories:
-        path = layout.artifact_path(base, "backlog_item", name=story["id"])
+        path = change_item_path(base, change_id, story["id"])
         write_text(path, carry_modificada_por(path, render_story(project_id, epic_id, story, story_format)))
         story_paths.append(path)
     for story_id in removed:
-        remove(layout.artifact_path(base, "backlog_item", name=story_id))
+        remove(change_item_path(base, change_id, story_id))
     if release:  # I3: the folder of the release lists its stories (links to the canonical files), never copies them
         from ..change_release import write_release_stories
 
@@ -776,7 +769,7 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
         md_rel=plan_md, json_rel=layout.rel("slice_plan_json", **scoped),
         memory_id=f"{change_id}-{release}-SLICE-PLAN" if release else f"{change_id}-SLICE-PLAN", enabler_group=epic_id,
         title=text["plan_title"].format(cid=change_id),
-        intro=text["plan_intro"].format(cid=change_id, epic=epic_id, story_files=layout.rel("backlog_item", name="US-NNN"),
+        intro=text["plan_intro"].format(cid=change_id, epic=epic_id, story_files=change_item_rel(change_id, "US-NNN"),
                                         readiness=layout.rel("implementation_readiness")))
 
     # Lifecycle: new stories start Draft, existing entries stay, removed stories leave.

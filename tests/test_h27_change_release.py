@@ -20,7 +20,7 @@ from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
-from helpers import SyncCase, run_ok  # noqa: E402
+from helpers import SyncCase, run_ok, story_file  # noqa: E402
 from release_project_flow import release_output_hashes, run_release_flow  # noqa: E402
 
 from sentinel.cli import main  # noqa: E402
@@ -158,13 +158,13 @@ def _release_ids(base: Path, rid: str) -> list[str]:
         return []
     found = re.findall(r"\[(US-\d+)\]\(([^)]*US-\d+\.md)\)", index.read_text(encoding="utf-8"))
     for sid, link in found:  # the link resolves to the canonical story, from the index's own folder
-        assert (index.parent / link).resolve() == layout.artifact_path(base, "backlog_item", name=sid).resolve(), link
+        assert (index.parent / link).resolve() == story_file(base, sid).resolve(), link
     return sorted({sid for sid, _link in found})
 
 
 def _story_files(base: Path, rid: str) -> dict[str, str]:
     """Story id -> text: the canonical stories release `rid` lists."""
-    return {sid: layout.artifact_path(base, "backlog_item", name=sid).read_text(encoding="utf-8") for sid in _release_ids(base, rid)}
+    return {sid: story_file(base, sid).read_text(encoding="utf-8") for sid in _release_ids(base, rid)}
 
 
 def _plain_story_files(folder: Path) -> dict[str, str]:
@@ -212,7 +212,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         """Controller ruling: EPIC-CHG-nnn lists the stories of every derived release, refreshed on each derivation."""
         self._derive_specs()
         run_ok(["backlog", PID, "--change", CID, "--release", "r1"])
-        epic = layout.artifact_path(self.base(), "backlog_item", name="EPIC-CHG-001")
+        epic = story_file(self.base(), "EPIC-CHG-001")
         first = epic.read_text(encoding="utf-8")
         mine1 = sorted(_story_files(self.base(), "r1"))
         self.assertTrue(all(f"`{sid}`" in first for sid in mine1))
@@ -245,7 +245,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
         self.assertEqual(sorted(before["r1"]), sorted(after["r1"]))
         self.assertEqual(sorted(before["r2"]), sorted(after["r2"]))
         for sid in before["r1"]:
-            self.assertTrue((layout.artifact_path(self.base(), "backlog_dir") / f"{sid}.md").is_file())
+            self.assertTrue(story_file(self.base(), sid).is_file())
 
     def test_release_derivation_isolated(self) -> None:
         """RF 3: deriving CHG-001's releases touches nothing of the project or of another change."""
@@ -281,7 +281,7 @@ class ReleaseBacklogTest(ChangeReleaseCase):
             forget_read_snapshots()
 
     def change_stories(self) -> dict[str, str]:
-        return {sid: t for sid, t in _plain_story_files(layout.artifact_path(self.base(), "backlog_dir")).items() if f"change: {CID}" in t}
+        return {sid: t for sid, t in _plain_story_files(layout.artifact_path(self.base(), "backlog_dir", change=CID)).items() if f"change: {CID}" in t}
 
     def test_change_backlog_without_release_unchanged(self) -> None:
         """A change with no confirmed series keeps the plain /backlog --change (same stories on a rerun)."""
@@ -508,9 +508,9 @@ class SeriesWalkTest(ReleaseFlowCase):
         seen.append(step["command"])
         run_ok(["quality", PID, "--change", CID])
         step = self.step()
-        self.assertEqual(step["key"], "done", step)
-        self.assertEqual(step["command"], "")
-        self.assertNotIn("--close", step["text"])
+        self.assertEqual(step["key"], "close", step)
+        self.assertEqual(step["command"], f'/change {PID} --close {CID} --by "..."')
+        self.assertNotIn("--close r1", step["text"])
         self.assertEqual(len(seen), len(set(seen)))
 
     def test_close_makes_a_later_derivation_stale(self) -> None:

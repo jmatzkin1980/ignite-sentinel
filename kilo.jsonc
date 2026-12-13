@@ -31,6 +31,7 @@
       "workspaces/*/projects/*/3_deliverables/prd/*.md": "deny",
       "workspaces/*/projects/*/3_deliverables/specs/*.md": "deny",
       "workspaces/*/projects/*/3_deliverables/backlog/*.md": "deny",
+      "workspaces/*/projects/*/4_changes/CHG-*/3_deliverables/backlog/*.md": "deny",
       "workspaces/*/01_discovery/gaps.md": "deny",
       "workspaces/*/02_requirements/requirements.md": "deny",
       "workspaces/*/02_requirements/project-brief.md": "deny",

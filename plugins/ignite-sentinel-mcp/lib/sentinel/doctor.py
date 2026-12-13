@@ -1313,15 +1313,19 @@ def legacy_workspaces_check(root: Path) -> dict[str, str]:
         return {"name": name, "status": "PASS", "detail": "every workspace uses the current layout"}
     items = []
     for folder in found:
-        example = _legacy_path_example(folder)
         where = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else folder.as_posix()
+        if layout.workspace_layout_version(folder) >= 2:  # R-b: layout 2, one step to 3
+            items.append(f"{folder.name} ({where}): layout 2, run /migrate {folder.name} --apply (one step: the stories of "
+                         "open changes move into their change folder)")
+            continue
+        example = _legacy_path_example(folder)
         items.append(f"{folder.name} ({where}): run /migrate {folder.name} (a dry run that writes the report), then "
                      f"/migrate {folder.name} --apply" + (f"; for example {example}" if example else ""))
     return {
         "name": name,
         "status": "WARN",
-        "detail": (f"{len(found)} workspace(s) use the 0.5x layout and run only /migrate, /doctor, /dashboard, /status "
-                   "and /next: " + "; ".join(items)),
+        "detail": (f"{len(found)} workspace(s) use an older layout (0.5x or layout 2) and run only /migrate, /doctor, "
+                   "/dashboard, /status and /next: " + "; ".join(items)),
     }
 
 

@@ -28,6 +28,7 @@ from tests import test_guide_scenarios_change as C
 from tests import test_guide_scenarios_project as GP
 from tests.change_inc8b_flow import isolated_flow
 from sentinel.core import layout
+from sentinel.story_ids import all_story_paths
 from sentinel.core.paths import workspace_path
 
 PID = GP.P
@@ -380,7 +381,7 @@ def stories(directory: Path) -> list[dict]:
     """Each `US-*.md` of the backlog with its title, its story sentence and the text of the unit it comes from."""
     base = workspace_path(PID, directory)
     found = []
-    for path in sorted((layout.artifact_path(base, "backlog_dir")).rglob("US-*.md")):
+    for path in all_story_paths(base):  # R-b: the stories of an open change sit in its own folder
         text = path.read_text(encoding="utf-8")
         title = TITLE.search(text)
         sentence = re.search(r"## User Story\s+(.+?)\n\s*\n", text, re.S)

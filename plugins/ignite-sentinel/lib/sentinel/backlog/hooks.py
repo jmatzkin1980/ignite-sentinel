@@ -13,6 +13,7 @@ from .status import append_status_log, story_lifecycle_state, update_story_front
 from ..core import layout
 from ..core.graph import add_edge, add_node
 from ..ids import EVENT_PREFIX
+from ..story_ids import find_story_path, story_dirs
 from ..workspace import load_config, read_json, state_path, update_state, utc_now, workspace_path, write_json
 
 
@@ -316,7 +317,7 @@ def _apply_story_staleness(
         "stale_reason": reason,
         **detail,
     }
-    story_path = layout.artifact_path(base, "backlog_item", name=story_id)
+    story_path = find_story_path(base, story_id) or layout.artifact_path(base, "backlog_item", name=story_id)
     if story_path.exists():
         update_story_frontmatter(story_path, "Stale", owner)
     append_status_log(project_id, story_id, previous_status, "Stale", owner)
@@ -376,7 +377,7 @@ def scan_backlog_privacy(project_id: str) -> list[dict[str, Any]]:
     scopes = [{}, *({"change": cid} for cid in known_change_ids(base))]
     # v2: the refinement's JSON state (`accepted_refinements.json`, the folder's `v2_json`) is under `.sentinel/state`, still
     # scanned; the agent's archived payloads are in the cache (spec §3.4), ignored and never versioned, so not scanned
-    roots = layout.outermost([layout.artifact_path(base, "backlog_dir"),
+    roots = layout.outermost([*story_dirs(base),
                               *(layout.artifact_path(base, "refinements_dir", **scope) for scope in scopes),
                               *(layout.artifact_path(base, "refinements_dir", name="x.json", **scope).parent for scope in scopes)])
     files = {path for root in roots if root.exists() for path in root.rglob("*") if path.is_file()}

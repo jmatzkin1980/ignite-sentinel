@@ -8,7 +8,7 @@ from typing import Any
 
 from .memory import apply_pack_disclosure_budget, get_multi_domain_context, shared_broker, shared_brokers
 from . import id_registry
-from .story_ids import carry_modificada_por, ensure_story_ids_seeded, is_change_story
+from .story_ids import carry_modificada_por, ensure_story_ids_seeded, find_story_path, is_change_story
 from .backlog.hooks import assert_backlog_privacy_clean, mark_replaced_stories
 from .backlog.status import apply_lifecycle_to_stories, audit_acceptance_criteria_freezes
 from .backlog.gates import evaluate_story_gates, update_story_gate_state
@@ -732,9 +732,8 @@ def build_implementation_readiness_pack(
     previous = read_json(layout.artifact_path(workspace_path(project_id), "implementation_readiness"), {})
     for old in previous.get("stories", []) if id_registry.registry_active(project_id) and isinstance(previous, dict) else []:
         old_id = str(old.get("story_id", "")) if isinstance(old, dict) else ""
-        if old_id and old_id not in current_ids and is_change_story(
-            layout.artifact_path(workspace_path(project_id), "backlog_item", name=old_id)
-        ):
+        old_path = find_story_path(workspace_path(project_id), old_id) if old_id else None
+        if old_id and old_id not in current_ids and old_path is not None and is_change_story(old_path):
             pack["stories"].append(old)
     if len(pack["stories"]) != own_count:
         from .compilers.change_backlog import _readiness_summary

@@ -100,7 +100,7 @@ class ChangeWalk(SeriesCase):
         self.assertEqual(step["key"], "quality", step)  # the change's stories have no current audit yet
         run_ok(["quality", PID, "--change", CID])
         step = self.step()
-        self.assertEqual(step["key"], "done", step)
+        self.assertEqual(step["key"], "close", step)
         final = layout.artifact_path(workspace_path(PID), "requirements_dir", change=CID)
         sealed = {p.name: p.read_bytes() for p in final.rglob("*project-brief*.md") if "draft" not in p.name}
         forget_read_snapshots()
@@ -109,7 +109,7 @@ class ChangeWalk(SeriesCase):
         self.assertEqual(sealed, {p.name: p.read_bytes() for p in final.rglob("*project-brief*.md")
                                   if "draft" not in p.name})
         step = self.step()
-        self.assertEqual(step["key"], "done", step)
+        self.assertEqual(step["key"], "close", step)
 
 
 if __name__ == "__main__":

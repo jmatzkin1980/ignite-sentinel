@@ -284,6 +284,9 @@ def _prefix_re(project_id: str, ignore_case: bool) -> re.Pattern[str]:
     return re.compile(pattern, re.IGNORECASE if ignore_case else 0)
 
 
+_LIBRARY_FILE_RE = re.compile(rf"^.*/(workspaces/[^/]+/{layout.CLIENT_LAYOUT_WORDS[1]}/.+)$", re.IGNORECASE)
+
+
 def _strip_prefix(text: str, head: str) -> str | None:
     start = text[: len(head)]
     if start == head or (_CASE_INSENSITIVE_PATHS and start.casefold() == head.casefold()):
@@ -315,7 +318,10 @@ def workspace_relative(project_id: str, value: object, root: Path | None = None)
     # The last segment wins: a release mirror nests `workspaces/<id>/` inside the workspace.
     matches = [match for match in _prefix_re(project_id, True).finditer(text)
                if match.start() and text[match.start() - 1] == "/"]
-    return text[matches[-1].end():] if matches else text
+    if matches:
+        return text[matches[-1].end():]
+    library = _LIBRARY_FILE_RE.match(text)  # R-b (spec §6): a library file is cited from the repo root, wherever the repo is
+    return library.group(1) if library else text
 
 
 def workspace_absolute(project_id: str, value: object, root: Path | None = None) -> str:
@@ -323,6 +329,8 @@ def workspace_absolute(project_id: str, value: object, root: Path | None = None)
     relative = workspace_relative(project_id, value, root)
     if is_absolute_path(relative):
         return relative
+    if layout.is_library_key(relative):  # R-b: `workspaces/<client>/library/...` is a repo path, not the workspace's
+        return ((root or Path.cwd()) / relative).as_posix()
     base = _roots(project_id, root)[0]
     return base if relative in ("", ".") else f"{base}/{relative}"
 

@@ -14,7 +14,7 @@ from sentinel.id_registry import registry_path  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
 from sentinel.slice_plan import build_phases, build_story_rows  # noqa: E402
 from sentinel.compilers.slicing import build_cross_cutting_enabler_specs  # noqa: E402
-from sentinel.story_ids import carry_modificada_por  # noqa: E402
+from sentinel.story_ids import carry_modificada_por, find_story_path  # noqa: E402
 from sentinel.traceability import load_graph  # noqa: E402
 from sentinel.workspace import read_json, workspace_path  # noqa: E402
 from test_change_specs import PROJECT_EARS, PROJECT_RAW, open_change  # noqa: E402
@@ -33,7 +33,8 @@ def backlog_dir() -> Path:
 
 
 def story(story_id: str) -> str:
-    return (backlog_dir() / f"{story_id}.md").read_text(encoding="utf-8")
+    """R-b: a change's stories live in its own folder while it is open: found by id over every story folder."""
+    return find_story_path(workspace_path("MIX"), story_id).read_text(encoding="utf-8")
 
 
 def state() -> dict:

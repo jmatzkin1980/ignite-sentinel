@@ -218,7 +218,7 @@ EXPECT = {
         "test_cases": (["TC-001", "TC-002", "TC-003", "TC-004", "TC-005"], "consolidate", "## 5. Quality of the change stories",
                        '"test_cases": ["TC-001", "TC-002", "TC-003", "TC-004", "TC-005"]'),
         "quality_verdict": ("PARTIAL", "consolidate", "## 5. Quality of the change stories", '"verdict": "PARTIAL"'),
-        "next_done": ("done", "consolidate", "## 5. Quality of the change stories", '"key": "done"'),
+        "next_done": ("close", "consolidate", "## 5. Quality of the change stories", '"key": "close"'),
         "validate_verdict": ("VALID", "consolidate", "## 5. Quality of the change stories", '"verdict": "VALID"'),
         "validate_checks": (["unit_citations", "preserved_pass_to_pass", "rows_have_surfaces", "stories_inside_border"], "consolidate",
                             "## 5. Quality of the change stories",
@@ -721,7 +721,7 @@ class TestChangeChain(ScenarioCase):
         self.assertTrue(draft["path"].endswith(layout.rel("change_export", change=self.cid, name="project-brief-draft.md")), draft["path"])
         self.assertEqual(draft["deliverable"], "draft")
         self.assertIn("exports/project-brief-draft.md", page_text("consolidate"))
-        self.assertEqual(self.step("next_after_draft_export").json["key"], "done")
+        self.assertEqual(self.step("next_after_draft_export").json["key"], "close")
 
     def test_specs_stories_quality_validate(self) -> None:
         specs = self.step("specs").json
@@ -765,7 +765,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_corrected_fixture_has_no_loser_in_anything_derived(self) -> None:
         self.assertEqual(self.good.facts["with_losing"], [])
         decided = self.good.facts["with_decided"]
-        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", change="CHG-001", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, decided)
         self.assertEqual(self.good["validate"].code, 0)
         self.assertEqual(self.good["validate"].json["verdict"], "VALID")
@@ -773,7 +773,7 @@ class TestConsolidationValue(ScenarioCase):
     def test_the_old_wording_carries_the_loser_into_the_derived_files(self) -> None:
         """Control: the defect's shape. The final brief says 1,000,000; the specs, the story and the test case say 5,000,000."""
         losing = self.old.facts["with_losing"]
-        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
+        for expected in (layout.rel("prd", change="CHG-001"), layout.rel("specs", change="CHG-001"), layout.rel("backlog_item", change="CHG-001", name="US-003"), layout.rel("test_case", change="CHG-001", name="TC-003")):
             self.assertIn(expected, losing)
         self.assertIn(f"above {DECIDED}", self.old.facts["final_text"])
         self.assertNotIn(LOSING, self.old.facts["final_text"])
@@ -794,7 +794,7 @@ class TestConsolidationValue(ScenarioCase):
         self.assertTrue(step["command"].startswith("/extract "), step)
         self.assertIn("--proposals", step["command"])
         self.assertIn("propose BR-02, Decision 1 again", step["text"])
-        self.assertEqual(self.good["next_done"].json["key"], "done")
+        self.assertEqual(self.good["next_done"].json["key"], "close")
 
     def test_the_pages_document_what_validate_does_and_its_limit(self) -> None:
         self.check("value", "limit_text", "`/validate --change` then says `INVALID`")

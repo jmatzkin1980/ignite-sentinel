@@ -445,7 +445,7 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 | `specs` | "Generate the specs." | `/specs ... --change CHG-001`: 7 units, 4 functionalities, 2 preserved requirements |
 | `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen). The story of a change takes its benefit from the objective the change itself confirmed ("so that ..."); if the change confirmed none, the story has no benefit clause and the project's objective is not borrowed. A trigger is written once: "when X", never "when when X". |
 | `quality` | "Check the stories." | `/quality ... --change CHG-001`: 5 test cases, verdict `PARTIAL` |
-| `done` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS` |
+| `close` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS`; `/next` proposes `/change ALTA_PROV --close CHG-001 --by "..."` |
 
 The five questions where a person decides are the ones to slow down on: the border, the answers of the lenses, the new surfaces, the confirmation of the extraction and the threshold between the request and the design. Everything else is Sentinel asking and checking.
 
@@ -463,15 +463,15 @@ The five questions where a person decides are the ones to slow down on: the bord
 
 (abridged)
 
-The last one has no command, and says what `done` means:
+The last one proposes the close (after `/change --close` it says `closed` and has no command):
 
 ```json
 {
   "change_id": "CHG-001",
-  "key": "done",
-  "title": "Change up to date: request covered",
-  "text": "The pieces of CHG-001 are up to date. The extraction covers 23 of 23 (Rules 6 of 6, Criteria 5 of 5, Stories 3 of 3, Decisions 3 of 3, Sections 6 of 6) and each preserved surface has its UNCHANGED row.",
-  "command": "",
+  "key": "close",
+  "title": "Close the change",
+  "text": "The pieces of CHG-001 are up to date. The extraction covers 23 of 23 (Rules 6 of 6, Criteria 5 of 5, Stories 3 of 3, Decisions 3 of 3, Sections 6 of 6) and each preserved surface has its UNCHANGED row. Close it with /change --close CHG-001 --by NAME: it seals the brief, writes the close record into CHANGE.md and moves the stories into the project backlog; after that CHG-001 is read-only.",
+  "command": "/change ALTA_PROV --close CHG-001 --by \"...\"",
   "warnings": []
 }
 ```
@@ -553,7 +553,7 @@ $ python -m sentinel /next ALTA_PROV --change CHG-001
 | --- | --- |
 | `../compras/change-request.md`, the answer files, the baseline documents, the prototype, the cross-read and extraction files | The documents in `4_changes/CHG-001/1_sources` (`request/`, `answers/`, `technology/` for the baseline, `design/` for the prototype); `4_changes/CHG-001/2_work` (questions, cross-reads, coherence view, extraction), `4_changes/CHG-001/3_deliverables/brief` (requirements, brief) |
 | The final brief | `4_changes/CHG-001/3_deliverables/brief/sealed/CHG-001-project-brief.md` |
-| `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `3_deliverables/backlog/EPIC-CHG-001.md` and `US-nnn.md`, `4_changes/CHG-001/3_deliverables/backlog/SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
+| `/specs`, `/backlog`, `/quality` with `--change` | `4_changes/CHG-001/3_deliverables/specs`, `4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md`, `US-nnn.md` and `SLICE-PLAN.md`, `4_changes/CHG-001/3_deliverables/tests` |
 
 ### Variant: the project already has stories
 
