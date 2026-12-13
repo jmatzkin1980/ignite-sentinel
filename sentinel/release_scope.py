@@ -581,6 +581,16 @@ def _in_dir(path: Path) -> Iterator[None]:
         os.chdir(old)
 
 
+def _refuse_closed_change(argv: list[str], project_id: str) -> None:
+    """R-b: `--change CHG-NNN` in the argv of a release command names a closed change: a mutating command is refused."""
+    from .change_close import refuse_if_closed
+
+    change = next((argv[i + 1] for i, arg in enumerate(argv[:-1]) if arg == "--change"), None)
+    if change is None:
+        change = next((arg.split("=", 1)[1] for arg in argv if arg.startswith("--change=")), None)
+    refuse_if_closed(argv[0].lstrip("/") if argv else "", project_id, change)
+
+
 def run_release_command(argv: list[str], project_id: str, rid: str) -> int:
     """Run one CLI command for a release, inside its mirror, and mirror the outputs back."""
     import sys
@@ -589,6 +599,7 @@ def run_release_command(argv: list[str], project_id: str, rid: str) -> int:
     from .core.paths import repo_root
 
     root = repo_root().resolve()
+    _refuse_closed_change(argv, project_id)  # R-b: this route skips preflight, a closed change is still read-only
     mirror_root = prepare_mirror(project_id, rid, root)
     out, err = io.StringIO(), io.StringIO()
     _ACTIVE.update(release=rid, main=str(workspace_path(project_id, root)))

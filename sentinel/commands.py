@@ -445,6 +445,14 @@ def _migrate(p: argparse.ArgumentParser) -> None:
     mode.add_argument("--dry-run", action="store_true", help="only the report (the default, said explicitly)")
 
 
+def _change(p: argparse.ArgumentParser) -> None:
+    # R-b (spec §5): closes a change: gates, seal, close record in CHANGE.md, stories into the project backlog, read-only after
+    p.add_argument("project_id")
+    p.add_argument("--close", metavar="CHG-NNN", required=True,
+                   help="close this change: it must pass the gates (quality, blocking gaps, sources, impact cells, seal)")
+    p.add_argument("--by", metavar="NAME", required=True, help="who closes the change (goes into the close record)")
+
+
 ROOT_OMIT = {"root": "the MCP server runs at the repository root; --root is a CLI convenience"}
 
 REGISTRY: tuple[Command, ...] = (
@@ -459,6 +467,7 @@ REGISTRY: tuple[Command, ...] = (
     Command("migrate", EXEMPT, _migrate,
             exempt_reason="moves a 0.5x workspace into the v2 layout; runs before the v2 state and its protocol log exist",
             mcp_omits={"dry_run": "the MCP tool dry-runs unless apply is true"}, skill="sentinel-command-router"),
+    Command("change", MUTATING, _change, skill="sentinel-command-router"),
     Command("init", EXEMPT, _init, exempt_reason="creates the workspace (state.json) that the protocol log needs", skill="sentinel-discovery"),
     Command("ingest", MUTATING, _ingest, skill="sentinel-discovery"),
     Command("retrieve", READ_ONLY, _retrieve, skill="sentinel-sync"),

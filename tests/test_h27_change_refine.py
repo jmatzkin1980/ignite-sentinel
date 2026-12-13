@@ -100,7 +100,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
 
     def test_refine_change_makes_quality_stale(self):
         """RF 5: a refinement that touches a story of the change leaves the quality verdict of 8a behind."""
-        self.assertEqual(change_next_step("BORR", CID)["key"], "done")
+        self.assertEqual(change_next_step("BORR", CID)["key"], "close")
         proposal = {"kind": "reslice", "target_stories": [self.story], "source_units": [self.unit],
                     "recommendation": "Keep the draft story small.", "rationale": "One observable result.", "citations": [QUOTE]}
         run_ok(["refine-backlog", "BORR", "--source", source("p.json", [proposal]), "--change", CID])
@@ -127,7 +127,7 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
 
     def test_epic_only_refinement_makes_quality_stale(self):
         """M1 (review inc 8b): a `missing-story` refinement writes only the change epic; it also leaves quality behind."""
-        self.assertEqual(change_next_step("BORR", CID)["key"], "done")
+        self.assertEqual(change_next_step("BORR", CID)["key"], "close")
         run_ok(["refine-backlog", "BORR", "--source", source("m.json", [missing_story(self.unit)]), "--change", CID])
         forget_read_snapshots()
         self.assertEqual(change_next_step("BORR", CID)["key"], "quality")

@@ -139,7 +139,7 @@ class BorradorDone(SnapshotWorkspaceCase):
     def test_done_says_coverage(self):
         self.walk()
         s = change_next_step("BORR", CID)
-        self.assertEqual(s["key"], "done")
+        self.assertEqual(s["key"], "close")
         self.assertIn("1 de 1", s["text"])
         self.assertEqual(s["command"], "")
 
@@ -173,7 +173,7 @@ class Keys(unittest.TestCase):
         self.assertEqual(set(CHANGE_COMMANDS), {
             "scope", "baseline", "lenses", "coverage_question", "crosses", "cross_new_surfaces", "coherence", "coherence_view", "extract_inventory", "extract_unreadable", "extract_proposals", "extract_confirm",
             "extract_confirm_flagged", "extract_partial", "extract_orphans", "preserved", "preserved_answer", "preserved_source",
-            "brief", "requirements", "consolidate", "consolidate_confirm", "export_final", "export_not_ready", "extract_verify", "extract_verify_result", "specs", "backlog", "series_closed_units", "series_closed_units_none", "quality", "validate", "done"})
+            "brief", "requirements", "consolidate", "consolidate_confirm", "export_final", "export_not_ready", "extract_verify", "extract_verify_result", "specs", "backlog", "series_closed_units", "series_closed_units_none", "quality", "validate", "done", "close", "closed"})
         for language in ("es", "en"):
             self.assertNotIn("pending_extraction", CHANGE_TEXT[language])
 

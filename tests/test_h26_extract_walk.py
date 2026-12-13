@@ -183,7 +183,7 @@ class ExtractionWalk(unittest.TestCase):
         self.assertEqual(next_step()["key"], "quality")
         run_ok(["quality", PID, "--change", CID])
         step = next_step()
-        self.assertEqual(step["key"], "done")
+        self.assertEqual(step["key"], "close")
         self.assertIn("22 de 22", step["text"])
         run_ok(["export", PID, "--artifact", "brief", "--change", CID, "--final"])
 

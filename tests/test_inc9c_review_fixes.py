@@ -191,7 +191,7 @@ class TestI4DecidedValueNextStep(unittest.TestCase):
             run.do("refinal", "export", P, "--artifact", "brief", *c, "--final")
             C.derive(run, cid)
             self.assertEqual(run["validate"].json["verdict"], "VALID", run["validate"].json["findings"])
-            self.assertEqual(run["next_done"].json["key"], "done")
+            self.assertEqual(run["next_done"].json["key"], "close")
 
 
 if __name__ == "__main__":

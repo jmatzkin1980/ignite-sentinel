@@ -395,7 +395,7 @@ class SeriesQuality(ReleaseFlowCase):
         step = self.step()
         self.assertEqual((step["key"], step["command"]), ("quality", f"/quality {PID} --change {CID}"))
         self.quality()
-        self.assertEqual(self.step()["key"], "done")
+        self.assertEqual(self.step()["key"], "close")
         path = story_file(self.base(), self.stories('r1')[0])
         path.write_text(path.read_text(encoding="utf-8") + "\nNota.\n", encoding="utf-8")
         self.assertEqual(self.step()["key"], "quality")

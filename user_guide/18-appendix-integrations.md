@@ -570,7 +570,7 @@ Claude uses the same local memory as the other surfaces: `/ingest`, `/sync` and 
 
 ## Local MCP server (optional)
 
-Sentinel can expose its lifecycle as 41 MCP tools over a local stdio channel (40 commands, plus `sentinel_gap_elicitation`; `/setup` is never a tool, because it can download), so any MCP client can call them without parsing chat. It makes no network calls and applies the same gates. A failed command returns an error result with the exit `code`, an `error` and a `next_step`.
+Sentinel can expose its lifecycle as 42 MCP tools over a local stdio channel (41 commands, plus `sentinel_gap_elicitation`; `/setup` is never a tool, because it can download), so any MCP client can call them without parsing chat. It makes no network calls and applies the same gates. A failed command returns an error result with the exit `code`, an `error` and a `next_step`.
 
 In a clone: install the extra (`python -m pip install --require-hashes -r constraints/mcp.txt`, then `python -m pip install --no-deps -e .`), list the tools with `python -m sentinel.mcp --describe`, and start the server with `python -m sentinel.mcp`. In Claude Code, the supported route is the MCP plugin. Both are in the [plugin guide](#mcp-server-optional).
 
@@ -709,7 +709,7 @@ Claude Code refuses a download whose digest does not match (Claude Code 2.1.224 
 
 ## MCP server (optional)
 
-MCP (Model Context Protocol) lets an AI tool call a program's functions directly. Sentinel's MCP server exposes its lifecycle as 41 tools over a local stdio channel (40 commands plus `sentinel_gap_elicitation`), with the same gates, and makes no network call. Everything else works without it.
+MCP (Model Context Protocol) lets an AI tool call a program's functions directly. Sentinel's MCP server exposes its lifecycle as 42 tools over a local stdio channel (41 commands plus `sentinel_gap_elicitation`), with the same gates, and makes no network call. Everything else works without it.
 
 It is a second plugin, `ignite-sentinel-mcp`. It installs **disabled** because it needs the third-party `mcp` package. Unlike the main plugin, it starts the command `python` directly, so a `python` on `PATH` must have `mcp` installed:
 
@@ -809,7 +809,7 @@ Example client configuration for a clone:
 }
 ```
 
-The server exposes 41 tools (the real count of `python -m sentinel.mcp --describe`): one per command except `/setup`, named `sentinel_<command>` with hyphens turned into underscores (`sentinel_resolve_gaps`, `sentinel_story_status`), plus `sentinel_gap_elicitation`, which asks one gap as a structured question when the client supports it. `/setup` is deliberately not a tool: it is the one command that can download, so it stays a command you (or your agent, at your request in chat) run.
+The server exposes 42 tools (the real count of `python -m sentinel.mcp --describe`): one per command except `/setup`, named `sentinel_<command>` with hyphens turned into underscores (`sentinel_resolve_gaps`, `sentinel_story_status`), plus `sentinel_gap_elicitation`, which asks one gap as a structured question when the client supports it. `/setup` is deliberately not a tool: it is the one command that can download, so it stays a command you (or your agent, at your request in chat) run.
 
 Each tool takes every option of its command and forwards each value you set to the CLI, so the CLI accepts or refuses the combination exactly as it does in a terminal. Nothing you pass is dropped in silence. A parameter is named like its option, without the leading `--` and with hyphens turned into underscores (`--trace-id` is `trace_id`, `--with-task-seeds` is `with_task_seeds`). These parameters have a different name or shape:
 

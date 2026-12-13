@@ -445,7 +445,7 @@ Every command takes `--change CHG-001`, and `/next` is the only guide: it never 
 | `specs` | "Generate the specs." | `/specs ... --change CHG-001`: 7 units, 4 functionalities, 2 preserved requirements |
 | `backlog` | "Generate the backlog." | `/backlog ... --change CHG-001`: `EPIC-CHG-001`, 5 stories (the fifth is an enabler for the new screen). The story of a change takes its benefit from the objective the change itself confirmed ("so that ..."); if the change confirmed none, the story has no benefit clause and the project's objective is not borrowed. A trigger is written once: "when X", never "when when X". |
 | `quality` | "Check the stories." | `/quality ... --change CHG-001`: 5 test cases, verdict `PARTIAL` |
-| `done` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS` |
+| `close` | "What is next?" | `/validate ... --change CHG-001`: `VALID`, 4 checks `PASS`; `/next` proposes `/change ALTA_PROV --close CHG-001 --by "..."` |
 
 The five questions where a person decides are the ones to slow down on: the border, the answers of the lenses, the new surfaces, the confirmation of the extraction and the threshold between the request and the design. Everything else is Sentinel asking and checking.
 
@@ -463,7 +463,7 @@ The five questions where a person decides are the ones to slow down on: the bord
 
 (abridged)
 
-The last one has no command, and says what `done` means:
+The last one proposes the close (after `/change --close` it says `closed` and has no command):
 
 ```json
 {

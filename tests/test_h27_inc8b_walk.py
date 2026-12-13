@@ -70,7 +70,7 @@ class Inc8bWalk(SnapshotWorkspaceCase):
         base = workspace_path(PID)
         run_ok(["backlog", PID, "--change", CID])
         run_ok(["quality", PID, "--change", CID])
-        self.assertEqual(next_key(), "done")
+        self.assertEqual(next_key(), "close")
         before = validation()
         unit = read_change_units(PID, CID)[0]["id"]
         story = _change_story_ids(base, CID)[0]
@@ -82,7 +82,7 @@ class Inc8bWalk(SnapshotWorkspaceCase):
         self.assertTrue((layout.artifact_path(base, "refinement_report", change=CID)).is_file())
         self.assertEqual(next_key(), "quality")
         run_ok(["quality", PID, "--change", CID])
-        self.assertEqual(next_key(), "done")
+        self.assertEqual(next_key(), "close")
 
         block = {"section": "1", "paragraphs": [{"text": "The change keeps a draft of the registration.", "citations": [QUOTE]}]}
         run_ok(["compose", PID, "--source", write("b.json", {"blocks": [block]}), "--change", CID])

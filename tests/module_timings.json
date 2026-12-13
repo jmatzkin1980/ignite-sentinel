@@ -1970,5 +1970,9 @@
  "test_wheel_install": {
   "seconds": 0.0,
   "tests": 1
+ },
+ "test_rel056_change_close": {
+  "seconds": 112.0,
+  "tests": 21
  }
 }
