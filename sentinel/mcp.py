@@ -237,6 +237,9 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
     if gap is None:
         return {"exit_code": 1, "error": f"Gap not found: {normalized_gap_id}"}
 
+    from .knowledge.candidates import candidate_snippets
+
+    kb_rows = candidate_snippets(base).get(normalized_gap_id, [])  # H29b R4: the side file only, no search here
     options = candidate_options_for_gap(gap, language)
     properties = {
         "answer": {"type": "string"},
@@ -261,6 +264,8 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
         "unblocks": unblocks_for_gap(normalized_gap_id, language),
         "expected_format": expected_format_for_gap(normalized_gap_id, language),
         "candidate_options": options,
+        "kb_candidates": kb_rows,
+        "already_answered": bool(kb_rows),
         "schema": {
             "type": "object",
             "required": ["answer", "status", "evidence"],

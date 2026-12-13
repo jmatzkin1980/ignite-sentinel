@@ -295,13 +295,19 @@ def merge_change_gaps(project_id: str, change_id: str, gaps: list[dict], evidenc
     merged = merge_gaps_by_topic(existing, gaps)
     apply_prior_decisions(project_id, change_id, merged["added"],  # IMP-410
                           {g["id"]: candidate_from_gap(g, [str(i) for i in evidence_ids]) for g in merged["added"]})
+    from .knowledge.candidates import candidate_map, record_lookups
+
+    kb_found = candidate_map(record_lookups(project_id, merged["added"], change_id))  # H29b R4: ask the KB; the gaps stay open
     write_text(path, render_gaps(project_id, merged["gaps"], change_id, language, change_elicitation_path(path, change_id)))
     counts = count_gaps(merged["gaps"])
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = counts
     update_state(project_id, changes=changes)
-    return {"opened": [g["id"] for g in merged["added"]], "skipped": list(merged["skipped"]),
-            "gaps": merged["gaps"], "counts": counts}
+    result = {"opened": [g["id"] for g in merged["added"]], "skipped": list(merged["skipped"]),
+              "gaps": merged["gaps"], "counts": counts}
+    if kb_found:
+        result["kb_candidates"] = kb_found
+    return result
 
 
 def reopen_change_gap(project_id: str, change_id: str, gap_id: str) -> bool:
