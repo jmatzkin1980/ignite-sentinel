@@ -6,6 +6,25 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.57.0] — 2026-12-13
+
+H29b R2 + R4: a typed knowledge base built deterministically from what Sentinel already governs, and agents that query it before asking the BA.
+
+### Added
+
+- Typed knowledge pieces (`sentinel/knowledge/`): a governed JSON ledger at `.sentinel/state/discovery/knowledge_pieces.json`, next to `knowledge_state.json`. Each piece has a stable content-derived id (`<kind>:<key>`, never renumbered, unchanged by `/reindex --full`), a kind from a closed registry by lens (interactions, design, technical, business), citations to `F-NN` rows (with the source kind and role), certainty `confirmed`/`inferred`, `scope.client_id`, status `current`/`superseded`, and four timestamps (`valid_from`, `valid_to`, `recorded_at`, `retracted_at`). A changed statement keeps its id and moves the old version to history; a statement no longer made, or whose sources were all retired or superseded, is marked superseded, never deleted. A piece with no surviving `F-NN` citation is never `confirmed`.
+- Deterministic backfill, no agent involved: closed project and change decisions, the prototype inventory (screens, components, messages), harvest HECHO/INFERIDO entries (NO ENCONTRADO, FUERA DEL CÓDIGO and DIVERGENCIA never become pieces), glossary terms, confirmed/inferred/assumed ledger units (KLU), and confirmed extraction elements. The ledger refreshes on `/reindex` and after the commands that change those inputs; a refresh with nothing new writes nothing.
+- `/knowledge PROJECT_ID --list | --show ID | --history ID | --search QUERY` (read-only) with filters by kind, lens, status, change, source, entity, `--as-of` (the piece as it stood then) and `--include-history`.
+- LanceDB table `kb_pieces`, rebuilt from the ledger, with a JSON fallback: both backends return identical results (Lance only prefilters; one Python ranking). Searches never write the table. Results carry an evidence flag `none | weak | present` and a `resource_link` per hit.
+- MCP tools `sentinel_kb_search`, `sentinel_kb_get` (with `expand` up to 2 hops) and `sentinel_kb_history` (46 tools), read-only, with output schemas and concise/detailed responses; resources `sentinel://<project>/kb/core` (cited project core, capped) and `sentinel://<project>/piece/<id>`. The server instructions say: search the KB before asking the BA; evidence `none` → register a gap or `[PENDING INPUT]`, never answer.
+- New gaps from `/annotate`, `/challenge`, `/scrutinize` and change merges record a KB lookup; a confirmed current piece that answers the gap is attached as `kb_candidates` (the gap stays open). The interview script lists those gaps under "Confirm with the BA — already in the knowledge base" with the piece and its quote, and `sentinel_gap_elicitation` returns `kb_candidates` and `already_answered`.
+- Retrieval plans gain `kb` sections: the specs and backlog generation contexts carry pointer-only KB hits per section.
+
+### Changed
+
+- Closed decisions, prototype elements, terms and the other pieces are rendered into memory (`KB-<piece_id>`, type `kb_<kind>`); a plain `/retrieve` leaves them out unless `--artifact-type kb_<kind>` or a trace id asks for them, so chunk retrieval keeps its ranking.
+- `/health` warns (soft; `needs_context_gate.kb_strict` makes it blocking) when the project has pieces and an open gap carries no recorded KB lookup; `/reindex` and the KB-refreshing commands record the missing lookups.
+
 ## [0.56.0] — 2026-12-13
 
 H29a R-b: the behaviours on top of layout v2. A change keeps its stories until it is closed, a client keeps its shared documents once in a library that projects link, and a 0.55.0 workspace takes one quick `/migrate` step.
