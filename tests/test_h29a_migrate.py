@@ -70,6 +70,10 @@ DESTINATIONS = {  # spec section 9, old -> new, for the files whose destination 
 }
 
 
+# R-b (0.56.0): the same --apply moves the stories of an open change into its change folder (layout 3)
+OPEN_CHANGE_STORIES = {"3_deliverables/backlog/US-003.md": "4_changes/CHG-002/3_deliverables/backlog/US-003.md"}
+
+
 def legacy_files() -> list[str]:
     return sorted(p.relative_to(LEGACY).as_posix() for p in LEGACY.rglob("*") if p.is_file())
 
@@ -178,7 +182,7 @@ class TestMigrateApply(SharedBuild):
         self.shared()
         self.assertGreater(self.result["moved"], 0)
         self.assertEqual(self.flat_left, [], "the flat folder still holds files")
-        self.assertEqual(self.state.get("layout_version"), 2)
+        self.assertEqual(self.state.get("layout_version"), 3)  # R-b: the same --apply ends at layout 3
         self.assertIn(".sentinel/cache/migration_backup.zip", self.after)
         now = set(self.after.values())  # nothing deleted: every source byte is somewhere in the new tree
         sources = {name: digest for name, digest in self.before.items() if name.startswith("00_raw/") and not name.endswith(".json")}
@@ -186,6 +190,7 @@ class TestMigrateApply(SharedBuild):
         for name, digest in sources.items():
             self.assertIn(digest, now, name)
         for new in DESTINATIONS.values():
+            new = OPEN_CHANGE_STORIES.get(new, new)
             self.assertIn(new, self.after, new)
         self.assertEqual([p for p in tree(self.new_base) if re.match(r"^(0\d_|memory\.lancedb|\.series_work)", p)], [])
         self.assertNotIn(".sentinel/state/migration_journal.json", self.after)  # the journal goes once the run ends
@@ -316,7 +321,7 @@ class TestMigrateIndexes(SharedBuild):
     def test_readme_and_status_layout_after_apply(self) -> None:
         folder = self.shared()
         self.assertTrue((new_base_in(folder) / "README.md").is_file())
-        self.assertEqual(self.status["layout"]["layout_version"], 2)
+        self.assertEqual(self.status["layout"]["layout_version"], 3)
 
 
 IGNORED = ("confidential", "draft", "docx_design", "docx_baseline", "docx_change")
@@ -703,7 +708,7 @@ class TestMigrateRestoredBackup(_Legacy):
         self.assertTrue(again["applied"])
         self.assertGreater(again["moved"], 0)
         state = load_json(self.new_base / ".sentinel" / "state" / "state.json")
-        self.assertEqual(state["layout_version"], 2)
+        self.assertEqual(state["layout_version"], 3)
         self.assertEqual(state["phase"], load_json(LEGACY / "state.json")["phase"])
         self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
         self.assertGreater(ok("status", PID, "--full").json["gap_counts"]["total"], 0)
@@ -789,6 +794,7 @@ class TestMigrateInterrupted(_Legacy):
         resumed = ok("migrate", PID, "--apply").json
         self.assertGreater(resumed["moved"], 5)
         for new in DESTINATIONS.values():
+            new = OPEN_CHANGE_STORIES.get(new, new)
             self.assertTrue((self.new_base / new).is_file(), new)
         self.assertFalse((self.new_base / ".sentinel" / "state" / "migration_journal.json").exists())
         self.assertEqual(cli("validate", PID).json["verdict"], "VALID")
@@ -846,6 +852,7 @@ class TestMigrateInterrupted(_Legacy):
         resumed = ok("migrate", PID, "--apply")
         self.assertGreaterEqual(resumed.json["moved"], 1)
         for new in DESTINATIONS.values():
+            new = OPEN_CHANGE_STORIES.get(new, new)
             self.assertTrue((self.new_base / new).is_file(), new)
         self.assertEqual(ok("migrate", PID, "--apply").json["moved"], 0)
 

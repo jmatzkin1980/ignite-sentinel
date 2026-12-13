@@ -161,7 +161,7 @@ class TestStatusAndNext(IndexWorkspace):
         """`/status` carries the `layout` block and says where the README is; `/next` says it too."""
         status = ok("status", PA)
         block = status.json["layout"]
-        self.assertEqual(block["layout_version"], 2)
+        self.assertEqual(block["layout_version"], 3)
         self.assertTrue(block["readme"].replace("\\", "/").endswith(f"projects/{PA}/README.md"), block["readme"])
         self.assertEqual(block["unsorted_sources"], ["F-02"] if len(block["unsorted_sources"]) == 1 else block["unsorted_sources"])
         self.assertEqual(len(block["unsorted_sources"]), 1)
