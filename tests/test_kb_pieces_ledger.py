@@ -226,5 +226,19 @@ class Storage(unittest.TestCase):
         self.assertFalse(pieces.save_ledger("COMP", pieces.merge_pieces(loaded, [term()], T2)))
 
 
+class CollisionStability(unittest.TestCase):
+    def test_the_variant_matching_the_previous_row_keeps_the_bare_id(self):
+        old_text, other = "Definición Z.", "Definición A."
+        first = ledger(term(narrative=old_text))
+        self.assertEqual([p["piece_id"] for p in first["pieces"]], ["term:razon_social"])
+        a, b = term(narrative=old_text), term(narrative=other)
+        # whichever sorts first, the statement already stored under the bare id keeps it
+        second = pieces.merge_pieces(first, [b, a], T2)
+        bare = next(p for p in second["pieces"] if p["piece_id"] == "term:razon_social")
+        self.assertEqual(bare["narrative"], old_text)
+        self.assertEqual(bare["version"], 1)
+        self.assertEqual(second["history"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

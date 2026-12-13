@@ -419,9 +419,9 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
                 gaps.append(f"- [{gap.get('id')} OPEN {severity}] {_one_line(gap.get('question'))}")
     terms = [f"- [{r['piece_id']}] {_one_line(r.get('narrative'))} — {_cited(r)}"
              for r in sorted((r for r in rows if r["kind"] == "term" and _cited(r)), key=lambda r: r["piece_id"])[:10]]
-    titles = ("Decisiones confirmadas", "Brechas abiertas criticas y altas", "Terminos") if spanish else \
+    titles = ("Decisiones confirmadas", "Brechas abiertas críticas y altas", "Términos") if spanish else \
         ("Confirmed decisions", "Open critical and high gaps", "Terms")
-    lines = [f"# {project_id} - {'nucleo de conocimiento' if spanish else 'knowledge core'}"]
+    lines = [f"# {project_id} - {'núcleo de conocimiento' if spanish else 'knowledge core'}"]
     for title, group in zip(titles, (decisions, gaps, terms)):
         if group:
             lines += [f"## {title}", *group]
@@ -431,7 +431,7 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
     if len("\n".join(lines)) > cap:
         kept = []
         for line in lines:
-            more = f"... {total - len(kept)} {'mas' if spanish else 'more'}"
+            more = f"... {total - len(kept)} {'más' if spanish else 'more'}"
             if len("\n".join([*kept, line, more])) > cap:
                 kept.append(more)
                 break

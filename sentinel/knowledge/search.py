@@ -175,6 +175,11 @@ def _filtered(project_id: str, q: KBQuery, ledger: dict[str, Any], backend: str 
 # --- scoring ---------------------------------------------------------------------------------------
 
 
+def hit_is_present(coverage: float, shared: int) -> bool:
+    """The R-11 bar for one hit (strictly above the coverage floor, at least the shared-word minimum)."""
+    return coverage > PRESENT_MIN_COVERAGE and shared >= PRESENT_MIN_SHARED
+
+
 def _hit(project_id: str, row: dict[str, Any], score: float, why: str, detailed: bool) -> dict[str, Any]:
     piece_id = row["piece_id"]
     hit: dict[str, Any] = {
@@ -201,7 +206,8 @@ def _uri_id(piece_id: str) -> str:
 
 
 def snippet(row: dict[str, Any]) -> str:
-    """``F-NN:a-b «quote»`` of the first citation (the place and the words), else the narrative."""
+    """``F-NN:a-b «quote»`` of the first citation (the place and the words), else the narrative.
+    A ``normalized`` citation is not a verbatim quote: it renders ``F-NN ≈ text`` with no guillemets."""
     for cite in row.get("citations", []):
         quote_text = " ".join(str(cite.get("quote") or "").split())
         if not quote_text:
@@ -210,6 +216,8 @@ def snippet(row: dict[str, Any]) -> str:
         first, last = cite.get("line_start"), cite.get("line_end")
         if where and first:
             where += f":{first}" + (f"-{last}" if last and last != first else "")
+        if cite.get("match") == "normalized":
+            return f"{where} ≈ {quote_text[:SNIPPET_CHARS]}".strip()
         return f"{where} «{quote_text[:SNIPPET_CHARS]}»".strip()
     return f"«{str(row.get('narrative') or row.get('title') or '')[:SNIPPET_CHARS]}»"
 
@@ -272,11 +280,13 @@ def search(project_id: str, q: KBQuery, *, backend: str | None = None) -> dict[s
         evidence = "none"
     else:
         best = max(scored, key=lambda s: (s["coverage"], len(s["shared"])))
-        evidence = ("present" if best["coverage"] > PRESENT_MIN_COVERAGE and len(best["shared"]) >= PRESENT_MIN_SHARED
-                    else "weak")
-    top = scored[: max(int(q.limit), 0)]
+        evidence = "present" if hit_is_present(best["coverage"], len(best["shared"])) else "weak"
+    top = scored[: int(q.limit)] if int(q.limit) > 0 else scored  # limit 0 = no limit (the guide: "0 lists all")
     detailed = q.response_format == "detailed"
     hits = [_hit(project_id, s["row"], s["score"], s["why"], detailed) for s in top]
+    if detailed:
+        for hit, s in zip(hits, top):
+            hit["match"] = {"coverage": round(s["coverage"], 6), "shared": len(s["shared"])}
     coverage = {kind: 0 for kind in q.kinds}
     for hit in hits:
         coverage[hit["kind"]] = coverage.get(hit["kind"], 0) + 1

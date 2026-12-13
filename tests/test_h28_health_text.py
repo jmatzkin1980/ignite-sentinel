@@ -36,7 +36,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "backlog_privacy_blocked": ("finding", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
     "implementation_feedback_open": ("finding", "Open implementation feedback blocks DoD for US-001 (1)."),
     "kb_lookup_strict": ("finding", "2 OPEN gap(s) opened without a knowledge-base lookup: GAP-A, GAP-B. "
-                                    "Run /gaps PROV_ALTA to record the lookup before asking the client."),
+                                    "Run /reindex PROV_ALTA to record the lookup before asking the client."),
     "needs_context_strict": ("finding", "Project holds 90 indexed chunks but no focus context pack (08_context_packs/*_focus.json); consult "
                                         "focused retrieval instead of reading whole artifacts. /ingest and /sync write one; run "
                                         "/retrieve ALTA_PROV --query \"...\" --workflow <name>_focus --write-pack."),
@@ -66,7 +66,7 @@ SAMPLES = {  # code -> (kind, a real line of that code)
     "sentinel_file_in_sources": ("warning", "Sentinel escribió un archivo en 1_sources/: 1_sources/technology/x_impact_report.md. 1_sources/ es solo tuyo; los reportes van a 2_work/."),
     "backlog_privacy_warned": ("warning", f"Backlog privacy scan finding in {layout.rel('backlog_item', name='US-001')}:3 (email)."),
     "kb_lookup_soft": ("warning", "2 OPEN gap(s) opened without a knowledge-base lookup: GAP-A, GAP-B, +1 more. "
-                                  "Run /gaps PROV_ALTA to record the lookup before asking the client."),
+                                  "Run /reindex PROV_ALTA to record the lookup before asking the client."),
     "needs_context_soft": ("warning", "Project holds 90 indexed chunks but no focus context pack (08_context_packs/*_focus.json); consult "
                                       "focused retrieval instead of reading whole artifacts."),
 }

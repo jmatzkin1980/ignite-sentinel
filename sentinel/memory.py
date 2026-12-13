@@ -1923,6 +1923,9 @@ def reindex_workspace(project_id: str, full: bool = False, optimize: bool = Fals
             from .knowledge.refresh import refresh_kb
 
             refresh_kb(project_id, broker, force=True, full=full)
+            from .protocols import record_missing_kb_lookups
+
+            record_missing_kb_lookups(project_id)  # M5: /reindex records the lookups the gate asks for
         except Exception as exc:  # noqa: BLE001 - memory is retrieval, never authority
             print(f"sentinel warning: could not refresh the knowledge pieces ({exc}); run /reindex {project_id}.",
                   file=sys.stderr)

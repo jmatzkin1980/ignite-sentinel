@@ -497,7 +497,7 @@ def _kb_lookup_message(project_id: str, missing: list[str]) -> str:
     shown = ", ".join(missing[:KB_LOOKUP_LISTED])
     more = f", +{len(missing) - KB_LOOKUP_LISTED} more" if len(missing) > KB_LOOKUP_LISTED else ""
     return (f"{len(missing)} OPEN gap(s) opened without a knowledge-base lookup: {shown}{more}. "
-            f"Run /gaps {project_id} to record the lookup before asking the client.")
+            f"Run /reindex {project_id} to record the lookup before asking the client.")
 
 
 def record_missing_kb_lookups(project_id: str) -> None:

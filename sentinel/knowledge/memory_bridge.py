@@ -39,7 +39,8 @@ def render_piece(row: dict[str, Any]) -> str:
         where = str(cite.get("source_id") or cite.get("path") or "")
         if where and cite.get("line_start"):
             where += f":{cite['line_start']}"
-        lines.append(f"- cites {where + ' ' if where else ''}«{cite['quote']}»")
+        words = f"≈ {cite['quote']}" if cite.get("match") == "normalized" else f"«{cite['quote']}»"
+        lines.append(f"- cites {where + ' ' if where else ''}{words}")
     return "\n".join(lines) + "\n"
 
 

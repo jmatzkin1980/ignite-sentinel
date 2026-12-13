@@ -165,12 +165,20 @@ class ScopeTests(KBCase):
         self.assertEqual(kb_lookup_missing(PID), [])
         self.assertTrue(candidates.load_lookups(self.base, CID))
 
+    def test_gate_advises_reindex_and_reindex_records_the_lookups(self):
+        from sentinel.memory import reindex_workspace
+        self.only_project_recorded()
+        self.assertIn(f"Run /reindex {PID} to record", evaluate_needs_context(PID, 0)["kb_message"])
+        reindex_workspace(PID)
+        self.assertEqual(kb_lookup_missing(PID), [])
+        self.assertTrue(candidates.load_lookups(self.base, CID))
+
     def test_closed_change_gaps_never_warn_nor_get_recorded(self):
         self.only_project_recorded()
         from sentinel.changes import list_changes
         changes = {k: dict(v) for k, v in list_changes(PID).items()}
         changes[CID]["status"] = "closed"
-        update_state(PID, changes=changes)
+        update_state(PID, changes=changes)  # injects: marks the change closed to test that closed changes never warn
         self.assertEqual(kb_lookup_missing(PID), [])
         code, out = run_cli(["gaps", PID])
         self.assertEqual(code, 0, out)

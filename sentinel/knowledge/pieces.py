@@ -93,6 +93,8 @@ def make_piece(
     if unknown:
         raise ValueError(f"piece kind {kind!r} has no attribute {unknown}; allowed: {list(spec['attrs'])}")
     kept = [c for c in (_citation(dict(raw)) for raw in citations or []) if c is not None]
+    if certainty == "confirmed" and not any(c.get("source_id") for c in kept):
+        certainty = "inferred"  # "confirmed" means anchored: no surviving citation with a source id, no confirmation
     narrative = " ".join(str(narrative or "").split())
     return {
         "piece_id": f"{kind}:{key}",
@@ -146,15 +148,18 @@ def _payload(project_id: str, rows: list[dict[str, Any]], history: list[dict[str
             "summary": _summary(rows, history)}
 
 
-def _dedupe(emitted: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+def _dedupe(emitted: list[dict[str, Any]], old: dict[str, dict[str, Any]] | None = None) -> dict[str, dict[str, Any]]:
     """One piece per id. Two statements with the same id and different fingerprints both stay: the second
-    (by sorted fingerprint) takes ``#<sha8 of its fingerprint>``; identical duplicates collapse."""
+    (by sorted fingerprint) takes ``#<sha8 of its fingerprint>``; identical duplicates collapse. A variant whose
+    fingerprint equals the previous row under the bare id keeps the bare id, whatever its sort position."""
     by_id: dict[str, dict[str, dict[str, Any]]] = {}
     for piece in emitted:
         by_id.setdefault(piece["piece_id"], {}).setdefault(piece["fingerprint"], piece)
     out: dict[str, dict[str, Any]] = {}
     for piece_id, variants in by_id.items():
-        for position, fingerprint_ in enumerate(sorted(variants)):
+        kept = (old or {}).get(piece_id, {}).get("fingerprint")
+        order = sorted(variants, key=lambda f: (f != kept, f))
+        for position, fingerprint_ in enumerate(order):
             piece = dict(variants[fingerprint_])
             if position:
                 piece["piece_id"] = f"{piece_id}#{sha8(fingerprint_)}"
@@ -186,7 +191,7 @@ def merge_pieces(previous: dict[str, Any], emitted: list[dict[str, Any]], now: s
     reasons = reasons or {}
     old = {row["piece_id"]: dict(row) for row in previous.get("pieces", []) if isinstance(row, dict)}
     history = [dict(row) for row in previous.get("history", []) if isinstance(row, dict)]
-    current = _dedupe(emitted)
+    current = _dedupe(emitted, old)
     rows: dict[str, dict[str, Any]] = {}
     for piece_id, piece in current.items():
         prior = old.get(piece_id)

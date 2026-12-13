@@ -168,7 +168,17 @@ class Resources(KbToolCase):
         self.assertLessEqual(len(core), mcp_schema.KB_CORE_MAX_CHARS)
         small = sentinel_mcp.kb_core(PID, max_chars=300)
         self.assertLessEqual(len(small), 300)
-        self.assertRegex(small.splitlines()[-1], r"^\.\.\. \d+ (more|mas)$")
+        self.assertRegex(small.splitlines()[-1], r"^\.\.\. \d+ (more|más)$")
+
+    def test_spanish_core_headings_keep_their_accents(self):
+        with mock.patch("sentinel.workspace.read_state", return_value={"project_language": "es"}):
+            core = sentinel_mcp.kb_core(PID)
+            small = sentinel_mcp.kb_core(PID, max_chars=300)
+        self.assertIn("núcleo de conocimiento", core)
+        self.assertIn("Decisiones confirmadas", core)
+        self.assertRegex(small.splitlines()[-1], r"^\.\.\. \d+ más$")
+        for plain in ("nucleo", "criticas", "Terminos"):
+            self.assertNotIn(plain, core)
 
     def test_piece_resource_and_escaped_id(self):
         body = json.loads(sentinel_mcp.piece_resource(PID, "term:razon_social"))

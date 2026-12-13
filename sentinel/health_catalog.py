@@ -60,7 +60,7 @@ def _e(code: str, kind: str, pattern: str, cls: str, scopes: tuple[str, ...], si
 
 PR = (PROJECT, RELEASE)
 _NEEDS_CONTEXT = r"^Project holds (?P<chunks>\d+) indexed chunks but no focus context pack (?P<rest>.+)$"
-_KB_LOOKUP = r"^(?P<count>\d+) OPEN gap\(s\) opened without a knowledge-base lookup: (?P<ids>.+?)\. Run (?P<cmd>/gaps \S+) to record the lookup before asking the client\.$"
+_KB_LOOKUP = r"^(?P<count>\d+) OPEN gap\(s\) opened without a knowledge-base lookup: (?P<ids>.+?)\. Run (?P<cmd>/reindex \S+) to record the lookup before asking the client\.$"
 _PRIVACY = r"^Backlog privacy scan finding in (?P<path>.+):(?P<line>\d+) \((?P<kind>.+)\)\.$"
 _DRIFTED = r"^Derived artifact `(?P<id>[^`]+)` may have DRIFTED: (?P<rest>.+)$"
 # `site` keys: see `collect_sites` in the test. Constant text of an f-string, the function called, or the variable extended.

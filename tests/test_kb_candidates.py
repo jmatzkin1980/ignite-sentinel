@@ -168,9 +168,52 @@ class InterviewTests(KBCandidatesCase):
 
     def test_hits_of_another_change_record_none(self):
         with mock.patch.object(candidates.search, "search", return_value={"evidence": "present", "hits": [
-                {"piece_id": "x", "snippet": "s", "scope": {"change_id": "CHG-009"}}]}):
+                {"piece_id": "x", "snippet": "s", "scope": {"change_id": "CHG-009"}, "match": {"coverage": 1.0, "shared": 5}}]}):
             entry = candidates.kb_candidates_for_gap(PID, LEGAL, CID)
-        self.assertEqual((entry["evidence"], entry["pieces"]), ("none", []))
+        self.assertEqual((entry["evidence"], entry["pieces"]), ("weak", []))
+
+
+class FinalReviewTests(KBCandidatesCase):
+    def test_one_word_overlap_is_never_a_candidate(self):
+        result = self.annotate(LEGAL)
+        found = result["kb_candidates"]["GAP-NOMBRE-LEGAL"]
+        self.assertIn("term:razon_social", found)
+        self.assertNotIn("fact:SEED-001", found)  # shares one of seven words ("provee")
+        self.assertNotIn("decision:GAP-SCOPE", found)
+        for hit in search_detailed(LEGAL):
+            if hit["piece_id"] in found:
+                self.assertTrue(candidates.search.hit_is_present(hit["match"]["coverage"], hit["match"]["shared"]))
+
+    def test_only_weak_hits_leave_no_candidate_and_evidence_weak(self):
+        gap = {**LEGAL, "id": "GAP-WEAKONLY", "description": "provee x1 x2 x3 x4 x5", "question": "provee x1 x2 x3 x4 x5 x6"}
+        entry = candidates.kb_candidates_for_gap(PID, gap)
+        self.assertEqual((entry["evidence"], entry["pieces"]), ("weak", []))
+
+    def test_other_change_present_hit_does_not_make_weak_in_scope_hit_present(self):
+        hits = [{"piece_id": "a", "snippet": "s", "scope": {"change_id": "CHG-009"}, "match": {"coverage": 1.0, "shared": 5}},
+                {"piece_id": "b", "snippet": "s", "scope": {"change_id": CID}, "match": {"coverage": 0.2, "shared": 1}}]
+        with mock.patch.object(candidates.search, "search", return_value={"evidence": "present", "hits": hits}):
+            entry = candidates.kb_candidates_for_gap(PID, LEGAL, CID)
+        self.assertEqual((entry["evidence"], entry["pieces"]), ("weak", []))
+
+    def test_snippet_is_rendered_from_the_live_ledger_row(self):
+        self.annotate(LEGAL)
+        ledger = candidates.pieces.load_ledger(PID)
+        for row in ledger["pieces"]:
+            if row["piece_id"] == "term:razon_social":
+                row["citations"][0]["quote"] = "texto vigente actualizado"
+        candidates.pieces.save_ledger(PID, ledger)
+        shown = candidates.candidate_snippets(PID)["GAP-NOMBRE-LEGAL"]
+        self.assertIn("texto vigente actualizado", next(r["snippet"] for r in shown if r["piece_id"] == "term:razon_social"))
+        self.assertIn("texto vigente actualizado", build_interview_script(PID))
+        out = gap_elicitation(PID, "GAP-NOMBRE-LEGAL", {"elicitation": {}})["output"]
+        self.assertIn("texto vigente actualizado", out["kb_candidates"][0]["snippet"])
+
+
+def search_detailed(gap: dict) -> list[dict]:
+    q = candidates.search.KBQuery(candidates._query_text(gap), statuses=("current",), certainty="confirmed",
+                                  limit=candidates.SEARCH_LIMIT, response_format="detailed")
+    return candidates.search.search(PID, q)["hits"]
 
 
 if __name__ == "__main__":

@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -328,6 +329,45 @@ class Golden(BackfillCase):
         result = backfill.refresh_pieces("KBE", now=NOW)
         self.assertEqual((result["changed"], result["total"]), (False, 0))
         self.assertFalse(Path(result["path"]).exists())
+
+
+class UncitedConfirmedTests(BackfillCase):
+    def test_make_piece_downgrades_confirmed_without_a_source_citation(self):
+        scope = {"project_id": PID, "change_id": None, "client_id": "_own"}
+        for cites in ([], [{"source_id": None, "path": "x.md", "quote": "q"}]):
+            piece = pieces.make_piece(kind="term", key="k", title="K", narrative="n", certainty="confirmed", scope=scope,
+                                      citations=cites)
+            self.assertEqual(piece["certainty"], "inferred")
+        cited = pieces.make_piece(kind="term", key="k", title="K", narrative="n", certainty="confirmed", scope=scope,
+                                  citations=[{"source_id": "F-01", "path": "1_sources/request/a.md", "quote": "q"}])
+        self.assertEqual(cited["certainty"], "confirmed")
+
+    def test_project_decision_with_an_unmapped_event_is_inferred_and_never_a_candidate(self):
+        ctx = backfill._ctx(PID)
+        ctx.events.clear()  # a pre-0.50 event id maps to no source row
+        found = by_id(backfill.from_decisions(PID, ctx))
+        self.assertEqual(found["decision:GAP-SCOPE"]["certainty"], "inferred")
+        self.assertEqual(found["decision:GAP-SCOPE"]["citations"], [])
+
+    def test_glossary_entry_without_source_is_inferred(self):
+        entry = {"term": "Alta", "definition": "Registro de un proveedor.", "canonical": "", "not_confuse": "", "source": "",
+                 "inferred": False}
+        with mock.patch("sentinel.glossary.load_glossary", return_value=[entry]):
+            (piece,) = backfill.from_glossary(PID)
+        self.assertEqual(piece["certainty"], "inferred")
+
+    def test_klu_without_a_quote_is_inferred(self):
+        unit = {"id": "KLU-9", "status": "CONFIRMED", "statement": "El proveedor tiene CUIT.", "evidence": {}, "links": []}
+        with mock.patch("sentinel.core.io.read_json", return_value={"units": [unit]}):
+            (piece,) = backfill.from_klu(PID)
+        self.assertEqual(piece["certainty"], "inferred")
+
+    def test_change_decision_without_quote_or_answers_file_is_inferred(self):
+        item = {"id": "GAP-X", "answer": "Se aprueba.", "question": "¿Se aprueba?", "citations": []}
+        with mock.patch("sentinel.decision_memory.closed_decisions", return_value=[item]), \
+                mock.patch.object(backfill, "_answer_sources", return_value={}):  # injects: no answers file maps the decision
+            found = [p for p in backfill.from_decisions(PID) if p["piece_id"] == f"decision:{CID}.GAP-X"]
+        self.assertEqual([p["certainty"] for p in found], ["inferred"])
 
 
 if __name__ == "__main__":

@@ -61,13 +61,16 @@ def kb_candidates_for_gap(project_id: str, gap: dict, change_id: str | None = No
         query, statuses=("current",), certainty="confirmed", lenses=(lens, INTERACTIONS) if lens else (),
         limit=SEARCH_LIMIT, response_format="detailed"))
     entry["evidence"] = found["evidence"]
-    if found["evidence"] != "present":
+    if found["evidence"] not in ("present", "weak"):
         return entry
-    entry["evidence"] = "none"  # back to present below only when a piece of this scope backs it
+    entry["evidence"] = "weak"  # present only when an in-scope hit passes the bar below
     for hit in found["hits"]:
         scope_change = (hit.get("scope") or {}).get("change_id")
         if scope_change and scope_change != change_id:
             continue  # another change's piece is not this question's answer
+        match = hit.get("match") or {}
+        if not search.hit_is_present(float(match.get("coverage") or 0.0), int(match.get("shared") or 0)):
+            continue  # a candidate must itself pass the evidence bar: a one-word overlap is not an answer
         entry["evidence"] = "present"
         entry["pieces"].append(hit["piece_id"])
         entry["snippets"][hit["piece_id"]] = hit["snippet"]
@@ -106,13 +109,14 @@ def candidate_map(entries: dict[str, dict[str, Any]]) -> dict[str, list[str]]:
 
 def candidate_snippets(project_id: str, change_id: str | None = None) -> dict[str, list[dict[str, str]]]:
     """``{gap_id: [{piece_id, snippet}]}`` from the side file, each piece re-validated against the ledger (loaded once, no
-    search): a piece that is no longer ``current`` and ``confirmed`` is dropped, and a gap left with none is not listed."""
-    live = {r["piece_id"] for r in pieces.load_ledger(project_id).get("pieces", [])
+    search): a piece that is no longer ``current`` and ``confirmed`` is dropped, a gap left with none is not listed, and
+    the snippet is rendered from the live ledger row (the stored one is only informational)."""
+    live = {r["piece_id"]: r for r in pieces.load_ledger(project_id).get("pieces", [])
             if r.get("status") == "current" and r.get("certainty") == "confirmed"}
     out: dict[str, list[dict[str, str]]] = {}
     for gap_id, entry in load_lookups(workspace_path(project_id), change_id).items():
         snippets = entry.get("snippets") or {}
-        rows = [{"piece_id": pid, "snippet": str(snippets.get(pid, ""))} for pid in entry.get("pieces") or [] if pid in live]
+        rows = [{"piece_id": pid, "snippet": search.snippet(live[pid]) or str(snippets.get(pid, ""))} for pid in entry.get("pieces") or [] if pid in live]
         if rows:
             out[gap_id] = rows
     return out

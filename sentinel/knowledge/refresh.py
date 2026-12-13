@@ -13,7 +13,7 @@ from typing import Any
 # The mutating commands after which a piece may have appeared or changed.
 KB_REFRESH_COMMANDS = frozenset({
     "ingest", "sync", "resolve-gaps", "gaps", "harvest", "prototype", "extract", "assume", "scrutinize", "annotate",
-    "challenge", "change", "sources", "cross",
+    "challenge", "change", "sources", "cross", "brief", "specs",
 })
 
 

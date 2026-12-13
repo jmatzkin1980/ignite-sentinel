@@ -206,7 +206,7 @@ class BridgeAndRefreshTests(SearchCase):
 
     def test_postflight_refreshes_only_when_the_ledger_changes(self):
         self.assertEqual(KB_REFRESH_COMMANDS, {"ingest", "sync", "resolve-gaps", "gaps", "harvest", "prototype", "extract",
-                                               "assume", "scrutinize", "annotate", "challenge", "change", "sources", "cross"})
+                                               "assume", "scrutinize", "annotate", "challenge", "change", "sources", "cross", "brief", "specs"})
         write_glossary(PID, [{"term": "Alta", "definition": "Registro de un proveedor nuevo.", "canonical": "",
                               "not_confuse": "", "source": "", "inferred": False}])
         with mock.patch.object(memory_bridge, "index_pieces", wraps=memory_bridge.index_pieces) as bridge:
@@ -228,6 +228,33 @@ class BridgeAndRefreshTests(SearchCase):
     def test_legacy_workspace_is_skipped(self):
         with mock.patch("sentinel.core.layout.is_legacy_workspace", return_value=True):
             self.assertEqual(refresh_kb(PID), {"skipped": "legacy workspace"})
+
+
+class FinalReviewTests(SearchCase):
+    def test_brief_and_specs_refresh_the_kb(self):
+        self.assertLessEqual({"brief", "specs"}, KB_REFRESH_COMMANDS)
+
+    def test_normalized_citation_is_not_rendered_as_a_verbatim_quote(self):
+        row = {"narrative": "n", "title": "t", "citations": [{"source_id": "F-02", "quote": "Aprueba la jefa", "match": "normalized"}]}
+        text = search.snippet(row)
+        self.assertEqual(text, "F-02 ≈ Aprueba la jefa")
+        self.assertNotIn("«", text)
+        verbatim = search.snippet({**row, "citations": [{**row["citations"][0], "match": "exact", "line_start": 3}]})
+        self.assertEqual(verbatim, "F-02:3 «Aprueba la jefa»")
+        doc = memory_bridge.render_piece({**row, "piece_id": "x", "kind": "decision", "lens": "interactions",
+                                          "certainty": "confirmed"})
+        self.assertIn("cites F-02 ≈ Aprueba la jefa", doc)
+        self.assertNotIn("«", doc)
+
+    def test_limit_zero_means_no_limit(self):
+        everything = search.search(PID, KBQuery("proveedor alta aprobación", limit=0))["hits"]
+        self.assertGreater(len(everything), 3)
+        self.assertEqual(len(search.search(PID, KBQuery("proveedor alta aprobación", limit=3))["hits"]), 3)
+
+    def test_hit_is_present_bar(self):
+        self.assertFalse(search.hit_is_present(0.5, 3))
+        self.assertFalse(search.hit_is_present(0.9, 1))
+        self.assertTrue(search.hit_is_present(0.6, 2))
 
 
 if __name__ == "__main__":

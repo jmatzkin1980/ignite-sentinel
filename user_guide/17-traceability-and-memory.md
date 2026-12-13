@@ -339,7 +339,7 @@ When a change note carries scope cues such as "no longer", "replace", "out of sc
 
 ## The knowledge base: typed pieces
 
-The knowledge base (KB) is the list of **pieces**: small, typed and cited facts that the governed artifacts already state. A piece is never invented: it exists only because a decision, a glossary term, a harvest entry, a prototype screen, an extracted rule or an answered gap says it, and it always carries the `F-NN:line` of its citation.
+The knowledge base (KB) is the list of **pieces**: small, typed and cited facts that the governed artifacts already state. A piece is never invented: it exists only because a decision, a glossary term, a harvest entry, a prototype screen, an extracted rule or an answered gap says it, and it carries the citation of the source it comes from (`F-NN:line` for a verbatim quote; a decision taken from an answers file shows `F-NN ≈ text`, which is not a verbatim quote and has no line). A piece with no citation that names a source is never `confirmed`: it is kept as `inferred`, so it is never offered as an answer to a gap.
 
 **Tell the assistant:** "Does ALTA_PROV already say who approves a high-value registration?"
 
