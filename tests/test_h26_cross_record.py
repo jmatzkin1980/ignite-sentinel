@@ -10,9 +10,10 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
 
+from sentinel.core import layout  # noqa: E402
 from sentinel.changes import change_gaps_path, list_changes  # noqa: E402
 from sentinel.core.io import forget_read_snapshots, read_json  # noqa: E402
-from sentinel.crosses import cross_path, crosses_dir  # noqa: E402
+from sentinel.crosses import cross_path  # noqa: E402
 from sentinel.crosses.record import CrossError, GAP_PREFIXES, cross_gap, load_cross, record_cross, skip_cross  # noqa: E402
 from sentinel.crosses.state import cross_status, crosses_fingerprint  # noqa: E402
 from sentinel.errors import InputError  # noqa: E402
@@ -91,8 +92,8 @@ class Recording(CrossCase):
         record = read_json(cross_path(base, CID, "diseno"), {})
         self.assertEqual(record["status"], "done")
         self.assertEqual(record["gaps"], result["gaps"])
-        self.assertTrue((crosses_dir(base, CID) / "submitted" / f"001-{file.name}").is_file())
-        self.assertTrue((crosses_dir(base, CID) / "crosses.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "crosses_submitted_dir", change=CID) / f"001-{file.name}").is_file())
+        self.assertTrue((layout.artifact_path(base, "crosses_report_change", change=CID)).is_file())
         rows = load_source_manifest(PID)["registry"]
         crossed = [r for r in rows if any(e.get("via") == "crossed" for e in r.get("events") or [])]
         self.assertEqual(len(crossed), 1)
@@ -135,10 +136,10 @@ class Recording(CrossCase):
         self.assertEqual(third["dropped_gaps"], [sed])
         self.assertEqual(self.gaps()[sed]["status"], "CLOSED")
         base = workspace_path(PID)
-        report = (crosses_dir(base, CID) / "crosses.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(base, "crosses_report_change", change=CID)).read_text(encoding="utf-8")
         self.assertIn(sed, report)
         self.assertIn("retiradas", report)
-        self.assertEqual(len(list((crosses_dir(base, CID) / "submitted").glob("00*"))), 3)
+        self.assertEqual(len(list((layout.artifact_path(base, "crosses_submitted_dir", change=CID)).glob("00*"))), 3)
 
     def test_gap_id_is_stable_and_by_content(self):
         claim = {"tag": "sin_respaldo", "text": "x", "citations": [

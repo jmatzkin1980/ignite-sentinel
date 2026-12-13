@@ -18,6 +18,7 @@ from typing import Any
 
 from .assumptions import assumptions_projection
 from .commands import skill_for_command
+from .core import layout
 from . import health_catalog as catalog
 from .core.state import nothing_ingested, read_state
 from .core.text import placeholder_flags, project_language
@@ -168,7 +169,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     state = read_state(project_id, {})
     config = load_config(project_id)
     severities = blocking_severities(config)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     discovered = gaps_path.exists()
     gaps = parse_gap_table(gaps_path.read_text(encoding="utf-8")) if discovered else []
     counts = count_gaps(gaps, severities)
@@ -181,9 +182,9 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     overview: list[dict[str, Any]] | None = None
     if state.get("changes") and (release if release is not None else _active_release()) is None:
         overview = changes_overview(project_id)
-    change_only = overview is not None and not (base / "02_requirements" / "requirements.md").exists()
+    change_only = overview is not None and not layout.artifact_path(base, "requirements").exists()
     if not discovered and not change_only:
-        blockers.append("Discovery has not run: there is no 01_discovery/gaps.md.")
+        blockers.append(f"Discovery has not run: there is no {layout.rel('gaps')}.")
     if blocking_open:
         blockers.append(f"{len(blocking_open)} blocking gap(s) open: {', '.join(blocking_open)}.")
 
@@ -195,7 +196,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     gate_matrix = [gaps_gate]
 
     stage = str(state.get("readiness_stage", "DISCOVERY_RAW"))
-    brief_exists = (base / "02_requirements" / "project-brief.md").exists()
+    brief_exists = layout.artifact_path(base, "brief").exists()
     brief_state = stage if stage in BRIEF_BLOCK_STAGES else ("PASSED" if brief_exists else "NOT_RUN")
     gate_matrix.append({"gate": "brief_gate", "state": brief_state, "blocks": stage in BRIEF_BLOCK_STAGES})
     if stage in BRIEF_BLOCK_STAGES:
@@ -314,7 +315,7 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     # release scope: changes are project-level, a release verdict covers the release only.
     if overview is not None and release is None:
         result["changes"] = overview
-        if not (base / "02_requirements" / "requirements.md").exists():
+        if not layout.artifact_path(base, "requirements").exists():
             # a change-only workspace has no project to ingest or write a PRD for: the next step is the change's
             result["next_step"] = _first_change_step(result["changes"])
     return result
@@ -343,7 +344,7 @@ _READY_LINE_PREFIXES = ("Ready to build:", "Listo para construir:")
 
 def brief_ready_to_build(base: Path) -> dict[str, Any] | None:
     """IMP-325: the brief v2's own "Ready to build" line, or None when the brief has none (v1)."""
-    path = base / "02_requirements" / "project-brief.md"
+    path = layout.artifact_path(base, "brief")
     for raw in path.read_text(encoding="utf-8").splitlines():
         line = raw.strip().lstrip(">*- ").strip()
         for prefix in _READY_LINE_PREFIXES:
@@ -356,7 +357,7 @@ def brief_ready_to_build(base: Path) -> dict[str, Any] | None:
 def _story_items(base: Path, state: dict[str, Any]) -> dict[str, dict[str, Any]]:
     gates = state.get("story_gates", {}) if isinstance(state.get("story_gates"), dict) else {}
     items: dict[str, dict[str, Any]] = {}
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         story_id = path.stem
         gate = gates.get(story_id, {}) if isinstance(gates.get(story_id), dict) else {}
         dor = gate.get("dor", {}) if isinstance(gate.get("dor"), dict) else {}
@@ -422,6 +423,16 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                          "file and run /resolve-gaps. Until then both rules are held pending and build no story.",
                          "/resolve-gaps {pid} --source PATH"),
     "brief": ("Generate the Project Brief", "Run /brief PROJECT_ID.", "/brief {pid}"),
+    # H29a (spec §3.2.3): an unsorted source (root of 1_sources/) is indexed but out of cross-reads and precedence
+    "unsorted_source": ("Give an unsorted source its kind",
+                        "{id} sits at the root of 1_sources/ (unsorted): it is indexed, but no cross-read or precedence "
+                        "rule reads it. Say what it is with /sources --id {id} --kind KIND; the file moves into that folder.",
+                        "/sources {pid} --id {id} --kind KIND"),
+    # H29a (spec §7): a registered source edited by hand is confirmed as a new version of its row, or reverted.
+    "hand_edit": ("Confirm or revert a hand-edited source",
+                  "{id} ({path}) changed after it was registered. Confirm the edit as a new version of {id} with "
+                  "/sync {pid} --source {path}, or restore the file; until then nothing reads the edit.",
+                  "/sync {pid} --source {path}"),
     # IMP-325: the steps /next never gave.
     "brief_missing": ("Regenerate the project brief",
                       "The project brief is missing although the project is past it; regenerate it before going on.",
@@ -466,6 +477,43 @@ OVERLAP_TEXT = {
            "extraída) u `Opción: C` (dos reglas distintas, se conservan las dos) bajo cada pregunta en un archivo de "
            "respuestas y corré /resolve-gaps. Hasta entonces las dos reglas quedan pendientes y no arman historias."),
 }
+UNSORTED_TEXT = {
+    "en": (NEXT_STEPS["unsorted_source"][0], NEXT_STEPS["unsorted_source"][1]),
+    "es": ("Darle su kind a una fuente sin clasificar",
+           "{id} está en la raíz de 1_sources/ (sin clasificar): se indexa, pero ningún cruce ni regla de precedencia la "
+           "lee. Decí qué es con /sources --id {id} --kind KIND; el archivo se mueve a esa carpeta."),
+}
+
+
+HAND_EDIT_TEXT = {
+    "en": (NEXT_STEPS["hand_edit"][0], NEXT_STEPS["hand_edit"][1]),
+    "es": ("Confirmar o revertir una fuente editada a mano",
+           "{id} ({path}) cambió después de registrarse. Confirmá la edición como versión nueva de {id} con "
+           "/sync {pid} --source {path}, o restaurá el archivo; hasta entonces nada lee la edición."),
+}
+
+
+def first_hand_edited_source(project_id: str) -> dict[str, str] | None:
+    """The first registered source of `1_sources/` whose bytes no longer match its row (spec §7), or None."""
+    from .sources import hand_edited_sources
+
+    edited = hand_edited_sources(project_id)
+    return {"id": str(edited[0]["source_id"]), "path": str(edited[0]["path"])} if edited else None
+
+
+def first_unsorted_source(project_id: str) -> str | None:
+    """The first current F-NN row of kind `unsorted` whose file is still at the root of `1_sources/` (spec §3.2.3)."""
+    from .sources import load_source_manifest
+
+    for row in load_source_manifest(project_id).get("registry", []):
+        if row.get("kind") == layout.UNSORTED and row.get("validity", "current") == "current":
+            for key in row.get("paths") or []:
+                path = Path(key) if Path(key).is_absolute() else Path.cwd() / key
+                if path.is_file() and layout.kind_for_path(str(key)) == layout.UNSORTED:
+                    return str(row["id"])
+    return None
+
+
 POST_BRIEF_STAGES = {"READY_FOR_SPECS", "SPECS_BELOW_THRESHOLD", "READY_FOR_BACKLOG"}
 
 
@@ -511,7 +559,7 @@ def _project_brief_stale(base: Path) -> bool:
     from .core.io import read_json
     from .extraction.coverage import extraction_fingerprint
 
-    report = read_json(base / "02_requirements" / "brief_compile_report.json", None)
+    report = read_json(layout.artifact_path(base, "brief_compile_report"), None)
     if not isinstance(report, dict):
         return False
     return str(report.get("extraction_fingerprint", "") or "") != extraction_fingerprint(base, None)
@@ -579,8 +627,14 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     # IMP-448: `/next` and `/status` read the same result: DIRTY if and only if a line blocks (a transient line never does).
     dirty = ws.health == "DIRTY"
     settings: dict[str, Any] | None = None
+    unsorted_id: str | None = None
+    hand_edit: dict[str, str] | None = None
     if nothing_ingested(project_id, state):
         key = "ingest"
+    elif (unsorted_id := first_unsorted_source(project_id)):
+        key = "unsorted_source"  # H29a (spec §3.2.3): a file waiting at the root of 1_sources/ is given a kind first
+    elif (hand_edit := first_hand_edited_source(project_id)) is not None:
+        key = "hand_edit"  # H29a (spec §7): after the unsorted files, before the pipeline step
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"
     elif (overlap_ids := open_overlap_question_ids(project_id)):
@@ -626,6 +680,14 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     if key == "overlap_question":
         title, text = OVERLAP_TEXT[project_language(project_id)]
         text = text.format(ids=", ".join(overlap_ids))
+    if key == "unsorted_source":
+        title, text = UNSORTED_TEXT[project_language(project_id)]
+        text = text.format(id=unsorted_id)
+        command = command.replace("{id}", str(unsorted_id))
+    if key == "hand_edit" and hand_edit is not None:
+        title, text = HAND_EDIT_TEXT[project_language(project_id)]
+        text = text.format(id=hand_edit["id"], path=hand_edit["path"], pid=project_id)
+        command = command.replace("{path}", hand_edit["path"])
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
@@ -683,9 +745,9 @@ CHANGE_TEXT = {
                                "si no, descartala con /cross {pid} --change {cid} --decline-new ID --reason \"…\"."),
         "coherence_view": ("Prepará la coherencia entre lentes",
                            "Los cruces de {cid} están completos. Corré /self-review {pid} --crosses --change {cid}: arma la vista por lentes del pedido "
-                           "(01_discovery/{cid}/coherence/view.md) y corre los chequeos deterministas de coherencia."),
+                           "({coherence_view}) y corre los chequeos deterministas de coherencia."),
         "coherence": ("Revisá la coherencia entre lentes",
-                      "Leé 01_discovery/{cid}/coherence/view.md y buscá, regla por regla de semantic_crosses.json, conflictos y contrapartes faltantes "
+                      "Leé {coherence_view} y buscá, regla por regla de semantic_crosses.json, conflictos y contrapartes faltantes "
                       "entre alcance, negocio, producto, diseño y técnica (por ejemplo, una pantalla sin endpoint). Registralos con "
                       "/self-review {pid} --crosses --change {cid} --source ARCHIVO, o con {{\"crosses\": []}} si no hay; para no hacerla, "
                       "--skip --reason \"…\". Chequeos deterministas: {checks}."),
@@ -702,22 +764,22 @@ CHANGE_TEXT = {
                                "y corré /extract {pid} --change {cid}."),
         "extract_proposals": ("Proponer el tratamiento de cada elemento",
                               "{pending} de {total} elementos del pedido de {cid} no tienen propuesta. Copiá "
-                              "`02_requirements/{cid}/extraction/proposals_template.md` fuera de 02_requirements, completá por elemento "
+                              "`{proposals_template}` fuera de {requirements_root}, completá por elemento "
                               "requisito (EARS con Delta y Superficie por enunciado), sección o descarte, con una cita literal, y corré "
                               "/extract {pid} --change {cid} --proposals ARCHIVO."),
         "extract_confirm": ("Confirmar la extracción",
                             "{proposed} propuesta(s) de {cid} esperan la confirmación del BA, {flagged} marcada(s). Revisá "
-                            "`02_requirements/{cid}/extraction/review.md`; confirmá por sección con /extract {pid} --change {cid} "
+                            "`{extraction_review}`; confirmá por sección con /extract {pid} --change {cid} "
                             "--confirm SECCION, o todo lo no marcado con --confirm all. Lo marcado se confirma uno por uno con "
                             "--confirm-item ID o se rechaza con --reject-item ID --reason TEXTO."),
         "extract_confirm_flagged": ("Confirmar una por una lo marcado",
                                     "Las {proposed} propuesta(s) que quedan en {cid} están marcadas ({items}) y --confirm no las toma en bloque. "
-                                    "Revisá `02_requirements/{cid}/extraction/review.md` y confirmá cada una con /extract {pid} --change {cid} "
+                                    "Revisá `{extraction_review}` y confirmá cada una con /extract {pid} --change {cid} "
                                     "--confirm-item ID, o rechazala con --reject-item ID --reason TEXTO."),
         "extract_partial": ("Completar las lecturas parciales",
                             "{n} propuesta(s) de {cid} no cubren todo su elemento o declaran lectura parcial ({items}): leé cada uno "
                             "completo y volvé a proponerlo con Líneas que cubran lo que falta (el detalle está en "
-                            "`02_requirements/{cid}/extraction/review.md`); --confirm-item no las toma."),
+                            "`{extraction_review}`); --confirm-item no las toma."),
         "extract_orphans": ("Sacar los elementos huérfanos",
                             "Estos elementos ya no están en el pedido de {cid} pero sus filas EARS siguen en pie: {orphans}. "
                             "Sacá cada uno con /extract {pid} --change {cid} --reject-item ID --reason \"…\": sus filas quedan reemplazadas."),
@@ -754,7 +816,7 @@ CHANGE_TEXT = {
                              "/gaps {pid} --change {cid} --id GAP --impact operativo --reason \"…\" (construccion "
                              "en lugar de operativo si frena; los operativos no frenan). Sin --final, /export deja un borrador."),
         "consolidate": ("Consolidar el brief",
-                        "{n} elemento(s) de {cid} sin consolidar: la planilla está en 01_discovery/{cid}/consolidation_control.md"),
+                        "{n} elemento(s) de {cid} sin consolidar: la planilla está en {consolidation_control}"),
         "consolidate_confirm": ("Confirmar los reemplazos",
                                 "{n} reemplazo(s) de {cid} esperan confirmación, uno por uno"),
         "export_final": ("Exportar el brief final",
@@ -802,9 +864,9 @@ CHANGE_TEXT = {
                                "otherwise decline it with /cross {pid} --change {cid} --decline-new ID --reason \"…\"."),
         "coherence_view": ("Prepare the lens coherence",
                            "The cross-reads of {cid} are complete. Run /self-review {pid} --crosses --change {cid}: it builds the lens view of the request "
-                           "(01_discovery/{cid}/coherence/view.md) and runs the deterministic coherence checks."),
+                           "({coherence_view}) and runs the deterministic coherence checks."),
         "coherence": ("Review the coherence between lenses",
-                      "Read 01_discovery/{cid}/coherence/view.md and look, rule by rule of semantic_crosses.json, for conflicts and missing counterparts "
+                      "Read {coherence_view} and look, rule by rule of semantic_crosses.json, for conflicts and missing counterparts "
                       "between scope, business, product, design and technical (for example, a screen without an endpoint). Record them with "
                       "/self-review {pid} --crosses --change {cid} --source FILE, or with {{\"crosses\": []}} if there are none; to skip it, "
                       "--skip --reason \"…\". Deterministic checks: {checks}."),
@@ -821,22 +883,22 @@ CHANGE_TEXT = {
                                "and run /extract {pid} --change {cid}."),
         "extract_proposals": ("Propose the treatment of each element",
                               "{pending} of {total} request elements of {cid} have no proposal. Copy "
-                              "`02_requirements/{cid}/extraction/proposals_template.md` outside 02_requirements, fill in per element "
+                              "`{proposals_template}` outside {requirements_root}, fill in per element "
                               "requirement (EARS with Delta and Surface per statement), section or discard, with a verbatim quote, and run "
                               "/extract {pid} --change {cid} --proposals FILE."),
         "extract_confirm": ("Confirm the extraction",
                             "{proposed} proposal(s) of {cid} await the BA's confirmation, {flagged} flagged. Review "
-                            "`02_requirements/{cid}/extraction/review.md`; confirm by section with /extract {pid} --change {cid} "
+                            "`{extraction_review}`; confirm by section with /extract {pid} --change {cid} "
                             "--confirm SECTION, or everything not flagged with --confirm all. Flagged ones are confirmed one by one with "
                             "--confirm-item ID or rejected with --reject-item ID --reason TEXT."),
         "extract_confirm_flagged": ("Confirm the flagged ones one by one",
                                     "The {proposed} proposal(s) left in {cid} are flagged ({items}) and --confirm does not take them in bulk. "
-                                    "Review `02_requirements/{cid}/extraction/review.md` and confirm each one with /extract {pid} --change {cid} "
+                                    "Review `{extraction_review}` and confirm each one with /extract {pid} --change {cid} "
                                     "--confirm-item ID, or reject it with --reject-item ID --reason TEXT."),
         "extract_partial": ("Complete the partial readings",
                             "{n} proposal(s) of {cid} do not cover their whole element or declare a partial reading ({items}): read "
                             "each one in full and propose it again with Lines covering what is missing (the detail is in "
-                            "`02_requirements/{cid}/extraction/review.md`); --confirm-item does not take them."),
+                            "`{extraction_review}`); --confirm-item does not take them."),
         "extract_orphans": ("Take out the orphan elements",
                             "These elements are no longer in the request of {cid} but their EARS rows still stand: {orphans}. "
                             "Take each one out with /extract {pid} --change {cid} --reject-item ID --reason \"…\": its rows are superseded."),
@@ -873,7 +935,7 @@ CHANGE_TEXT = {
                              "/gaps {pid} --change {cid} --id GAP --impact operativo --reason \"…\" (construction "
                              "instead of operational if it blocks; operational ones do not block). Without --final, /export leaves a draft."),
         "consolidate": ("Consolidate the brief",
-                        "{n} element(s) of {cid} not consolidated: the worksheet is 01_discovery/{cid}/consolidation_control.md"),
+                        "{n} element(s) of {cid} not consolidated: the worksheet is {consolidation_control}"),
         "consolidate_confirm": ("Confirm the replacements",
                                 "{n} replacement(s) of {cid} wait for confirmation, one by one"),
         "export_final": ("Export the final brief",
@@ -1011,7 +1073,7 @@ def _change_build_key(project_id: str, change_id: str, change: dict[str, Any]) -
         if _change_quality_old(project_id, change_id, change):  # IMP-431: once every release closed, before the validation
             return "quality"
         return "validate" if validate_change(project_id, change_id)["verdict"] != "VALID" else "done"
-    if (not change.get("specs") or not (base / "03_specs" / change_id / "specs.md").is_file()
+    if (not change.get("specs") or not layout.artifact_path(base, "specs", change=change_id).is_file()
             or specs_currency(project_id, change_id) != "current"):
         return "specs"
     if not change.get("backlog") or _backlog_behind(
@@ -1036,7 +1098,7 @@ def _change_quality_old(project_id: str, change_id: str, change: dict[str, Any])
 
 def _brief_state(base: Path, change_id: str, change: dict[str, Any]) -> str:
     """"missing" (not compiled), "stale" (compiled, and something moved since) or "" (current): the step and the verdict read it."""
-    if not (base / "02_requirements" / change_id / "project-brief.md").is_file():
+    if not layout.artifact_path(base, "brief", change=change_id).is_file():
         return "missing"
     return "stale" if _brief_stale(base, change_id, change) else ""
 
@@ -1094,7 +1156,7 @@ def _brief_stale(base: Path, change_id: str, change: dict[str, Any]) -> bool:
     """IMP-396: the compiled brief's report no longer matches the change's blocking gaps (or has no report)."""
     from .core.io import read_json
 
-    report = read_json(base / "02_requirements" / change_id / "change_brief_report.json", None)
+    report = read_json(layout.artifact_path(base, "change_brief_report", change=change_id), None)
     if not isinstance(report, dict):
         return True
     try:
@@ -1127,7 +1189,7 @@ def _backlog_behind(base: Path, change_id: str, units: list[dict[str, Any]], dro
     from .core.markdown import parse_frontmatter
 
     sources: set[str] = set()
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         try:
             front = parse_frontmatter(path.read_text(encoding="utf-8"))
         except OSError:
@@ -1141,7 +1203,7 @@ def _backlog_behind(base: Path, change_id: str, units: list[dict[str, Any]], dro
                 if isinstance(single, str):  # an enabler's empty `source_unit:` parses as []
                     sources.add(single.strip())
     sources.discard("")  # IMP-416: an enabler has no unit
-    if not (base / "04_backlog" / change_id / "SLICE-PLAN.md").is_file():
+    if not layout.artifact_path(base, "slice_plan_md", change=change_id).is_file():
         return True  # IMP-416: the change's own slice plan is part of its backlog
     return sources != {unit["id"] for unit in units} - set(dropped_units)
 
@@ -1217,7 +1279,7 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
     key = _change_step_key(project_id, change_id, change)
     texts = CHANGE_TEXT.get(change_language(project_id, change), CHANGE_TEXT["es"])
     base = workspace_path(project_id)
-    stale = key == "brief" and (base / "02_requirements" / change_id / "project-brief.md").is_file()
+    stale = key == "brief" and layout.artifact_path(base, "brief", change=change_id).is_file()
     ears_gaps = _open_ears_gaps(base, change_id) if key in ("requirements", "preserved") else []
     text_key = "brief_stale" if stale else key
     coherence = None
@@ -1246,7 +1308,12 @@ def change_next_step(project_id: str, change_id: str) -> dict[str, Any]:
         "cid": change_id, "pid": project_id,
         "ids": ", ".join(ears_gaps),
         "n": int((change.get("gap_counts") or {}).get("blocking_open", 0) or 0),
-        "path": f"02_requirements/{change_id}/project-brief.md",
+        "path": layout.rel("brief", change=change_id),
+        "coherence_view": layout.rel("coherence_view", change=change_id),
+        "consolidation_control": layout.rel("consolidation_control_md", change=change_id),
+        "proposals_template": layout.rel("extraction_proposals_template", change=change_id),
+        "extraction_review": layout.rel("extraction_review", change=change_id),
+        "requirements_root": layout.rel("requirements_dir"),
         "total": cover["total"], "pending": cover["pending"], "proposed": cover["proposed"],
         "flagged": cover["flagged"], "coverage": cover["text"],
         "names": ", ".join(preserved_coverage(project_id, change_id)["missing"]) if key == "preserved" else "",
@@ -1424,7 +1491,7 @@ def _batch_sentence(project_id: str, change_id: str, language: str) -> str:
     if not batch:
         return ""
     ids = batch["elements"]
-    plan = f"02_requirements/{change_id}/extraction/reading_plan.md"
+    plan = layout.rel("extraction_reading_plan_md", change=change_id)
     if language == "es":
         return (f" Seguí con el lote {batch['number']} de {status['total']} de `{plan}` ({len(ids)} elementos: "
                 f"{ids[0]} … {ids[-1]}); leé cada elemento completo y declará en Líneas el rango que leíste.")

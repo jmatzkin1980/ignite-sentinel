@@ -7,8 +7,9 @@ from typing import Any, Iterator
 
 from .ids import next_id
 from .workspace import graph_path, read_json, write_json
+from .core import layout
 from .core.io import write_text
-from .core.paths import workspace_absolute, workspace_citation, workspace_relative
+from .core.paths import workspace_absolute, workspace_citation, workspace_path, workspace_relative
 
 
 # IMP-345: while > 0, save_graph() keeps the graph in memory and the outermost
@@ -266,7 +267,7 @@ def write_traceability_matrix(project_id: str) -> Path:
         f"| `{node['id']}` | {node.get('type', 'artifact')} | {node.get('domain', 'n/a')} | {node.get('status', 'n/a')} | `{workspace_citation(project_id, node.get('path', ''))}` |"
         for node in graph.get("nodes", [])
     ]
-    matrix_path = graph_path(project_id).parent / "traceability_matrix.md"
+    matrix_path = layout.artifact_path(workspace_path(project_id), "traceability_matrix")
     write_text(matrix_path, """# Traceability Matrix - {project_id}
 
 This matrix supports the Sentinel vNext golden thread. Source files remain authoritative; LanceDB memory is retrieval only.
@@ -321,7 +322,7 @@ def write_mermaid_graph(project_id: str) -> Path:
             lines.append(f'    {source} -->|"{relation} (SUSPICIOUS: {reason})"| {target}')
         else:
             lines.append(f"    {source} -->|{relation}| {target}")
-    mermaid_path = graph_path(project_id).parent / "traceability_graph.md"
+    mermaid_path = layout.artifact_path(workspace_path(project_id), "traceability_graph_md")
     write_text(mermaid_path, "# Traceability Graph\n\n```mermaid\n" + "\n".join(lines) + "\n```\n")
     return mermaid_path
 

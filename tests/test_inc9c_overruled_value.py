@@ -13,6 +13,7 @@ from pathlib import Path
 
 from tests import test_guide_scenarios_change as C
 from tests.change_inc8b_flow import isolated_flow
+from sentinel.core import layout
 
 LOSING, DECIDED = C.LOSING, C.DECIDED
 _OLD_BACKEND = None
@@ -128,7 +129,7 @@ class TestOverruledValue(unittest.TestCase):
             from sentinel.consolidation_control import losing_values
             from sentinel.workspace import workspace_path
 
-            for folder in ("03_specs", "04_backlog", "05_quality"):
+            for folder in (layout.rel("specs_dir"), layout.rel("backlog_dir"), layout.rel("quality_dir")):
                 for path in (workspace_path(C.PID) / folder).rglob("*.md"):
                     text = path.read_text(encoding="utf-8")
                     path.write_text(text.replace(LOSING, "five million"), encoding="utf-8")
@@ -144,11 +145,11 @@ class TestOverruledValue(unittest.TestCase):
             from sentinel.workspace import workspace_path
 
             base = workspace_path(C.PID)
-            (base / "03_specs" / cid / "r1").mkdir(parents=True)
-            (base / "03_specs" / cid / "r1" / "specs.md").write_text(f"The threshold is {LOSING}.\n", encoding="utf-8")
+            (layout.artifact_path(base, "specs_dir", change=cid, release="r1")).mkdir(parents=True)
+            (layout.artifact_path(base, "specs", change=cid, release="r1")).write_text(f"The threshold is {LOSING}.\n", encoding="utf-8")
             series_dir(base, cid).mkdir(parents=True, exist_ok=True)
-            write_json(series_dir(base, cid) / "partition.json", {"status": "confirmed", "releases": ["r1"], "closed": {"r1": {}}})
-            closed = f"03_specs/{cid}/r1/specs.md"
+            write_json(layout.artifact_path(base, "series_dir", change=cid, name="partition.json"), {"status": "confirmed", "releases": ["r1"], "closed": {"r1": {}}})
+            closed = layout.rel("specs", change=cid, release="r1")
             found = losing_values(C.PID, cid)[0]
             self.assertIn(closed, found["review"])
             self.assertNotIn(closed, found["derived_in"])

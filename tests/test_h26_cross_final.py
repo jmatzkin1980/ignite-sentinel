@@ -11,6 +11,7 @@ import test_h26_cross_record as record_tests  # noqa: E402
 import test_h26_cross_surfaces as surface_tests  # noqa: E402
 from helpers import run_ok  # noqa: E402
 
+from sentinel.core import layout  # noqa: E402
 from sentinel.changes import change_gaps_path, get_change, list_changes, regenerate_change_gaps  # noqa: E402
 from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.crosses import crosses_dir  # noqa: E402
@@ -118,7 +119,7 @@ class Final(record_tests.CrossCase):
         self.assertEqual(info["state"], "done")
         self.assertEqual(info["counts"], {"sin_hallazgos": 1})
         self.assertIn("SIN HALLAZGOS 1", cross_status(PID, CID)["text"])
-        report = (crosses_dir(workspace_path(PID), CID) / "crosses.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path(PID), "crosses_report_change", change=CID)).read_text(encoding="utf-8")
         self.assertIn("- [SIN HALLAZGOS] Leí el pedido entero: no se contradice.", report)
 
     def test_nothing_found_stands_alone(self):

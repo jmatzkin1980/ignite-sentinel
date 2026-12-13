@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -47,7 +48,7 @@ class Bridge(CrossCase):
         return json.loads(run_ok(["resolve-gaps", PID, "--source", str(self.answer_file(*blocks)), "--change", CID]))
 
     def register(self) -> Path:
-        return workspace_path(PID) / "01_discovery" / CID / "assumptions.md"
+        return layout.artifact_path(workspace_path(PID), "assumptions", change=CID)
 
     def dis_block(self, answer: str = "Rige el pedido del área de Compras.") -> list[str]:
         return [f"### {self.dis}", f"- Respuesta: {answer}", "- Opción: B", "- Owner / fuente: Jefa de Compras",
@@ -131,18 +132,18 @@ class ProjectPath(SnapshotWorkspaceCase):
 
     def test_project_supuesto_unchanged(self):
         base = workspace_path("BRGP")
-        lines = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8").splitlines()
+        lines = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8").splitlines()
         gap_id = next(line.split("|")[1].strip() for line in lines if line.startswith("| GAP-"))
         path = Path.cwd() / "resp.md"
         path.write_text(f"### {gap_id}\n- Respuesta: {STATEMENT}\n- Owner / fuente: BA de Compras\n"
                         f"- Evidencia o referencia: \"{QUOTE}\"\n- Estado de decisión: supuesto\n- Valida: Diseño\n",
                         encoding="utf-8")
         run_ok(["resolve-gaps", "BRGP", "--source", str(path)])
-        text = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in text.splitlines() if line.startswith(f"| {gap_id} "))
         self.assertIn("PARTIALLY_CLOSED", row)
         self.assertIn("ambiguous: answer present but no recognizable decision status", row)
-        self.assertFalse((base / "01_discovery" / "assumptions.md").exists())
+        self.assertFalse((layout.artifact_path(base, "assumptions")).exists())
 
 
 if __name__ == "__main__":

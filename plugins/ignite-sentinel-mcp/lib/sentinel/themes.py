@@ -23,13 +23,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import parse_json, read_json_resource
 from .resources import package_resource
 
 BUILTIN_THEMES_DIR = "themes"
 DEFAULT_THEME = "neutral"
 USER_THEMES_ENV = "IGNITE_THEMES_DIR"
-WORKSPACE_THEMES_DIR = (".sentinel", "themes")
 MAX_FONT_BYTES = 1_500_000
 RUNTIME_FONT_KEY = "_font_faces"
 WOFF2_MAGIC = b"wOF2"
@@ -226,8 +226,9 @@ def _embed_fonts(theme: dict, folder: Path) -> str:
 def _folder_label(folder: Path) -> str:
     """A search folder for messages, without the user's absolute home path."""
     parts = Path(folder).parts
-    if len(parts) >= 2 and parts[-2:] == WORKSPACE_THEMES_DIR:
-        return "<workspace>/" + "/".join(WORKSPACE_THEMES_DIR)
+    themes = tuple(layout.rel("themes_dir").split("/"))
+    if len(parts) >= len(themes) and parts[-len(themes):] == themes:
+        return "<workspace>/" + "/".join(themes)
     if os.environ.get(USER_THEMES_ENV):
         return f"${USER_THEMES_ENV}"
     return "~/.ignite/themes"
@@ -249,7 +250,7 @@ def user_theme_dirs(workspace: str | Path | None = None) -> list[Path]:
     """Where user-local themes live (IMP-241): the workspace's, then the user's home."""
     dirs: list[Path] = []
     if workspace is not None:
-        dirs.append(Path(workspace).joinpath(*WORKSPACE_THEMES_DIR))
+        dirs.append(layout.artifact_path(Path(workspace), "themes_dir"))
     home = os.environ.get(USER_THEMES_ENV)
     dirs.append(Path(home) if home else Path.home() / ".ignite" / "themes")
     return dirs

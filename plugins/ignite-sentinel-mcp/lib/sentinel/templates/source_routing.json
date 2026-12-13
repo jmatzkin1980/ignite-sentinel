@@ -35,6 +35,174 @@
     "domain_update": "client_document",
     "external": "unclassified"
   },
+  "authority_by_role": {
+    "pedido": "client_document",
+    "linea_de_base": "built",
+    "plan_previo": "spec",
+    "diseno_nuevo": "prototype"
+  },
+  "kinds": {
+    "request": {
+      "folder": "request",
+      "authority": "client_document",
+      "domain": "product",
+      "item_type": "raw_context",
+      "lens": "business",
+      "default_role": "pedido",
+      "description": {
+        "es": "Pedido del cliente: el requerimiento o la solicitud de cambio tal como llegó.",
+        "en": "The client's request: the requirement or change request as it arrived."
+      },
+      "example": {
+        "es": "pedido_alta_proveedor.md",
+        "en": "supplier_registration_request.md"
+      }
+    },
+    "answers": {
+      "folder": "answers",
+      "authority": "client_document",
+      "domain": "product",
+      "item_type": "interaction_context",
+      "lens": "interactions",
+      "default_role": null,
+      "description": {
+        "es": "Respuestas del cliente o de un dueño de dominio a los gaps.",
+        "en": "Answers from the client or a domain owner to the gaps."
+      },
+      "example": {
+        "es": "respuestas_ronda_1.md",
+        "en": "answers_round_1.md"
+      }
+    },
+    "meetings": {
+      "folder": "meetings",
+      "authority": "minutes",
+      "domain": "product",
+      "item_type": "interaction_context",
+      "lens": "interactions",
+      "default_role": null,
+      "description": {
+        "es": "Transcripciones y minutas de reuniones.",
+        "en": "Meeting transcripts and minutes."
+      },
+      "example": {
+        "es": "minuta_kickoff_compras.md",
+        "en": "purchasing_kickoff_minutes.md"
+      }
+    },
+    "conversations": {
+      "folder": "conversations",
+      "authority": "interaction",
+      "domain": "product",
+      "item_type": "interaction_context",
+      "lens": "interactions",
+      "default_role": null,
+      "description": {
+        "es": "Notas del BA o del equipo e hilos de Slack, mail o Teams.",
+        "en": "BA or team notes and Slack, mail or Teams threads."
+      },
+      "example": {
+        "es": "hilo_mail_validacion_cuit.md",
+        "en": "mail_thread_tax_id_check.md"
+      }
+    },
+    "design": {
+      "folder": "design",
+      "authority": "prototype",
+      "domain": "design",
+      "item_type": "design_context",
+      "lens": "design",
+      "default_role": "diseno_nuevo",
+      "description": {
+        "es": "Prototipos, diseño de sistema, journeys y documentos de UX.",
+        "en": "Prototypes, system design, journeys and UX documents."
+      },
+      "example": {
+        "es": "prototipo_portal_proveedor.html",
+        "en": "supplier_portal_prototype.html"
+      }
+    },
+    "technology": {
+      "folder": "technology",
+      "authority": "tech_lead",
+      "domain": "technical",
+      "item_type": "technology_context",
+      "lens": "technical",
+      "default_role": null,
+      "description": {
+        "es": "Relevamientos de lo construido, SAD, contratos de API, diccionarios de datos y otro material técnico.",
+        "en": "As-is surveys, SAD, API contracts, data dictionaries and other technical material."
+      },
+      "example": {
+        "es": "sad_proveedores.md",
+        "en": "suppliers_sad.md"
+      }
+    },
+    "regulations": {
+      "folder": "regulations",
+      "authority": "norm",
+      "domain": "compliance",
+      "item_type": "compliance_context",
+      "lens": "business",
+      "default_role": null,
+      "description": {
+        "es": "Leyes, normas y estándares.",
+        "en": "Laws, regulations and standards."
+      },
+      "example": {
+        "es": "norma_retenciones.md",
+        "en": "withholding_regulation.md"
+      }
+    },
+    "product": {
+      "folder": "product",
+      "authority": "client_document",
+      "domain": "business",
+      "item_type": "business_context",
+      "lens": "business",
+      "default_role": null,
+      "description": {
+        "es": "Contexto de negocio y de producto, briefs y planes anteriores.",
+        "en": "Business and product context, prior briefs and plans."
+      },
+      "example": {
+        "es": "brief_release_anterior.md",
+        "en": "previous_release_brief.md"
+      }
+    },
+    "quality": {
+      "folder": "quality",
+      "authority": "spec",
+      "domain": "quality",
+      "item_type": "quality_context",
+      "lens": "business",
+      "default_role": null,
+      "description": {
+        "es": "Estrategia de pruebas, requisitos no funcionales y contexto de QA.",
+        "en": "Test strategy, non-functional requirements and QA context."
+      },
+      "example": {
+        "es": "estrategia_pruebas.md",
+        "en": "test_strategy.md"
+      }
+    },
+    "unsorted": {
+      "folder": "",
+      "authority": "unclassified",
+      "domain": "product",
+      "item_type": "raw_context",
+      "lens": null,
+      "default_role": null,
+      "description": {
+        "es": "Archivos sueltos en la raíz de 1_sources/, todavía sin kind: /status pide asignarlo con /sources --kind.",
+        "en": "Loose files at the root of 1_sources/, with no kind yet: /status asks for one with /sources --kind."
+      },
+      "example": {
+        "es": "notas.md",
+        "en": "notes.md"
+      }
+    }
+  },
   "example_name_pattern": "(?:^|[^a-z])(example|examples|ejemplo|ejemplos|sample|samples|muestra|muestras)(?:[^a-z]|$)",
   "precedence": [
     {"id": "P01", "scope": "business", "winner": "minutes", "over": "*", "note": "Minutes govern business."},

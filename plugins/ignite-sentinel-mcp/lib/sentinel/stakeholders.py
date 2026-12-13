@@ -1,6 +1,6 @@
 """IMP-192: governed stakeholder registry + elicitation routing.
 
-A per-project registry (`01_discovery/stakeholders.md`) recording who owns which
+A per-project registry (layout key `stakeholders`) recording who owns which
 domain/topic, mutated **only through the `/stakeholders` CLI command** — the
 Markdown is a generated artifact, never hand-authored. Each owner carries a
 `respondent_profile` (reused from IMP-142: `business` | `technical`) so the
@@ -19,6 +19,7 @@ from .errors import GateRefusal, InputError  # IMP-302: typed errors
 
 from typing import Any
 
+from .core import layout
 from .core.graph import add_node
 from .core.markdown import parse_table_rows
 from .technique_registry import normalize_respondent_profile
@@ -26,7 +27,7 @@ from .workspace import read_json, workspace_path
 from .core.io import write_text
 from .core.text import project_language
 
-REGISTRY_RELPATH = ("01_discovery", "stakeholders.md")
+REGISTRY_RELPATH = tuple(layout.rel("stakeholders").split("/"))
 _HEADER_CELLS = ("ID", "Name", "Domain", "Topic", "Respondent Profile", "Notes")
 
 

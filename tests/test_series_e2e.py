@@ -33,6 +33,8 @@ from unittest.mock import patch
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -48,8 +50,12 @@ class Case:
     releases: tuple[str, ...]
 
     def compared(self) -> tuple[str, ...]:
-        return ("02_requirements/series", *(f"02_requirements/{rid}" for rid in self.releases),
-                *(f"{folder}/{rid}" for folder in ("03_specs", "04_backlog", "05_quality") for rid in self.releases))
+        """The folders read: the series folder and the folders of the series index, the guide and each release's files."""
+        files = [layout.rel("series_index"), layout.rel("release_guide")]
+        files += [layout.rel(key, release=rid) for rid in self.releases
+                  for key in ("brief", "prd", "specs", "slice_plan_md", "readiness_audit")]
+        folders = [layout.rel("series_dir"), *(Path(rel).parent.as_posix() for rel in files)]
+        return tuple(dict.fromkeys(f for f in folders if not any(f.startswith(o + "/") for o in folders)))
 
 
 CHAIN = Case(ROOT / "fixtures" / "synthetic_series", ("requirement.md", "approval_notes.md", "payment_notes.md"),
@@ -94,7 +100,7 @@ def run_series(work: Path, case: Case = CHAIN) -> dict:
                 result["verdicts"][rid] = (verdict["verdict"], verdict["findings"])
             _, text = _cli(["validate", P])
             result["verdicts"]["project"] = json.loads(text[text.index("{"):])["verdict"]
-        base = work / "workspaces" / P
+        base = workspace_path(P, work)
         roots = {str(work.resolve()), work.resolve().as_posix(), str(work.resolve()).replace("\\", "\\\\")}
         for rel in case.compared():
             for path in sorted((base / rel).rglob("*")):
@@ -134,12 +140,12 @@ class _SeriesEndToEnd:
 
     def test_series_is_compiled(self) -> None:
         artifacts = self.first["artifacts"]
-        self.assertIn("02_requirements/series/index.md", artifacts)
-        self.assertIn("02_requirements/series/release-guide.md", artifacts)
+        self.assertIn(layout.rel("series_index"), artifacts)
+        self.assertIn(layout.rel("release_guide"), artifacts)
         for rid in self.CASE.releases:
-            self.assertIn(f"02_requirements/{rid}/project-brief.md", artifacts)
-            for rel in (f"03_specs/{rid}/prd.md", f"03_specs/{rid}/specs.md", f"04_backlog/{rid}/SLICE-PLAN.md",
-                        f"05_quality/{rid}/backlog_readiness_audit.md"):
+            self.assertIn(layout.rel("brief", release=rid), artifacts)
+            for rel in (layout.rel("prd", release=rid), layout.rel("specs", release=rid), layout.rel("slice_plan_md", release=rid),
+                        layout.rel("readiness_audit", release=rid)):
                 self.assertIn(rel, artifacts)
 
     def test_each_release_validates(self) -> None:
@@ -164,12 +170,12 @@ class SeriesAllTypesEndToEnd(_SeriesEndToEnd, unittest.TestCase):
     CASE = ALL_TYPES
 
     def test_one_source_gives_five_scope_items(self) -> None:
-        index = self.first["artifacts"]["02_requirements/series/index.md"]
+        index = self.first["artifacts"][layout.rel("series_index")]
         self.assertIn("| r2.1 | `C-01` | `C-03` |", index)  # IMP-296: one source, five build items, local ids
         self.assertIn("| r4 | `C-01` | `C-05` |", index)
 
     def test_each_type_keeps_its_series_fields(self) -> None:
-        briefs = {rid: self.first["artifacts"][f"02_requirements/{rid}/project-brief.md"] for rid in self.CASE.releases}
+        briefs = {rid: self.first["artifacts"][layout.rel("brief", release=rid)] for rid in self.CASE.releases}
         self.assertIn("- `release_type`: measuring", briefs["r0"])
         self.assertIn("- `spike`: How long does the attachment scan take", briefs["r0"])
         self.assertIn("- `interleave_subtype`: change_found_in_testing", briefs["r2.1"])
@@ -177,7 +183,7 @@ class SeriesAllTypesEndToEnd(_SeriesEndToEnd, unittest.TestCase):
         self.assertIn("- `integrator_consumption`: decision list ← K2 (r2); status column ← K3 (r2.1)", briefs["r4"])
 
     def test_the_guide_orders_the_interleaved_release_naturally(self) -> None:
-        guide = self.first["artifacts"]["02_requirements/series/release-guide.md"]
+        guide = self.first["artifacts"][layout.rel("release_guide")]
         rows = [line.split("|")[1].strip().split()[0] for line in guide.splitlines() if line.startswith("| r")]
         self.assertEqual(rows[:6], ["r0", "r1", "r2", "r2.1", "r3", "r4"])
 
@@ -188,7 +194,7 @@ class SeriesRemainingTypesEndToEnd(_SeriesEndToEnd, unittest.TestCase):
     CASE = MORE_TYPES
 
     def _briefs(self) -> dict[str, str]:
-        return {rid: self.first["artifacts"][f"02_requirements/{rid}/project-brief.md"] for rid in self.CASE.releases}
+        return {rid: self.first["artifacts"][layout.rel("brief", release=rid)] for rid in self.CASE.releases}
 
     def test_already_built_carries_its_validation_direction(self) -> None:
         briefs = self._briefs()
@@ -216,7 +222,7 @@ class SeriesRemainingTypesEndToEnd(_SeriesEndToEnd, unittest.TestCase):
         self.assertIn("- `switch`: online filing on for eligible claims; the others are generated in shadow", brief)
 
     def test_the_index_lists_every_remaining_type(self) -> None:
-        index = self.first["artifacts"]["02_requirements/series/index.md"]
+        index = self.first["artifacts"][layout.rel("series_index")]
         for row in ("| r0 | Claim intake desk as it runs | already_built | 0 |", "| r1 | Policyholder and adjuster sign-in | enabler | 0 |",
                     "| r3 | Motor claims switched on | segment_cutover | 2 |"):
             self.assertIn(row, index)

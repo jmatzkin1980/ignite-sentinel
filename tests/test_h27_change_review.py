@@ -8,6 +8,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -76,27 +77,27 @@ class ReviewCase(SnapshotWorkspaceCase):
 
 class Annotate(ReviewCase):
     def test_annotate_change(self):
-        project_gaps = self.base / "01_discovery" / "gaps.md"
+        project_gaps = layout.artifact_path(self.base, "gaps")
         before = project_gaps.read_bytes()
         result = json.loads(run_ok(["annotate", PID, "--source", self.payload("a.json"), "--change", CID]))
         self.assertEqual(result["change_id"], CID)
         row = self.rows(change_gaps_path(self.base, CID))["GAP-APROBACION-AUSENCIA"]
         self.assertEqual(row["origin"], "agent")
-        folder = self.base / "01_discovery" / CID
-        self.assertTrue((folder / "agent_annotation_log.md").is_file())
-        self.assertTrue((folder / "annotations" / "a.json").is_file())
-        self.assertFalse((self.base / "01_discovery" / "agent_annotation_log.md").exists())
+        log = layout.artifact_path(self.base, "agent_annotation_log", change=CID)
+        self.assertTrue(log.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "annotations_dir", change=CID, name="a.json").is_file())
+        self.assertFalse((layout.artifact_path(self.base, "agent_annotation_log")).exists())
         self.assertEqual(project_gaps.read_bytes(), before)
-        self.assertIn("Anotación", (folder / "agent_annotation_log.md").read_text(encoding="utf-8"))
+        self.assertIn("Anotación", log.read_text(encoding="utf-8"))
 
     def test_project_annotate_unchanged(self):
         run_ok(["annotate", PID, "--source", self.payload("p.json", finding(evidence=RAW_QUOTE))])
-        self.assertTrue((self.base / "01_discovery" / "agent_annotation_log.md").is_file())
+        self.assertTrue((layout.artifact_path(self.base, "agent_annotation_log")).is_file())
 
 
 class Scrutinize(ReviewCase):
     def test_scrutinize_change(self):
-        ledger = self.base / "01_discovery" / "knowledge_ledger.json"
+        ledger = layout.artifact_path(self.base, "discovery_dir", name="knowledge_ledger.json")
         existed = ledger.exists()
         before = ledger.stat().st_mtime_ns if existed else None
         result = json.loads(run_ok(["scrutinize", PID, "--source", self.payload("s.json"), "--change", CID,
@@ -104,10 +105,10 @@ class Scrutinize(ReviewCase):
         self.assertEqual(result["change_id"], CID)
         row = self.rows(change_gaps_path(self.base, CID))["GAP-APROBACION-AUSENCIA"]
         self.assertEqual(row["origin"], "scrutiny")
-        folder = self.base / "01_discovery" / CID
-        self.assertTrue((folder / "scrutiny_report.md").is_file())
-        self.assertTrue((folder / "scrutiny" / "s.json").is_file())
-        self.assertIn("Informe de Scrutiny", (folder / "scrutiny_report.md").read_text(encoding="utf-8"))
+        report = layout.artifact_path(self.base, "scrutiny_report", change=CID)
+        self.assertTrue(report.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "scrutiny_dir", change=CID, name="s.json").is_file())
+        self.assertIn("Informe de Scrutiny", report.read_text(encoding="utf-8"))
         self.assertEqual(ledger.exists(), existed)
         if existed:
             self.assertEqual(ledger.stat().st_mtime_ns, before)

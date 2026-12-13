@@ -7,6 +7,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -58,11 +59,11 @@ class AltaCase(SnapshotWorkspaceCase):
         """A-02: refine-backlog -> specs -> backlog kept the section in neither the epic nor the story."""
         run_ok(["refine-backlog", "ALTA", "--source", write_refine("refine.json", [self.proposal()])])
         for name in ("EPIC-001.md", "US-001.md"):
-            self.assertIn(SECTION, (self.base / "04_backlog" / name).read_text(encoding="utf-8"))
+            self.assertIn(SECTION, (layout.artifact_path(self.base, "backlog_dir") / name).read_text(encoding="utf-8"))
         run_ok(["specs", "ALTA"])
         run_ok(["backlog", "ALTA"])
         for name in ("EPIC-001.md", "US-001.md"):
-            text = (self.base / "04_backlog" / name).read_text(encoding="utf-8")
+            text = (layout.artifact_path(self.base, "backlog_dir") / name).read_text(encoding="utf-8")
             self.assertIn(SECTION, text, name)
             self.assertEqual(text.count(SECTION), 1, name)
             self.assertIn("BREF-001", text, name)
@@ -70,19 +71,19 @@ class AltaCase(SnapshotWorkspaceCase):
     def test_refinement_target_gone_reported(self):
         """A target story that no longer exists is named in the report, and /backlog warns on stderr."""
         run_ok(["refine-backlog", "ALTA", "--source", write_refine("refine.json", [self.proposal()])])
-        folder = self.base / "04_backlog" / "refinements"
-        accepted = json.loads((folder / "accepted_refinements.json").read_text(encoding="utf-8"))
+        accepted_path = layout.artifact_path(self.base, "accepted_refinements")
+        accepted = json.loads(accepted_path.read_text(encoding="utf-8"))
         accepted[0]["target_stories"] = ["US-099"]
-        (folder / "accepted_refinements.json").write_text(json.dumps(accepted), encoding="utf-8")
+        accepted_path.write_text(json.dumps(accepted), encoding="utf-8")
         forget_read_snapshots()
         code, _out, err = run_err(["backlog", "ALTA"])
         self.assertEqual(code, 0, err)
-        report = (folder / "rerender_report.md").read_text(encoding="utf-8")
+        report = layout.artifact_path(self.base, "rerender_report").read_text(encoding="utf-8")
         self.assertIn("US-099", report)
         self.assertIn("BREF-001", report)
         self.assertIn("sentinel warning:", err)
         self.assertIn("BREF-001", err)
-        self.assertNotIn("BREF-001", (self.base / "04_backlog" / "US-001.md").read_text(encoding="utf-8"))
+        self.assertNotIn("BREF-001", (layout.artifact_path(self.base, "backlog_item", name="US-001")).read_text(encoding="utf-8"))
 
     def test_rerender_refinements_api(self):
         from sentinel.backlog.refinement import rerender_refinements
@@ -93,8 +94,8 @@ class AltaCase(SnapshotWorkspaceCase):
 
     def test_story_statement_reads_as_story(self):
         """A-08 (Q2): the statement is built from actor, capability and benefit, in the workspace language."""
-        story = (self.base / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
-        epic = (self.base / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.base, "backlog_item", name="US-001")).read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.base, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         statements = [story.split("## User Story", 1)[1].split("\n## ", 1)[0],
                       epic.split("**Narrative:**", 1)[1].split("**Slicing Pattern:**", 1)[0]]
         for text in statements:
@@ -127,10 +128,10 @@ class BorrCase(SnapshotWorkspaceCase):
         run_ok(["specs", "BORR", "--change", CID])
         run_ok(["backlog", "BORR", "--change", CID])
         forget_read_snapshots()
-        epic = (self.base / "04_backlog" / "EPIC-CHG-001.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.base, "backlog_item", name="EPIC-CHG-001")).read_text(encoding="utf-8")
         self.assertIn(SECTION, epic)
         self.assertEqual(epic.count(SECTION), 1)
-        story_text = (self.base / "04_backlog" / f"{story}.md").read_text(encoding="utf-8")
+        story_text = (layout.artifact_path(self.base, "backlog_dir") / f"{story}.md").read_text(encoding="utf-8")
         self.assertIn(SECTION, story_text)
         self.assertIn("BREF-001", story_text)
 

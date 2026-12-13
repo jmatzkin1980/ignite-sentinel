@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .change_escalation import escalation_warnings
 from .change_requirements import load_change_ears, parse_surfaces
 from .changes import change_language, get_change
@@ -34,9 +35,9 @@ TEXT = {
         "series_closed_unit": "{unit} llega a {rid}, cerrada: proponé una release nueva con /split {project} --change {change} --propose",
         "series_next": "Proponé la serie de nuevo con /split {project} --change {change} --propose --source PROPUESTA.json y confirmala con --confirm.",
         "series_unit_next": "/split {project} --change {change} --move --unit <C-NN> --from <rA> --to <rB> --reason \"...\" --ba \"...\" --tech \"...\"",
-        "release_specs_old": "Las unidades de {rid} en 03_specs/{change}/{rid}/ están viejas: cambió la serie o el cambio desde que se derivaron.",
-        "release_specs_closed": "Las unidades de {rid} en 03_specs/{change}/{rid}/ se derivaron antes de que cerrara {closed}: lo que entregó no figura como preservado.",
-        "release_backlog_old": "Las historias de {rid} (04_backlog/{change}/{rid}/stories.md) no salen de sus unidades actuales.",
+        "release_specs_old": "Las unidades de {rid} en {specs_dir}/ están viejas: cambió la serie o el cambio desde que se derivaron.",
+        "release_specs_closed": "Las unidades de {rid} en {specs_dir}/ se derivaron antes de que cerrara {closed}: lo que entregó no figura como preservado.",
+        "release_backlog_old": "Las historias de {rid} ({stories}) no salen de sus unidades actuales.",
         "release_specs_next": "/specs {project} --change {change} --release {rid} y después /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
         "decided_value": "{files} todavía dice {value}, que la decisión {gap} dejó de lado{decided}: viene de {element}.",
@@ -66,9 +67,9 @@ TEXT = {
         "series_closed_unit": "{unit} lands on {rid}, which is closed: propose a new release with /split {project} --change {change} --propose",
         "series_next": "Propose the series again with /split {project} --change {change} --propose --source PROPOSAL.json and confirm it with --confirm.",
         "series_unit_next": "/split {project} --change {change} --move --unit <C-NN> --from <rA> --to <rB> --reason \"...\" --ba \"...\" --tech \"...\"",
-        "release_specs_old": "The units of {rid} in 03_specs/{change}/{rid}/ are old: the series or the change moved since they were derived.",
-        "release_specs_closed": "The units of {rid} in 03_specs/{change}/{rid}/ were derived before {closed} closed: what it delivered is not listed as preserved.",
-        "release_backlog_old": "The stories of {rid} (04_backlog/{change}/{rid}/stories.md) do not come from its current units.",
+        "release_specs_old": "The units of {rid} in {specs_dir}/ are old: the series or the change moved since they were derived.",
+        "release_specs_closed": "The units of {rid} in {specs_dir}/ were derived before {closed} closed: what it delivered is not listed as preserved.",
+        "release_backlog_old": "The stories of {rid} ({stories}) do not come from its current units.",
         "release_specs_next": "/specs {project} --change {change} --release {rid}, then /backlog {project} --change {change} --release {rid}",
         "release_backlog_next": "/backlog {project} --change {change} --release {rid}",
         "decided_value": "{files} still says {value}, which decision {gap} gave up{decided}: it comes from {element}.",
@@ -83,7 +84,7 @@ TEXT = {
 
 def _change_stories(project_id: str, change_id: str) -> list[dict]:
     stories: list[dict] = []
-    for path in sorted((workspace_path(project_id) / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(workspace_path(project_id), "backlog_dir").glob("US-*.md")):
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
@@ -120,15 +121,15 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
     """(message, next-step key, its fields) of what is wrong with the confirmed series of the change; None when it has none."""
     from .change_release import ChangeReleaseError, closed_owner_units, release_units, stale_derivations
     from .core.io import read_json
-    from .release_series import MAP_FILE, series_validation_findings
-    from .series_scope import series_dir, series_scope
+    from .release_series import series_validation_findings
+    from .series_scope import series_file, series_scope
 
     base = workspace_path(project_id)
-    partition = read_json(series_dir(base, change_id) / "partition.json", None)
+    partition = read_json(series_file(base, "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         return None
     found: list[tuple[str, str, dict]] = [(message, "series_next", {}) for message in series_validation_findings(base, change_id)]
-    current = read_json(series_dir(base, change_id) / MAP_FILE, None)
+    current = read_json(series_file(base, "series_map", change_id), None)
     scope = series_scope(project_id, change_id)
     if scope.brief_text and not (isinstance(current, dict) and current.get("brief_sha256") == scope.brief_sha256):
         found.append((text["series_stale"].format(change=change_id), "series_next", {}))
@@ -147,7 +148,9 @@ def _series_findings(project_id: str, change_id: str, text: dict, has_units: boo
         # I1: an open release derived before another closed, or whose series or change moved, is old
         for row in stale_derivations(project_id, change_id):
             fields = {"rid": row["release"], "closed": row["closed_since"]}
-            message = text[f"release_{row['layer']}_{row['why']}"].format(change=change_id, **fields)
+            message = text[f"release_{row['layer']}_{row['why']}"].format(
+                change=change_id, specs_dir=layout.rel("specs_dir", change=change_id, release=row["release"]),
+                stories=layout.rel("release_stories", change=change_id, release=row["release"]), **fields)
             found.append((message, f"release_{row['layer']}_next", fields))
     return found
 
@@ -203,7 +206,7 @@ def validate_change(project_id: str, change_id: str) -> dict:
     if not units:
         skip("unit_citations", "no_units")
     else:
-        brief = f"02_requirements/{change_id}/project-brief.md"
+        brief = layout.rel("brief", change=change_id)
         unit_rows = {r["id"] for r in rows if r.get("delta") in UNIT_DELTAS}
         found = []
         for unit in units:

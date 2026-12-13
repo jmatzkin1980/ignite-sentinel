@@ -19,6 +19,8 @@ from sentinel.mcp import describe_tools
 
 from tests.guide_paths import PAGES
 from tests.helpers import run_cli, run_ok
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 GOOD = {"config.json": b'{"fixture": true}', "model.safetensors": b"\x00\x01weights\xff"}
 
@@ -112,9 +114,9 @@ class SetupCommandTests(unittest.TestCase):
         self.assertFalse((self.home / "semantic.json").exists())
 
     def test_reindex_failure_keeps_model_and_warns(self) -> None:
-        ws = self.root / "workspaces" / "ALPHA"
-        ws.mkdir(parents=True)
-        (ws / "state.json").write_text("{}", encoding="utf-8")
+        ws = workspace_path("ALPHA", self.root)
+        (ws / layout.rel("state")).parent.mkdir(parents=True)
+        (ws / layout.rel("state")).write_text('{"layout_version": 2}', encoding="utf-8")
         with mock.patch.object(semantic_setup.memory, "reindex_workspace", side_effect=RuntimeError("boom")):
             code, out, _ = run_cli_err(["/setup", "--semantic-memory", "--offline-from", str(self._source()), "--root", str(self.root)])
         self.assertEqual(code, 0)

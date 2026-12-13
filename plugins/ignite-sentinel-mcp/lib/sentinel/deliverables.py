@@ -28,6 +28,7 @@ from .errors import GateRefusal  # IMP-302: typed errors
 import re
 from pathlib import Path
 
+from .core import layout
 from .pending_marks import count_pending_marks
 
 WORKING_ARTIFACTS = {"gaps", "borde", "decisiones"}  # IMP-412: the review views are working documents
@@ -117,19 +118,34 @@ def with_banner(text: str, count: int, language: str, extraction: list[str] | No
 
 _FRONTMATTER_RE = re.compile(r"\A---\s*\n(?P<body>.*?)\n---\s*\n", re.S)
 _OWNER_RE = re.compile(r"(?im)^\s*[-*]?\s*(?:owner|dueño|responsable)\s*:\s*(?P<owners>.+)$")
-_DOMAIN_FOLDERS = ("01_business_context", "02_technology_context", "03_design_context", "04_quality_context")
+_DOMAIN_KEYS = ("raw_business_context", "raw_technology_context", "raw_design_context", "raw_quality_context")
+
+
+def _role_loaded_files(base: Path) -> set[str]:
+    """Workspace-relative paths of the sources loaded with a role (`/sources --role`): not domain packs."""
+    from .core.io import read_json
+    from .core.paths import workspace_relative
+
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
+    found: set[str] = set()
+    for row in manifest.get("registry") or []:
+        if isinstance(row, dict) and row.get("role"):
+            found |= {workspace_relative(base.name, p) for p in [*(row.get("paths") or []), *(row.get("copies") or [])]}
+    return found
 
 
 def domain_pack_warnings(base: Path) -> list[str]:
     """Delivered domain context files without `when_to_read` or with a shared owner on a fact."""
     warnings: list[str] = []
-    for folder in _DOMAIN_FOLDERS:
-        root = base / "00_raw" / folder
+    role_files = _role_loaded_files(base)
+    for root in layout.outermost(layout.artifact_path(base, key) for key in _DOMAIN_KEYS):
         if not root.exists():
             continue
         for path in sorted(root.rglob("*.md")):
-            text = path.read_text(encoding="utf-8", errors="ignore")
             rel = path.relative_to(base).as_posix()
+            if rel in role_files:  # v2: a change's baseline/prior plan/new design shares the kind folder (ruling R17)
+                continue
+            text = path.read_text(encoding="utf-8", errors="ignore")
             front = _FRONTMATTER_RE.match(text)
             if not front or not re.search(r"(?m)^when_to_read\s*:\s*\S", front.group("body")):
                 warnings.append(f"{rel}: no `when_to_read:` in its frontmatter; say when an agent should read it.")

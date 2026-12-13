@@ -10,11 +10,11 @@ Tell the assistant what you want in your own words. These are the requests this 
 
 | You say | What happens |
 |---|---|
-| "Create a Sentinel project ALTA_PROV from input/request_alta_en.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
+| "Create a Sentinel project ALTA_PROV from ../compras/request_alta_en.md and tell me what is missing." | The project is created, the request is loaded and the open questions are listed (steps 1 and 2). |
 | "What kind of system is this? Suggest the settings." | You confirm the brief settings once (step 3). |
 | "What should I do now?" | Sentinel names the one next step (step 4). |
 | "Prepare the questions for the client." | You get a short list for your meeting and an interview script to send (step 5). |
-| "The client answered: input/answers_alta_en.md." | The answers are read and the brief is rewritten (step 6). |
+| "The client answered: ../compras/answers_alta_en.md." | The answers are read and the brief is rewritten (step 6). |
 | "Is the requirement ready for specs?" | The maturity check (step 7). |
 | "Write the PRD and specs, then the backlog and the test cases." | Steps 8, 9 and 10. |
 | "Check that everything is linked and healthy before I hand off." | The audit (step 11). |
@@ -28,7 +28,12 @@ The example is a made-up project, **ALTA_PROV**: a supplier registration form fo
 <!-- Diagram source: user_guide/images/guide-first-run.mmd (re-render with tools/render_doc_diagrams.py) -->
 ![The eleven steps of the first run, from creating the project with /init to the final audit, where step 7 sends you back to step 5 while maturity is BLOCKED.](images/guide-first-run.svg)
 
-**Before you start.** In the folder you run Sentinel from, create a folder `input/` and save the request there as `input/request_alta_en.md`:
+**Before you start.** There are two ways to bring the request in, and both end with the same file in the project:
+
+- **Drop it in the project.** After step 1, save it as `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md` and pass that path: `/ingest ALTA_PROV --source workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`. That file is the source: Sentinel registers it where it is and copies nothing.
+- **Keep it in a folder of yours outside the root.** Save it next to the folder you run Sentinel from, for example as `../compras/request_alta_en.md`, and pass that path with `--source`. Sentinel copies it once into `1_sources/request/` and works on the copy; your file is never changed.
+
+This walk uses the second way, so every command below reads from `../compras/`. The request:
 
 ```markdown
 # Request: supplier registration with approval by amount
@@ -58,13 +63,13 @@ In a Claude Code clone, `/init` can start Claude Code's own project setup (it wr
 
 | In | Out |
 |---|---|
-| The project id | The folder `workspaces/ALTA_PROV/` with its numbered subfolders, `state.json` and `sentinel.config.yaml` |
+| The project id | The folder `workspaces/_own/projects/ALTA_PROV/` (no client given, so the default client `_own`) with its four doors `1_sources/` (and its nine kind folders), `2_work/`, `3_deliverables/` and `4_changes/`, Sentinel's own `.sentinel/` folder and `sentinel.config.yaml`. The folders are explained in [Organizing folders](#organizing-folders-one-per-client-one-workspace-per-project) |
 
 Real result:
 
 ```json
 {
-  "workspace": "...\\workspaces\\ALTA_PROV"
+  "workspace": "...\\workspaces\\_own\\projects\\ALTA_PROV"
 }
 ```
 
@@ -72,15 +77,15 @@ Real result:
 
 ### 2. Load the request
 
-**Tell the assistant:** "Load input/request_alta_en.md as the request."
+**Tell the assistant:** "Load ../compras/request_alta_en.md as the request."
 
 ```text
-/ingest ALTA_PROV --source input/request_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/request_alta_en.md`, read from the folder you run Sentinel from | A copy at `workspaces/ALTA_PROV/00_raw/request_alta_en.md`, the source register `00_raw/source_manifest.json`, the requirement `02_requirements/requirements.md`, and the open questions in `01_discovery/gaps.md` |
+| `../compras/request_alta_en.md`, read from the folder you run Sentinel from | Its one copy, the registered source, at `workspaces/_own/projects/ALTA_PROV/1_sources/request/request_alta_en.md`, the source register `.sentinel/state/source_manifest.json`, the requirement `3_deliverables/brief/requirements.md`, and the open questions in `2_work/gaps.md` |
 
 Real result (abridged):
 
@@ -92,12 +97,12 @@ Real result (abridged):
   "requirement_id": "REQ-001",
   "gap_id": "GAP-001",
   "requirement_unit_ids": ["RU-001", "RU-002", "RU-003", "RU-004"],
-  "context_pack": ".../workspaces/ALTA_PROV/08_context_packs/discovery_focus.json",
+  "context_pack": ".../workspaces/_own/projects/ALTA_PROV/.sentinel/cache/packs/discovery_focus.json",
   "replaced": null
 }
 ```
 
-**What it means:** the request is stored as source `F-01`, nothing looked like a secret (`secret_redactions` is 0) and discovery has run. The answer lists ids only: it does not say how many questions were found or where they are. Open `01_discovery/gaps.md` for the list: each gap has a question, why it matters, what answering it unblocks, and an answer form. `/status ALTA_PROV` gives the count (in this run, 25 gaps, 2 of them blocking: `GAP-ACCEPTANCE` and `GAP-USERS`; confirming the brief settings in step 3 adds five template questions, so the total becomes 30).
+**What it means:** the request is stored as source `F-01`, nothing looked like a secret (`secret_redactions` is 0) and discovery has run. The answer lists ids only: it does not say how many questions were found or where they are. Open `2_work/gaps.md` for the list: each gap has a question, why it matters, what answering it unblocks, and an answer form. `/status ALTA_PROV` gives the count (in this run, 25 gaps, 2 of them blocking: `GAP-ACCEPTANCE` and `GAP-USERS`; confirming the brief settings in step 3 adds five template questions, so the total becomes 30).
 
 If it answers *--source file not found*, check the path: it is read from the folder you run Sentinel from.
 
@@ -132,14 +137,14 @@ A backoffice form on a new build is `UI` and `greenfield`, so confirm:
 
 | In | Out |
 |---|---|
-| The two settings, as you confirm them | `workspaces/ALTA_PROV/02_requirements/project-brief.md` and the compile report `02_requirements/brief_compile_report.json` |
+| The two settings, as you confirm them | `workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md` and the compile report `.sentinel/state/brief/brief_compile_report.json` |
 
 Real result (abridged):
 
 ```json
 {
   "project_id": "ALTA_PROV",
-  "project_brief": ".../02_requirements/project-brief.md",
+  "project_brief": ".../3_deliverables/brief/project-brief.md",
   "brief_section_readiness": { "coverage_score": 0.18, "sections_populated": 5, "sections_total": 6, "...": "..." },
   "warnings": [ "Section 2 (Business Lens) has 1 of 5 subsections filled (pending 2.2, 2.3, 2.4, 2.5); feed it via `GAP-USERS`.", "..." ],
   "blocked": false,
@@ -213,7 +218,7 @@ The client needs the questions in a form they can answer, and you need to know w
 
 | In | Out |
 |---|---|
-| The open gaps | `workspaces/ALTA_PROV/01_discovery/gap_round.md` (your meeting plan) and `08_context_packs/exports/gaps-interview.md` (the script for the client) |
+| The open gaps | `workspaces/_own/projects/ALTA_PROV/2_work/gap_round.md` (your meeting plan) and `3_deliverables/exports/gaps-interview.md` (the script for the client) |
 
 Real result of `/gaps --top 5` (abridged: the first of five questions):
 
@@ -227,7 +232,7 @@ Real result of `/gaps --top 5` (abridged: the first of five questions):
   ],
   "open_total": 30,
   "remaining": 25,
-  "path": ".../workspaces/ALTA_PROV/01_discovery/gap_round.md"
+  "path": ".../workspaces/_own/projects/ALTA_PROV/2_work/gap_round.md"
 }
 ```
 
@@ -238,8 +243,8 @@ The five questions of this round were `GAP-USERS`, `GAP-ACCEPTANCE`, `GAP-BACKLO
   "project_id": "ALTA_PROV",
   "artifact": "gaps",
   "format": "interview",
-  "source": ".../01_discovery/gaps.md",
-  "path": ".../08_context_packs/exports/gaps-interview.md",
+  "source": ".../2_work/gaps.md",
+  "path": ".../3_deliverables/exports/gaps-interview.md",
   "deliverable": "working",
   "pending_marks": 0
 }
@@ -255,7 +260,7 @@ Optional: let an AI assistant look for more gaps before you ask (`/annotate`, `/
 
 ### 6. Process the answers
 
-**Tell the assistant:** "The client answered: input/answers_alta_en.md. Process the answers."
+**Tell the assistant:** "The client answered: ../compras/answers_alta_en.md. Process the answers."
 
 Confirmed answers are what close gaps and fill the brief. The client writes each answer in the form under its question, keeping the `### GAP-...` heading. The answered file of this run:
 
@@ -273,22 +278,22 @@ Confirmed answers are what close gaps and fill the brief. The client writes each
 - Decision status: confirmed
 ```
 
-Save the answered copy as `input/answers_alta_en.md` and process it:
+Save the answered copy as `../compras/answers_alta_en.md` and process it (or drop it in `1_sources/answers/` and pass that path, which Sentinel registers in place; if you typed the answers into `2_work/gaps.md` or the interview script, pass that file and Sentinel keeps a dated copy in `1_sources/answers/`):
 
 ```text
-/resolve-gaps ALTA_PROV --source input/answers_alta_en.md
+/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md
 ```
 
 | In | Out |
 |---|---|
-| `input/answers_alta_en.md` | A report at `workspaces/ALTA_PROV/07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md`, a copy of the answered file in the same folder, the brief rewritten in the places the answers fill, and `01_discovery/knowledge_state.md` and `development_readiness.json` refreshed |
+| `../compras/answers_alta_en.md` | The answered file copied once into `workspaces/_own/projects/ALTA_PROV/1_sources/answers/answers_alta_en.md` (the registered source), a report at `2_work/answer_reports/answers_alta_en_gap_resolution_report.md`, the brief rewritten in the places the answers fill, and `2_work/knowledge_state.md` and `.sentinel/state/discovery/development_readiness.json` refreshed |
 
 Real result (abridged):
 
 ```json
 {
   "change_id": "CHG-001",
-  "path": ".../07_changes/00_client_responses/answers_alta_en_gap_resolution_report.md",
+  "path": ".../2_work/answer_reports/answers_alta_en_gap_resolution_report.md",
   "closed": ["GAP-USERS", "GAP-ACCEPTANCE"],
   "answered": [],
   "partially_closed": [],
@@ -325,7 +330,7 @@ Specs should only be written on a mature requirement.
 
 | In | Out |
 |---|---|
-| The gaps and the brief | `workspaces/ALTA_PROV/01_discovery/requirement_maturity_report.md` (domain readiness and the verdict) and the readiness matrix `01_discovery/development_readiness.json`, which shows, per lens, what is confirmed, assumed or open |
+| The gaps and the brief | `workspaces/_own/projects/ALTA_PROV/2_work/requirement_maturity_report.md` (domain readiness and the verdict) and the readiness matrix `.sentinel/state/discovery/development_readiness.json`, which shows, per lens, what is confirmed, assumed or open |
 
 Real result (abridged):
 
@@ -364,7 +369,7 @@ The PRD is the readable product document; the spec units are small pieces an imp
 
 | In | Out |
 |---|---|
-| The brief and the confirmed requirements | The PRD `workspaces/ALTA_PROV/03_specs/prd.md`, an index `03_specs/specs.md`, and one spec unit per confirmed requirement under `03_specs/units/` (here `SPEC-U-001.md`) |
+| The brief and the confirmed requirements | The PRD `workspaces/_own/projects/ALTA_PROV/3_deliverables/prd/prd.md`, an index `3_deliverables/specs/specs.md`, and one spec unit per confirmed requirement under `3_deliverables/specs/units` (here `SPEC-U-001.md`) |
 
 Real result (abridged):
 
@@ -372,8 +377,8 @@ Real result (abridged):
 {
   "prd_id": "PRD-001",
   "spec_id": "SPEC-001",
-  "prd_path": ".../03_specs/prd.md",
-  "path": ".../03_specs/specs.md",
+  "prd_path": ".../3_deliverables/prd/prd.md",
+  "path": ".../3_deliverables/specs/specs.md",
   "prd_section_readiness": { "coverage_score": 0.385, "sections_populated": 5, "sections_total": 13, "...": "..." },
   "warnings": [ "PRD section 2 (Scope) is below threshold; feed it via `GAP-PRODUCT-ASIS-TOBE`.", "..." ],
   "specs_gate": { "threshold": 0.75, "strict": false, "below_threshold": true }
@@ -395,7 +400,7 @@ The team builds from stories, not from a PRD.
 
 | In | Out |
 |---|---|
-| The PRD and the spec units | Under `workspaces/ALTA_PROV/04_backlog/`: the epic `EPIC-001.md`, one file per story (`US-001.md`), the board `BACKLOG.md` and the build order `SLICE-PLAN.md` (the [slice plan](01-what-is-ignite-sentinel.md#glossary)); also `08_context_packs/implementation_readiness.json` and `slice_plan.json` |
+| The PRD and the spec units | Under `workspaces/_own/projects/ALTA_PROV/3_deliverables/backlog`: the epic `EPIC-001.md`, one file per story (`US-001.md`), the board `BACKLOG.md` and the build order `SLICE-PLAN.md` (the [slice plan](01-what-is-ignite-sentinel.md#glossary)); also `.sentinel/state/backlog/implementation_readiness.json` and `slice_plan.json` |
 
 Real result of `/backlog` (abridged):
 
@@ -404,11 +409,11 @@ Real result of `/backlog` (abridged):
   "epic_id": "EPIC-001",
   "story_id": "US-001",
   "acceptance_id": "AC-001",
-  "path": ".../04_backlog/EPIC-001.md",
+  "path": ".../3_deliverables/backlog/EPIC-001.md",
   "story_count": "1",
   "epic_count": "1",
-  "backlog_board": ".../04_backlog/BACKLOG.md",
-  "slice_plan": ".../04_backlog/SLICE-PLAN.md"
+  "backlog_board": ".../3_deliverables/backlog/BACKLOG.md",
+  "slice_plan": ".../3_deliverables/backlog/SLICE-PLAN.md"
 }
 ```
 
@@ -435,7 +440,7 @@ Each story should be small, valuable and testable before a team takes it.
 
 | In | Out |
 |---|---|
-| The backlog | Test cases under `workspaces/ALTA_PROV/05_quality/` (here `TC-001.md`) and the audit `05_quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing) |
+| The backlog | Test cases under `workspaces/_own/projects/ALTA_PROV/3_deliverables/tests` (here `TC-001.md`) and the audit `2_work/quality/backlog_readiness_audit.md`, which scores each story ([INVEST, SPIDR](01-what-is-ignite-sentinel.md#glossary), vertical slicing) |
 
 Real result (abridged):
 
@@ -443,7 +448,7 @@ Real result (abridged):
 {
   "test_cases": ["TC-001"],
   "count": 1,
-  "audit": ".../05_quality/backlog_readiness_audit.md",
+  "audit": ".../2_work/quality/backlog_readiness_audit.md",
   "verdict": "PARTIAL",
   "story_quality": {
     "US-001": { "score": 0.833, "status": "WARN", "verdict": "review-before-handoff", "threshold": 0.8, "...": "..." }
@@ -468,7 +473,7 @@ Before you hand off, check that everything is linked, healthy and consistent.
 
 | In | Out |
 |---|---|
-| The whole workspace | The trace graph and matrix under `workspaces/ALTA_PROV/06_traceability/` (`traceability_graph.json`, `traceability_graph.md`, `traceability_matrix.md`) and the health report `health_report.md` / `health_report.json` in the same folder |
+| The whole workspace | The trace matrix and graph under `workspaces/_own/projects/ALTA_PROV/3_deliverables/traceability` (`traceability_matrix.md`, `traceability_graph.md`; the graph data is `.sentinel/state/traceability_graph.json`) and the health report `2_work/health/health_report.md` (its data: `.sentinel/state/health_report.json`) |
 
 Real results: `/health` answered
 
@@ -513,31 +518,32 @@ Real results: `/health` answered
 
 **Tell the assistant:** "The project is already under way. I have the original request, the committee minutes and the backlog the team built. Where do I start?"
 
-Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) uses the same walk, with one difference in step 2: load the main request with `/ingest`, then every other document with `/sync`, one at a time. A real run on the same project, with the committee minutes and a backlog built outside Sentinel (in a clone, the two example files are `tests/fixtures/inc9b/minutes_committee_en.md` and `tests/fixtures/inc9b/backlog_external_alta_en.md`; save them in `input/`):
+Door 2 of [Where do I start?](01-what-is-ignite-sentinel.md#where-do-i-start) uses the same walk, with one difference in step 2: load the main request with `/ingest`, then every other document with `/sync`, one at a time. A file from a folder outside the root needs its kind (`--kind meetings`, `--kind product`, ...): it decides the kind folder the copy goes to. If you drop the files into their kind folders yourself instead, one bare `/sync ALTA_PROV` registers them all where they are. A real run on the same project, with the committee minutes and a backlog built outside Sentinel (in a clone, the two example files are `tests/fixtures/inc9b/minutes_committee_en.md` and `tests/fixtures/inc9b/backlog_external_alta_en.md`; save them in `../compras/`):
 
 ```text
 /init ALTA_PROV
-/ingest ALTA_PROV --source input/request_alta_en.md
-/sync ALTA_PROV --source input/minutes_committee_en.md
-/sync ALTA_PROV --source input/backlog_external_alta_en.md
+/ingest ALTA_PROV --source ../compras/request_alta_en.md
+/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings
+/sync ALTA_PROV --source ../compras/backlog_external_alta_en.md --kind product
 /brief ALTA_PROV --profile UI --genesis brownfield-extension
 ```
 
 | What | Which command | Role it gets | Where it lands |
 |---|---|---|---|
-| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `00_raw/request_alta_en.md` |
-| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `07_changes/01_meetings/minutes_committee_en.md` |
-| The backlog the team built | `/sync` | Source `F-03`, authority `unclassified` | `07_changes/03_domain_updates/backlog_external_alta_en.md` |
+| The main request: the original or the most complete document | `/ingest` | The request: source `F-01`, authority `client_document` | `1_sources/request/request_alta_en.md` |
+| Meeting minutes | `/sync` | Source `F-02`, authority `minutes` | `1_sources/meetings/minutes_committee_en.md` |
+| The backlog the team built | `/sync --kind product` | Source `F-03`, authority `client_document` (the default of `product/`) | `1_sources/product/backlog_external_alta_en.md` |
 
-Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The result of the backlog also says what to do with its role:
+Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the document touches, for example `"affected": ["GAP-001", "DEC-001", "DISC-003", "REQ-001"]`. The kind folder gives each source its authority, as the result of the backlog shows:
 
 ```json
 "source_authority": {
   "source_id": "F-03",
-  "authority": "unclassified",
-  "next_step": "F-03 has no source kind (authority `unclassified`), so no precedence rule can settle a contradiction it takes part in. Set it: /sources ALTA_PROV --id F-03 --authority KIND (minutes, decision_record, client_document, interaction, tech_lead, spec, ...)."
+  "authority": "client_document"
 }
 ```
+
+A file dropped at the root of `1_sources/` has no kind: it registers as `unsorted` with authority `unclassified`, stays out of cross-reads and precedence, and `/status` and `/next` ask you to sort it with `/sources ALTA_PROV --id F-NN --kind KIND`, which moves it into its folder. A finer authority within a kind is set with `/sources ALTA_PROV --id F-NN --authority KIND`.
 
 - **Genesis.** If the system already exists and the project adds to it, use `--genesis brownfield-extension`; the other values are in step 3. The brief then lists `F-01`, `F-02` and `F-03` under its sources.
 - **What is lost.** The minutes changed no question and no document: Sentinel printed `sentinel warning: Prose is stored and indexed, not interpreted: 1 line(s) changed nothing. Rewrite them as gap answers (### GAP-...) or pass a cited analysis with /sync --source NOTE --analysis FILE.` The backlog printed the same warning for 10 lines. Sentinel does not turn stories from Jira, Azure DevOps or a spreadsheet into its own stories: the file is evidence, and Sentinel writes its own backlog later from the brief and the specs. A decision in the old material that still holds must be written as an answer to the matching question, with its source.
@@ -548,7 +554,7 @@ Each `/sync` opens an event record (`EVT-001`, `EVT-002`) and names what the doc
 
 **Tell the assistant:** "What should I do now?" (after the client answered)
 
-After the answers of step 6 (`/resolve-gaps ALTA_PROV --source input/answers_alta_en.md`), `/next` does not name `/specs` yet. It asks for the review (real result):
+After the answers of step 6 (`/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md`), `/next` does not name `/specs` yet. It asks for the review (real result):
 
 ```json
 {
@@ -578,18 +584,18 @@ The commands of the walk, and the ones you reach next, with the example project:
 |---|---|
 | Check that Sentinel works | `/doctor` |
 | Start a project | `/init ALTA_PROV` |
-| Load the client's request | `/ingest ALTA_PROV --source input/request_alta_en.md` |
+| Load the client's request | `/ingest ALTA_PROV --source ../compras/request_alta_en.md` |
 | Confirm what kind of system it is (once) | `/brief ALTA_PROV --profile UI --genesis greenfield` |
 | Know what to do next | `/next ALTA_PROV` |
 | Get the questions to send to the client | `/export ALTA_PROV --artifact gaps --format interview` |
-| Process the client's answers | `/resolve-gaps ALTA_PROV --source input/answers_alta_en.md` |
-| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source input/minutes_committee_en.md` |
+| Process the client's answers | `/resolve-gaps ALTA_PROV --source ../compras/answers_alta_en.md` |
+| Bring in a meeting note, an email or a new document version | `/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings` |
 | Check whether it is ready for specs | `/maturity ALTA_PROV` |
 | Write the PRD, the backlog and the test cases | `/specs ALTA_PROV`, then `/backlog ALTA_PROV`, then `/quality ALTA_PROV` |
 | See where the project stands | `/status ALTA_PROV` |
 | Review a document in your browser | `/view ALTA_PROV --artifact brief` |
 | See all projects of this client | `/dashboard` |
-| A change or new feature on something that already exists | `/ingest ALTA_PROV --source input/change-note.md --change` (walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
+| A change or new feature on something that already exists | `/ingest ALTA_PROV --source ../compras/change-note.md --change` (walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists)) |
 | Cross a change request with the existing system, the new prototype and itself | Say "cross the request with the prototype"; `/cross ALTA_PROV --change CHG-001` (the existing system is crossed by `/harvest --change`) |
 | Extract a change request element by element | `/extract ALTA_PROV --change CHG-001` |
 
@@ -597,23 +603,60 @@ Every command, with its options and what it refuses, is in the [command referenc
 
 ## Organizing folders: one per client, one workspace per project
 
-The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project under its `workspaces/` folder. A good habit is **one root folder per client** and **one workspace per project** of that client:
+The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project folder under its `workspaces/` folder, and every project folder has the same layout, organized by who uses each part.
+
+**The four doors.**
+
+- `1_sources/`: everything you give, one folder per kind of document. These files are yours. Sentinel writes there only to mask a secret in place, to copy once a file you pass from outside the root, to keep the dated copy of answers you typed in `2_work/`, and to move a file when you sort it.
+- `2_work/`: what you review and answer while the requirement matures: `gaps.md`, the question round, decisions, and the reports of each answer, sync and audit.
+- `3_deliverables/`: what you hand over: the brief, the PRD, the specs, the backlog, the test cases, the traceability, the HTML views and the exports. A release series from `/split` goes under `3_deliverables/releases/R<n>/`.
+- `4_changes/CHG-NNN/`: one change on something already built, with its own `1_sources/`, `2_work/` and `3_deliverables/`. In this release the stories of a change still live in the project backlog, tagged with the change; an explicit step that closes a change comes in a later release.
+
+Sentinel keeps its own files in `.sentinel/`: `.sentinel/state/` is versioned (the project state, the source list, the trace graph, the logs) and `.sentinel/cache/` is rebuildable and git-ignored (the search index, the context packs, the unmasked originals of masked files). You never edit either. Next to the doors sit your settings, `sentinel.config.yaml`, and a `README.md` index headed "Generated by Sentinel — do not edit": the four doors, the kinds with how many sources each holds, the files still waiting for a kind, the deliverables with their status, the changes and the next step.
+
+**The nine kinds.** The folder you drop a file in declares what it is. The kind gives the source its default authority (which source wins a contradiction) and the search domain it is indexed under.
+
+| Folder | What to drop | Compras example |
+|---|---|---|
+| `request/` | The client's request, as it arrived | The supplier-registration request |
+| `answers/` | Answers to gaps, from the client or a domain owner | The Head of Purchasing's answered interview script |
+| `meetings/` | Transcripts and minutes | The purchasing committee minutes |
+| `conversations/` | BA or team notes; Slack, mail or Teams threads | A mail thread with Accounts Payable about the tax id check |
+| `design/` | Prototypes, system design, journeys, UX documents | The HTML prototype of the registration form |
+| `technology/` | As-is surveys, SAD, API contracts, data dictionaries | The supplier API contract, or the as-is SAD of the supplier master |
+| `regulations/` | Laws, norms, standards | The supplier tax-registration norm |
+| `product/` | Business and product context, prior briefs and plans | The backlog the team built before Sentinel, or the brief of the previous release |
+| `quality/` | Test strategy, non-functional requirements, QA context | The purchasing test strategy |
+
+A file you drop in its folder is the source: a bare `/sync ALTA_PROV` registers every new file under `1_sources/` where it is, with nothing copied. A file from a folder outside the root needs its kind: `/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings` copies it once into `meetings/` (refused without `--kind`, with the list of kinds). `/ingest` puts its file in `request/` and `/resolve-gaps` in `answers/` unless told otherwise.
+
+**Unsorted files.** A file at the root of `1_sources/`, or in a folder that is not one of the nine, registers as kind `unsorted` with authority `unclassified`. It is indexed, but kept out of cross-reads and of the precedence rules, and `/status` and `/next` ask you to sort it with `/sources ALTA_PROV --id F-NN --kind KIND`, which moves it into the kind folder and keeps its old path as an alias.
+
+**The client level.** Projects live under a client folder:
 
 ```text
-C:\clients\demo-compras\       the folder you open: one client
-├── input\                     the client's files before you load them (optional)
-├── dashboard.html             /dashboard: every project of this client side by side
+C:\work\                          the folder you open: the root
+├── dashboard.html                /dashboard: every project of this root side by side
 └── workspaces\
-    ├── ALTA_PROV\             /init ALTA_PROV
-    ├── CATALOGO\              /init CATALOGO
-    └── REPORTES\              /init REPORTES
+    ├── _own\                     the default client: projects created without --client
+    │   └── projects\
+    │       └── LAB\              /init LAB
+    └── COMPRAS\                  a client folder
+        ├── CLIENT.md             generated index of the client
+        ├── .gitignore
+        ├── .sentinel\state\client.json
+        └── projects\
+            ├── ALTA_PROV\        /init ALTA_PROV --client COMPRAS
+            └── CATALOGO\         /init CATALOGO --client COMPRAS
 ```
 
-- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`ALTA_PROV`, not `ALTA_PROV_COMPRAS_2026`).
-- **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
-- **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
-- **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
-- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
+- **`/init ALTA_PROV --client COMPRAS`** creates the project under `workspaces/COMPRAS/projects/ALTA_PROV/`. Without `--client` it goes under `workspaces/_own/projects/`, as in the walk above. `_own`, `_template`, `projects` and `library` are reserved names.
+- **A folder is a client when it holds `.sentinel/state/client.json`.** The client folder also gets `CLIENT.md` (a generated index, not to edit), its own `.gitignore` and `projects/`.
+- **The project id is unique across all clients.** Every command takes only the project id (`/status ALTA_PROV`), never the client, so keep the id short (`ALTA_PROV`, not `ALTA_PROV_COMPRAS_2026`).
+- **`/dashboard` shows every project of the root.** It covers every workspace under the folder you run it from and writes `dashboard.html` there.
+- **Each project is independent.** It has its own questions, brief, backlog and links. For now, material that serves two projects is loaded into each; a shared client library, where a document is stored once and linked by the projects that use it, comes in a later release.
+- **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client shares the clone's `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
+- **The client folder is the unit a team versions in git**: see [Versioning your workspaces](20-appendix-customization-team.md#option-3-one-private-repository-per-client-folder).
 
 ## If something does not go as expected
 

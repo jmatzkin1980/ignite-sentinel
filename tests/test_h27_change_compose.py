@@ -6,6 +6,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, complete_extraction, export_final_brief, run_cli, run_ok, waive_coherence, waive_crosses  # noqa: E402
@@ -42,18 +43,17 @@ class BorrWithPrd(SnapshotWorkspaceCase):
         super().setUp()
         forget_read_snapshots()
         self.base = workspace_path("BORR")
-        self.prd = self.base / "03_specs" / CID / "prd.md"
+        self.prd = layout.artifact_path(self.base, "prd", change=CID)
 
     def test_change_compose_writes_change_prd(self):
         self.assertTrue(self.prd.is_file())
         out = json.loads(run_ok(["compose", "BORR", "--source", draft("b.json", QUOTE), "--change", CID]))
         self.assertEqual(len(out["accepted"]), 1)
         self.assertIn("### Agent Composition", self.prd.read_text(encoding="utf-8"))
-        folder = self.base / "03_specs" / CID / "compositions"
-        self.assertTrue((folder / "accepted_blocks.json").is_file())
-        self.assertTrue((folder / "composition_report.md").read_text(encoding="utf-8").startswith("# PRD Composition Report - BORR / CHG-001"))
-        self.assertFalse((self.base / "03_specs" / "compositions").exists())
-        state = read_json(self.base / "state.json", {})
+        self.assertTrue(layout.artifact_path(self.base, "accepted_blocks", change=CID).is_file())
+        self.assertTrue(layout.artifact_path(self.base, "composition_report", change=CID).read_text(encoding="utf-8").startswith("# PRD Composition Report - BORR / CHG-001"))
+        self.assertFalse((layout.artifact_path(self.base, "compositions_dir")).exists())
+        state = read_json(self.base / layout.rel("state"), {})
         self.assertEqual(state["changes"][CID]["composition"]["count"], 1)
         self.assertNotIn("prd_composition_count", state)
         edges = [e for e in load_graph("BORR")["edges"] if e["relation"] == "composed_by"]
@@ -68,21 +68,21 @@ class BorrWithPrd(SnapshotWorkspaceCase):
         text = self.prd.read_text(encoding="utf-8")
         self.assertIn("### Agent Composition", text)
         self.assertIn(QUOTE, text)
-        self.assertTrue((self.base / "03_specs" / CID / "compositions" / "regeneration_report.md").is_file())
+        self.assertTrue((layout.artifact_path(self.base, "composition_regeneration_report", change=CID)).is_file())
 
     def test_specs_change_without_compositions_unchanged(self):
         forget_read_snapshots()
         write_change_prd("BORR", CID)
         self.assertEqual(self.prd.read_text(encoding="utf-8"), render_change_prd("BORR", CID))
-        self.assertFalse((self.base / "03_specs" / CID / "compositions").exists())
+        self.assertFalse((layout.artifact_path(self.base, "compositions_dir", change=CID)).exists())
 
     def test_second_compose_merges_onto_the_first(self):
         run_ok(["compose", "BORR", "--source", draft("b.json", QUOTE), "--change", CID])
         forget_read_snapshots()
         run_ok(["compose", "BORR", "--source", draft("c.json", QUOTE, "Second narrative sentence for the same section."), "--change", CID])
-        blocks = read_json(self.base / "03_specs" / CID / "compositions" / "accepted_blocks.json", [])
+        blocks = read_json(layout.artifact_path(self.base, "accepted_blocks", change=CID), [])
         self.assertEqual(len(blocks), 2)
-        self.assertEqual(read_json(self.base / "state.json", {})["changes"][CID]["composition"]["count"], 2)
+        self.assertEqual(read_json(self.base / layout.rel("state"), {})["changes"][CID]["composition"]["count"], 2)
 
 
 class BorrWithoutPrd(SnapshotWorkspaceCase):
@@ -100,14 +100,14 @@ class BorrWithoutPrd(SnapshotWorkspaceCase):
             apply_prd_composition("BORR", Path("b.json"), CID)
         self.assertEqual(str(caught.exception), "CHG-001 todavía no tiene PRD para componer")
         self.assertEqual(caught.exception.next_step, "/specs BORR --change CHG-001")
-        changes = read_json(workspace_path("BORR") / "state.json", {})["changes"]
+        changes = read_json(workspace_path("BORR") / layout.rel("state"), {})["changes"]
         changes[CID]["language"] = "en"
         update_state("BORR", changes=changes)
         forget_read_snapshots()
         with self.assertRaises(GateRefusal) as caught:
             apply_prd_composition("BORR", Path("b.json"), CID)
         self.assertEqual(str(caught.exception), "CHG-001 has no PRD to compose yet")
-        self.assertFalse((workspace_path("BORR") / "03_specs" / CID / "compositions").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "compositions_dir", change=CID)).exists())
 
 
 class MixWithChangePrd(SnapshotWorkspaceCase):
@@ -126,17 +126,17 @@ class MixWithChangePrd(SnapshotWorkspaceCase):
         """RF 2: a quote that exists only in the project's raw cannot ground a block of the change."""
         cid = type(self).cid
         base = workspace_path("MIX")
-        grounding = change_grounding_text("MIX", cid) + (base / "03_specs" / cid / "specs.md").read_text(encoding="utf-8")
-        raw = "\n".join(p.read_text(encoding="utf-8") for p in sorted((base / "00_raw").rglob("*.md")))
+        grounding = change_grounding_text("MIX", cid) + (layout.artifact_path(base, "specs", change=cid)).read_text(encoding="utf-8")
+        raw = "\n".join(p.read_text(encoding="utf-8") for p in sorted((layout.artifact_path(base, "sources_root")).rglob("*.md")))
         quote = next(ln.strip() for ln in raw.splitlines() if len(ln.strip()) > 25 and ln.strip() not in grounding)
-        prd = base / "03_specs" / cid / "prd.md"
+        prd = layout.artifact_path(base, "prd", change=cid)
         before = sha(prd)
         code, out = run_cli(["compose", "MIX", "--source", draft("m.json", quote), "--change", cid])
         self.assertNotEqual(code, 0)
         self.assertEqual(sha(prd), before)
-        report = base / "03_specs" / cid / "compositions" / "composition_report.md"
+        report = layout.artifact_path(base, "composition_report", change=cid)
         self.assertIn("citation not found verbatim", report.read_text(encoding="utf-8"))
-        self.assertFalse((base / "03_specs" / cid / "compositions" / "accepted_blocks.json").exists())
+        self.assertFalse((layout.artifact_path(base, "accepted_blocks", change=cid)).exists())
 
 
 class ProjectComposeBytes(SnapshotWorkspaceCase):

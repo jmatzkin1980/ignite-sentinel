@@ -41,6 +41,9 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO_ROOT / "tests" / "evals"))
 import report_store  # noqa: E402
 
+sys.path.insert(0, str(REPO_ROOT))
+from sentinel.core.paths import is_client_dir  # noqa: E402
+
 PROTECTED_PARTS = {".venv", ".git", "docs", "node_modules"}
 ROOT_DIR_PATTERNS = ("dist", "build", "*.egg-info", "PATHFINDER-*")
 ROOT_FILE_PATTERNS = ("*.pyz", "dashboard.html")
@@ -176,6 +179,26 @@ def report_candidates(reports_dir: Path, keep: int) -> list[Candidate]:
     return out
 
 
+def _project_dirs(workspaces: Path) -> list[Path]:
+    """The project folders under ``workspaces/``: ``<client>/projects/<pid>`` (H29a) or a flat 0.5x ``<pid>``."""
+    found: list[Path] = []
+    for entry in sorted(workspaces.iterdir()):
+        if not entry.is_dir() or entry.is_symlink() or entry.name == "_template":
+            continue
+        projects = entry / "projects"
+        if is_client_dir(entry) and projects.is_dir():  # a client folder: its projects
+            found.extend(p for p in sorted(projects.iterdir()) if p.is_dir() and not p.is_symlink())
+        elif not is_client_dir(entry):  # a flat 0.5x project, even one holding a `.sentinel/` (themes, a refused lock)
+            found.append(entry)
+    return found
+
+
+def _looks_like_project(path: Path) -> bool:
+    """A Sentinel project folder: the 0.5x ``00_raw`` + ``01_discovery``, or the v2 ``1_sources`` + ``2_work``."""
+    return path.is_dir() and (((path / "00_raw").is_dir() and (path / "01_discovery").is_dir())
+                              or ((path / "1_sources").is_dir() and (path / "2_work").is_dir()))
+
+
 def _is_workspace_leftover(path: Path) -> bool:
     workspaces = path / "workspaces"
     if not workspaces.is_dir():
@@ -183,15 +206,14 @@ def _is_workspace_leftover(path: Path) -> bool:
     others = [child for child in path.iterdir() if child.name != "workspaces"]
     if any(child.is_dir() for child in others):
         return False
-    projects = list(workspaces.iterdir())
-    return bool(projects) and all(
-        p.is_dir() and (p / "00_raw").is_dir() and (p / "01_discovery").is_dir() for p in projects
-    )
+    projects = _project_dirs(workspaces)
+    return bool(projects) and all(_looks_like_project(p) for p in projects)
 
 
 def _is_gaps_only_leftover(path: Path) -> bool:
+    """Only the discovery folder (0.5x ``01_discovery``, v2 ``2_work``), empty or holding just ``gaps.md``."""
     children = list(path.iterdir())
-    if len(children) != 1 or children[0].name != "01_discovery" or not children[0].is_dir():
+    if len(children) != 1 or children[0].name not in ("01_discovery", "2_work") or not children[0].is_dir():
         return False
     return [c.name for c in children[0].iterdir()] in ([], ["gaps.md"])
 
@@ -220,11 +242,7 @@ def workspace_candidates(repo: Path) -> list[Candidate]:
     root = repo / "workspaces"
     if not root.is_dir():
         return []
-    return [
-        Candidate(p, _size(p), "user workspace (needs confirmation)", "workspace")
-        for p in sorted(root.iterdir())
-        if p.is_dir() and not p.is_symlink() and p.name != "_template"
-    ]
+    return [Candidate(p, _size(p), "user workspace (needs confirmation)", "workspace") for p in _project_dirs(root)]
 
 
 def plan(

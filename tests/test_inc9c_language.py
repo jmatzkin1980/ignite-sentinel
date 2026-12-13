@@ -13,6 +13,8 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
@@ -43,7 +45,7 @@ def cli(argv: list[str]) -> tuple[int, str, str]:
 
 
 def set_language(project_id: str, language: str) -> None:
-    path = Path("workspaces") / project_id / "state.json"
+    path = workspace_path(project_id) / layout.rel("state")
     state = json.loads(path.read_text(encoding="utf-8"))
     state["project_language"] = language
     path.write_text(json.dumps(state, indent=2), encoding="utf-8")
@@ -55,7 +57,7 @@ class LanguageTests(SnapshotWorkspaceCase):
         build_matured_workspace("LANG", RAW, gap_acceptance_answer(EARS))
 
     def test_en_workspace_brief_has_no_spanish_section_titles(self) -> None:
-        text = (self.temp / "workspaces" / "LANG" / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("LANG", self.temp), "brief")).read_text(encoding="utf-8")
         self.assertIn("## 1. Identity and Value", text)
         for title in SPANISH_TITLES:
             self.assertNotIn(title, text)
@@ -63,15 +65,15 @@ class LanguageTests(SnapshotWorkspaceCase):
     def test_es_workspace_brief_keeps_spanish_titles(self) -> None:
         set_language("LANG", "es")
         run_ok(["brief", "LANG"])
-        text = (self.temp / "workspaces" / "LANG" / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("LANG", self.temp), "brief")).read_text(encoding="utf-8")
         self.assertIn("## 1. Identidad y Valor", text)
         self.assertIn("## 4. Lente de Diseno: Flujos y Resiliencia UX", text)
 
     def test_en_brief_titles_parse_back_and_spanish_still_parse(self) -> None:
-        en = (self.temp / "workspaces" / "LANG" / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        en = (layout.artifact_path(workspace_path("LANG", self.temp), "brief")).read_text(encoding="utf-8")
         set_language("LANG", "es")
         run_ok(["brief", "LANG"])
-        es = (self.temp / "workspaces" / "LANG" / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        es = (layout.artifact_path(workspace_path("LANG", self.temp), "brief")).read_text(encoding="utf-8")
         for text in (en, es):
             model = brief_model.parse_brief(text)
             self.assertEqual(set(brief_model.LENSES), {lens for lens in brief_model.LENSES if model.lens_body(lens).strip()})

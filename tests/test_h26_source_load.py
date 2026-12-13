@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -45,7 +46,7 @@ class SourceLoad(SnapshotWorkspaceCase):
     def test_load_baseline_copies_registers_and_indexes(self):
         out = run_ok(["sources", "BORR", "--load", str(SAD), "--role", "linea_de_base", "--change", "CHG-001"])
         result = json.loads(out)
-        copy = workspace_path("BORR") / "00_raw" / "06_baseline" / "sad-compras.md"
+        copy = layout.artifact_path(workspace_path("BORR"), "raw_baseline", name="sad-compras.md")
         self.assertTrue(copy.is_file())
         self.assertFalse(result["in_place"])
         self.assertFalse(result["reused"])
@@ -58,20 +59,21 @@ class SourceLoad(SnapshotWorkspaceCase):
         self.assertIn("rol: linea_de_base" if _language("BORR") == "es" else "role: linea_de_base", log)
 
     def test_load_in_place_registers_hand_copied_file(self):
-        folder = workspace_path("BORR") / "00_raw" / "02_technology_context"
+        folder = layout.artifact_path(workspace_path("BORR"), "raw_technology_context")
         folder.mkdir(parents=True, exist_ok=True)
         hand = folder / "sad-a-mano.md"
         shutil.copy(SAD, hand)
-        before = sorted(p.name for p in (workspace_path("BORR") / "00_raw").rglob("*") if p.is_file())
+        before = sorted(p.name for p in (layout.artifact_path(workspace_path("BORR"), "sources_root")).rglob("*") if p.is_file())
         result = load("BORR", hand, "linea_de_base", "CHG-001")
-        after = sorted(p.name for p in (workspace_path("BORR") / "00_raw").rglob("*") if p.is_file())
+        after = sorted(p.name for p in (layout.artifact_path(workspace_path("BORR"), "sources_root")).rglob("*") if p.is_file())
         self.assertTrue(result["in_place"])
         self.assertEqual(before, after)
-        self.assertFalse((workspace_path("BORR") / "00_raw" / "06_baseline").exists())
-        self.assertIn("02_technology_context/sad-a-mano.md", result["path"])
+        if layout.rel("raw_baseline") != layout.rel("raw_technology_context"):  # v2: the baseline is the technology folder
+            self.assertFalse((layout.artifact_path(workspace_path("BORR"), "raw_baseline")).exists())
+        self.assertIn(layout.rel("raw_technology_context", name="sad-a-mano.md"), result["path"])
 
     def test_load_rejects_harvest_copy(self):
-        folder = workspace_path("BORR") / "00_raw" / "02_technology_context" / "harvest"
+        folder = layout.artifact_path(workspace_path("BORR"), "raw_harvest_dir")
         folder.mkdir(parents=True, exist_ok=True)
         copy = folder / "harvest.md"
         copy.write_text("# Lectura de Sentinel\n\nAlta de proveedores.\n", encoding="utf-8")
@@ -90,11 +92,11 @@ class SourceLoad(SnapshotWorkspaceCase):
         self.assertEqual(first["source_id"], second["source_id"])
         sources = list_changes("BORR")["CHG-001"]["sources"]
         self.assertEqual(sources.count(first["source_id"]), 1)
-        self.assertFalse((workspace_path("BORR") / "00_raw" / "06_baseline" / "otro-nombre.md").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "raw_baseline", name="otro-nombre.md")).exists())
 
     def test_load_in_place_reused_content_attaches_path(self):
         first = load("BORR", SAD, "linea_de_base", "CHG-001")
-        folder = workspace_path("BORR") / "00_raw" / "02_technology_context"
+        folder = layout.artifact_path(workspace_path("BORR"), "raw_technology_context")
         folder.mkdir(parents=True, exist_ok=True)
         hand = folder / "sad-a-mano.md"
         shutil.copy(SAD, hand)
@@ -103,7 +105,7 @@ class SourceLoad(SnapshotWorkspaceCase):
         self.assertTrue(second["in_place"])
         self.assertEqual(first["source_id"], second["source_id"])
         row = next(r for r in _rows("BORR") if r["id"] == first["source_id"])
-        self.assertTrue(any(p.endswith("02_technology_context/sad-a-mano.md") for p in row["paths"] + row["copies"]))
+        self.assertTrue(any(p.endswith(layout.rel("raw_technology_context", name="sad-a-mano.md")) for p in row["paths"] + row["copies"]))
 
     def test_harvest_rule_is_the_workspace_folder_only(self):
         other = Path.cwd() / "harvest" / "sad.md"
@@ -165,10 +167,10 @@ class SourceLoad(SnapshotWorkspaceCase):
         row = next(r for r in _rows("PROJ") if r["id"] == result["source_id"])
         self.assertEqual(row["role"], "linea_de_base")
         self.assertEqual(read_state("PROJ").get("changes", {}), before)
-        self.assertTrue((workspace_path("PROJ") / "00_raw" / "06_baseline" / "sad-compras.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path("PROJ"), "raw_baseline", name="sad-compras.md")).is_file())
 
     def test_in_place_non_utf8_is_refused_without_a_row(self):  # final review 4
-        folder = workspace_path("BORR") / "00_raw" / "02_technology_context"
+        folder = layout.artifact_path(workspace_path("BORR"), "raw_technology_context")
         folder.mkdir(parents=True, exist_ok=True)
         bad = folder / "sad-latin1.md"
         bad.write_bytes("Línea de base de compras: proveedores dados de alta.".encode("latin-1"))

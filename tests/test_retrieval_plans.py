@@ -10,6 +10,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.generation import build_specs_generation_context
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -56,7 +58,7 @@ class RetrievalPlanTests(unittest.TestCase):
         self.assertEqual(main(["resolve-gaps", project_id, "--source", str(self.answers)]), 0)
         self.assertEqual(main(["brief", project_id]), 0)
         self.assertEqual(main(["specs", project_id]), 0)
-        return self.temp / "workspaces" / project_id
+        return workspace_path(project_id, self.temp)
 
     def test_specs_pack_uses_query_from_declarative_json(self):
         workspace = self.prepare_project("PLAN_JSON")
@@ -67,15 +69,15 @@ class RetrievalPlanTests(unittest.TestCase):
         data["sections"]["strategic_foundation"]["query"] = "custom strategic retrieval needle"
         (plans_dir / "specs_generation.json").write_text(json.dumps(data), encoding="utf-8")
 
-        pack = build_specs_generation_context("PLAN_JSON", (workspace / "02_requirements" / "requirements.md").read_text(encoding="utf-8"), retrieval_plans_dir=plans_dir)
+        pack = build_specs_generation_context("PLAN_JSON", (layout.artifact_path(workspace, "requirements")).read_text(encoding="utf-8"), retrieval_plans_dir=plans_dir)
 
         self.assertEqual(pack["sections"]["strategic_foundation"]["query"], "custom strategic retrieval needle")
-        written = json.loads((workspace / "08_context_packs" / "specs_generation.json").read_text(encoding="utf-8"))
+        written = json.loads((layout.artifact_path(workspace, "specs_generation")).read_text(encoding="utf-8"))
         self.assertEqual(written["sections"]["strategic_foundation"]["query"], "custom strategic retrieval needle")
 
     def test_generation_pack_results_include_valid_read_plan_anchors(self):
         workspace = self.prepare_project("PLAN_READ")
-        pack = json.loads((workspace / "08_context_packs" / "specs_generation.json").read_text(encoding="utf-8"))
+        pack = json.loads((layout.artifact_path(workspace, "specs_generation")).read_text(encoding="utf-8"))
 
         read_plans = [
             result["read_plan"]

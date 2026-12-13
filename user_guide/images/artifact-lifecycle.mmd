@@ -1,17 +1,14 @@
 flowchart TD
-    ROOT["Workspace root: state.json, config, .sentinel/<br/>/init"]
-    ROOT --> RAW["00_raw/ - raw evidence<br/>/ingest, /sources, /harvest, /stakeholders"]
-    RAW --> DISC["01_discovery/ - gaps and reviews<br/>the four above, plus /resolve-gaps, /sync,<br/>/maturity and the review commands:<br/>/annotate, /challenge, /scrutinize,<br/>/assume, /self-review"]
-    DISC --> REQ["02_requirements/ - the brief<br/>/brief, /split, /prototype"]
-    REQ --> SPECS["03_specs/ - PRD and specs<br/>/specs, /compose"]
-    SPECS --> BACK["04_backlog/ - stories<br/>/backlog, /story-status, /refine-backlog"]
-    BACK --> QUAL["05_quality/ - test cases<br/>/quality"]
+    ROOT["workspaces/#lt;CLIENT#gt;/projects/<br/>#lt;PROJECT_ID#gt;/<br/>sentinel.config.yaml, README.md<br/>/init"]
+    ROOT --> SRC["1_sources/#lt;kind#gt;/ - what you give<br/>request, answers, meetings, conversations, design,<br/>technology, regulations, product, quality<br/>/ingest, /sync, /sources, /resolve-gaps"]
+    SRC --> WORK["2_work/ - what you review and answer<br/>gaps.md, decisions, reports<br/>/gaps, /resolve-gaps, /maturity,<br/>/harvest, /stakeholders, /annotate,<br/>/challenge, /scrutinize, /assume, /self-review"]
+    WORK --> DEL["3_deliverables/ - what you hand over<br/>brief/ - /brief, /split, /prototype<br/>prd/, specs/ - /specs, /compose<br/>backlog/ - /backlog, /story-status, /refine-backlog<br/>tests/ - /quality<br/>views/, exports/ - /view, /export"]
     subgraph ALONG["Filled all along the way"]
         direction TB
-        TRC["06_traceability/ - traceability<br/>/trace, /health"]
-        CHG["07_changes/ - change history<br/>/resolve-gaps, /sync"]
-        CTX["08_context_packs/ - packs, exports, views<br/>/context-request, /export, /view,<br/>/retrieve --write-pack"]
-        MEM["memory.lancedb/ - search index<br/>/reindex"]
-        TRC ~~~ CHG ~~~ CTX ~~~ MEM
+        CHG["4_changes/CHG-NNN/ - one change<br/>its own 1_sources/, 2_work/, 3_deliverables/<br/>/ingest --change"]
+        TRC["3_deliverables/traceability/ - traceability<br/>/trace, /health"]
+        STATE[".sentinel/state/ - versioned<br/>state, source list, graph, logs"]
+        CACHE[".sentinel/cache/ - git-ignored, rebuildable<br/>search index, packs, backups<br/>/reindex, /retrieve --write-pack"]
+        CHG ~~~ TRC ~~~ STATE ~~~ CACHE
     end
-    QUAL ~~~ ALONG
+    DEL ~~~ ALONG

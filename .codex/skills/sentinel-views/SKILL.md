@@ -54,7 +54,7 @@ Also `release-guide`, `prototype`, `prototype-trace` and `prototype-manual`.
 ## Rules
 
 - The dashboard is read-only. Do not mutate workspace files from this skill.
-- The source of truth remains `workspaces/[PROJECT_ID]/`; `dashboard.html` is presentation only.
+- The source of truth remains `workspaces/[CLIENT]/projects/[PROJECT_ID]/`; `dashboard.html` is presentation only.
 - Do not commit `dashboard.html`. It can embed local workspace markdown and is intentionally git-ignored.
 - Keep operation local-first: no remote rendering, no external services, no remote embeddings, and no network calls.
 - Do not run follow-up lifecycle commands just because the dashboard recommends them. Ask or confirm when the next command would mutate project artifacts.
@@ -79,7 +79,7 @@ Recommend where to start and why; do not run a mutating command just because the
 
 ## A Change's Brief or Gaps
 
-`/view PROJECT_ID --artifact brief --change CHG-001` (or `--artifact gaps`) writes `08_context_packs/views/CHG-001-brief.html` from the change's own files; any artifact outside this list is refused with `--change`. A workspace that only has changes refuses `/view` without it. Compile the change's brief first (`/brief --change`). After `/split --change --confirm`, `--artifact release-guide` writes `CHG-001-release-guide.html` from `02_requirements/CHG-001/series/release-guide.md` (the series of the change in its own language; it needs no project brief). The change also has its technical views: `--artifact diagrams` writes `CHG-001-diagrams.html` (the to-be diagrams with the as-is; a component's status comes only from the `Name (new|extends|unchanged|retired)` notation of the deliverable's section 5.1, and a system the harvests registered without that notation reads `sin dato registrado`, never a guessed status; it needs no project brief), and `--artifact prototype`, `prototype-manual` or `prototype-trace` shows what `/prototype --change CHG-001` wrote under `02_requirements/CHG-001/prototype/`. To send it outside, use `/export --artifact brief --change CHG-001` (`--artifact gaps --format interview` for the questions); a draft carries a banner and `--final` refuses while blocking marks remain.
+`/view PROJECT_ID --artifact brief --change CHG-001` (or `--artifact gaps`) writes `4_changes/CHG-001/3_deliverables/views/CHG-001-brief.html` from the change's own files; any artifact outside this list is refused with `--change`. A workspace that only has changes refuses `/view` without it. Compile the change's brief first (`/brief --change`). After `/split --change --confirm`, `--artifact release-guide` writes `CHG-001-release-guide.html` from `4_changes/CHG-001/3_deliverables/releases/release-guide.md` (the series of the change in its own language; it needs no project brief). The change also has its technical views: `--artifact diagrams` writes `CHG-001-diagrams.html` (the to-be diagrams with the as-is; a component's status comes only from the `Name (new|extends|unchanged|retired)` notation of the deliverable's section 5.1, and a system the harvests registered without that notation reads `sin dato registrado`, never a guessed status; it needs no project brief), and `--artifact prototype`, `prototype-manual` or `prototype-trace` shows what `/prototype --change CHG-001` wrote under `4_changes/CHG-001/2_work/prototype/`. To send it outside, use `/export --artifact brief --change CHG-001` (`--artifact gaps --format interview` for the questions); a draft carries a banner and `--final` refuses while blocking marks remain.
 
 ## The consolidated final against the working export (IMP-414)
 
@@ -99,4 +99,4 @@ python -m sentinel /export PROJECT_ID --artifact gaps --format faq --change CHG-
 - `borde`: the border explained surface by surface (what it is, where it comes from, open doubts), to confirm it with someone who did not write it.
 - `decisiones`: the closed decisions by domain, with the chosen option and who decided. A decision confirmed by delegation says so (`confirmado por delegación del BA`). The assumptions are a separate section (`Supuestos (no son decisiones: a validar)`): never present one as decided.
 - `faq` and `interview` take the questions of the change; `borde` and `decisiones` take no `--format`.
-- The files are `exports/CHG-001-borde.md`, `exports/CHG-001-decisiones.md` and `08_context_packs/views/CHG-001-decisiones.html`. Report the path. They are read-only views: nothing in them closes or confirms anything.
+- The files are `4_changes/CHG-001/3_deliverables/exports/borde.md`, `4_changes/CHG-001/3_deliverables/exports/decisiones.md` and `4_changes/CHG-001/3_deliverables/views/CHG-001-decisiones.html`. Report the path. They are read-only views: nothing in them closes or confirms anything.

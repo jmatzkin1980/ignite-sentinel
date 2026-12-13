@@ -1,10 +1,10 @@
 """IMP-410 (H27 inc 3): the lens view of a change and the deterministic checks of IMP-260 over it.
 
-The project applies IMP-260 to `02_requirements/project-brief.md`; a change has no such brief of its
+The project applies IMP-260 to the project brief (layout key `brief`); a change has no such brief of its
 own, so its request, border and baseline facts are placed at the v2 places (`coherence_brief_inputs`),
 rendered with the project's compiler and read by the same rules (`run_cross_checks(only=...)`).
 
-Everything lives under `01_discovery/CHG-NNN/coherence/`: `view.md` and `checks.json` (this module),
+Everything lives under the change's coherence folder (layout key `coherence_dir`): `view.md` and `checks.json` (this module),
 `coherence.json` and `coherence.md` (the BA's confirmed reading, recorded in the registry).
 """
 from __future__ import annotations
@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json, write_json, write_text
 from .errors import GateRefusal, InputError
 from .workspace import workspace_path
@@ -24,7 +25,7 @@ CHANGE_CROSS_CHECKS = ("roles_named_alike", "error_codes_have_text", "excluded_t
 
 
 def coherence_dir(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "coherence"
+    return layout.artifact_path(base, "coherence_dir", change=change_id)
 
 
 def coherence_ready(project_id: str, change_id: str) -> bool:
@@ -63,7 +64,10 @@ def _inputs_stamp(project_id: str, change_id: str) -> str:
     base = workspace_path(project_id)
     skip = coherence_dir(base, change_id)
     items: list[tuple[str, int, int]] = []
-    for root in (base / "00_raw", base / "01_discovery"):
+    roots = layout.outermost([
+        layout.artifact_path(base, "sources_root"), layout.artifact_path(base, "discovery_dir"),
+        layout.sources_dir(base, change=change_id), layout.artifact_path(base, "discovery_dir", change=change_id)])
+    for root in roots:
         for folder, dirs, files in os.walk(root):
             if Path(folder) == skip:
                 dirs[:] = []
@@ -92,7 +96,7 @@ def view_fingerprint(project_id: str, change_id: str, persist: bool = False) -> 
     stamp = _inputs_stamp(project_id, change_id)
     key = (str(base), change_id)
     cached = _FINGERPRINTS.get(key)
-    stored = read_json(folder / "fingerprint.json", {})
+    stored = read_json(layout.artifact_path(base, "coherence_fingerprint", change=change_id), {})
     stored_current = isinstance(stored, dict) and stored.get("stamp") == stamp and bool(stored.get("fingerprint"))
     if cached and cached[0] == stamp:
         fingerprint = cached[1]
@@ -101,13 +105,13 @@ def view_fingerprint(project_id: str, change_id: str, persist: bool = False) -> 
     else:
         fingerprint = coherence_view(project_id, change_id)["fingerprint"]
     if persist and folder.is_dir() and not (stored_current and stored.get("fingerprint") == fingerprint):
-        write_json(folder / "fingerprint.json", {"stamp": stamp, "fingerprint": fingerprint})
+        write_json(layout.artifact_path(base, "coherence_fingerprint", change=change_id), {"stamp": stamp, "fingerprint": fingerprint})
     _FINGERPRINTS[key] = (stamp, fingerprint)
     return fingerprint
 
 
 def _checks_file(base: Path, change_id: str) -> dict[str, Any]:
-    found = read_json(coherence_dir(base, change_id) / "checks.json", {})
+    found = read_json(layout.artifact_path(base, "coherence_checks", change=change_id), {})
     return found if isinstance(found, dict) else {}
 
 
@@ -121,15 +125,15 @@ def refresh_coherence(project_id: str, change_id: str, persist: bool = False) ->
     folder = coherence_dir(base, change_id)
     recorded = _checks_file(base, change_id)
     fingerprint = view_fingerprint(project_id, change_id, persist=persist)
-    if recorded.get("fingerprint") != fingerprint or not (folder / "view.md").is_file():
+    if recorded.get("fingerprint") != fingerprint or not (layout.artifact_path(base, "coherence_view", change=change_id)).is_file():
         view = coherence_view(project_id, change_id)
         fingerprint = view["fingerprint"]
         checks = run_cross_checks(view["text"], only=CHANGE_CROSS_CHECKS)
-        write_text(folder / "view.md", view["text"])
-        write_json(folder / "checks.json", {"fingerprint": view["fingerprint"], "checks": checks,
+        write_text(layout.artifact_path(base, "coherence_view", change=change_id), view["text"])
+        write_json(layout.artifact_path(base, "coherence_checks", change=change_id), {"fingerprint": view["fingerprint"], "checks": checks,
                                             "unplaced": view["unplaced"]})
         recorded = _checks_file(base, change_id)
-    return {"view_path": (folder / "view.md").as_posix(), "fingerprint": fingerprint,
+    return {"view_path": (layout.artifact_path(base, "coherence_view", change=change_id)).as_posix(), "fingerprint": fingerprint,
             "checks": recorded.get("checks", []), "unplaced": recorded.get("unplaced", [])}
 
 
@@ -137,7 +141,7 @@ def coherence_state(project_id: str, change_id: str) -> dict[str, Any]:
     """missing (nothing recorded), stale (the change moved after it), done or waived."""
     base = workspace_path(project_id)
     folder = coherence_dir(base, change_id)
-    record = read_json(folder / "coherence.json", None)
+    record = read_json(layout.artifact_path(base, "coherence_json", change=change_id), None)
     record = record if isinstance(record, dict) else None
     if record is None and not coherence_ready(project_id, change_id):
         # nothing recorded and not ready to read: nothing to render
@@ -160,7 +164,7 @@ def coherence_state(project_id: str, change_id: str) -> dict[str, Any]:
         issues.extend(str(i) for i in result.get("issues") or [])
     return {
         "state": state,
-        "view_current": (folder / "view.md").is_file() and checks_file.get("fingerprint") == current,
+        "view_current": (layout.artifact_path(base, "coherence_view", change=change_id)).is_file() and checks_file.get("fingerprint") == current,
         "fingerprint": current,
         "recorded_fingerprint": recorded,
         "checks": {**counts, "issues": issues},
@@ -244,9 +248,9 @@ def render_coherence_report(record: dict, language: str) -> str:
 def _write_record(project_id: str, change_id: str, record: dict, language: str) -> None:
     from .decision_memory import index_change_decisions
 
-    folder = coherence_dir(workspace_path(project_id), change_id)
-    write_json(folder / "coherence.json", record)
-    write_text(folder / "coherence.md", render_coherence_report(record, language))
+    base = workspace_path(project_id)
+    write_json(layout.artifact_path(base, "coherence_json", change=change_id), record)
+    write_text(layout.artifact_path(base, "coherence_md", change=change_id), render_coherence_report(record, language))
     index_change_decisions(project_id, change_id)
 
 
@@ -306,7 +310,7 @@ def record_change_coherence(project_id: str, change_id: str, source: Path) -> di
                 entry["missing_in"] = cross.get("missing_in")
             entries.append(entry)
     opened = add_change_gaps(project_id, change_id, accepted, candidates) if accepted else []
-    submitted = coherence_dir(base, change_id) / "submitted"
+    submitted = layout.artifact_path(base, "coherence_submitted_dir", change=change_id)
     target = unique_path(submitted / f"{_next_number(submitted):03d}-{source.name}")
     write_text(target, json.dumps(clean_payload, ensure_ascii=False, indent=2) + "\n")
     record = {

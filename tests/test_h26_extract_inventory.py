@@ -9,6 +9,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
 
+from sentinel.core import layout  # noqa: E402
 from sentinel.extraction import extraction_dir  # noqa: E402
 from sentinel.extraction.inventory import (  # noqa: E402
     build_inventory,
@@ -189,7 +190,7 @@ class Build(SnapshotWorkspaceCase):
         result = build_inventory(PID, "CHG-001")
         base = workspace_path(PID)
         folder = extraction_dir(base, "CHG-001")
-        self.assertTrue((folder / "inventory.json").is_file())
+        self.assertTrue(layout.artifact_path(base, "extraction_inventory", change="CHG-001").is_file())
         sheet = (folder / "proposals_template.md").read_text(encoding="utf-8")
         self.assertIn("### RN-04", sheet)
         self.assertIn("- Tratamiento:", sheet)

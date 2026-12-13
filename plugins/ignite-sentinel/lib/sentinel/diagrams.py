@@ -31,9 +31,11 @@ from typing import Any
 
 from .brief_model import V2_PENDING_RE, parse_brief
 from .citations import CITATION_RE as STRUCTURED_CITATION_RE
+from .core import layout
 from .core.io import write_text
 from .core.local_browser import open_local_file
 from .core.markdown import parse_table_rows
+from .core.paths import workspace_citation
 from .errors import InputError
 from .resources import package_resource
 from .secrets_scan import assert_no_leaks
@@ -613,7 +615,7 @@ def build_cards(project_id: str, text: str, language: str, *, asis: list[dict[st
 
 
 def _file_fingerprint(base: Path, project_id: str, path: Path) -> dict[str, str]:
-    return {"path": f"workspaces/{project_id}/{path.relative_to(base).as_posix()}", "sha256": content_fingerprint(path.read_bytes())}
+    return {"path": workspace_citation(project_id, path.relative_to(base).as_posix()), "sha256": content_fingerprint(path.read_bytes())}
 
 
 def _change_diagrams_input(project_id: str, change_id: str) -> tuple[list[dict[str, Any]], str, list[dict[str, str]], list[Path]]:
@@ -631,8 +633,8 @@ def _change_diagrams_input(project_id: str, change_id: str) -> tuple[list[dict[s
     cards = build_cards(project_id, text, scope.language, asis=asis, series=False)
     fingerprints = [{"path": f"{change_id} deliverable (working)", "sha256": content_fingerprint(text.encode("utf-8"))}]
     dated: list[Path] = []
-    for path in (base / "02_requirements" / change_id / "project-brief.md", base / "01_discovery" / "harvest.json",
-                 base / "01_discovery" / change_id / "gaps.md"):
+    for path in (layout.artifact_path(base, "brief", change=change_id), layout.artifact_path(base, "harvest_json"),
+                 layout.artifact_path(base, "gaps", change=change_id)):
         if path.is_file():
             dated.append(path)
             if path.name == "harvest.json":
@@ -651,7 +653,7 @@ def collect_diagrams_model(project_id: str, change_id: str | None = None) -> dic
     if change_id is not None:
         cards, language, fingerprints, dated = _change_diagrams_input(project_id, change_id)
     else:
-        brief = base / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(base, "brief")
         if not brief.is_file():
             from .changes import is_change_only, list_changes, refusal_language
 
@@ -663,19 +665,19 @@ def collect_diagrams_model(project_id: str, change_id: str | None = None) -> dic
                     gate=True,
                 )
             raise DiagramsError(
-                f"/view diagrams needs the brief: workspaces/{project_id}/02_requirements/project-brief.md does not exist.",
+                f"/view diagrams needs the brief: {workspace_citation(project_id, brief)} does not exist.",
                 next_step=f"Run /brief {project_id} first.",
                 gate=True,
             )
         text = brief.read_text(encoding="utf-8")
         if parse_brief(text).version != 2:
             raise DiagramsError("/view diagrams reads the v2 brief (its §3.3, §3.4, §5.1 and §5.6); this workspace compiles v1")
-        state = read_json(base / "state.json", {})
+        state = read_json(layout.artifact_path(base, "state"), {})
         language = "es" if str(state.get("project_language", "")).lower().startswith("es") else "en"
         cards = build_cards(project_id, text, language)
         sources = [brief]
-        series_dir = base / "02_requirements" / "series"
-        sources += sorted(p for p in (series_dir / "partition.json", series_dir / "proposal.json") if p.is_file())
+        sources += sorted(p for p in (layout.artifact_path(base, "series_partition"), layout.artifact_path(base, "series_proposal"))
+                          if p.is_file())
         fingerprints = [_file_fingerprint(base, project_id, p) for p in sources]
         dated = sources
     return {
@@ -883,7 +885,7 @@ def generate_diagrams_view(project_id: str, open_browser: bool = False, theme: s
     # The leak scan reads the page the workspace produced; the library is third-party code pinned by sha256.
     assert_no_leaks(project_id, page, workspace_path(project_id), "/view diagrams")
     rendered = page.replace(LIB_PLACEHOLDER, library, 1) if library else page
-    out_dir = workspace_path(project_id) / "08_context_packs" / "views"
+    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir", **({"change": change_id} if change_id else {}))  # R23
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (f"{change_id}-diagrams.html" if change_id else "diagrams.html")
     write_text(out, rendered, newline="\n")

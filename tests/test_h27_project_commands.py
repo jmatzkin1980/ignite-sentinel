@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import ProjectExtractionCase, run_ok  # noqa: E402
@@ -49,7 +50,7 @@ class ProjectCommands(ProjectExtractionCase):
         result = json.loads(run_ok(["extract", PID]))
         self.assertEqual(result["scope"], "project")
         self.assertIsNone(result["change_id"])
-        self.assertTrue((workspace_path(PID) / "02_requirements" / "extraction" / "inventory.json").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "extraction_inventory")).is_file())
         self.assertTrue(result["message"].startswith(f"{PID}:"))
         self.assertEqual(result["next"]["key"], json.loads(run_ok(["next", PID]))["key"])
         self.assertEqual(result["next"], result["next_step"])
@@ -59,7 +60,7 @@ class ProjectCommands(ProjectExtractionCase):
         text = (PROJECT / "cruce_contradicciones.md").read_text(encoding="utf-8").replace("F-PED", sorted(ids["pedido"])[0])
         Path("claims.md").write_text(text, encoding="utf-8")
         result = json.loads(run_ok(["cross", PID, "--kind", "contradicciones", "--claims", "claims.md"]))
-        self.assertTrue((workspace_path(PID) / "01_discovery" / "crosses" / "contradicciones.json").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "crosses_dir", name="contradicciones.json")).is_file())
         self.assertEqual(result["scope"], "project")
         self.assertIsNone(result["change_id"])
         self.assertIn("next", result)
@@ -128,7 +129,7 @@ class WithoutIds(unittest.TestCase):
         result = json.loads(run_ok(["ingest", "ING", "--source", "pedido.md"]))
         self.assertEqual(sorted(result), INGEST_KEYS)
         self.assertNotIn("scope", result)
-        self.assertFalse((workspace_path("ING") / "02_requirements" / "extraction").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("ING"), "extraction_dir")).exists())
 
 
 if __name__ == "__main__":

@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_cli, run_ok  # noqa: E402
@@ -120,7 +121,8 @@ class AssumptionLifecycle(bridge_tests.Bridge):
         base = workspace_path(PID)
         holders = [p for p in base.rglob("*") if p.is_file() and p.suffix in (".md", ".json", ".txt")
                    and invented in p.read_text(encoding="utf-8", errors="ignore")
-                   and "00_client_responses" not in p.parts and "memory.lancedb" not in p.parts]
+                   and layout.folder_name("answers_dir") not in p.parts
+                   and layout.artifact_path(base, "memory_dir") not in p.parents]
         self.assertEqual(holders, [])
         code, out = run_refused(["assume", PID, "--change", CID, "--source", str(self.asm_file(invented, self.dis))])
         self.assertNotEqual(code, 0, out)

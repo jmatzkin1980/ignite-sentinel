@@ -6,6 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .gaps import candidate_options_markdown, expected_format_for_gap, parse_gap_rows, unblocks_for_gap
 from .lens_registry import lens_checks_for_lens
 from .memory import ContextBroker
@@ -49,9 +50,9 @@ def generate_context_request(project_id: str, domain: str) -> dict[str, str]:
     if domain not in DOMAINS:
         raise InputError(f"Unsupported context request domain: {domain}")
     base = workspace_path(project_id)
-    brief_path = base / "02_requirements" / "project-brief.md"
-    gaps_path = base / "01_discovery" / "gaps.md"
-    request_dir = base / "08_context_packs" / "requests"
+    brief_path = layout.artifact_path(base, "brief")
+    gaps_path = layout.artifact_path(base, "gaps")
+    request_dir = layout.artifact_path(base, "requests_dir")
     request_dir.mkdir(parents=True, exist_ok=True)
     path = request_dir / f"{domain}_context_request.md"
     language = project_language(project_id)
@@ -88,11 +89,8 @@ CTX_TRANSITIONS = {
     "obsolete": (),
 }
 CTX_REF_RE = re.compile(r"(?<![\w-])(CTX-[0-9]{3,})(?![\w-])")
-LIFECYCLE_FILE = "08_context_packs/requests/ctx_lifecycle.json"
-
-
 def _lifecycle_path(project_id: str) -> Path:
-    return workspace_path(project_id) / LIFECYCLE_FILE
+    return layout.artifact_path(workspace_path(project_id), "ctx_lifecycle")
 
 
 def load_ctx_lifecycle(project_id: str) -> dict[str, dict[str, Any]]:

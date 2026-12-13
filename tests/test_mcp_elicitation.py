@@ -9,6 +9,7 @@ from pathlib import Path
 from sentinel.discovery import render_gaps
 from sentinel.mcp import client_supports_elicitation, gap_elicitation
 from sentinel.workspace import state_path, workspace_path, write_json
+from sentinel.core import layout
 
 
 class McpGapElicitationTests(unittest.TestCase):
@@ -44,7 +45,7 @@ class McpGapElicitationTests(unittest.TestCase):
 
     def test_gap_elicitation_with_capability_returns_structured_request(self):
         base = workspace_path("ELICIT")
-        gaps_dir = base / "01_discovery"
+        gaps_dir = layout.artifact_path(base, "discovery_dir")
         gaps_dir.mkdir(parents=True)
         # IMP-331: a workspace with artifacts needs its state.json.
         write_json(state_path("ELICIT"), {})

@@ -15,6 +15,7 @@ from tests.guide_paths import ROOT
 from tests.h28_support import (
     P, BuiltProject, JsonBackend, as_text, live_blockers, ok, payload, step_key, unindexed_node, update_state, workdir, workspace_path,
 )
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -88,8 +89,8 @@ class TestStatusOfAChange(unittest.TestCase):
 
     def test_a_finding_the_cache_does_not_know_makes_the_change_status_dirty(self) -> None:
         """The cache says CLEAN, `/health` computes DIRTY; `/status --change` reads the cache."""
-        (workspace_path(PID) / "03_specs").mkdir(exist_ok=True)
-        (workspace_path(PID) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(PID), "specs_dir")).mkdir(exist_ok=True)
+        (layout.artifact_path(workspace_path(PID), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
         update_state(PID, health="CLEAN")
         status = self.status()
         self.assertEqual(status["health"], json.loads(ok("health", PID).out)["verdict"])
@@ -104,8 +105,8 @@ class TestStatusOfAChange(unittest.TestCase):
         self.assertNotIn("health_detail", status)
 
     def test_the_stale_story_of_the_change_is_a_line_of_the_change_not_of_the_project(self) -> None:
-        (workspace_path(PID) / "04_backlog").mkdir(exist_ok=True)
-        (workspace_path(PID) / "04_backlog" / "US-CHG.md").write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(PID), "backlog_dir")).mkdir(exist_ok=True)
+        (layout.artifact_path(workspace_path(PID), "backlog_item", name="US-CHG")).write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
         lifecycle = read_json(state_path(PID), {}).get("story_lifecycle", {})
         update_state(PID, story_lifecycle={**lifecycle, "US-CHG": {"status": "Stale"}})
         status = self.status()

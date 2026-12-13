@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .core import layout
 from .memory import ContextBroker
 
 DECISION_TYPES = ("change_decision", "change_border", "change_cross", "change_cross_report", "change_coherence")
@@ -71,7 +72,7 @@ def _coherence_claims(project_id: str, change_id: str) -> list[tuple[str, dict]]
 
     if change_id is None:  # the lens view is the change's: the project has none (IMP-420)
         return []
-    record = read_json(coherence_dir(workspace_path(project_id), change_id) / "coherence.json", None)
+    record = read_json(layout.artifact_path(workspace_path(project_id), "coherence_json", change=change_id), None)
     if not isinstance(record, dict) or record.get("status") != "done":
         return []
     texts: dict = {}
@@ -283,7 +284,7 @@ def _index_change(project_id: str, change_id: str, broker: ContextBroker, full: 
         if isinstance(decision, dict) and decision.get("decision") in ("accepted", "declined"):
             put(f"SURFACE-{candidate}", "change_border", gaps_path,
                 _surface_text(str(candidate), decision, change_id, language), [str(candidate)])
-    coherence = base / "01_discovery" / change_id / "coherence" / "coherence.md"
+    coherence = layout.artifact_path(base, "coherence_md", change=change_id)
     if coherence.is_file():
         put("COHERENCE", "change_coherence", coherence, coherence.read_text(encoding="utf-8"), [])
     return indexed, skipped, wanted

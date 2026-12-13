@@ -7,6 +7,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer  # noqa: E402
@@ -34,7 +36,7 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
     def setUp(self):
         super().setUp()
         self.raw = self.temp / "raw.md"
-        self.ws = self.temp / "workspaces" / "BREF"
+        self.ws = workspace_path("BREF", self.temp)
 
     def _draft(self, payload: dict) -> Path:
         path = self.temp / "refine.json"
@@ -59,16 +61,16 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
 
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 0)
 
-        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIn("## Agent Backlog Refinements", epic)
         self.assertIn("Origin: agent", epic)
         self.assertIn("BREF-001", story)
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("BREF-001", report)
-        accepted = json.loads((self.ws / "04_backlog" / "refinements" / "accepted_refinements.json").read_text(encoding="utf-8"))
+        accepted = json.loads((layout.artifact_path(self.ws, "accepted_refinements")).read_text(encoding="utf-8"))
         self.assertEqual(accepted[0]["origin"], "agent")
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "backlog_refinement"', graph)
         self.assertIn('"relation": "refined_by"', graph)
         self.assertIn('"relation": "proposes_refinement_for"', graph)
@@ -86,9 +88,9 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         draft = self._draft({"proposals": [proposal]})
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(draft)]), 0)
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(draft)]), 0)
-        accepted_path = self.ws / "04_backlog" / "refinements" / "accepted_refinements.json"
+        accepted_path = layout.artifact_path(self.ws, "accepted_refinements")
         self.assertEqual([item["id"] for item in json.loads(accepted_path.read_text(encoding="utf-8"))], ["BREF-001"])
-        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         self.assertEqual(epic.count("| `BREF-001` |"), 1)
 
         other = dict(proposal, recommendation="Split the dashboard view from the queue metrics feed.")
@@ -119,12 +121,12 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 0)
 
         accepted = json.loads(
-            (self.ws / "04_backlog" / "refinements" / "accepted_refinements.json").read_text(encoding="utf-8")
+            (layout.artifact_path(self.ws, "accepted_refinements")).read_text(encoding="utf-8")
         )
         self.assertEqual(accepted[0]["discarded_alternative"], draft["proposals"][0]["discarded_alternative"])
-        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("Discarded alternative / Alternativa descartada", epic)
         self.assertIn("Split the dashboard by every queue field immediately.", story)
         self.assertIn("Discarded alternative: Split the dashboard", report)
@@ -147,7 +149,7 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         }
 
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("discarded_alternative requires reason", report)
 
     def test_refinement_rejects_fabricated_citation(self):
@@ -165,7 +167,7 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         }
 
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("citation not found verbatim", report)
 
     def test_refinement_accepts_measurable_enabler_candidate(self):
@@ -192,11 +194,11 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 0)
 
         accepted = json.loads(
-            (self.ws / "04_backlog" / "refinements" / "accepted_refinements.json").read_text(encoding="utf-8")
+            (layout.artifact_path(self.ws, "accepted_refinements")).read_text(encoding="utf-8")
         )
         self.assertEqual(accepted[0]["enabled_capability"], draft["proposals"][0]["enabled_capability"])
         self.assertEqual(accepted[0]["verification_method"], draft["proposals"][0]["verification_method"])
-        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         self.assertIn("Enabled capability / Capacidad habilitada", epic)
         self.assertIn("Verification / Verificacion", epic)
 
@@ -220,7 +222,7 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         }
 
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("requires verification_method", report)
 
     def test_refinement_rejects_loose_enabler_boundary(self):
@@ -244,7 +246,7 @@ class BacklogRefinementTests(SnapshotWorkspaceCase):
         }
 
         self.assertEqual(main(["refine-backlog", "BREF", "--source", str(self._draft(draft))]), 3)  # IMP-302: invalid input
-        report = (self.ws / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("loose precondition", report)
 
 

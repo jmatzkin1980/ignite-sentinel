@@ -4,12 +4,13 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from sentinel.compilers.change_brief import render_change_brief  # noqa: E402
 
-CITE_PATH = "`00_raw/02_technology_context/sad.md`"
+CITE_PATH = f"`{layout.rel('raw_technology_context', name='sad.md')}`"
 QUOTE = "Ninguna existe en las 94/99 migraciones"
 
 
@@ -43,7 +44,7 @@ class DivergenceClosedByBaseline(unittest.TestCase):
         gaps = [_gap("GAP-HRV-ABCD1234", description="⚠ README vs code divergence (a): x", origin="harvest")]
         text, _ = render_change_brief(_inputs(gaps, _border("endpoint")))
         self.assertIn(f"No hay migraciones previas — Respaldo en la línea de base: «{QUOTE}» "
-                      "(`00_raw/02_technology_context/sad.md`, GAP-HRV-ABCD1234)", text)
+                      f"(`{layout.rel('raw_technology_context', name='sad.md')}`, GAP-HRV-ABCD1234)", text)
         self.assertNotIn("Ya existe: «", text)
 
     def test_divergence_in_english(self):

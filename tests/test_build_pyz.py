@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 
 from sentinel.build import build_pyz
+from sentinel.core import layout
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 DOCTOR_TIMEOUT = 180
 
 PORTABLE_ROOT_FILES = (
-    ".gitignore",
+    layout.rel("workspace_gitignore"),
     "AGENTS.md",
     "CLAUDE.md",
     "LICENSE",
@@ -35,7 +36,6 @@ PORTABLE_ROOT_DIRS = (
     ".claude-plugin",
     ".codex",
     ".kilo",
-    "input",
     "installers",
     "plugins",
     "sentinel",

@@ -12,6 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.cross_review import CrossReviewError, rules, validate_crosses
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -60,8 +62,8 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(main(["init", pid]), 0)
                 self.assertEqual(main(["ingest", pid, "--source", str(raw)]), 0)
                 self.assertEqual(main(["brief", pid, "--profile", "UI", "--genesis", "greenfield"]), 0)
-                base = tmp / "workspaces" / pid
-                before = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+                base = workspace_path(pid, tmp)
+                before = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8")
                 payload = tmp / "crosses.json"
                 payload.write_text(json.dumps({"crosses": [{
                     "rule": "cross_a_scope_lenses", "kind": "missing",
@@ -74,9 +76,9 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(result["counts"], {"conflict": 0, "missing": 1})
             gap_id = result["gaps_opened"][0]
             self.assertTrue(gap_id.startswith("GAP-XRV-"))
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             self.assertEqual(rows[gap_id]["origin"], "cross-review")
-            self.assertEqual((base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8"), before)
+            self.assertEqual((layout.artifact_path(base, "brief")).read_text(encoding="utf-8"), before)
         finally:
             os.chdir(old_cwd)
             shutil.rmtree(tmp, ignore_errors=True)

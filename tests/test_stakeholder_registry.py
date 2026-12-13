@@ -16,6 +16,8 @@ from sentinel.stakeholders import (
     parse_stakeholders,
     render_stakeholders,
 )
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 def _gap(**over):
@@ -65,7 +67,7 @@ class RegistryLifecycleTests(unittest.TestCase):
         )
         self.assertEqual(main(["init", "STK", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "STK", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "STK"
+        self.ws = workspace_path("STK", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -73,7 +75,7 @@ class RegistryLifecycleTests(unittest.TestCase):
 
     def test_registry_is_not_created_until_the_cli_writes_it(self):
         # Discovery alone does not create the registry (mutable only via /stakeholders).
-        self.assertFalse((self.ws / "01_discovery" / "stakeholders.md").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "stakeholders")).exists())
         self.assertEqual(load_stakeholders("STK"), [])
 
     def test_add_via_cli_auto_ids_and_persists(self):
@@ -83,7 +85,7 @@ class RegistryLifecycleTests(unittest.TestCase):
         self.assertEqual(rows[0]["id"], "STK-001")
         self.assertEqual(rows[0]["domain"], "product")
         self.assertEqual(rows[0]["respondent_profile"], "business")
-        self.assertTrue((self.ws / "01_discovery" / "stakeholders.md").exists())
+        self.assertTrue((layout.artifact_path(self.ws, "stakeholders")).exists())
 
     def test_duplicate_id_is_rejected(self):
         add_stakeholder("STK", name="A", domain="product", stakeholder_id="STK-001")

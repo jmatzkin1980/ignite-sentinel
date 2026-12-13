@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -29,11 +30,11 @@ PRESERVED_BLOCK = block(
 
 
 def brief_text(project: str) -> str:
-    return (workspace_path(project) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+    return (layout.artifact_path(workspace_path(project), "brief", change=CID)).read_text(encoding="utf-8")
 
 
 def brief_report(project: str) -> dict:
-    path = workspace_path(project) / "02_requirements" / CID / "change_brief_report.json"
+    path = layout.artifact_path(workspace_path(project), "change_brief_report", change=CID)
     return json.loads(path.read_text(encoding="utf-8"))
 
 
@@ -64,7 +65,7 @@ class BriefWithExtraction(ProposalsCase):
         confirm_item(PID, CID, "SEC-objetivo")
         body = section(self.compile(), 2)
         self.assertIn("la jefatura aprueba las altas de monto alto dentro del sistema", body)
-        self.assertIn("SEC-objetivo — texto literal del pedido (`00_raw/09_request/pedido.md`:4-4):", body)
+        self.assertIn(f"SEC-objetivo — texto literal del pedido (`{layout.rel('raw_change_request', change=CID, name='pedido.md')}`:4-4):", body)
         self.assertIn("Que el alta de proveedores de Compras deje de depender de firmas en papel", body)
         self.assertNotIn("Que la jefatura apruebe las altas de monto alto dentro del sistema", body)
 
@@ -75,7 +76,7 @@ class BriefWithExtraction(ProposalsCase):
             "⏳ PENDIENTE DE EXTRACCIÓN: 1 elemento(s) del pedido sin confirmar (SEC-usuarios)", section(text, 2)
         )
         self.assertEqual(sorted(set(brief_report(PID)["extraction_pending"]) & {"2", "4", "7"}), ["2", "4", "7"])
-        self.assertIn("(`02_requirements/CHG-001/extraction/inventory.json`)", section(text, 2))
+        self.assertIn(f"(`{layout.rel('extraction_inventory', change='CHG-001')}`)", section(text, 2))
 
     def test_marks_list_five_ids_then_ellipsis(self):
         text = self.compile()
@@ -87,10 +88,10 @@ class BriefWithExtraction(ProposalsCase):
         confirm_proposals(PID, CID, "all")
         text = self.compile()
         body = section(text, 7)
-        self.assertEqual(body.count(", RN-02, `00_raw/09_request/pedido.md`:"), 2, body)
+        self.assertEqual(body.count(f", RN-02, `{layout.rel('raw_change_request', change=CID, name='pedido.md')}`:"), 2, body)
         self.assertEqual(body.count("[ADDED] (REQ-EARS-"), 3, body)
         self.assertIn("el sistema debe dejarla Pendiente de aprobación. [ADDED] (REQ-EARS-", body)
-        self.assertIn(", RN-02, `00_raw/09_request/pedido.md`:", body)
+        self.assertIn(f", RN-02, `{layout.rel('raw_change_request', change=CID, name='pedido.md')}`:", body)
         rows = section(text, 9)
         self.assertIn("Descartado RN-06:", rows)
         self.assertIn("Cobertura de la extracción: ", rows)
@@ -190,7 +191,7 @@ class BriefComplete(SnapshotWorkspaceCase):
         inputs["gaps"] = []
         text, report = render_change_brief(inputs)
         body = section(text, 2)
-        self.assertIn("- El pedido no trae elementos para esta sección (`02_requirements/CHG-001/extraction/inventory.json`)", body)
+        self.assertIn(f"- El pedido no trae elementos para esta sección (`{layout.rel('extraction_inventory', change='CHG-001')}`)", body)
         self.assertNotIn("⏳", body)
         self.assertNotIn("2", report["extraction_pending"])
 

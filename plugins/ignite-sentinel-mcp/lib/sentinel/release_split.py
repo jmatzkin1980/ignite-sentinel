@@ -39,13 +39,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .gaps import parse_gap_rows
 from .split_proposal import (
-    PROPOSAL_FILE, SplitProposalError, _Checker, _norm, release_order,
+    SplitProposalError, _Checker, _norm, release_order,
     validate_proposal,
 )
 
-PARTITION_FILE = "partition.json"
 CLIENT_GAP_ID = "GAP-SPLIT-CLIENT"
 # share of the releases a gap must hold back to be transversal readiness [C20]
 UMBRAL_TRANSVERSAL = 0.75
@@ -455,7 +455,7 @@ def _open_client_gap(project_id: str, ba: str, tech: str, language: str, change_
     """The client's confirmation of the series is a gap [A46]; opened once, reopened if it was closed.
 
     A change's gap goes through its own sink (`merge_change_gaps`), never into the project's gaps."""
-    partition = f"02_requirements/{change_id}/series/partition.json" if change_id else "02_requirements/series/partition.json"
+    partition = layout.rel("series_partition", change=change_id)
     row = {
         # medium: visible, never blocking; the BA and the technical team already confirmed (IMP-267b)
         "id": CLIENT_GAP_ID, "lens": "business", "severity": "medium", "status": "OPEN",
@@ -505,8 +505,7 @@ def confirm_partition(project_id: str, ba: str, tech: str, change_id: str | None
     if not _s(ba) or not _s(tech):
         raise ReleaseSplitError("/split --confirm records who confirms: --ba NAME and --tech NAME (the technical team) are both required")
     scope = series_scope(project_id, change_id)
-    series = scope.series_dir
-    stored = read_json(series / PROPOSAL_FILE, None)
+    stored = read_json(scope.file("series_proposal"), None)
     if not isinstance(stored, dict) or not isinstance(stored.get("proposal"), dict):
         raise ReleaseSplitError("/split --confirm needs a stored proposal; run /split --propose first", gate=True)
     if not scope.brief_text:
@@ -516,7 +515,7 @@ def confirm_partition(project_id: str, ba: str, tech: str, change_id: str | None
     gaps_path = scope.gaps_path
     rows = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.is_file() else []
     open_gaps = {_s(g.get("id")).strip("`") for g in rows if _s(g.get("status")).upper() != "CLOSED"}
-    previous = read_json(series / PARTITION_FILE, None)
+    previous = read_json(scope.file("series_partition"), None)
     previous = previous if isinstance(previous, dict) else {}
     frozen = previous.get("contracts_frozen") or {}
     payload = stored["proposal"]
@@ -543,7 +542,7 @@ def confirm_partition(project_id: str, ba: str, tech: str, change_id: str | None
     closed = {rid: info for rid, info in (previous.get("closed") or {}).items() if rid in releases}
     if closed:
         partition["closed"] = closed
-    target = series / PARTITION_FILE
+    target = scope.file("series_partition")
     write_text(target, json.dumps(partition, ensure_ascii=False, indent=2) + "\n")
     _open_client_gap(project_id, _s(ba), _s(tech), scope.language, change_id)
     from .release_series import compile_series  # IMP-267a: the confirmed partition compiles the series

@@ -12,6 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.sufficiency import SufficiencyError, validate_obstacles
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -73,16 +75,16 @@ class WorkspaceTests(unittest.TestCase):
                 second = json.loads(out.getvalue())
                 gap_id = first["gaps_opened"][0]
                 self.assertEqual(main(["gaps", pid, "--id", gap_id, "--disposition", "accepted"]), 0)
-            base = tmp / "workspaces" / pid
+            base = workspace_path(pid, tmp)
             self.assertEqual(len(first["gaps_opened"]), 1)
             self.assertTrue(first["gaps_opened"][0].startswith("GAP-SUF-"))
             self.assertEqual([r["reason"] for r in first["rejected"]], ["the text that would resolve it is already in the brief"])
             self.assertFalse(first["sufficient"])
             self.assertTrue(second["sufficient"])
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             self.assertEqual(rows[gap_id]["origin"], "sufficiency")
             self.assertEqual(rows[gap_id]["kind"], "synthesis")
-            log = (base / "01_discovery" / "sufficiency_log.md").read_text(encoding="utf-8")
+            log = (layout.artifact_path(base, "sufficiency_log")).read_text(encoding="utf-8")
             self.assertIn("## Round 1", log)
             self.assertIn("verdict: SUFFICIENT", log)
         finally:

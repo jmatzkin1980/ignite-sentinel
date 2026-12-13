@@ -37,6 +37,7 @@ from sentinel.extraction.verify import sample_size, verification_needed, verific
 from sentinel.readiness_verdict import build_change_verdict, change_next_step  # noqa: E402
 from sentinel.status import change_status  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 LARGO = FIXTURES / "change_extraction" / "pedido_largo.md"
@@ -175,7 +176,7 @@ class LongUnits(SnapshotWorkspaceCase):
                     f'- Cita: "{self.quote(first)}"\n')
         run_extract("LNG", CID, confirm="all")
         forget_read_snapshots()
-        entries = read_json(extraction_dir(workspace_path("LNG"), CID) / "sections.json", {})["entries"]
+        entries = read_json(layout.artifact_path(workspace_path("LNG"), "extraction_dir", change=CID, name="sections.json"), {})["entries"]
         content = next(e["content"] for e in entries if e["element"] == first)
         self.assertEqual(" ".join(content.split()), " ".join((element_text(workspace_path("LNG"), self.elements()[first]) or "").split()))
         self.assertLessEqual(len(content), PART_MAX_CHARS)
@@ -205,7 +206,7 @@ class VerifyCase(SnapshotWorkspaceCase):
 
     def test_legacy_confirmed_items_are_listed_and_hold_the_verdict(self):
         """I2: items confirmed under 0.26 (no `Líneas`) stay confirmed but are named, and READY is out of reach."""
-        path = extraction_dir(workspace_path("FIN"), CID) / "proposals.json"
+        path = layout.artifact_path(workspace_path("FIN"), "extraction_dir", change=CID, name="proposals.json")
         data = read_json(path, None)
         legacy = sorted(data["items"])[:3]
         for element_id in legacy:
@@ -246,7 +247,7 @@ class VerifyCase(SnapshotWorkspaceCase):
             self.assertEqual(last["confirmed_count"], 26)
             self.assertTrue(last["fingerprint"])
             # 300 more confirmed later: the old run no longer covers what is confirmed now
-            path = extraction_dir(workspace_path("FIN"), CID) / "verification.json"
+            path = layout.artifact_path(workspace_path("FIN"), "extraction_dir", change=CID, name="verification.json")
             store = read_json(path, None)
             store["runs"][-1]["confirmed_count"] = 10
             write_json(path, store)
@@ -265,7 +266,7 @@ class VerifyCase(SnapshotWorkspaceCase):
         out = run_extract("FIN", CID, verify_result=str(path))
         self.assertEqual(out["reopened"], [sample[0]])
         again = run_extract("FIN", CID, verify=True, sample=2)["sample"]
-        store_path = extraction_dir(workspace_path("FIN"), CID) / "proposals.json"
+        store_path = layout.artifact_path(workspace_path("FIN"), "extraction_dir", change=CID, name="proposals.json")
         data = read_json(store_path, None)
         data["items"][again[0]]["status"] = "proposed"  # nothing to reopen any more
         write_json(store_path, data)

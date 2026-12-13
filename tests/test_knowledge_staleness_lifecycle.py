@@ -26,6 +26,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.health import run_health
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Operations Risk Dashboard
@@ -59,13 +61,13 @@ class KnowledgeStalenessLifecycleTests(unittest.TestCase):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _workspace(self) -> Path:
-        return self.temp / "workspaces" / self.project
+        return workspace_path(self.project, self.temp)
 
     def _state(self) -> dict:
-        return json.loads((self._workspace() / "state.json").read_text(encoding="utf-8"))
+        return json.loads((self._workspace() / layout.rel("state")).read_text(encoding="utf-8"))
 
     def _answer_all_open_gaps(self) -> Path:
-        gaps_text = (self._workspace() / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_text = (layout.artifact_path(self._workspace(), "gaps")).read_text(encoding="utf-8")
         gap_ids = list(dict.fromkeys(re.findall(r"\bGAP-[A-Z0-9-]+\b", gaps_text)))
         blocks = [
             f"### {gid}\n"
@@ -101,7 +103,7 @@ class KnowledgeStalenessLifecycleTests(unittest.TestCase):
     def _sync_note(self, name: str, text: str):
         note = self.temp / name
         note.write_text(text, encoding="utf-8")
-        self.assertEqual(main(["sync", self.project, "--source", str(note), "--note", name]), 0)
+        self.assertEqual(main(["sync", self.project, "--source", str(note), "--kind", "answers", "--note", name]), 0)
 
     def _staleness_findings(self) -> list[str]:
         report = run_health(self.project)

@@ -135,6 +135,21 @@ CATALOG: tuple[Entry, ...] = (
     _e("change_stale_stories", "warning", r"^(?P<change>\S+) (has Stale stories|tiene historias Stale): (?P<stories>[^.]+)\..*$", WARNS, (CHANGE,),
        "story_lifecycle_warnings", "has Stale stories: {stories}. They do not block the project",
        note="A change's Stale story waits for its change (D-46). The producer writes es/en itself."),
+    _e("source_candidate_version", "warning",
+       r"^(?P<id>F-\d+) (has a candidate new version|tiene una posible versión nueva): (?P<path>.+?) (changed after|cambió después).*$",
+       WARNS, PR, "candidate_version_notices", "has a candidate new version: {path} changed after", "sources.py",
+       note="SC-15 (H29a spec §3.3): a registered file of 1_sources/ edited by hand; `/sync --source` registers it as a new "
+            "version of its row. The producer writes es/en itself."),
+    _e("unsorted_sources", "warning",
+       r"^(?P<n>\d+) (source\(s\) at the root of 1_sources/ have no kind|fuente\(s\) en la raíz de 1_sources/ sin kind): (?P<ids>.+?)\. .*$",
+       WARNS, (PROJECT,), "layout_warnings", "source(s) at the root of 1_sources/ have no kind", "layout_index.py",
+       note="H29a (spec §3.2.3): a file at the root of `1_sources/` is indexed but no cross-read or precedence reads it; "
+            "`/sources --id F-NN --kind KIND` moves it. The producer writes es/en itself."),
+    _e("sentinel_file_in_sources", "warning",
+       r"^Sentinel (wrote a file under 1_sources/|escribió un archivo en 1_sources/): (?P<path>.+?)\. .*$",
+       WARNS, (PROJECT,), "layout_warnings", "Sentinel wrote a file under 1_sources/", "layout_index.py",
+       note="H29a (spec §12.12): `1_sources/` is only the user's. `/doctor` fails on it with SENTINEL_STRICT_LAYOUT=1. "
+            "The producer writes es/en itself."),
     _e("backlog_privacy_warned", "warning", _PRIVACY, WARNS, PR, "privacy", "Backlog privacy scan finding in",
        note="Scan mode `warn`: the commands print it to stderr and go on."),
     _e("needs_context_soft", "warning", _NEEDS_CONTEXT, WARNS, (PROJECT,), "needs_context['message']",

@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class KnowledgeLedgerTest(unittest.TestCase):
@@ -41,9 +43,9 @@ class KnowledgeLedgerTest(unittest.TestCase):
         self.assertEqual(main(["init", "LEDGER", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "LEDGER", "--source", str(source)]), 0)
 
-        base = self.temp / "workspaces" / "LEDGER"
-        ledger_md = base / "01_discovery" / "knowledge_state.md"
-        ledger_json = base / "01_discovery" / "knowledge_state.json"
+        base = workspace_path("LEDGER", self.temp)
+        ledger_md = layout.artifact_path(base, "knowledge_state_md")
+        ledger_json = layout.artifact_path(base, "knowledge_state_json")
         self.assertTrue(ledger_md.exists())
         self.assertTrue(ledger_json.exists())
 
@@ -72,7 +74,7 @@ class KnowledgeLedgerTest(unittest.TestCase):
         self.assertIn("[PENDING INPUT]", ledger_text)
         self.assertIn("reduce manual review time", ledger_text)
 
-        graph = json.loads((base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+        graph = json.loads((layout.artifact_path(base, "graph")).read_text(encoding="utf-8"))
         ledger_nodes = [node for node in graph["nodes"] if node["type"] == "knowledge_ledger"]
         self.assertEqual(len(ledger_nodes), 1)
         ledger_id = ledger_nodes[0]["id"]
@@ -80,7 +82,7 @@ class KnowledgeLedgerTest(unittest.TestCase):
             any(edge["to"] == ledger_id and edge["relation"] == "consolidated_by" for edge in graph["edges"])
         )
 
-        state = json.loads((base / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((base / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["artifacts"]["knowledge_state"], ledger_md.relative_to(base).as_posix())
         self.assertEqual(state["metrics"]["knowledge_units"], payload["summary"]["total"])
 

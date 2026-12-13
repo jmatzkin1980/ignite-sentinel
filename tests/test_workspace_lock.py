@@ -18,6 +18,8 @@ from unittest import mock
 from sentinel.core.io import UnconfinedWrite, read_json, read_json_cache_stats, remove, write_json, write_text
 from sentinel.core.lock import command_scope, lock_path
 from sentinel.errors import EXIT_BUSY, WorkspaceBusy
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 PROJECT = "LOCKTEST"
@@ -30,7 +32,8 @@ sys.path.insert(0, {repo!r})
 from pathlib import Path
 from sentinel.core.lock import command_scope
 from sentinel.core.state import read_state, update_state
-workspace = Path("workspaces") / {project!r}
+from sentinel.core.paths import workspace_path
+workspace = workspace_path({project!r})
 for _ in range({rounds}):
     with command_scope("worker", workspace):
         counter = read_state({project!r})["counter"]
@@ -43,7 +46,8 @@ import sys, time
 sys.path.insert(0, {repo!r})
 from pathlib import Path
 from sentinel.core.lock import command_scope
-with command_scope("ingest", Path("workspaces") / {project!r}):
+from sentinel.core.paths import workspace_path
+with command_scope("ingest", workspace_path({project!r})):
     print("held", flush=True)
     time.sleep({seconds})
 """
@@ -60,9 +64,10 @@ class _Workspace(unittest.TestCase):
     def setUp(self) -> None:
         self._tmp = tempfile.TemporaryDirectory()
         self.root = Path(self._tmp.name)
-        self.workspace = self.root / "workspaces" / PROJECT
-        self.workspace.mkdir(parents=True)
-        (self.workspace / "state.json").write_text(json.dumps({"counter": 0}), encoding="utf-8")
+        self.workspace = workspace_path(PROJECT, self.root)
+        (self.workspace / layout.rel("state")).parent.mkdir(parents=True)
+        (self.workspace / layout.rel("state")).write_text(json.dumps({"counter": 0, "layout_version": layout.LAYOUT_VERSION}),
+                                                          encoding="utf-8")
         self.env = {**os.environ, "SENTINEL_LOCK_TIMEOUT": "60", "PYTHONDONTWRITEBYTECODE": "1"}
 
     def tearDown(self) -> None:
@@ -92,7 +97,7 @@ class TwoProcessTests(_Workspace):
         for worker in workers:
             _, err = worker.communicate(timeout=120)
             self.assertEqual(worker.returncode, 0, err)
-        state = json.loads((self.workspace / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.workspace / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["counter"], 2 * rounds)
 
     def test_a_command_on_a_busy_workspace_exits_6_naming_the_holder(self) -> None:
@@ -129,7 +134,7 @@ class InProcessTests(_Workspace):
     def test_nested_scopes_do_not_wait_for_themselves(self) -> None:
         with command_scope("export", self.workspace, timeout=0):
             with command_scope("export", self.workspace, timeout=0):
-                with command_scope("export", self.root / "workspaces" / "OTHER", timeout=0):
+                with command_scope("export", workspace_path("OTHER", self.root), timeout=0):
                     pass
 
     def test_a_busy_workspace_raises_workspace_busy(self) -> None:
@@ -144,7 +149,7 @@ class InProcessTests(_Workspace):
             holder.communicate()
 
     def test_entering_a_command_drops_the_read_caches(self) -> None:
-        path = self.workspace / "state.json"
+        path = self.workspace / layout.rel("state")
         read_json(path, {})
         read_json(path, {})
         self.assertGreater(read_json_cache_stats()["entries"], 0)
@@ -152,7 +157,7 @@ class InProcessTests(_Workspace):
             self.assertEqual(read_json_cache_stats()["entries"], 0)
 
     def test_an_earlier_read_does_not_turn_into_a_false_conflict(self) -> None:
-        path = self.workspace / "state.json"
+        path = self.workspace / layout.rel("state")
         read_json(path, {})
         path.write_text(json.dumps({"counter": 5}), encoding="utf-8")  # another command, between two of ours
         with command_scope("sync", self.workspace):
@@ -170,7 +175,7 @@ class InProcessTests(_Workspace):
         self.assertEqual(log.read_text(encoding="utf-8"), '{"a": 2}\ntail\n')
 
     def test_no_workspace_runs_without_a_lock(self) -> None:
-        missing = self.root / "workspaces" / "NOPE"
+        missing = workspace_path("NOPE", self.root)
         with command_scope("init", missing, timeout=0):
             pass
         self.assertFalse(missing.exists())
@@ -178,7 +183,7 @@ class InProcessTests(_Workspace):
 
 class RemoveTests(_Workspace):
     def test_remove_is_confined_and_reports_missing_files(self) -> None:
-        target = self.workspace / "04_backlog" / "US-001.md"
+        target = layout.artifact_path(self.workspace, "backlog_item", name="US-001")
         write_text(target, "x")
         self.assertTrue(remove(target))
         self.assertFalse(target.exists())

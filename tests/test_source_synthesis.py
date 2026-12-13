@@ -6,6 +6,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.core.state import read_state
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class SourceSynthesisTests(unittest.TestCase):
@@ -32,17 +34,17 @@ class SourceSynthesisTests(unittest.TestCase):
         self.assertEqual(main(["init", "SYNTH", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "SYNTH", "--source", str(source)]), 0)
 
-        workspace = self.temp / "workspaces" / "SYNTH"
-        synthesis = workspace / "01_discovery" / "source_synthesis.md"
-        requirements = workspace / "02_requirements" / "requirements.md"
-        gaps = workspace / "01_discovery" / "gaps.md"
+        workspace = workspace_path("SYNTH", self.temp)
+        synthesis = layout.artifact_path(workspace, "source_synthesis")
+        requirements = layout.artifact_path(workspace, "requirements")
+        gaps = layout.artifact_path(workspace, "gaps")
         state = read_state("SYNTH")
 
         self.assertTrue(synthesis.exists())
         self.assertTrue(requirements.exists())
         self.assertTrue(gaps.exists())
         self.assertIn("source_synthesis", state["artifacts"])
-        self.assertIn("00_raw/single.md", synthesis.read_text(encoding="utf-8"))
+        self.assertIn(layout.rel("raw_input", name="single.md"), synthesis.read_text(encoding="utf-8"))
 
     def test_two_ingests_preserve_divergent_source_citations_separately(self):
         first = self.write_source(
@@ -59,19 +61,15 @@ class SourceSynthesisTests(unittest.TestCase):
         self.assertEqual(main(["ingest", "DIVERGE", "--source", str(second), "--replace"]), 0)
 
         synthesis = (
-            self.temp
-            / "workspaces"
-            / "DIVERGE"
-            / "01_discovery"
-            / "source_synthesis.md"
+            layout.artifact_path(workspace_path("DIVERGE", self.temp), "source_synthesis")
         ).read_text(encoding="utf-8")
 
-        self.assertIn("00_raw/ops.md", synthesis)
-        self.assertIn("00_raw/finance.md", synthesis)
+        self.assertIn(layout.rel("raw_input", name="ops.md"), synthesis)
+        self.assertIn(layout.rel("raw_input", name="finance.md"), synthesis)
         self.assertIn("Metric source is the ticket queue and baseline is last month.", synthesis)
         self.assertIn("Metric source is the billing queue and baseline is last quarter.", synthesis)
-        self.assertIn("| `00_raw/ops.md` |", synthesis)
-        self.assertIn("| `00_raw/finance.md` |", synthesis)
+        self.assertIn(f"| `{layout.rel('raw_input', name='ops.md')}` |", synthesis)
+        self.assertIn(f"| `{layout.rel('raw_input', name='finance.md')}` |", synthesis)
 
     def test_source_synthesis_is_never_indexed_into_memory(self):
         # IMP-160: the synthesis is verbatim citations of already-indexed raw
@@ -86,7 +84,7 @@ class SourceSynthesisTests(unittest.TestCase):
         self.assertEqual(main(["init", "MEM", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "MEM", "--source", str(source)]), 0)
         self.assertEqual(main(["reindex", "MEM", "--full"]), 0)
-        memory = read_json(self.temp / "workspaces" / "MEM" / "memory.json", {"chunks": []})
+        memory = read_json(workspace_path("MEM", self.temp) / "memory.json", {"chunks": []})
         synthesis_chunks = [
             chunk for chunk in memory.get("chunks", []) if chunk.get("type") == "source_synthesis"
         ]

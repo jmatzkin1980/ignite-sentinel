@@ -13,6 +13,8 @@ from sentinel.discovery import parse_gap_rows
 from sentinel.gap_resolution import resolve_gaps
 from sentinel.health import run_health
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = (
@@ -31,7 +33,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "METAB", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "METAB", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "METAB"
+        self.ws = workspace_path("METAB", self.temp)
         self.gap_id = self._first_gap_id()
 
     def tearDown(self) -> None:
@@ -39,7 +41,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _first_gap_id(self) -> str:
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         for gap in gaps:
             if gap.get("id") != "NONE":
                 return gap["id"]
@@ -80,7 +82,7 @@ class KnowledgeMetabolismTests(unittest.TestCase):
         return path
 
     def _ledger_unit_for_assumption(self) -> dict[str, object]:
-        ledger = json.loads((self.ws / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+        ledger = json.loads((layout.artifact_path(self.ws, "knowledge_state_json")).read_text(encoding="utf-8"))
         for unit in ledger["units"]:
             links = unit.get("links", [])
             if any(link.get("type") == "assumption" and link.get("target") == "ASM-RISK-TAXONOMY" for link in links):
@@ -93,20 +95,20 @@ class KnowledgeMetabolismTests(unittest.TestCase):
 
         self.assertIn("ASM-RISK-TAXONOMY", result["knowledge_metabolism"]["validated_assumptions"])
         self.assertTrue(result["knowledge_metabolism"]["impacted_knowledge_units"])
-        self.assertTrue((self.ws / "01_discovery" / "development_readiness.json").exists())
-        self.assertIn("VALIDATED", (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8"))
+        self.assertTrue((layout.artifact_path(self.ws, "development_readiness")).exists())
+        self.assertIn("VALIDATED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
         self.assertEqual(self._ledger_unit_for_assumption()["status"], "CONFIRMED")
 
     def test_sync_structured_response_confirms_gap_and_updates_ledger(self) -> None:
         self._assume()
-        result = sync_change("METAB", self._answer("sync-answer.md"), "client sent structured answer")
+        result = sync_change("METAB", self._answer("sync-answer.md"), "client sent structured answer", kind="answers")
 
         self.assertIn(self.gap_id, result["sync_closed_gaps"])
         self.assertIn("ASM-RISK-TAXONOMY", result["knowledge_metabolism"]["validated_assumptions"])
-        gaps_text = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_text = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertIn(f"| {self.gap_id} |", gaps_text)
         self.assertIn("| CLOSED |", gaps_text)
-        impact_reports = list((self.ws / "07_changes").rglob("*impact_report.md"))
+        impact_reports = list((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*impact_report.md"))
         self.assertTrue(impact_reports)
         self.assertIn("Knowledge Ledger Metabolism", impact_reports[0].read_text(encoding="utf-8"))
 
@@ -118,13 +120,13 @@ class KnowledgeMetabolismTests(unittest.TestCase):
             "ASM-RISK-TAXONOMY is invalidated: the current queue risk taxonomy cannot use the legacy manual labels.",
             encoding="utf-8",
         )
-        result = sync_change("METAB", change, "taxonomy replacement")
+        result = sync_change("METAB", change, "taxonomy replacement", kind="answers")
 
         metabolism = result["knowledge_metabolism"]
         self.assertIn("ASM-RISK-TAXONOMY", metabolism["invalidated_assumptions"])
         self.assertTrue(metabolism["downstream_stale_artifacts"])
         self.assertIn("project-brief.md", "\n".join(metabolism["downstream_stale_artifacts"]))
-        self.assertIn("INVALIDATED", (self.ws / "01_discovery" / "assumptions.md").read_text(encoding="utf-8"))
+        self.assertIn("INVALIDATED", (layout.artifact_path(self.ws, "assumptions")).read_text(encoding="utf-8"))
         self.assertEqual(self._ledger_unit_for_assumption()["status"], "OPEN")
 
         health = run_health("METAB")

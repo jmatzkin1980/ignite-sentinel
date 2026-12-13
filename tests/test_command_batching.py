@@ -27,6 +27,8 @@ import sentinel.memory as memory_module
 from sentinel import traceability
 from sentinel.cli import main
 from sentinel.memory import ContextBroker, shared_broker, shared_brokers
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_golden_artifacts import SCENARIOS  # noqa: E402
@@ -66,7 +68,7 @@ class _Counter:
 
 
 def _graph(root: Path) -> dict:
-    return json.loads((root / "workspaces" / PROJECT / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+    return json.loads((layout.artifact_path(workspace_path(PROJECT, root), "graph")).read_text(encoding="utf-8"))
 
 
 class CommandBatchingTests(unittest.TestCase):
@@ -130,7 +132,7 @@ class CommandBatchingTests(unittest.TestCase):
         self.assertEqual(_run(["specs", PROJECT]), 0)
         with mock.patch("sentinel.generation.backlog_status", side_effect=RuntimeError("boom")):
             self.assertNotEqual(_run(["backlog", PROJECT]), 0)
-        backlog = self.root / "workspaces" / PROJECT / "04_backlog"
+        backlog = layout.artifact_path(workspace_path(PROJECT, self.root), "backlog_dir")
         stories = sorted(path.name for path in backlog.glob("US-*.md"))
         self.assertTrue(stories)
         story_nodes = sorted(
@@ -164,7 +166,7 @@ class DeferredGraphSavesTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(_run(["init", PROJECT, "--brief-version", "1"]), 0)
-        self.graph_file = self.temp / "workspaces" / PROJECT / "06_traceability" / "traceability_graph.json"
+        self.graph_file = layout.artifact_path(workspace_path(PROJECT, self.temp), "graph")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -174,7 +176,7 @@ class DeferredGraphSavesTests(unittest.TestCase):
         return json.loads(self.graph_file.read_text(encoding="utf-8"))
 
     def test_reads_see_deferred_changes_and_the_file_is_written_once(self) -> None:
-        doc = self.temp / "workspaces" / PROJECT / "a.md"
+        doc = workspace_path(PROJECT, self.temp) / "a.md"
         with mock.patch.object(traceability, "write_json", wraps=traceability.write_json) as spy:
             with traceability.deferred_graph_saves():
                 with traceability.deferred_graph_saves():  # nested: only the outer block writes

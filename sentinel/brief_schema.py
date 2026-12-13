@@ -29,6 +29,7 @@ import re
 from functools import lru_cache
 from typing import Any, Iterable
 
+from .core import layout
 from .core.time import utc_now
 from .resources import read_package_json
 from .workspace import read_state, update_state, workspace_path
@@ -324,7 +325,7 @@ def brief_settings_proposal(project_id: str) -> dict[str, Any]:
     `/next`, `/brief` and the gap question all read it, so they never propose different values for the same request."""
     from .compilers.specs import strip_out_of_force_section
 
-    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(workspace_path(project_id), "requirements")
     # release review m-6: without the regenerated "Retired or replaced EARS rules" section ("replaced" is a migration cue)
     return propose_brief_settings(strip_out_of_force_section(path.read_text(encoding="utf-8")) if path.exists() else "")
 

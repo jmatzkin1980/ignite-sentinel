@@ -1,7 +1,7 @@
 """IMP-179: deterministic governed-artifact deny, enforced on every surface.
 
-A governed artifact (gaps.md, requirements.md, project-brief.md, 03_specs/*.md,
-04_backlog/*.md — sentinel.governed_artifacts, IMP-343) may be mutated only
+A governed artifact (gaps.md, requirements.md, project-brief.md, the PRD, specs and
+backlog Markdown — sentinel.governed_artifacts, IMP-343) may be mutated only
 through its owning command (invariant #1). This denies a hand
 Write/Edit at the tool boundary. The decision logic lives once in
 sentinel.hooks_logic and is enforced by the Codex hook (block), the Claude
@@ -17,38 +17,42 @@ that Kilo honours it is confirmed by observing the editor, not by this test.
 import json
 import re
 import subprocess
+import tempfile
 import sys
 import unittest
 from pathlib import Path
 
 from sentinel import hooks_logic
 from sentinel.hooks_logic import GOVERNED_ARTIFACT_GLOBS, governed_artifact_deny_reason, is_governed_artifact
+from sentinel.core import layout
 
 REPO = Path(__file__).resolve().parents[1]
 CLAUDE_HOOK = REPO / ".claude" / "hooks" / "deny-governed-artifact-write.py"
 CLAUDE_SETTINGS = REPO / ".claude" / "settings.json"
 KILO_CONFIG = REPO / "kilo.jsonc"
+VERIFIER = REPO / ".claude" / "agents" / "ignite-verifier.md"
+VERIFIER_EXAMPLE = REPO / ".claude" / "hooks" / "verify-governed-artifact.example.json"
 
 GOVERNED_SAMPLES = [
-    "workspaces/DEMO/02_requirements/project-brief.md",
-    "workspaces/DEMO/03_specs/prd.md",
-    "workspaces/DEMO/03_specs/specs.md",
-    "workspaces/DEMO/04_backlog/BACKLOG.md",
-    "workspaces/DEMO/04_backlog/US-001.md",
-    r"C:\dev\repo\workspaces\DEMO\03_specs\prd.md",  # windows separators
+    f"workspaces/DEMO/{layout.rel('brief')}",
+    f"workspaces/DEMO/{layout.rel('prd')}",
+    f"workspaces/DEMO/{layout.rel('specs')}",
+    f"workspaces/DEMO/{layout.rel('backlog_board')}",
+    f"workspaces/DEMO/{layout.rel('backlog_item', name='US-001')}",
+    "C:\\dev\\repo\\workspaces\\DEMO\\" + layout.rel("prd").replace("/", "\\"),  # windows separators
     # IMP-343: the gap list and the requirement register are command-owned too.
-    "workspaces/DEMO/01_discovery/gaps.md",
-    "workspaces/DEMO/02_requirements/requirements.md",
-    r"C:\dev\repo\workspaces\DEMO\01_discovery\gaps.md",
+    f"workspaces/DEMO/{layout.rel('gaps')}",
+    f"workspaces/DEMO/{layout.rel('requirements')}",
+    "C:\\dev\\repo\\workspaces\\DEMO\\" + layout.rel("gaps").replace("/", "\\"),
 ]
 # IMP-343: what the BA or the agent must still be able to write: raw drops,
 # answer files and the JSON payloads that commands read with --source/--analysis.
 BA_INPUT_SAMPLES = [
-    "workspaces/DEMO/00_raw/client_answers.md",
-    "workspaces/DEMO/07_changes/00_client_responses/answers.md",
-    "workspaces/DEMO/01_discovery/gap_responses.md",
-    "workspaces/DEMO/01_discovery/analysis.json",
-    "workspaces/DEMO/00_raw/05_interactions/gap-answers.md",
+    f"workspaces/DEMO/{layout.rel('raw_input', name='client_answers.md')}",
+    f"workspaces/DEMO/{layout.rel('answers_dir', name='answers.md')}",
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='gap_responses.md')}",
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='analysis.json')}",
+    f"workspaces/DEMO/{layout.rel('raw_interactions', name='gap-answers.md')}",
     "input/interactions/gap-answers.md",
     "input/client_requirement/gap_responses.md",
     "input/composition.json",
@@ -56,9 +60,9 @@ BA_INPUT_SAMPLES = [
     "input/self-review.json",
 ]
 NOT_GOVERNED_SAMPLES = BA_INPUT_SAMPLES + [
-    "workspaces/DEMO/01_discovery/gaps_old.md",
-    "workspaces/DEMO/02_requirements/other.md",
-    "workspaces/DEMO/03_specs/units/SPEC-U-001.md",  # nested, not top-level 03_specs/*.md
+    f"workspaces/DEMO/{layout.rel('discovery_dir', name='gaps_old.md')}",
+    f"workspaces/DEMO/{layout.rel('requirements_dir', name='other.md')}",
+    f"workspaces/DEMO/{layout.rel('units_dir', name='SPEC-U-001.md')}",  # nested, not top-level 03_specs/*.md
     "sentinel/cli.py",
     "README.md",
     "input/client_requirement/raw.md",
@@ -128,7 +132,7 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
 
     def test_denies_gaps_write_naming_the_gap_commands(self):
         # IMP-343: an agent editing gaps.md by hand bypasses the gap gates.
-        result = self._run({"tool_name": "Write", "tool_input": {"file_path": "workspaces/DEMO/01_discovery/gaps.md"}})
+        result = self._run({"tool_name": "Write", "tool_input": {"file_path": f"workspaces/DEMO/{layout.rel('gaps')}"}})
         decision = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
         self.assertIn("/resolve-gaps", decision["permissionDecisionReason"])
@@ -136,7 +140,7 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
 
     def test_denies_requirement_register_edit(self):
         result = self._run(
-            {"tool_name": "Edit", "tool_input": {"file_path": "workspaces/DEMO/02_requirements/requirements.md"}}
+            {"tool_name": "Edit", "tool_input": {"file_path": f"workspaces/DEMO/{layout.rel('requirements')}"}}
         )
         decision = json.loads(result.stdout)["hookSpecificOutput"]
         self.assertEqual(decision["permissionDecision"], "deny")
@@ -148,23 +152,109 @@ class ClaudePreToolUseHookScript(unittest.TestCase):
             self.assertEqual(result.returncode, 0)
             self.assertEqual(result.stdout.strip(), "", f"hook must allow BA input: {path}")
 
-    def test_malformed_stdin_fails_open(self):
+    def test_malformed_stdin_fails_closed(self):
+        # H29a: a guard that cannot read its input denies with a clear error instead of letting the call through
         result = subprocess.run(
             [sys.executable, str(CLAUDE_HOOK)], input="not json", capture_output=True, text=True
         )
         self.assertEqual(result.returncode, 0)
-        self.assertEqual(result.stdout.strip(), "")
+        decision = json.loads(result.stdout)["hookSpecificOutput"]
+        self.assertEqual(decision["permissionDecision"], "deny")
+        self.assertIn("guard is unavailable", decision["permissionDecisionReason"])
+
+
+class GuardFailsClosed(unittest.TestCase):
+    """H29a: when the shared logic cannot be imported, every hook surface refuses a write to a workspace file."""
+
+    def _broken_runtime(self, tmp: Path) -> None:
+        """A copy of the hooks and the runtime they load, with sentinel.governed_artifacts made unimportable."""
+        import shutil
+
+        repo = CLAUDE_HOOK.resolve().parents[2]
+        (tmp / ".claude" / "hooks").mkdir(parents=True)
+        shutil.copy2(CLAUDE_HOOK, tmp / ".claude" / "hooks" / CLAUDE_HOOK.name)
+        (tmp / ".codex" / "hooks").mkdir(parents=True)
+        shutil.copy2(repo / ".codex" / "hooks" / "pre_tool_use_policy.py", tmp / ".codex" / "hooks" / "pre_tool_use_policy.py")
+        (tmp / "sentinel").mkdir()
+        for name in ("__init__.py", "hooks_logic.py"):
+            shutil.copy2(repo / "sentinel" / name, tmp / "sentinel" / name)
+        (tmp / "sentinel" / "governed_artifacts.py").write_text('raise ImportError("broken on purpose")', encoding="utf-8")
+
+    def test_claude_hook_denies_when_the_logic_is_broken(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            self._broken_runtime(tmp)
+            hook = tmp / ".claude" / "hooks" / CLAUDE_HOOK.name
+
+            def run(payload):
+                return subprocess.run([sys.executable, "-I", str(hook)], input=json.dumps(payload), capture_output=True,
+                                      text=True, cwd=tmp)
+
+            result = run({"tool_name": "Write", "tool_input": {"file_path": "workspaces/DEMO/notes/x.md"}})
+            decision = json.loads(result.stdout)["hookSpecificOutput"]
+            self.assertEqual(decision["permissionDecision"], "deny")
+            self.assertIn("guard is unavailable", decision["permissionDecisionReason"])
+            self.assertIn("broken on purpose", decision["permissionDecisionReason"])
+            # reads and files outside workspaces/ are never governed
+            self.assertEqual(run({"tool_name": "Read", "tool_input": {"file_path": "workspaces/DEMO/x.md"}}).stdout.strip(), "")
+            self.assertEqual(run({"tool_name": "Write", "tool_input": {"file_path": "notes/x.md"}}).stdout.strip(), "")
+
+    def test_codex_hook_blocks_when_the_logic_is_broken(self):
+        with tempfile.TemporaryDirectory() as raw:
+            tmp = Path(raw)
+            self._broken_runtime(tmp)
+            script = (
+                "import json, sys; sys.path.insert(0, sys.argv[1]); import pre_tool_use_policy as p; "
+                "print(json.dumps([p.pre_tool_use('Write', {'path': 'workspaces/DEMO/x.md'}), "
+                "p.pre_tool_use('Write', {'path': 'notes/x.md'})]))"
+            )
+            result = subprocess.run([sys.executable, "-I", "-c", script, str(tmp / ".codex" / "hooks")],
+                                    capture_output=True, text=True, cwd=tmp)
+            blocked, allowed = json.loads(result.stdout)
+            self.assertEqual(blocked["decision"], "block")
+            self.assertIn("broken on purpose", blocked["reason"])
+            self.assertEqual(allowed["decision"], "allow")
+
+    def test_hook_loads_only_the_guard_modules(self):
+        # the hook runs on every Write/Edit: it loads the stdlib-only guard modules, never the rest of the package
+        # (sentinel.core, the layout, the CLI), so it stays fast and a broken runtime elsewhere cannot open it
+        script = (
+            "import importlib.util, io, json, sys; "
+            "sys.stdin = io.StringIO(json.dumps({'tool_name': 'Write', "
+            "'tool_input': {'file_path': 'workspaces/_own/projects/DEMO/2_work/gaps.md'}})); "
+            "spec = importlib.util.spec_from_file_location('hook', sys.argv[1]); "
+            "hook = importlib.util.module_from_spec(spec); spec.loader.exec_module(hook); "
+            "out = io.StringIO(); sys.stdout = out; hook.main(); sys.stdout = sys.__stdout__; "
+            "print(json.dumps([out.getvalue(), sorted(k for k in sys.modules if k.startswith('sentinel'))]))"
+        )
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(CLAUDE_HOOK)], capture_output=True, text=True)
+        decision, loaded = json.loads(result.stdout)
+        self.assertEqual(json.loads(decision)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(loaded, ["sentinel", "sentinel.governed_artifacts", "sentinel.hooks_logic"])
+
+    def test_vendored_tool_lists_match_the_shared_logic(self):
+        import importlib.util
+
+        for path in (CLAUDE_HOOK, CLAUDE_HOOK.resolve().parents[2] / ".codex" / "hooks" / "pre_tool_use_policy.py"):
+            spec = importlib.util.spec_from_file_location(f"hook_{path.stem.replace('-', '_')}", path)
+            module = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(module)
+            self.assertEqual(set(module.MUTATING_TOOLS), hooks_logic._MUTATING_TOOLS, path)
 
 
 class OneGovernedList(unittest.TestCase):
     """IMP-343: the deny hook and /health's hand-edit detection use one list."""
 
     def test_hook_globs_are_the_hand_edit_globs(self):
+        from sentinel.governed_artifacts import LEGACY_GOVERNED_ARTIFACTS
+        from sentinel.hooks_logic import LEGACY_WORKSPACE_GLOB_PREFIX, WORKSPACE_GLOB_PREFIX
         from sentinel.protocols import GOVERNED_ARTIFACT_GLOBS as HAND_EDIT_GLOBS
 
+        # H29a: the v2 globs under `workspaces/<client>/projects/<pid>/`, then the 0.5x ones (until /migrate)
         self.assertEqual(
             GOVERNED_ARTIFACT_GLOBS,
-            tuple(f"workspaces/*/{glob}" for glob in HAND_EDIT_GLOBS),
+            (*(f"{WORKSPACE_GLOB_PREFIX}{glob}" for glob in HAND_EDIT_GLOBS),
+             *(f"{LEGACY_WORKSPACE_GLOB_PREFIX}{entry[0]}" for entry in LEGACY_GOVERNED_ARTIFACTS)),
         )
 
     def test_every_hand_edit_glob_is_denied(self):
@@ -176,11 +266,11 @@ class OneGovernedList(unittest.TestCase):
 
     def test_reason_names_the_owning_command(self):
         expected = {
-            "workspaces/DEMO/01_discovery/gaps.md": "`/resolve-gaps`",
-            "workspaces/DEMO/02_requirements/requirements.md": "`/ingest`",
-            "workspaces/DEMO/02_requirements/project-brief.md": "`/brief`",
-            "workspaces/DEMO/03_specs/prd.md": "`/specs`",
-            "workspaces/DEMO/04_backlog/US-001.md": "`/backlog`",
+            f"workspaces/DEMO/{layout.rel('gaps')}": "`/resolve-gaps`",
+            f"workspaces/DEMO/{layout.rel('requirements')}": "`/ingest`",
+            f"workspaces/DEMO/{layout.rel('brief')}": "`/brief`",
+            f"workspaces/DEMO/{layout.rel('prd')}": "`/specs`",
+            f"workspaces/DEMO/{layout.rel('backlog_item', name='US-001')}": "`/backlog`",
         }
         for path, command in expected.items():
             reason = governed_artifact_deny_reason("Edit", path)
@@ -216,11 +306,28 @@ class CrossSurfaceConsistency(unittest.TestCase):
         commands = " ".join(h.get("command", "") for h in entry["hooks"])
         self.assertIn("deny-governed-artifact-write.py", commands)
 
+    def test_verifier_and_its_example_name_every_governed_glob(self):
+        # R34d: the opt-in verifier (tier 3) acts on the same set the deny hook protects, never on old globs only
+        for path in (VERIFIER, VERIFIER_EXAMPLE):
+            text = path.read_text(encoding="utf-8")
+            for glob in GOVERNED_ARTIFACT_GLOBS:
+                self.assertIn(glob, text, f"{path.name} does not name governed glob {glob}")
+
+    def test_claude_settings_comment_names_the_v2_globs(self):
+        from sentinel.governed_artifacts import WORKSPACE_GLOBS
+
+        comment = json.loads(CLAUDE_SETTINGS.read_text(encoding="utf-8"))["_comment"]
+        self.assertIn("workspaces/*/projects/*/", comment)
+        for glob in WORKSPACE_GLOBS:
+            self.assertIn(glob, comment)
+        self.assertNotIn("03_specs", comment)
+
     def test_every_glob_maps_to_a_denied_concrete_path(self):
         # Ties the glob list (Kilo/settings source of truth) to the regex used by
         # the Codex/Claude hooks — a concretized glob must be denied for a write.
         for glob in GOVERNED_ARTIFACT_GLOBS:
-            concrete = glob.replace("workspaces/*/", "workspaces/DEMO/").replace("/*.md", "/sample.md")
+            concrete = glob.replace("workspaces/*/projects/*/", "workspaces/_own/projects/DEMO/").replace(
+                "workspaces/*/", "workspaces/DEMO/").replace("/*.md", "/sample.md")
             self.assertIsNotNone(
                 governed_artifact_deny_reason("Write", concrete),
                 f"glob {glob} concretized to {concrete} is not denied by the shared logic",

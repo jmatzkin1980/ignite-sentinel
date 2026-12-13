@@ -2,7 +2,7 @@
 
 The agent walks the release split model (skill `sentinel-release-split`) and
 writes one JSON proposal; the runtime validates its structure and its anchors to
-the brief v2 and stores it in `02_requirements/series/proposal.json`. Nothing is
+the brief v2 and stores it as the series proposal (`layout` key `series_proposal`). Nothing is
 compiled and the brief is never touched: the series exists only after
 `/split --confirm` (IMP-266).
 
@@ -39,8 +39,6 @@ from .gaps import parse_gap_rows
 from .brief_model import parse_brief
 from .release_split_model import load_release_split_model
 
-PROPOSAL_DIR = ("02_requirements", "series")
-PROPOSAL_FILE = "proposal.json"
 FINDING_CODES = (
     "payload_shape", "core_without_source", "variation_without_source", "criterion_without_source",
     "unknown_criterion", "criteria_without_value", "session_size_alone", "bad_release_id", "duplicate_release",
@@ -285,10 +283,9 @@ def apply_proposal(project_id: str, source: Path, change_id: str | None = None) 
     """Validate and store a proposal. Every finding is reported; nothing is stored on a finding."""
     from .core.io import read_json, write_text
     from .series_scope import series_scope
-    from .split import ASSESSMENT_JSON, refresh_if_stale, run_assess
+    from .split import refresh_if_stale, run_assess
 
     scope = series_scope(project_id, change_id)
-    series = scope.series_dir
     if not scope.brief_text:
         raise SplitProposalError(f"/split --propose needs a compiled brief v2; run /brief {project_id} --profile ... --genesis ... first", gate=True)
     payload = read_json(Path(source), None)
@@ -301,7 +298,7 @@ def apply_proposal(project_id: str, source: Path, change_id: str | None = None) 
     if result["findings"]:
         reasons = "; ".join(f"[{f['code']}] {f['where']}: {f['reason']}" for f in result["findings"])
         raise SplitProposalError(f"the proposal was refused ({len(result['findings'])} finding(s)): {reasons}")
-    assessment_path = scope.assessment_dir / ASSESSMENT_JSON
+    assessment_path = scope.file("split_assessment_json")
     refreshed = refresh_if_stale(project_id, change_id)
     if refreshed:
         assessment = refreshed["recommendation"]
@@ -318,12 +315,12 @@ def apply_proposal(project_id: str, source: Path, change_id: str | None = None) 
         "summary": _summary(payload),
         "proposal": payload,
     }
-    target = series / PROPOSAL_FILE
+    target = scope.file("series_proposal")
     write_text(target, json.dumps(stored, ensure_ascii=False, indent=2) + "\n")
     out = {"status": "proposal", "path": target.as_posix(), "assessment": assessment, **stored["summary"]}
-    from .release_split import PARTITION_FILE, validate_partition  # IMP-266: what --confirm will ask for
+    from .release_split import validate_partition  # IMP-266: what --confirm will ask for
 
-    previous = read_json(series / PARTITION_FILE, None)
+    previous = read_json(scope.file("series_partition"), None)
     frozen = previous.get("contracts_frozen") if isinstance(previous, dict) else None
     preview = validate_partition(scope.brief_text, payload, open_gaps, frozen or {})
     from .release_split import partition_phrase  # IMP-441 (D-33): each finding says where and why, in the workspace language

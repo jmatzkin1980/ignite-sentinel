@@ -7,6 +7,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok  # noqa: E402
@@ -56,7 +57,7 @@ class ChangeAssumptions(CrossCase):
         return workspace_path(PID)
 
     def register_rows(self) -> list[dict]:
-        return load_assumptions(PID, self.base() / "01_discovery" / CID / "assumptions.md")
+        return load_assumptions(PID, layout.artifact_path(self.base(), "assumptions", change=CID))
 
     def test_assume_closes_change_gap(self):
         out = self.register()
@@ -67,11 +68,11 @@ class ChangeAssumptions(CrossCase):
         self.assertEqual(row["closure_reason"], "assumed")
         self.assertEqual(row["resolution_note"], "supuesto ASM-HIST: a validar con Diseño")
         self.assertEqual(get_change(PID, CID)["gap_counts"]["assumed"], 1)
-        text = (self.base() / "01_discovery" / CID / "assumptions.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(self.base(), "assumptions", change=CID)).read_text(encoding="utf-8")
         self.assertIn("| ASM-HIST | design |", text)
         self.assertIn("| ASSUMED |", text)
-        self.assertFalse((self.base() / "01_discovery" / "assumptions.md").exists())
-        meta = read_json(self.base() / "01_discovery" / CID / "assumptions.json", {})["assumptions"]["ASM-HIST"]
+        self.assertFalse((layout.artifact_path(self.base(), "assumptions")).exists())
+        meta = read_json(layout.artifact_path(self.base(), "assumptions_json", change=CID), {})["assumptions"]["ASM-HIST"]
         self.assertEqual({k: meta[k] for k in ("validate_with", "gap", "origin")},
                          {"validate_with": "Diseño", "gap": self.srd, "origin": "assume"})
         self.assertEqual((meta["reason"], meta["decided_at"]), ("", ""))
@@ -81,7 +82,7 @@ class ChangeAssumptions(CrossCase):
         code, err = run_err(["assume", PID, "--change", CID, "--source", str(self.asm_json(closes_gap="GAP-NOPE"))])
         self.assertEqual(code, 3)
         self.assertIn(f"GAP-NOPE no es una pregunta de {CID}", err)
-        self.assertFalse((self.base() / "01_discovery" / CID / "assumptions.md").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "assumptions", change=CID)).exists())
         self.register()
         code, err = run_err(["assume", PID, "--change", CID, "--source", str(self.asm_json(id="ASM-OTRO"))])
         self.assertEqual(code, 3)
@@ -98,7 +99,7 @@ class ChangeAssumptions(CrossCase):
         code, err = run_err(["assume", PID, "--change", "CHG-009", "--source", str(self.asm_json())])
         self.assertNotEqual(code, 0)
         self.assertIn("CHG-009 no es un cambio abierto", err)
-        self.assertFalse((self.base() / "01_discovery" / "CHG-009").exists())
+        self.assertFalse((layout.artifact_path(self.base(), "discovery_dir", change="CHG-009")).exists())
 
     def test_invalidate_reopens(self):
         self.register()
@@ -110,7 +111,7 @@ class ChangeAssumptions(CrossCase):
             "reopened: ASM-HIST invalidated; previous closure kept: assumed: supuesto ASM-HIST"))
         self.assertEqual(self.register_rows()[0]["status"], "INVALIDATED")
         self.assertNotIn("assumed", out["gap_counts"])
-        meta = read_json(self.base() / "01_discovery" / CID / "assumptions.json", {})["assumptions"]["ASM-HIST"]
+        meta = read_json(layout.artifact_path(self.base(), "assumptions_json", change=CID), {})["assumptions"]["ASM-HIST"]
         self.assertEqual(meta["reason"], "Diseño no tiene pestañas")
         self.assertTrue(meta["decided_at"])
 

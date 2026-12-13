@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok, waive_crosses  # noqa: E402
@@ -21,12 +22,12 @@ from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.core.markdown import parse_frontmatter  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
 
-BRIEF = f"02_requirements/{CID}/project-brief.md"
+BRIEF = layout.rel("brief", change=CID)
 UNIT = {
     "id": "SPEC-U-001", "title": "SPEC-U-001 - REQ-EARS-001", "status": "evidence-backed",
-    "trace_ids": ["REQ-EARS-001"], "ears": ["REQ-EARS-001"], "sources": ["02_requirements/requirements.md"],
+    "trace_ids": ["REQ-EARS-001"], "ears": ["REQ-EARS-001"], "sources": [layout.rel("requirements")],
     "pattern": "event-driven", "statement": "Cuando se da de alta un proveedor, el sistema debe validar el CUIT.",
-    "source": "`02_requirements/requirements.md`",
+    "source": f"`{layout.rel('requirements')}`",
 }
 
 
@@ -47,11 +48,11 @@ class Pure(unittest.TestCase):
         self.assertEqual(spec_unit_statement(render_spec_unit("SUP", UNIT)), UNIT["statement"])
 
     def test_unit_sources_pure(self):
-        element = {"path": "00_raw/pedido.md", "spans": [[31, 31], [40, 42]]}
+        element = {"path": layout.rel("raw_input", name="pedido.md"), "spans": [[31, 31], [40, 42]]}
         row = {"source": "`EXT:RN-02`"}
         self.assertEqual(unit_sources(row, {"RN-02": element}, CID),
-                         [f"02_requirements/{CID}/requirements.md#normalized-requirements-ears",
-                          "00_raw/pedido.md:L31", "00_raw/pedido.md:L40-L42"])
+                         [layout.rel("requirements", change=CID) + "#normalized-requirements-ears",
+                          layout.rel("raw_input", name="pedido.md:L31"), layout.rel("raw_input", name="pedido.md:L40-L42")])
         for other in ({"source": "`GAP-ACCEPTANCE`"}, {"source": "`EXT:RN-09`"}):
             self.assertIn(BRIEF, unit_sources(other, {"RN-02": element}, CID))
 
@@ -86,7 +87,7 @@ class Anchored(ConsolidationCase):
         text = unit["path"].read_text(encoding="utf-8")
         front = parse_frontmatter(text)
         for source in front["sources"]:
-            text = text.replace(f"  - {source}\n", "  - 00_raw/pedido.md\n")
+            text = text.replace(f"  - {source}\n", f"  - {layout.rel('raw_input', name='pedido.md')}\n")
         unit["path"].write_text(text, encoding="utf-8")
         forget_read_snapshots()
         check = next(c for c in validate_change(PID, CID)["checks"] if c["id"] == "unit_citations")
@@ -113,7 +114,7 @@ class GapAnswer(SnapshotWorkspaceCase):
         units = read_change_units("GAPU", "CHG-001")
         self.assertTrue(units)
         for unit in units:
-            self.assertIn("02_requirements/CHG-001/project-brief.md", unit["sources"])
+            self.assertIn(layout.rel("brief", change="CHG-001"), unit["sources"])
             self.assertTrue(unit["statement"])
             self.assertIn("## Base de evidencia", unit["path"].read_text(encoding="utf-8"))
 

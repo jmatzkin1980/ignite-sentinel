@@ -28,6 +28,8 @@ from sentinel.interaction_digest import (
     significant_tokens,
 )
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class ExtractorUnitTests(unittest.TestCase):
@@ -76,7 +78,7 @@ class ExtractorUnitTests(unittest.TestCase):
 
     def test_proposed_response_uses_non_confirming_status(self) -> None:
         text = render_proposed_gap_response(
-            "workspaces/X/07_changes/00_client_responses/mail.md",
+            f"workspaces/X/{layout.rel('answers_dir', name='mail.md')}",
             [{"gap_id": "GAP-X", "quote": "the answer verbatim", "line": 7, "overlap": 4}],
         )
         self.assertIn("### GAP-X", text)
@@ -114,8 +116,8 @@ class DigestEndToEndTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "DIG", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "DIG", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "DIG"
-        gaps = [g for g in parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")) if g.get("id") != "NONE"]
+        self.ws = workspace_path("DIG", self.temp)
+        gaps = [g for g in parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")) if g.get("id") != "NONE"]
         self.gap = gaps[0]
 
     def tearDown(self) -> None:
@@ -138,7 +140,7 @@ class DigestEndToEndTests(unittest.TestCase):
     def test_digest_extracts_and_routes_cited_signals(self) -> None:
         transcript = self.temp / "meeting-transcript.md"
         transcript.write_text(self._transcript_answering_gap(), encoding="utf-8")
-        result = sync_change("DIG", transcript, "weekly sync", digest=True)
+        result = sync_change("DIG", transcript, "weekly sync", digest=True, kind="meetings")
         digest = result["interaction_digest"]
         self.assertIsNotNone(digest)
         self.assertTrue(digest["has_signal"])
@@ -154,7 +156,7 @@ class DigestEndToEndTests(unittest.TestCase):
     def test_proposed_file_cannot_close_a_gap(self) -> None:
         transcript = self.temp / "mail-thread.md"
         transcript.write_text(self._transcript_answering_gap(), encoding="utf-8")
-        result = sync_change("DIG", transcript, "mail", digest=True)
+        result = sync_change("DIG", transcript, "mail", digest=True, kind="meetings")
         proposed = result["interaction_digest"]["proposed_response_path"]
         self.assertIsNotNone(proposed)
 
@@ -166,7 +168,7 @@ class DigestEndToEndTests(unittest.TestCase):
     def test_empty_interaction_still_writes_explicit_digest(self) -> None:
         neutral = self.temp / "neutral-note.md"
         neutral.write_text("# Note\n\nThanks for the update, talk soon.\n", encoding="utf-8")
-        result = sync_change("DIG", neutral, "fyi", digest=True)
+        result = sync_change("DIG", neutral, "fyi", digest=True, kind="answers")
         digest = result["interaction_digest"]
         self.assertIsNotNone(digest)
         # No proposed response file when there are no gap-answer candidates.
@@ -176,7 +178,7 @@ class DigestEndToEndTests(unittest.TestCase):
     def test_digest_off_by_default(self) -> None:
         change = self.temp / "plain-change.md"
         change.write_text("# Change\n\nWe decided to use Postgres.\n", encoding="utf-8")
-        result = sync_change("DIG", change, "no digest")
+        result = sync_change("DIG", change, "no digest", kind="answers")
         self.assertIsNone(result["interaction_digest"])
 
 

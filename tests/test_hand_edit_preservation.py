@@ -19,6 +19,7 @@ from sentinel.core.state import read_state
 from sentinel.health import run_health
 from sentinel.protocols import HAND_EDITS_DIR, postflight_command, preflight_command
 from sentinel.workspace import update_state, workspace_path
+from sentinel.core import layout
 
 MARKER = "HAND-EDIT-MARKER-332"
 
@@ -42,7 +43,7 @@ class HandEditFlowTests(unittest.TestCase):
         self.assertEqual(run(["init", "HED", "--brief-version", "1"]), 0)
         self.assertEqual(run(["ingest", "HED", "--source", str(source)]), 0)
         self.base = workspace_path("HED")
-        self.gaps = self.base / "01_discovery" / "gaps.md"
+        self.gaps = layout.artifact_path(self.base, "gaps")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -56,7 +57,7 @@ class HandEditFlowTests(unittest.TestCase):
         return sorted(p for p in root.rglob("*") if p.is_file()) if root.exists() else []
 
     def gaps_warnings(self) -> list[str]:
-        return [w for w in run_health("HED")["warnings"] if "01_discovery/gaps.md" in w]
+        return [w for w in run_health("HED")["warnings"] if layout.rel("gaps") in w]
 
     # --- finding 2 / M7 -----------------------------------------------------
 
@@ -72,10 +73,10 @@ class HandEditFlowTests(unittest.TestCase):
 
     def test_command_that_does_not_write_the_file_keeps_its_old_hash(self):
         self.hand_edit_gaps()
-        before = read_state("HED")["artifact_hashes"]["01_discovery/gaps.md"]
+        before = read_state("HED")["artifact_hashes"][layout.rel("gaps")]
         preflight_command("gaps", "HED")
         postflight_command("gaps", "HED", {})  # the command wrote nothing
-        self.assertEqual(read_state("HED")["artifact_hashes"]["01_discovery/gaps.md"], before)
+        self.assertEqual(read_state("HED")["artifact_hashes"][layout.rel("gaps")], before)
         warnings = self.gaps_warnings()
         self.assertTrue(any("edited outside the CLI" in w for w in warnings))
         # The edit is still in place, so no redundant copy is left behind.
@@ -90,9 +91,9 @@ class HandEditFlowTests(unittest.TestCase):
             postflight_command("gaps", "HED", {})
         copies = self.kept_copies()
         self.assertEqual(len(copies), 1)
-        self.assertEqual(copies[0].relative_to(copies[0].parents[1]).as_posix(), "01_discovery/gaps.md")
+        self.assertEqual(copies[0].relative_to(copies[0].parents[1]).as_posix(), layout.rel("gaps"))
         self.assertIn(MARKER, copies[0].read_text(encoding="utf-8"))
-        self.assertIn("01_discovery/gaps.md", stderr.getvalue())
+        self.assertIn(layout.rel("gaps"), stderr.getvalue())
         warnings = self.gaps_warnings()
         self.assertEqual(len(warnings), 1)
         self.assertNotIn("edited outside the CLI", warnings[0])  # the command wrote it: registry refreshed
@@ -103,7 +104,7 @@ class HandEditFlowTests(unittest.TestCase):
     # --- finding 8 ------------------------------------------------------------
 
     def test_specs_does_not_clean_a_dirty_health_whose_cause_remains(self):
-        (self.base / "02_requirements" / "notes.md").write_text("Cut cost by 30%.\n", encoding="utf-8")
+        (layout.artifact_path(self.base, "requirements_dir", name="notes.md")).write_text("Cut cost by 30%.\n", encoding="utf-8")
         report = run_health("HED")
         self.assertEqual(report["verdict"], "DIRTY")
         self.assertTrue(any("notes.md" in f for f in report["findings"]))
@@ -116,7 +117,7 @@ class HandEditFlowTests(unittest.TestCase):
         self.assertEqual(run(["backlog", "HED"]), 4)
 
     def test_a_resolved_health_cause_lets_the_command_verdict_stand(self):
-        notes = self.base / "02_requirements" / "notes.md"
+        notes = layout.artifact_path(self.base, "requirements_dir", name="notes.md")
         notes.write_text("Cut cost by 30%.\n", encoding="utf-8")
         self.assertEqual(run_health("HED")["verdict"], "DIRTY")
         notes.unlink()

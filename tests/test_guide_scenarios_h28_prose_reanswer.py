@@ -20,6 +20,7 @@ from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, coverage_gaps, gap_rows, ok, question_verdict
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage, coverage_answer
+from sentinel.core import layout
 
 FX2C = ROOT / "tests" / "fixtures" / "h28_2c"
 RULES = ("REQ-EARS-001", "REQ-EARS-002")
@@ -57,7 +58,7 @@ class _ProseReanswer:
 
     # --- helpers -----------------------------------------------------------------------------------------------------
     def sync(self, name: str) -> dict:
-        result = ok("sync", P, "--source", f"input/{name}.md").json
+        result = ok("sync", P, "--source", f"input/{name}.md", "--kind", "answers").json
         self.regenerate()
         return result
 
@@ -75,7 +76,7 @@ class _ProseReanswer:
     def rules_in_force_rows(self) -> list[dict[str, str]]:
         from sentinel.generation import parse_ears_requirements
 
-        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
         return [{"id": str(r["id"]), "statement": str(r["statement"])} for r in parse_ears_requirements(text) if r["id"] in RULES]
 
     # --- the scenarios -----------------------------------------------------------------------------------------------
@@ -112,7 +113,7 @@ class _ProseReanswer:
         self.assertEqual(self.replaced_units(), before, "answer B retired a rule")
         self.answer(gap_id, "A", "input/answer-a.md")
         self.assertEqual(coverage_gaps(), [(gap_id, "CLOSED")])
-        entry = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))["coverage_questions"][gap_id]
+        entry = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))["coverage_questions"][gap_id]
         self.assertEqual((entry["option"], entry["replaces"]), ("A", {rule: "" for rule in RULES}), "answer A did not retire every rule")
         self.reanswer("input/prose_reanswer.md")
         self.assertEqual(self.open_questions(), [], "rules answer A retired were asked about again")
@@ -168,10 +169,10 @@ class _BeforeBacklog:
         ok("resolve-gaps", P, "--source", "input/answers.md")
 
     def test_before_the_first_backlog_it_asks_and_stamps_nothing(self) -> None:
-        ok("sync", P, "--source", "input/minutes_prose.md")
+        ok("sync", P, "--source", "input/minutes_prose.md", "--kind", "meetings")
         ok("resolve-gaps", P, "--source", "input/prose_reanswer.md")
         self.assertEqual([status for _, status in coverage_gaps()], ["OPEN"], "one question, asked once for both prose re-answers")
-        state = json.loads((workspace_path(P) / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((workspace_path(P) / layout.rel("state")).read_text(encoding="utf-8"))
         (entry,) = state.get("coverage_questions", {}).values()
         self.assertEqual(([o["id"] for o in entry["old"]], entry["new"]), (list(RULES), []))
         self.assertEqual(state.get("ears_after_backlog", []), [])

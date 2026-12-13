@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, complete_extraction, run_ok, waive_crosses  # noqa: E402
@@ -188,7 +189,7 @@ class Lines(SnapshotWorkspaceCase):
         self.submit(block(P4, "- Tratamiento: seccion", "- Líneas: 85-98", "- Resumen: tabla de estados",
                           "- Seccion: proceso", Q4))
         confirm_item(PID, CID, P4)
-        data = read_json(extraction_dir(workspace_path(PID), CID) / "sections.json", {})
+        data = read_json(layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="sections.json"), {})
         entry = data["entries"][0]
         self.assertEqual(entry["summary"], "tabla de estados")
         self.assertNotIn("text", entry)
@@ -198,7 +199,7 @@ class Lines(SnapshotWorkspaceCase):
     def test_brief_holds_the_table_as_written(self):
         complete_extraction(PID, CID)
         run_ok(["brief", PID, "--change", CID])
-        brief = (workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+        brief = (layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_text(encoding="utf-8")
         lines = source_lines()
         brief_lines = brief.splitlines()
         start = next(i for i, line in enumerate(brief_lines) if line.startswith("## 4."))
@@ -216,7 +217,7 @@ class Lines(SnapshotWorkspaceCase):
 
     def test_old_proposal_without_lines_is_invalid_at_confirm(self):
         self.submit(block(P4, "- Tratamiento: seccion", "- Líneas: 85-98", "- Seccion: proceso", Q4))
-        path = extraction_dir(workspace_path(PID), CID) / "proposals.json"
+        path = layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="proposals.json")
         forget_read_snapshots()
         data = read_json(path, None)
         for key in ("lines", "reading", "missing_lines"):

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from ..changes import _squash, change_language, resolve_scope
+from ..core import layout
 from ..core.io import read_json, write_text
 from ..harvest import load_harvest
 from ..source_registry import row_role
@@ -273,6 +274,6 @@ def write_cross_report(project_id: str, change_id: str | None) -> Path:
             confirm = f" [{PARTIAL_NOT_FOUND[lang]}]" if item["partial"] else ""  # the label travels with each copied line
             lines.append(f"- {item['id']} «{item['text']}»{confirm} ({item['source_id']}:{item['line']}): {verdict}")
         lines.append("")
-    path = crosses_dir(base, change_id) / "crosses.md" if change_id else base / "01_discovery" / "crosses.md"
+    path = layout.artifact_path(base, "crosses_report_change", change=change_id) if change_id else layout.artifact_path(base, "crosses_report")
     write_text(path, "\n".join(lines).rstrip() + "\n")
     return path

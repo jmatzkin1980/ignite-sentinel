@@ -53,6 +53,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 FIXTURE = REPO_ROOT / "tests" / "fixtures" / "kb_golden" / "compras"
 from sentinel.memory import CURRENT_STATUSES as RUNTIME_CURRENT_STATUSES  # noqa: E402
+from sentinel.core.paths import workspace_citation, workspace_relative  # noqa: E402
 
 # What a default retrieve serves as current (the runtime set, `contradicted` included),
 # plus a missing status and the legacy "current": a hit that says nothing about being replaced.
@@ -101,6 +102,7 @@ def _backend_env(backend: str):
 def build_workspace(root: Path, layout: dict[str, Any]) -> str:
     """Create the fixture workspace under `root` (the cwd while it runs) and index it."""
     from sentinel.cli import main
+    from sentinel.core import layout as core_layout
     from sentinel.core.io import write_json
     from sentinel.core.paths import workspace_path
     from sentinel.memory import reindex_workspace
@@ -125,7 +127,7 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
         reg = entry.get("registry")
         if not reg:
             continue
-        key = f"workspaces/{project_id}/{entry['dest']}"
+        key = workspace_citation(project_id, entry["dest"])
         digest = file_hash(target)
         sources[key] = {
             "path": key, "hash": digest, "size": target.stat().st_size, "mtime": 0, "status": "synced",
@@ -145,15 +147,13 @@ def build_workspace(root: Path, layout: dict[str, Any]) -> str:
         "registry": [registry[key] for key in sorted(registry)],
         "next_source_number": int(layout["next_source_number"]),
     }
-    write_json(base / "00_raw" / "source_manifest.json", manifest)
+    write_json(core_layout.artifact_path(base, "source_manifest"), manifest)
     reindex_workspace(project_id, full=True)
     return project_id
 
 
 def _relative_source(project_id: str, citation: str) -> str:
-    prefix = f"workspaces/{project_id}/"
-    text = str(citation or "").replace("\\", "/")
-    return text[len(prefix):] if text.startswith(prefix) else text
+    return workspace_relative(project_id, citation)
 
 
 def _section_ok(item: dict[str, Any], section_path: str) -> bool:

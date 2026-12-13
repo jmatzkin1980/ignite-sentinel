@@ -16,7 +16,9 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
-from sentinel.release_scope import remap, scoped_argv
+from sentinel.release_scope import mirror_workspace, remap, scoped_argv
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 VALID = json.loads((ROOT / "fixtures" / "evals" / "partition" / "valid-partition.json").read_text(encoding="utf-8"))
@@ -41,13 +43,14 @@ class PureTests(unittest.TestCase):
 
     def test_remap_points_to_the_release_folders(self) -> None:
         root = Path("C:/repo") if os.name == "nt" else Path("/repo")
-        mirror = (root / "workspaces" / "P" / ".series_work" / "r2" / "workspaces" / "P").resolve()
-        text = f"{mirror.as_posix()}/03_specs/prd.md · `03_specs/specs.md` · 04_backlog/US-001.md · 02_requirements/project-brief.md"
+        mirror = mirror_workspace(workspace_path("P", root), "P", "r2").resolve()
+        text = (f"{mirror.as_posix()}/{layout.rel('prd')} · `{layout.rel('specs')}` · {layout.rel('backlog_item', name='US-001')} · "
+                f"{layout.rel('brief')}")
         out = remap(text, "P", "r2", root)
-        self.assertIn((root / "workspaces" / "P").resolve().as_posix() + "/03_specs/r2/prd.md", out)
-        self.assertIn("`03_specs/r2/specs.md`", out)
-        self.assertIn("04_backlog/r2/US-001.md", out)
-        self.assertIn("02_requirements/r2/project-brief.md", out)
+        self.assertIn((workspace_path("P", root)).resolve().as_posix() + "/" + layout.rel("prd", release="r2"), out)
+        self.assertIn(f"`{layout.rel('specs', release='r2')}`", out)
+        self.assertIn(layout.rel("backlog_item", release="r2", name="US-001"), out)
+        self.assertIn(layout.rel("brief", release="r2"), out)
         self.assertEqual(remap(out, "P", "r2", root), out)  # idempotent
 
 
@@ -57,15 +60,15 @@ class ReleaseScopeFlow(unittest.TestCase):
         cls.old = os.getcwd()
         cls.tmp = tempfile.TemporaryDirectory()
         os.chdir(cls.tmp.name)
-        cls.base = Path("workspaces") / "NOVA"
+        cls.base = workspace_path("NOVA", Path("."))
         cls.out = {}
         cls.cli("init", "NOVA", "--brief-version", "1")
         cls.cli("ingest", "NOVA", "--source", str(ROOT / "fixtures" / "complete_requirement.md"))
         cls.cli("maturity", "NOVA")
-        (cls.base / "02_requirements" / "project-brief.md").write_text(VALID["brief"], encoding="utf-8")
+        (layout.artifact_path(cls.base, "brief")).write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import parse_gap_rows, render_gaps
 
-        gaps = cls.base / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(cls.base, "gaps")
         rows = [r for r in parse_gap_rows(gaps.read_text(encoding="utf-8")) if r.get("id") != "NONE"]
         rows += [{"id": g, "lens": "business", "severity": "low", "status": "OPEN", "description": "synthetic gap",
                   "question": "Which?", "evidence_mention": "x", "origin": "agent", "resolution_note": ""}
@@ -74,7 +77,7 @@ class ReleaseScopeFlow(unittest.TestCase):
         Path("proposal.json").write_text(json.dumps(VALID["payload"]), encoding="utf-8")
         cls.cli("split", "NOVA", "--propose", "--source", "proposal.json")
         cls.cli("split", "NOVA", "--confirm", "--ba", "Ana", "--tech", "Core")
-        cls.state_before = (cls.base / "state.json").read_bytes()
+        cls.state_before = (cls.base / layout.rel("state")).read_bytes()
         cls.codes = {name: cls.cli(*argv) for name, argv in {
             "specs": ("specs", "NOVA", "--release", "r1"),
             "backlog": ("backlog", "NOVA", "--release", "r1"),
@@ -82,7 +85,7 @@ class ReleaseScopeFlow(unittest.TestCase):
             "view": ("view", "NOVA", "--release", "r1", "--artifact", "prd"),
             "trace": ("trace", "NOVA", "--release", "r1"),
         }.items()}
-        cls.state_after = (cls.base / "state.json").read_bytes()
+        cls.state_after = (cls.base / layout.rel("state")).read_bytes()
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -101,19 +104,19 @@ class ReleaseScopeFlow(unittest.TestCase):
         self.assertEqual(self.codes, {"specs": 0, "backlog": 0, "status": 0, "view": 0, "trace": 0}, self.out)
 
     def test_outputs_land_in_the_release_folders(self) -> None:
-        for rel in ("03_specs/r1/prd.md", "03_specs/r1/specs.md", "04_backlog/r1/EPIC-001.md", "04_backlog/r1/US-001.md",
-                    "04_backlog/r1/SLICE-PLAN.md", "08_context_packs/r1/slice_plan.json", "08_context_packs/r1/views/prd.html",
-                    "06_traceability/r1/traceability_matrix.md"):
+        for rel in (layout.rel("prd", release="r1"), layout.rel("specs", release="r1"), layout.rel("backlog_item", release="r1", name="EPIC-001"), layout.rel("backlog_item", release="r1", name="US-001"),
+                    layout.rel("slice_plan_md", release="r1"), layout.rel("slice_plan_json", release="r1"), layout.rel("views_dir", release="r1", name="prd.html"),
+                    layout.rel("traceability_matrix", release="r1")):
             self.assertTrue((self.base / rel).is_file(), rel)
-        prd = (self.base / "03_specs" / "r1" / "prd.md").read_text(encoding="utf-8")
-        self.assertIn("`02_requirements/r1/project-brief.md`", prd)
-        self.assertIn("`08_context_packs/r1/specs_generation.json`", prd)
-        self.assertNotIn(".series_work", prd)
+        prd = (layout.artifact_path(self.base, "prd", release="r1")).read_text(encoding="utf-8")
+        self.assertIn(f"`{layout.rel('brief', release='r1')}`", prd)
+        self.assertIn(f"`{layout.rel('specs_generation', release='r1')}`", prd)
+        self.assertNotIn(layout.rel("series_work_dir"), prd)
 
     def test_the_project_is_untouched(self) -> None:
         self.assertEqual(self.state_before, self.state_after)
-        self.assertFalse((self.base / "03_specs" / "prd.md").exists())
-        self.assertFalse((self.base / "04_backlog" / "EPIC-001.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "prd")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "backlog_item", name="EPIC-001")).exists())
 
     def test_the_verdict_covers_the_release(self) -> None:
         status = json.loads(self.out["status --release r1"])
@@ -148,13 +151,14 @@ class ReleaseScopeFlow(unittest.TestCase):
             release_scope._ACTIVE.pop("release", None)
 
     def test_printed_paths_point_to_the_release(self) -> None:
-        self.assertIn("04_backlog", self.out["backlog --release r1"])
-        self.assertNotIn(".series_work", self.out["backlog --release r1"])
+        printed = self.out["backlog --release r1"].replace("\\\\", "/")  # JSON-escaped Windows paths
+        self.assertIn(layout.rel("backlog_dir", release="r1"), printed)
+        self.assertNotIn(layout.rel("series_work_dir"), printed)
 
     def test_acceptance_freeze_stays_in_the_release(self) -> None:
         code = self.cli("story-status", "NOVA", "--release", "r1", "--story", "US-001", "--set", "Ready")
-        mirror_state = json.loads((self.base / ".series_work" / "r1" / "workspaces" / "NOVA" / "state.json").read_text(encoding="utf-8"))
-        main_state = json.loads((self.base / "state.json").read_text(encoding="utf-8"))
+        mirror_state = json.loads((mirror_workspace(self.base, "NOVA", "r1") / layout.rel("state")).read_text(encoding="utf-8"))
+        main_state = json.loads((self.base / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(code, 0, self.out["story-status --release r1 --story US-001 --set Ready"])
         self.assertNotIn("US-001", main_state.get("acceptance_criteria_freezes", {}))
         self.assertIn("US-001", mirror_state.get("acceptance_criteria_freezes", {}))

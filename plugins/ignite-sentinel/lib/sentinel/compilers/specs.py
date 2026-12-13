@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import table_cell
 from ..core.graph import add_edge, add_node
 from ..core.markdown import frontmatter_list, parse_frontmatter, parse_table_rows
@@ -13,14 +14,26 @@ from ..deltas import DeltaStatus, delta_marker
 from ..memory import shared_broker
 from ..workspace import read_json, state_path, update_state, workspace_path, write_json
 from .prd import (
-    EARS_REQUIREMENT_ID_RE, OUT_OF_FORCE_HEADING, SPECS_TRACE_TYPES, ears_trace_ids, graph_trace_ids, out_of_force_lines,
-    render_ears_requirements_table, render_out_of_force_note, render_prd_section_context,
+    EARS_REQUIREMENT_ID_RE, OUT_OF_FORCE_HEADING, SPECS_CONTEXT_PACK, SPECS_TRACE_TYPES, ears_trace_ids, graph_trace_ids,
+    out_of_force_lines, render_ears_requirements_table, render_out_of_force_note, render_prd_section_context,
+    requirements_source_ref,
 )
 from ..core.io import remove, write_text
 
 
+def _change_unit_files(base: Path) -> list[Path]:
+    """The unit files of every change of the workspace, in path order: each change resolves through `layout` with `change=`
+    (the changes of its state, plus, in the 0.5x layout, any folder of a change not in the state: never a glob of a legacy shape)."""
+    from ..change_requirements import known_change_ids
+
+    ids = set(known_change_ids(base))
+    if layout.ACTIVE == "legacy":
+        ids |= {path.name for path in layout.artifact_path(base, "specs_dir").glob("CHG-*") if path.is_dir()}
+    return sorted(path for cid in ids for path in layout.artifact_path(base, "units_dir", change=cid).glob("SPEC-U-*.md"))
+
+
 def spec_unit_snapshot(base: Path) -> dict[str, dict[str, Any]]:
-    units_dir = base / "03_specs" / "units"
+    units_dir = layout.artifact_path(base, "units_dir")
     if not units_dir.exists():
         return {}
     snapshot: dict[str, dict[str, Any]] = {}
@@ -38,7 +51,7 @@ def spec_unit_snapshot(base: Path) -> dict[str, dict[str, Any]]:
 
 def read_spec_units(project_id: str) -> list[dict[str, Any]]:
     base = workspace_path(project_id)
-    units_dir = base / "03_specs" / "units"
+    units_dir = layout.artifact_path(base, "units_dir")
     units: list[dict[str, Any]] = []
     for path in sorted(units_dir.glob("SPEC-U-*.md")) if units_dir.exists() else []:
         text = path.read_text(encoding="utf-8")
@@ -74,7 +87,7 @@ _EARS_SOURCE_RE = re.compile(r"^`?(GAP-[A-Z0-9-]+)`?\s*/\s*`?([A-Z]+-\d+)`?$")
 
 def project_backlog_exists(base: Path) -> bool:
     """The PROJECT backlog has stories: `US-*.md` that a change wrote (`change:` in the front matter) do not count."""
-    for path in (base / "04_backlog").glob("US-*.md"):
+    for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md"):
         try:
             if not str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip():
                 return True
@@ -219,9 +232,10 @@ def spec_unit_relative_path(unit: dict[str, Any] | None) -> str:
     if not unit:
         return ""
     path = Path(str(unit.get("path", ""))).as_posix()
-    if "03_specs/" in path:
-        return path[path.index("03_specs/") :]
-    return path
+    # workspace-relative from the specs folder; v2: a change's unit keeps its `4_changes/<id>/` prefix
+    markers = [layout.rel("specs_dir") + "/", *([layout.DOORS[3] + "/"] if layout.ACTIVE != "legacy" else [])]
+    found = [index for marker in markers for index in [path.find(marker)] if index == 0 or (index > 0 and path[index - 1] == "/")]
+    return path[min(found):] if found else path
 
 
 def write_spec_unit_delta_report(
@@ -230,7 +244,7 @@ def write_spec_unit_delta_report(
     changed: list[dict[str, Any]],
 ) -> tuple[Path, str]:
     base = workspace_path(project_id)
-    out_dir = base / "07_changes" / "04_regeneration"
+    out_dir = layout.artifact_path(base, "regeneration_dir")
     out_dir.mkdir(parents=True, exist_ok=True)
     state = read_json(state_path(project_id), {})
     change_id = state.get("last_change_id") or "N/A"
@@ -300,7 +314,7 @@ def delta_value(previous: Any, current: Any) -> str:
 
 
 def update_implementation_readiness_stale_units(project_id: str, changed: list[dict[str, Any]], delta_path: Path) -> None:
-    path = workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json"
+    path = layout.artifact_path(workspace_path(project_id), "implementation_readiness")
     if not path.exists():
         return
     pack = read_json(path, {})
@@ -357,7 +371,7 @@ def rules_out_of_force(project_id: str, rows: list[dict[str, Any]], reconcile: b
 
 def write_spec_units(project_id: str, context: dict[str, object], source_name: str) -> list[dict[str, object]]:
     base = workspace_path(project_id)
-    units_dir = base / "03_specs" / "units"
+    units_dir = layout.artifact_path(base, "units_dir")
     units_dir.mkdir(parents=True, exist_ok=True)
     units = build_spec_units(context, source_name, _registry_ids(project_id, context, base))
     from ..core.text import project_language
@@ -407,7 +421,7 @@ def ensure_spec_unit_ids_seeded(project_id: str, base: Path) -> None:
         if str(ears).strip()
     }
     # the change units too, so a lost or corrupt registry never re-issues a change's ids
-    for path in sorted((base / "03_specs").glob("CHG-*/units/SPEC-U-*.md")):
+    for path in _change_unit_files(base):
         front = parse_frontmatter(path.read_text(encoding="utf-8"))
         unit_id = str(front.get("id", path.stem)).strip() or path.stem
         for ears in front.get("ears", []):
@@ -453,9 +467,9 @@ def build_spec_units(context: dict[str, object], source_name: str, ids: dict[str
                 "trace_ids": ["REQ-001", "PRD-001", "SPEC-001", ears_id],
                 "ears": [ears_id],
                 "sources": [
-                    "02_requirements/requirements.md#normalized-requirements-ears",
-                    f"02_requirements/{source_name}",
-                    "03_specs/prd.md#4-functional-requirements",
+                    layout.rel("requirements") + "#normalized-requirements-ears",
+                    requirements_source_ref(source_name),
+                    layout.rel("prd") + "#4-functional-requirements",
                 ],
                 "pattern": str(row.get("pattern", "")).strip(),
                 "statement": statement,
@@ -545,7 +559,7 @@ sources:
 
 - {lab['project']}: `{project_id}`
 - {lab['pattern']}: `{unit.get('pattern', 'unknown')}`
-- {lab['answer']}: {unit.get('source', '`02_requirements/requirements.md`')}
+- {lab['answer']}: {unit.get('source', f"`{layout.rel('requirements')}`")}
 {replaced_body}- {lab['bounded']}
 - {lab['missing']}
 """
@@ -570,8 +584,9 @@ def render_spec_units_index(spec_units: list[dict[str, object]] | None) -> str:
     for unit in spec_units:
         ears = ", ".join(f"`{item}`" for item in unit.get("ears", [])) or "`N/A`"
         path = Path(str(unit.get("path", ""))).as_posix()
-        if "03_specs/" in path:
-            path = path[path.index("03_specs/") :]
+        marker = layout.rel("specs_dir") + "/"
+        if marker in path:
+            path = path[path.index(marker) :]
         rows.append(f"| `{unit['id']}` | {unit_mark(unit)}{table_cell(str(unit.get('statement', '')), 180)} | {ears} | `{path}` |")
     return "| Unit ID | Execution Slice | EARS Trace | File |\n| --- | --- | --- | --- |\n" + "\n".join(rows)
 
@@ -607,16 +622,16 @@ def render_specs(project_id: str, req_text: str, context: dict[str, object], sou
 ## Spec Contract
 
 - Purpose: provide an agent-friendly execution contract for backlog generation.
-- Human PRD: `03_specs/prd.md`
-- Mature source: `02_requirements/{source_name}`
+- Human PRD: `{layout.rel('prd')}`
+- Mature source: `{requirements_source_ref(source_name)}`
 - Trace anchors: `REQ-001`, `PRD-001`, `SPEC-001`
-- Context pack: `08_context_packs/specs_generation.json`
+- Context pack: `{SPECS_CONTEXT_PACK}`
 - Rule: agents must retrieve focused context before expanding backlog slices. Do not reread the whole workspace unless the retrieval pack is insufficient.
-- Unit rule: execution detail lives in `03_specs/units/SPEC-U-NNN.md`; this file is the index and handoff contract.
+- Unit rule: execution detail lives in `{layout.rel('units_dir', name='SPEC-U-NNN.md')}`; this file is the index and handoff contract.
 
 ## Requirement Snapshot
 
-The mature requirement remains authoritative in `02_requirements/{source_name}`. This spec keeps only the execution signals agents need before progressive disclosure.
+The mature requirement remains authoritative in `{requirements_source_ref(source_name)}`. This spec keeps only the execution signals agents need before progressive disclosure.
 
 {bounded_text(req_text, 2200, at_line=True)}
 
@@ -638,9 +653,9 @@ The mature requirement remains authoritative in `02_requirements/{source_name}`.
 
 ## Confirmed EARS Requirements
 
-These rows are parsed from `02_requirements/requirements.md` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
+These rows are parsed from `{layout.rel('requirements')}` and remain source-of-truth there. Specs and backlog cite their `REQ-EARS-*` IDs so testable statements survive downstream handoff.
 
-{ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
+{ears_block or f"`[PENDING INPUT]` - no confirmed EARS statements are present in `{layout.rel('requirements')}`."}
 {out_of_force}{decided_block}
 ## Progressive Disclosure Context Map
 
@@ -679,8 +694,8 @@ Backlog seeds are derived from evidence-backed spec units. If no unit exists, ba
 - EARS requirements: {ears_trace}
 - Parent PRD: `PRD-001`
 - Spec units: {", ".join(f"`{unit['id']}`" for unit in (spec_units or [])) or "`[PENDING INPUT]`"}
-- Mature brief: `02_requirements/project-brief.md` when present
-- Context pack: `08_context_packs/specs_generation.json`
+- Mature brief: `{layout.rel('brief')}` when present
+- Context pack: `{SPECS_CONTEXT_PACK}`
 - Downstream artifacts: epics, user stories, acceptance criteria, tests, and traceability matrix.
 """
 
@@ -700,7 +715,7 @@ def strip_out_of_force_section(text: str) -> str:
 
 
 def refresh_out_of_force_section(project_id: str, out_of_force: dict[str, dict[str, str]]) -> bool:
-    """H29-04: regenerate the section of `02_requirements/requirements.md` that names the rules an answer took out of force.
+    """H29-04: regenerate the section of the project `requirements.md` that names the rules an answer took out of force.
 
     The EARS table stays the source of truth and is never rewritten: the section is a list (which
     `generation.parse_ears_requirements` never reads as rows) placed right BEFORE "## Normalized Requirements (EARS)", so
@@ -709,7 +724,7 @@ def refresh_out_of_force_section(project_id: str, out_of_force: dict[str, dict[s
     rule is out of force; returns whether the file changed."""
     from ..core.text import project_language
 
-    path = workspace_path(project_id) / "02_requirements" / "requirements.md"
+    path = layout.artifact_path(workspace_path(project_id), "requirements")
     if not path.is_file():
         return False
     text = path.read_text(encoding="utf-8")

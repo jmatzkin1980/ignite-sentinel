@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from .backlog.gates import evaluate_story_gates, update_story_gate_state
+from .core import layout
 from .core.graph import add_edge, add_node, load_graph, nodes_by_type, save_graph
 from .decisions import register_gate_override
 from .memory import ContextBroker
@@ -173,10 +174,10 @@ def generate_quality(project_id: str, override_source: Path | None = None, chang
     language: str | None = None
     if change_id:
         stories, language = _change_story_scope(project_id, change_id, stories)
-        out_dir = base / "05_quality" / change_id
+        out_dir = layout.artifact_path(base, "quality_dir", change=change_id)
     else:
         stories = _project_stories(project_id, stories)
-        out_dir = base / "05_quality"
+        out_dir = layout.artifact_path(base, "quality_dir")
     if not stories:
         raise GateRefusal("Cannot generate quality artifacts without user stories.")
 
@@ -225,7 +226,7 @@ def generate_quality(project_id: str, override_source: Path | None = None, chang
         gate_story = story_for_gate(story, story_text, readiness_item)
         update_story_gate_state(project_id, story["id"], evaluate_story_gates(project_id, gate_story, readiness_item))
 
-    audit_path = out_dir / "backlog_readiness_audit.md"
+    audit_path = layout.artifact_path(base, "readiness_audit", change=change_id)  # 2_work/quality in v2, not beside the TCs
     write_text(audit_path, render_backlog_audit(project_id, stories, quality_results, language, change_id))
     audit_id = add_node(project_id, "QA", "backlog_readiness_audit", audit_path, "Backlog readiness audit", domain="quality")
     for story in stories:
@@ -336,7 +337,7 @@ def extract_acceptance_details(text: str) -> list[dict[str, str]]:
 
 
 def implementation_readiness_by_story(project_id: str) -> dict[str, dict[str, Any]]:
-    path = workspace_path(project_id) / "08_context_packs" / "implementation_readiness.json"
+    path = layout.artifact_path(workspace_path(project_id), "implementation_readiness")
     pack = read_json(path, {})
     stories = pack.get("stories", []) if isinstance(pack, dict) else []
     return {str(item.get("story_id", "")): item for item in stories if isinstance(item, dict) and item.get("story_id")}

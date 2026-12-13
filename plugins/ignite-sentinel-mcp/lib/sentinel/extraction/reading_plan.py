@@ -10,7 +10,7 @@ from typing import Any
 
 from ..core.io import read_json, write_json, write_text
 from ..core.paths import workspace_path
-from . import extraction_dir
+from ..core import layout
 
 READING_BUDGET = 60_000  # characters of the request an agent reads in one batch
 
@@ -64,8 +64,8 @@ def plan_batches(elements: list[dict], budget: int | None = None) -> list[dict]:
 
 
 def reading_plan_paths(base: Path, change_id: str) -> tuple[Path, Path]:
-    folder = extraction_dir(base, change_id)
-    return folder / "reading_plan.json", folder / "reading_plan.md"
+    return (layout.artifact_path(base, "extraction_reading_plan_json", change=change_id),
+            layout.artifact_path(base, "extraction_reading_plan_md", change=change_id))
 
 
 def write_reading_plan(base: Path, change_id: str, inventory: dict, language: str) -> Path:

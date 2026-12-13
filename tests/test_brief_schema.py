@@ -30,6 +30,8 @@ from sentinel.cli import main
 from sentinel.doctor import brief_schema_check
 from sentinel.mcp import run_cli
 from sentinel.workspace import read_state
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = "# Billing Portal\n\nFinance users review monthly invoices on a dashboard screen before approval. Approval must be logged.\n"
 
@@ -178,7 +180,7 @@ class SettingsTests(unittest.TestCase):
         self.assertNotIn("profiles", read_state("BRV2").get("brief_settings", {}))  # a proposal is never applied
 
     def test_the_ba_confirms_them(self) -> None:
-        brief = self.temp / "workspaces" / "BRV2" / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(workspace_path("BRV2", self.temp), "brief")
         _run(["brief", "BRV2"])
         before = brief.read_text(encoding="utf-8")
         code, result = _run(["brief", "BRV2", "--profile", "ui,reg", "--genesis", "brownfield-integration,brownfield-extension"])

@@ -18,6 +18,8 @@ from unittest import mock
 from sentinel import traceability
 from sentinel.cli import main
 from sentinel.memory import ContextBroker, lancedb_literal, lancedb_table_names, reindex_workspace
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 try:  # pragma: no cover - depends on the optional extra
     import lancedb  # type: ignore  # noqa: F401
@@ -141,7 +143,7 @@ class MemorySaveSkipTests(_Workspace):
         self.assertEqual(spy.call_count, 0)
 
     def test_reindex_saves_the_index_once(self) -> None:
-        folder = self.temp / "workspaces" / self.project / "00_raw" / "01_business_context"
+        folder = layout.artifact_path(workspace_path(self.project, self.temp), "raw_business_context")
         folder.mkdir(parents=True, exist_ok=True)
         for index in range(3):
             (folder / f"note-{index}.md").write_text(f"# Note {index}\n\nbusiness fact number {index}\n", encoding="utf-8")

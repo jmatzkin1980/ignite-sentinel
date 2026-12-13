@@ -19,6 +19,8 @@ from sentinel.gap_resolution import classify_resolution_source, resolve_gaps
 from sentinel.maturity import maturation_telemetry
 from sentinel.status import project_status
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = "# Ops Dashboard\n\nWe need a dashboard for the operations team to see queue risk.\n"
 
@@ -32,14 +34,14 @@ class TelemetryTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "TEL", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "TEL", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "TEL"
+        self.ws = workspace_path("TEL", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _gap_ids(self):
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         return [g["id"] for g in gaps if g["id"] != "NONE"]
 
     def _answer(self, gap_id, name, owner="Ops"):
@@ -92,7 +94,7 @@ class TelemetryTests(unittest.TestCase):
 
         change = self.temp / "late-change.md"
         change.write_text("We need a dashboard for queue risk. Acceptance remains undefined.", encoding="utf-8")
-        result = sync_change("TEL", change, "late clarification")
+        result = sync_change("TEL", change, "late clarification", kind="answers")
         self.assertNotIn("GAP-USERS", result["closed_gaps_detected_again"])
 
         tel = maturation_telemetry("TEL")

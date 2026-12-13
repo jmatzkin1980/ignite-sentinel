@@ -31,6 +31,8 @@ from sentinel.assumptions import load_assumptions
 from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
 from sentinel.interaction_digest import decision_candidates, iter_citable_lines
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 PID = "PROSE"
 RAW = (
@@ -88,7 +90,7 @@ class SyncProseTests(unittest.TestCase):
         (self.temp / "raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(run(["init", PID, "--brief-version", "1"])[0], 0)
         self.assertEqual(run(["ingest", PID, "--source", str(self.temp / "raw.md")])[0], 0)
-        self.ws = self.temp / "workspaces" / PID
+        self.ws = workspace_path(PID, self.temp)
         rows = self.gaps()
         self.assertGreaterEqual(len(rows), 2)
         self.scope_gap = rows[0]["id"]
@@ -118,7 +120,7 @@ class SyncProseTests(unittest.TestCase):
     # helpers -------------------------------------------------------------------
 
     def gaps(self) -> list[dict[str, str]]:
-        text = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         return [gap for gap in parse_gap_rows(text) if gap.get("id") != "NONE"]
 
     def gap(self, gap_id: str) -> dict[str, str]:
@@ -144,15 +146,15 @@ class SyncProseTests(unittest.TestCase):
                 "target_quote": "come from the legacy billing system"}
 
     def sync_with(self, candidates: list[dict[str, str]]) -> dict:
-        code, out, err = run(["sync", PID, "--source", str(self.note), "--analysis", str(self.analysis(candidates))])
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--analysis", str(self.analysis(candidates))])
         self.assertEqual(code, 0, err)
         return json.loads(out)
 
     # 337a ----------------------------------------------------------------------
 
     def test_prose_note_reports_what_was_not_interpreted_and_hints_the_closed_gap(self) -> None:
-        assumptions_before = (self.ws / "01_discovery" / "assumptions.md").read_bytes()
-        code, out, err = run(["sync", PID, "--source", str(self.note)])
+        assumptions_before = (layout.artifact_path(self.ws, "assumptions")).read_bytes()
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers"])
         self.assertEqual(code, 0, err)
         review = json.loads(out)["prose_review"]
         self.assertGreater(review["uninterpreted_lines"], 0)
@@ -165,7 +167,7 @@ class SyncProseTests(unittest.TestCase):
         # Nothing moved from prose alone.
         self.assertEqual(self.gap(self.scope_gap)["status"], "CLOSED")
         self.assertEqual(self.change_gaps(), [])
-        self.assertEqual((self.ws / "01_discovery" / "assumptions.md").read_bytes(), assumptions_before)
+        self.assertEqual((layout.artifact_path(self.ws, "assumptions")).read_bytes(), assumptions_before)
 
     def test_structured_answers_only_leave_nothing_uninterpreted(self) -> None:
         answers = self.temp / "answers-only.md"
@@ -174,14 +176,14 @@ class SyncProseTests(unittest.TestCase):
             "- Owner / source: Collections lead\n- Evidence or reference: mail\n- Decision status: pending\n",
             encoding="utf-8",
         )
-        code, out, err = run(["sync", PID, "--source", str(answers)])
+        code, out, err = run(["sync", PID, "--source", str(answers), "--kind", "answers"])
         self.assertEqual(code, 0, err)
         review = json.loads(out)["prose_review"]
         self.assertEqual(review["uninterpreted_lines"], 0)
         self.assertEqual(review["notice"], "")
 
     def test_digest_lists_the_hint_in_its_own_section(self) -> None:
-        code, out, err = run(["sync", PID, "--source", str(self.note), "--digest"])
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--digest"])
         self.assertEqual(code, 0, err)
         digest = Path(json.loads(out)["interaction_digest"]["digest_path"]).read_text(encoding="utf-8")
         self.assertIn("(f) Possible Changes To What Was Confirmed", digest)
@@ -213,24 +215,24 @@ class SyncProseTests(unittest.TestCase):
         self.assertEqual(len(self.change_gaps()), 1)
 
     def test_fabricated_quotes_refuse_the_whole_file_and_write_nothing(self) -> None:
-        gaps_before = (self.ws / "01_discovery" / "gaps.md").read_bytes()
-        assumptions_before = (self.ws / "01_discovery" / "assumptions.md").read_bytes()
-        changes_before = sorted(p.as_posix() for p in (self.ws / "07_changes").rglob("*") if p.is_file())
+        gaps_before = (layout.artifact_path(self.ws, "gaps")).read_bytes()
+        assumptions_before = (layout.artifact_path(self.ws, "assumptions")).read_bytes()
+        changes_before = sorted(p.as_posix() for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*") if p.is_file())
         bad_note = {**self.reopen_candidate(), "note_quote": "The board approved a refund flow"}
         bad_target = {**self.invalidate_candidate(), "target_quote": "records are typed by hand"}
-        code, out, err = run(["sync", PID, "--source", str(self.note),
+        code, out, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers",
                               "--analysis", str(self.analysis([bad_note, bad_target]))])
         self.assertEqual(code, 3)
         self.assertIn(self.scope_gap, err)
         self.assertIn("ASM-001", err)
-        self.assertEqual((self.ws / "01_discovery" / "gaps.md").read_bytes(), gaps_before)
-        self.assertEqual((self.ws / "01_discovery" / "assumptions.md").read_bytes(), assumptions_before)
-        self.assertEqual(sorted(p.as_posix() for p in (self.ws / "07_changes").rglob("*") if p.is_file()),
+        self.assertEqual((layout.artifact_path(self.ws, "gaps")).read_bytes(), gaps_before)
+        self.assertEqual((layout.artifact_path(self.ws, "assumptions")).read_bytes(), assumptions_before)
+        self.assertEqual(sorted(p.as_posix() for p in (layout.artifact_path(self.ws, "changes_root")).rglob("*") if p.is_file()),
                          changes_before)
 
     def test_target_in_the_wrong_state_is_refused(self) -> None:
         wrong = {**self.reopen_candidate(), "target": self.held_gap}  # still open
-        code, _, err = run(["sync", PID, "--source", str(self.note), "--analysis", str(self.analysis([wrong]))])
+        code, _, err = run(["sync", PID, "--source", str(self.note), "--kind", "answers", "--analysis", str(self.analysis([wrong]))])
         self.assertEqual(code, 3)
         self.assertIn(self.held_gap, err)
 

@@ -11,7 +11,7 @@ Use this skill as the final gate for any Sentinel workflow.
 
 1. Run `python -m sentinel /health PROJECT_ID`.
    For one release of a confirmed series run `... /health PROJECT_ID --release rN`: it is the same result `/status --release rN` and `/validate --release rN` show (the release's own mirror, without the project's index checks); a release is delivered when it is `CLEAN`. A line only `pending` (a transient state, e.g. a node not yet indexed mid-flow) never blocks.
-2. Review `workspaces/PROJECT_ID/06_traceability/health_report.md`.
+2. Review `workspaces/<CLIENT>/projects/PROJECT_ID/2_work/health/health_report.md`.
 3. If verdict is `DIRTY`, fix each finding **by running the governed command that owns the artifact** and rerun health. Health findings are never fixed by editing artifacts.
 4. Use `python -m sentinel /trace PROJECT_ID` when findings mention traceability.
 
@@ -19,7 +19,7 @@ Use this skill as the final gate for any Sentinel workflow.
 
 - Health is based on versionable artifacts and deterministic checks.
 - LanceDB or fallback memory cannot override source files.
-- Metrics without explicit source or baseline are findings. A metric in a raw source (`00_raw/`) stops counting once every `GAP-METRIC-SOURCE*` gap is `CLOSED`: the raw file never changes, so the closed gap is what settles it.
+- Metrics without explicit source or baseline are findings. A metric in a raw source (`1_sources/`) stops counting once every `GAP-METRIC-SOURCE*` gap is `CLOSED`: the raw file never changes, so the closed gap is what settles it.
 - **Out-of-CLI edit detection (IMP-147, IMP-332):** a mutating command snapshots the sha256 only of the governed artifacts it wrote into `state.json#artifact_hashes`; `/health` recomputes and compares. A mismatch means someone hand-edited a governed artifact, and it keeps warning until the file is regenerated on purpose — an unrelated command does not clear it. Before a mutating command runs, each hand-edited file is copied to `.sentinel/hand_edits/<timestamp>-<command>/`. If the command overwrote the edit, a `sentinel warning:` on stderr names the copy, and `/health` warns about the kept copy until it is deleted; recover the text from there. Recommend regenerating through the owning Sentinel command; never "fix" the mismatch by editing the file back or touching `state.json`.
 - **`DIRTY` is recomputed, not cleared (IMP-332):** when a command would leave health `CLEAN` while the last health report says `DIRTY`, the runtime re-runs `/health` and the current findings win. Running `/maturity` or `/specs` never makes a `DIRTY` workspace clean; only fixing the cause does.
 - **Knowledge staleness:** after a change moves knowledge units, `state.json#knowledge_staleness` lists the downstream artifacts now stale. The finding clears only when those artifacts are regenerated via their commands (`/health` compares each artifact's mtime against the marker's `recorded_at`); unrelated passes do not clear it.
@@ -32,7 +32,7 @@ Use this skill as the final gate for any Sentinel workflow.
 - `/validate` also emits non-blocking `cross_artifact_consistency` warnings (IMP-045/IMP-134): brief->PRD continuity, confirmed `REQ-EARS-*` coverage in specs/spec units, FR extraction coverage, resolvable spec-unit source pointers, orphan EARS references, lost `SPEC-U-*` statements between specs and backlog acceptance criteria, and (IMP-344, `build_items_to_stories`) each brief v2 build item `C-NN` that no story covers; for that one, tell the BA that only confirmed answers written in EARS become stories. Report the layer, artifact, and suggested corrective command without treating the warning as a failed structural verdict.
 - `/validate` folds in non-blocking Mom-Test warnings (IMP-180) over the questions in `gaps.md`: any elicited question phrased as a hypothetical or future opinion ("would you like…?", "¿le gustaría…?") instead of asking about a concrete past event is flagged with the question cited. It is advisory question-quality feedback, not a structural failure; questions about future *system* capacity are exempt.
 - `/validate` emits an `iso29148_coverage` report (IMP-189): the nine ISO/IEC/IEEE 29148 individual-requirement quality characteristics, each `covered` (with the deterministic checks that cover it via `covers_29148`), an open `heuristic_gap`, or `out_of_scope` with a stated reason. Characteristics no local deterministic heuristic can honestly decide — Complete, Feasible, Correct, Necessary — are declared out of scope rather than simulated. The block also lists `verifiability_findings`: requirement statements (including well-formed EARS ones) that carry no measurable or observable acceptance anchor. Use it as an auditability lens against the standard, not a gate.
-- If BA/Product intentionally proceeds despite `/validate`, use `--override PATH` with cited `decisions[]` in `DEC-*` shape. Sentinel writes the rationale to `06_traceability/gate_overrides/` but keeps the structural `VALID` / `INVALID` result unchanged.
+- If BA/Product intentionally proceeds despite `/validate`, use `--override PATH` with cited `decisions[]` in `DEC-*` shape. Sentinel writes the rationale to `.sentinel/state/gate_overrides/` but keeps the structural `VALID` / `INVALID` result unchanged.
 
 ## Semantic memory (/setup)
 

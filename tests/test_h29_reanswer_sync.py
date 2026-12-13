@@ -16,6 +16,7 @@ from sentinel.core.paths import workspace_path
 from sentinel.generation import parse_ears_requirements
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, coverage_gaps, gap_rows, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -55,18 +56,19 @@ class TestReanswerAsks(unittest.TestCase):
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
         shutil.copy(FX9D / "coverage_answers_en.md", "input/answers/blocking.md")  # GAP-USERS, GAP-ACCEPTANCE: /specs may run
         ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
-        ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md")
-        self.v2 = ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md").json
+        kind = ["--kind", "answers"] if self.channel == "sync" else []  # H29a: /sync of an outside file names its kind
+        ok(self.channel, P, "--source", "input/answers/workshop-answers-v1.md", *kind)
+        self.v2 = ok(self.channel, P, "--source", "input/answers/workshop-answers-v2.md", *kind).json
 
     def rule_id(self, words: str) -> str:
-        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
         rows = [row for row in parse_ears_requirements(text) if words in row["statement"]]
         self.assertEqual(len(rows), 1, f"expected one rule with {words!r}")
         return str(rows[0]["id"])
 
     @property
     def units(self) -> dict[str, str]:
-        folder = workspace_path(P) / "03_specs" / "units"
+        folder = layout.artifact_path(workspace_path(P), "units_dir")
         return {path.stem: path.read_text(encoding="utf-8") for path in sorted(folder.glob("SPEC-U-*.md"))}
 
     def unit_with(self, words: str) -> tuple[str, str]:
@@ -120,9 +122,9 @@ class TestReanswerAsks(unittest.TestCase):
             (question, _status), = coverage_gaps()
             ok("specs", P)
             three, five = self.rule_id("3 working days"), self.rule_id("5 working days")
-            base = workspace_path(P) / "03_specs"
+            base = layout.artifact_path(workspace_path(P), "specs_dir")
             specs = (base / "specs.md").read_text(encoding="utf-8")
-            prd = (base / "prd.md").read_text(encoding="utf-8")
+            prd = layout.artifact_path(workspace_path(P), "prd").read_text(encoding="utf-8")
             confirmed = specs.split("## Confirmed EARS Requirements", 1)[1].split("\n## ", 1)[0]
             for rule in (three, five):
                 self.assertNotIn(rule, confirmed, f"{rule} is listed as confirmed while {question} is open")
@@ -132,13 +134,13 @@ class TestReanswerAsks(unittest.TestCase):
             self.assertEqual(health["verdict"], "DIRTY")
             self.assertTrue(any(question in line for line in health["findings"]), health["findings"])
             built = ok("backlog", P).json
-            stories = {path.stem: path.read_text(encoding="utf-8") for path in (workspace_path(P) / "04_backlog").glob("US-*.md")}
+            stories = {path.stem: path.read_text(encoding="utf-8") for path in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md")}
             held = sorted(story for story, text in stories.items() if three in text or five in text)
             self.assertEqual(len(held), 2, f"expected one story per held rule, got {held}")
             for story in held:
                 self.assertIn(f"blocked_by: {question}", stories[story], f"{story} is not flagged blocked by {question}")
             self.assertEqual(built.get("blocked_stories"), {story: question for story in held})
-            epic = (workspace_path(P) / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+            epic = (layout.artifact_path(workspace_path(P), "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
             for rule in (three, five):
                 self.assertIn(f"`{rule}`: Pending decision (`{question}`)", epic, f"the epic does not mark {rule} pending")
             self.assertNotEqual(cli("quality", P).code, 0, "/quality ran while the question holds two stories")
@@ -148,7 +150,7 @@ class TestReanswerAsks(unittest.TestCase):
                 self.assertIn(rule, confirmed)
             self.assertFalse(any(question in line for line in cli("health", P).json["findings"]))
             self.assertNotIn("blocked_stories", ok("backlog", P).json)
-            stories = [path.read_text(encoding="utf-8") for path in (workspace_path(P) / "04_backlog").glob("US-*.md")]
+            stories = [path.read_text(encoding="utf-8") for path in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md")]
             self.assertFalse([text for text in stories if "blocked_by:" in text], "a story is still blocked after answer B")
 
     def test_option_a_replaces_the_three_day_rule(self) -> None:
@@ -232,14 +234,14 @@ class TestDraftsOfARefreshedQuestion(unittest.TestCase):
             self.start()
             result = self.answer("B")
             self.assertNotIn("retired", result["coverage"][0], "answer B retired the draft")
-            requirements = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
-            specs = (workspace_path(P) / "03_specs" / "specs.md").read_text(encoding="utf-8")
+            requirements = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
+            specs = (layout.artifact_path(workspace_path(P), "specs")).read_text(encoding="utf-8")
             for rule in RULES:
                 self.assertIn(rule, requirements)
                 self.assertIn(rule.rstrip("."), specs)
-            self.assertEqual(self.marked("03_specs/units", "SPEC-U-*.md"), [], "a unit was marked replaced or retired")
-            self.assertEqual(self.marked("04_backlog", "US-*.md"), [], "a story was marked replaced or retired")
-            stories = (workspace_path(P) / "04_backlog").glob("US-*.md")
+            self.assertEqual(self.marked(layout.rel("units_dir"), "SPEC-U-*.md"), [], "a unit was marked replaced or retired")
+            self.assertEqual(self.marked(layout.rel("backlog_dir"), "US-*.md"), [], "a story was marked replaced or retired")
+            stories = (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md")
             backlog = " ".join(path.read_text(encoding="utf-8") for path in stories)
             for rule in RULES:
                 self.assertIn(self.rule_id(rule), backlog, "a rule has no story")
@@ -264,7 +266,7 @@ class TestDraftsOfARefreshedQuestion(unittest.TestCase):
             self.assertEqual(result["coverage"][0].get("retired"), {self.rule_id(RULES[1]): ""})
 
     def rule_id(self, statement: str) -> str:
-        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
         return next(str(row["id"]) for row in parse_ears_requirements(text) if row["statement"].rstrip(".") == statement.rstrip("."))
 
 

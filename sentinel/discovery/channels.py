@@ -5,6 +5,7 @@ import json
 import re
 from pathlib import Path
 
+from ..core import layout
 from ..core.graph import add_edge, add_node, load_graph
 from ..core.grounding import resolve_quote
 from ..core.io import append_text, read_json, write_text
@@ -28,13 +29,13 @@ def record_gap_disposition(project_id: str, gap_id: str, disposition: str, reaso
     from ..agent_sweep import SweepProtocolError, channel_dispositions, set_disposition
 
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
-        raise GateRefusal("Cannot record a disposition before /ingest creates 01_discovery/gaps.md.")
+        raise GateRefusal(f"Cannot record a disposition before /ingest creates {layout.rel('gaps')}.")
     gaps = [gap for gap in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gap.get("id") != "NONE"]
     gap = next((item for item in gaps if item["id"] == gap_id.strip().upper()), None)
     if gap is None:
-        raise InputError(f"{gap_id} is not in 01_discovery/gaps.md.")
+        raise InputError(f"{gap_id} is not in {layout.rel('gaps')}.")
     applied = None
     if gap["id"].startswith("GAP-CHG-"):
         # IMP-337 (337c): on a GAP-CHG the disposition has an effect. accepted applies the
@@ -87,8 +88,24 @@ def _normalize_for_match(text: str) -> str:
 
 
 def raw_input_text(base: Path) -> str:
-    """Concatenate the raw client input copied into 00_raw/ (top level only)."""
-    raw_dir = base / "00_raw"
+    """The project's raw client input: the file `/ingest` registered (`artifacts.raw_input` of the state).
+
+    H29a: the request folder also holds what the client sends later (and the requests of earlier `--replace` runs), so
+    the folder is no longer "the raw input". A workspace whose state names no file (none ingested) falls back to the
+    top level of the request folder."""
+    raw = str(read_json(layout.artifact_path(base, "state"), {}).get("artifacts", {}).get("raw_input") or "")
+    if raw:
+        path = Path(raw) if Path(raw).is_absolute() else Path.cwd() / raw
+        if not path.is_file() and (base / raw).is_file():
+            path = base / raw
+        if not path.is_file():
+            return ""
+        if path.suffix.lower() in (".md", ".txt", ".html", ".htm"):
+            return path.read_text(encoding="utf-8")
+        from ..secrets_scan import registered_text
+
+        return registered_text(base, path)  # a .docx registered in place: its versioned extraction (spec §3.3)
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     chunks: list[str] = []
     if raw_dir.exists():
         for pattern in ("*.md", "*.txt", "*.html", "*.htm"):
@@ -250,10 +267,10 @@ def _trace_refs_from_graph(project_id: str) -> dict[str, str]:
 def refresh_knowledge_ledger(project_id: str, broker: ContextBroker | None = None) -> dict[str, object]:
     """Rebuild the discovery ledger from current governed artifacts."""
     base = workspace_path(project_id)
-    seeds_path = base / "01_discovery" / "identity_seeds.md"
-    gaps_path = base / "01_discovery" / "gaps.md"
-    decisions_path = base / "01_discovery" / "decisions.md"
-    assumptions_path = base / "01_discovery" / "assumptions.md"
+    seeds_path = layout.artifact_path(base, "identity_seeds")
+    gaps_path = layout.artifact_path(base, "gaps")
+    decisions_path = layout.artifact_path(base, "decisions")
+    assumptions_path = layout.artifact_path(base, "assumptions")
     if not gaps_path.exists():
         raise GateRefusal("Cannot refresh knowledge ledger before gaps.md exists.")
     ledger = materialize_knowledge_ledger(
@@ -309,7 +326,7 @@ def _unique_path(path: Path) -> Path:
 
 def _annotation_project_language(project_id: str, base: Path) -> str:
     language = load_config(project_id).get("project_language", "auto")
-    state_file = base / "state.json"
+    state_file = layout.artifact_path(base, "state")
     if state_file.exists():
         try:
             language = read_json(state_file, {}).get("project_language", language)
@@ -411,7 +428,7 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
     """Validate, merge, and trace an agentic annotation of the raw input (IMP-021).
 
     With `change_id` (IMP-418) the run annotates that change's request, brief and gaps and leaves
-    everything under `01_discovery/<CHG>/`; the project's files, state and ledger are not touched.
+    everything under the change's discovery folder; the project's files, state and ledger are not touched.
     """
     base = workspace_path(project_id)
     if not base.exists():
@@ -427,12 +444,12 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
         from ..changes import refuse_change_only_channel
 
         refuse_change_only_channel(project_id, "annotate")
-        gaps_path = base / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(base, "gaps")
         if not gaps_path.exists():
-            raise GateRefusal("Cannot annotate before /ingest creates 01_discovery/gaps.md.")
+            raise GateRefusal(f"Cannot annotate before /ingest creates {layout.rel('gaps')}.")
         raw_text = raw_input_text(base)
         if not raw_text.strip():
-            raise GateRefusal("No raw input found under 00_raw/ to ground the annotation against.")
+            raise GateRefusal(f"No raw input found under {layout.rel('raw_inputs_dir')}/ to ground the annotation against.")
 
     data = load_agent_annotation(source)
     agent_gaps = validate_agent_gaps(data, raw_text)
@@ -464,8 +481,8 @@ def apply_annotation(project_id: str, source: Path, change_id: str | None = None
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
-        annotations_dir = base / "01_discovery" / "annotations"
-        log_path = base / "01_discovery" / "agent_annotation_log.md"
+        annotations_dir = layout.artifact_path(base, "annotations_dir")
+        log_path = layout.artifact_path(base, "agent_annotation_log")
 
     annotations_dir.mkdir(parents=True, exist_ok=True)
     stored = _unique_path(annotations_dir / f"{source.stem}.json")
@@ -656,9 +673,9 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
     """Validate, merge, and trace advanced-elicitation findings (IMP-023).
 
     Reuses the IMP-021 validation protocol but tags gaps `origin: challenge` and
-    writes a versionable `01_discovery/challenge_report.md`. With `change_id` (IMP-418) the
+    writes a versionable challenge report (layout key `challenge_report`). With `change_id` (IMP-418) the
     run reviews that change's request, brief and gaps and leaves everything under
-    `01_discovery/<CHG>/`; the project's files, state and ledger are not touched.
+    the change's discovery folder; the project's files, state and ledger are not touched.
     """
     base = workspace_path(project_id)
     if not base.exists():
@@ -674,12 +691,12 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
         from ..changes import refuse_change_only_channel
 
         refuse_change_only_channel(project_id, "challenge")
-        gaps_path = base / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(base, "gaps")
         if not gaps_path.exists():
-            raise GateRefusal("Cannot challenge before /ingest creates 01_discovery/gaps.md.")
+            raise GateRefusal(f"Cannot challenge before /ingest creates {layout.rel('gaps')}.")
         raw_text = raw_input_text(base)
         if not raw_text.strip():
-            raise GateRefusal("No raw input found under 00_raw/ to ground the challenge against.")
+            raise GateRefusal(f"No raw input found under {layout.rel('raw_inputs_dir')}/ to ground the challenge against.")
 
     data = load_agent_annotation(source)
     challenge_gaps = validate_agent_gaps(data, raw_text, origin="challenge")
@@ -711,8 +728,8 @@ def apply_challenge(project_id: str, source: Path, change_id: str | None = None)
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
-        challenges_dir = base / "01_discovery" / "challenges"
-        report_path = base / "01_discovery" / "challenge_report.md"
+        challenges_dir = layout.artifact_path(base, "challenges_dir")
+        report_path = layout.artifact_path(base, "challenge_report")
 
     challenges_dir.mkdir(parents=True, exist_ok=True)
     stored = _unique_path(challenges_dir / f"{source.stem}.json")
@@ -810,8 +827,8 @@ SCRUTINY_MODES = {
     "scrutiny": {
         "origin": "scrutiny",
         "finding_types": SCRUTINY_FINDING_TYPES,
-        "report_name": "scrutiny_report.md",
-        "store_dir": "scrutiny",
+        "report_key": "scrutiny_report",
+        "store_key": "scrutiny_dir",
         "node_type": "scrutiny_report",
         "node_label": "Scrutiny report",
         "raw_relation": "scrutinized_by",
@@ -822,8 +839,8 @@ SCRUTINY_MODES = {
     "implementability-probe": {
         "origin": "implementability-probe",
         "finding_types": PROBE_FINDING_TYPES,
-        "report_name": "implementability_probe_report.md",
-        "store_dir": "implementability_probe",
+        "report_key": "probe_report",
+        "store_key": "probe_dir",
         "node_type": "implementability_probe",
         "node_label": "Implementability probe",
         "raw_relation": "probed_by",
@@ -970,8 +987,8 @@ Skipped (already present in gaps.md): {skipped_block}
 
 
 def known_requirement_unit_ids(base: Path) -> set[str]:
-    """RU ids declared in 01_discovery/requirement_units.md (IMP-115), or empty."""
-    units_path = base / "01_discovery" / "requirement_units.md"
+    """RU ids declared in the requirement units file (IMP-115), or empty."""
+    units_path = layout.artifact_path(base, "requirement_units")
     if not units_path.exists():
         return set()
     ids: set[str] = set()
@@ -1039,7 +1056,7 @@ def apply_scrutiny(
     pre-flight implementability probe: per-RU cited gaps, probe finding types,
     and ``origin: implementability-probe``. With ``change_id`` (IMP-418) the run scrutinizes that
     change's request, brief and gaps (the probe is per project unit and refuses); everything stays under
-    ``01_discovery/<CHG>/`` and the project's files, state and knowledge ledger are not touched.
+    the change's discovery folder and the project's files, state and knowledge ledger are not touched.
     """
     spec = _scrutiny_mode(mode)
     is_probe = spec["origin"] == "implementability-probe"
@@ -1068,13 +1085,13 @@ def apply_scrutiny(
         from ..changes import refuse_change_only_channel
 
         refuse_change_only_channel(project_id, "scrutinize")
-        gaps_path = base / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(base, "gaps")
         if not gaps_path.exists():
-            raise GateRefusal("Cannot scrutinize before /ingest creates 01_discovery/gaps.md.")
+            raise GateRefusal(f"Cannot scrutinize before /ingest creates {layout.rel('gaps')}.")
 
         grounding_text = scrutiny_grounding_text(base)
         if not grounding_text.strip():
-            raise GateRefusal("No raw or domain context evidence found under 00_raw/ to ground scrutiny against.")
+            raise GateRefusal(f"No raw or domain context evidence found under {layout.rel('sources_root')}/ to ground scrutiny against.")
 
     lens_filter = lens.strip().lower() if lens else None
     data = load_agent_annotation(source)
@@ -1108,8 +1125,8 @@ def apply_scrutiny(
         merged = topic_merge["gaps"]
         language = _annotation_project_language(project_id, base)
         write_text(gaps_path, render_gaps(project_id, merged, req_id, language))
-        store_dir = base / "01_discovery" / str(spec["store_dir"])
-        report_path = base / "01_discovery" / str(spec["report_name"])
+        store_dir = layout.artifact_path(base, str(spec["store_key"]))
+        report_path = layout.artifact_path(base, str(spec["report_key"]))
 
     store_dir.mkdir(parents=True, exist_ok=True)
     stored = _unique_path(store_dir / f"{source.stem}.json")

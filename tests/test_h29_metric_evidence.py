@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, cli, gap_rows, ok, stage, workdir
+from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -41,7 +43,7 @@ def start() -> None:
     Path("input/answers/metric.md").write_text(ANSWER, encoding="utf-8")
     ok("init", P)
     ok("ingest", P, "--source", "input/request_alta_en.md")
-    ok("sync", P, "--source", "input/meetings/workshop-minutes.md")
+    ok("sync", P, "--source", "input/meetings/workshop-minutes.md", "--kind", "meetings")
 
 
 class TestMetricInClientEvidence(unittest.TestCase):
@@ -54,7 +56,7 @@ class TestMetricInClientEvidence(unittest.TestCase):
     def test_a_retired_source_is_never_scanned(self) -> None:
         with workdir():
             start()
-            source_id = next(r["id"] for r in ok("sources", P).json["registry"] if r["paths"] == ["input/meetings/workshop-minutes.md"])
+            source_id = next(r["id"] for r in ok("sources", P).json["registry"] if r["paths"][0].endswith("1_sources/meetings/workshop-minutes.md"))
             ok("sources", P, "--id", source_id, "--retire", "--reason", "the workshop was cancelled")
             self.assertEqual(metric_findings(), [])
 
@@ -62,8 +64,8 @@ class TestMetricInClientEvidence(unittest.TestCase):
         with workdir():
             start()
             ok("resolve-gaps", P, "--source", "input/answers/metric.md")
-            (Path("workspaces") / P / "03_specs").mkdir(exist_ok=True)
-            (Path("workspaces") / P / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+            (layout.artifact_path(workspace_path(P), "specs_dir")).mkdir(exist_ok=True)
+            (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
             self.assertTrue(any("note.md" in f for f in metric_findings()))
 
 

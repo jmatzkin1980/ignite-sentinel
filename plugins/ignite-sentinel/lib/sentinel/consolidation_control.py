@@ -13,6 +13,7 @@ from hashlib import sha256
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .changes import change_language, get_change
 from .core.io import write_json, write_text
 from .core.paths import workspace_path
@@ -53,7 +54,7 @@ def _t(code: str, language: str, **values: Any) -> str:
 
 
 def control_dir(project_id: str, change_id: str) -> Path:
-    return workspace_path(project_id) / "01_discovery" / change_id
+    return layout.artifact_path(workspace_path(project_id), "discovery_dir", change=change_id)
 
 
 def _confirmed(items: dict, element: dict) -> bool:
@@ -189,11 +190,18 @@ def _derived_files(project_id: str, change_id: str) -> list[Path]:
     from .core.markdown import parse_frontmatter
 
     base = workspace_path(project_id)
-    found: list[Path] = [base / "02_requirements" / change_id / "requirements.md", base / "04_backlog" / f"EPIC-{change_id}.md"]
-    for folder in (base / "03_specs" / change_id, base / "04_backlog" / change_id, base / "05_quality" / change_id):
+    found: list[Path] = [layout.artifact_path(base, "requirements", change=change_id), layout.artifact_path(base, "backlog_item", name=f"EPIC-{change_id}")]
+    from .core.io import read_json
+
+    partition = read_json(layout.artifact_path(base, "series_partition", change=change_id), None)
+    releases = [str(r) for r in (partition.get("releases") or [])] if isinstance(partition, dict) else []
+    keys = ("specs_dir", "backlog_dir", "quality_dir")
+    folders = [layout.artifact_path(base, key, change=change_id) for key in keys]
+    folders += [layout.artifact_path(base, key, change=change_id, release=rid) for rid in releases for key in keys]
+    for folder in layout.outermost(folders):  # v2: a release's folders sit beside the change's, not inside them
         found += sorted(folder.rglob("*.md")) if folder.is_dir() else []
-    if (base / "04_backlog").is_dir():
-        for path in sorted((base / "04_backlog").glob("US-*.md")):
+    if layout.artifact_path(base, "backlog_dir").is_dir():
+        for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
             try:
                 if str(parse_frontmatter(path.read_text(encoding="utf-8")).get("change", "")).strip() == change_id:
                     found.append(path)
@@ -227,7 +235,6 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
     from .extraction.consolidation import _losing_tokens
     from .extraction.inventory import load_inventory
     from .extraction.proposals import _element_text_cached
-    from .series_scope import series_dir
 
     result, _needs = _build(project_id, change_id)
     modified = [r for r in result["rows"] if r["status"] == "modificado"]
@@ -240,10 +247,10 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
     kept_text = " ".join(_element_text_cached(base, by_id[r["element"]], cache) or ""
                          for r in result["rows"] if r["status"] == "incluido" and r["element"] in by_id)
     decisions = {str(d["id"]): d for d in governing_decisions(project_id, change_id)}
-    partition = read_json(series_dir(base, change_id) / "partition.json", None)
+    partition = read_json(layout.artifact_path(base, "series_partition", change=change_id), None)
     closed = set((partition.get("closed") or {}) if isinstance(partition, dict) else {})
     lifecycle = story_lifecycle_state(project_id)
-    rows_path = base / "02_requirements" / change_id / "requirements.md"
+    rows_path = layout.artifact_path(base, "requirements", change=change_id)
     files = []
     for path in _derived_files(project_id, change_id):
         if path == rows_path:  # only the current rows: the table of superseded ones keeps the old statements on purpose
@@ -270,10 +277,10 @@ def losing_values(project_id: str, change_id: str) -> list[dict]:
                         continue
                     relative = path.relative_to(base).as_posix()
                     live = "\n".join(line for line in text.splitlines() if not _DELIVERED.search(line))
-                    release = re.search(rf"/{re.escape(change_id)}/(r\d+)/", relative)
+                    release = layout.release_of(relative, change_id)
                     started = path.name.startswith("US-") and lifecycle.get(path.stem, {}).get("status") in (
                         "Done", "In Progress", "In Review")
-                    if (release and release.group(1) in closed) or started or not _holds(token, live):
+                    if (release and release in closed) or started or not _holds(token, live):
                         review.append(relative)
                     else:
                         derived.append(relative)
@@ -302,7 +309,7 @@ def stale_losing_stories(project_id: str, change_id: str) -> list[str]:
     for item in losing_values(project_id, change_id):
         for relative in item["derived_in"]:
             stem = Path(relative).stem
-            if relative.startswith("04_backlog/US-") and lifecycle.get(stem, {}).get("status", "Draft") in ("Draft", "Ready", "Blocked"):
+            if relative.startswith(f"{layout.rel('backlog_dir')}/US-") and lifecycle.get(stem, {}).get("status", "Draft") in ("Draft", "Ready", "Blocked"):
                 ids.append(stem)
     if not ids:
         return []
@@ -314,7 +321,7 @@ def _cell(value: str) -> str:
 
 
 def write_consolidation_control(project_id: str, change_id: str) -> Path:
-    """`01_discovery/CHG-nnn/consolidation_control.md` (internal worksheet) and its `.json`; returns the `.md` path."""
+    """the change's consolidation_control.md (internal worksheet) and its `.json`; returns the `.md` path."""
     change = get_change(project_id, change_id)
     language = "es" if change_language(project_id, change) == "es" else "en"
     result, needs = _build(project_id, change_id)
@@ -330,8 +337,8 @@ def write_consolidation_control(project_id: str, change_id: str) -> Path:
         for element_id, need in needs.items():
             lines += [f"### {element_id}", _t("decision", language, gaps=", ".join(need["gaps"])),
                       _t("lines", language, lines=need["lines"]), _t("text", language), ""]
-    folder = control_dir(project_id, change_id)
-    path = folder / "consolidation_control.md"
+    base = workspace_path(project_id)
+    path = layout.artifact_path(base, "consolidation_control_md", change=change_id)
     write_text(path, "\n".join(lines).rstrip("\n") + "\n")
-    write_json(folder / "consolidation_control.json", result)
+    write_json(layout.artifact_path(base, "consolidation_control_json", change=change_id), result)
     return path

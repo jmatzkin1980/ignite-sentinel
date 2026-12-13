@@ -24,6 +24,7 @@ from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import (
     FX, FX9D, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, gap_status, ok, question_verdict, stage, workdir,
 )
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -85,17 +86,17 @@ class _ProjectCoverage:
         return self.regenerate()
 
     def unit_text(self, number: int) -> str:
-        return (self.ws / "03_specs" / "units" / f"SPEC-U-{number:03d}.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(self.ws, "units_dir", name=f"SPEC-U-{number:03d}.md")).read_text(encoding="utf-8")
 
     def replaced_units(self) -> list[str]:
-        return sorted(path.stem for path in (self.ws / "03_specs" / "units").glob("SPEC-U-*.md")
+        return sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")
                       if "replaced_by:" in path.read_text(encoding="utf-8"))
 
     def unit_count(self) -> int:
-        return len(list((self.ws / "03_specs" / "units").glob("SPEC-U-*.md")))
+        return len(list((layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")))
 
     def statuses(self) -> dict[str, str]:
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         return {story: item.get("status") for story, item in state.get("story_lifecycle", {}).items() if isinstance(item, dict)}
 
     def question_id(self) -> str:
@@ -116,7 +117,7 @@ class _ProjectCoverage:
         self.assertEqual(self.replaced_units(), [], "an earlier rule was marked replaced before anybody answered")
         self.assertEqual(backlog.get("replaced_stories", {}), {})
         self.assertNotIn("Stale", set(self.statuses().values()))
-        self.assertFalse((self.ws / "04_backlog" / "acceptance_criteria_deltas.md").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "ac_deltas")).exists())
 
     def test_the_question_says_what_the_new_answer_leaves_out(self) -> None:
         self.reanswer()

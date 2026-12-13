@@ -10,12 +10,13 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.io import read_json, write_json
 from .core.paths import workspace_path
 
 
 def delegations_path(base: Path, change_id: str) -> Path:
-    return base / "01_discovery" / change_id / "delegations.json"
+    return layout.artifact_path(base, "delegations", change=change_id)
 
 
 def is_delegated(confirmed_by: str) -> bool:

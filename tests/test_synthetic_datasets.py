@@ -13,6 +13,7 @@ from sentinel.synthetic_datasets import (
     synthetic_dir,
 )
 from sentinel.validation import check_no_synthetic_citation
+from sentinel.core import layout
 
 
 class SyntheticContractTests(unittest.TestCase):
@@ -28,19 +29,19 @@ class SyntheticContractTests(unittest.TestCase):
 
     def test_synthetic_dir_joins_under_base(self):
         base = Path("/tmp/ws")
-        self.assertEqual(synthetic_dir(base).as_posix(), "/tmp/ws/08_context_packs/synthetic")
+        self.assertEqual(synthetic_dir(base).as_posix(), f"/tmp/ws/{layout.rel('synthetic_dir')}")
 
 
 class ReferencesSyntheticTests(unittest.TestCase):
     def test_detects_posix_and_windows_pointers(self):
-        self.assertTrue(references_synthetic("08_context_packs/synthetic/customers.csv"))
-        self.assertTrue(references_synthetic("08_context_packs\\synthetic\\orders.json"))
-        self.assertTrue(references_synthetic("See 08_Context_Packs/Synthetic/seed.sql for data."))
+        self.assertTrue(references_synthetic(layout.rel("synthetic_dir", name="customers.csv")))
+        self.assertTrue(references_synthetic(layout.rel("synthetic_dir", name="orders.json").replace("/", "\\")))
+        self.assertTrue(references_synthetic(f"See {layout.rel('synthetic_dir').upper()}/seed.sql for data."))
 
     def test_ignores_governed_and_empty_pointers(self):
         self.assertFalse(references_synthetic(""))
-        self.assertFalse(references_synthetic("00_raw/00_client_requirement/input.md"))
-        self.assertFalse(references_synthetic("08_context_packs/exports/gaps.md"))
+        self.assertFalse(references_synthetic(layout.rel("raw_client_requirement", name="input.md")))
+        self.assertFalse(references_synthetic(layout.rel("exports_dir", name="gaps.md")))
 
 
 class NoSyntheticCitationGuardTests(unittest.TestCase):
@@ -54,10 +55,10 @@ class NoSyntheticCitationGuardTests(unittest.TestCase):
     def test_clean_project_passes(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            unit = base / "03_specs" / "units"
+            unit = layout.artifact_path(base, "units_dir")
             unit.mkdir(parents=True)
             (unit / "SPEC-U-001.md").write_text(
-                "sources: 00_raw/00_client_requirement/input.md\n", encoding="utf-8"
+                f"sources: {layout.rel('raw_client_requirement', name='input.md')}\n", encoding="utf-8"
             )
             entry, warnings = self._run(base)
             self.assertEqual(entry["status"], "PASS")
@@ -66,10 +67,10 @@ class NoSyntheticCitationGuardTests(unittest.TestCase):
     def test_citation_to_synthetic_area_is_flagged(self):
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            unit = base / "03_specs" / "units"
+            unit = layout.artifact_path(base, "units_dir")
             unit.mkdir(parents=True)
             (unit / "SPEC-U-002.md").write_text(
-                "Source: 08_context_packs/synthetic/customers.csv\n", encoding="utf-8"
+                f"Source: {layout.rel('synthetic_dir', name='customers.csv')}\n", encoding="utf-8"
             )
             entry, warnings = self._run(base)
             self.assertEqual(entry["status"], "WARN")

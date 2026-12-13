@@ -26,6 +26,8 @@ from sentinel.secrets_scan import (
     redact,
 )
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 SEEDED = {
     "private_key": "-----BEGIN " + "RSA PRIVATE KEY-----\nMIIBOgIBAAJBAKj34GkxFhD90vcNLYLInFEX6Ppy1tPf9Cnzj4p4WGeKLs1P\n-----END RSA " + "PRIVATE KEY-----",
@@ -91,7 +93,7 @@ class _Workspace(unittest.TestCase):
 
     def workspace_text(self, project_id: str) -> str:
         chunks = []
-        for path in (self.temp / "workspaces" / project_id).rglob("*"):
+        for path in (workspace_path(project_id, self.temp)).rglob("*"):
             if path.is_file():
                 try:
                     chunks.append(path.read_bytes().decode("utf-8"))
@@ -109,47 +111,47 @@ class IngestRedactionTests(_Workspace):
         for kind, value in SEEDED.items():
             with self.subTest(kind=kind):
                 self.assertNotIn(value, everything)
-        raw_copy = (self.temp / "workspaces" / "SECDEMO" / "00_raw" / "requirement.md").read_text(encoding="utf-8")
+        raw_copy = (layout.artifact_path(workspace_path("SECDEMO", self.temp), "raw_input", name="requirement.md")).read_text(encoding="utf-8")
         self.assertEqual(raw_copy.count("<SECRETO:"), 6)
-        alerts = (self.temp / "workspaces" / "SECDEMO" / "01_discovery" / "secret_alerts.md").read_text(encoding="utf-8")
+        alerts = (layout.artifact_path(workspace_path("SECDEMO", self.temp), "secret_alerts")).read_text(encoding="utf-8")
         self.assertEqual(sum(1 for line in alerts.splitlines() if "`requirement.md`" in line), 6)
 
     def test_allowlisted_value_passes_through(self) -> None:
-        workspace = self.temp / "workspaces" / "SECALLOW"
+        workspace = workspace_path("SECALLOW", self.temp)
         workspace.mkdir(parents=True)
         (workspace / "secrets_allowlist.txt").write_text(f"{fingerprint(SEEDED['cloud_key'])}  # sample key from vendor docs\n", encoding="utf-8")
         result = ingest("SECALLOW", self.source)
         self.assertEqual(result["secret_redactions"], 5)
-        self.assertIn(SEEDED["cloud_key"], (workspace / "00_raw" / "requirement.md").read_text(encoding="utf-8"))
+        self.assertIn(SEEDED["cloud_key"], (layout.artifact_path(workspace, "raw_input", name="requirement.md")).read_text(encoding="utf-8"))
 
     def test_clean_source_is_copied_byte_for_byte(self) -> None:
         clean = self.temp / "clean.md"
         clean.write_bytes(b"We need a dashboard with metric cards.\r\nLogin uses roles.\r\n")
         result = ingest("SECCLEAN", clean)
         self.assertEqual(result["secret_redactions"], 0)
-        self.assertEqual((self.temp / "workspaces" / "SECCLEAN" / "00_raw" / "clean.md").read_bytes(), clean.read_bytes())
-        self.assertFalse((self.temp / "workspaces" / "SECCLEAN" / "01_discovery" / "secret_alerts.md").exists())
+        self.assertEqual((layout.artifact_path(workspace_path("SECCLEAN", self.temp), "raw_input", name="clean.md")).read_bytes(), clean.read_bytes())
+        self.assertFalse((layout.artifact_path(workspace_path("SECCLEAN", self.temp), "secret_alerts")).exists())
 
     def test_pii_report_is_opt_in_and_never_redacts(self) -> None:
         source = self.temp / "contacts.md"
         source.write_text("We need a dashboard. Contact ana@example.com for login roles.\n", encoding="utf-8")
         ingest("SECPII", source)
-        workspace = self.temp / "workspaces" / "SECPII"
-        self.assertFalse((workspace / "01_discovery" / "pii_report.md").exists())
+        workspace = workspace_path("SECPII", self.temp)
+        self.assertFalse((layout.artifact_path(workspace, "pii_report")).exists())
         config = workspace / "workspace.config.yaml"
         config_path = config if config.exists() else next(workspace.glob("*.yaml"))
         config_path.write_text(config_path.read_text(encoding="utf-8") + "pii_report: true\n", encoding="utf-8")
         ingest("SECPII", source, replace=True)
-        report =(workspace / "01_discovery" / "pii_report.md").read_text(encoding="utf-8")
+        report =(layout.artifact_path(workspace, "pii_report")).read_text(encoding="utf-8")
         self.assertIn("| email |", report)
         self.assertNotIn("ana@example.com", report)
-        self.assertIn("ana@example.com", (workspace / "00_raw" / "contacts.md").read_text(encoding="utf-8"))
+        self.assertIn("ana@example.com", (layout.artifact_path(workspace, "raw_input", name="contacts.md")).read_text(encoding="utf-8"))
 
     def test_sync_redacts_the_change_copy(self) -> None:
         ingest("SECSYNC", self._clean_source())
         change = self.temp / "meeting.md"
         change.write_text("Client meeting: new login rule. Staging access " + SEEDED["url_credentials"] + "\n", encoding="utf-8")
-        result = sync_change("SECSYNC", change, "meeting")
+        result = sync_change("SECSYNC", change, "meeting", kind="meetings")
         self.assertEqual(result["secret_redactions"], 1)
         self.assertNotIn(SEEDED["url_credentials"], self.workspace_text("SECSYNC"))
         self.assertIn(SEEDED["url_credentials"], change.read_text(encoding="utf-8"))
@@ -162,22 +164,22 @@ class IngestRedactionTests(_Workspace):
 
 class OutputGuardTests(_Workspace):
     def test_memory_never_stores_a_secret(self) -> None:
-        (self.temp / "workspaces" / "MEM").mkdir(parents=True)
+        (workspace_path("MEM", self.temp)).mkdir(parents=True)
         self.assertEqual(redact_for_memory("MEM", "key " + SEEDED["token"]), "key <SECRETO:token>")
 
     def test_secret_in_an_output_is_refused(self) -> None:
-        workspace = self.temp / "workspaces" / "OUT"
+        workspace = workspace_path("OUT", self.temp)
         workspace.mkdir(parents=True)
         with self.assertRaises(OutputLeak):
             assert_no_leaks("OUT", "export body " + SEEDED["jwt"], workspace, "export")
 
     def test_reference_to_another_workspace_is_refused(self) -> None:
-        workspace = self.temp / "workspaces" / "ALPHA"
+        workspace = workspace_path("ALPHA", self.temp)
         workspace.mkdir(parents=True)
-        (self.temp / "workspaces" / "BETA").mkdir()
-        assert_no_leaks("ALPHA", "see workspaces/ALPHA/01_discovery/gaps.md and workspaces/BETAX", workspace, "view")
+        (workspace_path("BETA", self.temp)).mkdir()
+        assert_no_leaks("ALPHA", f"see workspaces/ALPHA/{layout.rel('gaps')} and workspaces/BETAX", workspace, "view")
         with self.assertRaises(OutputLeak) as caught:
-            assert_no_leaks("ALPHA", "copied from workspaces\\BETA\\03_specs\\prd.md", workspace, "view")
+            assert_no_leaks("ALPHA", f"copied from workspaces\\BETA\\{layout.rel('prd').replace('/', chr(92))}", workspace, "view")
         self.assertIn("BETA", str(caught.exception))
 
 
@@ -214,11 +216,11 @@ class DoctorRepoChecks(unittest.TestCase):
 
     def test_workspaces_must_be_ignored_by_default(self) -> None:
         self.assertEqual(workspaces_ignored_check(self.root)["status"], "FAIL")
-        (self.root / ".gitignore").write_text("workspaces/*\n!workspaces/_template/\n!workspaces/_template/**\n", encoding="utf-8")
+        (self.root / layout.rel("workspace_gitignore")).write_text("workspaces/*\n!workspaces/_template/\n!workspaces/_template/**\n", encoding="utf-8")
         self.assertEqual(workspaces_ignored_check(self.root)["status"], "PASS")
-        self._add("workspaces/_template/01_discovery/.gitkeep", "")
+        self._add(f"workspaces/_template/{layout.rel('discovery_dir', name='.gitkeep')}", "")
         self.assertEqual(workspaces_ignored_check(self.root)["status"], "PASS")
-        self._add("workspaces/ACME/01_discovery/gaps.md", "# Gaps\n")
+        self._add(f"workspaces/ACME/{layout.rel('gaps')}", "# Gaps\n")
         result = workspaces_ignored_check(self.root)
         self.assertEqual(result["status"], "WARN")
         self.assertIn("ACME", result["detail"])

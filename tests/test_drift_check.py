@@ -8,6 +8,7 @@ from sentinel.cli import main
 from sentinel.drift import derived_drift_warnings, record_derived_source_fingerprint
 from sentinel.health import run_health
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class DerivedDriftCheckTests(unittest.TestCase):
@@ -17,8 +18,8 @@ class DerivedDriftCheckTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "DRIFT", "--brief-version", "1"]), 0)
         self.base = workspace_path("DRIFT")
-        self.brief = self.base / "02_requirements" / "project-brief.md"
-        self.reqs = self.base / "02_requirements" / "requirements.md"
+        self.brief = layout.artifact_path(self.base, "brief")
+        self.reqs = layout.artifact_path(self.base, "requirements")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text("# Brief\n\nObjective: reduce churn.\n", encoding="utf-8")
         self.reqs.write_text("# Requirements\n\nREQ-EARS-001: the system shall notify.\n", encoding="utf-8")
@@ -41,7 +42,7 @@ class DerivedDriftCheckTests(unittest.TestCase):
         self.assertEqual(len(warnings), 1)
         self.assertIn("DRIFTED", warnings[0])
         self.assertIn("`specs`", warnings[0])
-        self.assertIn("02_requirements/project-brief.md", warnings[0])
+        self.assertIn(layout.rel("brief"), warnings[0])
         self.assertIn("Nothing was rewritten", warnings[0])
 
     def test_drift_is_a_warning_not_a_blocking_finding(self):

@@ -33,6 +33,8 @@ from sentinel.changes import list_changes
 from sentinel.core.graph import load_graph
 from tests.guide_paths import ROOT
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, ok, stage
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -62,7 +64,7 @@ def point_refinement_at_its_unit(name: str, change_id: str) -> None:
     path = Path("input") / name
     draft = json.loads(path.read_text(encoding="utf-8"))
     quote = draft["proposals"][0]["citations"][0]
-    units = sorted((Path("workspaces") / P / "03_specs" / change_id / "units").glob("SPEC-U-*.md"))
+    units = sorted((layout.artifact_path(workspace_path(P), "units_dir", change=change_id)).glob("SPEC-U-*.md"))
     draft["proposals"][0]["source_units"] = [next(u.stem for u in units if quote in u.read_text(encoding="utf-8"))]
     path.write_text(json.dumps(draft, indent=2), encoding="utf-8")
 
@@ -169,7 +171,7 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         ok("quality", P)
         r = cls.r
         ok("story-status", P, "--story", "US-001", "--set", "Ready")  # freezes its criteria
-        sync = ok("sync", P, "--source", "input/sync_note_board_en.md", "--analysis", "input/sync_analysis_board_en.json").json
+        sync = ok("sync", P, "--source", "input/sync_note_board_en.md", "--kind", "answers", "--analysis", "input/sync_analysis_board_en.json").json
         ok("gaps", P, "--id", sync["change_analysis"]["opened"][0], "--disposition", "accepted")
         ok("resolve-gaps", P, "--source", "input/sync_answer_acceptance_en.md")  # the second acceptance answer
         # H29-02 (0.52.0, SC-02): the second answer asks "replace or complement?"; the page's walk answers A (replace)
@@ -184,7 +186,7 @@ class TestProjectEventsSpendNoChangeNumber(_Walk):
         ok("backlog-status", P)
         ok("trace", P, "--reviewed", sync["event_id"], "--reason", "the board note was applied as the second acceptance answer")
         r["refine"] = ok("refine-backlog", P, "--source", "input/refinement_alta_en.json").json
-        r["sync"] = ok("sync", P, "--source", "input/sync_unit_note_en.md").json
+        r["sync"] = ok("sync", P, "--source", "input/sync_unit_note_en.md", "--kind", "answers").json
         r["status"] = ok("status", P, "--full").json
         try:
             from sentinel.mcp import run_cli

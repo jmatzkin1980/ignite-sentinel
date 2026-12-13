@@ -18,6 +18,7 @@ from sentinel.gaps import parse_gap_rows, render_gaps
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import QUESTION_DIRTY, JsonBackend, P, coverage_gaps, ok, question_verdict
 from tests.test_guide_scenarios_inc9d_coverage import _ProjectCoverage
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -27,7 +28,7 @@ REASON = "a later answer to the same question replaced this story's rule"
 
 class UpgradeFrom043(_ProjectCoverage, SnapshotWorkspaceCase):
     def state(self) -> dict:
-        return json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        return json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
 
     def forge_043(self) -> None:
         """What a 0.43.0 run left: rows stamped, no question, both old stories Stale by position."""
@@ -35,7 +36,7 @@ class UpgradeFrom043(_ProjectCoverage, SnapshotWorkspaceCase):
         state = self.state()
         (entry,) = state["coverage_questions"].values()
         new_ids = [item["id"] for item in entry["new"]]
-        path = self.ws / "01_discovery" / "gaps.md"
+        path = layout.artifact_path(self.ws, "gaps")
         rows = [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r["id"] != "NONE" and not r["id"].startswith("GAP-COV-")]
         path.write_text(render_gaps(P, rows, "REQ-001", self.language), encoding="utf-8")
         append_status_log(P, "US-001", "Draft", "Stale", "")
@@ -48,7 +49,7 @@ class UpgradeFrom043(_ProjectCoverage, SnapshotWorkspaceCase):
         state["story_lifecycle"] = lifecycle
         state["story_replacements"] = {story: {"replaced_by": "US-003", "action": "stale", "recorded_at": "2026-11-20T10:00:00Z"}
                                        for story in ("US-001", "US-002")}
-        (self.ws / "state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
+        (self.ws / layout.rel("state")).write_text(json.dumps(state, indent=2), encoding="utf-8")
         self.assertEqual(coverage_gaps(), [])
 
     def test_upgrade_opens_the_question_and_undoes_the_positional_replacements(self) -> None:

@@ -16,6 +16,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.workspace import read_json, state_path, update_state
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = "# Reporting Portal\n\nWe need a reporting portal for the operations team. Data is stored in the legacy billing system.\n"
 PID = "STH"
@@ -81,13 +83,13 @@ class StatusHealthTests(unittest.TestCase):
 
     def test_status_is_still_read_only(self) -> None:
         self._mark_stale()
-        base = Path("workspaces") / PID
-        before = {p: p.read_bytes() for p in base.rglob("*") if p.is_file() and ".sentinel" not in p.parts}
+        base = workspace_path(PID)
+        before = {p: p.read_bytes() for p in base.rglob("*") if p.is_file() and layout.rel("sentinel_dir") not in p.parts}
         _run(["status", PID])
         _run(["status", PID, "--full"])
-        after = {p: p.read_bytes() for p in base.rglob("*") if p.is_file() and ".sentinel" not in p.parts}
+        after = {p: p.read_bytes() for p in base.rglob("*") if p.is_file() and layout.rel("sentinel_dir") not in p.parts}
         changed = {k.name for k in before if before[k] != after.get(k)}
-        self.assertEqual(changed - {"state.json", "command_protocol_log.md"}, set())  # only the audit trail moves
+        self.assertEqual(changed - {layout.rel("state"), "command_protocol_log.md"}, set())  # only the audit trail moves
         self.assertEqual(read_json(state_path(PID), {}).get("health"), "CLEAN")  # nothing was persisted
 
 

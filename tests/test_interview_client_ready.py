@@ -14,6 +14,8 @@ import shutil
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 GENERIC = ("What confirmed information resolves this uncertainty?", "¿Qué información confirmada resuelve esta incertidumbre?")
 PRD_GAPS = ("GAP-PRD-PERSONA-DETAIL", "GAP-PRD-FR-AC", "GAP-PRD-NFR-KPI", "GAP-PRD-DEPENDENCIES-ROADMAP")
@@ -41,7 +43,7 @@ def mention_rows():
          "evidence_mention": "30 percent"},
         # a path is not something the client wrote: no follow-up
         {"id": "GAP-FRONTEND-SURFACE", "lens": "technical", "severity": "medium", "status": "OPEN", "question": "",
-         "evidence_mention": "02_requirements/series/partition.json"},
+         "evidence_mention": layout.rel("series_partition")},
         # a gap with no follow-up template: no follow-up
         {"id": "GAP-CTP-DEADLINE", "lens": "business", "severity": "medium", "status": "OPEN", "question": "",
          "evidence_mention": "deadline"},
@@ -149,8 +151,8 @@ class InterviewRoundTripTest(unittest.TestCase):
             self.assertEqual(main(["init", "RT", "--brief-version", "1"]), 0)
             self.assertEqual(main(["ingest", "RT", "--source", str(raw)]), 0)
             self.assertEqual(main(["export", "RT", "--artifact", "gaps", "--format", "interview"]), 0)
-        ws = self.temp / "workspaces" / "RT"
-        script = (ws / "08_context_packs" / "exports" / "gaps-interview.md").read_text(encoding="utf-8")
+        ws = workspace_path("RT", self.temp)
+        script = (layout.artifact_path(ws, "exports_dir", name="gaps-interview.md")).read_text(encoding="utf-8")
         asked = re.findall(r"(?m)^### (GAP-[A-Z0-9-]+)$", script)
         self.assertGreaterEqual(len(asked), 2)
         answered = asked[:2]
@@ -170,7 +172,7 @@ class InterviewRoundTripTest(unittest.TestCase):
         with contextlib.redirect_stdout(io.StringIO()):
             self.assertEqual(main(["resolve-gaps", "RT", "--source", str(answers)]), 0)
         status = {gap["id"]: gap["status"].strip("`") for gap in
-                  parse_gap_rows((ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+                  parse_gap_rows((layout.artifact_path(ws, "gaps")).read_text(encoding="utf-8"))}
         for gap_id in answered:
             self.assertEqual(status[gap_id], "CLOSED", gap_id)
         for gap_id in asked[2:]:

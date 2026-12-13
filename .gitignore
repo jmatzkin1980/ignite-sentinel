@@ -7,21 +7,9 @@ dist/
 *.pyz
 build/
 *.egg-info/
-input/**
-!input/
-!input/.gitkeep
-!input/client_requirement/
-!input/client_requirement/.gitkeep
-!input/business_context/
-!input/business_context/.gitkeep
-!input/technology_context/
-!input/technology_context/.gitkeep
-!input/design_context/
-!input/design_context/.gitkeep
-!input/quality_context/
-!input/quality_context/.gitkeep
-!input/interactions/
-!input/interactions/.gitkeep
+# H29a (0.55.0): the repo input/ staging folder is gone (sources are dropped in 1_sources/<kind>/ of a project);
+# a leftover input/ stays ignored so client files left in it are never committed (/doctor warns about them).
+input/
 # --- workspaces/ (two audiences — IMP-212) ---
 # MAINTAINER-SCOPE default: this is the PUBLIC framework repo, which must never
 # ship real or test client data, so project workspaces are ignored here. Only the
@@ -31,25 +19,30 @@ input/**
 #
 # Using Ignite in your OWN (typically private) project repo? Your matured
 # workspace IS the versionable source of truth (see AGENTS.md / CLAUDE.md). To
-# version it and collaborate over GitHub, un-ignore your project by adding, per
-# project, BELOW these lines:
-#     !workspaces/<YOUR_PROJECT_ID>/
-# that project's own workspaces/<ID>/.gitignore then keeps memory indexes and
-# generated HTML out. Do not delete the blanket rule wholesale in a fork you push
+# version it and collaborate over GitHub, un-ignore your client folder (projects
+# under no client live in _own) by adding, per client, BELOW these lines:
+#     !workspaces/<YOUR_CLIENT>/
+# each project's own workspaces/<CLIENT>/projects/<ID>/.gitignore then keeps
+# .sentinel/cache/ and generated HTML out. Do not delete the blanket rule wholesale in a fork you push
 # publicly.
 workspaces/*
 !workspaces/.gitkeep
 !workspaces/_template/
 !workspaces/_template/**
+# H29a (0.55.0): Sentinel's cache keeps the unredacted original of every file redacted in place; it never leaves the
+# machine, even when a client folder above is un-ignored (each workspace's own .gitignore says the same).
+**/.sentinel/cache/
 # Archives and local tooling residue must never be committed (IMP-003)
 *.7z
 *.zip
 .sentinel_doctor_write_test
 # Portfolio dashboard + per-artifact HTML views: regenerable and may embed client
 # content, so ignored repo-wide as a maintainer-safe default (workspace-scoped
-# copies also live in workspaces/_template/.gitignore for un-ignored projects).
+# copies live in each project's own .gitignore for un-ignored projects).
 dashboard.html
-**/08_context_packs/views/*.html
+**/3_deliverables/views/*.html
+**/3_deliverables/**/views/*.html
+**/3_deliverables/**/synthetic/
 # Local evolution/operational memory: not published to the public repo
 docs/
 # Maintainer-local agent memory (resume pointers, process notes): never published

@@ -16,8 +16,11 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tests.test_path_aliases import make_alias  # junction on Windows, symlink elsewhere
 from sentinel.cli import main
 from sentinel.core.paths import InvalidProjectId, validate_project_id
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 INVALID = ["../x", "../../escape", "a/b", "a\\b", "C:\\x", "C:x", "", "x" * 65, "-lead", "_template", "a b", "a.b", "ü"]
 VALID = ["P", "ALTA_PROV", "risk-dashboard-01", "a" * 64, "9LIVES"]
@@ -84,7 +87,7 @@ class CliBoundaryTests(_TempRoot):
     def test_valid_id_still_works(self) -> None:
         code, _ = self.run_cli("init", "ALTA_PROV")
         self.assertEqual(code, 0)
-        self.assertTrue((self.tmp / "workspaces" / "ALTA_PROV" / "state.json").exists())
+        self.assertTrue((workspace_path("ALTA_PROV", self.tmp) / layout.rel("state")).exists())
 
     def test_slash_alias_is_validated_too(self) -> None:
         code, err = self.run_cli("/init", "../escape")
@@ -103,7 +106,7 @@ class DoctorTests(_TempRoot):
     def test_doctor_lists_workspaces_with_invalid_ids(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "GOOD_ONE").mkdir(parents=True)
+        (workspace_path("GOOD_ONE", self.tmp)).mkdir(parents=True)
         (self.tmp / "workspaces" / "has.dot").mkdir()
         (self.tmp / "workspaces" / "_template").mkdir()
         result = project_ids_check(self.tmp)
@@ -115,7 +118,7 @@ class DoctorTests(_TempRoot):
     def test_doctor_passes_without_invalid_ids(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "GOOD_ONE").mkdir(parents=True)
+        (workspace_path("GOOD_ONE", self.tmp)).mkdir(parents=True)
         self.assertEqual(project_ids_check(self.tmp)["status"], "PASS")
 
 
@@ -144,14 +147,12 @@ class ReviewFixTests(_TempRoot):
                 validate_project_id(name)
 
     def test_escaping_workspace_gets_a_distinct_message(self) -> None:
-        workspaces = self.tmp / "workspaces"
-        workspaces.mkdir()
+        link = workspace_path("LINKED", self.tmp)  # v2: workspaces/_own/projects/LINKED
+        link.parent.mkdir(parents=True)
         target = self.outer / "elsewhere"
         target.mkdir()
-        try:
-            os.symlink(target, workspaces / "LINKED", target_is_directory=True)
-        except (OSError, NotImplementedError):
-            self.skipTest("symlinks need privileges on this machine")
+        if not make_alias(target, link):
+            self.skipTest("cannot create a junction/symlink here")
         with self.assertRaises(InvalidProjectId) as ctx:
             validate_project_id("LINKED")
         self.assertIn("outside", str(ctx.exception))
@@ -159,10 +160,10 @@ class ReviewFixTests(_TempRoot):
     def test_doctor_flags_collisions_reserved_names_and_state_mismatch(self) -> None:
         from sentinel.doctor import project_ids_check
 
-        (self.tmp / "workspaces" / "acme").mkdir(parents=True)
-        (self.tmp / "workspaces" / "CON_").mkdir()
-        (self.tmp / "workspaces" / "OTHER").mkdir()
-        (self.tmp / "workspaces" / "OTHER" / "state.json").write_text('{"project_id": "different"}', encoding="utf-8")
+        (workspace_path("acme", self.tmp)).mkdir(parents=True)
+        (workspace_path("CON_", self.tmp)).mkdir(parents=True)
+        (workspace_path("OTHER", self.tmp) / layout.rel("state")).parent.mkdir(parents=True)
+        (workspace_path("OTHER", self.tmp) / layout.rel("state")).write_text('{"project_id": "different"}', encoding="utf-8")
         result = project_ids_check(self.tmp)
         self.assertEqual(result["status"], "WARN")
         self.assertIn("OTHER", result["detail"])
@@ -171,9 +172,9 @@ class ReviewFixTests(_TempRoot):
         from sentinel.dashboard import collect_dashboard_model
 
         self.assertEqual(self.run_cli("init", "GOOD")[0], 0)
-        bad = self.tmp / "workspaces" / "has.dot"
-        bad.mkdir()
-        (bad / "state.json").write_text('{"project_id": "has.dot"}', encoding="utf-8")
+        bad = self.tmp / "workspaces" / layout.DEFAULT_CLIENT / "projects" / "has.dot"
+        (bad / layout.rel("state")).parent.mkdir(parents=True)
+        (bad / layout.rel("state")).write_text('{"project_id": "has.dot"}', encoding="utf-8")
         ids = [ws["project_id"] for ws in collect_dashboard_model(self.tmp)["workspaces"]]
         self.assertEqual(ids, ["GOOD"])
 

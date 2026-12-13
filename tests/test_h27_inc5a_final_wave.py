@@ -4,6 +4,7 @@ from __future__ import annotations
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_cli, run_ok  # noqa: E402
@@ -103,7 +104,7 @@ class ChangePrd(unittest.TestCase):
 
     def test_i3_change_prd_has_no_project_placeholders(self):
         text = render_prd_full(PID, self.RAW, {"raw_text": self.RAW}, "CHG-001/project-brief.md", "es", self.RAW,
-                               pending="sin dato registrado", assumption_rows="", source_path="02_requirements/CHG-001/")
+                               pending="sin dato registrado", assumption_rows="", source_path=f"{layout.rel('requirements_dir', change='CHG-001')}/")
         for forbidden in ("ASM-01", "ASM-02", "Sentinel guardrail", "GAP-PRD-PERSONA-DETAIL", "GAP-TECH-DATA-SOURCE",
                           "GAP-METRIC-SOURCE", "| FR-01 | Primary end-to-end capability", "| OK |"):
             self.assertNotIn(forbidden, text, forbidden)

@@ -6,25 +6,25 @@ Depth principle: the brief should be complete enough to guide domain work withou
 
 ## 1. Identidad y Valor
 
-Iniciativa: Tablero de riesgo operativo _(fuente: `00_raw/`)_
+Iniciativa: Tablero de riesgo operativo _(fuente: `1_sources/`)_
 
 Dolor principal:
 - Domains: product, functional, quality
 
 Resultado y métricas:
-- Resultado esperado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `00_raw/`)_
-- Métrica: `30 por ciento` — "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `00_raw/`)_
+- Resultado esperado: "Objetivo: que los lideres de operaciones revisen las colas de riesgo antes de la reunion diaria." _(fuente: `1_sources/`)_
+- Métrica: `30 por ciento` — "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `1_sources/`)_
 
 ## 2. Lente de Negocio: Actores y Necesidades
 
-- Usuarios: lideres de operaciones. _(fuente: `00_raw/`)_
+- Usuarios: lideres de operaciones. _(fuente: `1_sources/`)_
 
 ## 3. Lente de Producto: Proceso y Journey
 
-- Situación actual (as-is): "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `00_raw/`)_
+- Situación actual (as-is): "Metrica: reducir la preparacion manual un 30 por ciento en el primer mes de release." _(fuente: `1_sources/`)_
 - Proceso objetivo (to-be): se rastrea en `GAP-PRODUCT-ASIS-TOBE`.
-- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `00_raw/`)_
-- Out of scope: "Fuera de alcance: editar casos." _(fuente: `00_raw/`)_
+- In scope: "Alcance: tablero de solo lectura de colas abiertas." _(fuente: `1_sources/`)_
+- Out of scope: "Fuera de alcance: editar casos." _(fuente: `1_sources/`)_
 
 ### No-Objetivos (Non-Goals)
 
@@ -142,12 +142,12 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 
 | PRD Section | Required Discovery Signal | Evidence Source | If Missing |
 | --- | --- | --- | --- |
-| Personas | Primary/secondary personas, goals, pains, proficiency, usage frequency, impacted teams. | `01_discovery/identity_seeds.md`, `00_raw/01_business_context/` | Open `GAP-PRD-PERSONA-DETAIL`. |
-| Functional Requirements | Source-backed FRs, priority, and acceptance criteria per FR. | `02_requirements/requirements.md`, `01_discovery/lens_review.md`, quality context | Open `GAP-PRD-FR-AC`. |
-| NFRs and KPIs | Security, privacy, reliability, auditability, compatibility, targets, measurement method, timeframe. | `00_raw/04_quality_context/`, governance notes, decisions | Open `GAP-PRD-NFR-KPI`. |
-| JTBD Traceability | Core, secondary, emotional/social jobs mapped to FRs. | `01_discovery/discovery_log.md`, `identity_seeds.md` | Keep traceability gap visible. |
-| Execution Plan | Dependencies, owners, MVP, nice-to-haves, roadmap, rollout constraints. | `00_raw/01_business_context/`, `07_changes/03_domain_updates/` | Open `GAP-PRD-DEPENDENCIES-ROADMAP`. |
-| Governance | Mandatory constraints, glossary, pending inputs, decisions, assumptions, audit trail. | `01_discovery/decisions.md`, `gaps.md`, context folders | Open `GAP-PRD-GLOSSARY-GOVERNANCE`. |
+| Personas | Primary/secondary personas, goals, pains, proficiency, usage frequency, impacted teams. | `2_work/identity_seeds.md`, `1_sources/product/` | Open `GAP-PRD-PERSONA-DETAIL`. |
+| Functional Requirements | Source-backed FRs, priority, and acceptance criteria per FR. | `3_deliverables/brief/requirements.md`, `2_work/lens_review.md`, quality context | Open `GAP-PRD-FR-AC`. |
+| NFRs and KPIs | Security, privacy, reliability, auditability, compatibility, targets, measurement method, timeframe. | `1_sources/quality/`, governance notes, decisions | Open `GAP-PRD-NFR-KPI`. |
+| JTBD Traceability | Core, secondary, emotional/social jobs mapped to FRs. | `2_work/discovery_log.md`, `identity_seeds.md` | Keep traceability gap visible. |
+| Execution Plan | Dependencies, owners, MVP, nice-to-haves, roadmap, rollout constraints. | `1_sources/product/`, `1_sources/` | Open `GAP-PRD-DEPENDENCIES-ROADMAP`. |
+| Governance | Mandatory constraints, glossary, pending inputs, decisions, assumptions, audit trail. | `2_work/decisions.md`, `gaps.md`, context folders | Open `GAP-PRD-GLOSSARY-GOVERNANCE`. |
 
 PRD generation must retrieve focused context for each row instead of rereading the full workspace. Any section that lacks enough evidence should be explicit as `[PENDING INPUT]`, not invented.
 

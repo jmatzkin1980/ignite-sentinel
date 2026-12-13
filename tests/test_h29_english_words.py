@@ -14,6 +14,7 @@ from pathlib import Path
 from tests.change_inc8b_flow import isolated_flow
 from tests.test_guide_scenarios_change import CHANGE_INPUT, PID, Run, write_inputs
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 def _walk(work: Path) -> tuple[Run, str]:
@@ -59,7 +60,7 @@ class EnglishWords(unittest.TestCase):
         by_role = self.run_["status"].json["sources"]["by_role"]
         self.assertTrue(by_role["linea_de_base"])
         self.assertTrue(by_role["diseno_nuevo"])
-        base = workspace_path(PID) / "01_discovery" / self.cid / "crosses"
+        base = layout.artifact_path(workspace_path(PID), "crosses_dir", change=self.cid)
         self.assertTrue((base / "diseno.json").is_file())
         self.assertTrue((base / "contradicciones.json").is_file())
 

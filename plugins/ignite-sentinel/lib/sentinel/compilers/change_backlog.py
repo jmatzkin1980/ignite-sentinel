@@ -1,6 +1,6 @@
 """IMP-393: the stories of a change (CHG-nnn), one per spec unit, under an epic of their own.
 
-Stories live in `04_backlog/` next to the project's, with ids from the shared US registry (never
+Stories live in the project's backlog folder next to its own, with ids from the shared US registry (never
 reused) and `change:` in their frontmatter. The epic is `EPIC-CHG-nnn`; the project's EPIC-001, its
 stories and its `phase` are not touched. Each `UNCHANGED` row of the change becomes a pass-to-pass
 criterion of every story, so the validation contract lists the behavior the change must preserve.
@@ -15,6 +15,7 @@ from typing import Any
 from .. import id_registry
 from ..change_requirements import load_change_ears, parse_delta
 from ..changes import change_language, get_change
+from ..core import layout
 from ..core.graph import add_edge, add_node, children_of, load_graph, save_graph, upsert_node
 from ..core.io import read_json, remove, write_json, write_text
 from ..core.markdown import frontmatter_list, parse_frontmatter, table_cell
@@ -36,7 +37,7 @@ TEXT = {
         "old_specs": "La especificación de {cid} fue escrita por una versión anterior: volvé a correr /specs --change",
         "gate_blocked": "El gate DoR previo al handoff (backlog_gate.strict) bloquea el backlog de {cid}: {stories}. No se escribió nada; completá lo que falta de esas historias o desactivá el modo estricto y volvé a correr /backlog --change",
         "plan_title": "Plan de cortes de {cid}",
-        "plan_intro": "Este plan sale de las historias de {cid} en `04_backlog/US-NNN.md`, de su épica `{epic}` y de `08_context_packs/implementation_readiness.json`. Es un contrato de entrega determinista para los agentes de planificación: los habilitadores de superficies nuevas van primero. Ignite no crea ni ejecuta tareas posteriores aquí.",
+        "plan_intro": "Este plan sale de las historias de {cid} en `{story_files}`, de su épica `{epic}` y de `{readiness}`. Es un contrato de entrega determinista para los agentes de planificación: los habilitadores de superficies nuevas van primero. Ignite no crea ni ejecuta tareas posteriores aquí.",
         "no_seeds": "--with-task-seeds no aplica a /backlog --change: las historias del cambio no llevan semillas de tareas",
         "epic_outcome": "Entregar el cambio {cid} sobre lo existente en cortes verticales por funcionalidad (modelo de slicing de Ignite), con el comportamiento preservado como criterios pass-to-pass.",
         "stories": "## Historias",
@@ -59,7 +60,7 @@ TEXT = {
         "old_specs": "The specification of {cid} was written by an older version: rerun /specs --change",
         "gate_blocked": "The pre-handoff DoR gate (backlog_gate.strict) blocks the backlog of {cid}: {stories}. Nothing was written; complete what these stories are missing or turn strict mode off and rerun /backlog --change",
         "plan_title": "Slice plan of {cid}",
-        "plan_intro": "This plan comes from the stories of {cid} in `04_backlog/US-NNN.md`, from its epic `{epic}` and from `08_context_packs/implementation_readiness.json`. It is a deterministic handoff contract for planning agents: the enablers of new surfaces go first. Ignite does not create or execute downstream tasks here.",
+        "plan_intro": "This plan comes from the stories of {cid} in `{story_files}`, from its epic `{epic}` and from `{readiness}`. It is a deterministic handoff contract for planning agents: the enablers of new surfaces go first. Ignite does not create or execute downstream tasks here.",
         "no_seeds": "--with-task-seeds does not apply to /backlog --change: the change's stories carry no task seeds",
         "epic_outcome": "Deliver the change {cid} on the existing system in vertical slices by functionality (Ignite slicing model), with the preserved behavior as pass-to-pass criteria.",
         "stories": "## Stories",
@@ -76,12 +77,24 @@ TEXT = {
 }
 
 
-def _specs_path(change_id: str) -> str:
-    return f"03_specs/{change_id}/specs.md"
+def _specs_path(change_id: str, release: str | None = None) -> str:
+    return layout.rel("specs", change=change_id, release=release)
 
 
 def _units_path(change_id: str, release: str | None = None) -> str:
-    return f"03_specs/{change_id}/{release}/units" if release else f"03_specs/{change_id}/units"
+    return layout.rel("units_dir", change=change_id, release=release)
+
+
+def _derived_release_ids(base: Path, change_id: str) -> list[str]:
+    """The releases of the change a backlog was derived for: the ones in its state, plus (0.5x layout) any folder of a release
+    not in the state. Never a glob of a legacy shape: each release resolves through `layout` with `release=`."""
+    state = read_json(layout.artifact_path(base, "state"), {})
+    record = ((state.get("changes") or {}).get(change_id) or {}) if isinstance(state, dict) else {}
+    found = {str(rid) for rid in (record.get("backlog_releases") or {})}
+    if layout.ACTIVE == "legacy":
+        folder = layout.artifact_path(base, "backlog_dir", change=change_id)
+        found |= {path.name for path in folder.glob("r[0-9]*") if path.is_dir()}
+    return sorted(found)
 
 
 def epic_id_for(change_id: str) -> str:
@@ -131,7 +144,7 @@ def change_unit_texts(project_id: str, change_id: str) -> dict[str, str]:
 def _change_story_ids(base: Path, change_id: str) -> list[str]:
     """The ids of the stories on disk that this change wrote."""
     found: list[str] = []
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         try:
             front = parse_frontmatter(path.read_text(encoding="utf-8"))
         except OSError:
@@ -179,12 +192,12 @@ def change_backlog_digest(project_id: str, change_id: str) -> str:
     base = workspace_path(project_id)
     digest = hashlib.sha256()
     for story_id in sorted(_change_story_ids(base, change_id)):
-        text = (base / "04_backlog" / f"{story_id}.md").read_text(encoding="utf-8")
+        text = layout.artifact_path(base, "backlog_item", name=story_id).read_text(encoding="utf-8")
         digest.update(story_id.encode("utf-8") + b"\n" + _audited_story_text(text).encode("utf-8"))
     # IMP-433 review M1: a refinement that only writes the change epic (`missing-story`) leaves the audit behind too. Only the
     # epic's refinement section counts, and only when there is one, so a change never refined keeps its digest.
     marker = "## Agent Backlog Refinements"
-    epic = base / "04_backlog" / f"{epic_id_for(change_id)}.md"
+    epic = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
     epic_text = epic.read_text(encoding="utf-8") if epic.is_file() else ""
     if marker in epic_text:
         digest.update(b"EPIC\n" + epic_text.split(marker, 1)[1].encode("utf-8"))
@@ -240,13 +253,13 @@ context_pack: {context_pack}
 
 {preserved_lines}
 
-{text['slice_plan']}: `04_backlog/{change_id}/SLICE-PLAN.md`
+{text['slice_plan']}: `{layout.rel('slice_plan_md', change=change_id)}`
 """
 
 
 def specs_currency(project_id: str, change_id: str) -> str:
     """"current" when the specs report matches the current rows, "old" when it has no deltas, else "stale"."""
-    report = read_json(workspace_path(project_id) / "03_specs" / change_id / "change_specs_report.json", {})
+    report = read_json(layout.artifact_path(workspace_path(project_id), "change_specs_report", change=change_id), {})
     deltas = report.get("deltas") if isinstance(report, dict) else None
     if not isinstance(deltas, dict) or not isinstance(report.get("functionalities"), dict):
         return "old"  # IMP-416: a report of 0.31 has no functionalities and was written by an earlier version
@@ -288,7 +301,7 @@ def _gate(project_id: str, change_id: str, release: str | None = None) -> tuple[
     if not (base / _specs_path(change_id)).is_file():
         raise GateRefusal(text["no_specs"].format(cid=change_id, path=_specs_path(change_id)), next_step=next_step)
     if release:  # IMP-429: a release backlog starts from the units /specs --release wrote for it
-        release_specs = f"03_specs/{change_id}/{release}/specs.md"
+        release_specs = _specs_path(change_id, release)
         if not (base / release_specs).is_file():
             raise GateRefusal(text["no_release_specs"].format(cid=change_id, rid=release, path=release_specs),
                               next_step=f"{next_step} --release {release}")
@@ -330,7 +343,7 @@ def _locked_pieces(project_id: str, base: Path, change_id: str, previous_ids: li
                 continue
         except StoryStatusError:
             continue
-        front = parse_frontmatter((base / "04_backlog" / f"{story_id}.md").read_text(encoding="utf-8"))
+        front = parse_frontmatter(layout.artifact_path(base, "backlog_item", name=story_id).read_text(encoding="utf-8"))
         grouped = front.get("source_units")
         single = front.get("source_unit")
         old = [str(u) for u in grouped] if isinstance(grouped, list) and grouped else (
@@ -358,7 +371,7 @@ def _droppable_units(project_id: str, base: Path, change_id: str, units: list[di
     from ..backlog.status import lifecycle_for_story
 
     rows_by_id = {str(row["id"]): row for row in rows}
-    on_disk = {path.stem for path in (base / "04_backlog").glob("US-*.md")}
+    on_disk = {path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md")}
     dropped: set[str] = set()
     warnings: list[str] = []
     to_stale: list[str] = []
@@ -394,7 +407,7 @@ def _classify_affected(project_id: str, base: Path, change_id: str, stories: lis
 
     rows_by_id = {str(row["id"]): row for row in rows}
     ears_of_unit = {unit["id"]: [e for e in unit["ears"] if e in rows_by_id] for unit in units}
-    on_disk = {path.stem for path in (base / "04_backlog").glob("US-*.md")}
+    on_disk = {path.stem for path in layout.artifact_path(base, "backlog_dir").glob("US-*.md")}
     to_stale: list[str] = []
     all_stale: list[str] = []
     modified_by: dict[str, list[str]] = {}
@@ -427,7 +440,7 @@ def _classify_affected(project_id: str, base: Path, change_id: str, stories: lis
 def _write_modificada_por(base: Path, own: set[str], change_id: str, modified_by: dict[str, list[str]]) -> None:
     """Originals gain `modificada_por` (this change's stories that modify them); entries of this change that no
     longer apply are dropped. Only that key of the frontmatter is touched."""
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         front_text = path.read_text(encoding="utf-8")
         front = parse_frontmatter(front_text)
         if str(front.get("change", "")).strip() == change_id:
@@ -478,8 +491,8 @@ def _reindex_change_artifacts(project_id: str, change_id: str) -> None:
 
     base = workspace_path(project_id)
     epic_id = epic_id_for(change_id)
-    epic_path = base / "04_backlog" / f"{epic_id}.md"
-    pack_path = base / "08_context_packs" / "implementation_readiness.json"
+    epic_path = layout.artifact_path(base, "backlog_item", name=epic_id)
+    pack_path = layout.artifact_path(base, "implementation_readiness")
     story_ids = _change_story_ids(base, change_id)
     if not epic_path.is_file() and not story_ids:
         return
@@ -493,19 +506,22 @@ def _reindex_change_artifacts(project_id: str, change_id: str) -> None:
         broker.index_artifact(epic_id, "epic", epic_path, epic_path.read_text(encoding="utf-8"),
                               trace_ids=[epic_id, change_id, *story_ids])
     for story_id in story_ids:
-        path = base / "04_backlog" / f"{story_id}.md"
+        path = layout.artifact_path(base, "backlog_item", name=story_id)
         text = path.read_text(encoding="utf-8")
         trace = [str(t) for t in parse_frontmatter(text).get("trace", []) or []]
         broker.index_artifact(story_id, "user_story", path, text,
                               domain=str(items.get(story_id, {}).get("domain", "functional")),
                               trace_ids=[epic_id, story_id, *trace])
-    for plan_path in (base / "04_backlog" / change_id / "SLICE-PLAN.md", base / "08_context_packs" / change_id / "slice_plan.json"):
+    for plan_path in (layout.artifact_path(base, "slice_plan_md", change=change_id),
+                      layout.artifact_path(base, "slice_plan_json", change=change_id)):
         if plan_path.is_file():  # IMP-416: the change's slice plan, dropped while building and indexed again like the rest
             suffix = "-JSON" if plan_path.suffix == ".json" else ""
             broker.index_artifact(f"{change_id}-SLICE-PLAN{suffix}", "slice_plan", plan_path, plan_path.read_text(encoding="utf-8"),
                                   domain="delivery", trace_ids=[change_id, *story_ids])
-    for plan_path in sorted((base / "04_backlog" / change_id).glob("r[0-9]*/SLICE-PLAN.md")):  # IMP-429: one plan per release
-        rid = plan_path.parent.name
+    for rid in _derived_release_ids(base, change_id):  # IMP-429: one plan per release
+        plan_path = layout.artifact_path(base, "slice_plan_md", change=change_id, release=rid)
+        if not plan_path.is_file():
+            continue
         broker.index_artifact(f"{change_id}-{rid}-SLICE-PLAN", "slice_plan", plan_path, plan_path.read_text(encoding="utf-8"),
                               domain="delivery", trace_ids=[change_id, *story_ids])
     if pack_path.is_file():
@@ -514,11 +530,10 @@ def _reindex_change_artifacts(project_id: str, change_id: str) -> None:
 
 
 def _release_story_ids(base: Path, change_id: str, release: str | None) -> set[str]:
-    """The stories a release of the change lists in `04_backlog/CHG-nnn/rN/stories.md` (all releases with `release=None`)."""
+    """The stories a release of the change lists in its `stories.md` index (all releases with `release=None`)."""
     from ..change_release import release_story_ids
 
-    folder = base / "04_backlog" / change_id
-    rids = [release] if release else [p.name for p in sorted(folder.glob("r[0-9]*")) if p.is_dir()]
+    rids = [release] if release else _derived_release_ids(base, change_id)
     return {sid for rid in rids for sid in release_story_ids(base, change_id, rid)}
 
 
@@ -529,7 +544,7 @@ def _plain_stories_of(base: Path, change_id: str, unit_ids: set[str]) -> set[str
     for sid in _change_story_ids(base, change_id):
         if sid in listed:
             continue
-        front = parse_frontmatter((base / "04_backlog" / f"{sid}.md").read_text(encoding="utf-8"))
+        front = parse_frontmatter(layout.artifact_path(base, "backlog_item", name=sid).read_text(encoding="utf-8"))
         if set(_story_units(front)) & unit_ids:
             found.add(sid)
     return found
@@ -598,7 +613,7 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     adopted = _plain_stories_of(base, change_id, {unit["id"] for unit in units}) - previous_ids if release else set()
     previous_ids |= adopted
     scope = f"{change_id}|{release}" if release else change_id  # slice keys: two releases never share a story id
-    release_rel = f"{change_id}/{release}" if release else change_id
+    scoped = {"change": change_id, "release": release or None}  # the change's paths, and the release's when it derives one
     # A story already past backlog/ready keeps its id and the units it still has; only the rest regroup.
     locked = _locked_pieces(project_id, base, change_id, sorted(previous_ids), units, funs, unit_of, size, slicing_model)
     locked_units = {uid for piece in locked for uid in piece["units"]}
@@ -629,15 +644,15 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
 
     # A rerun must not retrieve what the previous run derived (the change's epic, stories and readiness pack):
     # drop those rows from memory so the same inputs give the same stories; they are indexed again at the end.
-    pack_path = base / "08_context_packs" / "implementation_readiness.json"
-    epic_path = base / "04_backlog" / f"{epic_id_for(change_id)}.md"
+    pack_path = layout.artifact_path(base, "implementation_readiness")
+    epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
     shared_broker(project_id).forget_sources({
         memory_key(project_id, path)
-        for path in (epic_path, pack_path, base / "04_backlog" / release_rel / "SLICE-PLAN.md",
-                     base / "08_context_packs" / release_rel / "slice_plan.json",
-                     *(base / "04_backlog" / f"{sid}.md" for sid in previous_ids))
+        for path in (epic_path, pack_path, layout.artifact_path(base, "slice_plan_md", **scoped),
+                     layout.artifact_path(base, "slice_plan_json", **scoped),
+                     *(layout.artifact_path(base, "backlog_item", name=sid) for sid in previous_ids))
     })
-    specs_text = (base / (f"03_specs/{release_rel}/specs.md" if release else _specs_path(change_id))).read_text(encoding="utf-8")
+    specs_text = (base / _specs_path(change_id, release or None)).read_text(encoding="utf-8")
     backlog_context = build_backlog_generation_context(project_id, specs_text, "")
     stories = build_slice_story_specs(project_id, backlog_context, language, slices,
                                       {unit["id"]: unit for unit in units}, ids, preserved)
@@ -651,7 +666,7 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     enablers = build_cross_cutting_enabler_specs(project_id, stories, backlog_context, language, True,
                                                  surfaces=new_surfaces, trace_ids=[change_id], preserved=preserved)
     stories.extend(e for e in enablers if e["id"] not in other_releases)  # a shared enabler stays with the first release
-    pack_rel = f"08_context_packs/{release_rel}/backlog_generation.json"
+    pack_rel = layout.rel("backlog_generation", **scoped)
     epic_id = epic_id_for(change_id)
     lifecycle = read_state(project_id).get("story_lifecycle", {})
     lifecycle = dict(lifecycle) if isinstance(lifecycle, dict) else {}
@@ -699,11 +714,11 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     write_text(epic_path, _render_epic(project_id, change_id, title, epic_stories, preserved, text, pack_rel))
     story_paths: list[Path] = []
     for story in stories:
-        path = base / "04_backlog" / f"{story['id']}.md"
+        path = layout.artifact_path(base, "backlog_item", name=story["id"])
         write_text(path, carry_modificada_por(path, render_story(project_id, epic_id, story, story_format)))
         story_paths.append(path)
     for story_id in removed:
-        remove(base / "04_backlog" / f"{story_id}.md")
+        remove(layout.artifact_path(base, "backlog_item", name=story_id))
     if release:  # I3: the folder of the release lists its stories (links to the canonical files), never copies them
         from ..change_release import write_release_stories
 
@@ -755,12 +770,14 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
     # IMP-416: the change's own slice plan (waves, enablers first), from the pack filtered to its stories; the project's plan stays.
     from ..slice_plan import generate_slice_plan
 
-    plan_md = f"04_backlog/{release_rel}/SLICE-PLAN.md"
+    plan_md = layout.rel("slice_plan_md", **scoped)
     generate_slice_plan(
         project_id, stories, {**pack, "stories": [i for i in all_items if str(i.get("story_id", "")) in current_ids]},
-        md_rel=plan_md, json_rel=f"08_context_packs/{release_rel}/slice_plan.json",
+        md_rel=plan_md, json_rel=layout.rel("slice_plan_json", **scoped),
         memory_id=f"{change_id}-{release}-SLICE-PLAN" if release else f"{change_id}-SLICE-PLAN", enabler_group=epic_id,
-        title=text["plan_title"].format(cid=change_id), intro=text["plan_intro"].format(cid=change_id, epic=epic_id))
+        title=text["plan_title"].format(cid=change_id),
+        intro=text["plan_intro"].format(cid=change_id, epic=epic_id, story_files=layout.rel("backlog_item", name="US-NNN"),
+                                        readiness=layout.rel("implementation_readiness")))
 
     # Lifecycle: new stories start Draft, existing entries stay, removed stories leave.
     for story in stories:
@@ -817,7 +834,7 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
         "change_requests": change_requests, "stale": stale_now, "warnings": affected["warnings"],
         "slices": slices_out, "slice_plan": plan_md,
     }
-    write_json(base / "08_context_packs" / release_rel / "backlog_report.json", report)
+    write_json(layout.artifact_path(base, "backlog_report", **scoped), report)
     return {
         **({"release": release} if release else {}),
         "project_id": project_id,
@@ -833,5 +850,5 @@ def _compile_change_backlog(project_id: str, change_id: str, story_format: str |
         "report": report,
         **({"refinements_dropped": refinements["dropped"]} if refinements["dropped"] else {}),
         "backlog_board": board["path"],
-        "next_step": text["next"].format(board="04_backlog/BACKLOG.md", cid=change_id, epic=epic_rel),
+        "next_step": text["next"].format(board=layout.rel("backlog_board"), cid=change_id, epic=epic_rel),
     }

@@ -8,6 +8,7 @@ import unittest
 from contextlib import ExitStack, redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok  # noqa: E402
@@ -92,7 +93,7 @@ class Control(test_h27_consolidation.ConsolidationCase):
 
     def test_control_files_and_status(self):
         path = write_consolidation_control(PID, CID)
-        self.assertEqual(path, workspace_path(PID) / "01_discovery" / CID / "consolidation_control.md")
+        self.assertEqual(path, layout.artifact_path(workspace_path(PID), "consolidation_control_md", change=CID))
         text = path.read_text(encoding="utf-8")
         self.assertIn("> Interno: no forma parte del entregable.", text)
         self.assertIn("| RN-02 | pendiente |", text)
@@ -100,7 +101,7 @@ class Control(test_h27_consolidation.ConsolidationCase):
         self.assertIn("### RN-02", todo)
         self.assertIn(f"- Decisión: {self.dis}", todo)
         self.assertIn("- Líneas: 31-31", todo)
-        self.assertTrue(path.with_suffix(".json").is_file())
+        self.assertTrue(layout.artifact_path(workspace_path(PID), "consolidation_control_json", change=CID).is_file())
         self.submit_text(self.rep())
         forget_read_snapshots()
         status = json.loads(run_ok(["status", PID, "--change", CID]))
@@ -179,7 +180,7 @@ class Control(test_h27_consolidation.ConsolidationCase):
         self.assertNotEqual(code, 0)
         self.assertIn("sin consolidar", err)
         self.assertIn("RN-02", err)
-        self.assertIsNone(read_json(workspace_path(PID) / "state.json", {})["changes"][CID].get("final_export"))
+        self.assertIsNone(read_json(workspace_path(PID) / layout.rel("state"), {})["changes"][CID].get("final_export"))
 
 
 class OldChange(test_change_next.ChangeNextSequence):
@@ -188,7 +189,7 @@ class OldChange(test_change_next.ChangeNextSequence):
         status = json.loads(run_ok(["status", "BORR", "--change", CID]))
         self.assertEqual(status["next_action"]["key"], "done")
         self.assertEqual(status["consolidation"]["pendiente"], 0)
-        consolidation = workspace_path("BORR") / "02_requirements" / CID / "extraction" / "consolidation.json"
+        consolidation = layout.artifact_path(workspace_path("BORR"), "extraction_consolidation", change=CID)
         self.assertFalse(consolidation.exists())
 
 

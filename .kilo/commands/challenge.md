@@ -21,6 +21,6 @@ python -m sentinel /challenge PROJECT_ID --source PATH
 python -m sentinel /challenge PROJECT_ID --source PATH --change CHG-NNN
 ```
 
-The runtime validates each finding exactly like `/annotate` (declared lens, severity range, verbatim evidence), tags them `origin: challenge`, merges them into `01_discovery/gaps.md`, and writes a traced, indexed `01_discovery/challenge_report.md`. Summarize merged and skipped gap IDs plus updated gap counts.
+The runtime validates each finding exactly like `/annotate` (declared lens, severity range, verbatim evidence), tags them `origin: challenge`, merges them into `2_work/gaps.md`, and writes a traced, indexed `2_work/challenge_report.md`. Summarize merged and skipped gap IDs plus updated gap counts.
 
-With `--change CHG-NNN` (IMP-418) the challenge reviews that change's request, brief and gaps; its questions open in `01_discovery/CHG-NNN/gaps.md` and the report is `01_discovery/CHG-NNN/challenge_report.md`. A workspace that only has changes refuses the project form.
+With `--change CHG-NNN` (IMP-418) the challenge reviews that change's request, brief and gaps; its questions open in `4_changes/CHG-NNN/2_work/gaps.md` and the report is `4_changes/CHG-NNN/2_work/challenge_report.md`. A workspace that only has changes refuses the project form.

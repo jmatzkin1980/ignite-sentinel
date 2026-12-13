@@ -14,6 +14,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core.paths import workspace_path
+from sentinel.core import layout
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -85,7 +87,7 @@ class WheelInstallTests(unittest.TestCase):
             Path(origin).resolve().is_relative_to(venv.resolve()),
             f"sentinel imported from {origin}, not from the wheel installed in {venv}",
         )
-        self.assertTrue((run_dir / "workspaces" / "WHEELT" / "state.json").is_file())
+        self.assertTrue((workspace_path("WHEELT", run_dir) / layout.rel("state")).is_file())
 
 
 if __name__ == "__main__":

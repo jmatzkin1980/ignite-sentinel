@@ -195,7 +195,7 @@ To check an installed model, ask "Is semantic memory installed?" (`/setup --stat
    ```
 4. Tell Claude: "What is the next step for ALTA_PROV?" It runs `sentinel /next ALTA_PROV` and prints the next step alone.
 
-**Check:** `claude plugin list` shows `ignite-sentinel` enabled, and `workspaces/ALTA_PROV/` appears in your project folder. To check the runtime, type `sentinel /doctor` (a bare `/doctor` is Claude Code's own diagnostic, not Sentinel's): in a plain project folder it runs in runtime mode (`"mode": "runtime"`), checking the interpreter, the folder and the optional extras, and skips the clone's files.
+**Check:** `claude plugin list` shows `ignite-sentinel` enabled, and `workspaces/_own/projects/ALTA_PROV/` appears in your project folder. To check the runtime, type `sentinel /doctor` (a bare `/doctor` is Claude Code's own diagnostic, not Sentinel's): in a plain project folder it runs in runtime mode (`"mode": "runtime"`), checking the interpreter, the folder and the optional extras, and skips the clone's files.
 
 To get a newer release later, see [Updating the plugin](18-appendix-integrations.md#updating-the-plugin). Channels, pinning and the optional MCP plugin are in the [Claude Code plugin guide](18-appendix-integrations.md).
 
@@ -332,12 +332,12 @@ Once installed, every command has four forms. They run the same code and write t
 
 | Where | Form | Example |
 |-------|------|---------|
-| Chat, Claude Code clone or Kilo Code | `/command PROJECT_ID [options]` | `/ingest ALTA_PROV --source input/request_alta_en.md` |
-| Chat, Codex or the Claude Code plugin | `sentinel /command PROJECT_ID [options]` | `sentinel /ingest ALTA_PROV --source input/request_alta_en.md` |
-| Terminal | `python -m sentinel /command PROJECT_ID [options]` | `python -m sentinel /ingest ALTA_PROV --source input/request_alta_en.md` |
+| Chat, Claude Code clone or Kilo Code | `/command PROJECT_ID [options]` | `/ingest ALTA_PROV --source ../compras/request_alta_en.md` |
+| Chat, Codex or the Claude Code plugin | `sentinel /command PROJECT_ID [options]` | `sentinel /ingest ALTA_PROV --source ../compras/request_alta_en.md` |
+| Terminal | `python -m sentinel /command PROJECT_ID [options]` | `python -m sentinel /ingest ALTA_PROV --source ../compras/request_alta_en.md` |
 | An MCP client (optional) | the tool `sentinel_<command>` | listed in the [integrations appendix](18-appendix-integrations.md) |
 
-**Claude Code, clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `gaps.md`, `requirements.md`, `project-brief.md`, `03_specs/*.md` and `04_backlog/*.md` and names the owning command.
+**Claude Code, clone.** Open the repository folder and type commands as `/command`. Claude Code has its own `/init` and `/doctor`. If `/init` starts Claude Code's own built-in project setup instead of Sentinel's, send `/sentinel /init ALTA_PROV`; if `/doctor` runs Claude Code's own diagnostics, send `/sentinel /doctor`. The `/sentinel` command runs any Sentinel command from one entry point. The hook in `.claude/settings.json` denies a hand edit of `2_work/gaps.md`, `3_deliverables/brief/requirements.md`, `3_deliverables/brief/project-brief.md`, `3_deliverables/prd/*.md`, `3_deliverables/specs/*.md` and `3_deliverables/backlog/*.md` and names the owning command.
 
 **Claude Code, plugin.** The plugin ships skills and the hook, not slash commands. Type `sentinel /gaps ALTA_PROV`, or ask in plain words ("show me the gaps for ALTA_PROV"); the `sentinel-command-router` skill runs the command. To call a skill explicitly, use the plugin prefix:
 
@@ -353,13 +353,13 @@ Workspaces are written in the folder you have open. Do not install the plugin in
 
 ```text
 sentinel /init ALTA_PROV
-sentinel /ingest ALTA_PROV --source input/request_alta_en.md
+sentinel /ingest ALTA_PROV --source ../compras/request_alta_en.md
 sentinel /next ALTA_PROV
 ```
 
 `ignite /COMMAND ...` works too. Codex reads `AGENTS.md` and the skills in `.agents/skills/`; the router skill turns the line into `python -m sentinel /COMMAND ...`, or `.\installers\sentinel.ps1 /COMMAND ...` when `python` is missing. The Claude Code plugin is not supported in Codex: use the clone.
 
-**Kilo Code.** Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ALTA_PROV --source input/request_alta_en.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` (except `/setup`, which asks first) and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
+**Kilo Code.** Open the repository root in VS Code and type commands directly in Kilo chat (`/ingest ALTA_PROV --source ../compras/request_alta_en.md`). Kilo's agents (`sentinel-discovery`, `sentinel-maturity`, `sentinel-specs`, `sentinel-backlog`, `sentinel-quality`, `sentinel-sync`, `sentinel-health`) give each stage its focus; select one or just ask. `kilo.jsonc` pre-approves `python -m sentinel *` (except `/setup`, which asks first) and protects governed artifacts. Fallback: `/sentinel /COMMAND ...`.
 
 **Terminal.**
 

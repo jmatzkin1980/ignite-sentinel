@@ -19,6 +19,7 @@ from sentinel.health import collect_health
 from sentinel.health_catalog import classify
 from sentinel.workspace import config_path, load_config, read_json, state_path, update_state
 from tests.inc9d_support import FX, FX_ES, JsonBackend, P, build_to_backlog, cli, next_step, ok, stage, workdir  # noqa: F401  (re-exported on purpose)
+from sentinel.core import layout
 
 ES_NEEDLES = ("has no ", "is not ", "remain", "Run /", "points ", "Open implementation", "Raw input", "Metric without", "Backlog contains")
 
@@ -39,7 +40,7 @@ def no_parent_story() -> None:
 
 
 def metric_without_source() -> None:
-    (workspace_path(P) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+    (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
 
 
 def path_outside() -> None:
@@ -47,7 +48,7 @@ def path_outside() -> None:
 
 
 def path_missing() -> None:
-    gone = str(workspace_path(P) / "03_specs" / "gone.md")
+    gone = str(layout.artifact_path(workspace_path(P), "specs_dir", name="gone.md"))
     _edit_graph(lambda g: g["nodes"].append({"id": "NOTE-002", "type": "note", "title": "n", "path": gone}))
 
 
@@ -76,13 +77,13 @@ def open_feedback() -> None:
 def needs_context_strict() -> None:
     path = config_path(P)
     path.write_text(path.read_text(encoding="utf-8") + "\nneeds_context_gate:\n  strict: true\n  min_chunks: 1\n", encoding="utf-8")
-    for pack in (workspace_path(P) / "08_context_packs").glob("*_focus.json"):
+    for pack in (layout.artifact_path(workspace_path(P), "packs_dir")).glob("*_focus.json"):
         pack.unlink()
 
 
 def blocking_gap() -> None:
     """GAP-USERS (severity high) reopened in the gap table, the row `/health` reads, and in its section."""
-    gaps = workspace_path(P) / "01_discovery" / "gaps.md"
+    gaps = layout.artifact_path(workspace_path(P), "gaps")
     text = gaps.read_text(encoding="utf-8")
     text = text.replace("| GAP-USERS | business | high | CLOSED |", "| GAP-USERS | business | high | OPEN |", 1)
     head, tail = text.split("### GAP-USERS - ", 1)
@@ -90,8 +91,8 @@ def blocking_gap() -> None:
 
 
 def unindexed_node() -> None:
-    _edit_graph(lambda g: g["nodes"].append({"id": "NOTE-003", "type": "note", "title": "n", "path": "03_specs/not_indexed.md"}))
-    (workspace_path(P) / "03_specs" / "not_indexed.md").write_text("Plain text.\n", encoding="utf-8")
+    _edit_graph(lambda g: g["nodes"].append({"id": "NOTE-003", "type": "note", "title": "n", "path": layout.rel("specs_dir", name="not_indexed.md")}))
+    (layout.artifact_path(workspace_path(P), "specs_dir", name="not_indexed.md")).write_text("Plain text.\n", encoding="utf-8")
 
 
 def stale_story() -> None:
@@ -100,20 +101,20 @@ def stale_story() -> None:
 
 
 def hand_edit() -> None:
-    with open(workspace_path(P) / "03_specs" / "specs.md", "a", encoding="utf-8") as handle:
+    with open(layout.artifact_path(workspace_path(P), "specs"), "a", encoding="utf-8") as handle:
         handle.write("\nA hand edit.\n")
 
 
 def strict_drift() -> None:
     """`drift_gate.strict` plus a brief that changed after `/specs`: the same line is a warning, or a blocker when strict."""
-    brief = workspace_path(P) / "02_requirements" / "project-brief.md"
+    brief = layout.artifact_path(workspace_path(P), "brief")
     brief.write_text(brief.read_text(encoding="utf-8") + "\nObjective changed materially.\n", encoding="utf-8")
     path = config_path(P)
     path.write_text(path.read_text(encoding="utf-8") + "\ndrift_gate:\n  strict: true\n", encoding="utf-8")
 
 
 def lose_memory() -> None:
-    (workspace_path(P) / "memory.lancedb" / "memory.json").unlink()
+    (layout.artifact_path(workspace_path(P), "memory_json")).unlink()
 
 
 # the 13 findings that `/status` calls DIRTY and no guard stops today (code -> injection)
@@ -239,7 +240,7 @@ def report_open_feedback() -> None:
 
 def delete_brief() -> None:
     """The hand action the guide describes on page 13 ("A file was deleted"): the compiled brief is gone."""
-    (workspace_path(P) / "02_requirements" / "project-brief.md").unlink()
+    (layout.artifact_path(workspace_path(P), "brief")).unlink()
 
 
 class Checkpoints:

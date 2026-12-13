@@ -21,25 +21,32 @@ from .source_registry import (
     display_role,
     set_role,
     find_row,
+    format_source_id,
+    mark_pending_version,
     row_role,
     harvest_role_message,
     is_harvested,
     open_row,
     registry_summary,
-    ROLE_FOLDERS,
+    source_groups,
     SOURCE_ROLES,
     role_is_declared,
+    role_is_from_folder,
+    row_for_content,
     row_for_hash,
     source_kind,
     update_row,
     write_source_log,
 )
+from .core import layout
 from .core.io import write_text
 from .source_routing import (
     cascade_impact,
     closing_report,
     default_authority,
+    is_own_artifact_key,
     find_row_or_raise,
+    role_authority,
     mark_cell,
     render_closing_report,
     resolve_precedence,
@@ -47,11 +54,11 @@ from .source_routing import (
     seed_impact,
     set_authority,
 )
-from .workspace import load_config, read_json, utc_now, workspace_path, write_json
+from .workspace import load_config, read_json, state_path, utc_now, workspace_path, write_json
 
 
 TRACKED_SUFFIXES = {".md", ".txt", ".html", ".htm", ".docx"}  # IMP-270: .docx too
-# IMP-293: files Sentinel writes into the scanned 07_changes buckets. They are
+# IMP-293: files Sentinel writes into the scanned change-input buckets. They are
 # never client input, even after a person edits them: a PROPOSED gap response
 # is applied only through an explicit `/resolve-gaps --source`.
 SENTINEL_OUTPUT_SUFFIXES: tuple[str, ...] = (
@@ -60,34 +67,13 @@ SENTINEL_OUTPUT_SUFFIXES: tuple[str, ...] = (
     "_gap_response_proposed.md",
     "_gap_resolution_report.md",
 )
-REPO_INPUT_DIRS = [
-    "input/client_requirement",
-    "input/business_context",
-    "input/technology_context",
-    "input/design_context",
-    "input/quality_context",
-    "input/interactions",
-]
-WORKSPACE_INPUT_DIRS = [
-    "00_raw/00_client_requirement",
-    "00_raw/01_business_context",
-    "00_raw/02_technology_context",
-    "00_raw/03_design_context",
-    "00_raw/04_quality_context",
-    "00_raw/05_interactions",
-    "07_changes/00_client_responses",
-    "07_changes/01_meetings",
-    "07_changes/02_mail_slack",
-    "07_changes/03_domain_updates",
-]
-
 
 def source_manifest_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "00_raw" / "source_manifest.json"
+    return layout.artifact_path(workspace_path(project_id), "source_manifest")
 
 
 def source_log_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "07_changes" / "source_log.md"
+    return layout.artifact_path(workspace_path(project_id), "source_log")
 
 
 def load_source_manifest(project_id: str) -> dict[str, Any]:
@@ -101,7 +87,7 @@ def save_source_manifest(project_id: str, manifest: dict[str, Any]) -> None:
 
 
 def _language(project_id: str) -> str:
-    language = read_json(workspace_path(project_id) / "state.json", {}).get("project_language", "en")
+    language = read_json(state_path(project_id), {}).get("project_language", "en")
     return str(language if language in {"es", "en"} else "en")
 
 
@@ -187,6 +173,203 @@ def _inside(path: Path, folder: Path) -> bool:
         return False
 
 
+def in_sources(project_id: str, path: Path) -> bool:
+    """H29a (spec §3.3): `path` sits in `1_sources/` of the project or of one of its changes, where a dropped file is
+    the registered source itself (registered in place, never copied)."""
+    base = workspace_path(project_id)
+    if not _inside(path, base):
+        return False
+    return layout.is_under_sources(path.resolve().relative_to(base.resolve()).as_posix())
+
+
+def kinds_message(language: str, what: str = "") -> str:
+    """The refusal of a file from outside the workspace that came with no kind (spec §3.2.4), with the kind list."""
+    names = [kind for kind in layout.kinds() if kind != layout.UNSORTED]
+    lead = what + ": " if what else ""
+    if language == "es":
+        return f"{lead}un archivo de afuera del workspace necesita --kind KIND; kinds: {', '.join(names)}"
+    return f"{lead}a file from outside the workspace needs --kind KIND; kinds: {', '.join(names)}"
+
+
+def check_kind(kind: str | None, language: str = "en") -> str:
+    """A kind a file can be placed in (`unsorted` is where a file waits, never a destination)."""
+    from .errors import InputError
+
+    if not kind or kind not in layout.kinds() or kind == layout.UNSORTED:
+        raise InputError(kinds_message(language, f"--kind {kind}" if kind else ""))
+    return kind
+
+
+def _registered_file(project_id: str, source: Path, change: str | None = None) -> Path | None:
+    """The file in `1_sources/` already registered for this content (Review Focus 4: one row, no second copy).
+
+    A source headed for a change's own folder reuses only a file of that change, and one headed for the project only a
+    project file: two changes may start from the same text, and each keeps its own request (review 10a, minor 6)."""
+    base = workspace_path(project_id)
+    row = row_for_content(load_source_manifest(project_id), file_hash(source))
+    for candidate in [*(row or {}).get("paths", []), *(row or {}).get("copies", [])]:
+        found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
+        if found.is_file() and _inside(found, base) and in_sources(project_id, found):
+            if layout.change_for_path(found.as_posix()) != change:
+                continue
+            return found
+    return None
+
+
+def stage_source(project_id: str, source: Path, kind: str | None, change: str | None = None,
+                 language: str = "en") -> dict[str, Any]:
+    """Where `source` is registered and the text to read from it (spec §3.2, §3.3).
+
+    In `1_sources/` (project or change): the file itself, never copied. From outside: the file already registered
+    for the same content, or one copy (redacted, `unique_path`) in the folder of `kind` (of `change` when given);
+    without a kind the file is refused with the list of kinds. Reads before writing, so an unreadable format leaves
+    nothing behind. A file in `1_sources/` goes through `register_in_place` (redacted in place, its original kept in the
+    cache; a binary's extraction stored as state); any other file already in the workspace is redacted in memory only.
+    """
+    from .secrets_scan import ingest_source, pii_report_enabled, sanitize_text
+    from .source_formats import read_source
+
+    base = workspace_path(project_id)
+    pii = pii_report_enabled(load_config(project_id))
+    if in_sources(project_id, source):
+        return stage_in_place(project_id, source, pii)
+    # a file Sentinel wrote is read where it is, never copied: it is an echo, not a source (IMP-251)
+    in_place = is_own_artifact_key(source_key(source))
+    target = source if in_place else _registered_file(project_id, source, change)
+    if target is not None:
+        extracted = read_source(target)
+        sanitized = sanitize_text(base, target.name, extracted.text, pii)
+        text = sanitized.text.replace("\r\n", "\n").replace("\r", "\n")
+        return {"target": target, "in_place": in_place, "copied": False, "text": text, "sanitized": sanitized,
+                "extracted": extracted}
+    target = place_outside_path(project_id, source, check_kind(kind, language), change)
+    extracted = read_source(source, media_stem=target.stem)
+    text, sanitized = ingest_source(base, source, target, pii, extracted)
+    return {"target": target, "in_place": False, "copied": True, "text": text, "sanitized": sanitized,
+            "extracted": extracted, "origin_hash": file_hash(source)}
+
+
+def planned_source_id(project_id: str, digest: str) -> str:
+    """The id `open_row` will give content with this hash: its row, or the next free F-NN."""
+    manifest = load_source_manifest(project_id)
+    row = row_for_hash(manifest, digest)
+    return str(row["id"]) if row is not None else format_source_id(int(manifest["next_source_number"]))
+
+
+def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str, Any]:
+    """A file in `1_sources/` is the registered source (spec §3.3): `register_in_place` redacts it where it is (the
+    original to `.sentinel/cache/originals/<F-NN>/`) or, for a binary with secrets, replaces it with `<stem>.md` (the
+    binary's path then joins the row as an alias). The row id is the one the row will get (`planned_source_id`)."""
+    from .secrets_scan import in_place_digest, register_in_place
+
+    base = workspace_path(project_id)
+    source_id = planned_source_id(project_id, in_place_digest(base, source))
+    sanitized = register_in_place(base, source, source_id, pii_report=pii)
+    target = sanitized.path or source
+    staged: dict[str, Any] = {"target": target, "in_place": True, "copied": False, "sanitized": sanitized,
+                              "planned_id": source_id,
+                              "text": sanitized.text.replace("\r\n", "\n").replace("\r", "\n"),
+                              "extracted": sanitized.extracted}
+    if sanitized.replaced is not None:
+        staged["aliases"] = [source_key(sanitized.replaced)]
+    if sanitized.original is not None:
+        staged["redaction"] = redaction_notice(project_id, source_id, target, sanitized)
+    return staged
+
+
+def register_reading(project_id: str, draft: Path, target: Path, via: str) -> str:
+    """Spec §3.4: a Sentinel reading (`crossed`, `harvested`) is registered on its file in `2_work/` (`target`, already
+    written). The file the agent handed over (`draft`: outside the workspace or its claims scratch in the cache) is only
+    the origin record that makes the same path with new content a candidate new version; it is never the row's path."""
+    in_place = draft.resolve() == target.resolve()
+    staged = {"target": str(target), "in_place": in_place, "copied": not in_place, "origin_hash": file_hash(draft)}
+    source_id = open_staged_row(project_id, staged, draft, via)
+    return mark_source_processed(project_id, target, via, source_id=source_id) or source_id
+
+
+def check_planned_id(staged: dict[str, Any], source_id: str) -> None:
+    """The original of an in-place redaction was filed under the id the row was expected to get (`planned_source_id`);
+    a different id would leave it, and the notice, under another row's name: a bug, so it fails loudly."""
+    planned = staged.get("planned_id")
+    if planned is not None and str(planned) != str(source_id):
+        raise RuntimeError(f"in-place registration planned {planned} but the row is {source_id}: "
+                           f"the original was filed under {planned}")
+
+
+def redaction_notice(project_id: str, source_id: str, target: Path, sanitized: Any) -> dict[str, Any]:
+    """What the command result says about an in-place redaction (spec §3.3): the registered file, where the original
+    went, and a sentence in the project language."""
+    from .core.paths import workspace_relative
+
+    original = workspace_relative(project_id, sanitized.original.parent.as_posix()) + "/"
+    where = workspace_relative(project_id, target.as_posix())
+    count = sanitized.redactions
+    if sanitized.replaced is not None:
+        old = sanitized.replaced.name
+        message = _text(_language(project_id),
+                        f"{source_id}: {old} tenía {count} secreto(s) y no se puede redactar en sitio; su extracción "
+                        f"redactada lo reemplaza como {where} y el original quedó en {original} (ignorado por git, nunca "
+                        "sale de la máquina).",
+                        f"{source_id}: {old} had {count} secret(s) and cannot be redacted in place; its redacted extraction "
+                        f"replaces it as {where} and the original was moved to {original} (git-ignored, it never leaves "
+                        "the machine).")
+    else:
+        message = _text(_language(project_id),
+                        f"{source_id}: se redactaron {count} secreto(s) en sitio en {where}; el original quedó en "
+                        f"{original} (ignorado por git, nunca sale de la máquina).",
+                        f"{source_id}: {count} secret(s) redacted in place in {where}; the original was moved to "
+                        f"{original} (git-ignored, it never leaves the machine).")
+    return {"source_id": source_id, "path": where, "original": original, "redactions": count, "message": message}
+
+
+def place_outside_path(project_id: str, source: Path, kind: str, change: str | None = None) -> Path:
+    """The free name the copy of an outside `source` takes in the folder of `kind` (spec §3.2.2)."""
+    from .core.text import unique_path
+    from .source_formats import target_suffix
+
+    folder = layout.sources_dir(workspace_path(project_id), kind, change)
+    return unique_path(folder / f"{source.stem}{target_suffix(source)}")
+
+
+def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: str, event_id: str | None = None) -> str:
+    """Open the F-NN row of a staged source on its registered file (`stage_source`) and return its id.
+
+    A copy of an outside file keeps what made the outside file that source: the hash it had (`origin_hash`, when the
+    copy was redacted) and its path, so the same outside path passed again with new content is a candidate new
+    version of that row, as before H29a (the copy itself takes a free name each time)."""
+    target = Path(staged["target"])
+    source_id = open_source_row(project_id, target, via, event_id)
+    check_planned_id(staged, source_id)
+    if staged.get("aliases"):  # a binary replaced by its redacted extraction: its old path still names the row
+        manifest = load_source_manifest(project_id)
+        row = find_row(manifest, source_id)
+        for alias in staged["aliases"]:
+            attach_alias(row, alias)
+        save_source_manifest(project_id, manifest)
+    if staged.get("in_place"):
+        return source_id
+    manifest = load_source_manifest(project_id)
+    row = find_row(manifest, source_id)
+    origin_key = source_key(source)
+    records = manifest.setdefault("sources", {})
+    previous_id = (records.get(origin_key) or {}).get("source_id")
+    if row is not None:
+        origin = staged.get("origin_hash")
+        if origin and row.get("hash") != origin:
+            row["origin_hash"] = origin
+        previous = find_row(manifest, str(previous_id)) if previous_id else None
+        if (staged.get("copied") and previous is not None and str(previous["id"]) != source_id
+                and previous.get("validity", "current") == "current"):
+            mark_pending_version(manifest, row, str(previous["id"]))
+    if staged.get("copied") or origin_key not in records:
+        # a dated answer snapshot's working file (spec §3.5) is not an outside original to let go of
+        status = "snapshot_origin" if staged.get("snapshot") else "outside_origin"
+        records[origin_key] = {"path": origin_key, "status": status, "source_id": source_id,
+                               "copied_to": source_key(target), "last_seen_at": utc_now()}
+    save_source_manifest(project_id, manifest)
+    return source_id
+
+
 def _text(language: str, es: str, en: str) -> str:
     return es if language == "es" else localize_words(en, language)  # H29-10: an English workspace is told English role words
 
@@ -198,19 +381,21 @@ def load_source(
     change_id: str | None = None,
     derived_from: str | None = None,
     reliability: str | None = None,
+    kind: str | None = None,
 ) -> dict[str, Any]:
     """IMP-400: register `source` with the role it plays in a change.
 
-    A file outside 00_raw gets a redacted copy in the role's folder; a context file already
-    inside 00_raw is registered in place. The same content reuses its F-NN row.
+    H29a (spec §3.2): a file in `1_sources/` (of the project or a change) is registered in place, whatever its kind; a
+    file from outside is copied once into the folder of `kind`, or of the role's default kind (`pedido` -> request,
+    `linea_de_base` -> technology, `plan_previo` -> product, `diseno_nuevo` -> design): the change's own folder for a
+    kind with a change role (request, design), the project's for the rest (spec §5). Kind and role are orthogonal.
+    The same content reuses its F-NN row and its file.
     """
     from .changes import get_change, list_changes
-    from .core.text import unique_path
     from .errors import InputError
     from .injection import shield_source
-    from .memory import CONTEXT_FOLDERS, _sentinel_output_paths, index_context_folders
-    from .secrets_scan import ingest_source, pii_report_enabled
-    from .source_formats import read_source, target_suffix
+    from .memory import _sentinel_output_paths, index_context_folders
+    from .source_formats import read_source
     from .workspace import ensure_workspace, update_state
 
     language = _load_language(project_id, change_id)
@@ -233,6 +418,8 @@ def load_source(
                 "/sources --role pedido goes with --change CHG-NNN.",
             ),
         )
+    if kind is not None:
+        check_kind(kind, language)
     if change_id:
         get_change(project_id, change_id)
     if derived_from:
@@ -244,23 +431,22 @@ def load_source(
 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
-    raw = base / "00_raw"
     key = source_key(source)
     resolved = source.resolve()
     own = {str(Path(item).resolve()) for item in _sentinel_output_paths(project_id)}
     if (
-        _inside(source, base / "00_raw" / "02_technology_context" / "harvest")
+        _inside(source, layout.artifact_path(base, "raw_harvest_dir"))
         or str(resolved) in own
         or default_authority(source_kind(key), key) == "own_artifact"
         or source.name.endswith(SENTINEL_OUTPUT_SUFFIXES)
     ):
         raise _harvest_refusal(source.name, language)
 
-    in_place = any(_inside(source, base / folder) for folder in CONTEXT_FOLDERS if folder.startswith("00_raw/"))
+    in_place = in_sources(project_id, source)
     if in_place:
         read_source(source)  # a file Sentinel cannot read is refused before any row exists (SourceFormatError)
     manifest = load_source_manifest(project_id)
-    existing = row_for_hash(manifest, file_hash(source))
+    existing = row_for_content(manifest, file_hash(source))
     if existing is not None and is_harvested(existing):  # the same content as a harvest draft
         raise _harvest_refusal(source.name, language)
     if derived_from and existing is not None and str(existing["id"]) == derived_from:
@@ -271,7 +457,8 @@ def load_source(
             f"{existing['id']} ya deriva de {existing['derived_from']}; no se cambia a {derived_from}",
             f"{existing['id']} already derives from {existing['derived_from']}; it is not changed to {derived_from}",
         ))
-    if existing is not None and role_is_declared(existing) and existing["role"] != role:
+    if (existing is not None and role_is_declared(existing) and not role_is_from_folder(existing)
+            and existing["role"] != role):
         raise InputError(
             _text(
                 language,
@@ -282,40 +469,26 @@ def load_source(
             )
         )
 
-    def make_copy(source_id_for_copy: str | None) -> tuple[Path, str]:
-        copy = unique_path(base / ROLE_FOLDERS[role] / f"{source.stem}{target_suffix(source)}")
-        config = load_config(project_id)
-        extracted = read_source(source, media_stem=copy.stem)
-        source_id = source_id_for_copy or open_source_row(project_id, source, "role_loaded")
-        text, _sanitized = ingest_source(base, source, copy, pii_report_enabled(config), extracted)
-        shield_source(base, source.name, text)
-        return copy, source_id
-
     reused = existing is not None
+    kind = kind or layout.DEFAULT_KIND_BY_ROLE[role]
+    # Spec §5: a document that belongs only to the change (its request, its new design: the kinds with a change role,
+    # §3.6) goes to the change's folder; the as-is baseline and prior plans are project context, shared by every change.
+    home = change_id if change_id and layout.kinds()[kind].default_role else None
+    staged = stage_source(project_id, source, kind, home, language)
+    target = Path(staged["target"])
+    if staged["copied"]:
+        shield_source(base, source.name, staged["text"])
     if reused:
         source_id = str(existing["id"])
-        target = source if in_place else None
-        if in_place:  # the hand-copied path joins the row it duplicates
-            mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
-        if target is None:  # the content already has a copy in the workspace: no second one
-            for candidate in [*existing.get("copies", []), *existing.get("paths", [])]:
-                found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
-                if found.is_file() and _inside(found, raw):
-                    target = found
-                    break
-        if target is None:  # registered, but no copy left: make one
-            target, _ = make_copy(source_id)
-            mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
-    elif in_place:
-        target = source
-        source_id = open_source_row(project_id, source, "role_loaded")
-        mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
+        if staged.get("redaction"):  # an original was filed under the planned id: it must be this row's
+            check_planned_id(staged, source_id)
+        if in_place or staged["copied"]:  # the hand-dropped path (or a new copy of a row left with none) joins its row
+            mark_source_processed(project_id, target, "role_loaded", source_id=source_id)
     else:
-        target, source_id = make_copy(None)
-        mark_source_processed(project_id, source, "role_loaded", source_id=source_id)
-        mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
+        source_id = open_staged_row(project_id, staged, source, "role_loaded")
+        mark_source_processed(project_id, target, "role_loaded", source_id=source_id)
 
-    # A declared role overwrites an inferred one; the role's folder gives the row its authority
+    # A declared role overwrites an inferred one; the role gives the row its authority
     # (built / spec / prototype) unless a person or the routing already set one.
     manifest = load_source_manifest(project_id)
     row = find_row(manifest, source_id)
@@ -324,9 +497,12 @@ def load_source(
         set_derived(row, derived_from)
     if reliability:  # H27 inc 7a: declared on load, or on a reload of the same file (the row is `reused`)
         set_reliability(row, reliability)
-    if row_authority(row) == "unclassified":
-        by_role = default_authority(source_kind(f"{ROLE_FOLDERS[role]}/x"), "")
-        if by_role != "unclassified":
+    # A kind folder is shared by the project path and the roles (a baseline sits in `1_sources/technology`): an
+    # authority that only the kind gave yields to the role's own (spec §3.1, `by_role`; ruling R17).
+    kind_default = not row.get("authority") or row.get("authority") == default_authority(str(row.get("kind") or ""), "")
+    if row_authority(row) == "unclassified" or kind_default:
+        by_role = role_authority(role)
+        if by_role not in ("unclassified", row_authority(row)):
             set_authority(row, by_role)
     save_source_manifest(project_id, manifest)
     if change_id:
@@ -345,6 +521,7 @@ def load_source(
     result = {
         "source_id": source_id,
         "role": role,
+        "kind": str(row.get("kind") or ""),
         "path": source_key(target),
         "change_id": change_id,
         "reused": reused,
@@ -357,7 +534,27 @@ def load_source(
         result["derived_from"] = derived_from
     if reliability:
         result["reliability"] = reliability
+    if staged.get("redaction"):  # spec §3.3: the result says the file was redacted in place and where the original went
+        result["redaction"] = staged["redaction"]
+    notice = in_place_kind_notice(project_id, source, kind, source_id)
+    if notice:
+        result["kind_notice"] = notice
     return result
+
+
+def in_place_kind_notice(project_id: str, source: Path, kind: str | None, source_id: str) -> str | None:
+    """`--kind` on a file already in `1_sources/`: the folder is its kind (spec §3.2.1), so a different `--kind` changes
+    nothing; say so and name the command that does (review 10a, minor 4). None when it agrees or no `--kind` was given."""
+    if not kind or not in_sources(project_id, source):
+        return None
+    folder = layout.kind_for_path(source.resolve().relative_to(workspace_path(project_id).resolve()).as_posix())
+    if folder == kind:
+        return None
+    return _text(_language(project_id),
+                 f"--kind {kind} no se aplicó: {source.name} ya está en 1_sources/ con el kind de su carpeta ({folder}). "
+                 f"Para cambiarlo: /sources {project_id} --id {source_id} --kind {kind}",
+                 f"--kind {kind} was not applied: {source.name} already sits in 1_sources/ with its folder's kind ({folder}). "
+                 f"To change it: /sources {project_id} --id {source_id} --kind {kind}")
 
 
 def _check_reliability(role: str, reliability: str, language: str) -> None:
@@ -539,6 +736,65 @@ def discover_source_novelty(project_id: str, paths: list[Path] | None = None) ->
     return {"pending": pending, "duplicates": duplicates}
 
 
+def _record_file(key: str) -> Path:
+    return Path(key) if Path(key).is_absolute() else Path.cwd() / key
+
+
+def hand_edited_sources(project_id: str) -> list[dict[str, Any]]:
+    """SC-15 (spec §3.3): registered files in `1_sources/` whose content no longer matches what was registered (a hand
+    edit). Each is a candidate new version of its own row, never a new source; nothing is written here."""
+    from .core.paths import workspace_relative
+
+    manifest = load_source_manifest(project_id)
+    found: list[dict[str, Any]] = []
+    for key, record in (manifest.get("sources") or {}).items():
+        if not isinstance(record, dict) or not record.get("source_id"):
+            continue
+        path = _record_file(key)
+        if not path.is_file() or not in_sources(project_id, path):
+            continue
+        data = path.read_bytes()
+        if hash_matches(record.get("hash"), data):
+            continue
+        found.append({"source_id": str(record["source_id"]), "key": key, "hash": content_sha256(data),
+                      "path": key if not Path(key).is_absolute() else workspace_relative(project_id, path.as_posix())})
+    return found
+
+
+def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
+    source_id, path = item["source_id"], item["path"]
+    return _text(_language(project_id),
+                 f"{source_id} tiene una posible versión nueva: {path} cambió después de registrarse. No se "
+                 f"registró nada; para registrarla como versión nueva de {source_id}: /sync {project_id} --source {path}",
+                 f"{source_id} has a candidate new version: {path} changed after it was registered. Nothing was "
+                 f"registered; to register it as a new version of {source_id}: /sync {project_id} --source {path}")
+
+
+def candidate_version_notices(project_id: str) -> list[str]:
+    """The /status and /health line per hand-edited source (`hand_edited_sources`)."""
+    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)]
+
+
+def record_candidate_versions(project_id: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """`/sync` without `--source` meets hand-edited sources: each stays a candidate new version of its row (the
+    `mark_pending_version` flow on the file's record), with no new row and no cross; `/sync --source` registers it."""
+    if not items:
+        return []
+    manifest = load_source_manifest(project_id)
+    records = manifest.setdefault("sources", {})
+    done: list[dict[str, Any]] = []
+    for item in items:
+        record = records.get(item["key"])
+        if not isinstance(record, dict):
+            continue
+        mark_pending_version(manifest, record, str(item["source_id"]))
+        record["candidate_hash"] = item["hash"]
+        done.append({"source_id": item["source_id"], "path": item["path"],
+                     "message": candidate_version_message(project_id, item)})
+    save_source_manifest(project_id, manifest)
+    return done
+
+
 def discover_pending_sources(project_id: str) -> list[dict[str, Any]]:
     return discover_source_novelty(project_id)["pending"]
 
@@ -547,7 +803,7 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
     """IMP-435 (A-10): the F-NN row and the /sync event a file with this very content was already synced as, or None.
 
     The same reconnection `/sync` without `--source` makes (`duplicate_content`), for `/sync --source FILE`."""
-    row = row_for_hash(load_source_manifest(project_id), file_hash(path))
+    row = row_for_content(load_source_manifest(project_id), file_hash(path))
     if row is None:
         return None
     for event in reversed(row.get("events") or []):
@@ -575,6 +831,7 @@ def list_sources(project_id: str) -> dict[str, Any]:
         "project_id": project_id,
         "registry": manifest.get("registry", []),
         "summary": registry_summary(manifest),
+        **source_groups(manifest, _language(project_id)),  # spec §3.4: Sentinel readings apart from client evidence
         "source_log": source_log_path(project_id).as_posix() if manifest.get("registry") else None,
     }
 
@@ -669,7 +926,7 @@ def source_registry_summary(project_id: str) -> dict[str, Any]:
 
 
 def closing_report_path(project_id: str) -> Path:
-    return workspace_path(project_id) / "07_changes" / "closing_report.md"
+    return layout.artifact_path(workspace_path(project_id), "closing_report")
 
 
 def write_closing_report(project_id: str) -> dict[str, Any]:
@@ -691,7 +948,7 @@ def source_precedence(project_id: str, scope: str, source_ids: list[str]) -> dic
     if len(source_ids) < 2:
         raise SourceRegistryError("--between needs at least two source ids, for example F-01,F-03.")
     candidates = [
-        {"id": row["id"], "authority": row_authority(row)}
+        {"id": row["id"], "authority": row_authority(row), "kind": str(row.get("kind") or "")}
         for row in (find_row_or_raise(manifest, source_id) for source_id in source_ids)
     ]
     result = resolve_precedence(scope, candidates, load_config(project_id))
@@ -702,15 +959,104 @@ def source_row(project_id: str, source_id: str) -> dict[str, Any] | None:
     return find_row(load_source_manifest(project_id), source_id)
 
 
+def _repoint_moved_file(project_id: str, old: Path, new: Path) -> None:
+    """After `reclassify` moved a file: every graph node and every state reference (`artifacts.raw_input`, a change's
+    `source` / `responses`) that named the old file names the new one, in the same form (absolute, repo-relative or
+    workspace-relative). Otherwise /health finds nodes pointing at a missing file and the raw input reads empty."""
+    from .core.graph import load_graph, save_graph
+    from .core.paths import is_absolute_path, workspace_relative
+    from .core.state import read_state, write_state
+
+    old_rel = workspace_relative(project_id, old.as_posix())
+    new_rel = workspace_relative(project_id, new.as_posix())
+
+    def repoint(value: Any) -> Any:
+        if not isinstance(value, str) or old.name not in value or workspace_relative(project_id, value) != old_rel:
+            return value
+        if is_absolute_path(value):
+            return new.as_posix()
+        return source_key(new) if value.replace("\\", "/").startswith("workspaces/") else new_rel
+
+    def walk(value: Any) -> Any:
+        if isinstance(value, dict):
+            return {key: walk(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return repoint(value)
+
+    graph = load_graph(project_id)
+    changed = False
+    for node in graph.get("nodes", []):
+        path = repoint(node.get("path"))
+        if path != node.get("path"):
+            node["path"], changed = path, True
+    if changed:
+        save_graph(project_id, graph)
+    state = read_state(project_id, {})
+    repointed = walk(state)
+    if repointed != state:
+        write_state(project_id, repointed)
+
+
+def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
+    """`/sources --id F-NN --kind KIND` (spec §3.2.3): move the row's file into the folder of `kind` (of the same
+    change, when it sits in one), keep the old path as an alias and set the row's kind. The authority follows the new
+    kind only when it was the old kind's default (a person's `--authority` stays)."""
+    from .core.io import copy_file, remove
+    from .core.text import unique_path
+    from .errors import InputError
+
+    language = _language(project_id)
+    check_kind(kind, language)
+    manifest = load_source_manifest(project_id)
+    row = find_row_or_raise(manifest, source_id)
+    base = workspace_path(project_id)
+    current = next((Path(p) if Path(p).is_absolute() else Path.cwd() / p for p in reversed(row.get("paths") or [])
+                    if (Path(p) if Path(p).is_absolute() else Path.cwd() / p).is_file()
+                    and in_sources(project_id, Path(p) if Path(p).is_absolute() else Path.cwd() / p)), None)
+    if current is None:
+        raise InputError(_text(language, f"{source_id} no tiene un archivo en 1_sources/ para mover",
+                               f"{source_id} has no file in 1_sources/ to move"))
+    old_kind = str(row.get("kind") or "")
+    relative = current.resolve().relative_to(base.resolve()).as_posix()
+    moved = current
+    if layout.kind_for_path(relative) != kind:
+        target = unique_path(layout.sources_dir(base, kind, layout.change_for_path(relative)) / current.name)
+        copy_file(current, target)  # through core.io: copied, then the old file removed (never lost halfway)
+        remove(current)
+        moved = target
+        # the new file is the row's path; the old one stays as an alias (a citation of it still resolves to the row)
+        row["paths"] = [source_key(moved), *[p for p in row.get("paths") or [] if p != source_key(moved)]]
+        records = manifest.setdefault("sources", {})
+        if source_key(current) in records:
+            records[source_key(moved)] = {**records[source_key(current)], "path": source_key(moved)}
+        _repoint_moved_file(project_id, current, moved)
+    if not row.get("authority") or row.get("authority") == default_authority(old_kind, ""):
+        new_authority = default_authority(kind, "")
+        if new_authority != row.get("authority"):
+            set_authority(row, new_authority)
+    row["kind"] = kind
+    save_source_manifest(project_id, manifest)
+    return {"project_id": project_id, "row": row, "from_kind": old_kind, "path": source_key(moved),
+            "summary": registry_summary(manifest), "source_log": source_log_path(project_id).as_posix()}
+
+
+def source_roots(project_id: str) -> list[Path]:
+    """`1_sources/` of the project and of each of its changes (`4_changes/CHG-NNN/1_sources/`): the only folders the
+    scan reads (spec §3.3; the repo `input/` folder is gone)."""
+    base = workspace_path(project_id)
+    roots = [layout.sources_dir(base)]
+    changes_home = layout.change_root(base, "CHG-001").parent
+    if changes_home.is_dir():
+        roots += [layout.sources_dir(base, change=folder.name.upper()) for folder in sorted(changes_home.iterdir())
+                  if folder.is_dir() and layout.change_for_path(f"{changes_home.name}/{folder.name}/x")]
+    return roots
+
+
 def scan_candidate_sources(project_id: str) -> list[Path]:
     candidates: list[Path] = []
-    for relative in REPO_INPUT_DIRS:
-        candidates.extend(iter_source_files(Path.cwd() / relative))
-
-    base = workspace_path(project_id)
-    for relative in WORKSPACE_INPUT_DIRS:
-        candidates.extend(iter_source_files(base / relative))
-
+    for root in source_roots(project_id):
+        candidates.extend(iter_source_files(root))
     unique: dict[str, Path] = {}
     for path in candidates:
         unique[source_key(path)] = path

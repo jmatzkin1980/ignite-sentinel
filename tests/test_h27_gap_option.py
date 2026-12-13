@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -151,7 +152,7 @@ class ProjectPath(SnapshotWorkspaceCase):
         run_ok(["ingest", "OPTP", "--source", str(Path(__file__).resolve().parent / "fixtures" / "incomplete_requirement.md")])
 
     def test_project_gaps_md_unchanged(self):
-        text = (workspace_path("OPTP") / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path("OPTP"), "gaps")).read_text(encoding="utf-8")
         self.assertNotIn("- Option:", text)
         self.assertNotIn("- Opción:", text)
 

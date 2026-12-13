@@ -160,7 +160,7 @@ class TestRefusalsInc9d(SnapshotWorkspaceCase):
         closed = [{"id": "GAP-USERS", "description": "Target users or personas are not explicit."}]
         self.assertTrue(gap_answer_candidates(closed, [(1, line)]), "the line has to match the description for this check to mean something")
         Path("input/minutes_users.md").write_text(f"# Follow-up minutes\n\n{line}\n", encoding="utf-8")
-        digest = ok("sync", P, "--source", "input/minutes_users.md", "--digest").json["interaction_digest"]
+        digest = ok("sync", P, "--source", "input/minutes_users.md", "--kind", "meetings", "--digest").json["interaction_digest"]
         self.assertEqual(digest["gap_answer_candidates"], [], "a closed gap is never a candidate answer")
         matches = digest.get("closed_gap_matches") or []
         self.assertIn("GAP-USERS", [m["gap_id"] for m in matches])

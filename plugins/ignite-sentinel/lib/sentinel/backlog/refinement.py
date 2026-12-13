@@ -6,6 +6,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import parse_frontmatter, table_cell
 from ..core.graph import add_edge, add_node, nodes_by_type
 from ..core.io import read_json, write_json, write_text
@@ -38,7 +39,7 @@ CHANGE_TEXT = {
 
 
 def _refinement_dir(base: Path, change_id: str | None) -> Path:
-    return base / "04_backlog" / change_id / "refinements" if change_id else base / "04_backlog" / "refinements"
+    return layout.artifact_path(base, "refinements_dir", change=change_id)
 
 
 def apply_backlog_refinement(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
@@ -50,7 +51,7 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
         from ..errors import GateRefusal
 
         change = get_change(project_id, change_id)
-        epic_path = base / "04_backlog" / f"{epic_id_for(change_id)}.md"
+        epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
         if not epic_path.exists():
             language = "en" if change_language(project_id, change) == "en" else "es"
             raise GateRefusal(CHANGE_TEXT[language]["no_backlog"].format(cid=change_id),
@@ -61,9 +62,10 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
 
         refuse_change_backlog_behind(project_id, change_id)
     else:
-        epic_path = base / "04_backlog" / "EPIC-001.md"
+        epic_path = layout.artifact_path(base, "backlog_item", name="EPIC-001")
         if not epic_path.exists():
-            raise BacklogRefinementError("Cannot refine backlog before /backlog creates 04_backlog/EPIC-001.md.", gate=True)
+            raise BacklogRefinementError(
+                f"Cannot refine backlog before /backlog creates {layout.rel('backlog_item', name='EPIC-001')}.", gate=True)
     if not source.exists():
         raise BacklogRefinementError(f"Backlog refinement source not found: {source}")
 
@@ -90,15 +92,18 @@ def apply_backlog_refinement(project_id: str, source: Path, change_id: str | Non
         write_refinement_report(project_id, accepted, rejected, source, change_id)
         raise BacklogRefinementError(
             "No backlog refinement proposals were accepted: " + rejection_summary(rejected)
-            + " Details in " + _refinement_dir(base, change_id).relative_to(base).as_posix() + "/refinement_report.md."
+            + " Details in " + layout.rel("refinement_report", change=change_id) + "."
         )
 
     refinement_dir = _refinement_dir(base, change_id)
     refinement_dir.mkdir(parents=True, exist_ok=True)
-    archived = unique_path(refinement_dir / source.name)
+    # spec §3.4: the agent's payload is kept in the cache (no F-NN row); accepted_refinements.json is what later runs read
+    payloads = layout.artifact_path(base, "refinements_payload_dir", change=change_id)
+    payloads.mkdir(parents=True, exist_ok=True)
+    archived = unique_path(payloads / source.name)
     archive_payload(base, source, archived)
 
-    accepted_path = refinement_dir / "accepted_refinements.json"
+    accepted_path = layout.artifact_path(base, "accepted_refinements", change=change_id)
     existing = read_json(accepted_path, [])
     existing_refinements = existing if isinstance(existing, list) else []
     merged, unchanged = merge_refinements(existing_refinements, accepted)
@@ -350,7 +355,7 @@ def normalized_list(value: object) -> list[str]:
 def load_story_index(base: Path, change_id: str | None = None) -> dict[str, dict[str, Any]]:
     """The stories a refinement may target: those of the change `change_id`, or (project) those no change wrote."""
     stories: dict[str, dict[str, Any]] = {}
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         text = path.read_text(encoding="utf-8")
         if str(parse_frontmatter(text).get("change", "")).strip() != (change_id or ""):
             continue
@@ -372,7 +377,7 @@ def is_pending_spec_unit(text: str) -> bool:
 
 def load_spec_unit_index(base: Path) -> dict[str, str]:
     units: dict[str, str] = {}
-    units_dir = base / "03_specs" / "units"
+    units_dir = layout.artifact_path(base, "units_dir")
     if not units_dir.exists():
         return units
     for path in sorted(units_dir.glob("SPEC-U-*.md")):
@@ -381,21 +386,21 @@ def load_spec_unit_index(base: Path) -> dict[str, str]:
 
 
 def backlog_refinement_evidence_text(base: Path) -> str:
-    roots = [
-        base / "00_raw",
-        base / "01_discovery",
-        base / "02_requirements",
-        base / "03_specs",
-        base / "04_backlog",
-        base / "07_changes",
-        base / "08_context_packs",
-    ]
+    roots = layout.outermost(layout.artifact_path(base, key) for key in (
+        "sources_root", "discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "changes_root", "packs_dir"))
     parts: list[str] = []
+    from ..prd import agent_output_roots
+
+    from ..evidence_scope import non_evidence
+
+    own = agent_output_roots(base)  # v2: the reports of rejected quotes sit in 2_work, next to the evidence
+    skip = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never evidence
     for root in roots:
         if not root.exists():
             continue
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
+            if (path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"} and not any(r in path.parents for r in own)
+                    and not skip.covers(path)):
                 parts.append(path.read_text(encoding="utf-8", errors="ignore"))
     return "\n\n".join(parts)
 
@@ -403,15 +408,22 @@ def backlog_refinement_evidence_text(base: Path) -> str:
 def change_refinement_evidence_text(project_id: str, change_id: str) -> str:
     """IMP-433: what a refinement of the change may quote: the change's grounding text (request, answers, brief, baseline), its specs,
     its epic and stories and its context packs; never the project's raw or the project's own backlog."""
-    from ..compilers.change_backlog import _change_story_ids, epic_id_for
+    from ..compilers.change_backlog import _change_story_ids, _derived_release_ids, epic_id_for
     from ..discovery.change_scope import change_grounding_text
 
     base = workspace_path(project_id)
     parts = [change_grounding_text(project_id, change_id)]
-    files = [base / "04_backlog" / f"{epic_id_for(change_id)}.md",
-             *(base / "04_backlog" / f"{sid}.md" for sid in _change_story_ids(base, change_id))]
+    files = [layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id)),
+             *(layout.artifact_path(base, "backlog_item", name=sid) for sid in _change_story_ids(base, change_id))]
     refinements = _refinement_dir(base, change_id)
-    for root in (base / "03_specs" / change_id, base / "04_backlog" / change_id, base / "08_context_packs" / change_id):
+    # the change's folders, and each release's: nested in the change's in the 0.5x layout (they drop out), apart from them in v2
+    scopes = [{"change": change_id, "release": rid} for rid in (None, *_derived_release_ids(base, change_id))]
+    candidates: list[Path] = []
+    for scope in scopes:
+        candidates += [layout.artifact_path(base, key, **scope) for key in ("specs_dir", "backlog_dir", "packs_dir")]
+        candidates.append(layout.artifact_path(base, "backlog_generation", **scope).parent)  # the packs a command re-reads (v2: state)
+    roots = layout.outermost(candidates)
+    for root in roots:
         if root.exists():
             # IMP-433 review M4: the agent's earlier refinements (payloads, accepted records, report) never ground a new one
             files += [path for path in sorted(root.rglob("*")) if path.is_file() and refinements not in path.parents]
@@ -426,7 +438,7 @@ def render_backlog_refinements(base: Path, refinements: list[dict[str, Any]], ep
                                story_ids: set[str] | None = None) -> None:
     """The epic's section and each target story's; with `story_ids`, only the stories of the scope (IMP-433 review M5: a 0.39
     project record that targeted a change story no longer rewrites it, and a change run leaves the project's alone)."""
-    epic_path = epic_path or base / "04_backlog" / "EPIC-001.md"
+    epic_path = epic_path or layout.artifact_path(base, "backlog_item", name="EPIC-001")
     write_text(epic_path, append_refinement_section(strip_refinement_section(epic_path.read_text(encoding="utf-8")), refinements, "epic"))
     by_story: dict[str, list[dict[str, Any]]] = {}
     for refinement in refinements:
@@ -435,7 +447,7 @@ def render_backlog_refinements(base: Path, refinements: list[dict[str, Any]], ep
                 continue
             by_story.setdefault(str(story_id), []).append(refinement)
     for story_id, story_refinements in by_story.items():
-        story_path = base / "04_backlog" / f"{story_id}.md"
+        story_path = layout.artifact_path(base, "backlog_item", name=story_id)
         if not story_path.exists():
             continue
         write_text(story_path, append_refinement_section(
@@ -452,18 +464,17 @@ def rerender_refinements(project_id: str, change_id: str | None = None) -> dict[
     from ..core.io import remove
 
     base = workspace_path(project_id)
-    folder = _refinement_dir(base, change_id)
-    recorded = read_json(folder / "accepted_refinements.json", [])
-    report_path = folder / "rerender_report.md"
+    recorded = read_json(layout.artifact_path(base, "accepted_refinements", change=change_id), [])
+    report_path = layout.artifact_path(base, "rerender_report", change=change_id)
     result: dict[str, list[str]] = {"rendered": [], "dropped": []}
     if not isinstance(recorded, list) or not recorded:
         return result
     if change_id:
         from ..compilers.change_backlog import epic_id_for
 
-        epic_path = base / "04_backlog" / f"{epic_id_for(change_id)}.md"
+        epic_path = layout.artifact_path(base, "backlog_item", name=epic_id_for(change_id))
     else:
-        epic_path = base / "04_backlog" / "EPIC-001.md"
+        epic_path = layout.artifact_path(base, "backlog_item", name="EPIC-001")
     if not epic_path.exists():
         return result
     stories = {sid for sid, row in load_story_index(base, change_id).items() if not row.get("pending")}
@@ -553,7 +564,7 @@ def write_refinement_report(
     source: Path,
     change_id: str | None = None,
 ) -> Path:
-    path = _refinement_dir(workspace_path(project_id), change_id) / "refinement_report.md"
+    path = layout.artifact_path(workspace_path(project_id), "refinement_report", change=change_id)
     title = f"{project_id} / {change_id}" if change_id else project_id
     accepted_rows = "\n".join(
         f"| {item['id']} | {item['kind']} | {', '.join(item.get('target_stories', [])) or 'N/A'} | agent | {discarded_alternative_note(item)} |"

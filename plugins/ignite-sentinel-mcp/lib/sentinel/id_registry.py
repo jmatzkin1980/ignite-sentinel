@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .core.io import read_json, write_json
 from .core.state import read_state
 from .workspace import workspace_path
@@ -15,7 +16,7 @@ _NUMBER = re.compile(r"-(\d+)$")
 
 
 def registry_path(project_id: str):
-    return workspace_path(project_id) / "06_traceability" / "id_registry.json"
+    return layout.artifact_path(workspace_path(project_id), "id_registry")
 
 
 def registry_active(project_id: str) -> bool:

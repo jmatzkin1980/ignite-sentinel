@@ -2,7 +2,7 @@
 
 Reference for the downstream handoff artifacts `/backlog` produces. `SKILL.md` says when to use each contract; this file details what each one carries so agents and BAs can read them without guessing.
 
-## `08_context_packs/implementation_readiness.json`
+## `.sentinel/state/backlog/implementation_readiness.json`
 
 The handoff contract for downstream agents. Per story it carries:
 
@@ -22,7 +22,7 @@ Derived from retrieved context, never invented: agent profile, command hints, cr
 
 The focused `/retrieve` queries that planners, implementers, and testers should run before touching code or tests. Runs against local workspace memory only.
 
-## `04_backlog/SLICE-PLAN.md` + `08_context_packs/slice_plan.json`
+## `3_deliverables/backlog/SLICE-PLAN.md` + `.sentinel/state/backlog/slice_plan.json`
 
 The deterministic ordering layer for downstream handoff: enablers first, value-story waves next, checkpoints between waves, and per-story handoff packs bundling execution contract, retrieval plan, and anchors. Not tasking artifacts: no task IDs, no estimates, no implementation steps.
 
@@ -32,8 +32,8 @@ Emitted only with `/backlog --with-task-seeds`. They contain implementation inte
 
 ## Context packs and scoring
 
-- `08_context_packs/backlog_generation.json`: the focused local retrieval evidence used — global sections plus `per_story.US-NNN` mini-contexts for Spec Unit-derived stories.
-- `08_context_packs/specs_generation.json`: includes a `coverage_map` and `coverage_score` per retrieval section (`none` / `weak` / `strong`).
+- `.sentinel/state/backlog/backlog_generation.json`: the focused local retrieval evidence used — global sections plus `per_story.US-NNN` mini-contexts for Spec Unit-derived stories.
+- `.sentinel/state/specs/specs_generation.json`: includes a `coverage_map` and `coverage_score` per retrieval section (`none` / `weak` / `strong`).
 
 ## Domain Context Coverage (per epic/story)
 

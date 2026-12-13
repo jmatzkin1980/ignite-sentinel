@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import ProjectExtractionCase  # noqa: E402
@@ -26,9 +27,10 @@ TAIL = "el alta queda en estado Observada"
 def compile_brief() -> tuple[str, dict]:
     forget_read_snapshots()
     compile_brief_v2(PID, SETTINGS, "es")
-    base = workspace_path(PID) / "02_requirements"
+    base = layout.artifact_path(workspace_path(PID), "requirements_dir")
     text = (base / "project-brief.md").read_text(encoding="utf-8")
-    return text, json.loads((base / "brief_compile_report.json").read_text(encoding="utf-8"))
+    report = layout.artifact_path(workspace_path(PID), "brief_compile_report")
+    return text, json.loads(report.read_text(encoding="utf-8"))
 
 
 class ProjectBriefExtraction(ProjectExtractionCase):

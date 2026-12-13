@@ -17,6 +17,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class ChangeTimelineTests(unittest.TestCase):
@@ -35,7 +37,7 @@ class ChangeTimelineTests(unittest.TestCase):
         self.broker.index_artifact(
             artifact_id,
             artifact_type,
-            Path(f"07_changes/{artifact_id}.md"),
+            Path(layout.rel("sync_reports_dir", name=f"{artifact_id}.md")),
             text,
             trace_ids=[artifact_id],
             iteration=iteration,
@@ -82,7 +84,7 @@ class ChangeTimelineTests(unittest.TestCase):
 
     def test_timeline_is_read_only_and_persists_no_pack(self) -> None:
         self._index("CHG-001", "change", iteration=1)
-        packs_dir = Path("workspaces") / "TL" / "08_context_packs"
+        packs_dir = layout.artifact_path(workspace_path("TL"), "packs_dir")
         before = set(packs_dir.glob("*.json")) if packs_dir.exists() else set()
         timeline = self.broker.build_change_timeline()
         after = set(packs_dir.glob("*.json")) if packs_dir.exists() else set()
@@ -103,7 +105,7 @@ class RetrieveRecencyOrderTests(unittest.TestCase):
         self.broker.index_artifact(
             "CHG-OLD",
             "change",
-            Path("07_changes/old.md"),
+            Path(layout.rel("sync_reports_dir", name="old.md")),
             "alpha beta gamma delta epsilon",
             trace_ids=["CHG-OLD"],
             iteration=1,
@@ -111,7 +113,7 @@ class RetrieveRecencyOrderTests(unittest.TestCase):
         self.broker.index_artifact(
             "CHG-NEW",
             "change",
-            Path("07_changes/new.md"),
+            Path(layout.rel("sync_reports_dir", name="new.md")),
             "alpha unrelated wording here",
             trace_ids=["CHG-NEW"],
             iteration=2,

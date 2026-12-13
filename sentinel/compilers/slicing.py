@@ -3,8 +3,10 @@ from __future__ import annotations
 from copy import deepcopy
 from hashlib import sha256
 import re
+from pathlib import Path
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import table_cell, word_cut
 from ..memory import shared_broker
 from ..retrieval_plans import compose_plan_query, load_retrieval_plan
@@ -13,15 +15,50 @@ from ..workspace import workspace_path
 from .backlog import build_agent_execution_contract, build_domain_context_coverage, read_plan_for_row
 from .prd import ears_trace_ids
 from .specs import read_spec_units
+from ..source_registry import declared_role_files, row_workspace_paths
 
 
-DOMAIN_CONTEXT_FOLDERS = {
-    "Product": ("00_raw/00_client_requirement", "00_raw/01_business_context", "00_raw/05_interactions", "07_changes"),
-    "Technology": ("00_raw/02_technology_context",),
-    "Design": ("00_raw/03_design_context",),
-    "Quality": ("00_raw/04_quality_context",),
-    "Delivery": ("07_changes",),
-}
+# H29a (spec §3.1, §8): each domain's context snapshot groups the files of the project's `1_sources/` by the kind of
+# their F-NN row (`row.kind`, stored at registration; the folder's kind for a file not registered yet), and each kind
+# feeds the backlog domain of its memory domain. `regulations` (memory domain `compliance`, lens business) feeds Product:
+# the snapshot domains are the delivery teams the stories are built for, and none of them is a compliance team; its
+# lens is business. Delivery reads what arrives during the project: answers, meetings, conversations and unsorted files.
+_SNAPSHOT_DOMAIN = {"product": "Product", "business": "Product", "compliance": "Product", "technical": "Technology",
+                    "design": "Design", "quality": "Quality"}
+SNAPSHOT_DOMAINS = ("Product", "Technology", "Design", "Quality", "Delivery")
+
+
+def domain_kinds() -> dict[str, tuple[str, ...]]:
+    """The kinds of `1_sources/` each domain's context snapshot reads (from `layout.kinds()`)."""
+    found: dict[str, list[str]] = {domain: [] for domain in SNAPSHOT_DOMAINS}
+    for kind, spec in layout.kinds().items():
+        found[_SNAPSHOT_DOMAIN[spec.domain]].append(kind)
+        if spec.lens == "interactions" or kind == layout.UNSORTED:
+            found["Delivery"].append(kind)
+    return {domain: tuple(kinds) for domain, kinds in found.items()}
+
+
+def _source_files_by_kind(project_id: str, base: Path) -> dict[str, list[Path]]:
+    """The files under the project's `1_sources/`, grouped by the kind of their row (or of their folder)."""
+    from ..sources import load_source_manifest
+
+    root = layout.sources_dir(base)
+    if not root.is_dir():
+        return {}
+    by_key: dict[str, str] = {}
+    for row in load_source_manifest(project_id).get("registry", []):
+        if row.get("kind"):
+            for relative in row_workspace_paths(project_id, row):
+                by_key[relative] = str(row["kind"])
+    grouped: dict[str, list[Path]] = {}
+    for path in sorted(root.rglob("*")):
+        if not path.is_file():
+            continue
+        relative = path.relative_to(base).as_posix()
+        kind = by_key.get(relative) or layout.kind_for_path(relative) or layout.UNSORTED
+        grouped.setdefault(kind, []).append(path)
+    return grouped
+
 
 BACKLOG_STORY_SEEDS = [
     {
@@ -340,8 +377,9 @@ def confirmed_story_answers(project_id: str, change_id: str | None = None) -> di
     IMP-441 (D-39): the benefit of a change is the `GAP-OBJECTIVE` the change itself confirmed; the project's is not inherited."""
     from ..gaps import parse_gap_answers
 
-    base = workspace_path(project_id) / "01_discovery"
-    text = "\n".join(path.read_text(encoding="utf-8") for path in (base / "identity_seeds.md", base / "decisions.md") if path.exists())
+    base = workspace_path(project_id)
+    text = "\n".join(path.read_text(encoding="utf-8")
+                     for path in (layout.artifact_path(base, "identity_seeds"), layout.artifact_path(base, "decisions")) if path.exists())
     answers = parse_gap_answers(text)
     if change_id:
         own = parse_gap_answers(text, change_id)
@@ -507,7 +545,7 @@ def build_backlog_story_specs(
     slicing_model = load_slicing_model()
     if not spec_units:
         story = pending_backlog_story(global_domain_coverage, backlog_context, slicing_model, language)
-        story["context_pack"] = "08_context_packs/backlog_generation.json"
+        story["context_pack"] = layout.rel("backlog_generation")
         story["context_pack_section"] = "sections"
         story["execution_contract"] = build_agent_execution_contract(story, backlog_context, global_domain_coverage)
         return [story]
@@ -536,7 +574,7 @@ def build_backlog_story_specs(
             "trace": trace,
             "context": source_context,
             "domain_coverage": domain_coverage,
-            "context_pack": "08_context_packs/backlog_generation.json",
+            "context_pack": layout.rel("backlog_generation"),
             "context_pack_section": f"per_story.{story_id}",
             "dependencies": [],
             "enables": [],
@@ -679,7 +717,7 @@ def pending_backlog_story(
         "trace": ["REQ-001", "PRD-001", "SPEC-001", "GAP-PRD-FR-AC", "GAP-BACKLOG-SLICING-READINESS"],
         "context": {
             "need": "spec_units",
-            "artifact_id": "03_specs/units/",
+            "artifact_id": layout.rel("units_dir") + "/",
             "artifact_type": "pending",
             "summary": "[PENDING INPUT] No evidence-backed Spec Units were found. Resolve functional/EARS evidence and rerun /specs before deriving backlog stories.",
         },
@@ -834,7 +872,7 @@ def build_cross_cutting_enabler_specs(
             "trace": trace,
             "context": {
                 "need": "cross_cutting_enabler",
-                "artifact_id": "00_raw/*",
+                "artifact_id": layout.rel("sources_root") + "/*",
                 "artifact_type": "source_context",
                 "summary": "Concrete source/context terms indicate this enabler supports project functionality across multiple stories, capabilities, or implementation surfaces inside the project boundary.",
             },
@@ -938,9 +976,8 @@ def build_new_surface_enabler_specs(
 def cross_cutting_enabler_evidence(project_id: str) -> str:
     base = workspace_path(project_id)
     chunks: list[str] = []
-    raw_path = base / "00_raw"
-    for item in sorted(raw_path.rglob("*")) if raw_path.exists() else []:
-        if item.is_file() and item.suffix.lower() in {".md", ".txt"}:
+    for item in layout.raw_source_files(base):
+        if item.suffix.lower() in {".md", ".txt"}:
             chunks.append(item.read_text(encoding="utf-8"))
     text = "\n".join(chunks).lower()
     loose_preconditions = ("herramienta interna accesible", "internal tool accessible", "ambiente disponible", "environment available")
@@ -1188,7 +1225,7 @@ def build_slice_story_specs(
             "trace": sorted(trace),
             "context": context_row_for_spec_unit(first),
             "domain_coverage": domain_coverage,
-            "context_pack": "08_context_packs/backlog_generation.json",
+            "context_pack": layout.rel("backlog_generation"),
             "context_pack_section": f"per_story.{story_id}",
             "dependencies": [],
             "enables": [],
@@ -1279,23 +1316,21 @@ def domain_context_snapshot(project_id: str) -> dict[str, Any]:
     base = workspace_path(project_id)
     domains: dict[str, Any] = {}
     all_hash = sha256()
-    for domain, folders in DOMAIN_CONTEXT_FOLDERS.items():
+    with_role = declared_role_files(project_id, base)  # kept out by role, not by folder (ruling R17)
+    by_kind = _source_files_by_kind(project_id, base)
+    for domain, kinds in domain_kinds().items():
         files: list[dict[str, str]] = []
         domain_hash = sha256()
-        for folder in folders:
-            path = base / folder
-            if not path.exists():
-                continue
-            for item in sorted(path.rglob("*")):
-                if "04_regeneration" in item.parts:
+        for item in sorted({path for kind in kinds for path in by_kind.get(kind, [])}):
+            if item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
+                relative = item.relative_to(base).as_posix()
+                if relative in with_role:
                     continue
-                if item.is_file() and item.suffix.lower() in {".md", ".txt", ".json", ".yaml", ".yml"}:
-                    text = item.read_text(encoding="utf-8")
-                    digest = sha256(text.encode("utf-8")).hexdigest()
-                    relative = item.relative_to(base).as_posix()
-                    files.append({"path": relative, "hash": digest})
-                    domain_hash.update(relative.encode("utf-8"))
-                    domain_hash.update(digest.encode("utf-8"))
+                text = item.read_text(encoding="utf-8")
+                digest = sha256(text.encode("utf-8")).hexdigest()
+                files.append({"path": relative, "hash": digest})
+                domain_hash.update(relative.encode("utf-8"))
+                domain_hash.update(digest.encode("utf-8"))
         aggregate = domain_hash.hexdigest() if files else "empty"
         domains[domain] = {"aggregate_hash": aggregate, "file_count": len(files), "files": files}
         all_hash.update(domain.encode("utf-8"))

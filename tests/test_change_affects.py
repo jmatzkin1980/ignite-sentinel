@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -34,7 +35,7 @@ def answer(delta: str | None, affects: str | None, evidence: str | None = None, 
 
 
 def write_story(project: str, number: int, trace: list[str] | None = None, change: str | None = None) -> None:
-    folder = workspace_path(project) / "04_backlog"
+    folder = layout.artifact_path(workspace_path(project), "backlog_dir")
     folder.mkdir(parents=True, exist_ok=True)
     lines = ["---", f"id: US-{number:03d}", f"project: {project}", "parent_epic: EPIC-001", "status: draft"]
     if change:
@@ -147,7 +148,7 @@ class ChangeAffects(SnapshotWorkspaceCase):
 
     def test_candidates_from_readiness_source_unit(self):
         write_story("BORR", 1)
-        pack = workspace_path("BORR") / "08_context_packs" / "implementation_readiness.json"
+        pack = layout.artifact_path(workspace_path("BORR"), "implementation_readiness")
         pack.parent.mkdir(parents=True, exist_ok=True)
         pack.write_text(json.dumps({"stories": [{"story_id": "US-001", "source_unit": "SPEC-U-004", "trace": []}]}), encoding="utf-8")
         self.assertEqual(story_candidates("BORR", self.cid, "regla SPEC-U-004"), ["US-001"])

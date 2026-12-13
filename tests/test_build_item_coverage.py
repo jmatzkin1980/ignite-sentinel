@@ -16,6 +16,8 @@ import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = """# Client Request: Support Operations Dashboard
 
@@ -72,7 +74,7 @@ class BuildItemCoverageTest(unittest.TestCase):
             self.cli("resolve-gaps", pid, "--source", str(answers))
             self.cli("specs", pid)
             self.cli("backlog", pid)
-            brief = (self.temp / "workspaces" / pid / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+            brief = (layout.artifact_path(workspace_path(pid, self.temp), "brief")).read_text(encoding="utf-8")
             for item in ("`C-01`", "`C-02`", "`C-03`"):
                 self.assertIn(item, brief)
             result = validate_project(pid)

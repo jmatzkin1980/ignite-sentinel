@@ -11,6 +11,8 @@ from sentinel.cli import main
 from sentinel.core.markdown import frontmatter_bounds
 from sentinel.traceability import load_graph
 from sentinel.validation import validate_project
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -54,9 +56,9 @@ class SpecUnitGenerationTests(unittest.TestCase):
         self.assertEqual(main(["specs", "UNITS"]), 0)
         self.assertEqual(main(["specs", "UNITS"]), 0)
 
-        workspace = self.temp / "workspaces" / "UNITS"
-        specs = (workspace / "03_specs" / "specs.md").read_text(encoding="utf-8")
-        unit_path = workspace / "03_specs" / "units" / "SPEC-U-001.md"
+        workspace = workspace_path("UNITS", self.temp)
+        specs = (layout.artifact_path(workspace, "specs")).read_text(encoding="utf-8")
+        unit_path = layout.artifact_path(workspace, "units_dir", name="SPEC-U-001.md")
         unit = unit_path.read_text(encoding="utf-8")
 
         self.assertIn("## Spec Units", specs)
@@ -67,8 +69,8 @@ class SpecUnitGenerationTests(unittest.TestCase):
         self.assertIn("id: SPEC-U-001", unit)
         self.assertIn("status: evidence-backed", unit)
         self.assertIn("  - REQ-EARS-001", unit)
-        self.assertIn("02_requirements/requirements.md#normalized-requirements-ears", unit)
-        self.assertIn("02_requirements/project-brief.md", unit)
+        self.assertIn(layout.rel("requirements_dir", name="requirements.md#normalized-requirements-ears"), unit)
+        self.assertIn(layout.rel("brief"), unit)
         self.assertIn("When ticket metrics are available", unit)
 
         graph = load_graph("UNITS")
@@ -93,7 +95,7 @@ class SpecUnitGenerationTests(unittest.TestCase):
         )
         self.assertEqual(evidence_check["status"], "SKIP")
 
-        unit_path = self.temp / "workspaces" / "EVIDENCE" / "03_specs" / "units" / "SPEC-U-001.md"
+        unit_path = layout.artifact_path(workspace_path("EVIDENCE", self.temp), "units_dir", name="SPEC-U-001.md")
         text = unit_path.read_text(encoding="utf-8")
         bounds = frontmatter_bounds(text)
         self.assertIsNotNone(bounds)

@@ -19,7 +19,7 @@ from ..core.io import copy_file, read_json, write_json
 from ..core.paths import workspace_path
 from ..discovery.detection import split_evidence_sentences
 from ..errors import GateRefusal, InputError
-from . import extraction_dir
+from ..core import layout
 from .inventory import _fold, element_lines, inventory_state, load_inventory
 from .lines import format_ranges, parse_line_ranges
 from .proposals import TYPES, _element_text_cached, _msg, _next_submitted, _now, load_proposals, parse_proposals
@@ -93,7 +93,7 @@ def _text(code: str, language: str, **values: Any) -> str:
 
 
 def consolidation_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "consolidation.json"
+    return layout.artifact_path(base, "extraction_consolidation", change=change_id)
 
 
 def _skeleton(change_id: str) -> dict:
@@ -491,7 +491,7 @@ def record_consolidation(project_id: str, change_id: str, source: Path) -> dict:
             f"{Path(source).name} no tiene ningún bloque `### ID`" if es
             else f"{Path(source).name} has no `### ID` block"
         )
-    folder = extraction_dir(base, change_id) / "submitted"
+    folder = layout.artifact_path(base, "extraction_submitted_dir", change=change_id)
     folder.mkdir(parents=True, exist_ok=True)
     copy = _next_submitted(folder, Path(source).name)
     copy_file(source, copy)

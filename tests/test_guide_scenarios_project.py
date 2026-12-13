@@ -25,6 +25,9 @@ from pathlib import Path
 from sentinel.cli import main
 from tests.guide_paths import ROOT, expected_defect, page_text
 from tests.helpers import SnapshotWorkspaceCase
+from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
+from sentinel.core.paths import workspace_path
 
 FX = ROOT / "tests" / "fixtures" / "inc9b"
 FX_ES = ROOT / "tests" / "fixtures" / "inc9a"
@@ -185,18 +188,23 @@ EXPECT = {
 }
 
 
+def guide_form(text: str) -> str:
+    """The text as the user guide writes it: since Task 14b the pages use the v2 paths, so it is the CLI text itself."""
+    return text
+
+
 class GuideCase(unittest.TestCase):
     """The double comparison against EXPECT."""
 
     def check(self, scenario: str, field: str, actual) -> None:
         value, page, heading, needle = EXPECT[scenario][field]
         self.assertEqual(actual, value, f"{scenario}.{field}: the CLI disagrees with the expected value")
-        self.assertIn(needle, section(page, heading), f"{scenario}.{field}: the guide no longer shows {needle!r}")
+        self.assertIn(guide_form(needle), section(page, heading), f"{scenario}.{field}: the guide no longer shows {needle!r}")
 
     def refused(self, res: Res, code: int, needle: str, page: str, heading: str) -> None:
         self.assertEqual(res.code, code, res.err)
         self.assertIn(needle, res.err)
-        self.assertIn(needle, section(page, heading), "the guide no longer shows this refusal")
+        self.assertIn(guide_form(needle), section(page, heading), "the guide no longer shows this refusal")
 
 
 class _Folder(GuideCase):
@@ -246,17 +254,17 @@ class TestProjectJourney(_Folder):
         ]
         for name, argv in steps:
             r[name] = cli(*argv)
-        cls.ws = cls._dir / "workspaces" / P
+        cls.ws = workspace_path(P, cls._dir)
 
     def test_every_step_exits_zero(self) -> None:
         for name, res in self.r.items():
             self.assertEqual(res.code, 0, f"{name}: {res.err[-400:]}")
 
     def test_init_and_ingest(self) -> None:
-        self.assertTrue((self.ws / "state.json").is_file())
-        self.assertTrue((self.ws / "sentinel.config.yaml").is_file())
-        self.assertTrue((self.ws / "00_raw" / "request_alta_en.md").is_file())
-        self.assertTrue((self.ws / "01_discovery" / "gaps.md").is_file())
+        self.assertTrue((self.ws / layout.rel("state")).is_file())
+        self.assertTrue((self.ws / layout.rel("config")).is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "raw_input", name="request_alta_en.md")).is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "gaps")).is_file())
         self.check("journey", "ingest_units", self.r["ingest"].json["requirement_unit_ids"])
         counts = self.r["status0"].json["gap_counts"]
         self.check("journey", "gaps_after_ingest", (counts["open"], counts["blocking_open"]))
@@ -282,11 +290,11 @@ class TestProjectJourney(_Folder):
         self.check("journey", "round_ids", [g["id"] for g in rnd["round"]])
         self.check("journey", "round_open_total", rnd["open_total"])
         self.check("journey", "round_remaining", rnd["remaining"])
-        self.assertTrue((self.ws / "01_discovery" / "gap_round.md").is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "gap_round")).is_file())
         iv = self.r["interview"].json
         self.check("journey", "interview_deliverable", iv["deliverable"])
         self.check("journey", "interview_pending", iv["pending_marks"])
-        self.assertTrue((self.ws / "08_context_packs" / "exports" / "gaps-interview.md").is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "exports_dir", name="gaps-interview.md")).is_file())
 
     def test_resolve_gaps_closes_both_blocking_gaps(self) -> None:
         res = self.r["resolve"].json
@@ -295,7 +303,7 @@ class TestProjectJourney(_Folder):
         self.check("journey", "rewritten", res["brief_v2"]["rewritten_places"])
         summary = res["brief_v2"]["summary"]
         self.check("journey", "brief_summary", {k: summary[k] for k in ("covered", "pending_client", "pending_domain", "na", "applicable")})
-        self.assertTrue((self.ws / "07_changes" / "00_client_responses" / "answers_alta_en_gap_resolution_report.md").is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "answer_report", name="answers_alta_en_gap_resolution_report.md")).is_file())
 
     def test_maturity_then_specs(self) -> None:
         mat = self.r["maturity"].json
@@ -312,7 +320,7 @@ class TestProjectJourney(_Folder):
         gate = specs["specs_gate"]
         self.check("journey", "specs_gate", (gate["threshold"], gate["strict"], gate["below_threshold"]))
         self.assertEqual(self.r["next3"].json["key"], "backlog")
-        self.assertTrue((self.ws / "03_specs" / "units" / "SPEC-U-001.md").is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "units_dir", name="SPEC-U-001.md")).is_file())
 
     def test_backlog_and_quality(self) -> None:
         b = self.r["backlog"].json
@@ -324,7 +332,7 @@ class TestProjectJourney(_Folder):
         q = self.r["quality"].json
         self.check("journey", "quality", (q["verdict"], q["test_cases"], q["count"]))
         self.check("journey", "story_score", q["story_quality"]["US-001"]["score"])
-        self.assertTrue((self.ws / "05_quality" / "TC-001.md").is_file())
+        self.assertTrue((layout.artifact_path(self.ws, "test_case", name="TC-001")).is_file())
 
     def test_audit_and_handoff(self) -> None:
         self.check("journey", "health", self.r["health"].json["verdict"])
@@ -347,9 +355,9 @@ class TestProjectJourney(_Folder):
 
     def test_story_title_is_cut_at_a_word_boundary(self) -> None:
         """D-09: the title of the story ends at a whole word (or with an ellipsis), never in the middle of one."""
-        text = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         title = next(line for line in text.splitlines() if line.startswith("# US-001"))
-        unit = (self.ws / "03_specs" / "units" / "SPEC-U-001.md").read_text(encoding="utf-8")
+        unit = (layout.artifact_path(self.ws, "units_dir", name="SPEC-U-001.md")).read_text(encoding="utf-8")
         last = title.rstrip(".… ").split()[-1]
         self.assertTrue(title.endswith(("…", "...")) or re.search(rf"\b{re.escape(last)}\b", unit), title)
         self.assertTrue(title.endswith("…"), title)
@@ -357,7 +365,7 @@ class TestProjectJourney(_Folder):
     def test_story_has_no_pronoun_without_antecedent(self) -> None:
         """D-09: the story names the supplier registration instead of 'it'."""
         self.assertIn("I want to send the supplier registration to the approvals queue", section(FIRST, S9))
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"I want to \w+ it\b", story))
         self.assertIn("I want to send the supplier registration to the approvals queue", story)
 
@@ -365,7 +373,7 @@ class TestProjectJourney(_Folder):
         """D-09: a story without a stated benefit omits 'so that ...' instead of inventing one."""
         self.assertNotIn("so that the confirmed capability can be planned", section(FIRST, S9))
         self.assertIn("no \"so that ...\" clause", section(FIRST, S9))
-        story = (self.ws / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.ws, "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertNotIn("so that the confirmed capability can be planned", story)
 
     def test_english_workspace_brief_report_has_english_section_titles(self) -> None:
@@ -479,13 +487,13 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
             self.refused(cli("specs", P), 4, "Cannot generate downstream artifacts before /ingest creates discovery artifacts.",
                          "Nothing is there yet")
             res = cli("export", P, "--artifact", "gaps", "--format", "interview")
-            self.refused(res, 4, "01_discovery/gaps.md is missing, so gaps cannot be exported: it was not generated yet.",
+            self.refused(res, 4, layout.rel("discovery_dir", name="gaps.md is missing, so gaps cannot be exported: it was not generated yet."),
                          "Nothing is there yet")
             self.assertIn("next step: /ingest ALTA_PROV --source PATH", res.err)
             res = cli("gaps", P, "--top", "5")
             self.assertEqual(res.code, 4)
-            self.assertIn("Cannot plan a round before /ingest creates 01_discovery/gaps.md.", res.err)
-            self.assertIn("Cannot plan a round before /ingest creates 01_discovery/gaps.md.", section(THIN, THIN_H))
+            self.assertIn(f"Cannot plan a round before /ingest creates {layout.rel('discovery_dir', name='gaps.md.')}", res.err)
+            self.assertIn(guide_form(f"Cannot plan a round before /ingest creates {layout.rel('discovery_dir', name='gaps.md.')}"), section(THIN, THIN_H))
             mat = ok("maturity", P).json
             self.assertEqual((mat["readiness"], mat["blocking_gaps"]), ("BLOCKED", []))
 
@@ -493,8 +501,18 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         res = cli("ingest", P, "--source", "input/request_alta_en.md")
         self.refused(res, 4, "already has its primary requirement (request_alta_en.md); a second /ingest would replace it "
                      "and reopen every answered gap.", "Nothing is there yet")
-        self.assertIn("/sync ALTA_PROV --source input/request_alta_en.md", res.err)
+        # R34a: a file from outside the workspace needs --kind on /sync, so the hint carries it
+        self.assertIn("/sync ALTA_PROV --source input/request_alta_en.md --kind KIND (kinds: request, answers,", res.err)
         self.assertIn("--replace", res.err)
+        # a file dropped in a kind folder of 1_sources/ is registered in place: no --kind in the hint
+        dropped = layout.sources_dir(workspace_path(P), "request") / "second_request.md"
+        dropped.parent.mkdir(parents=True, exist_ok=True)
+        dropped.write_text(Path("input/request_alta_en.md").read_text(encoding="utf-8") + "\nOne more line.\n",
+                           encoding="utf-8")
+        res = cli("ingest", P, "--source", dropped.as_posix())
+        self.assertEqual(res.code, 4)
+        self.assertIn(f"/sync ALTA_PROV --source {dropped.as_posix()}. ", res.err)
+        self.assertNotIn("--kind", res.err)
 
     def test_specs_refuse_while_blocking_gaps_and_unconfirmed_settings(self) -> None:
         with workdir():
@@ -508,7 +526,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
                           "--source ANSWERS, then /specs ALTA_PROV. (skill: sentinel-project-brief)", res.err)
             self.assertEqual(cli("view", P, "--artifact", "diagrams").code, 4)
             res = cli("view", P, "--artifact", "diagrams")
-            self.refused(res, 4, "/view diagrams needs the brief: workspaces/ALTA_PROV/02_requirements/project-brief.md does "
+            self.refused(res, 4, f"/view diagrams needs the brief: {workspace_citation(P, layout.rel('brief'))} does "
                          "not exist.", "Another prerequisite is missing")
             self.assertIn("Run /brief ALTA_PROV first.", res.err)
 
@@ -566,19 +584,30 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         self.refused(cli("split", P, "--confirm", "--ba", "A", "--tech", "T"), 4,
                      "/split --confirm needs a stored proposal; run /split --propose first", h)
         res = cli("export", P, "--artifact", "context-request", "--domain", "design", "--format", "md")
-        self.refused(res, 4, "08_context_packs/requests/design_context_request.md is missing, so context-request cannot be "
+        self.refused(res, 4, f"{layout.rel('requests_dir', name='design_context_request.md')} is missing, so context-request cannot be "
                      "exported: it was not generated yet.", h)
         self.assertIn("next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)", res.err)
         self.refused(cli("export", P, "--artifact", "prd", "--final"), 4,
                      "/export --final refused: 17 pending marks remain in the prd.", h)
-        res = cli("ingest", P, "--source", "input", "--replace")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("next step: Pass the file itself.", res.err)
-        res = cli("sync", P, "--source", "input")
-        self.refused(res, 3, "--source must be a file, not a folder: input", h)
-        self.assertIn("Pass one file at a time, or run /sync without --source to scan the input and context folders", res.err)
-        res = cli("validate", P, "--override", "input/nofile.json")
-        self.refused(res, 3, "--override file not found: input/nofile.json", h)
+        # the guide keeps the files a client sent in a folder outside the root, `../compras`
+        outside = Path("..") / "compras"
+        made = not outside.exists()
+        outside.mkdir(exist_ok=True)
+        try:
+            res = cli("ingest", P, "--source", "../compras", "--replace")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            self.assertIn("next step: Pass the file itself.", res.err)
+            res = cli("sync", P, "--source", "../compras")
+            self.refused(res, 3, "--source must be a file, not a folder: ../compras", h)
+            # R34b: the hint names the v2 way, never the input folders that are gone
+            self.assertIn("Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files "
+                          "in 1_sources/<kind>/ and run /sync without --source", res.err)
+            self.assertNotIn("input and context folders", res.err)
+        finally:
+            if made:
+                shutil.rmtree(outside, ignore_errors=True)
+        res = cli("validate", P, "--override", "../compras/nofile.json")
+        self.refused(res, 3, "--override file not found: ../compras/nofile.json", h)
         self.assertIn("Check the path; it is read relative to the folder you run Sentinel from", res.err)
         self.refused(cli("prototype", P, "--trace"), 3, "/prototype --trace needs --source TRACE.json", h)
 
@@ -601,7 +630,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
             ok("ingest", P, "--source", "input/change_request_en.md", "--change")
             res = cli("specs", P)
             self.assertEqual(res.code, 4)
-            self.assertIn("ALTA_PROV only has changes: there is no project 02_requirements/requirements.md for /specs", res.err)
+            self.assertIn(f"ALTA_PROV only has changes: there is no project {layout.rel('requirements')} for /specs", res.err)
             self.assertIn("next step: /specs ALTA_PROV --change CHG-001", res.err)
             for name in ("backlog", "quality", "brief", "maturity"):
                 self.assertEqual(cli(name, P).code, 4, name)
@@ -650,7 +679,7 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
     def test_semantic_change_blocks_until_reviewed(self) -> None:
         h = "refuse while health is DIRTY"
         ok("quality", P)
-        sync = ok("sync", P, "--source", "input/minutes_committee_en.md").json
+        sync = ok("sync", P, "--source", "input/minutes_committee_en.md", "--kind", "meetings").json
         chg = sync["event_id"]
         self.assertRegex(chg, r"^EVT-\d{3}$")
         health = ok("health", P).json
@@ -682,13 +711,13 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
         nxt = ok("next", P).json
         self.assertEqual(nxt["key"], "resolve_blocking")
         self.assertIn('key `resolve_blocking`', section(WRONG, h))
-        gaps = (Path("workspaces") / P / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path(P), "gaps")).read_text(encoding="utf-8")
         block = gaps.split("### GAP-USERS", 1)[1].split("### GAP-", 1)[0] if "### GAP-USERS" in gaps else gaps
         self.assertIn("OPEN", block.upper())
 
     def test_replace_reopens_answered_gaps(self) -> None:
         res = ok("ingest", P, "--source", "input/request_alta_en.md", "--replace").json
-        self.assertEqual(res["replaced"]["previous_raw_input"], "00_raw/request_alta_en.md")
+        self.assertEqual(res["replaced"]["previous_raw_input"], layout.rel("raw_input", name="request_alta_en.md"))
         # IMP-450 (final review M-3): only the answered gaps open again are counted (a gap whose rules are kept stays closed)
         self.assertEqual(res["replaced"]["answered_gaps_reopened"], len(res["replaced"]["gaps_reopened"]))
         self.assertEqual(res["replaced"]["gaps_reopened"], ["GAP-USERS"])
@@ -697,24 +726,24 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
 
     def test_hand_edit_is_a_warning_only(self) -> None:
         h = "Someone edited a generated file by hand"
-        brief = Path("workspaces") / P / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(workspace_path(P), "brief")
         brief.write_text(brief.read_text(encoding="utf-8") + "\nhand edit\n", encoding="utf-8")
         health = ok("health", P).json
         self.assertEqual(health["verdict"], "CLEAN")
         self.assertEqual(health["findings"], [])
-        self.assertTrue(any("Governed artifact edited outside the CLI: 02_requirements/project-brief.md." in w
+        self.assertTrue(any(f"Governed artifact edited outside the CLI: {layout.rel('requirements_dir', name='project-brief.md.')}" in w
                             for w in health["warnings"]), health["warnings"])
-        self.assertIn("Governed artifact edited outside the CLI: 02_requirements/project-brief.md.", section(WRONG, h))
+        self.assertIn(guide_form(f"Governed artifact edited outside the CLI: {layout.rel('requirements_dir', name='project-brief.md.')}"), section(WRONG, h))
 
     def test_deleted_brief_is_regenerated_by_its_command(self) -> None:
         h = "A file was deleted or is corrupted"
-        brief = Path("workspaces") / P / "02_requirements" / "project-brief.md"
+        brief = layout.artifact_path(workspace_path(P), "brief")
         brief.unlink()
         health = ok("health", P).json
         self.assertEqual(health["verdict"], "DIRTY")
-        needle = "REQ-002 points to a path that does not exist: 02_requirements/project-brief.md."
+        needle = f"REQ-002 points to a path that does not exist: {layout.rel('requirements_dir', name='project-brief.md.')}"
         self.assertIn(needle, health["findings"])
-        self.assertIn(needle, section(WRONG, h))
+        self.assertIn(guide_form(needle), section(WRONG, h))
         val = cli("validate", P)
         self.assertEqual(val.code, 5)
         self.assertTrue(any("REQ-002 points to missing artifact" in f for f in val.json["findings"]))
@@ -726,20 +755,21 @@ class TestRefusalsAndRecovery(SnapshotWorkspaceCase):
 
     def test_broken_or_missing_state_names_the_backup(self) -> None:
         h = "A file was deleted or is corrupted"
-        state = Path("workspaces") / P / "state.json"
+        state = workspace_path(P) / layout.rel("state")
         good = state.read_text(encoding="utf-8")
         state.write_text(good + "x", encoding="utf-8")
         res = cli("status", P)
         self.assertEqual(res.code, 3)
-        self.assertIn("workspaces/ALTA_PROV/state.json is not valid JSON:", res.err)
-        self.assertIn("The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.", res.err)
+        cite = workspace_citation(P, state)
+        self.assertIn(f"{cite} is not valid JSON:", res.err)
+        self.assertIn(f"The state before the last update is in {workspace_citation(P, layout.artifact_path(workspace_path(P), 'state_backup'))}.", res.err)
         self.assertIn("is not valid JSON", section(WRONG, h))
         state.unlink()
         res = cli("status", P)
         self.assertEqual(res.code, 3)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", res.err)
         self.assertIn("state.json is missing. Sentinel will not rebuild it", section(WRONG, h))
-        shutil.copy(state.parent / ".sentinel" / "state.json.bak", state)
+        shutil.copy(layout.artifact_path(workspace_path(P), "state_backup"), state)
         self.assertEqual(ok("status", P).json["project_id"], P)
 
 
@@ -753,7 +783,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         ok("quality", P)
 
     def exports(self) -> Path:
-        return Path("workspaces") / P / "08_context_packs" / "exports"
+        return layout.artifact_path(workspace_path(P), "exports_dir")
 
     def test_brief_draft_then_final_refusal(self) -> None:
         res = ok("export", P, "--artifact", "brief", "--format", "md").json
@@ -807,19 +837,19 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         self.assertIn("--domain is required when exporting context-request.", res.err)
 
     def test_views_land_in_views_folder(self) -> None:
-        views = Path("workspaces") / P / "08_context_packs" / "views"
+        views = layout.artifact_path(workspace_path(P), "views_dir")
         for name in ("prd", "brief", "backlog", "specs", "gaps"):
             res = ok("view", P, "--artifact", name).json
             self.assertEqual(res["artifact"], name)
             self.assertEqual(res["theme"], "neutral")
             self.assertTrue((views / f"{name}.html").is_file(), name)
-        self.assertIn("workspaces/<PROJECT_ID>/08_context_packs/views/<artifact>.html", section(DELIVER, "Build a view"))
+        self.assertIn(guide_form(f"workspaces/<client>/projects/<PROJECT_ID>/{layout.rel('views_dir')}/<artifact>.html"), section(DELIVER, "Build a view"))
 
     def test_view_is_read_only_deterministic_and_has_no_absolute_paths(self) -> None:
-        governed = [Path("workspaces") / P / "03_specs" / "prd.md", Path("workspaces") / P / "02_requirements" / "project-brief.md"]
+        governed = [layout.artifact_path(workspace_path(P), "prd"), layout.artifact_path(workspace_path(P), "brief")]
         before = [hashlib.sha256(p.read_bytes()).hexdigest() for p in governed]
         ok("view", P, "--artifact", "prd")
-        page = Path("workspaces") / P / "08_context_packs" / "views" / "prd.html"
+        page = layout.artifact_path(workspace_path(P), "views_dir", name="prd.html")
         first = page.read_bytes()
         ok("view", P, "--artifact", "prd")
         self.assertEqual(first, page.read_bytes())
@@ -846,7 +876,7 @@ class TestViewsAndExports(SnapshotWorkspaceCase):
         self.assertIn("/view --artifact borde goes with --change CHG-NNN", res.err)
         res = cli("view", P, "--artifact", "release-guide")
         self.assertEqual(res.code, 4)
-        self.assertIn("Artifact not generated yet for /view: workspaces/ALTA_PROV/02_requirements/series/release-guide.md", res.err)
+        self.assertIn(f"Artifact not generated yet for /view: {workspace_citation(P, layout.rel('release_guide'))}", res.err)
         self.assertIn("next step: /next ALTA_PROV", res.err)  # IMP-441 (D-21): the generic step is the bare command
         self.assertIn("Artifact not generated yet for /view", section(DELIVER, "Artifact views"))
 

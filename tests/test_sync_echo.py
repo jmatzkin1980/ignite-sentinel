@@ -18,7 +18,10 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.discovery import parse_gap_rows
-from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, WORKSPACE_INPUT_DIRS, discover_pending_sources, iter_source_files
+from sentinel.sources import SENTINEL_OUTPUT_SUFFIXES, discover_pending_sources, iter_source_files
+from sentinel.core import layout
+from sentinel.core.paths import workspace_citation
+from sentinel.core.paths import workspace_path
 
 REPO = Path(__file__).resolve().parents[1]
 
@@ -43,7 +46,7 @@ class SyncDoesNotEchoTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "ECHO", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ECHO", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "ECHO"
+        self.ws = workspace_path("ECHO", self.temp)
         self.assertEqual(self._pending(), [])
 
     def tearDown(self) -> None:
@@ -56,12 +59,12 @@ class SyncDoesNotEchoTests(unittest.TestCase):
     def test_sync_with_digest_leaves_nothing_pending(self) -> None:
         meeting = self.temp / "meeting-notes.md"
         meeting.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(main(["sync", "ECHO", "--source", str(meeting), "--digest"]), 0)
-        self.assertTrue(list((self.ws / "07_changes").rglob("*_interaction_digest.md")))
+        self.assertEqual(main(["sync", "ECHO", "--source", str(meeting), "--kind", "meetings", "--digest"]), 0)
+        self.assertTrue(list((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*_interaction_digest.md")))
         self.assertEqual(self._pending(), [])
 
     def test_resolve_gaps_leaves_nothing_pending(self) -> None:
-        rows = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        rows = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         gap_id = rows[0]["id"].strip("`")
         response = self.temp / "client-answers.md"
         response.write_text(
@@ -70,13 +73,13 @@ class SyncDoesNotEchoTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(main(["resolve-gaps", "ECHO", "--source", str(response)]), 0)
-        self.assertTrue(list((self.ws / "07_changes").rglob("*_gap_resolution_report.md")))
+        self.assertTrue(list(layout.artifact_path(self.ws, "answer_report", name="x.md").parent.glob("*_gap_resolution_report.md")))
         self.assertEqual(self._pending(), [])
 
     def test_a_client_file_dropped_in_a_bucket_is_still_picked_up(self) -> None:
-        dropped = self.ws / "07_changes" / "01_meetings" / "kickoff.md"
+        dropped = layout.artifact_path(self.ws, "meetings_dir", name="kickoff.md")
         dropped.write_text(MEETING, encoding="utf-8")
-        self.assertEqual(self._pending(), ["workspaces/ECHO/07_changes/01_meetings/kickoff.md"])
+        self.assertEqual(self._pending(), [workspace_citation("ECHO", dropped)])
 
     def test_sentinel_output_names_are_never_candidates(self) -> None:
         folder = self.temp / "bucket"
@@ -95,10 +98,19 @@ class SentinelWritersGuard(unittest.TestCase):
     # maturity.py cites one in the PRD gap-routing table text, source_registry.py
     # maps bucket names to source kinds (it writes only 07_changes/source_log.md).
     # anchor_review.py (IMP-258b) reads source copies from 07_changes/00_client_responses; it writes only gaps and its log.
-    NOT_WRITERS = {"sources.py", "workspace.py", "maturity.py", "source_registry.py", "anchor_review.py", "change_assumptions.py"}
+    # core/layout.py (H29a) is the path table: it names every bucket and writes nothing.
+    NOT_WRITERS = {"sources.py", "workspace.py", "maturity.py", "source_registry.py", "anchor_review.py", "change_assumptions.py",
+                   "layout.py"}
 
     def test_no_new_writer_into_scanned_buckets(self) -> None:
-        buckets = [d.split("/", 1)[1] for d in WORKSPACE_INPUT_DIRS if d.startswith("07_changes/")]
+        # the 0.5x bucket names, and the v2 bucket paths (bare v2 names such as `meetings` are too common to grep)
+        buckets = []
+        for mode in ("legacy", "v2"):
+            with layout.active(mode):
+                for key in ("answers_dir", "meetings_dir", "mail_slack_dir", "domain_updates_dir"):
+                    folder = layout.rel(key)
+                    if folder not in layout.DOORS:
+                        buckets.append(folder.split("/", 1)[1] if mode == "legacy" else folder)
         pattern = re.compile("|".join(re.escape(b) for b in buckets))
         writers = set()
         for path in (REPO / "sentinel").rglob("*.py"):

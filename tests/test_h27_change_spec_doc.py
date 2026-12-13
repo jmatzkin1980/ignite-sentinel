@@ -6,6 +6,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok, waive_crosses  # noqa: E402
@@ -44,7 +45,7 @@ class Consolidated(ConsolidationCase):
         run_ok(["brief", PID, "--change", CID])
         forget_read_snapshots()
         run_ok(["specs", PID, "--change", CID])
-        self.text = (workspace_path(PID) / "03_specs" / CID / "specs.md").read_text(encoding="utf-8")
+        self.text = (layout.artifact_path(workspace_path(PID), "specs", change=CID)).read_text(encoding="utf-8")
 
     def fun(self) -> str:
         found = re.search(r"^## FUN-\d+ — Aprobación por monto \(", self.text, re.M)
@@ -87,10 +88,10 @@ class Plain(SnapshotWorkspaceCase):
 
     def specs(self) -> str:
         run_ok(["specs", "DOCP", "--change", self.cid])
-        return (workspace_path("DOCP") / "03_specs" / self.cid / "specs.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace_path("DOCP"), "specs", change=self.cid)).read_text(encoding="utf-8")
 
     def report_path(self) -> Path:
-        return workspace_path("DOCP") / "03_specs" / self.cid / "change_specs_report.json"
+        return layout.artifact_path(workspace_path("DOCP"), "change_specs_report", change=self.cid)
 
     def test_empty_blocks_say_no_data(self):
         text = self.specs()

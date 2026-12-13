@@ -12,6 +12,7 @@ from sentinel.drift import (
     source_fingerprint,
 )
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class DriftFingerprintTests(unittest.TestCase):
@@ -21,8 +22,8 @@ class DriftFingerprintTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "DRIFT", "--brief-version", "1"]), 0)
         self.base = workspace_path("DRIFT")
-        self.brief = self.base / "02_requirements" / "project-brief.md"
-        self.reqs = self.base / "02_requirements" / "requirements.md"
+        self.brief = layout.artifact_path(self.base, "brief")
+        self.reqs = layout.artifact_path(self.base, "requirements")
         self.brief.parent.mkdir(parents=True, exist_ok=True)
         self.brief.write_text("# Brief\n\nObjective: reduce churn.\n", encoding="utf-8")
         self.reqs.write_text("# Requirements\n\nREQ-EARS-001: the system shall notify.\n", encoding="utf-8")
@@ -32,15 +33,15 @@ class DriftFingerprintTests(unittest.TestCase):
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def test_absent_source_is_recorded_as_none(self):
-        fp = source_fingerprint("DRIFT", ("03_specs/specs.md",))
-        self.assertEqual(fp, {"03_specs/specs.md": None})
+        fp = source_fingerprint("DRIFT", (layout.rel("specs"),))
+        self.assertEqual(fp, {layout.rel("specs"): None})
 
     def test_recording_snapshots_present_source_hashes(self):
         fp = record_derived_source_fingerprint("DRIFT", "specs")
         for rel in DERIVED_SOURCE_MAP["specs"]:
             self.assertIn(rel, fp)
-        self.assertIsNotNone(fp["02_requirements/project-brief.md"])
-        self.assertIsNotNone(fp["02_requirements/requirements.md"])
+        self.assertIsNotNone(fp[layout.rel("brief")])
+        self.assertIsNotNone(fp[layout.rel("requirements")])
         stored = read_state("DRIFT")["derived_source_fingerprints"]["specs"]
         self.assertEqual(stored, fp)
 
@@ -54,19 +55,19 @@ class DriftFingerprintTests(unittest.TestCase):
         self.brief.write_text("# Brief\n\nObjective: reduce churn AND increase NPS.\n", encoding="utf-8")
         second = record_derived_source_fingerprint("DRIFT", "specs")
         self.assertNotEqual(
-            first["02_requirements/project-brief.md"],
-            second["02_requirements/project-brief.md"],
+            first[layout.rel("brief")],
+            second[layout.rel("brief")],
         )
 
     def test_recording_one_derived_preserves_another(self):
-        (self.base / "03_specs").mkdir(parents=True, exist_ok=True)
-        (self.base / "03_specs" / "specs.md").write_text("# Specs\n", encoding="utf-8")
+        (layout.artifact_path(self.base, "specs_dir")).mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(self.base, "specs")).write_text("# Specs\n", encoding="utf-8")
         record_derived_source_fingerprint("DRIFT", "specs")
         record_derived_source_fingerprint("DRIFT", "backlog")
         registry = read_state("DRIFT")["derived_source_fingerprints"]
         self.assertIn("specs", registry)
         self.assertIn("backlog", registry)
-        self.assertIsNotNone(registry["backlog"]["03_specs/specs.md"])
+        self.assertIsNotNone(registry["backlog"][layout.rel("specs")])
 
 
 if __name__ == "__main__":

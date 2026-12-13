@@ -8,6 +8,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -89,8 +90,8 @@ class ChangeGaps(SnapshotWorkspaceCase):
 
     def test_project_path_is_untouched(self):
         run_ok(["gaps", "BORR", "--change", self.change_id])
-        self.assertFalse((self.base / "01_discovery" / "gaps.md").exists())
-        self.assertFalse((self.base / "01_discovery" / "gap_elicitation.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "gap_elicitation")).exists())
 
 
 if __name__ == "__main__":

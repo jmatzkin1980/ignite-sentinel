@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -163,7 +164,7 @@ class ProjectPath(SnapshotWorkspaceCase):
         run_ok(["ingest", "PDEC", "--source", str(Path(__file__).resolve().parent / "fixtures" / "incomplete_requirement.md")])
 
     def test_project_gaps_unchanged(self):
-        path = workspace_path("PDEC") / "01_discovery" / "gaps.md"
+        path = layout.artifact_path(workspace_path("PDEC"), "gaps")
         before = path.read_bytes()
         run_ok(["gaps", "PDEC"])
         self.assertEqual(path.read_bytes(), before)

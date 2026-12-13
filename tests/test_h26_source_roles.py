@@ -22,13 +22,13 @@ class RowRole(unittest.TestCase):
         self.assertIsNone(row_role({"kind": "technology_context", "events": [{"via": "harvested"}]}))
         self.assertEqual(row_role({"kind": "external", "events": [{"via": "change_ingested"}]}), "pedido")
         self.assertEqual(row_role({"kind": "external", "events": [{"via": "initial_ingested"}]}), "pedido")
-        self.assertEqual(row_role({"kind": "technology_context", "events": [{"via": "synced"}]}), "linea_de_base")
-        self.assertEqual(row_role({"kind": "baseline", "events": []}), "linea_de_base")
-        self.assertEqual(row_role({"kind": "prior_plan", "events": []}), "plan_previo")
-        self.assertEqual(row_role({"kind": "design_context", "events": [{"via": "synced"}]}), "diseno_nuevo")
-        self.assertEqual(row_role({"kind": "new_design", "events": []}), "diseno_nuevo")
+        # H29a (spec §3.2.5): kind and role are orthogonal: a kind alone implies no role; the default role of a change
+        # kind folder is stored on the row when it is registered (`role`, `role_origin: folder`)
+        self.assertIsNone(row_role({"kind": "technology", "events": [{"via": "synced"}]}))
+        self.assertIsNone(row_role({"kind": "design", "events": [{"via": "synced"}]}))
+        self.assertEqual(row_role({"kind": "design", "role": "diseno_nuevo", "role_origin": "folder", "events": []}), "diseno_nuevo")
         self.assertIsNone(row_role({"kind": "external", "events": [{"via": "synced"}]}))
-        self.assertEqual(row_role({"kind": "design_context", "role": "plan_previo", "events": []}), "plan_previo")
+        self.assertEqual(row_role({"kind": "design", "role": "plan_previo", "events": []}), "plan_previo")
 
     def test_set_role_rejects_unknown(self):
         row: dict = {}

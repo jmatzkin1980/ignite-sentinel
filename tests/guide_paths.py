@@ -91,4 +91,12 @@ INC9C_LEDGER = {
     # H29-08 ruling: the `--change` path is out of scope (change resolution writes no decisions.md rows; a change keeps its answers in its own gaps).
     "H29-07": "fixed", "H29-08": "fixed", "H29-09": "fixed", "H29-10": "fixed", "H29-11": "fixed", "H29-12": "fixed",
     "H29-13": "fixed", "H29-14": "fixed",
+    # H29a R-a (0.55.0): docs/evolution/h29a-ra-ledger.md
+    # H29-15 golden /init tree + walk, H29-16 kind by folder, H29-17 unsorted + /sources --kind, H29-18 outside file without kind refused,
+    # H29-19 SC-14, H29-20 SC-15, H29-21 retrieval by kind (Q07/Q08), H29-22 /migrate dry-run, H29-23 /migrate --apply,
+    # H29-24 legacy guard, H29-25 answer snapshot, H29-26 in-place redaction and non-text, H29-27 client and _own,
+    # H29-28 indexes + /status and /next, H29-29 /doctor and /health checks, H29-30 change material in 4_changes/.
+    "H29-15": "fixed", "H29-16": "fixed", "H29-17": "fixed", "H29-18": "fixed", "H29-19": "fixed", "H29-20": "fixed",
+    "H29-21": "fixed", "H29-22": "fixed", "H29-23": "fixed", "H29-24": "fixed", "H29-25": "fixed", "H29-26": "fixed",
+    "H29-27": "fixed", "H29-28": "fixed", "H29-29": "fixed", "H29-30": "fixed",
 }

@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -42,7 +43,7 @@ GOOD_BORDER = [
     "adyacente | dato | Tabla de proveedores",
     "preservado | proceso | Envío completo del alta",
 ]
-CITE = "07_changes/00_client_responses/scope.md#GAP-SCOPE"
+CITE = layout.rel("answers_dir", change="CHG-001", name="scope.md#GAP-SCOPE")
 
 
 class ParseBorder(unittest.TestCase):
@@ -130,7 +131,7 @@ class ChangeBorder(SnapshotWorkspaceCase):
         change = get_change("BORR", self.change_id)
         self.assertEqual(change["round"], "lenses")
         self.assertTrue(change["border_confirmed_at"])
-        self.assertEqual(change["responses"], ["07_changes/00_client_responses/scope.md"])
+        self.assertEqual(change["responses"], [layout.rel("answers_dir", change="CHG-001", name="scope.md")])
         self.assertEqual(change["border"][0]["cite"], CITE)
 
     def test_existing_rows_keep_their_status_after_the_lens_round_opens(self):
@@ -181,10 +182,10 @@ class ChangeBorder(SnapshotWorkspaceCase):
         state = read_state("BORR")
         self.assertFalse(state.get("gap_counts"))
         self.assertNotIn("last_gap_resolution_id", state)
-        self.assertFalse((self.base / "01_discovery" / "gaps.md").exists())
-        self.assertFalse((self.base / "01_discovery" / "gap_elicitation.json").exists())
-        self.assertFalse((self.base / "01_discovery" / "decisions.md").exists())
-        self.assertTrue((self.base / "01_discovery" / self.change_id / "gap_elicitation.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "gaps")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "gap_elicitation")).exists())
+        self.assertFalse((layout.artifact_path(self.base, "decisions")).exists())
+        self.assertTrue((layout.artifact_path(self.base, "gap_elicitation", change=self.change_id)).exists())
 
     def test_change_guide_shows_the_border_format_without_an_example_answer(self):
         text = self.change_gaps_text()

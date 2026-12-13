@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -44,12 +45,12 @@ class RawCollision(SnapshotWorkspaceCase):
         run_ok(["ingest", "COL", "--source", "pedido.md"])
 
     def test_change_does_not_overwrite_the_project_raw_copy(self):
-        raw = workspace_path("COL") / "00_raw" / "pedido.md"
+        raw = layout.artifact_path(workspace_path("COL"), "raw_input", name="pedido.md")
         before = raw.read_bytes()
         out = json.loads(run_ok(["ingest", "COL", "--source", "otro/pedido.md", "--change"]))
         self.assertEqual(raw.read_bytes(), before)
         stored = get_change("COL", out["change_id"])["source"]
-        self.assertNotEqual(stored, "00_raw/pedido.md")
+        self.assertNotEqual(stored, layout.rel("raw_input", name="pedido.md"))
         self.assertTrue((workspace_path("COL") / stored).exists())
         self.assertIn("Guardar borrador", (workspace_path("COL") / stored).read_text(encoding="utf-8"))
 

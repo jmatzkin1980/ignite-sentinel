@@ -21,6 +21,7 @@ from pathlib import Path
 
 from sentinel.core.graph import load_graph
 from tests.guide_paths import ROOT
+from tests.h29a_support import add_runtime_leftovers
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
 
 _BACKEND = JsonBackend()
@@ -58,6 +59,14 @@ def unpack_legacy(folder: Path) -> Path:
     return base
 
 
+def migrated_legacy(folder: Path) -> Path:
+    """H29a (0.55.0): the 0.47.0 workspace unpacked, then moved to the v2 layout by `/migrate --apply` (the only way
+    today's commands read it); returns the migrated project folder."""
+    add_runtime_leftovers(unpack_legacy(folder))  # the lock and temp file of a workspace that ran commands
+    ok("migrate", P, "--apply")
+    return folder / "workspaces" / "_own" / "projects" / P
+
+
 def event_and_change_nodes() -> dict[str, str]:
     return {str(n["id"]): str(n["type"]) for n in load_graph(P)["nodes"] if str(n["id"]).startswith(("CHG-", "EVT-"))}
 
@@ -67,7 +76,7 @@ class TestLegacyWorkspaceOf047(unittest.TestCase):
         self._cm = workdir()
         self.dir = self._cm.__enter__()
         self.addCleanup(self._cm.__exit__, None, None, None)
-        unpack_legacy(self.dir)
+        migrated_legacy(self.dir)  # H29a: /migrate --apply first
         Path("input").mkdir(exist_ok=True)
 
     def test_the_fixture_holds_the_four_ghost_events(self) -> None:

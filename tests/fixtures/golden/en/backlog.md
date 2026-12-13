@@ -1,6 +1,6 @@
 # Backlog Board - [PROJECT_ID]
 
-This board is generated from `state.json`, `04_backlog/US-NNN.md`, and `08_context_packs/implementation_readiness.json`. It is a review view, not a second source of truth. Update story state through `/story-status`.
+This board is generated from `state.json`, `3_deliverables/backlog/US-NNN.md`, and `.sentinel/state/backlog/implementation_readiness.json`. It is a review view, not a second source of truth. Update story state through `/story-status`.
 
 ## Summary
 

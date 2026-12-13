@@ -21,6 +21,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
+from .core import layout
 from .core.io import read_json, write_text
 
 EARS_HEADING = "## Normalized Requirements (EARS)"
@@ -44,14 +45,14 @@ def snapshot_before_replace(base: Path) -> ReplaceSnapshot:
     from .gaps import parse_gap_rows
     from .generation import parse_ears_requirements
 
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     gap_rows = ([r for r in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if str(r.get("id", "")).strip("`") != "NONE"]
                 if gaps_path.is_file() else [])
-    req_path = base / "02_requirements" / "requirements.md"
+    req_path = layout.artifact_path(base, "requirements")
     req_text = req_path.read_text(encoding="utf-8") if req_path.is_file() else ""
     start = req_text.find(EARS_HEADING)
     block = req_text[start:].rstrip() + "\n" if start >= 0 else ""
-    raw = str(read_json(base / "state.json", {}).get("artifacts", {}).get("raw_input", ""))
+    raw = str(read_json(layout.artifact_path(base, "state"), {}).get("artifacts", {}).get("raw_input", ""))
     raw_path = Path(raw) if raw else None
     if raw_path is not None and not raw_path.is_absolute() and not raw_path.is_file():
         raw_path = base / raw_path
@@ -150,14 +151,14 @@ def reconcile_replace(project_id: str, before: ReplaceSnapshot, new_text: str, u
     retired = explicit_retirements(new_text, every_rule)
 
     # (1) the decided rules are never dropped: their block goes back as it was, so ids continue
-    req_path = base / "02_requirements" / "requirements.md"
+    req_path = layout.artifact_path(base, "requirements")
     if before.ears_block and req_path.is_file():
         current = req_path.read_text(encoding="utf-8")
         if EARS_HEADING not in current:
             write_text(req_path, current.rstrip() + "\n\n" + before.ears_block)
 
     # (4) gaps.md keeps the questions no detection produces again, (5) P3: and the answered gaps whose rules are kept
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if gaps_path.is_file():
         current_rows = [r for r in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if str(r.get("id", "")).strip("`") != "NONE"]
         rows = carry_question_rows(before.gap_rows, current_rows, retired, language)

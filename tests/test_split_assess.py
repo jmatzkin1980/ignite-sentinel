@@ -18,6 +18,8 @@ from pathlib import Path
 from sentinel import split as sp
 from sentinel.cli import main
 from sentinel.release_split_model import load_release_split_model
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 MARKER = "<!-- sentinel-artifact: v2 -->"
 TITLES = {
@@ -175,27 +177,27 @@ class RunAssessTests(unittest.TestCase):
         from sentinel.brief_schema import set_brief_settings
 
         set_brief_settings("P", profiles=["UI"], genesis="greenfield", brief_version=2)
-        self.base = Path("workspaces") / "P"
+        self.base = workspace_path("P", Path("."))
 
     def tearDown(self) -> None:
         os.chdir(self.old)
         self.tmp.cleanup()
 
     def write_brief(self, text: str) -> None:
-        path = self.base / "02_requirements" / "project-brief.md"
+        path = layout.artifact_path(self.base, "brief")
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
 
     def test_writes_markdown_and_json(self) -> None:
         self.write_brief(brief(SMALL))
         result = sp.run_assess("P")
-        data = json.loads((self.base / "01_discovery" / "split_assessment.json").read_text(encoding="utf-8"))
+        data = json.loads((layout.artifact_path(self.base, "split_assessment_json")).read_text(encoding="utf-8"))
         self.assertEqual(data["recommendation"]["value"], "no_split")
         self.assertEqual(result["recommendation"], "no_split")
-        md = (self.base / "01_discovery" / "split_assessment.md").read_text(encoding="utf-8")
+        md = (layout.artifact_path(self.base, "split_assessment_md")).read_text(encoding="utf-8")
         self.assertIn("S1", md)
         self.assertIn("no_split", md)
-        self.assertEqual(data["brief_sha256"], sp.brief_hash(self.base / "02_requirements" / "project-brief.md"))
+        self.assertEqual(data["brief_sha256"], sp.brief_hash(layout.artifact_path(self.base, "brief")))
 
     def test_rejects_a_v1_brief(self) -> None:
         self.write_brief("# Project Brief\n\n## 1. Identidad y Valor\n\ntext\n")
@@ -232,7 +234,7 @@ class RunAssessTests(unittest.TestCase):
     def test_no_refresh_without_an_assessment(self) -> None:
         self.write_brief(brief(SMALL))
         self.assertIsNone(sp.refresh_if_stale("P"))
-        self.assertFalse((self.base / "01_discovery" / "split_assessment.json").exists())
+        self.assertFalse((layout.artifact_path(self.base, "split_assessment_json")).exists())
 
 
 if __name__ == "__main__":

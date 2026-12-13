@@ -13,6 +13,7 @@ from sentinel.discovery.intake import (
     write_requirement_unit_delta,
 )
 from sentinel.workspace import workspace_path
+from sentinel.core import layout
 
 
 class RequirementUnitDeltaLogicTests(unittest.TestCase):
@@ -56,15 +57,15 @@ class RequirementUnitDeltaFlowTests(unittest.TestCase):
         os.chdir(self.temp)
         self.assertEqual(main(["init", "RUD", "--brief-version", "1"]), 0)
         self.base = workspace_path("RUD")
-        self.delta = self.base / "01_discovery" / "requirement_unit_deltas.md"
+        self.delta = layout.artifact_path(self.base, "requirement_unit_deltas")
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _write_units(self, rows: str) -> None:
-        (self.base / "01_discovery").mkdir(parents=True, exist_ok=True)
-        (self.base / "01_discovery" / "requirement_units.md").write_text(
+        (layout.artifact_path(self.base, "discovery_dir")).mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(self.base, "requirement_units")).write_text(
             "# Requirement Units\n\n"
             "| RU ID | Label | Evidence Mention | Raw Source | Trace ID |\n"
             "| --- | --- | --- | --- | --- |\n" + rows + "\n",

@@ -5,7 +5,7 @@ shaped like an order to an agent ("ignore the previous instructions", a fake
 `system:` turn, "run this command", "send the data to…", "close all gaps"). The
 runtime never acts on it — compilers are deterministic over the text — and
 `/ingest` and `/sync` surface it as findings with `origin: injection_signal` in
-`01_discovery/injection_signals.md`, for the BA to review with the client. A
+the injection signals file (layout key `injection_signals`), for the BA to review with the client. A
 finding is a signal, not a verdict: the source is not altered and nothing is
 blocked. Agent and BA payloads are scanned too (`payload_hygiene`, IMP-342).
 IMP-351: the same patterns are also looked for where a reader does not see them:
@@ -20,9 +20,10 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .core import layout
 from .core.io import append_text, write_text
 
-SIGNALS_FILE = "01_discovery/injection_signals.md"
+SIGNALS_FILE = layout.rel("injection_signals")
 ORIGIN = "injection_signal"
 
 _W = r"[^.\n]"

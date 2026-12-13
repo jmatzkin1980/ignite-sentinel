@@ -23,6 +23,7 @@ from sentinel.gaps import (
 from sentinel.health import has_blocking_open_gap, run_health
 from sentinel.maturity import evaluate, parse_blocking_gaps
 from sentinel.workspace import ensure_workspace
+from sentinel.core import layout
 
 
 class GapContractTests(unittest.TestCase):
@@ -155,7 +156,7 @@ class GapContractTests(unittest.TestCase):
         try:
             os.chdir(temp)
             workspace = ensure_workspace("GAPCFG")
-            config = workspace / "sentinel.config.yaml"
+            config = workspace / layout.rel("config")
             config.write_text(
                 config.read_text(encoding="utf-8").replace(
                     "    - critical\n    - high",
@@ -163,7 +164,7 @@ class GapContractTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            gaps_path = workspace / "01_discovery" / "gaps.md"
+            gaps_path = layout.artifact_path(workspace, "gaps")
             gaps_path.write_text(
                 "| GAP-900 | product | medium | OPEN | REQ-001 | Missing variant | Q? | Client |\n"
                 "| GAP-901 | product | high | OPEN | REQ-001 | Missing high | Q? | Client |\n",
@@ -185,7 +186,7 @@ class GapContractTests(unittest.TestCase):
             from sentinel.brief_schema import set_brief_settings
 
             set_brief_settings("HEALTHCFG", brief_version=1)
-            config = workspace / "sentinel.config.yaml"
+            config = workspace / layout.rel("config")
             config.write_text(
                 config.read_text(encoding="utf-8").replace(
                     "    - critical\n    - high",
@@ -193,11 +194,12 @@ class GapContractTests(unittest.TestCase):
                 ),
                 encoding="utf-8",
             )
-            (workspace / "02_requirements" / "requirements.md").write_text(
+            layout.artifact_path(workspace, "requirements").parent.mkdir(parents=True, exist_ok=True)
+            (layout.artifact_path(workspace, "requirements")).write_text(
                 "# Requirements\n\nWhen X, the system shall Y.\n",
                 encoding="utf-8",
             )
-            gaps_path = workspace / "01_discovery" / "gaps.md"
+            gaps_path = layout.artifact_path(workspace, "gaps")
             gaps_path.write_text(
                 "| GAP-900 | product | medium | OPEN | REQ-001 | Missing variant | Q? | Client |\n"
                 "| GAP-901 | product | high | OPEN | REQ-001 | Missing high | Q? | Client |\n",

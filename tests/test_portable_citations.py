@@ -15,6 +15,8 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, gap_acceptance_answer, run_ok  # noqa: E402
@@ -41,7 +43,7 @@ EARS = (
 REGENERATE = (["brief"], ["specs"], ["backlog"], ["quality"], ["trace"], ["maturity"],
               ["export", "--artifact", "prd", "--format", "mdx"])
 # Binary index files, and the command log, which records each command's own output.
-SKIPPED = ("memory.lancedb/lance/", ".sentinel/command_log.jsonl")
+SKIPPED = (f"{layout.rel('memory_dir', name='lance')}/", layout.rel("command_log"))
 _TIMESTAMP_RE = re.compile(r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:[+-]\d\d:?\d\d|Z)?")
 
 
@@ -76,7 +78,7 @@ class PortableCitationsTests(SnapshotWorkspaceCase):
             run_ok([argv[0], PROJECT, *argv[1:]])
 
     def workspace(self) -> Path:
-        return Path.cwd() / "workspaces" / PROJECT
+        return workspace_path(PROJECT, Path.cwd())
 
     def test_no_generated_file_cites_the_absolute_folder(self) -> None:
         forms = root_forms(self.temp)
@@ -116,10 +118,12 @@ class WorkspaceCitationTests(unittest.TestCase):
         from sentinel.core.paths import workspace_citation
 
         root = Path("C:/repo")
-        self.assertEqual(workspace_citation("P", "C:/repo/workspaces/P/03_specs/prd.md", root), "workspaces/P/03_specs/prd.md")
-        self.assertEqual(workspace_citation("P", "/old/clone/workspaces/P/a.md", root), "workspaces/P/a.md")
-        self.assertEqual(workspace_citation("P", "03_specs/prd.md", root), "workspaces/P/03_specs/prd.md")
-        self.assertEqual(workspace_citation("P", "workspaces/P/a.md", root), "workspaces/P/a.md")
+        home = f"workspaces/{layout.DEFAULT_CLIENT}/projects/P"  # v2: a project with no folder yet is cited under `_own`
+        self.assertEqual(workspace_citation("P", f"C:/repo/workspaces/P/{layout.rel('prd')}", root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", f"C:/repo/{home}/{layout.rel('prd')}", root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", "/old/clone/workspaces/P/a.md", root), f"{home}/a.md")
+        self.assertEqual(workspace_citation("P", layout.rel("prd"), root), f"{home}/{layout.rel('prd')}")
+        self.assertEqual(workspace_citation("P", "workspaces/P/a.md", root), f"{home}/a.md")
         self.assertEqual(workspace_citation("P", "C:/elsewhere/notes.md", root), "C:/elsewhere/notes.md")
         self.assertEqual(workspace_citation("P", "", root), "")
 

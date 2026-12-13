@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+from .core import layout
 from .core.markdown import DECIDED_BY_HEADER, split_table_row
 from .gaps.model import NON_GOAL_KIND
 from .workspace import workspace_path
@@ -52,7 +53,7 @@ def decided_values(project_id: str, change_id: str | None = None) -> list[Decide
 
     A gap decided twice yields its latest decision. With `change_id`, only the decisions that event wrote. A row of a
     `decisions.md` written before the `Decided by` column reads `decided_by == ""`. A non-goal is not a decided value."""
-    path = workspace_path(project_id) / "01_discovery" / "decisions.md"
+    path = layout.artifact_path(workspace_path(project_id), "decisions")
     if not path.exists():
         return []
     latest: dict[str, tuple[int, DecidedValue, str]] = {}

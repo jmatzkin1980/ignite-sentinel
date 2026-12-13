@@ -106,7 +106,10 @@ def _project_override(parser: argparse.ArgumentParser) -> None:
 
 def _quality(p: argparse.ArgumentParser) -> None:
     _project_override(p)
-    p.add_argument("--change", metavar="CHG-NNN", help="audit only this change's stories into 05_quality/CHG-NNN/")
+    from .core import layout  # a function-level import: the module keeps no package import at load time
+
+    folder = layout.rel("quality_dir", change="CHG-000").replace("CHG-000", "CHG-NNN")
+    p.add_argument("--change", metavar="CHG-NNN", help=f"audit only this change's stories into {folder}/")
 
 
 def _doctor(p: argparse.ArgumentParser) -> None:
@@ -134,12 +137,14 @@ def _view(p: argparse.ArgumentParser) -> None:
     p.add_argument("--artifact", required=True, choices=sorted(VIEW_ARTIFACTS))
     p.add_argument("--open", action="store_true")
     p.add_argument("--theme", default=None, help="built-in theme name or path to a local theme JSON (default: workspace config theme, else neutral)")
-    p.add_argument("--change", metavar="CHG-NNN", help="view this change's brief or gaps (views/CHG-nnn-<artifact>.html)")
+    p.add_argument("--change", metavar="CHG-NNN", help="view this change's brief or gaps (4_changes/CHG-nnn/3_deliverables/views/CHG-nnn-<artifact>.html)")
 
 
 def _init(p: argparse.ArgumentParser) -> None:
     p.add_argument("project_id")
     p.add_argument("--brief-version", type=int, choices=(1, 2), help="2 (default) compiles the brief v2; 1 keeps v1")
+    # H29a (spec §6, B12): the client folder the new project goes under (default _own)
+    p.add_argument("--client", metavar="CLIENT", help="create the project under workspaces/<CLIENT>/projects/ (default _own)")
 
 
 def _retrieve(p: argparse.ArgumentParser) -> None:
@@ -165,6 +170,11 @@ def _retrieve(p: argparse.ArgumentParser) -> None:
     # (active, contradicted); these reach superseded and retired ones.
     p.add_argument("--as-of", metavar="DATE", help="rows valid at this ISO date/time (a bare date = end of that day, UTC)")
     p.add_argument("--include-history", action="store_true", help="also superseded and retired rows, with their status")
+    # H29a (spec §8): where a chunk came from, as each chunk says it.
+    p.add_argument("--kind", help="only sources of this kind: request, answers, meetings, conversations, design, "
+                                  "technology, regulations, product, quality or unsorted")
+    p.add_argument("--change", metavar="CHG-NNN", help="only material of this change (4_changes/CHG-NNN/)")
+    p.add_argument("--client", metavar="CLIENT", help="only chunks of this client (_own: the projects with no client)")
 
 
 def _sync(p: argparse.ArgumentParser) -> None:
@@ -179,6 +189,8 @@ def _sync(p: argparse.ArgumentParser) -> None:
                                     "confirm the version and re-cross what it touched")
     p.add_argument("--role", help="H27: with --change and --source: request|baseline|prior_plan|new_design (the Spanish keys pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
     p.add_argument("--supersedes", help="H27: with --change and --source: the F-NN row this source replaces")
+    p.add_argument("--kind", help="H29a: with --source from outside the workspace, the 1_sources/ folder it is copied to "
+                                  "(request, answers, meetings, conversations, design, technology, regulations, product, quality)")
 
 
 def _scrutinize(p: argparse.ArgumentParser) -> None:
@@ -301,6 +313,10 @@ def _sources(p: argparse.ArgumentParser) -> None:  # IMP-250a: F-NN source regis
                    help="with --change and --reason, the change has no baseline to load")
     p.add_argument("--keep-single", action="store_true", dest="keep_single",
                    help="with --change and --reason, the BA decides the change stays one change")
+    # H29a (spec §3.2): the kind of 1_sources/ a file goes to (--load from outside) or moves to (--id F-NN)
+    p.add_argument("--kind", help="request, answers, meetings, conversations, design, technology, regulations, product or "
+                                  "quality: with --load, the folder an outside file is copied to (default: the role's); "
+                                  "with --id F-NN, moves the row's file to that folder")
 
 
 def _export(p: argparse.ArgumentParser) -> None:
@@ -309,7 +325,7 @@ def _export(p: argparse.ArgumentParser) -> None:
     p.add_argument("--format", "--fmt", default="md", choices=["md", "mdx", "interview", "faq"])
     p.add_argument("--domain")
     p.add_argument("--final", action="store_true", help="refuse to export while pending marks remain")
-    p.add_argument("--change", metavar="CHG-NNN", help="export this change's brief, gaps, borde or decisiones (exports/CHG-nnn-<name>)")
+    p.add_argument("--change", metavar="CHG-NNN", help="export this change's brief, gaps, borde or decisiones (4_changes/CHG-nnn/3_deliverables/exports/<name>)")
 
 
 def _backlog(p: argparse.ArgumentParser) -> None:
@@ -420,6 +436,15 @@ def _reindex(p: argparse.ArgumentParser) -> None:
     p.add_argument("--full", action="store_true")
 
 
+def _migrate(p: argparse.ArgumentParser) -> None:
+    # H29a (spec §9, B1): the dry run (only the report) is the default; --apply moves the 0.5x workspace once
+    p.add_argument("project_id")
+    p.add_argument("--client", metavar="CLIENT", help="the client folder the project moves into (default _own)")
+    mode = p.add_mutually_exclusive_group()
+    mode.add_argument("--apply", action="store_true", help="move the files (after a backup); without it, only the report")
+    mode.add_argument("--dry-run", action="store_true", help="only the report (the default, said explicitly)")
+
+
 ROOT_OMIT = {"root": "the MCP server runs at the repository root; --root is a CLI convenience"}
 
 REGISTRY: tuple[Command, ...] = (
@@ -431,6 +456,9 @@ REGISTRY: tuple[Command, ...] = (
     Command("dashboard", EXEMPT, _dashboard, exempt_reason="read-only portfolio view across workspaces, no single project",
             mcp_params={"open_browser": ("open",)}, mcp_omits=ROOT_OMIT, skill="sentinel-views"),
     Command("view", READ_ONLY, _view, release=True, mcp_params={"open_browser": ("open",)}, skill="sentinel-views"),
+    Command("migrate", EXEMPT, _migrate,
+            exempt_reason="moves a 0.5x workspace into the v2 layout; runs before the v2 state and its protocol log exist",
+            mcp_omits={"dry_run": "the MCP tool dry-runs unless apply is true"}, skill="sentinel-command-router"),
     Command("init", EXEMPT, _init, exempt_reason="creates the workspace (state.json) that the protocol log needs", skill="sentinel-discovery"),
     Command("ingest", MUTATING, _ingest, skill="sentinel-discovery"),
     Command("retrieve", READ_ONLY, _retrieve, skill="sentinel-sync"),
@@ -440,11 +468,11 @@ REGISTRY: tuple[Command, ...] = (
     Command("challenge", MUTATING, _project_source_change, skill="sentinel-challenge", skill_variants=(("--change", "sentinel-challenge §Change"),)),
     Command("scrutinize", MUTATING, _scrutinize, skill="sentinel-scrutiny", skill_variants=(("--change", "sentinel-scrutiny §Change"),)),
     Command("harvest", MUTATING, _harvest, skill="sentinel-brownfield-harvest"),  # IMP-262
-    # IMP-263: /split --assess writes 01_discovery/split_assessment.md and its JSON.
+    # IMP-263: /split --assess writes the split assessment (Markdown and JSON; layout keys split_assessment_md/json).
     Command("split", MUTATING, _split,
             mcp_params={"mode": ("assess", "propose", "confirm", "move", "close"), "release": ("close",)}, skill="sentinel-release-split",
             skill_variants=(("--change", "sentinel-release-split §Release split of a change"),)),
-    # IMP-274: /prototype --inventory writes 02_requirements/prototype/inventory.json and .md.
+    # IMP-274: /prototype --inventory writes the prototype inventory (JSON and Markdown; layout keys prototype_inventory_*).
     Command("prototype", MUTATING, _prototype, mcp_params={"mode": ("inventory", "trace", "manual")}, skill="sentinel-prototype-trace", skill_variants=(("--manual", "sentinel-prototype-manual"),)),
     Command("self-review", MUTATING, _self_review, skill="sentinel-self-review", skill_variants=(("--change", "sentinel-self-review §Change coherence"),)),
     Command("assume", MUTATING, _assume, skill="sentinel-assume", skill_variants=(("--change", "sentinel-assume §Change assumptions"),)),

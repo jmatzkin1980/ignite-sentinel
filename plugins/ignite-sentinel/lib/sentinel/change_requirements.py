@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .core import layout
 from .core.graph import add_edge, add_node
 from .core.io import write_text
 from .workspace import workspace_path
@@ -26,7 +27,6 @@ _EARS_FULL = re.compile(r"\bREQ-EARS-\d+\b")
 _ESCAPED_PIPE = "\\|"
 _CELL_SPLIT = re.compile(r"(?<!\\)\|")
 _SOURCE = re.compile(r"`([^`]+)`")
-RETIRED_EARS = Path("extraction") / "retired_ears.md"  # IMP-420: ids the project's extractor retired; never reused
 PROJECT_TABLE_HEADER = ["| ID | Pattern | Statement | Source |", "| --- | --- | --- | --- |"]
 
 
@@ -96,7 +96,7 @@ def _padded(cells: list[str]) -> list[str]:
 
 
 def story_files(base: Path) -> dict[str, Path]:
-    return {path.stem: path for path in sorted((base / "04_backlog").glob("US-*.md")) if _STORY_ID.fullmatch(path.stem)}
+    return {path.stem: path for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")) if _STORY_ID.fullmatch(path.stem)}
 
 
 def story_candidates(project_id: str, change_id: str, evidence: str) -> list[str]:
@@ -112,7 +112,7 @@ def story_candidates(project_id: str, change_id: str, evidence: str) -> list[str
             text += f" {surface.get('name', '')} {surface.get('cite', '')}"
     mentioned = set(_STORY_ID.findall(text))
     units = set(_SPEC_UNIT.findall(text)) | set(_EARS_FULL.findall(text))
-    readiness = read_json(base / "08_context_packs" / "implementation_readiness.json", {})
+    readiness = read_json(layout.artifact_path(base, "implementation_readiness"), {})
     by_story = {
         str(item.get("story_id")): item for item in (readiness.get("stories", []) if isinstance(readiness, dict) else [])
         if isinstance(item, dict)
@@ -137,15 +137,27 @@ def propose_delta(statement: str) -> str:
 
 def change_requirements_path(base: Path, change_id: str | None) -> Path:
     if change_id is None:
-        return base / "02_requirements" / "requirements.md"
-    return base / "02_requirements" / change_id / "requirements.md"
+        return layout.artifact_path(base, "requirements")
+    return layout.artifact_path(base, "requirements", change=change_id)
+
+
+def known_change_ids(base: Path) -> list[str]:
+    """The changes of a workspace: the ones in its state, plus any folder of a change (with its requirements) not in it."""
+    from .core.io import read_json
+
+    found = {str(cid) for cid in (read_json(layout.artifact_path(base, "state"), {}).get("changes") or {})}
+    if layout.ACTIVE == "legacy":
+        found |= {path.parent.name for path in layout.artifact_path(base, "requirements_dir").glob("CHG-*/requirements.md")}
+    else:  # v2: a change folder under `4_changes/` that holds its requirements
+        found |= {folder.name for folder in (Path(base) / layout.DOORS[3]).glob("CHG-*")
+                  if layout.artifact_path(base, "requirements", change=folder.name).is_file()}
+    return sorted(found)
 
 
 def next_ears_index(base: Path) -> int:
     """The next REQ-EARS number: one past the highest in the project file and every change file."""
-    requirements = base / "02_requirements"
-    files = [requirements / "requirements.md", requirements / RETIRED_EARS,
-             *sorted(requirements.glob("CHG-*/requirements.md"))]
+    files = [layout.artifact_path(base, "requirements"), layout.artifact_path(base, "retired_ears"),
+             *[layout.artifact_path(base, "requirements", change=cid) for cid in known_change_ids(base)]]
     highest = 0
     for path in files:
         if path.is_file():
@@ -560,7 +572,7 @@ def reconcile_project_extraction_ears(project_id: str, element_id: str, statemen
                 lines[last + 1:last + 1] = new_rows
     write_text(path, "\n".join(lines))
     if retired:
-        old_path = base / "02_requirements" / RETIRED_EARS
+        old_path = layout.artifact_path(base, "retired_ears")
         old = old_path.read_text(encoding="utf-8").rstrip("\n").split("\n") if old_path.is_file() else [
             "# Retired EARS rows of the project (IMP-420)", "",
             "Rows the extraction replaced or retired; their ids are never reused.", "", *PROJECT_TABLE_HEADER,

@@ -23,6 +23,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.discovery import AnnotationError, apply_annotation, parse_gap_rows, validate_agent_gaps
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = (
@@ -100,7 +102,7 @@ class AnnotationLogLineBreakTests(unittest.TestCase):
         )
         self.assertEqual(main(["init", "ANNLB", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ANNLB", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "ANNLB"
+        self.ws = workspace_path("ANNLB", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -111,7 +113,7 @@ class AnnotationLogLineBreakTests(unittest.TestCase):
         gap = _gap(id="GAP-TAX-CERT", evidence="The supplier must upload the tax certificate")
         path.write_text(json.dumps({"gaps": [gap]}), encoding="utf-8")
         apply_annotation("ANNLB", path)
-        log = (self.ws / "01_discovery" / "agent_annotation_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "agent_annotation_log")).read_text(encoding="utf-8")
         rows = [line for line in log.splitlines() if line.startswith("| `GAP-TAX-CERT`")]
         self.assertEqual(len(rows), 1, log)
         self.assertTrue(rows[0].rstrip().endswith("|"), rows[0])
@@ -150,7 +152,7 @@ class AnnotateLifecycleTests(unittest.TestCase):
         self.src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "ANN", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ANN", "--source", str(self.src)]), 0)
-        self.ws = self.temp / "workspaces" / "ANN"
+        self.ws = workspace_path("ANN", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -165,7 +167,7 @@ class AnnotateLifecycleTests(unittest.TestCase):
         result = apply_annotation("ANN", self._write_annotation({"gaps": [_gap()]}))
         self.assertIn("GAP-DATA-RETENTION", result["merged"])
 
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         self.assertIn("### GAP-DATA-RETENTION", gaps_md)
         self.assertIn("| Detected Trigger | Origin |", gaps_md)
         # the merged row carries origin agent in the trace table
@@ -173,7 +175,7 @@ class AnnotateLifecycleTests(unittest.TestCase):
         self.assertEqual(parse_gap_rows(row)[0].get("origin"), "agent", row)
 
         # traceability: agent_annotation node + edges
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "agent_annotation"', graph)
         self.assertIn('"relation": "annotated_by"', graph)
         self.assertIn('"relation": "raises"', graph)
@@ -183,14 +185,14 @@ class AnnotateLifecycleTests(unittest.TestCase):
         self.assertGreaterEqual(state["gap_counts"].get("agent_origin", 0), 1)
 
         # auditable annotation log records the citation
-        log = (self.ws / "01_discovery" / "agent_annotation_log.md").read_text(encoding="utf-8")
+        log = (layout.artifact_path(self.ws, "agent_annotation_log")).read_text(encoding="utf-8")
         self.assertIn("GAP-DATA-RETENTION", log)
         self.assertIn("legacy billing system", log)
 
     def test_origin_survives_gaps_regeneration(self):
         apply_annotation("ANN", self._write_annotation({"gaps": [_gap()]}))
         self.assertEqual(main(["gaps", "ANN"]), 0)
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-DATA-RETENTION"))
         self.assertEqual(parse_gap_rows(row)[0].get("origin"), "agent", row)
 
@@ -213,7 +215,7 @@ class AnnotateLifecycleTests(unittest.TestCase):
             encoding="utf-8",
         )
         self.assertEqual(main(["resolve-gaps", "ANN", "--source", str(response)]), 0)
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-DATA-RETENTION"))
         self.assertIn("CLOSED", row)
         # origin tag is preserved through resolution re-render

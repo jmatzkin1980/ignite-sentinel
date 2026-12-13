@@ -34,6 +34,8 @@ import tempfile
 from datetime import date
 from pathlib import Path
 import unittest
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent / "evals"))
 from report_store import write_report  # noqa: E402
@@ -48,10 +50,10 @@ DISTRACTORS = FIXTURES / "_distractors"
 # with the golden queries (objective/users/scope/metric/dashboard) so a query
 # can no longer win by trivial keyword overlap inside a tiny workspace.
 DISTRACTOR_FOLDERS = {
-    "business": "00_raw/01_business_context",
-    "technology": "00_raw/02_technology_context",
-    "design": "00_raw/03_design_context",
-    "quality": "00_raw/04_quality_context",
+    "business": layout.rel("raw_business_context"),
+    "technology": layout.rel("raw_technology_context"),
+    "design": layout.rel("raw_design_context"),
+    "quality": layout.rel("raw_quality_context"),
 }
 
 
@@ -140,7 +142,7 @@ def _run_fixture(fixture_dir: Path, distractors: set[str]) -> dict | None:
             with contextlib.redirect_stdout(io.StringIO()):
                 assert main(["init", project_id, "--brief-version", "1"]) == 0
                 assert main(["ingest", project_id, "--source", str(fixture_dir / "requirement.md")]) == 0
-                workspace = Path(temp) / "workspaces" / project_id
+                workspace = workspace_path(project_id, Path(temp))
                 seeded = seed_distractors(workspace)
                 if seeded:
                     reindex_workspace(project_id, full=True)

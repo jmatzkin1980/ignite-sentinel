@@ -8,26 +8,27 @@ from sentinel.core.paths import workspace_path
 from sentinel.health import backlog_lifecycle_findings, collect_health, health_fixes
 from sentinel.workspace import read_json, update_state
 from tests.inc9d_support import P, JsonBackend, build_to_backlog, cli, ok, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
 
 def _lifecycle(**items: dict) -> None:
-    current = read_json(workspace_path(P) / "state.json", {}).get("story_lifecycle", {})
+    current = read_json(workspace_path(P) / layout.rel("state"), {}).get("story_lifecycle", {})
     update_state(P, story_lifecycle={**current, **items})
 
 
 def _make_change_story(story_id: str, change_id: str) -> None:
     """A story the change wrote: a copy of the first project story with `change:` in its front matter."""
-    backlog = workspace_path(P) / "04_backlog"
+    backlog = layout.artifact_path(workspace_path(P), "backlog_dir")
     source = sorted(backlog.glob("US-*.md"))[0]
     text = source.read_text(encoding="utf-8").replace("---\n", f"---\nchange: {change_id}\n", 1)
     (backlog / f"{story_id}.md").write_text(text, encoding="utf-8")
 
 
 def _first_story() -> str:
-    return sorted(p.stem for p in (workspace_path(P) / "04_backlog").glob("US-*.md"))[0]
+    return sorted(p.stem for p in (layout.artifact_path(workspace_path(P), "backlog_dir")).glob("US-*.md"))[0]
 
 
 class TestReplacementReview(unittest.TestCase):

@@ -18,6 +18,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.source_formats import DocxError, SourceFormatError, read_docx, read_source, target_suffix
 from sentinel.sync import sync_change
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 GOLDEN = Path(__file__).parent / "fixtures" / "golden" / "docx" / "synthetic_extraction.md"
 UPDATE = os.environ.get("SENTINEL_UPDATE_GOLDEN") == "1"
@@ -160,14 +162,14 @@ class FlowTests(unittest.TestCase):
         os.chdir(self.temp)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["init", "DOC", "--brief-version", "1"]), 0)
-        self.ws = self.temp / "workspaces" / "DOC"
+        self.ws = workspace_path("DOC", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _manifest(self) -> dict:
-        return json.loads((self.ws / "00_raw" / "source_manifest.json").read_text(encoding="utf-8"))
+        return json.loads((layout.artifact_path(self.ws, "source_manifest")).read_text(encoding="utf-8"))
 
     def test_ingest_docx_stores_markdown_media_and_an_f_row(self) -> None:
         docx = build_docx(self.temp / "brief-cliente.docx")
@@ -178,13 +180,17 @@ class FlowTests(unittest.TestCase):
         result = json.loads(out.getvalue()[out.getvalue().index("{\n  \"raw_id\""):])
         self.assertEqual(result["source_format"]["kind"], "docx")
         self.assertEqual(result["source_format"]["images"], 2)
-        raw = (self.ws / "00_raw" / "brief-cliente.md").read_text(encoding="utf-8")
+        raw = (layout.artifact_path(self.ws, "raw_input", name="brief-cliente.md")).read_text(encoding="utf-8")
         self.assertIn("## Alcance", raw)
-        self.assertTrue((self.ws / "00_raw" / "brief-cliente_media" / "image1.png").exists())
+        self.assertTrue((layout.artifact_path(self.ws, "raw_input_media", name="brief-cliente_media/image1.png")).exists())
         self.assertEqual(docx.read_bytes(), original)  # the original is only read
         rows = self._manifest()["registry"]
         self.assertEqual(len(rows), 1)
-        self.assertTrue(rows[0]["paths"][0].endswith("brief-cliente.docx"))
+        # H29a (spec §3.2.2): the row is the one copy in `1_sources/request/`; the outside file is only its origin
+        self.assertEqual(len(rows[0]["paths"]), 1)
+        self.assertTrue(rows[0]["paths"][0].endswith(layout.rel("raw_input", name="brief-cliente.md")), rows[0]["paths"])
+        self.assertTrue(any(key.endswith("brief-cliente.docx") and record.get("source_id") == rows[0]["id"]
+                            for key, record in self._manifest()["sources"].items()))
 
     def test_docx_secrets_are_redacted_like_any_source(self) -> None:
         fake_key = "AKIA" + "IOSFODNN7EXAMPLE"  # split so the doctor's tracked-files scan stays clean
@@ -194,28 +200,28 @@ class FlowTests(unittest.TestCase):
             archive.writestr("word/document.xml", secret_doc)
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["ingest", "DOC", "--source", str(path)]), 0)
-        raw = (self.ws / "00_raw" / "secreto.md").read_text(encoding="utf-8")
+        raw = (layout.artifact_path(self.ws, "raw_input", name="secreto.md")).read_text(encoding="utf-8")
         self.assertNotIn(fake_key, raw)
 
     def test_sync_docx_and_corrupt_docx_opens_no_row(self) -> None:
         with redirect_stdout(io.StringIO()):
             self.assertEqual(main(["ingest", "DOC", "--source", str(self._seed())]), 0)
-        (self.temp / "01_meetings").mkdir()
-        meeting = build_docx(self.temp / "01_meetings" / "acta.docx")
-        result = sync_change("DOC", meeting, "acta en word")
+        (self.temp / layout.folder_name("meetings_dir")).mkdir()
+        meeting = build_docx(self.temp / layout.folder_name("meetings_dir") / "acta.docx")
+        result = sync_change("DOC", meeting, "acta en word", kind="meetings")
         self.assertEqual(result["source_format"]["comments"], 1)
         self.assertTrue(Path(result["path"]).name.endswith(".md"))
         rows_before = len(self._manifest()["registry"])
 
-        broken = self.temp / "01_meetings" / "rota.docx"
+        broken = self.temp / layout.folder_name("meetings_dir") / "rota.docx"
         broken.write_bytes(b"not a zip")
         with self.assertRaises(DocxError):
-            sync_change("DOC", broken, "rota")
+            sync_change("DOC", broken, "rota", kind="answers")
         self.assertEqual(len(self._manifest()["registry"]), rows_before)  # no open row left behind
         err = io.StringIO()
         from contextlib import redirect_stderr
         with redirect_stderr(err), redirect_stdout(io.StringIO()):
-            self.assertEqual(main(["sync", "DOC", "--source", str(broken)]), 3)  # IMP-302: invalid input
+            self.assertEqual(main(["sync", "DOC", "--source", str(broken), "--kind", "answers"]), 3)  # IMP-302: invalid input
         self.assertIn("not a valid .docx", err.getvalue())
 
     def _seed(self) -> Path:

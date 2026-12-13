@@ -7,6 +7,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, place_harvest_docs, run_ok  # noqa: E402
@@ -72,7 +73,8 @@ HARVEST = """# Harvest
 - [DIVERGENCIA compras-api:README.md] El README dice v2; el codigo sirve rutas v1.
 """
 HARVEST_OOC = HARVEST + "- [FUERA DEL CÓDIGO owners] Quien es dueño de la integración de compras.\n"
-CITE = re.compile(r"GAP-[A-Z0-9-]+|`00_raw/|`01_discovery/CHG-\d+/gaps\.md`|\b[\w.-]+:[\w./-]+|#GAP-SCOPE|harvest\.json")
+CITE = re.compile(r"GAP-[A-Z0-9-]+|`" + re.escape(layout.rel("sources_root")) + "/|`4_changes/CHG-\\d+/1_sources/|`"
+                  + re.escape(layout.rel("gaps", change="CHG-999")).replace("999", r"\d+") + r"`|\b[\w.-]+:[\w./-]+|#GAP-SCOPE|harvest\.json")
 
 
 def _build(*, scope: str | None = SCOPE_ANSWER, baseline: bool = True, extra: str | None = None,
@@ -133,7 +135,7 @@ class FullChange(SnapshotWorkspaceCase):
     def test_border_lists_zones_with_citations(self):
         text, _ = self.brief()
         s = sections(text)
-        cite = "07_changes/00_client_responses/scope.md#GAP-SCOPE"
+        cite = f"4_changes/CHG-001/{layout.rel('answers_dir', name='scope.md#GAP-SCOPE')}"  # H29a: the change's answers
         self.assertIn(f'pantalla — Botón "Guardar borrador" en el alta de proveedores ({cite})', s[3])
         self.assertIn("endpoint — Envío actual del alta de proveedores (", s[3])
         self.assertNotIn("Envío completo del alta", s[3])
@@ -145,11 +147,11 @@ class FullChange(SnapshotWorkspaceCase):
         s5 = sections(text)[5]
         self.assertIn(
             "Ya existe: «responde en menos de dos segundos al percentil 95 en horario pico» "
-            "(`00_raw/06_baseline/sad-compras.md`, GAP-TECH-NFR)",
+            f"(`{layout.rel('raw_baseline', name='sad-compras.md')}`, GAP-TECH-NFR)",
             s5,
         )
-        self.assertIn("`00_raw/06_baseline/manual-compras.md`", s5)
-        self.assertIn("`00_raw/06_baseline/sad-compras.md`", sections(text)[1])
+        self.assertIn(f"`{layout.rel('raw_baseline', name='manual-compras.md')}`", s5)
+        self.assertIn(f"`{layout.rel('raw_baseline', name='sad-compras.md')}`", sections(text)[1])
 
     def test_open_gaps_are_pending_marks_and_listed(self):
         text, report = self.brief()
@@ -203,18 +205,18 @@ class FullChange(SnapshotWorkspaceCase):
     def test_compile_writes_brief_and_report_only_in_the_change_folder(self):
         base = workspace_path("BORR")
         out = compile_change_brief("BORR", "CHG-001")
-        brief = base / "02_requirements" / "CHG-001" / "project-brief.md"
-        report = base / "02_requirements" / "CHG-001" / "change_brief_report.json"
+        brief = layout.artifact_path(base, "brief", change="CHG-001")
+        report = layout.artifact_path(base, "change_brief_report", change="CHG-001")
         self.assertEqual(Path(out["path"]).resolve(), brief.resolve())
         self.assertTrue(brief.exists() and report.exists())
         self.assertEqual(json.loads(report.read_text(encoding="utf-8")), out["report"])
-        self.assertFalse((base / "02_requirements" / "project-brief.md").exists())
+        self.assertFalse((layout.artifact_path(base, "brief")).exists())
         n = out["report"]["blocking_open"]
         self.assertEqual(out["summary"], {"pending": len(out["report"]["pending_gaps"]), "blocking_open": n})
         self.assertEqual(compile_change_brief("BORR", "CHG-001")["report"], out["report"])
 
     def test_no_harvest_json_is_fine(self):
-        self.assertFalse((workspace_path("BORR") / "01_discovery" / "harvest.json").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("BORR"), "harvest_json")).exists())
         text, _ = self.brief()
         self.assertNotIn("harvest.json", text)
         self.assertNotIn("Repositorio", sections(text)[1])
@@ -312,11 +314,12 @@ class ValidateSkipsChanges(SnapshotWorkspaceCase):
         self.assertTrue(is_v2_artifact(text))
         self.assertEqual(validate_structured_citations(base), [])
         # The same text in a project v2 brief is still flagged: only CHG folders are skipped.
-        project_brief = base / "02_requirements" / "project-brief.md"
+        project_brief = layout.artifact_path(base, "brief")
+        project_brief.parent.mkdir(parents=True, exist_ok=True)
         project_brief.write_text(text, encoding="utf-8")
         findings = validate_structured_citations(base)
         self.assertTrue(findings)
-        self.assertTrue(all(f.startswith("02_requirements/project-brief.md") for f in findings), findings)
+        self.assertTrue(all(f.startswith(layout.rel("brief")) for f in findings), findings)
         self.assertTrue(any("L2" in f or "línea 3" in f for f in findings), findings)
 
 

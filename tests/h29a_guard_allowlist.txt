@@ -1,0 +1,2 @@
+# H29a R-a: modules of sentinel/ that still name a 0.5x workspace folder (tests/test_h29a_layout_guard.py).
+# Each task that moves a module to sentinel.core.layout removes its line; the list ends empty (ruling R3).

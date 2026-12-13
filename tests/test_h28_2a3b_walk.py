@@ -25,6 +25,7 @@ from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, QUESTION_DIRTY, coverage_gaps, question_verdict
 from tests.test_guide_scenarios_h28_covigent import FX2A, FX9D, FX_ES, _KeptRule
 from tests.test_inc9c_series_decisions import confirmed_series
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -62,7 +63,7 @@ class _Walk(_KeptRule):
 
     # --- I-2: the refreshed question decides the draft too ----------------------------------------------------------
     def in_force_units(self) -> list[str]:
-        units = sorted(path.stem for path in (self.ws / "03_specs" / "units").glob("SPEC-U-*.md"))
+        units = sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md"))
         return [unit for unit in units if unit not in self.replaced_units()]
 
     def refresh(self) -> None:

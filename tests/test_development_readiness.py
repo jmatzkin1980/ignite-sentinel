@@ -10,6 +10,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.dashboard import collect_dashboard_model
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = (
@@ -46,7 +48,7 @@ class DevelopmentReadinessTests(unittest.TestCase):
         self.source.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "READY", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "READY", "--source", str(self.source)]), 0)
-        self.ws = self.temp / "workspaces" / "READY"
+        self.ws = workspace_path("READY", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -61,7 +63,7 @@ class DevelopmentReadinessTests(unittest.TestCase):
         self._assume()
         self.assertEqual(main(["maturity", "READY"]), 0)
 
-        readiness_path = self.ws / "01_discovery" / "development_readiness.json"
+        readiness_path = layout.artifact_path(self.ws, "development_readiness")
         self.assertTrue(readiness_path.exists())
         payload = json.loads(readiness_path.read_text(encoding="utf-8"))
 

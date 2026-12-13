@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .core import layout
 from .errors import GateRefusal  # IMP-302: typed errors
 
 import re
@@ -68,7 +69,7 @@ for _gap, _sec in PRD_SECTION_FOR_GAP.items():
 
 def known_gap_ids(project_id: str) -> set[str]:
     """IMP-435 (A-11): the ids `gaps.md` tracks; an answer under any other id is rejected, so none is named as a way to feed a section."""
-    path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not path.exists():
         return set()
     return {str(row.get("id", "")).strip("`") for row in parse_gap_rows(path.read_text(encoding="utf-8"))}
@@ -255,9 +256,9 @@ def count_prd_evidence_citations(body: str) -> int:
         r"`DEC-\d+`",
         r"`GAP-[A-Z0-9-]+`",
         r"`SPEC-[A-Z0-9-]+`",
-        r"`00_raw/`",
+        "`" + re.escape(layout.rel("sources_root")) + "/`",
         r"`identity_seeds\.md`",
-        r"`02_requirements/[^`]+`",
+        "`" + re.escape(layout.rel("requirements_dir")) + "/[^`]+`",
         r"\(source: `[^`]+`\)",
         r"\(fuente: `[^`]+`\)",
     )
@@ -285,10 +286,10 @@ def prd_gate_warnings(readiness: dict[str, object], language: str = "en") -> lis
 
 def maturation_telemetry(project_id: str) -> dict[str, object]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     gaps = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else []
     blocking = blocking_severities(load_config(project_id))
-    log_path = base / "01_discovery" / "gap_resolution_log.md"
+    log_path = layout.artifact_path(base, "gap_resolution_log")
     iterations = 0
     closed_by_response_source = {"client": 0, "domain": 0, "inference": 0}
     if log_path.exists():
@@ -353,7 +354,7 @@ def parse_int(value: str) -> int:
 
 def reopened_gap_ids_from_sync_reports(base: Path) -> list[str]:
     ids: list[str] = []
-    for path in sorted((base / "07_changes").rglob("*_impact_report.md")):
+    for path in sorted(layout.artifact_path(base, "sync_reports_dir").rglob("*_impact_report.md")):
         text = path.read_text(encoding="utf-8", errors="ignore")
         # IMP-370 renamed the section; reports written before keep the old heading.
         section = re.split(r"^## (?:Closed Gaps Detected Again|Reopened Closed Gaps)\s*$", text, maxsplit=1, flags=re.M)
@@ -375,7 +376,7 @@ def maturity_metrics(
     from .validation import score_artifact_text
 
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     gaps = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else []
     open_by_severity: dict[str, int] = {}
     closed = 0
@@ -391,16 +392,16 @@ def maturity_metrics(
 
     artifact_scores: dict[str, float] = {}
     targets = {
-        "project-brief.md": base / "02_requirements" / "project-brief.md",
-        "prd.md": base / "03_specs" / "prd.md",
-        "specs.md": base / "03_specs" / "specs.md",
+        "project-brief.md": layout.artifact_path(base, "brief"),
+        "prd.md": layout.artifact_path(base, "prd"),
+        "specs.md": layout.artifact_path(base, "specs"),
     }
     for name, path in targets.items():
         if path.exists():
             report = compile_report_for(path)  # IMP-334: the same count /validate and /export use
             artifact_scores[name] = float(score_artifact_text(path.read_text(encoding="utf-8"), report)["score"])
     evidence_score = round(sum(artifact_scores.values()) / len(artifact_scores), 3) if artifact_scores else None
-    requirements_path = base / "02_requirements" / "requirements.md"
+    requirements_path = layout.artifact_path(base, "requirements")
     from .compilers.specs import strip_out_of_force_section
 
     requirement_quality = (
@@ -426,15 +427,15 @@ def maturity_metrics(
         "maturity_score": maturity_score,
     }
     # IMP-025: per-section brief readiness once a brief exists.
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     if brief_path.exists():
         metrics["brief_section_readiness"] = brief_section_readiness(brief_path.read_text(encoding="utf-8"), known_gap_ids(project_id), project_language(project_id))
-    prd_path = base / "03_specs" / "prd.md"
+    prd_path = layout.artifact_path(base, "prd")
     if prd_path.exists():
         metrics["prd_section_readiness"] = prd_section_readiness(prd_path.read_text(encoding="utf-8"), known_gap_ids(project_id))
     # IMP-028: maturation-cycle telemetry.
     metrics["maturation_telemetry"] = maturation_telemetry(project_id)
-    assumptions_path = base / "01_discovery" / "assumptions.md"
+    assumptions_path = layout.artifact_path(base, "assumptions")
     if assumptions_path.exists():
         from .assumptions import assumption_rows, summarize_assumptions
 
@@ -482,8 +483,8 @@ def open_brief_settings_gap(project_id: str) -> bool:
 
 def evaluate(project_id: str) -> dict[str, object]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
-    requirements_path = base / "02_requirements" / "requirements.md"
+    gaps_path = layout.artifact_path(base, "gaps")
+    requirements_path = layout.artifact_path(base, "requirements")
     gaps_text = gaps_path.read_text(encoding="utf-8") if gaps_path.exists() else ""
     req_text = requirements_path.read_text(encoding="utf-8") if requirements_path.exists() else ""
     config = load_config(project_id)
@@ -496,7 +497,7 @@ def evaluate(project_id: str) -> dict[str, object]:
     project_brief = None
     if readiness == "READY_FOR_SPECS":
         project_brief = materialize_project_brief(project_id, req_text, gaps_text)
-    report_path = base / "01_discovery" / "requirement_maturity_report.md"
+    report_path = layout.artifact_path(base, "maturity_report")
     write_text(report_path, render_report(project_id, readiness, blocking_gaps, project_brief))
     shared_broker(project_id).index_artifact(
         "MATURITY-001",
@@ -529,7 +530,7 @@ def evaluate(project_id: str) -> dict[str, object]:
 
 def refuse_change_only_brief(project_id: str) -> None:
     """IMP-386: a workspace that only holds changes has no project brief to compile."""
-    if (workspace_path(project_id) / "02_requirements" / "requirements.md").exists():
+    if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return
     from .changes import list_changes
 
@@ -539,8 +540,8 @@ def refuse_change_only_brief(project_id: str) -> None:
 
         es = refusal_language(project_id, open_changes[0]) == "es"
         raise GateRefusal(
-            f"{project_id} sólo tiene cambios: no hay 02_requirements/requirements.md del proyecto" if es
-            else f"{project_id} only has changes: there is no project 02_requirements/requirements.md",
+            f"{project_id} sólo tiene cambios: no hay {layout.rel('requirements')} del proyecto" if es
+            else f"{project_id} only has changes: there is no project {layout.rel('requirements')}",
             next_step=f"/brief {project_id} --change {open_changes[0]}",
         )
 
@@ -564,8 +565,8 @@ def refuse_change_only_maturity(project_id: str) -> None:
 
 def generate_project_brief(project_id: str) -> dict[str, object]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
-    requirements_path = base / "02_requirements" / "requirements.md"
+    gaps_path = layout.artifact_path(base, "gaps")
+    requirements_path = layout.artifact_path(base, "requirements")
     # The CLI calls this before writing any brief settings; repeated here for direct callers.
     refuse_change_only_brief(project_id)
     if not requirements_path.exists():
@@ -608,7 +609,7 @@ def generate_project_brief(project_id: str) -> dict[str, object]:
     # re-read each confirmed criterion (closed-gap answer, verbatim) and confirm
     # the compiled brief actually carries it. A discrepancy aborts the close and
     # asks for BA intervention; the check never rewrites criterion or artifact.
-    discovery = base / "01_discovery"
+    discovery = layout.artifact_path(base, "discovery_dir")
     ssc_answers = parse_gap_answers(
         read_optional(discovery / "identity_seeds.md") + "\n" + read_optional(discovery / "decisions.md")
     )
@@ -691,8 +692,8 @@ def parse_blocking_gaps(text: str, blocking_severities: set[str]) -> list[str]:
 
 def materialize_project_brief(project_id: str, req_text: str, gaps_text: str) -> Path:
     base = workspace_path(project_id)
-    discovery = base / "01_discovery"
-    brief_path = base / "02_requirements" / "project-brief.md"
+    discovery = layout.artifact_path(base, "discovery_dir")
+    brief_path = layout.artifact_path(base, "brief")
     seeds_text = read_optional(discovery / "identity_seeds.md")
     decisions_text = read_optional(discovery / "decisions.md")
     lens_review_text = read_optional(discovery / "lens_review.md")
@@ -773,9 +774,13 @@ def _first_sentence_with(sentences: list[str], cues: tuple[str, ...]) -> str:
     return ""
 
 
+def _sources_folder() -> str:
+    return layout.rel("sources_root")
+
+
 def _cite(sentence: str, language: str) -> str:
     label = "fuente" if language == "es" else "source"
-    return f'"{sentence}" _({label}: `00_raw/`)_'
+    return f'"{sentence}" _({label}: `{_sources_folder()}/`)_'
 
 
 def _initiative_name(raw_text: str) -> str:
@@ -844,7 +849,7 @@ def compile_brief_sections(
 
     # --- Section 1: Identidad y Valor ---
     name_line = (
-        (f"Iniciativa: {name}" if es else f"Initiative: {name}") + f" _({'fuente' if es else 'source'}: `00_raw/`)_"
+        (f"Iniciativa: {name}" if es else f"Initiative: {name}") + f" _({'fuente' if es else 'source'}: `{_sources_folder()}/`)_"
         if name else (f"Iniciativa: {primary_requirement(req_text)}" if es else f"Initiative: {primary_requirement(req_text)}")
     )
     pain_line = primary_requirement(req_text)
@@ -869,7 +874,7 @@ def compile_brief_sections(
     # --- Section 2: Lente de Negocio: Actores y Necesidades ---
     s2_answers = _gap_answer_block(gap_answers, "2", language)
     if personas:
-        actor_lines = "\n".join(f"- {p['evidence']} _({'fuente' if es else 'source'}: `00_raw/`)_" for p in personas)
+        actor_lines = "\n".join(f"- {p['evidence']} _({'fuente' if es else 'source'}: `{_sources_folder()}/`)_" for p in personas)
     elif s2_answers:
         actor_lines = s2_answers
     else:
@@ -887,7 +892,7 @@ def compile_brief_sections(
                      "- Current state (as-is): not described in client input; tracked by `GAP-PRODUCT-ASIS-TOBE`.")
     if functionals:
         tobe_line = (("- Proceso objetivo (to-be):\n" if es else "- Target process (to-be):\n")
-                     + "\n".join(f"  - {f['statement']} _({'fuente' if es else 'source'}: `00_raw/`)_" for f in functionals[:3]))
+                     + "\n".join(f"  - {f['statement']} _({'fuente' if es else 'source'}: `{_sources_folder()}/`)_" for f in functionals[:3]))
     elif s3_answers:
         tobe_line = s3_answers
     else:
@@ -1037,12 +1042,12 @@ Auditability and traceability expectations: all downstream artifacts must cite t
 
 | PRD Section | Required Discovery Signal | Evidence Source | If Missing |
 | --- | --- | --- | --- |
-| Personas | Primary/secondary personas, goals, pains, proficiency, usage frequency, impacted teams. | `01_discovery/identity_seeds.md`, `00_raw/01_business_context/` | Open `GAP-PRD-PERSONA-DETAIL`. |
-| Functional Requirements | Source-backed FRs, priority, and acceptance criteria per FR. | `02_requirements/requirements.md`, `01_discovery/lens_review.md`, quality context | Open `GAP-PRD-FR-AC`. |
-| NFRs and KPIs | Security, privacy, reliability, auditability, compatibility, targets, measurement method, timeframe. | `00_raw/04_quality_context/`, governance notes, decisions | Open `GAP-PRD-NFR-KPI`. |
-| JTBD Traceability | Core, secondary, emotional/social jobs mapped to FRs. | `01_discovery/discovery_log.md`, `identity_seeds.md` | Keep traceability gap visible. |
-| Execution Plan | Dependencies, owners, MVP, nice-to-haves, roadmap, rollout constraints. | `00_raw/01_business_context/`, `07_changes/03_domain_updates/` | Open `GAP-PRD-DEPENDENCIES-ROADMAP`. |
-| Governance | Mandatory constraints, glossary, pending inputs, decisions, assumptions, audit trail. | `01_discovery/decisions.md`, `gaps.md`, context folders | Open `GAP-PRD-GLOSSARY-GOVERNANCE`. |
+| Personas | Primary/secondary personas, goals, pains, proficiency, usage frequency, impacted teams. | `{layout.rel('identity_seeds')}`, `{layout.rel('raw_business_context')}/` | Open `GAP-PRD-PERSONA-DETAIL`. |
+| Functional Requirements | Source-backed FRs, priority, and acceptance criteria per FR. | `{layout.rel('requirements')}`, `{layout.rel('lens_review')}`, quality context | Open `GAP-PRD-FR-AC`. |
+| NFRs and KPIs | Security, privacy, reliability, auditability, compatibility, targets, measurement method, timeframe. | `{layout.rel('raw_quality_context')}/`, governance notes, decisions | Open `GAP-PRD-NFR-KPI`. |
+| JTBD Traceability | Core, secondary, emotional/social jobs mapped to FRs. | `{layout.rel('discovery_log')}`, `identity_seeds.md` | Keep traceability gap visible. |
+| Execution Plan | Dependencies, owners, MVP, nice-to-haves, roadmap, rollout constraints. | `{layout.rel('raw_business_context')}/`, `{layout.rel('domain_updates_dir')}/` | Open `GAP-PRD-DEPENDENCIES-ROADMAP`. |
+| Governance | Mandatory constraints, glossary, pending inputs, decisions, assumptions, audit trail. | `{layout.rel('decisions')}`, `gaps.md`, context folders | Open `GAP-PRD-GLOSSARY-GOVERNANCE`. |
 
 PRD generation must retrieve focused context for each row instead of rereading the full workspace. Any section that lacks enough evidence should be explicit as `[PENDING INPUT]`, not invented.
 

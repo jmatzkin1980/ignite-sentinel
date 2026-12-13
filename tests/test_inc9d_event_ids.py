@@ -14,6 +14,7 @@ from sentinel.health import pending_suspicious_links
 from sentinel.workspace import update_state
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import P, JsonBackend, build_to_backlog, cli, ok, stage
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -35,7 +36,7 @@ class TestEventIds(SnapshotWorkspaceCase):
         self.assertRegex(ref.json["event_id"], r"^EVT-\d{3}$")
         self.assertEqual(ok("validate", P).json["verdict"], "VALID")
         # a 0.43.0 workspace numbered both nodes CHG-nnn: still VALID
-        graph = workspace_path(P) / "06_traceability" / "traceability_graph.json"
+        graph = layout.artifact_path(workspace_path(P), "graph")
         text = graph.read_text(encoding="utf-8")
         for event in (res.json["event_id"], ref.json["event_id"]):
             text = text.replace(event, event.replace("EVT", "CHG"))
@@ -66,12 +67,13 @@ class TestSavedAnswersAndFindings(unittest.TestCase):
     def test_saved_answers_skip_reports_and_change_responses(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             base = Path(tmp)
-            folder = base / "07_changes" / "00_client_responses"
+            folder = layout.artifact_path(base, "answers_dir")
             folder.mkdir(parents=True)
             for name in ("a.md", "b.md", "a_gap_resolution_report.md"):
                 (folder / name).write_text("x", encoding="utf-8")
-            (base / "state.json").write_text(json.dumps(
-                {"changes": {"CHG-001": {"responses": ["07_changes/00_client_responses/b.md"]}}}), encoding="utf-8")
+            (base / layout.rel("state")).parent.mkdir(parents=True, exist_ok=True)
+            (base / layout.rel("state")).write_text(json.dumps(
+                {"changes": {"CHG-001": {"responses": [layout.rel("answers_dir", name="b.md")]}}}), encoding="utf-8")
             self.assertEqual([Path(p).name for p in saved_response_files(base)], ["a.md"])
 
     def test_feedback_and_unknown_gap_findings_in_both_languages(self) -> None:

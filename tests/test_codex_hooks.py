@@ -12,6 +12,7 @@ import unittest
 from pathlib import Path
 
 from sentinel import hooks_logic
+from sentinel.core import layout
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 HOOKS_DIR = REPO_ROOT / ".codex" / "hooks"
@@ -32,14 +33,14 @@ class HooksLogicDecisions(unittest.TestCase):
         # A non-governed workspace path: no misplacement warning, and no deny.
         # (gaps.md is governed since IMP-343, so an answer file stands in.)
         result = hooks_logic.pre_tool_use_decision(
-            "Write", {"path": "workspaces/DEMO/00_raw/05_interactions/gap-answers.md"}
+            "Write", {"path": f"workspaces/DEMO/{layout.rel('raw_interactions', name='gap-answers.md')}"}
         )
         self.assertEqual(result["decision"], "allow")
         self.assertNotIn("Warning", result["reason"])
 
     def test_pre_warns_on_misplaced_workspace_content(self):
         result = hooks_logic.pre_tool_use_decision(
-            "Write", {"path": "somewhere/02_requirements/project-brief.md"}
+            "Write", {"path": f"somewhere/{layout.rel('brief')}"}
         )
         self.assertEqual(result["decision"], "allow")  # signals, never blocks
         self.assertIn("local-first", result["reason"])
@@ -53,7 +54,7 @@ class HooksLogicDecisions(unittest.TestCase):
 
     def test_post_reminds_to_regenerate_governed_artifact(self):
         result = hooks_logic.post_tool_use_decision(
-            "Write", {"path": "workspaces/DEMO/03_specs/prd.md"}
+            "Write", {"path": f"workspaces/DEMO/{layout.rel('prd')}"}
         )
         self.assertEqual(result["decision"], "allow")
         self.assertIn("/health", result["reason"])
@@ -61,20 +62,20 @@ class HooksLogicDecisions(unittest.TestCase):
 
     def test_post_flags_project_language_for_client_facing_artifacts(self):
         result = hooks_logic.post_tool_use_decision(
-            "Write", {"path": "workspaces/DEMO/01_discovery/gaps.md"}
+            "Write", {"path": f"workspaces/DEMO/{layout.rel('gaps')}"}
         )
         self.assertIn("project_language", result["reason"])
 
     def test_decisions_allow_for_non_governed_paths(self):
         # Non-governed paths are never blocked. (Governed-artifact writes DO block
         # in pre — IMP-179 — covered by tests/test_governed_artifact_deny.py.)
-        for path in ("", "workspaces/DEMO/01_discovery/gap_responses.md", "/etc/passwd", "somewhere/07_changes/x.md"):
+        for path in ("", f"workspaces/DEMO/{layout.rel('discovery_dir', name='gap_responses.md')}", "/etc/passwd", f"somewhere/{layout.rel('sync_reports_dir', name='x.md')}"):
             self.assertEqual(hooks_logic.pre_tool_use_decision("Write", {"path": path})["decision"], "allow")
             self.assertEqual(hooks_logic.post_tool_use_decision("Write", {"path": path})["decision"], "allow")
 
     def test_post_never_blocks_even_governed(self):
         # PostToolUse is verification-only; it never blocks, even for a governed artifact.
-        result = hooks_logic.post_tool_use_decision("Write", {"path": "workspaces/DEMO/03_specs/prd.md"})
+        result = hooks_logic.post_tool_use_decision("Write", {"path": f"workspaces/DEMO/{layout.rel('prd')}"})
         self.assertEqual(result["decision"], "allow")
 
     def test_bad_args_are_tolerated(self):
@@ -88,7 +89,7 @@ class GuardrailFiresOnRealRepoPath(unittest.TestCase):
     never fired after the -vnext rename. The new one must fire on a real repo path."""
 
     def test_misplaced_workspace_artifact_under_repo_root(self):
-        real_path = str(REPO_ROOT / "02_requirements" / "project-brief.md")
+        real_path = str(layout.artifact_path(REPO_ROOT, "brief"))
         self.assertIsNotNone(hooks_logic.local_first_warning(real_path))
 
 
@@ -116,13 +117,13 @@ class NoSideChannelIndexing(unittest.TestCase):
 class HookShimsDelegate(unittest.TestCase):
     def test_post_shim_allows_and_delegates(self):
         module = _load_hook("post_tool_use_audit.py")
-        result = module.post_tool_use("Write", {"path": "workspaces/DEMO/03_specs/prd.md"})
+        result = module.post_tool_use("Write", {"path": f"workspaces/DEMO/{layout.rel('prd')}"})
         self.assertEqual(result["decision"], "allow")
         self.assertIn("/validate", result["reason"])
 
     def test_pre_shim_allows_and_delegates(self):
         module = _load_hook("pre_tool_use_policy.py")
-        result = module.pre_tool_use("Write", {"path": "somewhere/02_requirements/brief.md"})
+        result = module.pre_tool_use("Write", {"path": f"somewhere/{layout.rel('requirements_dir', name='brief.md')}"})
         self.assertEqual(result["decision"], "allow")
         self.assertIn("local-first", result["reason"])
 

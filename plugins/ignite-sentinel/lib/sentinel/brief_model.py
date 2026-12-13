@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 
+from .core import layout
 from .gaps import brief_section_for_gap
 from .brief_schema import load_brief_schema, schema_ids
 from .citations import Citation, is_v2_artifact, parse_citations, section_text
@@ -167,7 +168,7 @@ class BriefModel:
     def citation_count(self, body: str) -> int:
         if self.version == 2:
             return len(parse_citations(body))
-        return body.count("00_raw/") + body.count("`GAP-") + body.count("`CHG-") + body.count("`EVT-")
+        return body.count(layout.rel("sources_root") + "/") + body.count("`GAP-") + body.count("`CHG-") + body.count("`EVT-")
 
     def section_id_at_line(self, line: int) -> str:
         """The innermost v2 section holding 1-based `line`, or ""."""

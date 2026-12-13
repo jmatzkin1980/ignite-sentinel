@@ -51,7 +51,8 @@ sys.path.insert(0, str(REPO_ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from report_store import write_report  # noqa: E402
 from sentinel.cli import main  # noqa: E402
-from sentinel.core.paths import resolve_in_workspace  # noqa: E402
+from sentinel.core import layout  # noqa: E402
+from sentinel.core.paths import resolve_in_workspace, workspace_path  # noqa: E402
 from sentinel.discovery import parse_gap_rows  # noqa: E402
 from sentinel.core.state import read_workspace_state  # noqa: E402  IMP-300: state.json + .sentinel/derived
 
@@ -96,12 +97,13 @@ BACKLOG_LEGACY_SEED_TITLES = (
     "Producir evidencia de aceptacion y trazabilidad",
 )
 
-EVAL_CONTEXT_FOLDERS = {
-    "technology": "00_raw/02_technology_context",
-    "design": "00_raw/03_design_context",
-    "quality": "00_raw/04_quality_context",
-    "business": "00_raw/01_business_context",
-    "interactions": "00_raw/05_interactions",
+# Fixture domain-context folder -> source kind of the layout (the fixtures keep their own folder names).
+EVAL_CONTEXT_KINDS = {
+    "technology": "technology",
+    "design": "design",
+    "quality": "quality",
+    "business": "product",
+    "interactions": "conversations",
 }
 
 # IMP-222: eval-hardening 1/2. Fixtures split into a tuning set (the engine was
@@ -365,7 +367,7 @@ def knowledge_ledger_status(ws: Path, key: dict) -> dict[str, object]:
     ledger_key = key.get("knowledge_ledger", {})
     if not ledger_key:
         return {"ok": True, "mismatches": [], "total": 0, "by_status": {}, "by_lens": {}}
-    path = ws / "01_discovery" / "knowledge_state.json"
+    path = layout.artifact_path(ws, "knowledge_state_json")
     if not path.exists():
         return {"ok": False, "mismatches": ["knowledge_state.json missing"], "total": 0, "by_status": {}, "by_lens": {}}
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -406,10 +408,10 @@ def assumption_status(ws: Path, key: dict) -> dict[str, object]:
     expected = assume_key.get("expected_assumptions", {}) if isinstance(assume_key, dict) else {}
     if not expected:
         return {"ok": True, "mismatches": []}
-    assumptions_path = ws / "01_discovery" / "assumptions.md"
-    ledger_path = ws / "01_discovery" / "knowledge_state.json"
-    prd_path = ws / "03_specs" / "prd.md"
-    brief_path = ws / "02_requirements" / "project-brief.md"
+    assumptions_path = layout.artifact_path(ws, "assumptions")
+    ledger_path = layout.artifact_path(ws, "knowledge_state_json")
+    prd_path = layout.artifact_path(ws, "prd")
+    brief_path = layout.artifact_path(ws, "brief")
     mismatches: list[str] = []
     assumptions_text = assumptions_path.read_text(encoding="utf-8") if assumptions_path.exists() else ""
     ledger = json.loads(ledger_path.read_text(encoding="utf-8")) if ledger_path.exists() else {"units": []}
@@ -437,7 +439,7 @@ def development_readiness_status(ws: Path, key: dict) -> dict[str, object]:
     readiness_key = key.get("development_readiness", {})
     if not readiness_key:
         return {"ok": True, "mismatches": []}
-    path = ws / "01_discovery" / "development_readiness.json"
+    path = layout.artifact_path(ws, "development_readiness")
     if not path.exists():
         return {"ok": False, "mismatches": ["development_readiness.json missing"]}
     payload = json.loads(path.read_text(encoding="utf-8"))
@@ -582,11 +584,11 @@ def run_fixture(
         try:
             with contextlib.redirect_stdout(io.StringIO()):
                 assert main(["init", project_id, "--brief-version", "1"]) == 0, f"init failed for {fixture_dir.name}"
-                copy_fixture_domain_context(fixture_dir, Path(temp) / "workspaces" / project_id)
+                copy_fixture_domain_context(fixture_dir, workspace_path(project_id, Path(temp)))
                 assert main(["ingest", project_id, "--source", str(requirement)]) == 0, (
                     f"ingest failed for {fixture_dir.name}"
                 )
-                ws = Path(temp) / "workspaces" / project_id
+                ws = workspace_path(project_id, Path(temp))
                 rejection_scenarios = rejection_scenarios_status(ws, project_id, fixture_dir, key)
                 # IMP-021: optionally apply the agent's stored semantic analysis
                 # so target_recall reflects the agentic pass, not the lexical one.
@@ -649,7 +651,7 @@ def run_fixture(
                     hooks_key = key.get("backlog_hooks", {})
                     if hooks_key.get("sync_stale_spec_unit"):
                         unit_id = str(hooks_key["sync_stale_spec_unit"])
-                        unit_path = Path(temp) / "workspaces" / project_id / "03_specs" / "units" / f"{unit_id}.md"
+                        unit_path = layout.artifact_path(workspace_path(project_id, Path(temp)), "units_dir") / f"{unit_id}.md"
                         assert unit_path.exists(), f"stale hook Spec Unit missing for {fixture_dir.name}: {unit_id}"
                         assert main(["sync", project_id, "--source", str(unit_path), "--note", "eval stale hook"]) == 0, (
                             f"sync stale hook failed for {fixture_dir.name}"
@@ -663,14 +665,14 @@ def run_fixture(
                         assert main(["implementation-feedback", project_id, "--source", str(feedback_source)]) == 0, (
                             f"implementation-feedback failed for {fixture_dir.name}"
                         )
-            ws = Path(temp) / "workspaces" / project_id
-            gaps_md = (ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+            ws = workspace_path(project_id, Path(temp))
+            gaps_md = (layout.artifact_path(ws, "gaps")).read_text(encoding="utf-8")
             gap_rows = parse_gap_rows(gaps_md)
             fired = set(GAP_HEADING.findall(gaps_md))
             gap_details = {row["id"]: row for row in gap_rows}
             state = read_workspace_state(ws)
             brief_status = brief_section_status(
-                (ws / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+                (layout.artifact_path(ws, "brief")).read_text(encoding="utf-8")
             )
             if apply_annotation or apply_scrutiny or apply_challenge or skip_downstream:
                 prd_status = {section: "pending" for section in PRD_TRACKED_SECTIONS}
@@ -689,8 +691,8 @@ def run_fixture(
                     "context_distinctness": 1.0,
                 }
             else:
-                prd_status = prd_section_status((ws / "03_specs" / "prd.md").read_text(encoding="utf-8"))
-                specs_text = (ws / "03_specs" / "specs.md").read_text(encoding="utf-8")
+                prd_status = prd_section_status((layout.artifact_path(ws, "prd")).read_text(encoding="utf-8"))
+                specs_text = (layout.artifact_path(ws, "specs")).read_text(encoding="utf-8")
                 specs_scaffold = specs_scaffolding(specs_text)
                 backlog_derivation = backlog_derivation_status(ws, key)
             backlog_refinement = backlog_refinement_status(ws, key)
@@ -925,11 +927,11 @@ def copy_fixture_domain_context(fixture_dir: Path, workspace: Path) -> None:
     context_root = fixture_dir / "domain_context"
     if not context_root.exists():
         return
-    for domain, target_relative in EVAL_CONTEXT_FOLDERS.items():
+    for domain, kind in EVAL_CONTEXT_KINDS.items():
         source_dir = context_root / domain
         if not source_dir.exists():
             continue
-        target_dir = workspace / target_relative
+        target_dir = layout.sources_dir(workspace, kind)
         target_dir.mkdir(parents=True, exist_ok=True)
         for source in sorted(source_dir.rglob("*")):
             if not source.is_file() or source.suffix.lower() not in {".md", ".txt"}:
@@ -942,7 +944,7 @@ def copy_fixture_domain_context(fixture_dir: Path, workspace: Path) -> None:
 
 def backlog_derivation_status(ws: Path, key: dict) -> dict[str, object]:
     backlog_key = key.get("backlog", {})
-    readiness_path = ws / "08_context_packs" / "implementation_readiness.json"
+    readiness_path = layout.artifact_path(ws, "implementation_readiness")
     if not readiness_path.exists():
         return {
             "story_count": 0,
@@ -974,7 +976,7 @@ def backlog_derivation_status(ws: Path, key: dict) -> dict[str, object]:
         for story in value_stories
         if any(str(trace).startswith("SPEC-U-") for trace in story.get("trace", []))
     )
-    story_files = sorted((ws / "04_backlog").glob("US-*.md"))
+    story_files = sorted((layout.artifact_path(ws, "backlog_dir")).glob("US-*.md"))
     story_ids_from_files = [path.stem for path in story_files]
     story_text_by_id = {path.stem: path.read_text(encoding="utf-8") for path in story_files}
     story_text = "\n".join(story_text_by_id.values())
@@ -1097,8 +1099,10 @@ def backlog_anchor_status(ws: Path, value_stories: list[dict], backlog_key: dict
     mismatches = []
     valid = 0
     for anchor in anchors:
-        # IMP-308: anchors cite `workspaces/<id>/...`; read them against this workspace.
-        source_path = resolve_in_workspace(ws.name, str(anchor.get("source_path", "")), ws.parent.parent)
+        # IMP-308: anchors cite the workspace (`workspaces/<client>/projects/<id>/...` in v2); read them against this
+        # workspace, whose root is the folder that holds `workspaces/`.
+        root = next(parent.parent for parent in ws.parents if parent.name == "workspaces")
+        source_path = resolve_in_workspace(ws.name, str(anchor.get("source_path", "")), root)
         line_start = int(anchor.get("line_start", 0) or 0)
         line_end = int(anchor.get("line_end", 0) or 0)
         if not source_path.exists():
@@ -1134,8 +1138,8 @@ def backlog_refinement_status(ws: Path, key: dict) -> dict[str, object]:
     if not refinement_key:
         return {"ok": True, "mismatches": []}
     mismatches: list[str] = []
-    report_path = ws / "04_backlog" / "refinements" / "refinement_report.md"
-    accepted_path = ws / "04_backlog" / "refinements" / "accepted_refinements.json"
+    report_path = layout.artifact_path(ws, "refinement_report")
+    accepted_path = layout.artifact_path(ws, "accepted_refinements")
     if not report_path.exists():
         return {"ok": False, "mismatches": ["refinement_report.md missing"]}
     accepted = json.loads(accepted_path.read_text(encoding="utf-8")) if accepted_path.exists() else []
@@ -1143,7 +1147,7 @@ def backlog_refinement_status(ws: Path, key: dict) -> dict[str, object]:
     expected = sorted(str(item) for item in refinement_key.get("expected_accepted", []))
     if expected and accepted_ids != expected:
         mismatches.append(f"expected accepted refinements {expected}, got {accepted_ids}")
-    epic_text = (ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+    epic_text = (layout.artifact_path(ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
     if refinement_key.get("expect_origin_agent") and "Origin: agent" not in epic_text:
         mismatches.append("expected Origin: agent refinement section in EPIC-001.md")
     return {"ok": not mismatches, "mismatches": mismatches}
@@ -1176,7 +1180,7 @@ def story_status_eval(ws: Path, key: dict) -> dict[str, object]:
         dod = gate.get("dod", {}) if isinstance(gate, dict) else {}
         if dod.get("passed") is not False or not dod.get("missing"):
             mismatches.append(f"expected {story_id} DoD gate to persist missing items")
-    story_path = ws / "04_backlog" / f"{story_id}.md"
+    story_path = layout.artifact_path(ws, "backlog_dir") / f"{story_id}.md"
     if not story_path.exists():
         mismatches.append(f"{story_id}.md missing")
     else:
@@ -1193,7 +1197,7 @@ def backlog_rollup_eval(ws: Path, key: dict) -> dict[str, object]:
     if not rollup_key:
         return {"ok": True, "mismatches": []}
     mismatches: list[str] = []
-    board_path = ws / "04_backlog" / "BACKLOG.md"
+    board_path = layout.artifact_path(ws, "backlog_board")
     if not board_path.exists():
         mismatches.append("BACKLOG.md missing")
         return {"ok": False, "mismatches": mismatches}
@@ -1217,8 +1221,8 @@ def slice_plan_eval(ws: Path, key: dict) -> dict[str, object]:
     if not plan_key:
         return {"ok": True, "mismatches": []}
     mismatches: list[str] = []
-    md_path = ws / "04_backlog" / "SLICE-PLAN.md"
-    json_path = ws / "08_context_packs" / "slice_plan.json"
+    md_path = layout.artifact_path(ws, "slice_plan_md")
+    json_path = layout.artifact_path(ws, "slice_plan_json")
     if not md_path.exists():
         mismatches.append("SLICE-PLAN.md missing")
     if not json_path.exists():
@@ -1263,7 +1267,7 @@ def story_quality_eval(ws: Path, key: dict) -> dict[str, object]:
     mismatches: list[str] = []
     state = read_workspace_state(ws)
     story_quality = state.get("story_quality", {})
-    audit_path = ws / "05_quality" / "backlog_readiness_audit.md"
+    audit_path = layout.artifact_path(ws, "readiness_audit")
     if not audit_path.exists():
         mismatches.append("backlog_readiness_audit.md missing")
     if not isinstance(story_quality, dict) or not story_quality:
@@ -1303,7 +1307,7 @@ def backlog_hooks_eval(ws: Path, key: dict) -> dict[str, object]:
         return {"ok": True, "mismatches": []}
     mismatches: list[str] = []
     state = read_workspace_state(ws)
-    plan_path = ws / "08_context_packs" / "slice_plan.json"
+    plan_path = layout.artifact_path(ws, "slice_plan_json")
     if hooks_key.get("expect_pre_handoff_warn"):
         if not plan_path.exists():
             mismatches.append("slice_plan.json missing for pre-handoff gate")
@@ -1332,7 +1336,7 @@ def task_seeds_eval(ws: Path, key: dict) -> dict[str, object]:
         return {"ok": True, "mismatches": []}
     mismatches: list[str] = []
     story_id = str(seeds_key.get("expected_story", "US-001"))
-    readiness = json.loads((ws / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+    readiness = json.loads((layout.artifact_path(ws, "implementation_readiness")).read_text(encoding="utf-8"))
     stories = {story.get("story_id"): story for story in readiness.get("stories", []) if isinstance(story, dict)}
     contract = stories.get(story_id, {}).get("task_seed_contract")
     if not isinstance(contract, dict) or not contract.get("emitted"):
@@ -1348,7 +1352,7 @@ def task_seeds_eval(ws: Path, key: dict) -> dict[str, object]:
         mismatches.append(f"expected task seed AC trace {expected_ac}")
     if seeds_key.get("expect_boundary_note") and "does not execute" not in str(contract.get("scope_boundary", "")):
         mismatches.append("task seed contract missing boundary note")
-    story_path = ws / "04_backlog" / f"{story_id}.md"
+    story_path = layout.artifact_path(ws, "backlog_dir") / f"{story_id}.md"
     if not story_path.exists():
         mismatches.append(f"{story_id}.md missing for task seeds")
     else:
@@ -1393,14 +1397,14 @@ def implementation_feedback_eval(ws: Path, key: dict) -> dict[str, object]:
         dod_items = gate.get("dod", {}).get("items", []) if isinstance(gate, dict) else []
         if expected_dod_item not in {item.get("key") for item in dod_items if isinstance(item, dict)}:
             mismatches.append(f"{expected_story} DoD missing {expected_dod_item}")
-    report_path = ws / "07_changes" / "05_implementation_feedback" / "feedback_report.md"
+    report_path = layout.artifact_path(ws, "feedback_report")
     if not report_path.exists():
         mismatches.append("implementation feedback report missing")
     else:
         report_text = report_path.read_text(encoding="utf-8")
         if expected_id and expected_id not in report_text:
             mismatches.append(f"feedback report missing {expected_id}")
-    graph = json.loads((ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+    graph = json.loads((layout.artifact_path(ws, "graph")).read_text(encoding="utf-8"))
     node_types = {node.get("type") for node in graph.get("nodes", []) if isinstance(node, dict)}
     edge_relations = {edge.get("relation") for edge in graph.get("edges", []) if isinstance(edge, dict)}
     if "implementation_feedback" not in node_types:
@@ -1435,7 +1439,7 @@ def metabolism_status(ws: Path, key: dict, project_id: str, fixture_dir: Path) -
     if metabolism_key.get("require_impacted_units") and not payload.get("impacted_knowledge_units"):
         mismatches.append("metabolism did not report impacted knowledge units")
 
-    ledger = json.loads((ws / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+    ledger = json.loads((layout.artifact_path(ws, "knowledge_state_json")).read_text(encoding="utf-8"))
     expected_statuses = metabolism_key.get("expected_unit_status_by_assumption", {})
     for assumption_id, expected_status in expected_statuses.items():
         matched = [
@@ -1451,7 +1455,7 @@ def metabolism_status(ws: Path, key: dict, project_id: str, fixture_dir: Path) -
         elif matched[0].get("status") != expected_status:
             mismatches.append(f"{assumption_id} expected {expected_status}, got {matched[0].get('status')}")
 
-    reports = sorted((ws / "07_changes").rglob("*impact_report.md"))
+    reports = sorted((layout.artifact_path(ws, "changes_root")).rglob("*impact_report.md"))
     report_text = "\n".join(path.read_text(encoding="utf-8") for path in reports)
     for term in metabolism_key.get("expected_impact_terms", []):
         if str(term) not in report_text:
@@ -1459,7 +1463,7 @@ def metabolism_status(ws: Path, key: dict, project_id: str, fixture_dir: Path) -
     if metabolism_key.get("expect_health_dirty"):
         with contextlib.redirect_stdout(io.StringIO()):
             main(["health", project_id])
-        health = json.loads((ws / "06_traceability" / "health_report.json").read_text(encoding="utf-8"))
+        health = json.loads((layout.artifact_path(ws, "health_report_json")).read_text(encoding="utf-8"))
         if health.get("verdict") != "DIRTY":
             mismatches.append(f"expected health DIRTY after metabolism, got {health.get('verdict')}")
         if not any("Knowledge changed after downstream artifacts" in item for item in health.get("findings", [])):
@@ -1538,7 +1542,7 @@ def self_review_eval() -> dict:
             assert main(["ingest", "SREV", "--source", str(COMPLETE_REQUIREMENT)]) == 0
             assert main(["maturity", "SREV"]) == 0
             assert main(["specs", "SREV"]) == 0
-        base = temp / "workspaces" / "SREV"
+        base = workspace_path("SREV", temp)
         quote = _pick_stable_citation(self_review_grounding_text(base))
         valid = {
             "gaps": [
@@ -1571,9 +1575,9 @@ def self_review_eval() -> dict:
         if valid_code != 0:
             mismatches.append("self-review rejected a validly cited review")
         else:
-            gaps_md = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
-            register = (base / "03_specs" / "self_review" / "decision_register.md").read_text(encoding="utf-8")
-            graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+            gaps_md = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
+            register = (layout.artifact_path(base, "self_review_dir", name="decision_register.md")).read_text(encoding="utf-8")
+            graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
             state = read_workspace_state(base)
             if "GAP-SELF-REVIEW-ROLLBACK" not in gaps_md or "self-review" not in gaps_md:
                 mismatches.append("self-review gap not merged into gaps.md")
@@ -1613,8 +1617,8 @@ def compose_eval() -> dict:
             assert main(["ingest", "COMP", "--source", str(raw)]) == 0
             assert main(["brief", "COMP"]) == 0
             assert main(["specs", "COMP"]) == 0
-        base = temp / "workspaces" / "COMP"
-        prd_text = (base / "03_specs" / "prd.md").read_text(encoding="utf-8")
+        base = workspace_path("COMP", temp)
+        prd_text = (layout.artifact_path(base, "prd")).read_text(encoding="utf-8")
         sections = prd_sections(prd_text)
         populated = next(
             (sid for sid, body in sections.items() if not any(m in body for m in PENDING_MARKERS)),
@@ -1644,9 +1648,9 @@ def compose_eval() -> dict:
         if valid_code != 0:
             mismatches.append("compose rejected a validly cited block")
         else:
-            prd_after = (base / "03_specs" / "prd.md").read_text(encoding="utf-8")
-            report = (base / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
-            graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+            prd_after = (layout.artifact_path(base, "prd")).read_text(encoding="utf-8")
+            report = (layout.artifact_path(base, "composition_report")).read_text(encoding="utf-8")
+            graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
             state = read_workspace_state(base)
             if "### Agent Composition" not in prd_after or "Origin: agent" not in prd_after:
                 mismatches.append("agent composition not merged into prd.md")
@@ -1675,7 +1679,7 @@ def compose_eval() -> dict:
         if fake_code != 3:  # IMP-302: a refused payload is invalid input
             mismatches.append("compose accepted a fabricated citation (cite-or-silence broken)")
         else:
-            report = (base / "03_specs" / "compositions" / "composition_report.md").read_text(encoding="utf-8")
+            report = (layout.artifact_path(base, "composition_report")).read_text(encoding="utf-8")
             if "citation not found verbatim" not in report:
                 mismatches.append("compose report did not record the rejected citation")
     return {"ok": not mismatches, "mismatches": mismatches}
@@ -1694,11 +1698,11 @@ def context_request_eval() -> dict:
             assert main(["init", "CTXR", "--brief-version", "1"]) == 0
             assert main(["ingest", "CTXR", "--source", str(COMPLETE_REQUIREMENT)]) == 0
             assert main(["brief", "CTXR"]) == 0
-        base = temp / "workspaces" / "CTXR"
+        base = workspace_path("CTXR", temp)
         for domain, needles in expected.items():
             with contextlib.redirect_stdout(io.StringIO()):
                 code = main(["context-request", "CTXR", "--domain", domain])
-            path = base / "08_context_packs" / "requests" / f"{domain}_context_request.md"
+            path = layout.artifact_path(base, "requests_dir") / f"{domain}_context_request.md"
             if code != 0 or not path.exists():
                 mismatches.append(f"context-request {domain} did not generate a request pack")
                 continue
@@ -1720,12 +1724,12 @@ def implementability_probe_eval() -> dict:
         with contextlib.redirect_stdout(io.StringIO()):
             assert main(["init", "PROBE", "--brief-version", "1"]) == 0
             assert main(["ingest", "PROBE", "--source", str(COMPLETE_REQUIREMENT)]) == 0
-        base = temp / "workspaces" / "PROBE"
+        base = workspace_path("PROBE", temp)
         units = sorted(known_requirement_unit_ids(base))
         if not units:
             return {"ok": False, "mismatches": ["ingest produced no Requirement Units to probe"]}
         unit = units[0]
-        raw_text = "\n\n".join(p.read_text(encoding="utf-8") for p in sorted((base / "00_raw").rglob("*.md")))
+        raw_text = "\n\n".join(p.read_text(encoding="utf-8") for p in sorted((layout.artifact_path(base, "sources_root")).rglob("*.md")))
         quote = _pick_stable_citation(raw_text)
         finding = {
             "id": "GAP-PROBE-METRIC-SOURCE",
@@ -1743,9 +1747,9 @@ def implementability_probe_eval() -> dict:
         if valid_code != 0:
             mismatches.append("probe rejected a validly cited, unit-anchored finding")
         else:
-            gaps_md = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
-            report = (base / "01_discovery" / "implementability_probe_report.md").read_text(encoding="utf-8")
-            graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+            gaps_md = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
+            report = (layout.artifact_path(base, "probe_report")).read_text(encoding="utf-8")
+            graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
             state = read_workspace_state(base)
             if "GAP-PROBE-METRIC-SOURCE" not in gaps_md or "implementability-probe" not in gaps_md:
                 mismatches.append("probe finding not merged with origin implementability-probe")

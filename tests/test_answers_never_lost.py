@@ -12,6 +12,8 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -137,7 +139,7 @@ class ResolveGapsTests(SnapshotWorkspaceCase):
         result = self.resolve("two-ears.md", two + "\n" + third)
         self.assertIn("GAP-ACCEPTANCE", result["closed"])
         self.assertIn("GAP-ACCEPTANCE: answered in 2 sections; the answers were merged into one.", result["closure_findings"])
-        requirements = (self.temp / "workspaces" / PROJECT / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        requirements = (layout.artifact_path(workspace_path(PROJECT, self.temp), "requirements")).read_text(encoding="utf-8")
         rows = [line for line in requirements.splitlines() if line.startswith("| REQ-EARS-")]
         self.assertEqual(len(rows), 3, rows)
         self.assertIn("| event | When a queue has cases above the SLA threshold", rows[0])

@@ -114,5 +114,33 @@ class ContextualIndexingTests(unittest.TestCase):
         self.assertFalse(broker.artifact_is_current(artifact_id, source_hash))
 
 
+class PathTextIsNotLexicalEvidence(unittest.TestCase):
+    """R24 (H29a): a path a chunk cites is not evidence, so the lexical score never moves with the workspace path."""
+
+    def test_the_two_layouts_score_the_same_chunk_the_same(self) -> None:
+        from sentinel.memory import cosine, lexical_text, text_vector, tokenize
+
+        query = "users personas actors goals claims"
+        legacy = "# Maturity - CLAIMS\n\n- Project brief: `workspaces/CLAIMS/02_requirements/project-brief.md`"
+        v2 = "# Maturity - CLAIMS\n\n- Project brief: `workspaces/_own/projects/CLAIMS/3_deliverables/brief/project-brief.md`"
+        self.assertEqual(tokenize(lexical_text(legacy)), tokenize(lexical_text(v2)))
+        self.assertEqual(cosine(text_vector(query), text_vector(lexical_text(legacy))),
+                         cosine(text_vector(query), text_vector(lexical_text(v2))))
+        self.assertEqual(lexical_text(r"see C:\\work\\x.md and 1_sources/request/a.md now").split(), ["see", "and", "now"])
+        self.assertEqual(lexical_text("no path here: users and goals."), "no path here: users and goals.")
+
+    def test_content_words_joined_by_a_slash_are_not_paths(self) -> None:
+        """Rereview R24: only real paths go (an extension, a workspace/layout prefix, a drive, UNC or URL)."""
+        from sentinel.memory import lexical_text, tokenize
+
+        for text in ("crear/editar/eliminar pedidos", "Admin/Supervisor", "and/or", "Usuario/a", "TCP/IP", "24/7",
+                     "10/12/2026"):
+            self.assertEqual(tokenize(lexical_text(text)), tokenize(text), text)
+        for text in ("workspaces/_own/projects/P/3_deliverables/brief/project-brief.md", "3_deliverables/specs",
+                     "00_raw/09_request/pedido.md", ".sentinel/state/graph.json", "docs/notes.md",
+                     "C:/work/x", "\\\\server\\share\\file", "https://example.org/a/b"):
+            self.assertEqual(tokenize(lexical_text(text)), [], text)
+
+
 if __name__ == "__main__":
     unittest.main()

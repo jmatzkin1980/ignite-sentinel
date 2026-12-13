@@ -9,6 +9,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_cli, run_ok  # noqa: E402
@@ -22,8 +23,8 @@ from test_mcp_parity import _tools  # noqa: E402
 
 CID = "CHG-001"
 # What every command, /status included, records about itself; no artifact.
-BOOKKEEPING = {"state.json", "state.json.bak", "command_log.jsonl", "command_protocol_log.md"}
-BRIEF = f"02_requirements/{CID}/project-brief.md"
+BOOKKEEPING = {Path(layout.rel("state")).name, "state.json.bak", "command_log.jsonl", "command_protocol_log.md"}
+BRIEF = layout.rel("brief", change=CID)
 
 
 def edit(path: Path, old: str, new: str) -> None:
@@ -33,7 +34,7 @@ def edit(path: Path, old: str, new: str) -> None:
 
 
 def story_path(story_id: str = "US-001") -> Path:
-    return workspace_path("BORR") / "04_backlog" / f"{story_id}.md"
+    return layout.artifact_path(workspace_path("BORR"), "backlog_item", name=story_id)
 
 
 def checks(result: dict) -> dict:
@@ -122,7 +123,7 @@ class ChangeValidation(SnapshotWorkspaceCase):
         self.assertFalse(any("US-001" in f and "REQ-EARS-002" in f for f in result["findings"]))
 
     def test_row_without_surface(self):
-        path = workspace_path("BORR") / "02_requirements" / CID / "requirements.md"
+        path = layout.artifact_path(workspace_path("BORR"), "requirements", change=CID)
         text = path.read_text(encoding="utf-8").replace("| - | Tabla de proveedores |", "| - |  |", 1)
         path.write_text(text, encoding="utf-8")
         result = validate_change("BORR", CID)
@@ -133,7 +134,7 @@ class ChangeValidation(SnapshotWorkspaceCase):
         self.assertRegex(finding, r"GAP-[A-Z-]+")
 
     def test_row_with_surface_outside_the_border(self):
-        path = workspace_path("BORR") / "02_requirements" / CID / "requirements.md"
+        path = layout.artifact_path(workspace_path("BORR"), "requirements", change=CID)
         text = path.read_text(encoding="utf-8").replace("| - | Tabla de proveedores |", "| - | Pantalla Fantasma |", 1)
         path.write_text(text, encoding="utf-8")
         result = validate_change("BORR", CID)

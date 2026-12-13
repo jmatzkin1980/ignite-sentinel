@@ -1,7 +1,7 @@
 # Harvest del backoffice de Compras
 
 ## B0 Inventario
-- doc: sad-compras — 00_raw/06_baseline/sad-compras.md
+- doc: sad-compras — 1_sources/technology/sad-compras.md
 
 ## B1 Arquitectura y componentes
 - [HECHO sad-compras:sad-compras.md] El backoffice se despliega en tres ambientes: desarrollo, homologación y producción.

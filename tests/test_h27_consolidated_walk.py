@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import run_ok  # noqa: E402
@@ -64,7 +65,7 @@ class WalkReachesDoneWithThePrd(test_change_next.ChangeNextSequence):
         super().test_each_row_of_the_table_in_order()
         status = json.loads(run_ok(["status", "BORR", "--change", CID]))
         self.assertEqual(status["next_action"]["key"], "done")
-        self.assertTrue((workspace_path("BORR") / "03_specs" / CID / "prd.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path("BORR"), "prd", change=CID)).is_file())
 
 
 def load_tests(loader, tests, pattern):

@@ -11,6 +11,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from sentinel.source_conflicts import extract_statements
 from tests.inc9d_support import FX, JsonBackend, P, gap_rows, ok, stage, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -61,9 +62,9 @@ class TestFormFieldsAreNotStatements(unittest.TestCase):
             Path("input/answers/v2.md").write_text(V2, encoding="utf-8")
             ok("init", P)
             ok("ingest", P, "--source", "input/request_alta_en.md")
-            ok("sync", P, "--source", "input/answers/v1.md")
-            ok("sync", P, "--source", "input/answers/v2.md")
-            report = workspace_path(P) / "01_discovery" / "contradictions.md"
+            ok("sync", P, "--source", "input/answers/v1.md", "--kind", "answers")
+            ok("sync", P, "--source", "input/answers/v2.md", "--kind", "answers")
+            report = layout.artifact_path(workspace_path(P), "contradictions")
             text = report.read_text(encoding="utf-8").lower() if report.exists() else ""
             for word in ("evidence or reference", "owner / source", "decision status"):
                 self.assertNotIn(word, text)

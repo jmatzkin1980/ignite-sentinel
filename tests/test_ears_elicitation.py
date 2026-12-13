@@ -11,6 +11,8 @@ from sentinel.cli import main
 from sentinel.discovery import expected_format_for_gap, parse_gap_rows
 from sentinel.gap_resolution import resolve_gaps
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = "# Ops Dashboard\n\nWe need a dashboard for the operations team to see queue risk.\n"
@@ -39,14 +41,14 @@ class EarsEligibleResolutionTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "EARS47", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "EARS47", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "EARS47"
+        self.ws = workspace_path("EARS47", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def test_ears_answer_normalizes_but_confirmed_prose_is_marked_and_counted(self):
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         ids = {gap["id"] for gap in gaps}
         self.assertIn("GAP-ACCEPTANCE", ids)
         self.assertIn("GAP-BUSINESS-RULES", ids)
@@ -70,12 +72,12 @@ class EarsEligibleResolutionTests(unittest.TestCase):
 
         resolve_gaps("EARS47", answered)
 
-        req = (self.ws / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        req = (layout.artifact_path(self.ws, "requirements")).read_text(encoding="utf-8")
         self.assertIn("REQ-EARS-001", req)
         self.assertIn(ears_stmt, req)
         self.assertNotIn(prose_rule, req)
 
-        updated = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        updated = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         rules_gap = next(gap for gap in updated if gap["id"] == "GAP-BUSINESS-RULES")
         self.assertEqual(rules_gap["status"], "CLOSED")
         self.assertIn("EARS-eligible", rules_gap["resolution_note"])

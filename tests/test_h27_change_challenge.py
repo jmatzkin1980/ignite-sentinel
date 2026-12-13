@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest import mock
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -74,7 +75,7 @@ class ChallengeCase(SnapshotWorkspaceCase):
 
 class Sink(ChallengeCase):
     def test_change_findings_stay_in_change_gaps(self):
-        project_gaps = self.base / "01_discovery" / "gaps.md"
+        project_gaps = layout.artifact_path(self.base, "gaps")
         before = project_gaps.read_bytes()
         result = self.challenge()
         self.assertEqual(result["change_id"], CID)
@@ -84,13 +85,13 @@ class Sink(ChallengeCase):
 
     def test_report_and_archive_under_change(self):
         result = self.challenge()
-        folder = self.base / "01_discovery" / CID
-        self.assertTrue((folder / "challenge_report.md").is_file())
-        self.assertTrue((folder / "challenges" / "c.json").is_file())
-        self.assertFalse((self.base / "01_discovery" / "challenge_report.md").exists())
-        self.assertEqual(Path(result["challenge_report"]), (folder / "challenge_report.md"))
+        report = layout.artifact_path(self.base, "challenge_report", change=CID)
+        self.assertTrue(report.is_file())
+        self.assertTrue(layout.artifact_path(self.base, "challenges_dir", change=CID, name="c.json").is_file())
+        self.assertFalse((layout.artifact_path(self.base, "challenge_report")).exists())
+        self.assertEqual(Path(result["challenge_report"]), report)
         self.assertEqual(Path(result["path"]), change_gaps_path(self.base, CID))
-        report = (folder / "challenge_report.md").read_text(encoding="utf-8")
+        report = report.read_text(encoding="utf-8")
         self.assertIn("Informe de Challenge", report)
 
     def test_blocking_finding_sends_next_to_lenses(self):
@@ -105,9 +106,9 @@ class Sink(ChallengeCase):
 
     def test_sweep_log_per_change(self):
         self.challenge()
-        log = self.base / "01_discovery" / CID / "agent_sweep_log.md"
+        log = layout.artifact_path(self.base, "agent_sweep_log", change=CID)
         self.assertIn("## challenge -", log.read_text(encoding="utf-8"))
-        self.assertFalse((self.base / "01_discovery" / "agent_sweep_log.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "agent_sweep_log")).exists())
 
     def test_graph_edge_from_change_node(self):
         from sentinel.core.graph import load_graph
@@ -133,7 +134,7 @@ class Grounding(ChallengeCase):
     def test_quote_from_brief_and_baseline_accepted(self):
         quote = "No hay una bandeja de aprobaciones de altas para la jefatura."
         self.challenge(finding(evidence=quote))
-        brief = self.base / "02_requirements" / CID / "project-brief.md"
+        brief = layout.artifact_path(self.base, "brief", change=CID)
         brief.parent.mkdir(parents=True, exist_ok=True)
         brief.write_text("# Brief\n\nLa jefa de Compras revisa las altas observadas por auditoría interna.\n",
                          encoding="utf-8")
@@ -143,8 +144,8 @@ class Grounding(ChallengeCase):
             self.challenge(finding(id="GAP-INVENTADO", evidence="una frase que nadie dijo jamás"), name="c3.json")
 
     def test_request_in_09_request_is_citable(self):
-        self.assertFalse(list((self.base / "00_raw").glob("pedido*")))
-        self.assertTrue(list((self.base / "00_raw" / "09_request").glob("pedido*")))
+        self.assertFalse(list((layout.artifact_path(self.base, "sources_root")).glob("pedido*")))
+        self.assertTrue(list((layout.artifact_path(self.base, "raw_change_request", change=CID)).glob("pedido*")))
         self.assertIn(EVIDENCE, change_grounding_text(PID, CID))
         self.assertEqual(self.challenge()["merged"], ["GAP-APROBACION-AUSENCIA"])
 
@@ -166,7 +167,7 @@ class Gate(ChallengeCase):
 
     def test_paths(self):
         paths = change_channel_paths(self.base, CID)
-        folder = self.base / "01_discovery" / CID
+        folder = layout.artifact_path(self.base, "discovery_dir", change=CID)
         self.assertEqual(set(paths), {"gaps", "challenge_report", "scrutiny_report", "annotation_log", "annotations",
                                       "challenges", "scrutiny", "sweep_log"})
         self.assertEqual(paths["sweep_log"], folder / "agent_sweep_log.md")
@@ -176,7 +177,7 @@ class Gate(ChallengeCase):
         forget_read_snapshots()
         result = apply_challenge(PID, self.payload(finding(evidence="ordenar el alta de proveedores")))
         self.assertNotIn("change_id", result)
-        self.assertTrue((self.base / "01_discovery" / "challenge_report.md").is_file())
+        self.assertTrue((layout.artifact_path(self.base, "challenge_report")).is_file())
 
 
 if __name__ == "__main__":

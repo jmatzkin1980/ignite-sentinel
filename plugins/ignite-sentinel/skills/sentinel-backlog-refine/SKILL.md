@@ -9,15 +9,15 @@ Use this skill when the backlog already exists and an agent has a proposed impro
 
 ## Workflow
 
-1. Inspect `workspaces/PROJECT_ID/04_backlog/EPIC-001.md`, relevant `US-NNN.md` files, `03_specs/units/SPEC-U-NNN.md`, and focused context packs.
+1. Inspect `workspaces/<CLIENT>/projects/PROJECT_ID/3_deliverables/backlog/EPIC-001.md`, relevant `US-NNN.md` files, `3_deliverables/specs/units/SPEC-U-NNN.md`, and focused context packs.
 2. Create a JSON source file with `proposals[]` following `sentinel/schemas/backlog_refinement.schema.json`.
 3. Run `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /refine-backlog PROJECT_ID --source PATH`.
-4. Review `workspaces/PROJECT_ID/04_backlog/refinements/refinement_report.md`. If no proposal is accepted the command exits 3 and changes nothing but that report; its message lists why each proposal was refused.
+4. Review `workspaces/<CLIENT>/projects/PROJECT_ID/2_work/refinements/refinement_report.md`. If no proposal is accepted the command exits 3 and changes nothing but that report; its message lists why each proposal was refused.
 5. Report accepted and rejected proposals. Do not edit generated backlog artifacts by hand.
 
 ## Proposal Rules
 
-- Every proposal must include verbatim `citations[]` from local source-of-truth files.
+- Every proposal must include verbatim `citations[]` from local source-of-truth files (never a cross-read (`2_work/crosses/`, `2_work/crosses.md`) or a `gaps.md`: they are Sentinel's reading and the questions, not evidence).
 - Optional `discarded_alternative` may capture `{ "option": "...", "reason": "..." }` when another option was considered and rejected; include it only when it adds BA decision context.
 - Use only existing story IDs and `SPEC-U-*` IDs unless the proposal kind is `missing-story`.
 - Do not propose refinements over `[PENDING INPUT]` stories or pending Spec Units.
@@ -57,9 +57,9 @@ A refinement is an event: `EVT-nnn` in a project (since 0.44.0) and also with `-
 
 When the BA is working on one change (a request that modifies a system that already exists), refine the stories of that change instead of the project's. In chat: "refine this change's stories" or "this story of CHG-001 is too big". Behind it, run `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /refine-backlog PROJECT_ID --source PATH --change CHG-NNN`, after `/backlog --change` and `/quality --change` have run.
 
-- `target_stories` are stories of that change (`04_backlog/US-NNN.md` with `change: CHG-NNN`), and `source_units` are units the change owns: those of the change and of its releases. A story or unit of the project, or of another change, is refused.
+- `target_stories` are stories of that change (`3_deliverables/backlog/US-NNN.md` with `change: CHG-NNN`), and `source_units` are units the change owns: those of the change and of its releases. A story or unit of the project, or of another change, is refused.
 - Citations are verbatim lines of the change's own text: its request, brief, specs, stories and context packs. The project's raw input is not part of it.
-- The proposals open in the change (`04_backlog/CHG-NNN/refinements/`), with their own report. `/refine-backlog PROJECT_ID` without `--change` leaves the stories of a change alone, and a refinement of the change makes its quality audit stale: run `/quality PROJECT_ID --change CHG-NNN` again.
+- The proposals open in the change (`4_changes/CHG-NNN/2_work/refinements/`), with their own report. `/refine-backlog PROJECT_ID` without `--change` leaves the stories of a change alone, and a refinement of the change makes its quality audit stale: run `/quality PROJECT_ID --change CHG-NNN` again.
 - If `/specs --change` regenerated the units after the backlog, the backlog of the change is behind: the command refuses ("The backlog of CHG-NNN is missing or behind") and names `/backlog PROJECT_ID --change CHG-NNN`, as `/quality --change` does.
 - In a workspace that only has changes, the form without `--change` refuses (the project has no `EPIC-001` and its health is not clean); use `--change`. `--release` is not accepted.
 
@@ -95,4 +95,4 @@ The example of `/refine-backlog --change`: it is parsed by the real validator in
 - **Citation rejection loop:** when the runtime rejects a citation, never paraphrase the quote to make it pass. Re-read the source and shorten to the exact verbatim substring (typos included; never translate or normalize), or drop the finding. Evidence or silence applies to your proposals too.
 - **Severity rubric** (when your payload carries `severity`): does it block understanding the scope? `critical`/`high`. Does it invalidate downstream decisions (brief, specs, backlog)? `high`. Is it a refinement the BA can safely defer? `medium`/`low`. Critical/high open gaps block maturity — assign severity for the lifecycle, not for emphasis.
 - **Project language:** write client-facing text (`question` fields, narrative paragraphs) in the workspace's `project_language` (`sentinel.config.yaml`); citations always stay verbatim in their original language.
-- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `00_raw/` into context.
+- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `1_sources/` into context.

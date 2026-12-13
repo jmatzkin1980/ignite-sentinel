@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -56,28 +57,27 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         self.story = _change_story_ids(self.base, CID)[0]
 
     def test_change_refine_without_epic_001(self):
-        self.assertFalse((self.base / "04_backlog" / "EPIC-001.md").exists())
+        self.assertFalse((layout.artifact_path(self.base, "backlog_item", name="EPIC-001")).exists())
         out = run_ok(["refine-backlog", "BORR", "--source", source("p.json", [missing_story(self.unit)]), "--change", CID])
         result = json.loads(out)
         self.assertEqual(result["accepted"], ["BREF-001"])
         self.assertEqual(result["change_id"], CID)
-        folder = self.base / "04_backlog" / CID / "refinements"
-        self.assertTrue((folder / "accepted_refinements.json").is_file())
-        report = (folder / "refinement_report.md").read_text(encoding="utf-8")
+        self.assertTrue(layout.artifact_path(self.base, "accepted_refinements", change=CID).is_file())
+        report = layout.artifact_path(self.base, "refinement_report", change=CID).read_text(encoding="utf-8")
         self.assertTrue(report.startswith("# Backlog Refinement Report - BORR / CHG-001"))
-        self.assertIn("## Agent Backlog Refinements", (self.base / "04_backlog" / "EPIC-CHG-001.md").read_text(encoding="utf-8"))
-        state = read_json(self.base / "state.json", {})
+        self.assertIn("## Agent Backlog Refinements", (layout.artifact_path(self.base, "backlog_item", name="EPIC-CHG-001")).read_text(encoding="utf-8"))
+        state = read_json(self.base / layout.rel("state"), {})
         self.assertEqual(state["changes"][CID]["refinements"]["count"], 1)
         self.assertEqual(state["changes"][CID]["refinements"]["last_id"], result["event_id"])
         self.assertNotIn("backlog_refinement_count", state)
-        graph = (self.base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.base, "graph")).read_text(encoding="utf-8")
         self.assertIn('"relation": "refined_by"', graph)
 
     def test_change_refine_targets_a_story_of_the_change(self):
         proposal = {"kind": "reslice", "target_stories": [self.story], "source_units": [self.unit],
                     "recommendation": "Keep the draft story small.", "rationale": "One observable result.", "citations": [QUOTE]}
         run_ok(["refine-backlog", "BORR", "--source", source("p.json", [proposal]), "--change", CID])
-        story = (self.base / "04_backlog" / f"{self.story}.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(self.base, "backlog_dir") / f"{self.story}.md").read_text(encoding="utf-8")
         self.assertIn("BREF-001", story)
         self.assertIn("## Agent Backlog Refinements", story)
 
@@ -89,13 +89,13 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
 
     def test_refinements_dir_is_not_a_release(self):
         """RF 4: `04_backlog/CHG-nnn/refinements/` is not a release folder (7d read every `r*`)."""
-        folder = self.base / "04_backlog" / CID / "refinements"
+        folder = layout.artifact_path(self.base, "refinements_dir", change=CID)
         folder.mkdir(parents=True)
         (folder / "stories.md").write_text(f"| [{self.story}](../../{self.story}.md) | x |\n", encoding="utf-8")
         self.assertEqual(_release_story_ids(self.base, CID, None), set())
         before = grouped.run_backlog("BORR", CID)["stories"]
         self.assertEqual(before, grouped.run_backlog("BORR", CID)["stories"])
-        self.assertFalse(list((self.base / "04_backlog" / CID).glob("r[0-9]*")))
+        self.assertFalse(list((layout.artifact_path(self.base, "backlog_dir", change=CID)).glob("r[0-9]*")))
 
     def test_refine_change_makes_quality_stale(self):
         """RF 5: a refinement that touches a story of the change leaves the quality verdict of 8a behind."""
@@ -115,12 +115,12 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         dropped = next(u for u in units if u["id"] != self.unit)
         dropped["path"].unlink()
         forget_read_snapshots()
-        snapshot = {p: p.read_bytes() for p in (self.base / "04_backlog").rglob("*") if p.is_file()}
+        snapshot = {p: p.read_bytes() for p in (layout.artifact_path(self.base, "backlog_dir")).rglob("*") if p.is_file()}
         with self.assertRaises(GateRefusal) as caught:
             apply_backlog_refinement("BORR", Path(source("b.json", [missing_story(self.unit)])), CID)
         self.assertEqual(str(caught.exception), "El backlog de CHG-001 falta o está atrasado")
         self.assertEqual(caught.exception.next_step, "/backlog BORR --change CHG-001")
-        self.assertEqual({p: p.read_bytes() for p in (self.base / "04_backlog").rglob("*") if p.is_file()}, snapshot)
+        self.assertEqual({p: p.read_bytes() for p in (layout.artifact_path(self.base, "backlog_dir")).rglob("*") if p.is_file()}, snapshot)
         code, _out = refine("BORR", "b2.json", [missing_story(self.unit)])
         self.assertEqual(code, 4)  # a gate refusal from the CLI too
 
@@ -147,15 +147,15 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         """M5 (review inc 8b): a record that targets a story outside the change (a 0.39 project refinement) is not rendered into it."""
         from sentinel.backlog.refinement import render_backlog_refinements
 
-        other = self.base / "04_backlog" / "US-950.md"
+        other = layout.artifact_path(self.base, "backlog_item", name="US-950")
         other.write_text("---\nid: US-950\n---\n\n# US-950\n", encoding="utf-8")
         before = other.read_bytes()
-        epic = self.base / "04_backlog" / "EPIC-CHG-001.md"
+        epic = layout.artifact_path(self.base, "backlog_item", name="EPIC-CHG-001")
         record = {"id": "BREF-009", "kind": "reslice", "target_stories": ["US-950", self.story], "source_units": [self.unit],
                   "recommendation": "Keep it small.", "rationale": "One result.", "citations": [QUOTE], "status": "accepted"}
         render_backlog_refinements(self.base, [record], epic, story_ids={self.story})
         self.assertEqual(other.read_bytes(), before)
-        self.assertIn("## Agent Backlog Refinements", (self.base / "04_backlog" / f"{self.story}.md").read_text(encoding="utf-8"))
+        self.assertIn("## Agent Backlog Refinements", (layout.artifact_path(self.base, "backlog_dir") / f"{self.story}.md").read_text(encoding="utf-8"))
 
     def test_change_unit_texts_joins_the_units_of_the_change(self):
         texts = change_unit_texts("BORR", CID)
@@ -163,12 +163,12 @@ class BorrWithBacklog(SnapshotWorkspaceCase):
         self.assertTrue(all(text.strip() for text in texts.values()))
 
     def test_change_unit_texts_adds_the_units_of_every_release(self):
-        release = self.base / "03_specs" / CID / "r1" / "units"
+        release = layout.artifact_path(self.base, "units_dir", change=CID, release="r1")
         release.mkdir(parents=True)
         own = read_change_units("BORR", CID)[0]
         text = own["path"].read_text(encoding="utf-8").replace(own["id"], "SPEC-U-901")
         (release / "SPEC-U-901.md").write_text(text, encoding="utf-8")
-        changes = read_json(self.base / "state.json", {})["changes"]
+        changes = read_json(self.base / layout.rel("state"), {})["changes"]
         changes[CID]["backlog_releases"] = {"r1": {"stories": [self.story]}}
         update_state("BORR", changes=changes)
         forget_read_snapshots()
@@ -191,7 +191,7 @@ class BorrWithoutBacklog(SnapshotWorkspaceCase):
             apply_backlog_refinement("BORR", path, CID)
         self.assertEqual(str(caught.exception), "CHG-001 todavía no tiene backlog para refinar")
         self.assertEqual(caught.exception.next_step, "/backlog BORR --change CHG-001")
-        changes = read_json(workspace_path("BORR") / "state.json", {})["changes"]
+        changes = read_json(workspace_path("BORR") / layout.rel("state"), {})["changes"]
         changes[CID]["language"] = "en"
         update_state("BORR", changes=changes)
         forget_read_snapshots()
@@ -208,7 +208,7 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
         grouped.GroupedRemovedBacklog.build_workspace.__func__(cls)
         run_ok(["backlog", "MIX", "--change", cls.cid])
         # D-06 (0.43.0): a Stale story stops /refine-backlog; the fixture removed units, so the BA reviews them back to Draft
-        for story, item in sorted(read_json(workspace_path("MIX") / "state.json", {}).get("story_lifecycle", {}).items()):
+        for story, item in sorted(read_json(workspace_path("MIX") / layout.rel("state"), {}).get("story_lifecycle", {}).items()):
             if isinstance(item, dict) and item.get("status") == "Stale":
                 run_ok(["story-status", "MIX", "--story", story, "--set", "Draft"])
 
@@ -224,29 +224,30 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
         self.quote = lines[0]
 
     def project_stories(self) -> list[str]:
-        return sorted({p.stem for p in (self.base / "04_backlog").glob("US-*.md")} - self.own)
+        return sorted({p.stem for p in (layout.artifact_path(self.base, "backlog_dir")).glob("US-*.md")} - self.own)
 
     def test_change_refine_rejects_project_story_and_unit(self):
         """RF 2: the change validates against its own stories and units, never the project's."""
-        project_units = sorted({p.stem for p in (self.base / "03_specs" / "units").glob("SPEC-U-*.md")} - self.units)
+        project_units = sorted({p.stem for p in (layout.artifact_path(self.base, "units_dir")).glob("SPEC-U-*.md")} - self.units)
         self.assertTrue(project_units and self.project_stories())
         own_unit = sorted(self.units)[0]
-        before = {p.relative_to(self.base).as_posix(): p.read_bytes() for p in (self.base / "04_backlog").rglob("*") if p.is_file()}
+        before = {p.relative_to(self.base).as_posix(): p.read_bytes() for p in (layout.artifact_path(self.base, "backlog_dir")).rglob("*") if p.is_file()}
         proposal = {"kind": "reslice", "target_stories": [self.project_stories()[0]], "source_units": [own_unit],
                     "recommendation": "Split it.", "rationale": "Because.", "citations": [self.quote]}
         code, out = refine("MIX", "p1.json", [proposal], change=self.cid)
         self.assertNotEqual(code, 0)
-        report = (self.base / "04_backlog" / self.cid / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.base, "refinement_report", change=self.cid)).read_text(encoding="utf-8")
         self.assertIn("story does not exist", report)
         proposal = {"kind": "missing-story", "source_units": [project_units[0]], "recommendation": "Add it.",
                     "rationale": "Because.", "citations": [self.quote]}
         code, out = refine("MIX", "p2.json", [proposal], change=self.cid)
         self.assertNotEqual(code, 0)
-        report = (self.base / "04_backlog" / self.cid / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.base, "refinement_report", change=self.cid)).read_text(encoding="utf-8")
         self.assertIn("source unit does not exist", report)
-        after = {p.relative_to(self.base).as_posix(): p.read_bytes() for p in (self.base / "04_backlog").rglob("*") if p.is_file()}
+        after = {p.relative_to(self.base).as_posix(): p.read_bytes() for p in (layout.artifact_path(self.base, "backlog_dir")).rglob("*") if p.is_file()}
         added = set(after) - set(before)
-        self.assertEqual(added, {f"04_backlog/{self.cid}/refinements/refinement_report.md"})
+        report_rel = layout.rel("refinement_report", change=self.cid)  # v2: the report is in the change's 2_work, not the backlog
+        self.assertEqual(added, {report_rel} if report_rel.startswith(layout.rel("backlog_dir") + "/") else set())
         self.assertEqual({k: v for k, v in after.items() if k in before}, before)
         self.assertNotIn("refinements", get_change("MIX", self.cid))
 
@@ -257,7 +258,7 @@ class MixWithChangeBacklog(SnapshotWorkspaceCase):
                     "recommendation": "Split it.", "rationale": "Because.", "citations": [tcn.PROJECT_EARS]}
         code, out = refine("MIX", "p.json", [proposal], change=None)
         self.assertNotEqual(code, 0)
-        report = (self.base / "04_backlog" / "refinements" / "refinement_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.base, "refinement_report")).read_text(encoding="utf-8")
         self.assertIn("target story does not exist", report)
 
     def test_project_refine_edges_only_from_epic_001(self):

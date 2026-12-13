@@ -9,6 +9,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.slice_plan import generate_slice_plan
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class SlicePlanTests(unittest.TestCase):
@@ -17,7 +19,7 @@ class SlicePlanTests(unittest.TestCase):
         self.temp = Path(tempfile.mkdtemp())
         os.chdir(self.temp)
         self.assertEqual(main(["init", "PLAN", "--brief-version", "1"]), 0)
-        self.workspace = self.temp / "workspaces" / "PLAN"
+        self.workspace = workspace_path("PLAN", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -92,8 +94,8 @@ class SlicePlanTests(unittest.TestCase):
         }
 
         result = generate_slice_plan("PLAN", stories, readiness)
-        self.assertTrue((self.workspace / "04_backlog" / "SLICE-PLAN.md").exists())
-        plan = json.loads((self.workspace / "08_context_packs" / "slice_plan.json").read_text(encoding="utf-8"))
+        self.assertTrue((layout.artifact_path(self.workspace, "slice_plan_md")).exists())
+        plan = json.loads((layout.artifact_path(self.workspace, "slice_plan_json")).read_text(encoding="utf-8"))
 
         self.assertEqual(plan["phases"]["enabler_phase"][0]["story_id"], "US-003")
         wave_one = plan["phases"]["implementation_waves"][0]["stories"]

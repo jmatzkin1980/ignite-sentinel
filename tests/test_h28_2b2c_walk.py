@@ -23,6 +23,7 @@ from tests.inc9d_support import P, QUESTION_DIRTY, JsonBackend, coverage_gaps, o
 from tests import test_guide_scenarios_h28_prose_reanswer as prose
 from tests.test_guide_scenarios_h28_prose_reanswer import _ProseReanswer
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -51,11 +52,11 @@ class _RetiredRule:
         return ok("backlog", P).json
 
     def retired_units(self, gap_id: str) -> list[str]:
-        return sorted(path.stem for path in (self.ws / "03_specs" / "units").glob("SPEC-U-*.md")
+        return sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")
                       if f"retired_by: {gap_id}" in path.read_text(encoding="utf-8"))
 
     def lifecycle(self) -> dict[str, dict]:
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         return {k: v for k, v in state.get("story_lifecycle", {}).items() if isinstance(v, dict)}
 
     def test_answer_a_with_no_rule_left_retires_the_units_and_their_stories(self) -> None:
@@ -68,7 +69,7 @@ class _RetiredRule:
         self.assertEqual({item["status"] for item in stale.values()}, {"Stale"})
         self.assertEqual(sorted(backlog.get("retired_stories", {})), sorted(stale))
         for story in stale:
-            text = (self.ws / "04_backlog" / f"{story}.md").read_text(encoding="utf-8")
+            text = (layout.artifact_path(self.ws, "backlog_dir") / f"{story}.md").read_text(encoding="utf-8")
             self.assertIn(f"retired_by: {gap_id}", text, f"{story}.md does not say what retired it")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN", "a retired story blocks health")
 
@@ -125,7 +126,7 @@ class _ReleaseWalk:
         return ok("next", P).json["key"], status["next_action"]["key"], board, status["health"], ok("health", P).json["verdict"]
 
     def test_the_question_survives_replace_and_superseding_and_every_surface_names_it(self) -> None:
-        ok("sync", P, "--source", "input/minutes_prose.md")
+        ok("sync", P, "--source", "input/minutes_prose.md", "--kind", "meetings")
         self.regenerate()
         opened = [gap for gap, status in coverage_gaps() if status == "OPEN"]
         self.assertEqual(len(opened), 1, "the prose minute opened no question")
@@ -137,7 +138,7 @@ class _ReleaseWalk:
             ok("resolve-gaps", P, "--source", saved)
         self.assertEqual(self.regenerate().get("replaced_stories", {}), {}, "re-applying the saved answers replaced a story")
         Path("input/minutes_v2.md").write_text(Path("input/minutes_prose.md").read_text(encoding="utf-8") + "\n", encoding="utf-8")
-        ok("sync", P, "--source", "input/minutes_v2.md")
+        ok("sync", P, "--source", "input/minutes_v2.md", "--kind", "meetings")
         rows = ok("sources", P).json["registry"]
         source = {Path(row["paths"][0]).name: str(row["id"]) for row in rows if row.get("paths")}
         result = ok("sources", P, "--id", source["minutes_prose.md"], "--superseded-by", source["minutes_v2.md"],
@@ -171,6 +172,6 @@ class TestConfirmedSeriesDoesNotChange(unittest.TestCase):
             confirmed_series()
             ok("resolve-gaps", P, "--source", "input/other-answer.md")
             self.assertEqual(coverage_gaps(), [])
-            state = json.loads((workspace_path(P) / "state.json").read_text(encoding="utf-8"))
+            state = json.loads((workspace_path(P) / layout.rel("state")).read_text(encoding="utf-8"))
             self.assertEqual(state.get("coverage_questions", {}), {})
             self.assertEqual(state.get("ears_after_backlog", []), [])

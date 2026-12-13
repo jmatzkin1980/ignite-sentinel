@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.graph import add_edge, add_node
 from .core.io import read_json as core_read_json, write_text
 from .core.text import unique_path
@@ -19,15 +20,22 @@ from .workspace import read_json, state_path, update_state, utc_now, workspace_p
 
 DECISION_RISKS = {"low", "med", "medium", "high"}
 REVERSIBILITY_VALUES = {"easy", "moderate", "hard-to-reverse", "irreversible"}
-GROUNDING_GLOBS = (
-    "01_discovery/**/*.md",
-    "02_requirements/**/*.md",
-    "03_specs/**/*.md",
-    "04_backlog/**/*.md",
-    "05_quality/**/*.md",
-    "06_traceability/**/*.md",
-    "08_context_packs/**/*.md",
-)
+_GROUNDING_KEYS = ("discovery_dir", "requirements_dir", "specs_dir", "backlog_dir", "quality_dir", "traceability_dir", "packs_dir")
+
+
+def grounding_globs() -> tuple[str, ...]:
+    """The Markdown a cited decision may quote: what Sentinel derived (not the raw sources, not the /sync buckets).
+
+    The 0.5x folders hold the changes' artifacts too (the discovery folder holds `CHG-001/`...); in v2 those are the doors
+    ``2_work`` and ``3_deliverables`` of the project and of each change, plus the packs cache."""
+    if layout.ACTIVE == "legacy":
+        return tuple(f"{layout.rel(key)}/**/*.md" for key in _GROUNDING_KEYS)
+    doors = (layout.DOORS[1], layout.DOORS[2])
+    return (*(f"{door}/**/*.md" for door in doors), *(f"{layout.DOORS[3]}/*/{door}/**/*.md" for door in doors),
+            f"{layout.rel('packs_dir')}/**/*.md")
+
+
+GROUNDING_GLOBS = grounding_globs()
 
 
 def load_decision_source(source: Path, *, label: str) -> dict[str, Any]:
@@ -162,11 +170,14 @@ def parse_supersedes(item: dict[str, Any], decision_id: str) -> str:
 
 
 def workspace_grounding_text(base: Path) -> str:
+    from .evidence_scope import non_evidence
+
+    skip = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never what a decision quotes
     paths: list[Path] = []
     seen: set[str] = set()
-    for pattern in GROUNDING_GLOBS:
+    for pattern in grounding_globs():
         for path in sorted(base.glob(pattern)):
-            if not path.is_file():
+            if not path.is_file() or skip.covers(path):
                 continue
             key = str(path.resolve()).lower()
             if key in seen:
@@ -262,7 +273,7 @@ def register_gate_override(
     # IMP-342: validated as written; stored and rendered redacted and neutralized
     decisions = sanitize_payload(base, decisions)
 
-    override_dir = base / "06_traceability" / "gate_overrides"
+    override_dir = layout.artifact_path(base, "gate_overrides_dir")
     override_dir.mkdir(parents=True, exist_ok=True)
     scope = f"{gate}-{change_id}" if change_id else gate
     stored_source = unique_path(override_dir / f"{scope}-{source.stem}.json")

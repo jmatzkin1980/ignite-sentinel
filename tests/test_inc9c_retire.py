@@ -46,7 +46,7 @@ class RetiredSyncedSourceHealthTests(unittest.TestCase):
         (self.temp / "minutes.md").write_text(MINUTES, encoding="utf-8")
         _run(["init", PID, "--brief-version", "1"])
         _run(["ingest", PID, "--source", "raw.md"])
-        sync = _json(["sync", PID, "--source", "minutes.md"])
+        sync = _json(["sync", PID, "--source", "minutes.md", "--kind", "meetings"])
         self.source, self.event = sync["source_id"], sync["event_id"]
 
     def tearDown(self) -> None:

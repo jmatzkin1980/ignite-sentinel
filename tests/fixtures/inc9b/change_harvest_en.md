@@ -1,7 +1,7 @@
 # Harvest of the Purchasing backoffice
 
 ## B0 Inventory
-- doc: sad — 00_raw/06_baseline/sad.md
+- doc: sad — 1_sources/technology/sad.md
 
 ## B1 Architecture and components
 - [FACT sad:sad.md] The backoffice is deployed in three environments: development, staging and production.

@@ -2,16 +2,19 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from .core import layout
 from .core.markdown import parse_frontmatter
 from .technique_registry import normalize_respondent_profile
 
-DOMAIN_CONTEXT_FOLDERS = {
-    "business": "00_raw/01_business_context",
-    "technical": "00_raw/02_technology_context",
-    "design": "00_raw/03_design_context",
-    "quality": "00_raw/04_quality_context",
-    "interactions": "00_raw/05_interactions",
-}
+# H29a (spec §3.1): the domain context is the kinds of `1_sources/` that are not the client's request flow (request,
+# answers, meetings, unsorted), in the order the 0.5x context folders were read (the first declared profile wins).
+_CONTEXT_ORDER = ("product", "technology", "design", "quality", "conversations", "regulations")
+
+
+def domain_context_kinds() -> tuple[str, ...]:
+    return tuple(kind for kind in _CONTEXT_ORDER if kind in layout.kinds())
+
+
 DOMAIN_CONTEXT_PATTERNS = ("*.md", "*.txt", "*.html", "*.htm")
 
 
@@ -22,8 +25,8 @@ def respondent_profile_from_domain_context(base: Path) -> str | None:
     ``respondent_profile: technical`` or ``respondent_profile: business``.
     Free text, domain folder names, roles, and titles are intentionally ignored.
     """
-    for folder in DOMAIN_CONTEXT_FOLDERS.values():
-        root = base / folder
+    for kind in domain_context_kinds():
+        root = layout.sources_dir(base, kind)
         if not root.exists():
             continue
         for pattern in DOMAIN_CONTEXT_PATTERNS:

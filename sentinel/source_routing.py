@@ -47,8 +47,26 @@ def authorities() -> tuple[str, ...]:
     return tuple(routing_data()["authorities"])
 
 
+def _is_legacy_citation(key: str) -> bool:
+    """A 0.5x citation (`workspaces/<id>/<0.5x folder>/`): a registry written before the flip keeps its own reading."""
+    from .core import layout
+
+    # the 0.5x top folders Sentinel wrote (the raw root held client material, which is never an own artifact)
+    folders = {entry.legacy.split("/", 1)[0] for entry in layout.CATALOG.values() if entry.legacy and "/" in entry.legacy}
+    folders = {f for f in folders if f[:1].isdigit()} - {layout.CATALOG["sources_root"].legacy}
+    pattern = r"(?:^|/)workspaces/[^/]+/(?:" + "|".join(sorted(re.escape(f) for f in folders)) + ")/"
+    return bool(re.search(pattern, key.replace("\\", "/")))
+
+
 def is_own_artifact_key(key: str) -> bool:
     """A path Sentinel wrote: a governed artifact folder or a generated change report."""
+    from .core import layout
+
+    if layout.ACTIVE == "v2" and not _is_legacy_citation(key):
+        text = key.replace("\\", "/")
+        if not re.search(r"(?:^|/)workspaces/[^/]+/projects/[^/]+/", text):
+            text = re.sub(r"^(?:.*/)?workspaces/[^/]+/", "", text)  # a flat citation (`workspaces/<id>/...`)
+        return layout.is_own_artifact(text)
     return bool(re.search(routing_data()["own_artifact_path_pattern"], key.replace("\\", "/")))
 
 
@@ -59,7 +77,17 @@ def default_authority(kind: str, key: str = "") -> str:
     name = Path(key).name.lower()
     if name and re.search(data["example_name_pattern"], name):
         return "example"
-    return str(data["authority_by_kind"].get(kind, "unclassified"))
+    from .core import layout
+
+    spec = layout.kinds().get(kind)
+    if spec is not None:  # H29a: the kind registry (spec §3.1) is the one table of default authorities
+        return spec.authority
+    return str(data["authority_by_kind"].get(kind, "unclassified"))  # a 0.5x kind, read only from a legacy row
+
+
+def role_authority(role: str) -> str:
+    """The authority a declared change role gives a row that has none of its own (spec §3.1: `by_role`)."""
+    return str(routing_data()["authority_by_role"].get(role, "unclassified"))
 
 
 def row_authority(row: dict[str, Any]) -> str:
@@ -69,7 +97,7 @@ def row_authority(row: dict[str, Any]) -> str:
     kind = str(row.get("kind", "external"))
     events = row.get("events") or []
     if kind == "external" and events and events[0].get("via") in {"initial_ingested", "change_ingested"}:
-        kind = "client_requirement"  # /ingest takes the client requirement, wherever the file sits
+        kind = "request"  # /ingest takes the client requirement, wherever the file sits
     return default_authority(kind, (row.get("paths") or [""])[0])
 
 
@@ -190,9 +218,13 @@ def resolve_precedence(scope: str, candidates: list[dict[str, str]], config: dic
     data = routing_data()
     excluded: list[dict[str, str]] = []
     eligible: list[dict[str, str]] = []
+    from .core import layout
+
     for candidate in candidates:
         authority = candidate["authority"]
-        if authority in data["never_authority"]:
+        if candidate.get("kind") == layout.UNSORTED:  # H29a (spec §3.2.3): not sorted yet, out of precedence
+            excluded.append({**candidate, "why": "unsorted: give it a kind with /sources --id F-NN --kind KIND"})
+        elif authority in data["never_authority"]:
             excluded.append({**candidate, "why": "echo: an own artifact is never an authority"})
         elif authority in data["only_in_scope"] and scope not in data["only_in_scope"][authority]:
             excluded.append({**candidate, "why": f"{authority} only has authority in {', '.join(data['only_in_scope'][authority])}"})
@@ -239,16 +271,31 @@ def row_delta(row: dict[str, Any], manifest: dict[str, Any]) -> DeltaStatus:
     return DeltaStatus.ADDED
 
 
-def deletable(row: dict[str, Any], exists) -> tuple[bool, list[str]]:
-    """Three conditions: extraction saved, every cell closed, row closed."""
+def row_originals(row: dict[str, Any], manifest: dict[str, Any]) -> list[str]:
+    """The originals a row may let go of: the outside files copied into `1_sources/` (H29a, records `outside_origin`).
+
+    A 0.5x row with copies names its originals in `paths`. A file registered in place has none: it is the source."""
+    if row.get("copies"):
+        return list(row.get("paths", []))
+    return [key for key, record in (manifest.get("sources") or {}).items()
+            if isinstance(record, dict) and record.get("status") == "outside_origin"
+            and record.get("source_id") == row.get("id")]
+
+
+def deletable(row: dict[str, Any], exists, originals: list[str] | None = None) -> tuple[bool, list[str]]:
+    """Three conditions: extraction saved, every cell closed, row closed; and an outside original to let go of."""
     missing: list[str] = []
-    if not any(exists(copy) for copy in row.get("copies", [])):
+    saved = row.get("copies") or ([] if originals is None else row.get("paths", []))
+    originals = list(row.get("paths", [])) if originals is None else originals
+    if not any(exists(path) for path in saved):
         missing.append("no saved extraction")
     if pending_cells(row):
         missing.append(f"{len(pending_cells(row))} cell(s) pending")
     if row.get("lifecycle") != "closed":
         missing.append("row still open")
-    if not any(exists(path) for path in row.get("paths", [])):
+    if not originals:
+        missing.append("no outside original: the file in 1_sources is the source")
+    elif not any(exists(path) for path in originals):
         missing.append("original already gone")
     return (not missing, missing)
 
@@ -270,8 +317,9 @@ def closing_report(manifest: dict[str, Any], exists) -> dict[str, Any]:
             })
         if row.get("migrated") and not row.get("impact"):
             continue
-        ok, missing = deletable(row, exists)
-        entry = {"source_id": row["id"], "paths": [p for p in row.get("paths", []) if exists(p)]}
+        originals = row_originals(row, manifest)
+        ok, missing = deletable(row, exists, originals)
+        entry = {"source_id": row["id"], "paths": [p for p in originals if exists(p)]}
         if ok:
             ready.append(entry)
         else:

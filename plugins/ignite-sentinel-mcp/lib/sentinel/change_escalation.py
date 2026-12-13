@@ -88,10 +88,10 @@ def escalation_warnings(project_id: str, change_id: str) -> list[dict]:
 def _confirmed_series_releases(project_id: str, change_id: str) -> list[str]:
     """The release ids of the confirmed series of the change; [] when it has none."""
     from .core.io import read_json
-    from .series_scope import series_dir
+    from .series_scope import series_file
     from .workspace import workspace_path
 
-    partition = read_json(series_dir(workspace_path(project_id), change_id) / "partition.json", None)
+    partition = read_json(series_file(workspace_path(project_id), "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         return []
     releases = partition.get("releases")

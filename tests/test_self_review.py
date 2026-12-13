@@ -9,6 +9,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 ROOT = Path(__file__).parent
@@ -31,7 +33,7 @@ class SelfReviewTest(unittest.TestCase):
         self.assertEqual(main(["maturity", "SREV"]), 0)
         self.assertEqual(main(["specs", "SREV"]), 0)
 
-        prd = self.temp / "workspaces" / "SREV" / "03_specs" / "prd.md"
+        prd = layout.artifact_path(workspace_path("SREV", self.temp), "prd")
         quote = next(line.strip() for line in prd.read_text(encoding="utf-8").splitlines() if "billing" in line.lower())
         source = self.temp / "self-review.json"
         source.write_text(
@@ -65,14 +67,14 @@ class SelfReviewTest(unittest.TestCase):
 
         self.assertEqual(main(["self-review", "SREV", "--source", str(source)]), 0)
 
-        base = self.temp / "workspaces" / "SREV"
-        gaps = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        base = workspace_path("SREV", self.temp)
+        gaps = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
         self.assertIn("GAP-SELF-REVIEW-ROLLBACK", gaps)
         self.assertIn("self-review", gaps)
 
-        report = (base / "03_specs" / "self_review" / "self_review_report.md").read_text(encoding="utf-8")
-        register = (base / "03_specs" / "self_review" / "decision_register.md").read_text(encoding="utf-8")
-        graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        report = (layout.artifact_path(base, "self_review_dir", name="self_review_report.md")).read_text(encoding="utf-8")
+        register = (layout.artifact_path(base, "self_review_dir", name="decision_register.md")).read_text(encoding="utf-8")
+        graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
         state = read_workspace_state(base)
 
         self.assertIn("GAP-SELF-REVIEW-ROLLBACK", report)

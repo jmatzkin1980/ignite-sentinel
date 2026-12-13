@@ -10,7 +10,7 @@ Use this skill after backlog generation.
 ## Workflow
 
 1. Run `python -m sentinel /quality PROJECT_ID`.
-2. Review `workspaces/PROJECT_ID/05_quality/`, especially `backlog_readiness_audit.md`.
+2. Review `workspaces/<CLIENT>/projects/PROJECT_ID/3_deliverables/tests/`, especially `backlog_readiness_audit.md`.
 3. Run `python -m sentinel /trace PROJECT_ID` to confirm `US -> TC` coverage.
 4. Run `python -m sentinel /health PROJECT_ID`.
 
@@ -24,7 +24,7 @@ Use this skill after backlog generation.
 
 ## Change (`--change CHG-NNN`)
 
-`python -m sentinel /quality PROJECT_ID --change CHG-NNN` (IMP-431) audits only the stories that change wrote (`04_backlog/US-*.md` with `change: CHG-NNN`) and writes `05_quality/CHG-NNN/` (`TC-nnn.md`, `backlog_readiness_audit.md`) in the change's language.
+`python -m sentinel /quality PROJECT_ID --change CHG-NNN` (IMP-431) audits only the stories that change wrote (`3_deliverables/backlog/US-*.md` with `change: CHG-NNN`) and writes `4_changes/CHG-NNN/3_deliverables/tests/` (`TC-nnn.md`, `backlog_readiness_audit.md`) in the change's language.
 
 - It needs the change's backlog to be current: `/backlog PROJECT_ID --change CHG-NNN` first. A change with a confirmed series audits the stories of every release already derived.
 - The verdict (`PASS` / `PARTIAL` / `ATTENTION`) lives in `state.changes[CHG-NNN].quality`, never in the project's `phase` or `health`; it stays current until a story of the change is edited or regenerated, then `/next --change` asks for `/quality --change` again.

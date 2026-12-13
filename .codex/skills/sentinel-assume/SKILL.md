@@ -11,9 +11,9 @@ Use this skill when the BA decides to proceed with an explicit assumption instea
 
 Read only the local project artifacts needed for the assumption:
 
-- `workspaces/PROJECT_ID/01_discovery/gaps.md`
-- `workspaces/PROJECT_ID/01_discovery/knowledge_state.md`
-- relevant raw/domain/change evidence under `00_raw/`, `01_discovery/`, `02_requirements/`, or `07_changes/`
+- `workspaces/<CLIENT>/projects/PROJECT_ID/2_work/gaps.md`
+- `workspaces/<CLIENT>/projects/PROJECT_ID/2_work/knowledge_state.md`
+- relevant raw/domain/change evidence under `1_sources/`, `2_work/` or `3_deliverables/brief/` (never a cross-read (`2_work/crosses/`, `2_work/crosses.md`) or a `gaps.md`: they are Sentinel's reading and the questions, not evidence)
 
 Do not use web or remote sources for client/project content.
 
@@ -71,11 +71,11 @@ Run from the repository root:
 python -m sentinel /assume PROJECT_ID --source PATH
 ```
 
-Report accepted assumption IDs, skipped duplicates, risk summary, linked gaps, `01_discovery/assumptions.md`, and refreshed `knowledge_state.md`. When any assumption carries a `risk_category`, `assumptions.md` groups its register by category (rows without one fall under "Uncategorized") and the development readiness matrix (`/maturity`) reports coverage per category alongside its existing per-lens coverage.
+Report accepted assumption IDs, skipped duplicates, risk summary, linked gaps, `2_work/assumptions.md`, and refreshed `knowledge_state.md`. When any assumption carries a `risk_category`, `assumptions.md` groups its register by category (rows without one fall under "Uncategorized") and the development readiness matrix (`/maturity`) reports coverage per category alongside its existing per-lens coverage.
 
 ## Cheapest-Test Candidates (IMP-182)
 
-When an assumption reaches the **test before advancing** signal (high risk × high uncertainty) and carries a local cited basis, the runtime proposes 1-3 **cited cheapest-test candidates** — the smallest experiment that would validate it — shaped by its Cagan `risk_category` (`value` → problem interview, `usability` → low-fi prototype, `viability` → business/stakeholder check, `feasibility` → timeboxed spike). They render as a `## Cheapest validation candidates` section in `01_discovery/assumptions.md` and as `cheapest_test_candidates` in `08_context_packs/assumptions_projection.json`.
+When an assumption reaches the **test before advancing** signal (high risk × high uncertainty) and carries a local cited basis, the runtime proposes 1-3 **cited cheapest-test candidates** — the smallest experiment that would validate it — shaped by its Cagan `risk_category` (`value` → problem interview, `usability` → low-fi prototype, `viability` → business/stakeholder check, `feasibility` → timeboxed spike). They render as a `## Cheapest validation candidates` section in `2_work/assumptions.md` and as `cheapest_test_candidates` in `.sentinel/state/discovery/assumptions_projection.json`.
 
 These are the exact same contract as gap candidate options (IMP-113), mirrored for assumptions:
 
@@ -91,7 +91,7 @@ In a change (`/assume PROJECT_ID --change CHG-NNN --source PATH`) the BA decides
 - `justification`: a verbatim quote of a local source of the change, never of the assumptions register itself.
 - `validate_with` (optional): who or what area validates it; default the owner.
 
-Register it only when the BA said to proceed with the risk, and transcribe their words; never assume for them. The register is `01_discovery/CHG-nnn/assumptions.md` (the project's `assumptions.md` is not touched).
+Register it only when the BA said to proceed with the risk, and transcribe their words; never assume for them. The register is `4_changes/CHG-NNN/2_work/assumptions.md` (the project's `assumptions.md` is not touched).
 
 Life cycle, always with the BA's reason in their words:
 
@@ -128,4 +128,4 @@ The example of `/assume --change`: one item per assumption; it is parsed by the 
 - **Citation rejection loop:** when the runtime rejects a citation, never paraphrase the quote to make it pass. Re-read the source and shorten to the exact verbatim substring (typos included; never translate or normalize), or drop the finding. Evidence or silence applies to your proposals too.
 - **Severity rubric** (when your payload carries `severity`): does it block understanding the scope? `critical`/`high`. Does it invalidate downstream decisions (brief, specs, backlog)? `high`. Is it a refinement the BA can safely defer? `medium`/`low`. Critical/high open gaps block maturity — assign severity for the lifecycle, not for emphasis.
 - **Project language:** write client-facing text (`question` fields, narrative paragraphs) in the workspace's `project_language` (`sentinel.config.yaml`); citations always stay verbatim in their original language.
-- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `00_raw/` into context.
+- **Focus first:** in large workspaces, run `/retrieve PROJECT_ID --query "TOPIC" --workflow WORKFLOW --write-pack` and work from the focus pack instead of reading all of `1_sources/` into context.

@@ -25,6 +25,8 @@ from sentinel.discovery import (
     parse_gap_rows,
     validate_scrutiny_gaps,
 )
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Ops Console\n\n"
@@ -113,7 +115,7 @@ class ProbeLifecycleTests(unittest.TestCase):
         self.src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "PRB", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "PRB", "--source", str(self.src)]), 0)
-        self.ws = self.temp / "workspaces" / "PRB"
+        self.ws = workspace_path("PRB", self.temp)
         units = sorted(known_requirement_unit_ids(self.ws))
         self.assertTrue(units, "ingest should extract at least one Requirement Unit")
         self.unit = units[0]
@@ -143,18 +145,18 @@ class ProbeLifecycleTests(unittest.TestCase):
         self.assertIn("GAP-PROBE-METRIC-SOURCE", result["merged"])
         self.assertIn("probe_id", result)
 
-        gaps_md = (self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps_md.splitlines() if line.startswith("| GAP-PROBE-METRIC-SOURCE"))
         parsed = parse_gap_rows(row)[0]
         self.assertEqual(parsed.get("origin"), "implementability-probe", row)
         self.assertEqual(parsed.get("unit"), self.unit, row)
 
-        report = (self.ws / "01_discovery" / "implementability_probe_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(self.ws, "probe_report")).read_text(encoding="utf-8")
         self.assertIn("Implementability Probe Report", report)
         self.assertIn(f"Unit: `{self.unit}`", report)
         self.assertIn("non-inferable-gap", report)
 
-        graph = (self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "implementability_probe"', graph)
         self.assertIn('"relation": "probed_by"', graph)
 
@@ -191,7 +193,7 @@ class ProbeLifecycleTests(unittest.TestCase):
         result = apply_scrutiny("PRB", path)
         self.assertEqual(result["mode"], "scrutiny")
         self.assertIn("scrutiny_id", result)
-        self.assertTrue((self.ws / "01_discovery" / "scrutiny_report.md").exists())
+        self.assertTrue((layout.artifact_path(self.ws, "scrutiny_report")).exists())
 
 
 if __name__ == "__main__":

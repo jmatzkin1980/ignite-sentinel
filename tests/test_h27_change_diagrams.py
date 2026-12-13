@@ -6,6 +6,7 @@ import io
 import json
 import sys
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -34,10 +35,10 @@ class ChangeDiagramsCase(SyncCase):
 
     def test_change_diagrams_need_no_project_brief(self) -> None:
         run_ok(["view", PID, "--artifact", "diagrams", "--change", CID])
-        views = workspace_path(PID) / "08_context_packs" / "views"
+        views = layout.artifact_path(workspace_path(PID), "views_dir", change=CID)
         self.assertTrue((views / f"{CID}-diagrams.html").is_file())
-        self.assertFalse((views / "diagrams.html").exists())
-        self.assertFalse((workspace_path(PID) / "02_requirements" / "project-brief.md").exists())
+        self.assertFalse((layout.artifact_path(workspace_path(PID), "views_dir") / "diagrams.html").exists())
+        self.assertFalse((layout.artifact_path(workspace_path(PID), "brief")).exists())
 
     def read_code(self) -> None:
         """A second harvest of the change that reads code: `repo:` makes `sad-compras` a system that exists."""
@@ -82,14 +83,14 @@ class ChangeDiagramsCase(SyncCase):
     def test_change_prototype_views(self) -> None:
         run_ok(["prototype", PID, "--inventory", "--change", CID])
         run_ok(["view", PID, "--artifact", "prototype", "--change", CID])
-        self.assertTrue((workspace_path(PID) / "08_context_packs" / "views" / f"{CID}-prototype.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", change=CID) / f"{CID}-prototype.html").is_file())
         code, text = run_code(["view", PID, "--artifact", "prd", "--change", CID])
         self.assertNotEqual(code, 0)
         self.assertIn("--change sólo admite", text)
 
     def test_change_manual_and_trace_views(self) -> None:
         run_ok(["prototype", PID, "--inventory", "--change", CID])
-        inventory = json.loads((workspace_path(PID) / "02_requirements" / CID / "prototype" / "inventory.json").read_text(encoding="utf-8"))
+        inventory = json.loads((layout.artifact_path(workspace_path(PID), "prototype_inventory_json", change=CID)).read_text(encoding="utf-8"))
         proto = inventory["prototypes"][0]
         screen = proto["screens"][0]
         purpose = "Review the approvals from {{" + screen["elements"][0]["id"] + "}}."
@@ -97,7 +98,7 @@ class ChangeDiagramsCase(SyncCase):
         manual.write_text(json.dumps({"prototype": proto["source"], "screens": [{"screen": screen["id"], "purpose": purpose}]}), encoding="utf-8")
         run_ok(["prototype", PID, "--manual", "--source", str(manual), "--change", CID])
         run_ok(["view", PID, "--artifact", "prototype-manual", "--change", CID])
-        self.assertTrue((workspace_path(PID) / "08_context_packs" / "views" / f"{CID}-prototype-manual.html").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "views_dir", change=CID) / f"{CID}-prototype-manual.html").is_file())
 
     def test_project_view_of_a_change_only_workspace_still_refused(self) -> None:
         code, _ = run_code(["view", PID, "--artifact", "diagrams"])

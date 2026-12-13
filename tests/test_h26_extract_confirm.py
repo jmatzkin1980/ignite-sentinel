@@ -25,6 +25,7 @@ from sentinel.extraction.inventory import build_inventory  # noqa: E402
 from sentinel.extraction.proposals import load_proposals, record_proposals  # noqa: E402
 from sentinel.gaps import count_gaps, merge_gaps_by_topic, parse_gap_rows, render_gaps  # noqa: E402
 from sentinel.workspace import update_state, workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 RN02_FIRST = "Cuando el analista envía un alta con monto anual estimado mayor al umbral, el sistema debe dejarla Pendiente de aprobación."
 SCOPE_WITHOUT_RULE = IDS_SCOPE_ANSWER.replace("  - nuevo | regla | Aprobación por monto\n", "")
@@ -101,7 +102,7 @@ class Confirming(ProposalsCase):
         result = confirm_proposals(PID, CID, "all")
         self.assertEqual(sorted(result["confirmed"]), ["HU-01", "RN-02", "RN-06", "SEC-objetivo"])
         self.assertEqual(result["held"], ["RN-04"])
-        data = json.loads((extraction_dir(workspace_path(PID), CID) / "sections.json").read_text(encoding="utf-8"))
+        data = json.loads((layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="sections.json")).read_text(encoding="utf-8"))
         self.assertEqual((data["schema_version"], data["change_id"]), (1, CID))
         self.assertEqual([e["element"] for e in data["entries"]], ["SEC-objetivo"])
         entry = data["entries"][0]

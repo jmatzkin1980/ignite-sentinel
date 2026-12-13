@@ -12,6 +12,8 @@ from sentinel.discovery import prd_section_for_gap
 from sentinel.compilers.prd import compile_prd_sections
 from sentinel.generation import compile_prd_sections as generation_compile_prd_sections
 from sentinel.validation import score_artifact_text
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -92,7 +94,7 @@ class PrdLifecycleCompilerTests(unittest.TestCase):
         self.assertEqual(main(["brief", "PRDC"]), 0)
         self.assertEqual(main(["specs", "PRDC"]), 0)
 
-        prd = (self.temp / "workspaces" / "PRDC" / "03_specs" / "prd.md").read_text(encoding="utf-8")
+        prd = (layout.artifact_path(workspace_path("PRDC", self.temp), "prd")).read_text(encoding="utf-8")
         score = score_artifact_text(prd)
         self.assertIn(score["classification"], {"mixed", "evidence-backed"})
         self.assertIn("support team leads", prd)

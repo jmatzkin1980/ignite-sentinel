@@ -34,6 +34,7 @@ from tests.guide_paths import ROOT
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX9D, FX_ES, P, JsonBackend, coverage_gaps, gap_rows, gap_status, ok, workdir
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, _ProjectCoverage, coverage_answer
+from sentinel.core import layout
 
 FX2B = ROOT / "tests" / "fixtures" / "h28_2b"
 FX2C = ROOT / "tests" / "fixtures" / "h28_2c"
@@ -45,12 +46,12 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
 
 def _ears_ids() -> list[str]:
-    text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+    text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
     return [line.split("|")[1].strip() for line in text.splitlines() if line.startswith("| REQ-EARS-")]
 
 
 def _statuses() -> dict[str, str]:
-    state = json.loads((workspace_path(P) / "state.json").read_text(encoding="utf-8"))
+    state = json.loads((workspace_path(P) / layout.rel("state")).read_text(encoding="utf-8"))
     return {story: item.get("status") for story, item in state.get("story_lifecycle", {}).items() if isinstance(item, dict)}
 
 
@@ -149,7 +150,7 @@ class TestReplacePlainEs(_ReplacePlain, SnapshotWorkspaceCase):
 
     def test_spec_units_are_written_in_spanish(self) -> None:
         """M-4: the project's units take the project language (a change's already did)."""
-        text = next((workspace_path(P) / "03_specs" / "units").glob("SPEC-U-*.md")).read_text(encoding="utf-8")
+        text = next((layout.artifact_path(workspace_path(P), "units_dir")).glob("SPEC-U-*.md")).read_text(encoding="utf-8")
         self.assertIn("## Requisito normalizado", text)
         self.assertNotIn("## Normalized Requirement", text)
 
@@ -186,7 +187,7 @@ class _ProseWithOpenQuestion:
         _ProjectCoverage.build_workspace.__func__(cls)
         shutil.copy(FX2C / f"minutes_prose_{cls.language}.md", "input/minutes.md")
         ok("resolve-gaps", P, "--source", "input/one-rule.md")
-        ok("sync", P, "--source", "input/minutes.md")
+        ok("sync", P, "--source", "input/minutes.md", "--kind", "meetings")
 
     def question(self) -> str:
         found = [gap for gap, status in coverage_gaps() if status == "OPEN"]
@@ -242,7 +243,7 @@ class _ProseAndSuperseded:
         ok("init", P)
         ok("ingest", P, "--source", "input/request.md")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers_v1.md")
+        ok("sync", P, "--source", "input/answers_v1.md", "--kind", "answers")
         ok("specs", P)
         ok("backlog", P)
 
@@ -259,18 +260,18 @@ class _ProseAndSuperseded:
         return sorted(i for i, e in questions(P).items() if e.get("status") == "open" and e.get("key") == gap)
 
     def test_prose_first_then_the_new_version_asks_once(self) -> None:
-        ok("sync", P, "--source", "input/answers_v2_prose.md")
+        ok("sync", P, "--source", "input/answers_v2_prose.md", "--kind", "answers")
         first = self.open_about("GAP-BUSINESS-RULES")
         self.assertEqual(len(first), 1)
         self.supersede("answers_v2_prose.md")
         self.assertEqual(self.open_about("GAP-BUSINESS-RULES"), first, "a second question about the same rule was opened")
 
     def test_the_new_version_first_then_prose_asks_once(self) -> None:
-        ok("sync", P, "--source", "input/minutes.md")  # answers GAP-ACCEPTANCE only: the new version of v1 leaves the rule out
+        ok("sync", P, "--source", "input/minutes.md", "--kind", "meetings")  # answers GAP-ACCEPTANCE only: the new version of v1 leaves the rule out
         self.supersede("minutes.md")
         first = self.open_about("GAP-BUSINESS-RULES")
         self.assertEqual(len(first), 1)
-        ok("sync", P, "--source", "input/answers_v2_prose.md")
+        ok("sync", P, "--source", "input/answers_v2_prose.md", "--kind", "answers")
         self.assertEqual(self.open_about("GAP-BUSINESS-RULES"), first, "a second question about the same rule was opened")
 
 

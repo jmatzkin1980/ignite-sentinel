@@ -19,6 +19,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.sync import detect_sync_gaps
+from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 RAW = (
     "# Claims portal\n\n"
@@ -40,8 +42,8 @@ def run(*argv: str) -> tuple[int, str]:
 class DetectSyncGapsTests(unittest.TestCase):
     def setUp(self) -> None:
         self.base = Path(tempfile.mkdtemp())
-        (self.base / "01_discovery").mkdir(parents=True)
-        (self.base / "01_discovery" / "gaps.md").write_text(LEDGER_NOISE, encoding="utf-8")
+        (layout.artifact_path(self.base, "discovery_dir")).mkdir(parents=True)
+        (layout.artifact_path(self.base, "gaps")).write_text(LEDGER_NOISE, encoding="utf-8")
 
     def tearDown(self) -> None:
         shutil.rmtree(self.base, ignore_errors=True)
@@ -65,40 +67,48 @@ class SyncFlowTests(unittest.TestCase):
         Path("raw.md").write_text(RAW, encoding="utf-8")
         self.assertEqual(run("init", "SYD", "--brief-version", "1")[0], 0)
         self.assertEqual(run("ingest", "SYD", "--source", "raw.md")[0], 0)
-        gaps = Path("workspaces/SYD/01_discovery/gaps.md")
+        gaps = layout.artifact_path(workspace_path("SYD"), "gaps")
         gaps.write_text(gaps.read_text(encoding="utf-8") + "\n" + LEDGER_NOISE, encoding="utf-8")
 
     def tearDown(self) -> None:
         os.chdir(self.old)
         shutil.rmtree(self.temp, ignore_errors=True)
 
-    def sync(self, rel: str, text: str) -> dict:
+    def sync(self, rel: str, text: str, *kind: str) -> dict:
         path = Path(rel)
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-        code, out = run("sync", "SYD", "--source", rel)
+        code, out = run("sync", "SYD", "--source", rel, *kind)
         self.assertEqual(code, 0, out)
         return json.loads(out)
 
     def test_a_note_that_names_neither_adds_neither_gap(self) -> None:
-        result = self.sync("input/meetings/minutes.md", "# Minutes\n\nA claim accepts at most 10 photos.\n")
+        result = self.sync("input/meetings/minutes.md", "# Minutes\n\nA claim accepts at most 10 photos.\n", "--kind", "meetings")
         self.assertNotIn("GAP-AUTH-MODEL", result["merged_gaps"])
         self.assertNotIn("GAP-CTP-BATCH", result["merged_gaps"])
         self.assertNotIn("reopened_gaps", result)
         self.assertIsInstance(result["closed_gaps_detected_again"], list)
-        report = Path(result["path"]).with_name(Path(result["path"]).stem + "_impact_report.md")
+        report = Path(result["impact_report"])  # H29a: Sentinel's report goes to 2_work, never beside the source
         self.assertIn("## Closed Gaps Detected Again", report.read_text(encoding="utf-8"))
 
     def test_a_meeting_note_gets_the_minutes_authority(self) -> None:
-        result = self.sync("input/meetings/minutes.md", "# Minutes\n\nA claim accepts at most 10 photos.\n")
+        result = self.sync("input/meetings/minutes.md", "# Minutes\n\nA claim accepts at most 10 photos.\n", "--kind", "meetings")
         self.assertEqual(result["source_authority"]["authority"], "minutes")
         self.assertNotIn("next_step", result["source_authority"])
 
-    def test_an_unrouted_note_says_how_to_set_its_kind(self) -> None:
-        result = self.sync("input/notes/late.md", "# Note\n\nThe photo limit stays at 10 per claim.\n")
+    def test_an_unsorted_note_says_how_to_set_its_kind(self) -> None:
+        """H29a: a note dropped at the root of 1_sources/ is `unsorted`; the result names /sources --kind."""
+        root = layout.sources_dir(workspace_path("SYD"))
+        result = self.sync((root / "late.md").as_posix(), "# Note\n\nThe photo limit stays at 10 per claim.\n")
         authority = result["source_authority"]
         self.assertEqual(authority["authority"], "unclassified")
-        self.assertIn(f"/sources SYD --id {authority['source_id']} --authority KIND", authority["next_step"])
+        self.assertIn(f"/sources SYD --id {authority['source_id']} --kind KIND", authority["next_step"])
+
+    def test_an_outside_note_without_kind_is_refused(self) -> None:
+        Path("input/notes").mkdir(parents=True, exist_ok=True)
+        Path("input/notes/late.md").write_text("# Note\n\nThe photo limit stays at 10 per claim.\n", encoding="utf-8")
+        code, out = run("sync", "SYD", "--source", "input/notes/late.md")
+        self.assertEqual(code, 3, out)
 
 
 if __name__ == "__main__":

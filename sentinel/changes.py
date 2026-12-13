@@ -1,7 +1,7 @@
 """IMP-382: a change on an existing system (CHG-nnn) matures apart from the project.
 
 A change opens with its own scope round (a subset of the lens checks, scoped to the
-change work kind) and keeps its gaps under `01_discovery/<CHG-nnn>/`. The project's
+change work kind) and keeps its gaps under its own change folder (`layout.rel("gaps", change=...)`). The project's
 requirement, gaps and artifacts are never touched by it.
 """
 from __future__ import annotations
@@ -11,19 +11,16 @@ import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
 
+from .core import layout
 from .core.graph import add_node
 from .core.io import write_text
 from .core.time import utc_now
 from .errors import GateRefusal, InputError
-from .gaps import count_gaps, parse_gap_rows, render_gaps
+from .gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from .injection import shield_source
-from .core.text import unique_path
 from .core.words import display_role, localize_words
 from .lens_registry import SURFACE_TYPES, load_lens_checks
-from .secrets_scan import ingest_source, pii_report_enabled
-from .source_formats import read_source, target_suffix
-from .source_registry import ROLE_FOLDERS
-from .sources import declare_source_role, mark_source_processed, open_source_row
+from .sources import declare_source_role, in_sources, mark_source_processed, open_source_row, open_staged_row, source_key, stage_source
 from .workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 SCOPE_ROUND_IDS: tuple[str, ...] = ("GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE", "GAP-PRODUCT-ASIS-TOBE")
@@ -32,8 +29,8 @@ SCOPE_ROUND_IDS: tuple[str, ...] = ("GAP-OBJECTIVE", "GAP-USERS", "GAP-SCOPE", "
 def change_gaps_path(base: Path, change_id: str | None) -> Path:
     """The gaps file of a change; with no change, the project's own (H27 inc 6b)."""
     if change_id is None:
-        return base / "01_discovery" / "gaps.md"
-    return base / "01_discovery" / change_id / "gaps.md"
+        return layout.artifact_path(base, "gaps")
+    return layout.artifact_path(base, "gaps", change=change_id)
 
 
 def list_changes(project_id: str) -> dict[str, dict]:
@@ -76,7 +73,7 @@ def check_change_deliverable(project_id: str, command: str, artifact: str, chang
 
 def is_change_only(project_id: str) -> bool:
     """IMP-406: the workspace holds at least one change and no project requirements."""
-    if (workspace_path(project_id) / "02_requirements" / "requirements.md").exists():
+    if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return False
     return bool(list_changes(project_id))
 
@@ -102,14 +99,14 @@ def refuse_change_only_deliverable(project_id: str, command: str, artifact: str)
 
 def refuse_change_only_specs(project_id: str, command: str = "specs") -> None:
     """IMP-388/393: a workspace that only holds changes has no project requirements to derive specs or a backlog from."""
-    if (workspace_path(project_id) / "02_requirements" / "requirements.md").exists():
+    if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return
     open_changes = sorted(list_changes(project_id))
     if open_changes:
         es = refusal_language(project_id, open_changes[0]) == "es"
         raise GateRefusal(
-            f"{project_id} sólo tiene cambios: no hay 02_requirements/requirements.md del proyecto para /{command}" if es
-            else f"{project_id} only has changes: there is no project 02_requirements/requirements.md for /{command}",
+            f"{project_id} sólo tiene cambios: no hay {layout.rel('requirements')} del proyecto para /{command}" if es
+            else f"{project_id} only has changes: there is no project {layout.rel('requirements')} for /{command}",
             next_step=f"/{command} {project_id} --change {open_changes[0]}",
         )
 
@@ -263,7 +260,7 @@ def project_extraction_offered(project_id: str) -> bool:
     base = workspace_path(project_id)
     if inventory_path(base, None).exists() or any(cross_path(base, None, kind).exists() for kind in CROSS_KINDS):
         return True
-    if int(brief_settings(project_id).get("brief_version", 1) or 1) != 2 or (base / "03_specs" / "specs.md").exists():
+    if int(brief_settings(project_id).get("brief_version", 1) or 1) != 2 or layout.artifact_path(base, "specs").exists():
         return False
     for row in project_request_rows(project_id):
         text = row_text(base, row)
@@ -298,7 +295,7 @@ def merge_change_gaps(project_id: str, change_id: str, gaps: list[dict], evidenc
     merged = merge_gaps_by_topic(existing, gaps)
     apply_prior_decisions(project_id, change_id, merged["added"],  # IMP-410
                           {g["id"]: candidate_from_gap(g, [str(i) for i in evidence_ids]) for g in merged["added"]})
-    write_text(path, render_gaps(project_id, merged["gaps"], change_id, language, path.with_name("gap_elicitation.json")))
+    write_text(path, render_gaps(project_id, merged["gaps"], change_id, language, change_elicitation_path(path, change_id)))
     counts = count_gaps(merged["gaps"])
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = counts
@@ -321,7 +318,7 @@ def reopen_change_gap(project_id: str, change_id: str, gap_id: str) -> bool:
         return False
     current.update(status="OPEN", resolution_note="")
     write_text(path, render_gaps(project_id, rows, change_id, change_language(project_id, change),
-                                 path.with_name("gap_elicitation.json")))
+                                 change_elicitation_path(path, change_id)))
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = count_gaps(rows)
     update_state(project_id, changes=changes)
@@ -350,31 +347,49 @@ def ingest_change(project_id: str, source: Path) -> dict:
 
     ensure_workspace(project_id)
     base = workspace_path(project_id)
-    natural = base / ROLE_FOLDERS["pedido"] / f"{source.stem}{target_suffix(source)}"
-    natural.parent.mkdir(parents=True, exist_ok=True)
-    # The id comes from the source path (add_node dedups on it): a second --change with the
-    # same file would overwrite the open change's answers, border and gaps. Refuse before writing.
+    # H29a (spec §5): the change's request lives in its own folder, `4_changes/CHG-NNN/1_sources/request/`. The id the
+    # graph gives the change node next is the folder it is copied into (a request dropped in `1_sources/` stays put).
+    from .core.graph import load_graph
+    from .ids import CHANGE_PREFIX, next_id
+
+    planned = next_id(CHANGE_PREFIX, [str(node.get("id", "")) for node in load_graph(project_id).get("nodes", [])])
+    # A second --change with the same file would overwrite the open change's answers, border and gaps. Refuse before writing.
+    in_place_key = source_key(source) if in_sources(project_id, source) else None
     for open_id, entry in list_changes(project_id).items():
-        if (entry.get("source") in (f"00_raw/{natural.name}", f"00_raw/09_request/{natural.name}")
-                or entry.get("origin") == source.name):
+        if (entry.get("origin") == source.name
+                or (in_place_key and entry.get("source") == source.resolve().relative_to(base.resolve()).as_posix())):
             raise GateRefusal(
                 f"{source.name} ya está abierto como {open_id} en {project_id}",
                 next_step=f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo.",
             )
-    # A raw copy that is not this change's own (the project's input, a baseline source) is never overwritten.
-    raw_target = unique_path(natural)
-    own_source = raw_target.relative_to(base).as_posix()
-    extracted = read_source(source, media_stem=raw_target.stem)
-    source_id = open_source_row(project_id, source, "change_ingested")
+    if in_place_key is not None:
+        # review 10a (minor 7): a request dropped in a change's folder belongs to that change (spec §5); a folder that is
+        # not the id this change takes would leave the change's request in another change's folder: refused, nothing written
+        from .core.text import project_language
+
+        folder_change = layout.change_for_path(source.resolve().relative_to(base.resolve()).as_posix())
+        es = project_language(project_id) == "es"
+        if folder_change is not None and folder_change != planned:
+            raise GateRefusal(
+                f"{source.name} está en la carpeta de {folder_change}, pero este cambio será {planned}" if es
+                else f"{source.name} sits in the folder of {folder_change}, but this change will be {planned}",
+                next_step=(f"Mové el archivo a {layout.rel('raw_change_request', change=planned, name=source.name)} "
+                           f"(o pasalo desde afuera) y corré /ingest {project_id} --source PATH --change de nuevo."
+                           if es else
+                           f"Move it to {layout.rel('raw_change_request', change=planned, name=source.name)} (or pass it "
+                           f"from outside) and run /ingest {project_id} --source PATH --change again."),
+            )
+    staged = stage_source(project_id, source, "request", planned)
+    raw_target = Path(staged["target"])
+    own_source = raw_target.resolve().relative_to(base.resolve()).as_posix()
+    source_id = open_staged_row(project_id, staged, source, "change_ingested")
     declare_source_role(project_id, source_id, "pedido")  # IMP-400: the note is the request
     config = load_config(project_id)
-    text, _sanitized = ingest_source(base, source, raw_target, pii_report_enabled(config), extracted)
-    text, _injection_ids = shield_source(base, source.name, text)
+    text, _injection_ids = shield_source(base, source.name, staged["text"])
     language = resolve_project_language(config.get("project_language", "auto"), text)
     context = load_domain_context(base)
-    mark_source_processed(project_id, source, "change_ingested", source_id=source_id)
-    mark_source_processed(project_id, raw_target, "raw_copy", source_id=source_id)
-    change_id = add_node(project_id, "CHG", "change", raw_target, source.stem, status="open", domain="product")
+    mark_source_processed(project_id, raw_target, "change_ingested", source_id=source_id)
+    change_id = add_node(project_id, "CHG", "change", raw_target, source.stem, status="open", domain="product")  # = planned
     # IMP-406: the request is indexed now, so /health does not flag the change as missing from memory.
     from .memory import ContextBroker
 
@@ -389,7 +404,7 @@ def ingest_change(project_id: str, source: Path) -> dict:
     # check of the lens checklist); once it is closed, /health no longer scans the request (`change_metric_governed_files`)
     gaps += [gap for gap in detect_gaps(text, context) if gap["id"] == "GAP-METRIC-SOURCE"]
     gaps_path = change_gaps_path(base, change_id)
-    write_text(gaps_path, render_gaps(project_id, gaps, change_id, language, gaps_path.with_name("gap_elicitation.json")))
+    write_text(gaps_path, render_gaps(project_id, gaps, change_id, language, change_elicitation_path(gaps_path, change_id)))
 
     changes = dict(list_changes(project_id))
     changes[change_id] = {
@@ -745,7 +760,7 @@ def regenerate_change_gaps(project_id: str, change_id: str, prune: bool = False)
             rows = [r for r in rows if not (
                 r["id"] in moot and str(r.get("origin", "")).strip("`") != "cross"
                 and str(r.get("status", "OPEN")).strip("`").upper() == "OPEN")]
-    write_text(gaps_path, render_gaps(project_id, rows, change_id, language, gaps_path.with_name("gap_elicitation.json")))
+    write_text(gaps_path, render_gaps(project_id, rows, change_id, language, change_elicitation_path(gaps_path, change_id)))
     counts = count_gaps(rows)
     changes = {key: dict(value) for key, value in list_changes(project_id).items()}
     changes[change_id]["gap_counts"] = counts
@@ -838,15 +853,41 @@ def _baseline_row_finding(project_id: str, change_id: str, rel: str, target: Pat
     return None
 
 
+def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
+    """The file a by_baseline citation names (ruling R1): a path under `1_sources/` of the project or of a change, or a
+    0.5x raw-sources path written before `/migrate` that is the alias of a registered row (its current file)."""
+    from .source_registry import row_for_path
+    from .sources import load_source_manifest
+
+    try:
+        target = (base / rel).resolve()
+        relative = target.relative_to(base.resolve()).as_posix()
+    except (OSError, ValueError):
+        return None
+    if layout.is_under_sources(relative) and relative.rstrip("/") not in ("", layout.rel("sources_root")):
+        return target
+    row = row_for_path(load_source_manifest(project_id), rel, records=False)  # R1: never an outside original
+    for key in (row or {}).get("paths") or []:
+        found = (Path(key) if Path(key).is_absolute() else Path.cwd() / key).resolve()
+        try:
+            inside = layout.is_under_sources(found.relative_to(base.resolve()).as_posix())
+        except ValueError:
+            inside = False
+        if inside and found.is_file():
+            return found
+    return None
+
+
 def validate_baseline_citation(base: Path, project_id: str, change_id: str, evidence: str) -> str | None:
     """None when the evidence cites a baseline file and quotes it literally; else the finding, in the change's language.
 
-    The baseline is what sits under `00_raw/`; the notes of any change are not baseline. Nothing outside
+    The baseline is what sits under the raw-sources folder; the notes of any change are not baseline. Nothing outside
     the workspace is read, and an unreadable file is a finding, never an exception.
     """
     changes = list_changes(project_id)
     change = changes.get(change_id)
     es = change_language(project_id, change) == "es" if change else True
+    raw_folder = layout.rel("sources_root")
 
     def msg(spanish: str, english: str) -> str:
         return spanish if es else english
@@ -855,21 +896,16 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
     quote_match = _CITE_QUOTE.search(evidence or "")
     if not path_match or not quote_match:
         return msg(
-            "by_baseline pide en la evidencia una ruta bajo 00_raw/ entre acentos graves y una frase literal entre comillas.",
-            "by_baseline needs, in the evidence, a path under 00_raw/ in backticks and a literal quote in quotation marks.",
+            f"by_baseline pide en la evidencia una ruta bajo {raw_folder}/ entre acentos graves y una frase literal entre comillas.",
+            f"by_baseline needs, in the evidence, a path under {raw_folder}/ in backticks and a literal quote in quotation marks.",
         )
     rel = path_match.group(1).strip()
     quote = _squash(quote_match.group(1) if quote_match.group(1) is not None else quote_match.group(2))
-    try:
-        raw_root = (base / "00_raw").resolve()
-        target = (base / rel).resolve()
-        inside = target.is_relative_to(raw_root) and target != raw_root
-    except (OSError, ValueError):
-        inside = False
-    if not inside:
+    target = _baseline_target(project_id, base, rel)
+    if target is None:
         return msg(
-            f"by_baseline: la ruta {rel!r} no está bajo 00_raw/ del workspace.",
-            f"by_baseline: the path {rel!r} is not under the workspace 00_raw/.",
+            f"by_baseline: la ruta {rel!r} no está bajo {raw_folder}/ del workspace (del proyecto o de un cambio).",
+            f"by_baseline: the path {rel!r} is not under the workspace {raw_folder}/ (of the project or of a change).",
         )
     notes = set()
     for entry in changes.values():

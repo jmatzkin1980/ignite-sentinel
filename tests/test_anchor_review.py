@@ -12,6 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.anchor_review import AnchorReviewError, validate_reviews
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -54,8 +56,8 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(main(["init", pid]), 0)
                 self.assertEqual(main(["ingest", pid, "--source", str(raw)]), 0)
                 self.assertEqual(main(["brief", pid, "--profile", "UI", "--genesis", "greenfield"]), 0)
-                base = tmp / "workspaces" / pid
-                brief = base / "02_requirements" / "project-brief.md"
+                base = workspace_path(pid, tmp)
+                brief = layout.artifact_path(base, "brief")
                 before = brief.read_text(encoding="utf-8")
                 payload = tmp / "review.json"
                 payload.write_text(json.dumps({"anchors": [
@@ -75,10 +77,10 @@ class WorkspaceTests(unittest.TestCase):
             self.assertEqual(result["rejected"], [])
             gap_id = result["gaps_opened"][0]
             self.assertTrue(gap_id.startswith("GAP-ANC-"))
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             self.assertEqual(rows[gap_id]["origin"], "anchor-review")
             self.assertEqual(brief.read_text(encoding="utf-8"), before)
-            self.assertIn("holds 1", (base / "01_discovery" / "anchor_review_log.md").read_text(encoding="utf-8"))
+            self.assertIn("holds 1", (layout.artifact_path(base, "anchor_review_log")).read_text(encoding="utf-8"))
         finally:
             os.chdir(old_cwd)
             shutil.rmtree(tmp, ignore_errors=True)

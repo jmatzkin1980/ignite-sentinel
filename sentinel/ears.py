@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .core.markdown import split_table_row
 
 _SHALL = r"(?:shall|will|must|should|debe\w*)"
@@ -413,7 +414,7 @@ def requirement_statements_from_markdown(markdown_text: str) -> list[dict[str, s
         primary_lines.append(stripped)
     primary_statement = " ".join(primary_lines).strip()
     if primary_statement:
-        statements.append({"id": "REQ-001", "statement": primary_statement, "source": "02_requirements/requirements.md"})
+        statements.append({"id": "REQ-001", "statement": primary_statement, "source": layout.rel("requirements")})
     for line in lines:
         stripped = line.strip()
         if not stripped.startswith("|") or "REQ-EARS-" not in stripped:

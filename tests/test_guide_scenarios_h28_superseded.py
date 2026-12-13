@@ -23,6 +23,7 @@ from tests.guide_paths import ROOT, expected_defect
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, QUESTION_DIRTY, JsonBackend, cli, coverage_gaps, gap_rows, ok, question_verdict, stage
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
+from sentinel.core import layout
 
 FXS = ROOT / "tests" / "fixtures" / "h28_2b_sources"
 
@@ -44,7 +45,7 @@ class _Superseded:
         ok("init", P)
         ok("ingest", P, "--source", f"input/{cls.request[0]}")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers_v1.md")
+        ok("sync", P, "--source", "input/answers_v1.md", "--kind", "answers")
         ok("specs", P)
         ok("backlog", P)
 
@@ -60,7 +61,7 @@ class _Superseded:
     def supersede(self, second: str = "answers_v2", *, synced: bool = False) -> dict:
         """Sync `second` (unless `synced`), then say it is the new version of answers v1; returns the `/sources` result."""
         if not synced:
-            ok("sync", P, "--source", f"input/{second}.md")
+            ok("sync", P, "--source", f"input/{second}.md", "--kind", "answers")
         old, new = self.source_of("answers_v1.md"), self.source_of(f"{second}.md")
         return ok("sources", P, "--id", old, "--superseded-by", new, "--reason", "version 2 of the workshop answers").json
 
@@ -75,12 +76,12 @@ class _Superseded:
         ok("backlog", P)
 
     def replaced_units(self) -> list[str]:
-        return sorted(path.stem for path in (self.ws / "03_specs" / "units").glob("SPEC-U-*.md")
+        return sorted(path.stem for path in (layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md")
                       if "replaced_by:" in path.read_text(encoding="utf-8"))
 
     def unit_of(self, rule: str) -> str:
         """The text of the spec unit that cites `rule`."""
-        return next(text for path in sorted((self.ws / "03_specs" / "units").glob("SPEC-U-*.md"))
+        return next(text for path in sorted((layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md"))
                     if rule in (text := path.read_text(encoding="utf-8")))
 
     def omission_gaps(self) -> list[tuple[str, str]]:
@@ -103,7 +104,7 @@ class _Superseded:
     # --- the scenarios -----------------------------------------------------------------------------------------------
 
     def test_superseding_opens_the_question_for_the_gap_the_new_version_leaves_out(self) -> None:
-        ok("sync", P, "--source", "input/answers_v2.md")
+        ok("sync", P, "--source", "input/answers_v2.md", "--kind", "answers")
         self.regenerate()
         before = self.replaced_units()
         result = self.supersede(synced=True)

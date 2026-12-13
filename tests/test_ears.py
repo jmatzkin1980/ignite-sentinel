@@ -24,6 +24,8 @@ from sentinel.gap_resolution import resolve_gaps
 from sentinel.generation import parse_ears_requirements
 from sentinel.generation import render_epic as generation_render_epic
 from sentinel.generation import render_specs as generation_render_specs
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Ops Dashboard\n\n"
@@ -142,14 +144,14 @@ class EarsResolutionTests(unittest.TestCase):
         src.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "EARS", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "EARS", "--source", str(src)]), 0)
-        self.ws = self.temp / "workspaces" / "EARS"
+        self.ws = workspace_path("EARS", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def _first_two_gap_ids(self):
-        gaps = parse_gap_rows((self.ws / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))
+        gaps = parse_gap_rows((layout.artifact_path(self.ws, "gaps")).read_text(encoding="utf-8"))
         ids = [g["id"] for g in gaps if g["id"] != "NONE"]
         return ids[:2]
 
@@ -167,7 +169,7 @@ class EarsResolutionTests(unittest.TestCase):
             encoding="utf-8",
         )
         resolve_gaps("EARS", answered)
-        req = (self.ws / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        req = (layout.artifact_path(self.ws, "requirements")).read_text(encoding="utf-8")
         self.assertIn("## Normalized Requirements (EARS)", req)
         self.assertIn("REQ-EARS-001", req)
         self.assertIn("| event |", req)

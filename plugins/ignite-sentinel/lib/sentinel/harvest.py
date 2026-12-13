@@ -5,7 +5,7 @@ skill, local only) and writes a tagged Markdown harvest, by blocks:
 
     ## B0 Inventory
     - repo: billing-api — services/billing
-    - doc: manual-compras — 00_raw/01_business_context/manual-compras.md
+    - doc: manual-compras — <raw-sources folder>/business/manual-compras.md
     ## B1 Architecture and components
     - [HECHO billing-api:src/app.py] The API is a Flask app with three blueprints.
     - [INFERIDO] Jobs run hourly, because the scheduler config names "hourly".
@@ -24,15 +24,16 @@ The runtime:
   says where it should be. "Out of code" uses a topic of the closed list. A
   divergence names `name:file`;
 - redacts secrets (IMP-285) and stores the harvest under
-  `00_raw/02_technology_context/harvest/` as a governed F-NN row (`built`);
+  the harvest folder (`layout.rel("raw_harvest_dir")`) as a governed F-NN row (`built`);
 - routes "out of code" to the domain (a non-blocking gap: never ask the code
   again) and opens a high gap for each README/code divergence;
-- writes `01_discovery/harvest.json`, which the brief v2 compiler reads: facts
+- writes the harvest record (`layout.rel("harvest_json")`), which the brief v2 compiler reads: facts
   feed §5 by block, inferences become `(inferred)` lines with ledger rows, and §0.2
   shows the repository inventory and the coverage per tag.
 """
 from __future__ import annotations
 
+from .core import layout
 from .errors import InputError  # IMP-302: typed errors
 
 import hashlib
@@ -145,21 +146,20 @@ def harvest_doc_paths(text: str) -> dict[str, str]:
 
 
 def _check_docs_in_workspace(project_id: str, base: Path, doc_paths: dict[str, str], change_id: str | None) -> None:
-    """B-37: a `doc:` of B0 that points into the workspace's `00_raw/` is a document the workspace has (loaded
+    """B-37: a `doc:` of B0 that points into the workspace's raw-sources folder is a document the workspace has (loaded
     with /sources or /sync); a harvest that cites one it does not have is rejected before anything is written."""
-    from .source_registry import ROLE_FOLDERS
-
     missing = []
     for name, path in doc_paths.items():
         target = base / path
-        if not path.startswith("00_raw/") or target.is_file() or any(
+        if not path.startswith(layout.rel("sources_root") + "/") or target.is_file() or any(
                 other.stem == target.stem for other in target.parent.glob("*") if other.is_file()):
             continue  # an outside path (a repo or a share) is not the workspace's to check; a converted .docx keeps its stem
         missing.append((name, path))
     if not missing:
         return
     first = missing[0][1]
-    role = next((r for r, folder in ROLE_FOLDERS.items() if first.startswith(folder + "/")), "")
+    kind = layout.kind_for_path(first)  # the role whose outside files default to this kind folder (spec §3.2.2)
+    role = next((r for r, default in layout.DEFAULT_KIND_BY_ROLE.items() if default == kind), "")
     where = f" --change {change_id}" if change_id else ""
     from .core.text import project_language
     from .core.words import localize_words
@@ -243,7 +243,7 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
         from .changes import get_change
 
         change = get_change(project_id, change_id)
-    elif not (base / "01_discovery" / "gaps.md").exists():
+    elif not layout.artifact_path(base, "gaps").exists():
         from .changes import list_changes
         from .core.text import project_language
         from .errors import GateRefusal
@@ -270,7 +270,7 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
         raise HarvestError("Harvest rejected:\n- " + "\n- ".join(parsed["errors"]))
     _check_docs_in_workspace(project_id, base, harvest_doc_paths(redacted), change_id)
     source_id = open_source_row(project_id, source, "harvested")
-    target = base / "00_raw" / "02_technology_context" / "harvest" / source.name
+    target = layout.artifact_path(base, "raw_harvest_dir") / source.name
     sanitized = sanitize_text(base, source.name, raw)
     write_text(target, sanitized.text)
     source_id = mark_source_processed(project_id, source, "harvested", source_id=source_id) or source_id
@@ -295,13 +295,13 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
               **({"docs": docs} if docs else {}),
               "coverage": coverage, "entries": entries,
               "secrets_redacted": int(previous.get("secrets_redacted", 0) or 0) + len(sanitized.findings)}
-    write_json(base / "01_discovery" / "harvest.json", record)
+    write_json(layout.artifact_path(base, "harvest_json"), record)
     if change is not None:
         from .changes import change_language
 
         language = change_language(project_id, change)
     gaps = [g for g in (_gap(e, language, change is not None) for e in parsed["entries"]) if g]
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     opened: list[str] = []
     if change is not None:
         from .changes import list_changes, merge_change_gaps
@@ -350,5 +350,5 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
 def load_harvest(base: Path) -> dict[str, Any]:
     from .core.io import read_json
 
-    data = read_json(base / "01_discovery" / "harvest.json", {}) or {}
+    data = read_json(layout.artifact_path(base, "harvest_json"), {}) or {}
     return data if isinstance(data, dict) else {}

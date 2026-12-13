@@ -3,6 +3,7 @@ from __future__ import annotations
 import unittest
 
 from sentinel.validation import artifact_faithfulness_report, extract_atomic_claims
+from sentinel.core import layout
 
 
 class FaithfulnessClaimTests(unittest.TestCase):
@@ -29,11 +30,11 @@ class FaithfulnessClaimTests(unittest.TestCase):
     def test_report_scores_faithful_artifact_as_complete(self) -> None:
         evidence = [
             {
-                "source": "00_raw/client.md",
+                "source": layout.rel("raw_input", name="client.md"),
                 "quote": "El portal permite registrar reclamos con motivo y descripcion.",
             },
             {
-                "source": "00_raw/client.md",
+                "source": layout.rel("raw_input", name="client.md"),
                 "quote": "El SLA inicial es responder dentro de 48 horas habiles.",
             },
         ]
@@ -50,7 +51,7 @@ class FaithfulnessClaimTests(unittest.TestCase):
     def test_report_exposes_silent_unsupported_claim(self) -> None:
         evidence = [
             {
-                "source": "00_raw/client.md",
+                "source": layout.rel("raw_input", name="client.md"),
                 "quote": "El portal permite registrar reclamos con motivo y descripcion.",
             }
         ]

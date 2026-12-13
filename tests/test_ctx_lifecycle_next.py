@@ -21,6 +21,8 @@ from sentinel.core.graph import nodes_by_type
 from sentinel.mcp import describe_tools, run_cli
 from sentinel.status import project_next, project_status
 from sentinel.sync import sync_change
+from sentinel.core.paths import workspace_path
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = "# Billing Portal\n\nFinance users review monthly invoices before approval. Approval must be logged.\n"
@@ -59,25 +61,25 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(context_request_summary("CTXL")["active"], 1)
 
     def test_sync_citing_the_ctx_marks_it_answered(self) -> None:
-        reply = self.temp / "01_meetings" / "tech-reply.md"
+        reply = self.temp / layout.folder_name("meetings_dir") / "tech-reply.md"
         reply.parent.mkdir()
         reply.write_text(f"# Reply to {self.ctx}\n\nThe stack is Postgres and Python.\n", encoding="utf-8")
-        result = sync_change("CTXL", reply, "tech reply")
+        result = sync_change("CTXL", reply, "tech reply", kind="answers")
         self.assertEqual(result["answered_context_requests"], [self.ctx])
         self.assertEqual(self._status(), "answered")
         history = load_ctx_lifecycle("CTXL")[self.ctx]["history"]
         self.assertEqual((history[0]["from"], history[0]["to"]), ("active", "answered"))
         self.assertTrue(history[0]["via"].startswith("sync EVT-"))
 
-        again = self.temp / "01_meetings" / "tech-reply-2.md"
+        again = self.temp / layout.folder_name("meetings_dir") / "tech-reply-2.md"
         again.write_text(f"# More on {self.ctx}\n", encoding="utf-8")
-        self.assertEqual(sync_change("CTXL", again, "more")["answered_context_requests"], [])  # only active moves
+        self.assertEqual(sync_change("CTXL", again, "more", kind="answers")["answered_context_requests"], [])  # only active moves
 
     def test_a_change_that_does_not_cite_it_leaves_it_alone(self) -> None:
-        other = self.temp / "01_meetings" / "other.md"
+        other = self.temp / layout.folder_name("meetings_dir") / "other.md"
         other.parent.mkdir()
         other.write_text("# Notes\n\nCTX-0999 and XCTX-001 are not this request.\n", encoding="utf-8")
-        self.assertEqual(sync_change("CTXL", other, "x")["answered_context_requests"], [])
+        self.assertEqual(sync_change("CTXL", other, "x", kind="answers")["answered_context_requests"], [])
         self.assertEqual(self._status(), "active")
 
     def test_transitions(self) -> None:
@@ -143,7 +145,7 @@ class NextTests(unittest.TestCase):
 
     def test_next_is_read_only(self) -> None:
         # Like /status, the command protocol logs the call (last_command*, command_log, updated_at); nothing else moves.
-        state = self.temp / "workspaces" / "NXT" / "state.json"
+        state = workspace_path("NXT", self.temp) / layout.rel("state")
         strip = lambda data: {k: v for k, v in data.items() if not k.startswith(("last_command", "command_log", "updated_at"))}
         before = strip(json.loads(state.read_text(encoding="utf-8")))
         _run(["next", "NXT"])

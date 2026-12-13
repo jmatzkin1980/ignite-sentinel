@@ -9,6 +9,7 @@ import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, export_final_brief, gap_acceptance_answer, run_ok  # noqa: E402
@@ -26,7 +27,7 @@ SOURCE_UNITS_BLOCK = re.compile(r"^source_units:\n(?:  - .*\n)+", re.MULTILINE)
 
 
 def backlog_dir(project: str) -> Path:
-    return workspace_path(project) / "04_backlog"
+    return layout.artifact_path(workspace_path(project), "backlog_dir")
 
 
 def front_of(project: str, story_id: str) -> dict:
@@ -142,7 +143,7 @@ class GroupedRemovedBacklog(SnapshotWorkspaceCase):
         units = read_change_units("MIX", self.cid)
         removed = [u["id"] for u in units if u["delta"] == "REMOVED"]
         self.assertTrue(removed)
-        recorded = read_json(workspace_path("MIX") / "state.json", {})["changes"][self.cid]["backlog"]
+        recorded = read_json(workspace_path("MIX") / layout.rel("state"), {})["changes"][self.cid]["backlog"]
         self.assertEqual(sorted(recorded["dropped_units"]), sorted(removed))
         self.assertEqual({front_of("MIX", sid)["delta"] for sid in res["stories"]}, {"MODIFIED"})
         self.assertFalse(_backlog_behind(workspace_path("MIX"), self.cid, units, recorded["dropped_units"]))

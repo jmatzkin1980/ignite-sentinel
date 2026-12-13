@@ -14,6 +14,7 @@ from sentinel.extraction.inventory import parse_request_elements
 from sentinel.prior_decisions import prior_path
 from sentinel.workspace import workspace_path
 from tests.helpers import SnapshotWorkspaceCase, SyncCase, run_ok
+from sentinel.core import layout
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PROJECT = FIXTURES / "project_extraction"
@@ -74,17 +75,17 @@ class ProjectScopeTest(SnapshotWorkspaceCase):
 
     def test_project_paths(self) -> None:
         base = workspace_path(self.PID)
-        self.assertEqual(extraction_dir(base, None), base / "02_requirements" / "extraction")
-        self.assertEqual(crosses_dir(base, None), base / "01_discovery" / "crosses")
-        self.assertEqual(cross_path(base, None, "diseno"), base / "01_discovery" / "crosses" / "diseno.json")
-        self.assertEqual(change_gaps_path(base, None), base / "01_discovery" / "gaps.md")
-        self.assertEqual(change_requirements_path(base, None), base / "02_requirements" / "requirements.md")
-        self.assertEqual(prior_path(base, None), base / "01_discovery" / "prior_decisions.json")
-        self.assertEqual(extraction_dir(base, "CHG-001"), base / "02_requirements" / "CHG-001" / "extraction")
-        self.assertEqual(crosses_dir(base, "CHG-001"), base / "01_discovery" / "CHG-001" / "crosses")
-        self.assertEqual(change_gaps_path(base, "CHG-001"), base / "01_discovery" / "CHG-001" / "gaps.md")
-        self.assertEqual(change_requirements_path(base, "CHG-001"), base / "02_requirements" / "CHG-001" / "requirements.md")
-        self.assertEqual(prior_path(base, "CHG-001"), base / "01_discovery" / "CHG-001" / "prior_decisions.json")
+        self.assertEqual(extraction_dir(base, None), layout.artifact_path(base, "extraction_dir"))
+        self.assertEqual(crosses_dir(base, None), layout.artifact_path(base, "crosses_dir"))
+        self.assertEqual(cross_path(base, None, "diseno"), layout.artifact_path(base, "crosses_dir", name="diseno.json"))
+        self.assertEqual(change_gaps_path(base, None), layout.artifact_path(base, "gaps"))
+        self.assertEqual(change_requirements_path(base, None), layout.artifact_path(base, "requirements"))
+        self.assertEqual(prior_path(base, None), layout.artifact_path(base, "prior_decisions"))
+        self.assertEqual(extraction_dir(base, "CHG-001"), layout.artifact_path(base, "extraction_dir", change="CHG-001"))
+        self.assertEqual(crosses_dir(base, "CHG-001"), layout.artifact_path(base, "crosses_dir", change="CHG-001"))
+        self.assertEqual(change_gaps_path(base, "CHG-001"), layout.artifact_path(base, "gaps", change="CHG-001"))
+        self.assertEqual(change_requirements_path(base, "CHG-001"), layout.artifact_path(base, "requirements", change="CHG-001"))
+        self.assertEqual(prior_path(base, "CHG-001"), layout.artifact_path(base, "prior_decisions", change="CHG-001"))
 
 
 class ScopeSourceTest(unittest.TestCase):

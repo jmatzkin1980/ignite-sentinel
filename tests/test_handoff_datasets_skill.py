@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.doctor import REQUIRED_CODEX_SKILLS
+from sentinel.core import layout
 
 REPO = Path(__file__).resolve().parents[1]
 SKILL = "sentinel-handoff-datasets"
@@ -12,6 +13,9 @@ SKILL = "sentinel-handoff-datasets"
 
 def _skill_text() -> str:
     return (REPO / ".codex" / "skills" / SKILL / "SKILL.md").read_text(encoding="utf-8-sig")
+
+
+_SYNTHETIC_DIR = layout.rel("synthetic_dir")
 
 
 class HandoffDatasetsSkillTests(unittest.TestCase):
@@ -28,8 +32,8 @@ class HandoffDatasetsSkillTests(unittest.TestCase):
             "## Rules",
             "## Anti-patterns",
             "SYNTHETIC — not evidence",
-            "08_context_packs/synthetic",
-            ".gitignore",
+            _SYNTHETIC_DIR,
+            layout.rel("workspace_gitignore"),
             "no_synthetic_citation",
             "never cited",
             "local-first",

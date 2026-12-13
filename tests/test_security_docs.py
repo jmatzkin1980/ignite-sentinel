@@ -111,13 +111,19 @@ class CitationsExistTests(unittest.TestCase):
 
     def test_workspace_logs(self) -> None:
         sources = "\n".join(_read(p) for p in (ROOT / "sentinel").rglob("*.py"))
-        cited = set(re.findall(r"`(0\d_\w+/[\w.-]+\.md)`", _doc_text()))
+        from sentinel.core import layout
+        folders = set()
+        for key in layout.CATALOG:
+            try:
+                path = layout.rel(key)
+            except layout.LayoutError:
+                continue
+            folders.update({path, path.rsplit("/", 1)[0]})
+        cited = set(re.findall(r"`((?:2_work|3_deliverables|\.sentinel/state)(?:/[\w-]+)*/[\w.-]+\.md)`", _doc_text()))
         self.assertTrue(cited)
         for rel in cited:
-            folder, name = rel.split("/")
-            self.assertTrue(
-                rel in sources or (folder in sources and name in sources), rel
-            )
+            folder, name = rel.rsplit("/", 1)
+            self.assertTrue(rel in folders or (folder in folders and name in sources), rel)
 
     def test_repo_paths(self) -> None:
         for rel in set(re.findall(r"`((?:tools|tests|sentinel|plugins|constraints|\.github|\.claude-plugin)/[\w./-]+)`", _doc_text())):

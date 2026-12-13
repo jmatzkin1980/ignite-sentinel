@@ -21,6 +21,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.memory import ContextBroker, reindex_workspace
 from sentinel.sources import load_source_manifest, save_source_manifest
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 RAW = (
     "# Reporting Portal\n\n"
@@ -56,8 +58,8 @@ class RetiredSourceMemoryTests(unittest.TestCase):
         _run(["ingest", "RET", "--source", str(raw)])
         wrong = self.temp / "wrong.md"
         wrong.write_text(WRONG, encoding="utf-8")
-        self.source_id = _run(["sync", "RET", "--source", str(wrong)])["source_id"]
-        self.ws = self.temp / "workspaces" / "RET"
+        self.source_id = _run(["sync", "RET", "--source", str(wrong), "--kind", "answers"])["source_id"]
+        self.ws = workspace_path("RET", self.temp)
 
     def tearDown(self) -> None:
         os.chdir(self.old_cwd)
@@ -68,7 +70,7 @@ class RetiredSourceMemoryTests(unittest.TestCase):
         return [row for row in rows if MARKER in str(row.get("text", ""))]
 
     def _stored(self) -> list[dict]:
-        data = json.loads((self.ws / "memory.lancedb" / "memory.json").read_text(encoding="utf-8"))
+        data = json.loads((layout.artifact_path(self.ws, "memory_json")).read_text(encoding="utf-8"))
         return [chunk for chunk in data["chunks"] if MARKER in chunk.get("text", "")]
 
     def _stored_statuses(self) -> set[str]:
@@ -76,7 +78,7 @@ class RetiredSourceMemoryTests(unittest.TestCase):
 
     def _copy(self) -> Path:
         row = next(row for row in load_source_manifest("RET")["registry"] if row["id"] == self.source_id)
-        return self.temp / row["copies"][0]
+        return self.temp / (row["copies"] or row["paths"])[0]  # H29a: an outside file's copy is the row's path
 
     def test_before_retiring_the_source_feeds_memory(self) -> None:
         self.assertTrue(self._hits())
@@ -122,7 +124,7 @@ class RetiredSourceMemoryTests(unittest.TestCase):
         # Move the recorded time far from now, so a rebuild time could not match it.
         events[0]["at"] = "2020-01-02T03:04:05+00:00"
         save_source_manifest("RET", manifest)
-        (self.ws / "memory.lancedb" / "memory.json").unlink()
+        (layout.artifact_path(self.ws, "memory_json")).unlink()
         _run(["reindex", "RET", "--full"])
         self.assertEqual(self._stored_statuses(), {"retired"})
         self.assertEqual({chunk["invalid_at"] for chunk in self._stored()}, {"2020-01-02T03:04:05+00:00"})

@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -90,7 +91,7 @@ class Parse(unittest.TestCase):
         self.assertIn("Tipo de cruce desconocido «otro»", str(ctx.exception))
         base = Path("x")
         self.assertEqual(cross_path(base, CID, "diseno"), crosses_dir(base, CID) / "diseno.json")
-        self.assertEqual(crosses_dir(base, CID), base / "01_discovery" / CID / "crosses")
+        self.assertEqual(crosses_dir(base, CID), layout.artifact_path(base, "crosses_dir", change=CID))
 
     def test_visible_text_and_locate(self):
         visible = visible_text(HTML, ".html")
@@ -162,11 +163,12 @@ class Validate(SnapshotWorkspaceCase):
         self.assertEqual(len(result), 5)
         divergence = result[4]
         pedido = divergence["citations"][0]
-        self.assertEqual(pedido["path"], "00_raw/09_request/pedido.md")
-        text = (workspace_path(PID) / "00_raw" / "09_request" / "pedido.md").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(pedido["path"], layout.rel("raw_change_request", change="CHG-001", name="pedido.md"))
+        text = (layout.artifact_path(workspace_path(PID), "raw_change_request", change="CHG-001", name="pedido.md")).read_text(encoding="utf-8").splitlines()
         self.assertIn("RN-02", text[pedido["line"] - 1])
         design = divergence["citations"][1]
-        self.assertTrue(design["path"].startswith("00_raw/"))
+        # H29a Task 10a: a new design loaded from outside is the change's own source (`4_changes/CHG-001/1_sources/design/`)
+        self.assertTrue(design["path"].startswith("4_changes/CHG-001/1_sources/design/"), design["path"])
         self.assertEqual(design["line"], 9)
         result, errors = validate_claims(PID, CID, "contradicciones", self.claims("cruce_contradicciones.md"))
         self.assertEqual(errors, [])

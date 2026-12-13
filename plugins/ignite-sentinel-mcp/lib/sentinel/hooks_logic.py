@@ -15,16 +15,17 @@ from __future__ import annotations
 
 import re
 
-from .governed_artifacts import GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
+from .governed_artifacts import GOVERNED_ARTIFACTS, LANGUAGE_SENSITIVE_DIRS, LEGACY_GOVERNED_ARTIFACTS, WORKSPACE_GLOBS
 
-# Workspace layout folders are named ``NN_something`` (``01_discovery``,
-# ``02_requirements``, ``07_changes``, ...). A file carrying such a segment but
+# Workspace layout folders are the doors of the H29a layout (``1_sources``, ``2_work``, ``3_deliverables``,
+# ``4_changes``) or the ``NN_something`` folders of the 0.5x layout. A file carrying such a segment but
 # living outside ``workspaces/`` is workspace content in the wrong place. This
 # structural signature is repo-rename-proof, unlike the old hard-coded
 # ``ignite-sentinel/`` substring that silently died on the -vnext rename (A3).
-_WORKSPACE_LAYOUT_SEGMENT = re.compile(r"(?:^|/)\d{2}_[^/]+/")
+_WORKSPACE_LAYOUT_SEGMENT = re.compile(r"(?:^|/)(?:[1-4]_(?:sources|work|deliverables|changes)|\d{2}_[^/]+)/")
 _DATA_SUFFIXES = (".md", ".txt", ".json")
-_LANGUAGE_SENSITIVE_SEGMENTS = ("/01_discovery/", "/02_requirements/", "/07_changes/")
+# no sentinel.core import here: the deny hook loads this module on every Write/Edit (fast; the hook fails closed when it cannot load)
+_LANGUAGE_SENSITIVE_SEGMENTS = tuple(f"/{folder}/" for folder in LANGUAGE_SENSITIVE_DIRS)
 
 # Governed artifacts: regenerated ONLY through their owning Sentinel command
 # (invariant #1). A hand Write/Edit to one of these is denied at the tool boundary
@@ -34,16 +35,22 @@ _LANGUAGE_SENSITIVE_SEGMENTS = ("/01_discovery/", "/02_requirements/", "/07_chan
 # the Claude PreToolUse hook (deny), and the Kilo `permission.edit` deny rules in
 # kilo.jsonc. The two hooks are deterministic code we run; Kilo's side is vendor
 # config, so it is declared there and confirmed by observing the editor (IMP-235).
-GOVERNED_ARTIFACT_GLOBS = tuple(f"workspaces/*/{glob}" for glob in WORKSPACE_GLOBS)
+# The project folder in glob form (H29a: `workspaces/<client>/projects/<pid>/`).
+WORKSPACE_GLOB_PREFIX = "workspaces/*/projects/*/"
+# A flat 0.5x workspace (`workspaces/<pid>/`) not migrated yet: its governed files stay denied too.
+LEGACY_WORKSPACE_GLOB_PREFIX = "workspaces/*/"
+GOVERNED_ARTIFACT_GLOBS = tuple(f"{WORKSPACE_GLOB_PREFIX}{glob}" for glob in WORKSPACE_GLOBS) + tuple(
+    f"{LEGACY_WORKSPACE_GLOB_PREFIX}{glob}" for glob, _ in LEGACY_GOVERNED_ARTIFACTS)
 
 
 def _glob_regex(glob: str) -> "re.Pattern[str]":
     # `*` matches within one path segment; everything else is literal.
     body = "[^/]+".join(re.escape(part) for part in glob.split("*"))
-    return re.compile(r"(?:^|/)workspaces/[^/]+/" + body + "$")
+    # H29a: a flat 0.5x workspace (`workspaces/<pid>/`) or one under a client (`workspaces/<client>/projects/<pid>/`)
+    return re.compile(r"(?:^|/)workspaces/(?:[^/]+/projects/)?[^/]+/" + body + "$")
 
 
-_GOVERNED_OWNERS = tuple((_glob_regex(glob), owners) for glob, owners in GOVERNED_ARTIFACTS)
+_GOVERNED_OWNERS = tuple((_glob_regex(glob), owners) for glob, owners in (*GOVERNED_ARTIFACTS, *LEGACY_GOVERNED_ARTIFACTS))
 # Tools that write files, across surfaces (Claude, Codex, Kilo editors). Read-type
 # tools must never be denied, so the deny only fires for a known mutating tool;
 # an unknown tool fails open (allow) — deterministic runtime guards (IMP-147) and
@@ -84,19 +91,14 @@ def _path_arg(args) -> str:
 
 
 def _under_local_root(normalized: str) -> bool:
-    return (
-        "/workspaces/" in normalized
-        or normalized.startswith("workspaces/")
-        or "/input/" in normalized
-        or normalized.startswith("input/")
-    )
+    return "/workspaces/" in normalized or normalized.startswith("workspaces/")  # H29a: no repo `input/` staging area
 
 
 def local_first_warning(path: str) -> str | None:
     """Non-blocking reminder when a file looks like workspace content but sits
-    outside the governed ``workspaces/`` tree (or the ``input/`` staging area).
+    outside the governed ``workspaces/`` tree.
 
-    Anchored to the ``NN_`` workspace-layout signature rather than a repo name,
+    Anchored to the workspace-layout signature (a door or an ``NN_`` folder) rather than a repo name,
     so it survives repo renames and does not false-fire on the framework's own
     versioned docs/code.
     """
@@ -108,9 +110,9 @@ def local_first_warning(path: str) -> str | None:
     if not _WORKSPACE_LAYOUT_SEGMENT.search(normalized):
         return None
     return (
-        "this looks like workspace content (an `NN_` layout folder) outside "
+        "this looks like workspace content (a workspace layout folder such as `2_work/`) outside "
         "`workspaces/`; client/project artifacts must stay under "
-        "`workspaces/PROJECT_ID/` (local-first)"
+        "`workspaces/<CLIENT>/projects/PROJECT_ID/` (local-first)"
     )
 
 

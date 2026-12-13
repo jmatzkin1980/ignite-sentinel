@@ -22,7 +22,7 @@ python -m sentinel /maturity PROJECT_ID
 python -m sentinel /brief PROJECT_ID
 ```
 
-3. Review `workspaces/PROJECT_ID/02_requirements/project-brief.md`. For a v2 brief, also read `02_requirements/brief_compile_report.json`.
+3. Review `workspaces/<CLIENT>/projects/PROJECT_ID/3_deliverables/brief/project-brief.md`. For a v2 brief, also read `.sentinel/state/brief/brief_compile_report.json`.
 4. Summarize the per-section readiness, the fill sites and the gate results from the `/brief` output.
 5. Route what is missing: client gaps through `/resolve-gaps` (`sentinel-gap-response`), domain context through `sentinel-domain-request`.
 
@@ -119,7 +119,7 @@ Name the rung and the reason; the BA chooses whether to advance or keep maturing
 python -m sentinel /brief PROJECT_ID --change CHG-001
 ```
 
-Use it when the request is a change on a system that already exists (`/ingest --change`) and the BA wants it matured on its own. It writes `02_requirements/CHG-001/project-brief.md` and `change_brief_report.json`: nine sections (context and baseline, problem and result, border, as-is to to-be process, per lens, preserved behavior, rules and acceptance, blast radius and impact, pending). Every content line cites its origin (the change note, the baseline file a closed gap quoted, the border, a confirmed answer). Nothing is invented: an open question is a `⏳ PENDIENTE (GAP-X)` mark when it blocks, and `⏳ PENDIENTE DOMINIO (GAP-X)` when it is deferred. Report the path and `blocking_open`; section 9 lists what is still open.
+Use it when the request is a change on a system that already exists (`/ingest --change`) and the BA wants it matured on its own. It writes `4_changes/CHG-001/3_deliverables/brief/project-brief.md` and `change_brief_report.json`: nine sections (context and baseline, problem and result, border, as-is to to-be process, per lens, preserved behavior, rules and acceptance, blast radius and impact, pending). Every content line cites its origin (the change note, the baseline file a closed gap quoted, the border, a confirmed answer). Nothing is invented: an open question is a `⏳ PENDIENTE (GAP-X)` mark when it blocks, and `⏳ PENDIENTE DOMINIO (GAP-X)` when it is deferred. Report the path and `blocking_open`; section 9 lists what is still open.
 
 - It is not the product's brief and not a PRD. The project's brief, state and brief settings are never touched, and `--change` does not combine with `--profile`, `--genesis`, `--validation-direction` or `--brief-version` (exit 3).
 - A workspace that only has changes refuses a plain `/brief` and names the change to use; a project with its own requirement still compiles its brief without the flag.
@@ -132,7 +132,7 @@ The final export of a change (`/export --artifact brief --change CHG-001 --final
 
 **Which elements.** A closed decision (a divergence with the design, a design-only surface, an answer that took a side) linked to an element, by the element or by a line it quotes, whose chosen option does not keep the request text. The element stays pending to consolidate until the BA does one of two things:
 
-1. **Write the text with the decision applied** and confirm it. Transcribe, do not draft: each sentence comes word for word from the element or from the answer of the decision. A number, amount, date, percentage or id that is in neither, or a `no`/`sin`/`nunca` of the element that disappears or that neither the element nor the answer has, is refused unless the block says `Tipo: extension` (an extension is flagged and confirmed one by one). Write the block in a file and run `/extract PROJECT_ID --change CHG-001 --consolidate PATH`; the worksheet is `01_discovery/CHG-001/consolidation_control.md` (internal, never part of the deliverable). Each block carries:
+1. **Write the text with the decision applied** and confirm it. Transcribe, do not draft: each sentence comes word for word from the element or from the answer of the decision. A number, amount, date, percentage or id that is in neither, or a `no`/`sin`/`nunca` of the element that disappears or that neither the element nor the answer has, is refused unless the block says `Tipo: extension` (an extension is flagged and confirmed one by one). Write the block in a file and run `/extract PROJECT_ID --change CHG-001 --consolidate PATH`; the worksheet is `4_changes/CHG-001/2_work/consolidation_control.md` (internal, never part of the deliverable). Each block carries:
    - `### ELEMENT` (for example `RN-02`) and `Decisión: GAP-…` (the closed decision that motivates it; one that is not linked, or whose option keeps the request text, is refused);
    - `Líneas:` the lines of the element in the request, `Texto:` how the element reads now (continuation lines indented), optionally `Tipo: extension` and `Ubicación: 3.6` (a place of the brief v2; `Reemplaza:` may repeat the element);
    - the extraction of the element has to be confirmed first.

@@ -14,6 +14,8 @@ from unittest.mock import patch
 
 from sentinel.brief_model import parse_brief
 from sentinel.compilers.brief_v2 import render_brief_v2, transcribe, v2_self_correction_findings
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -146,8 +148,8 @@ class WorkspaceRewriteTests(unittest.TestCase):
                     answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                     self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
                 self.assertEqual(main(["brief", pid, "--brief-version", "2", "--profile", "UI", "--genesis", "greenfield"]), 0)
-                base = tmp / "workspaces" / pid
-                brief = base / "02_requirements" / "project-brief.md"
+                base = workspace_path(pid, tmp)
+                brief = layout.artifact_path(base, "brief")
                 before = brief.read_text(encoding="utf-8")
                 self.assertIn("⏳ PENDING (GAP-BUSINESS-RULES)", place(before, "2.2"))
 
@@ -175,11 +177,11 @@ class WorkspaceRewriteTests(unittest.TestCase):
             os.chdir(tmp)
             record_brief_inferences(pid, [{"place": "4.1", "assumption": "ASM-FLOW", "statement": "One screen.",
                                            "gap": "GAP-DESIGN-FLOW"}])
-            ledger = json.loads((base / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+            ledger = json.loads((layout.artifact_path(base, "knowledge_state_json")).read_text(encoding="utf-8"))
             unit = next(u for u in ledger["units"] if u["id"] == "KLU-BRIEF-001")
             self.assertEqual(unit["status"], "INFERRED")
             materialize_knowledge_ledger(pid, "", [], "", {})
-            ledger = json.loads((base / "01_discovery" / "knowledge_state.json").read_text(encoding="utf-8"))
+            ledger = json.loads((layout.artifact_path(base, "knowledge_state_json")).read_text(encoding="utf-8"))
             self.assertTrue(any(u["id"] == "KLU-BRIEF-001" for u in ledger["units"]))
         finally:
             os.chdir(old_cwd)

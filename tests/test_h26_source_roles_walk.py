@@ -12,6 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
 
 from sentinel.changes import change_gaps_path, list_changes  # noqa: E402
+from sentinel.core import layout  # noqa: E402
+from sentinel.core.paths import workspace_relative  # noqa: E402
 from sentinel.gaps import parse_gap_rows  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
 from test_change_flow import SCOPE_ANSWER  # noqa: E402
@@ -85,10 +87,10 @@ class SourceRolesWalk(SnapshotWorkspaceCase):
         proto = json.loads(run_ok(["sources", PROJECT, "--load", str(VERSIONS / "prototipo-alta.md"),
                                    "--role", "diseno_nuevo", "--change", CID]))
         self.assertEqual(proto["role"], "diseno_nuevo")
-        proto_path = proto["path"].split("workspaces/%s/" % PROJECT)[-1]
-        self.assertIn("08_new_design", proto_path)
-        base_path = loaded["path"].split("workspaces/%s/" % PROJECT)[-1]
-        self.assertIn("06_baseline", base_path)
+        proto_path = workspace_relative(PROJECT, proto["path"])
+        self.assertIn(layout.rel("raw_new_design"), proto_path)
+        base_path = workspace_relative(PROJECT, loaded["path"])
+        self.assertIn(layout.rel("raw_baseline"), base_path)
 
         # 6. A by_baseline that cites the prototype is rejected: it is not the baseline.
         findings = self.resolve("resp_proto.md", tech_answer(f'`{proto_path}` "Una lista Mis borradores permite retomar un borrador guardado"'))

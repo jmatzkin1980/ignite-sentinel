@@ -10,6 +10,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.harvest import BLOCK_PLACES, parse_harvest
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 DOC = "## B0 Inventory\n- doc: manual-compras \u2014 00_raw/01_business_context/manual-compras.md\n"
 
@@ -72,7 +74,7 @@ class HarvestFunctionalApply(unittest.TestCase):
         (self.temp / "raw.md").write_text("# Req\n\nObjective: review queues daily.\n", encoding="utf-8")
         self.assertEqual(self.quiet(["init", "FUN", "--brief-version", "1"]), 0)
         self.assertEqual(self.quiet(["ingest", "FUN", "--source", "raw.md"]), 0)
-        self.record_path = self.temp / "workspaces" / "FUN" / "01_discovery" / "harvest.json"
+        self.record_path = layout.artifact_path(workspace_path("FUN", self.temp), "harvest_json")
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -91,7 +93,7 @@ class HarvestFunctionalApply(unittest.TestCase):
         return self.quiet(["harvest", "FUN", "--source", name])
 
     def test_docs_accumulate_in_harvest_json(self):
-        doc = self.temp / "workspaces" / "FUN" / "00_raw" / "01_business_context" / "manual-compras.md"  # B-37: it has to be there
+        doc = layout.artifact_path(workspace_path("FUN", self.temp), "raw_business_context", name="manual-compras.md")  # B-37: it has to be there
         doc.parent.mkdir(parents=True, exist_ok=True)
         doc.write_text("# Manual de Compras\n", encoding="utf-8")
         self.assertEqual(self.harvest("h1.md", DOC + "## B6 Pantallas\n- [HECHO manual-compras:m.md] Cuatro pasos.\n"), 0)

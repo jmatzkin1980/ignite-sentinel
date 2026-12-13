@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer  # noqa: E402
@@ -27,14 +29,14 @@ class GateOverrideDecisionTests(SnapshotWorkspaceCase):
 
     def setUp(self) -> None:
         super().setUp()
-        self.ws = self.temp / "workspaces" / "OVERRIDE"
+        self.ws = workspace_path("OVERRIDE", self.temp)
 
     def test_backlog_status_without_override_creates_no_gate_decision_register(self) -> None:
         self.assertEqual(main(["backlog-status", "OVERRIDE"]), 0)
-        self.assertFalse((self.ws / "06_traceability" / "gate_overrides").exists())
+        self.assertFalse((layout.artifact_path(self.ws, "gate_overrides_dir")).exists())
 
     def test_backlog_status_override_records_rationale(self) -> None:
-        quote = self.quoted_line(self.ws / "04_backlog" / "US-001.md", "queue")
+        quote = self.quoted_line(layout.artifact_path(self.ws, "backlog_item", name="US-001"), "queue")
         source = self.write_override(
             "DEC-BACKLOG-DOR-OVERRIDE",
             "Proceed with backlog review even though DoR blockers remain visible.",
@@ -45,13 +47,13 @@ class GateOverrideDecisionTests(SnapshotWorkspaceCase):
         self.assert_gate_override("backlog-status", "DEC-BACKLOG-DOR-OVERRIDE")
 
     def test_quality_override_records_rationale_without_changing_command_success(self) -> None:
-        story_path = self.ws / "04_backlog" / "US-001.md"
+        story_path = layout.artifact_path(self.ws, "backlog_item", name="US-001")
         story_text = story_path.read_text(encoding="utf-8")
         story_path.write_text(
             "\n".join(line for line in story_text.splitlines() if not line.startswith("| AC-")),
             encoding="utf-8",
         )
-        quote = self.quoted_line(self.ws / "02_requirements" / "project-brief.md", "queue")
+        quote = self.quoted_line(layout.artifact_path(self.ws, "brief"), "queue")
         source = self.write_override(
             "DEC-QUALITY-UNDER-THRESHOLD",
             "Proceed with implementation planning while the story quality audit remains below PASS.",
@@ -62,8 +64,8 @@ class GateOverrideDecisionTests(SnapshotWorkspaceCase):
         self.assert_gate_override("quality", "DEC-QUALITY-UNDER-THRESHOLD")
 
     def test_validate_override_records_rationale_but_keeps_invalid_exit_code(self) -> None:
-        (self.ws / "sentinel.config.yaml").unlink()
-        quote = self.quoted_line(self.ws / "02_requirements" / "project-brief.md", "queue")
+        (self.ws / layout.rel("config")).unlink()
+        quote = self.quoted_line(layout.artifact_path(self.ws, "brief"), "queue")
         source = self.write_override(
             "DEC-VALIDATE-CONFIG-OVERRIDE",
             "Proceed with the structural review while configuration remediation is tracked separately.",
@@ -97,12 +99,12 @@ class GateOverrideDecisionTests(SnapshotWorkspaceCase):
         return path
 
     def assert_gate_override(self, gate: str, decision_id: str) -> None:
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         entries = state.get("gate_override_decisions", [])
         self.assertTrue(entries)
         self.assertEqual(entries[-1]["gate"], gate)
-        register = (self.ws / "06_traceability" / "gate_overrides" / "decision_register.md").read_text(encoding="utf-8")
-        report_dir = self.ws / "06_traceability" / "gate_overrides"
+        register = (layout.artifact_path(self.ws, "gate_overrides_dir", name="decision_register.md")).read_text(encoding="utf-8")
+        report_dir = layout.artifact_path(self.ws, "gate_overrides_dir")
         reports = sorted(report_dir.glob(f"{gate}-override-report*.md"))
         self.assertTrue(reports)
         self.assertIn(decision_id, register)

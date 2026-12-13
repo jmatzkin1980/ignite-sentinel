@@ -4,6 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from .core import layout
 from .core.io import read_json
 from .core.markdown import frontmatter_bounds, parse_frontmatter
 from . import id_registry
@@ -29,14 +30,14 @@ def ensure_story_ids_seeded(project_id: str, base: Path) -> None:
     """Seed the US family from the stories on disk, once, before any id is assigned."""
     if id_registry.family_seeded(project_id, "US"):
         return
-    readiness = read_json(base / "08_context_packs" / "implementation_readiness.json", {})
+    readiness = read_json(layout.artifact_path(base, "implementation_readiness"), {})
     units_by_story = {
         str(item.get("story_id", "")): str(item.get("source_unit", ""))
         for item in (readiness.get("stories", []) if isinstance(readiness, dict) else [])
         if isinstance(item, dict)
     }
     issued: dict[str, str] = {}
-    for path in sorted((base / "04_backlog").glob("US-*.md")):
+    for path in sorted(layout.artifact_path(base, "backlog_dir").glob("US-*.md")):
         text = path.read_text(encoding="utf-8")
         front = parse_frontmatter(text)
         story_id = str(front.get("id", path.stem)).strip() or path.stem

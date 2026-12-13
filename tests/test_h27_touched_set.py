@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -204,7 +205,7 @@ class Report(TouchedCase):
         old = self.ids()["pedido"]
         result = self.apply(old, self.load_v2(), note="llegó el pedido v2")
         text = Path(result["report_path"]).read_text(encoding="utf-8")
-        self.assertEqual(Path(result["report_path"]), workspace_path(PID) / "01_discovery" / CID / "sync_report.md")
+        self.assertEqual(Path(result["report_path"]), layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID))
         self.assertTrue(text.startswith(f"# Sync del cambio {CID}"))
         self.assertIn("llegó el pedido v2", text)
         for heading in ("## Afirmaciones que siguen vigentes", "## Afirmaciones a releer",
@@ -241,7 +242,7 @@ class Inventory(TouchedCase):
         path = inventory_path(workspace_path(PID), CID)
         inventory = read_json(path, {})
         sha = next(e["sha"] for e in inventory["elements"] if e["id"] == "RN-02")
-        write_json(extraction_dir(workspace_path(PID), CID) / "proposals.json",
+        write_json(layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="proposals.json"),
                    {"items": {"RN-02": {"element_sha": sha, "status": "confirmed"}}})
         old = self.ids()["pedido"]
         new = self.load_v2()

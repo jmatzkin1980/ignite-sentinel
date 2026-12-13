@@ -12,13 +12,14 @@ from pathlib import Path
 from typing import Any
 
 from ..changes import _squash, change_gaps_path, change_language, resolve_scope, list_changes
+from ..core import layout
 from ..core.io import read_json, write_json, write_text
 from ..core.text import unique_path
 from ..core.time import utc_now
 from ..errors import InputError
-from ..gaps import count_gaps, parse_gap_rows, render_gaps
+from ..gaps import change_elicitation_path, count_gaps, parse_gap_rows, render_gaps
 from ..workspace import update_state, workspace_path
-from . import cross_path, crosses_dir, display_kind, normalize_kind
+from . import cross_path, display_kind, normalize_kind
 from .claims import TAG_NAMES, cross_sources, parse_claims, validate_claims
 from .state import write_cross_report
 
@@ -185,7 +186,7 @@ def _save_change_gaps(project_id: str, change_id: str | None, path: Path, rows: 
         counts = count_gaps(rows)
         update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
         return
-    write_text(path, render_gaps(project_id, rows, change_id, language, path.with_name("gap_elicitation.json")))
+    write_text(path, render_gaps(project_id, rows, change_id, language, change_elicitation_path(path, change_id)))
     updated = {k: dict(v) for k, v in list_changes(project_id).items()}
     updated[change_id]["gap_counts"] = count_gaps(rows)
     update_state(project_id, changes=updated)
@@ -247,7 +248,7 @@ def _counts(claims: list[dict]) -> dict[str, int]:
 
 def record_cross(project_id: str, change_id: str, kind: str, claims_path: Path, delta: bool = False) -> dict[str, Any]:
     from ..secrets_scan import sanitize_text
-    from ..sources import mark_source_processed, open_source_row, settle_rerun
+    from ..sources import register_reading, settle_rerun
 
     change = resolve_scope(project_id, change_id).entry
     language = change_language(project_id, change)
@@ -281,12 +282,13 @@ def record_cross(project_id: str, change_id: str, kind: str, claims_path: Path, 
         raise CrossError(f"{head}:\n- " + "\n- ".join(errors))
 
     previous = load_cross(base, change_id, kind) or {}
-    source_id = open_source_row(project_id, claims_path, "crossed")
-    submitted = crosses_dir(base, change_id) / "submitted"
+    # spec §3.4: the registered cross-read (a Sentinel reading, not evidence) lives in 2_work/crosses/ and is the row's
+    # file; the claims scratch an agent drafts in the cache (`crosses_claims_cache`) is never a row path, never scanned;
+    # the `<kind>.json` record is state (B9)
+    submitted = layout.artifact_path(base, "crosses_submitted_dir", change=change_id)
     target = unique_path(submitted / f"{_next_number(submitted):03d}-{claims_path.name}")
     write_text(target, sanitize_text(base, claims_path.name, raw).text)
-    source_id = mark_source_processed(project_id, claims_path, "crossed", source_id=source_id) or source_id
-    mark_source_processed(project_id, target, "raw_copy", source_id=source_id)
+    source_id = register_reading(project_id, claims_path, target, "crossed")
     # H27 inc 6a: a re-run of this kind's cross-read closes its own version chain.
     settle_rerun(project_id, source_id, "crossed", [str(previous["source_id"])] if previous.get("source_id") else [])
 

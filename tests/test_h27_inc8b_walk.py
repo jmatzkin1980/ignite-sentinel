@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -78,14 +79,14 @@ class Inc8bWalk(SnapshotWorkspaceCase):
                     "rationale": "One observable result.", "citations": [QUOTE]}
         refined = json.loads(run_ok(["refine-backlog", PID, "--source", write("p.json", {"proposals": [proposal]}), "--change", CID]))
         self.assertEqual(refined["accepted"], ["BREF-001"])
-        self.assertTrue((base / "04_backlog" / CID / "refinements" / "refinement_report.md").is_file())
+        self.assertTrue((layout.artifact_path(base, "refinement_report", change=CID)).is_file())
         self.assertEqual(next_key(), "quality")
         run_ok(["quality", PID, "--change", CID])
         self.assertEqual(next_key(), "done")
 
         block = {"section": "1", "paragraphs": [{"text": "The change keeps a draft of the registration.", "citations": [QUOTE]}]}
         run_ok(["compose", PID, "--source", write("b.json", {"blocks": [block]}), "--change", CID])
-        prd = base / "03_specs" / CID / "prd.md"
+        prd = layout.artifact_path(base, "prd", change=CID)
         self.assertIn("### Agent Composition", prd.read_text(encoding="utf-8"))
         forget_read_snapshots()
         export_final_brief(PID, CID)
@@ -96,7 +97,7 @@ class Inc8bWalk(SnapshotWorkspaceCase):
                  "evidence": "Implementation test run: the last draft is missing after saving."}
         fed = json.loads(run_ok(["implementation-feedback", PID, "--source", write("f.json", {"findings": [found]})]))
         self.assertEqual(len(fed["accepted"]), 1)
-        report = (base / "07_changes" / "05_implementation_feedback" / "feedback_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(base, "feedback_report")).read_text(encoding="utf-8")
         self.assertIn("Change", report)
 
         # M7 (review inc 8b): refine and compose change no validation result; only the open feedback may add a finding

@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 
+from .core import layout
 from .health_catalog import BY_CODE, classify
 
 # the codes the producer already writes in the workspace language: the line is shown as it is
@@ -63,6 +64,9 @@ LINE_TEXT: dict[str, dict[str, str]] = {
                                    "{sources}. Regenerá /{id} por el CLI antes de apoyarte en {command}, o confirmá que el cambio no es material.",
         "story_replaced_in_progress": _AS_PRODUCED,
         "change_stale_stories": _AS_PRODUCED,
+        "source_candidate_version": _AS_PRODUCED,
+        "unsorted_sources": _AS_PRODUCED,
+        "sentinel_file_in_sources": _AS_PRODUCED,
         "backlog_privacy_warned": "Hallazgo del escaneo de privacidad del backlog en {path}:{line} ({kind}).",
         "needs_context_soft": "El proyecto tiene {chunks} fragmentos indexados pero ningún paquete de contexto de foco {pack}; consultá la "
                               "recuperación enfocada en lugar de leer artefactos completos.{tail}",
@@ -140,7 +144,7 @@ def _needs_context(groups: dict[str, str]) -> dict[str, str]:
     rest = groups["rest"]
     retrieve = _find(r"(/retrieve .+?)\.$", rest)
     tail = f" /ingest y /sync escriben uno; corré {retrieve}." if retrieve and "/ingest and /sync write one" in rest else ""
-    return {"pack": _find(r"^(\(.+?\))", rest, "(08_context_packs/*_focus.json)"), "tail": tail}
+    return {"pack": _find(r"^(\(.+?\))", rest, f"({layout.rel('packs_dir')}/*_focus.json)"), "tail": tail}
 
 
 def _extras(code: str, groups: dict[str, str], key: str) -> dict[str, str]:

@@ -12,6 +12,9 @@ import shutil
 
 from tests.h28_support import FX, P, BuiltProject, JsonBackend, as_text, next_key, ok, payload, stage, workdir
 from tests.test_inc9c_series_decisions import confirmed_series
+from sentinel.core import layout
+from sentinel.release_scope import mirror_workspace
+from sentinel.core.paths import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -33,7 +36,7 @@ class BuiltSeries(BuiltProject):
         shutil.copytree(cls.tmp / "workspaces", cls.snap)
 
     def mirror_state(self):
-        return self.tmp / "workspaces" / P / ".series_work" / "r1" / "workspaces" / P / "state.json"
+        return mirror_workspace(workspace_path(P, self.tmp), P, "r1") / layout.rel("state")
 
     def screens(self) -> dict:
         """What the three screens of r1 say: health, and the blockers each one names."""

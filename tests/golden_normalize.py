@@ -5,7 +5,7 @@ It normalizes ONLY known-volatile tokens to stable placeholders so a snapshot is
 byte-identical across runs and machines:
 
   - the project id            -> [PROJECT_ID]
-  - absolute workspace paths  -> collapsed to workspaces/[PROJECT_ID]
+  - absolute workspace paths  -> collapsed to workspaces/[<client>/projects/][PROJECT_ID]
   - ISO timestamps            -> [TIMESTAMP]
   - bare dates                -> [DATE]
   - sha256 hashes (64 hex)    -> [SHA256]
@@ -25,7 +25,8 @@ import re
 
 # Order matters: timestamp before date (a full ISO timestamp starts with a date),
 # sha256 is dash-free so it never collides with the date pattern.
-_WORKSPACE_PREFIX_RE = re.compile(r'[^`"\s]*/workspaces/\[PROJECT_ID\]')
+# H29a: a project lives at `workspaces/<client>/projects/<id>`; only the machine prefix before `workspaces/` goes.
+_WORKSPACE_PREFIX_RE = re.compile(r'[^`"\s]*/(workspaces/(?:[^/`"\s]+/projects/)?\[PROJECT_ID\])')
 _ISO_TIMESTAMP_RE = re.compile(
     r"\d{4}-\d\d-\d\d[T ]\d\d:\d\d:\d\d(?:\.\d+)?(?:[+-]\d\d:?\d\d|Z)?"
 )
@@ -44,7 +45,7 @@ def normalize(text: str, project_id: str) -> str:
     # root, whether the path sits in a markdown backtick cell or a JSON string.
     # The negated class excludes backtick and double-quote so a table cell or a
     # JSON key/value boundary survives (only the volatile prefix is eaten).
-    text = _WORKSPACE_PREFIX_RE.sub("workspaces/[PROJECT_ID]", text)
+    text = _WORKSPACE_PREFIX_RE.sub(r"\1", text)
     text = _ISO_TIMESTAMP_RE.sub("[TIMESTAMP]", text)
     text = _SHA256_RE.sub("[SHA256]", text)
     text = _DATE_RE.sub("[DATE]", text)

@@ -15,6 +15,7 @@ from tests.h28_support import (
     FX, FX_ES, P, BuiltProject, JsonBackend, as_text, cli, metric_without_source, ok, payload, stage, step_key, unindexed_node, workdir,
 )
 from tests.test_inc9c_series_decisions import confirmed_series
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -66,7 +67,7 @@ class FiveScreens(BuiltProject):
         refused = cli("quality", P)
         self.assertEqual(refused.code, 4, refused.err[-400:])
         self.assertIn(finding, refused.err)
-        os.remove(workspace_path(P) / "03_specs" / "note.md")
+        os.remove(layout.artifact_path(workspace_path(P), "specs_dir", name="note.md"))
         self.agree_on("CLEAN")
         self.assertEqual(cli("quality", P).code, 0)
 

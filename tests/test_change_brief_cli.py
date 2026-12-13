@@ -8,6 +8,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_ok  # noqa: E402
@@ -46,8 +47,8 @@ class ChangeBriefCli(SnapshotWorkspaceCase):
     def test_brief_change_writes_only_the_change_brief(self):
         out = json.loads(run_ok(["brief", "BORR", "--change", self.change_id]))
         self.assertEqual(self.change_id, out["change_id"])
-        self.assertTrue((self.base / "02_requirements" / self.change_id / "project-brief.md").exists())
-        self.assertFalse((self.base / "02_requirements" / "project-brief.md").exists())
+        self.assertTrue((layout.artifact_path(self.base, "brief", change=self.change_id)).exists())
+        self.assertFalse((layout.artifact_path(self.base, "brief")).exists())
 
     def test_unknown_change_is_refused(self):
         code, err = run_err(["brief", "BORR", "--change", "CHG-999"])
@@ -94,10 +95,10 @@ class ProjectBriefUnchanged(SnapshotWorkspaceCase):
 
     def test_project_with_requirements_and_open_change_compiles_plain_brief(self):
         base = workspace_path("MIXTO")
-        self.assertTrue((base / "02_requirements" / "requirements.md").exists())
+        self.assertTrue((layout.artifact_path(base, "requirements")).exists())
         out = json.loads(run_ok(["brief", "MIXTO"]))
         self.assertTrue(out["project_brief"].endswith("project-brief.md"))
-        self.assertTrue((base / "02_requirements" / "project-brief.md").exists())
+        self.assertTrue((layout.artifact_path(base, "brief")).exists())
 
     def test_fresh_project_keeps_the_ingest_refusal(self):
         code, err = run_err(["brief", "VACIO"])

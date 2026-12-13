@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, place_harvest_docs, run_ok  # noqa: E402
@@ -50,7 +51,7 @@ def ws() -> Path:
 
 
 def front(story_id: str) -> dict:
-    return parse_frontmatter((ws() / "04_backlog" / f"{story_id}.md").read_text(encoding="utf-8"))
+    return parse_frontmatter((layout.artifact_path(ws(), "backlog_dir") / f"{story_id}.md").read_text(encoding="utf-8"))
 
 
 class ChangeEnablersPlan(SnapshotWorkspaceCase):
@@ -76,7 +77,7 @@ class ChangeEnablersPlan(SnapshotWorkspaceCase):
         res = self.backlog()
         enablers = [s for s in res["stories"] if front(s)["type"] == "cross_cutting_enabler"]
         self.assertEqual(len(enablers), 1)
-        text = (ws() / "04_backlog" / f"{enablers[0]}.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(ws(), "backlog_dir") / f"{enablers[0]}.md").read_text(encoding="utf-8")
         meta = parse_frontmatter(text)
         self.assertIn("Construir pantalla «Bandeja de aprobación» para las historias que la usan", text)
         self.assertEqual(meta["surfaces"], [NEW])
@@ -105,21 +106,21 @@ class ChangeEnablersPlan(SnapshotWorkspaceCase):
         self.assertNotIn("change", specs[0])
 
     def test_change_slice_plan_does_not_touch_project(self):
-        project_md = ws() / "04_backlog" / "SLICE-PLAN.md"
-        project_json = ws() / "08_context_packs" / "slice_plan.json"
+        project_md = layout.artifact_path(ws(), "slice_plan_md")
+        project_json = layout.artifact_path(ws(), "slice_plan_json")
         before = (project_md.read_bytes(), project_json.read_bytes())
         res = self.backlog()
         self.assertEqual((project_md.read_bytes(), project_json.read_bytes()), before)
-        self.assertEqual(res["slice_plan"], f"04_backlog/{self.cid}/SLICE-PLAN.md")
-        plan_md = (ws() / "04_backlog" / self.cid / "SLICE-PLAN.md").read_text(encoding="utf-8")
+        self.assertEqual(res["slice_plan"], layout.rel("slice_plan_md", change=self.cid))
+        plan_md = (layout.artifact_path(ws(), "slice_plan_md", change=self.cid)).read_text(encoding="utf-8")
         self.assertIn("## Phase 0 - Enablers", plan_md)
-        plan = json.loads((ws() / "08_context_packs" / self.cid / "slice_plan.json").read_text(encoding="utf-8"))
+        plan = json.loads((layout.artifact_path(ws(), "slice_plan_json", change=self.cid)).read_text(encoding="utf-8"))
         enabler = next(s for s in res["stories"] if front(s)["type"] == "cross_cutting_enabler")
         position = plan["phases"]["positions"][enabler]
         self.assertEqual((position["wave"], position["parallel_group"]), (0, f"EPIC-{self.cid}"))
         self.assertEqual(sorted(plan["handoff_packs"]), sorted(res["stories"]))
-        epic = (ws() / "04_backlog" / f"EPIC-{self.cid}.md").read_text(encoding="utf-8")
-        self.assertIn(f"04_backlog/{self.cid}/SLICE-PLAN.md", epic)
+        epic = (layout.artifact_path(ws(), "backlog_dir") / f"EPIC-{self.cid}.md").read_text(encoding="utf-8")
+        self.assertIn(layout.rel("slice_plan_md", change=self.cid), epic)
 
     def test_enabler_does_not_block_next(self):
         self.backlog()
@@ -127,7 +128,7 @@ class ChangeEnablersPlan(SnapshotWorkspaceCase):
         self.assertTrue(units)
         self.assertFalse(_backlog_behind(ws(), self.cid, units, []))
         self.assertNotEqual(change_next_step(PID, self.cid)["key"], "backlog")
-        (ws() / "04_backlog" / self.cid / "SLICE-PLAN.md").unlink()
+        (layout.artifact_path(ws(), "slice_plan_md", change=self.cid)).unlink()
         self.assertTrue(_backlog_behind(ws(), self.cid, units, []))
 
     def test_project_slice_plan_defaults(self):

@@ -5,14 +5,14 @@
   "query": "business rules supplier registration tax id bank account",
   "lang": "en",
   "expected_sources": [
-   "00_raw/00_client_requirement/request_prov.md"
+   "1_sources/request/request_prov.md"
   ],
   "expected_sections": [
    "Business rules"
   ],
   "stale_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md",
-   "00_raw/05_interactions/interim-note-2026-11-23.md"
+   "1_sources/answers/workshop-answers-v1.md",
+   "1_sources/conversations/interim-note-2026-11-23.md"
   ]
  },
  {
@@ -21,11 +21,11 @@
   "query": "approval threshold value",
   "lang": "en",
   "expected_sources": [
-   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
-   "07_changes/00_client_responses/answers-round1.md"
+   "1_sources/answers/threshold-reply-2026-11-20.md",
+   "1_sources/answers/answers-round1.md"
   ],
   "stale_sources": [
-   "00_raw/05_interactions/interim-note-2026-11-23.md"
+   "1_sources/conversations/interim-note-2026-11-23.md"
   ]
  },
  {
@@ -34,7 +34,7 @@
   "query": "workshop decisions decided by",
   "lang": "en",
   "expected_sources": [
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+   "1_sources/meetings/workshop-minutes-2026-11-10.md"
   ],
   "expected_sections": [
    "Decisions"
@@ -46,8 +46,8 @@
   "query": "feedback error message invalid data mock-up",
   "lang": "en",
   "expected_sources": [
-   "07_changes/02_mail_slack/slack-thread-treasury-2026-11-12.md",
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+   "1_sources/conversations/slack-thread-treasury-2026-11-12.md",
+   "1_sources/meetings/workshop-minutes-2026-11-10.md"
   ]
  },
  {
@@ -56,8 +56,8 @@
   "query": "screens journey unhappy path rejection duplicate",
   "lang": "en",
   "expected_sources": [
-   "00_raw/08_new_design/prototype-supplier-onboarding.html",
-   "07_changes/00_client_responses/answers-round1.md"
+   "1_sources/design/prototype-supplier-onboarding.html",
+   "1_sources/answers/answers-round1.md"
   ]
  },
  {
@@ -66,7 +66,7 @@
   "query": "error message shown tax id check digit bank account does not belong",
   "lang": "en",
   "expected_sources": [
-   "00_raw/08_new_design/prototype-supplier-onboarding.html"
+   "1_sources/design/prototype-supplier-onboarding.html"
   ]
  },
  {
@@ -75,7 +75,7 @@
   "query": "POST /api/v1/suppliers request fields response fields",
   "lang": "en",
   "expected_sources": [
-   "07_changes/03_domain_updates/api-contract-suppliers.md"
+   "1_sources/api-contract-suppliers.md"
   ],
   "expected_sections": [
    "POST /api/v1/suppliers"
@@ -87,7 +87,7 @@
   "query": "validate tax id service tax registry response",
   "lang": "en",
   "expected_sources": [
-   "07_changes/03_domain_updates/api-contract-suppliers.md"
+   "1_sources/api-contract-suppliers.md"
   ],
   "expected_sections": [
    "tax-registry"
@@ -99,7 +99,7 @@
   "query": "table fields supplier bank account CBU",
   "lang": "en",
   "expected_sources": [
-   "00_raw/06_baseline/technical-survey-as-is.md"
+   "1_sources/technology/technical-survey-as-is.md"
   ],
   "expected_sections": [
    "Tables"
@@ -111,7 +111,7 @@
   "query": "regulation resolution supplier records article",
   "lang": "en",
   "expected_sources": [
-   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+   "1_sources/resolution-r77-supplier-records.md"
   ]
  },
  {
@@ -120,8 +120,8 @@
   "query": "keep supplier records ten years retention",
   "lang": "en",
   "expected_sources": [
-   "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+   "1_sources/request/request_prov.md",
+   "1_sources/resolution-r77-supplier-records.md"
   ]
  },
  {
@@ -130,11 +130,11 @@
   "query": "reminder approvals queue working days changed",
   "lang": "en",
   "expected_sources": [
-   "07_changes/00_client_responses/workshop-answers-v2.md"
+   "1_sources/answers/workshop-answers-v2.md"
   ],
   "stale_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md",
-   "07_changes/CHG-001/change-request-cr1.md"
+   "1_sources/answers/workshop-answers-v1.md",
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ],
   "note": "Default (current-only) query: the superseded versions (v1 F-10, CR-1 F-14) must not come back; the 'what changed between versions' question is Q12-hist (include_history)."
  },
@@ -144,16 +144,16 @@
   "query": "contradiction threshold reminder retention block payment",
   "lang": "en",
   "expected_sources": [
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
-   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
-   "07_changes/00_client_responses/workshop-answers-v2.md",
-   "07_changes/CHG-002/change-request-cr2.md"
+   "1_sources/meetings/workshop-minutes-2026-11-10.md",
+   "1_sources/answers/threshold-reply-2026-11-20.md",
+   "1_sources/answers/workshop-answers-v2.md",
+   "4_changes/CHG-002/1_sources/request/change-request-cr2.md"
   ],
   "derived": true,
   "note": "Derived question: the answer is a comparison across sources. Any current source that holds one side of a contradiction counts as relevant; superseded sides (v1 F-10, CR-1 F-14) are hidden from a default query by design and listed as stale. The 0.51.0 benchmark found no focused hit for it.",
   "stale_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md",
-   "07_changes/CHG-001/change-request-cr1.md"
+   "1_sources/answers/workshop-answers-v1.md",
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ]
  },
  {
@@ -162,8 +162,8 @@
   "query": "who approves registration head of purchasing above threshold",
   "lang": "en",
   "expected_sources": [
-   "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/00_client_responses/threshold-reply-2026-11-20.md"
+   "1_sources/request/request_prov.md",
+   "1_sources/answers/threshold-reply-2026-11-20.md"
   ]
  },
  {
@@ -172,9 +172,9 @@
   "query": "rejected registration resubmitted once",
   "lang": "en",
   "expected_sources": [
-   "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
-   "00_raw/08_new_design/prototype-supplier-onboarding.html"
+   "1_sources/request/request_prov.md",
+   "1_sources/meetings/workshop-minutes-2026-11-10.md",
+   "1_sources/design/prototype-supplier-onboarding.html"
   ]
  },
  {
@@ -183,10 +183,10 @@
   "query": "draft deleted automatically days",
   "lang": "en",
   "expected_sources": [
-   "07_changes/CHG-002/change-request-cr2.md"
+   "4_changes/CHG-002/1_sources/request/change-request-cr2.md"
   ],
   "stale_sources": [
-   "07_changes/CHG-001/change-request-cr1.md"
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ]
  },
  {
@@ -195,11 +195,11 @@
   "query": "umbral de aprobacion vigente threshold 80,000",
   "lang": "es",
   "expected_sources": [
-   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
-   "07_changes/00_client_responses/answers-round1.md"
+   "1_sources/answers/threshold-reply-2026-11-20.md",
+   "1_sources/answers/answers-round1.md"
   ],
   "stale_sources": [
-   "00_raw/05_interactions/interim-note-2026-11-23.md"
+   "1_sources/conversations/interim-note-2026-11-23.md"
   ]
  },
  {
@@ -208,7 +208,7 @@
   "query": "endpoint POST /api/v1/suppliers campos de solicitud y respuesta",
   "lang": "es",
   "expected_sources": [
-   "07_changes/03_domain_updates/api-contract-suppliers.md"
+   "1_sources/api-contract-suppliers.md"
   ],
   "expected_sections": [
    "POST /api/v1/suppliers"
@@ -220,7 +220,7 @@
   "query": "normativa resolucion R-77 registros de proveedores articulo",
   "lang": "es",
   "expected_sources": [
-   "07_changes/03_domain_updates/resolution-r77-supplier-records.md"
+   "1_sources/resolution-r77-supplier-records.md"
   ]
  },
  {
@@ -229,9 +229,9 @@
   "query": "registro rechazado reenviar una sola vez resubmitted",
   "lang": "es",
   "expected_sources": [
-   "00_raw/00_client_requirement/request_prov.md",
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
-   "00_raw/08_new_design/prototype-supplier-onboarding.html"
+   "1_sources/request/request_prov.md",
+   "1_sources/meetings/workshop-minutes-2026-11-10.md",
+   "1_sources/design/prototype-supplier-onboarding.html"
   ]
  },
  {
@@ -240,10 +240,10 @@
   "query": "borrador eliminado automaticamente dias draft 60 days",
   "lang": "es",
   "expected_sources": [
-   "07_changes/CHG-002/change-request-cr2.md"
+   "4_changes/CHG-002/1_sources/request/change-request-cr2.md"
   ],
   "stale_sources": [
-   "07_changes/CHG-001/change-request-cr1.md"
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ]
  },
  {
@@ -252,12 +252,12 @@
   "query": "approval threshold value",
   "lang": "en",
   "expected_sources": [
-   "07_changes/01_meetings/workshop-minutes-2026-11-10.md"
+   "1_sources/meetings/workshop-minutes-2026-11-10.md"
   ],
   "as_of": "2026-11-15",
   "stale_sources": [
-   "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
-   "07_changes/00_client_responses/answers-round1.md"
+   "1_sources/answers/threshold-reply-2026-11-20.md",
+   "1_sources/answers/answers-round1.md"
   ]
  },
  {
@@ -266,11 +266,11 @@
   "query": "draft deleted automatically days",
   "lang": "en",
   "expected_sources": [
-   "07_changes/CHG-001/change-request-cr1.md"
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ],
   "as_of": "2026-12-02",
   "stale_sources": [
-   "07_changes/CHG-002/change-request-cr2.md"
+   "4_changes/CHG-002/1_sources/request/change-request-cr2.md"
   ]
  },
  {
@@ -279,9 +279,9 @@
   "query": "reminder approvals queue working days changed",
   "lang": "en",
   "expected_sources": [
-   "07_changes/00_client_responses/workshop-answers-v1.md",
-   "07_changes/00_client_responses/workshop-answers-v2.md",
-   "07_changes/CHG-001/change-request-cr1.md"
+   "1_sources/answers/workshop-answers-v1.md",
+   "1_sources/answers/workshop-answers-v2.md",
+   "4_changes/CHG-001/1_sources/request/change-request-cr1.md"
   ],
   "include_history": true
  },

@@ -21,10 +21,16 @@
     // (/ingest, /gaps, /resolve-gaps, /brief, /specs, /backlog), never
     // hand-edited. Kilo's editor must not write them; the CLI still regenerates
     // them (see `bash` below). The list matches sentinel/governed_artifacts.py
-    // (IMP-343). The catch-all comes first and the exceptions after, which is
+    // (IMP-343), v2 project paths and the flat 0.5x ones until /migrate. The catch-all comes first and the exceptions after, which is
     // the ordering Kilo's own built-in presets use.
     "edit": {
       "*": "allow",
+      "workspaces/*/projects/*/2_work/gaps.md": "deny",
+      "workspaces/*/projects/*/3_deliverables/brief/requirements.md": "deny",
+      "workspaces/*/projects/*/3_deliverables/brief/project-brief.md": "deny",
+      "workspaces/*/projects/*/3_deliverables/prd/*.md": "deny",
+      "workspaces/*/projects/*/3_deliverables/specs/*.md": "deny",
+      "workspaces/*/projects/*/3_deliverables/backlog/*.md": "deny",
       "workspaces/*/01_discovery/gaps.md": "deny",
       "workspaces/*/02_requirements/requirements.md": "deny",
       "workspaces/*/02_requirements/project-brief.md": "deny",

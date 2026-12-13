@@ -10,7 +10,9 @@ from typing import Any
 
 from .gaps import expected_format_for_gap, parse_gap_rows, unblocks_for_gap, why_gap_matters
 from .assumptions import load_assumptions
+from .core import layout
 from .core.local_browser import open_local_file
+from .core.paths import workspace_citation
 from .blocks import markdown_to_blocks, sections_from_blocks
 from .core.graph import load_graph
 from .shell import (
@@ -26,58 +28,58 @@ from .secrets_scan import assert_no_leaks
 ARTIFACTS = {
     "gaps": {
         "label": "Discovery Gaps",
-        "relative": "01_discovery/gaps.md",
+        "key": "gaps",
         "phase": "Discovery",
     },
     "brief": {
         "label": "Project Brief",
-        "relative": "02_requirements/project-brief.md",
+        "key": "brief",
         "phase": "Discovery",
     },
     "prd": {
         "label": "PRD",
-        "relative": "03_specs/prd.md",
+        "key": "prd",
         "phase": "Specifications",
     },
     "specs": {
         "label": "Specs",
-        "relative": "03_specs/specs.md",
+        "key": "specs",
         "phase": "Specifications",
     },
     "backlog": {
         "label": "Backlog",
-        "relative": "04_backlog/BACKLOG.md",
-        "fallback_relative": "04_backlog/EPIC-001.md",
+        "key": "backlog_board",
+        "fallback": ("backlog_item", "EPIC-001"),
         "phase": "Backlog",
     },
     "release-guide": {  # IMP-269: the series guide, compiled with the series
         "label": "Series Guide",
-        "relative": "02_requirements/series/release-guide.md",
+        "key": "release_guide",
         "phase": "Series",
     },
     "prototype": {  # IMP-274: the prototype inventory
         "label": "Prototype Inventory",
-        "relative": "02_requirements/prototype/inventory.md",
+        "key": "prototype_inventory_md",
         "phase": "Prototype",
     },
     "prototype-trace": {  # IMP-275: element → data → contract → rule, one screen per pass
         "label": "Prototype Trace",
-        "relative": "02_requirements/prototype/trace.md",
+        "key": "prototype_trace_md",
         "phase": "Prototype",
     },
     "borde": {  # IMP-412: review views of a change, written by review_views.py
         "label": "Border explained",
-        "relative": "02_requirements/review/borde.md",
+        "key": "review_dir", "name": "borde.md",
         "phase": "Review",
     },
     "decisiones": {
         "label": "Decisions of the change",
-        "relative": "02_requirements/review/decisiones.md",
+        "key": "review_dir", "name": "decisiones.md",
         "phase": "Review",
     },
     "prototype-manual": {  # IMP-276: the printable user manual of the prototype
         "label": "Prototype User Manual",
-        "relative": "02_requirements/prototype/manual.md",
+        "key": "prototype_manual_md",
         "phase": "Prototype",
     },
 }
@@ -111,14 +113,15 @@ def collect_artifact_model(project_id: str, artifact: str, change_id: str | None
         raise ValueError(f"Unsupported artifact: {artifact}. Expected one of: {', '.join(sorted(ARTIFACTS))}.")
     base = workspace_path(project_id)
     config = ARTIFACTS[artifact]
-    relative = str(config["relative"])
+    relative = layout.rel(str(config["key"]), name=config.get("name"))
     if change_id:  # IMP-386: the change's own brief or gaps, same model
         from .export import artifact_source
 
         relative = artifact_source(base, artifact, None, change_id).relative_to(base).as_posix()
     path = base / relative
-    if not path.exists() and config.get("fallback_relative") and not change_id:
-        relative = str(config["fallback_relative"])
+    if not path.exists() and config.get("fallback") and not change_id:
+        fallback_key, fallback_name = config["fallback"]
+        relative = layout.rel(fallback_key, name=fallback_name)
         path = base / relative
     if not path.exists():
         # IMP-312: a prerequisite (the command that writes the artifact has not run), so a gate refusal
@@ -133,16 +136,16 @@ def collect_artifact_model(project_id: str, artifact: str, change_id: str | None
             language = change_language(project_id, get_change(project_id, change_id))
         command = _MAKING_COMMAND.get(artifact, "/next {project}").format(project=project_id)
         raise GateRefusal(
-            _NOT_GENERATED["es" if language == "es" else "en"].format(path=f"workspaces/{project_id}/{relative}"),
+            _NOT_GENERATED["es" if language == "es" else "en"].format(path=workspace_citation(project_id, path)),
             next_step=command,
         )
 
     text = path.read_text(encoding="utf-8")
     block_model = markdown_to_blocks(text, artifact=artifact)
     sections = attach_section_html(sections_from_blocks(block_model))
-    state = read_json(base / "state.json", {})
+    state = read_json(layout.artifact_path(base, "state"), {})
     language = str(state.get("project_language") or "auto")
-    development_readiness = read_json(base / "01_discovery" / "development_readiness.json", {})
+    development_readiness = read_json(layout.artifact_path(base, "development_readiness"), {})
     marker_metadata = collect_marker_metadata(project_id, language, development_readiness)
     markers = enrich_markers(collect_markers(sections), marker_metadata)
     sections = attach_section_readiness(sections, markers, development_readiness)
@@ -168,7 +171,7 @@ def collect_artifact_model(project_id: str, artifact: str, change_id: str | None
             "cutoff": datetime.fromtimestamp(int(path.stat().st_mtime), timezone.utc).isoformat(),
             "source_sha256": content_fingerprint(path.read_bytes()),
         },
-        "source_path": f"workspaces/{project_id}/{relative}",
+        "source_path": workspace_citation(project_id, relative),
         "source_relative_path": relative,
         "source_line_count": len(text.splitlines()),
         "sections": sections,
@@ -302,7 +305,7 @@ def collect_marker_metadata(
 ) -> dict[str, dict[str, Any]]:
     base = workspace_path(project_id)
     metadata: dict[str, dict[str, Any]] = {}
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if gaps_path.exists():
         for row in parse_gap_rows(gaps_path.read_text(encoding="utf-8")):
             gap_id = row["id"]
@@ -525,11 +528,16 @@ def display_path(project_id: str, raw_path: str) -> str:
         # and resolving it would glue it under cwd. Keep only the file name (IMP-246).
         return PureWindowsPath(text).name if windows_abs else PurePosixPath(text).name
     candidate = Path(text)
-    root = workspace_path(project_id).resolve().parent.parent
+    root = _repo_root_of(workspace_path(project_id).resolve())
     try:
         return candidate.resolve().relative_to(root).as_posix()
     except (ValueError, OSError):
         return candidate.name
+
+
+def _repo_root_of(workspace: Path) -> Path:
+    """The folder that holds ``workspaces/``: the workspace may be flat (0.5x) or ``<client>/projects/<pid>`` (H29a)."""
+    return next((p.parent for p in workspace.parents if p.name == "workspaces"), workspace.parent.parent)
 
 
 def relativize_text(project_id: str, text: str) -> str:
@@ -539,7 +547,7 @@ def relativize_text(project_id: str, text: str) -> str:
     The governed Markdown is not touched; only the copy embedded in the page becomes relative.
     """
     workspace = workspace_path(project_id)
-    roots = {workspace.resolve().parent.parent, workspace.absolute().parent.parent}
+    roots = {_repo_root_of(workspace.resolve()), _repo_root_of(workspace.absolute())}
     forms = set()
     for root in roots:  # both spellings of the root (8.3 short names, junctions; IMP-246)
         forms |= {str(root), root.as_posix(), str(root).replace("\\", "/")}
@@ -603,7 +611,7 @@ def source_fragment_for_node(project_id: str, node: dict[str, Any], *, max_lines
 
 
 def _shield_fragment(text: str) -> str:
-    """IMP-351: a fragment can be the `00_raw/` copy, which keeps flagged lines verbatim for the BA.
+    """IMP-351: a fragment can be the copy under the sources folder, which keeps flagged lines verbatim for the BA.
 
     The view is read by agents too, so each flagged line is shown as `<NEUTRALIZADO:type>`,
     as in every other artifact written from untrusted text. Markup needs nothing here:
@@ -819,7 +827,8 @@ def generate_artifact_view(project_id: str, artifact: str, open_browser: bool = 
         write_review_view(project_id, change_id, artifact)
     model = collect_artifact_model(project_id, artifact, change_id)
     rendered = render_artifact_view(model, loaded, theme_arg=theme_arg)
-    out_dir = workspace_path(project_id) / "08_context_packs" / "views"
+    # H29a (R23): the view of a change is written in the change's own folder, `4_changes/CHG-NNN/3_deliverables/views/`
+    out_dir = layout.artifact_path(workspace_path(project_id), "views_dir", **({"change": change_id} if change_id else {}))
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / (f"{change_id}-{artifact}.html" if change_id else f"{artifact}.html")
     assert_no_leaks(project_id, rendered, workspace_path(project_id), f"/view {artifact}")

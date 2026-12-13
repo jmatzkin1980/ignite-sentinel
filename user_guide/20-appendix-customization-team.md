@@ -2,7 +2,7 @@
 
 **Who this is for.** Teams that share a project, and the person who customizes how Sentinel looks and where it keeps its files: a lead, an admin, or a developer applying a client palette or a corporate font. If you work alone and only read the pages, you do not need this appendix. It covers three things: keeping a workspace in git, the look of the dashboard and the views (themes), and how to lay out folders when you work for several clients.
 
-**Tell the assistant:** "Put the ALTA_PROV workspace under version control in a private repository, show me what will be committed, and leave out what can be rebuilt." Or: "Build the dashboard with the corporate theme."
+**Tell the assistant:** "Put the COMPRAS client folder under version control in a private repository, show me what will be committed, and leave out what can be rebuilt." Or: "Build the dashboard with the corporate theme."
 
 **What it does:** the assistant runs the git steps below in the workspace folder (it needs the private repository address from you), or runs `/dashboard --theme corp` and `/view ... --theme corp`. Nothing here changes how the commands themselves behave.
 
@@ -21,29 +21,28 @@ You do not need git to use Sentinel. Git adds a history you can review and a way
 ## What lives where
 
 <!-- Diagram source: user_guide/images/repo-layout.mmd (re-render with tools/render_doc_diagrams.py) -->
-![Raw files go from input/ into workspaces/ALTA_PROV/ through /ingest, the workspace goes into your private project repository, and the framework clone never holds client data.](images/repo-layout.svg)
+![The client's files are dropped into the kind folders of a project (workspaces/<CLIENT>/projects/<PROJECT_ID>/1_sources/<kind>/), next to 2_work/, 3_deliverables/, 4_changes/ and .sentinel/ (state versioned, cache git-ignored); the client folder goes into your private repository, and the framework clone never holds client data.](images/repo-layout.svg)
 
 | Place | What | Versioned? |
 |-------|------|------------|
 | The framework (clone of Sentinel) | Runtime, skills, adapters, guides | Yes, in the framework repository. It must never contain client data. |
-| `input/` | A staging area for raw files before `/ingest` | No: the framework ignores everything in it except empty folders |
-| `workspaces/<PROJECT_ID>/` | Your project: sources, gaps, brief, specs, backlog, traceability, `state.json` | **Yours.** The framework ignores `workspaces/*` so a project is never published by accident. |
+| `workspaces/<CLIENT>/` | A client folder: `CLIENT.md`, `.sentinel/state/client.json` and its projects under `projects/` (a project created without `--client` lives in `workspaces/_own/`) | **Yours.** This is the unit a team versions. The framework ignores `workspaces/*` so a client is never published by accident. |
+| `workspaces/<CLIENT>/projects/<PROJECT_ID>/` | One project: `1_sources/` (the files you give it), `2_work/`, `3_deliverables/`, `4_changes/`, `.sentinel/` | Versioned with its client folder, minus what its own `.gitignore` leaves out. |
 
-The staging folders under `input/` are only a convention: `client_requirement/`, `business_context/`, `technology_context/`, `design_context/`, `quality_context/` and `interactions/`. After `/ingest` the workspace holds the source of truth.
+There is no staging folder. You drop each file the client gives you straight into the kind folder of the project (`1_sources/request/`, `meetings/`, `technology/` ...): that file is the source. A file you pass from elsewhere on your disk is copied once into its kind folder. See [Where everything lives](14-what-each-step-produces.md).
 
 ## What to commit and what not
 
-Every workspace is created with its own `.gitignore`. It keeps the evidence and the matured artifacts in git, and leaves out what can be rebuilt:
+Every project is created with its own `.gitignore`, and a new client folder gets one too. The project's keeps the evidence and the matured artifacts in git, and leaves out what can be rebuilt:
 
 | Tracked | Left out (rebuildable) |
 |---------|------------------------|
-| `00_raw/`, discovery files, requirements, brief, specs, backlog, quality, traceability | `memory.lancedb/` (rebuild with `/reindex PROJECT_ID`) |
-| `state.json` (the durable state) | `08_context_packs/views/*.html` and the release views `08_context_packs/rN/views/*.html` (rebuild with `/view`) |
-| `07_changes/` (the change history) | `08_context_packs/synthetic/` |
-| Release outputs (`03_specs/rN/`, `04_backlog/rN/`, ...) | `.series_work/` (the release mirrors: a full copy of the workspace per release, raw sources included; the release commands rebuild them) |
-| | `.sentinel/` (the derived state, the command log, local themes, the lock) |
+| `1_sources/` (everything you gave the project) | `.sentinel/cache/` (rebuildable: the memory index, packs, release mirrors, local themes, the lock, and `originals/`, the unredacted originals of files redacted in place, which never leave your machine) |
+| `2_work/` and `3_deliverables/` (gaps, decisions, brief, PRD, specs, backlog, tests, traceability, release outputs under `3_deliverables/releases/R<n>/`) | `3_deliverables/views/*.html`, and the views of a release or a change (rebuild with `/view`) |
+| `4_changes/` (each change with its own sources, work and deliverables) | `3_deliverables/synthetic/`, and the synthetic data of a release or a change |
+| `.sentinel/state/` (`state.json`, the source manifest, the graph, the ledgers, the command log), `sentinel.config.yaml`, `.gitignore` | |
 
-A workspace created before these rules existed gets the missing lines appended to its `.gitignore` the next time `/init` or `/ingest` runs on it, or before a release command writes its mirror. Lines you added yourself are kept.
+After a clone or a pull, run `/reindex PROJECT_ID` to rebuild the memory index. Lines you added yourself to a project's `.gitignore` are kept when Sentinel adds its own.
 
 Artifact paths are stored relative to the workspace, so a workspace can be moved or cloned to another machine and gives the same results.
 
@@ -52,63 +51,62 @@ Artifact paths are stored relative to the workspace, so a workspace can be moved
 
 ## Option 1: one folder inside the clone, its own repository
 
-The simplest way to give a project its own history, with no change to the framework:
+The simplest way to give a client its own history, with no change to the framework. Version the client folder, not one project: it holds all of that client's projects (and, in a later release, the library they share).
 
 ```powershell
-cd workspaces/ALTA_PROV
+cd workspaces/COMPRAS
 git init
 git add .
-git commit -m "ALTA_PROV: first ingest"
+git commit -m "COMPRAS: first ingest of ALTA_PROV"
 git remote add origin <PRIVATE_REPO_URL>
 git push -u origin main
 ```
 
-The framework repository ignores `workspaces/*`, so the two histories do not mix, and you can update the framework (`git pull` in the clone) without touching your project. On another machine, clone the private repository into `workspaces/ALTA_PROV`.
+The framework repository ignores `workspaces/*`, so the two histories do not mix, and you can update the framework (`git pull` in the clone) without touching your projects. On another machine, clone the private repository into `workspaces/COMPRAS`. Projects created without `--client` live in `workspaces/_own/`: version that folder the same way.
 
 ## Option 2: a project repository that contains the framework
 
 Use this when the team wants one private repository holding the framework and the projects, for example a fork that stays private.
 
-1. Work on a branch, not on `main`: `git switch -c project/ALTA_PROV`.
-2. Un-ignore the project by adding this line to the root `.gitignore`, below the `workspaces/*` rule:
+1. Work on a branch, not on `main`: `git switch -c client/COMPRAS`.
+2. Un-ignore the client folder by adding this line to the root `.gitignore`, below the `workspaces/*` rule (the comment above that rule says the same):
 
    ```text
-   !workspaces/ALTA_PROV/
+   !workspaces/COMPRAS/
    ```
-3. Commit the workspace. Its own `.gitignore` still keeps the rebuildable files out.
+3. Commit the client folder. Each project's own `.gitignore` still keeps `.sentinel/cache/`, `3_deliverables/views/*.html` and `3_deliverables/synthetic/` out, and the root `.gitignore` ignores every `.sentinel/cache/` as well.
 
-Do not delete the blanket `workspaces/*` rule in a copy you push publicly. Do not merge a project branch that holds client artifacts into a public `main`.
+Do not delete the blanket `workspaces/*` rule in a copy you push publicly. Do not merge a client branch that holds client artifacts into a public `main`.
 
 ## Option 3: one private repository per client folder
 
-With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client's folder (see [organizing folders](#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
+With the plugin, the wheel or a `.pyz`, Sentinel runs in any folder, so the framework never sits next to your data. Make the client folder (see [organizing folders](#organizing-folders-one-per-client-one-workspace-per-project)) a private repository:
 
 ```powershell
-cd C:\clients\compras
+cd C:\work\workspaces\COMPRAS
 git init
-"dashboard.html" | Out-File -Encoding utf8 .gitignore
 git add .
 git commit -m "COMPRAS: first projects"
 git remote add origin <PRIVATE_REPO_URL>
 git push -u origin main
 ```
 
-Each workspace's own `.gitignore` still keeps its rebuildable files out; the root `.gitignore` only adds `dashboard.html`. Leave `input/` out too if raw files must not be versioned before `/ingest`. One repository per client keeps each client's history, access and retention apart.
+The client folder's `.gitignore` (written by `/init --client`) and each project's own `.gitignore` keep the rebuildable files out; `dashboard.html` sits at the root you run Sentinel from, outside the client folder, so it is never committed. One repository per client keeps each client's history, access and retention apart.
 
 ## A working rhythm
 
 1. Run a command (`/ingest`, `/resolve-gaps`, `/sync`, `/specs`, ...).
-2. Check `git status`: only workspace files should change.
+2. Check `git status`: only files of that project should change.
 3. Commit with a message that names the command and the reason: `ALTA_PROV: /resolve-gaps, client answers of 12 Nov`.
 4. After pulling someone else's work, run `/health ALTA_PROV` and, if retrieval looks stale, `/reindex ALTA_PROV`.
 
 **One writer at a time.** Two people running commands on the same workspace will produce conflicting `state.json` and artifacts, and Sentinel's workspace lock does not protect files on network drives or synced folders such as OneDrive or Dropbox. Share through git instead.
 
-**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`. Where the edit is blocked depends on the tool: Claude Code's hook denies it, Kilo Code's permission rules stop it, and on Codex nothing stops it, so only `/health` flags it afterwards. The hook and the rules cover the top-level files only, not sub-folders or the files of a change (`CHG-nnn`); do not edit those by hand either. `/health` flags a hand edit made any other way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([start page](00-user-guide.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
+**Do not hand-edit** the brief, specs, backlog, `gaps.md` or `requirements.md`. Where the edit is blocked depends on the tool: Claude Code's hook denies it, Kilo Code's permission rules stop it, and on Codex nothing stops it, so only `/health` flags it afterwards. The hook and the rules cover the top-level files only, not sub-folders or the files of a change (`4_changes/CHG-nnn/`); do not edit those by hand either. `/health` flags a hand edit made any other way. Resolve a gap through `/resolve-gaps` or `/sync`; add evidence through `/sync --source` (the first request through `/ingest`) ([start page](00-user-guide.md)). If a merge conflict lands in one of those files, take one side, then run the owning command again to regenerate it.
 
 ## Audit trail
 
-A command that only reads, such as `/status`, rewrites no artifact: it adds to the command log and `last_command` only, so a `git status` after it shows no workspace change except those. Git history plus the workspace's own logs answer "who decided what and when": `01_discovery/decisions.md`, `01_discovery/gap_resolution_log.md`, `01_discovery/agent_annotation_log.md` and `07_changes/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log in `.sentinel/` is local and not committed.
+A command that only reads, such as `/status`, rewrites no artifact: it adds to the command log and `last_command` only, so a `git status` after it shows no workspace change except those. Git history plus the workspace's own logs answer "who decided what and when": `2_work/decisions.md`, `2_work/gap_resolution_log.md`, `2_work/agent_annotation_log.md` and `2_work/sync_reports/metabolism_log.md`. The [admin guide](19-appendix-security-admin.md#audit-trail) lists them. The command log (`.sentinel/state/command_log.jsonl`) is versioned with the rest of `.sentinel/state/`; only `.sentinel/cache/` stays local.
 
 **Next:** [Secure environments](19-appendix-security-admin.md#secure-environments-offline-locked-down-and-vdi-use) (handling client data), the [start page](00-user-guide.md), the [artifact reference](14-what-each-step-produces.md) and [Traceability and memory](17-traceability-and-memory.md).
 
@@ -131,7 +129,7 @@ The repository ships exactly one theme, `neutral`. Your own themes live on your 
 A theme **name** is looked up in this order:
 
 1. **Built-in names** (`neutral`) always resolve to the repository theme, in any letter case. A local theme with the same name, in any letter case (`Neutral.json`), is ignored, and a clone's `/doctor` warns about it. Names may contain only letters, digits, `-` and `_`.
-2. **`/view` only:** `workspaces/<PROJECT_ID>/.sentinel/themes/<name>.json`, a theme for one workspace. The workspace `.gitignore` already excludes `.sentinel/`.
+2. **`/view` only:** `.sentinel/cache/themes/<name>.json` inside the project (`workspaces/<CLIENT>/projects/<PROJECT_ID>/`), a theme for one workspace. The workspace `.gitignore` already excludes `.sentinel/cache/`.
 3. **`~/.ignite/themes/<name>.json`**, your personal themes. The environment variable `IGNITE_THEMES_DIR` **replaces** that folder (use an absolute path; a relative one resolves against the current directory).
 
 `/dashboard` looks only at the personal folder (step 3), because it spans several workspaces and has no workspace folder.
@@ -160,7 +158,7 @@ The theme also colours the readiness and diagrams views. The colour legend has l
    python -m sentinel /doctor
    ```
 
-   The **user-local themes** check covers `~/.ignite/themes` (or `IGNITE_THEMES_DIR`) and `workspaces/*/.sentinel/themes` under the root you run it on. It reports how many local themes are valid, or a `WARN` with each finding; it does not list the theme names.
+   The **user-local themes** check covers `~/.ignite/themes` (or `IGNITE_THEMES_DIR`) and the `.sentinel/cache/themes` folder of every project under the root you run it on. It reports how many local themes are valid, or a `WARN` with each finding; it does not list the theme names.
 
    Outside a clone (the plugin, the wheel or a `.pyz`) `/doctor` runs in runtime mode and does not check themes. Test the theme by building a page with it, for example `/view ALTA_PROV --artifact prd --theme corp`: a theme that does not validate makes the command fail with the reason.
 
@@ -199,23 +197,29 @@ A local theme may embed `.woff2` fonts. They become `data:` URIs inside the page
 
 ### Organizing folders: one per client, one workspace per project
 
-The folder you open in your assistant (or run Sentinel from) is the root. Every `/init` adds one project under its `workspaces/` folder. A good habit is **one root folder per client** and **one workspace per project** of that client:
+The folder you open in your assistant (or run Sentinel from) is the root. Inside its `workspaces/` folder Sentinel keeps **one folder per client**, and inside each client **one workspace per project**. `/init PROJECT_ID --client CLIENT` creates the project in its client's folder; without `--client` it goes under `_own`:
 
 ```text
-C:\clients\compras\             the folder you open: client COMPRAS
-├── input\                     the client's files before you load them (optional)
-├── dashboard.html             /dashboard: every COMPRAS project side by side
+C:\work\                         the folder you open
+├── dashboard.html                /dashboard: every project, grouped by client
 └── workspaces\
-    ├── ALTA_PROV\             /init ALTA_PROV
-    ├── ORDENES_COMPRA\        /init ORDENES_COMPRA
-    └── REPORTES_COMPRAS\      /init REPORTES_COMPRAS
+    ├── COMPRAS\                  client COMPRAS (versioned as one unit)
+    │   ├── CLIENT.md             generated index of the client
+    │   ├── .gitignore
+    │   ├── .sentinel\state\client.json   what makes this folder a client
+    │   └── projects\
+    │       ├── ALTA_PROV\        /init ALTA_PROV --client COMPRAS
+    │       └── ORDENES_COMPRA\   /init ORDENES_COMPRA --client COMPRAS
+    └── _own\
+        └── projects\
+            └── LAB\              /init LAB (no client)
 ```
 
-- **The project id names the project, not the client.** The folder already says who the client is, so keep the id short (`ALTA_PROV`, not `COMPRAS_ALTA_PROV_2026`).
-- **`/dashboard` shows that client's projects.** It covers every workspace under the folder you run it from, so one client's projects stay together and apart from other clients'.
-- **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects is loaded into each.
-- **This works best with the Claude Code plugin or an installed package**, which run in any folder. In a copy (clone) of the Sentinel repository, the clone itself is the root, so every client would share one `workspaces/` folder and one dashboard. If you work from a clone, keep one clone per client.
-- **One private repository per client folder** is the natural unit if you keep your work in git: see [Versioning your workspaces](#option-3-one-private-repository-per-client-folder).
+- **The project id names the project, not the client.** The client folder already says who the client is, so keep the id short (`ALTA_PROV`, not `COMPRAS_ALTA_PROV_2026`). A project id is unique across all clients, and every command after `/init` takes only the project id.
+- **`_own`, `_template`, `projects` and `library` are reserved.** `_own` holds the projects created without `--client`; `_template` is the versioned skeleton of a workspace (`/doctor` checks it matches what `/init` builds), not a client.
+- **`/dashboard` shows every project of every client** under the folder you run it from.
+- **Each project is independent.** It has its own questions, brief, backlog and links. Material that serves two projects of the same client is loaded into each for now; a shared client library (`library/`) that projects link to instead of copying comes in a later release.
+- **The client folder is the unit a team versions in git:** see [one private repository per client folder](#option-3-one-private-repository-per-client-folder), or un-ignore `!workspaces/<CLIENT>/` in your own repository ([Option 2](#option-2-a-project-repository-that-contains-the-framework)).
 
 ---
 

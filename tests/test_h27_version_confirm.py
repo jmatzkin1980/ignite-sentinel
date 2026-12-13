@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -75,7 +76,7 @@ class VersionConfirmTests(VersionCase):
         _, _, result = self.confirm()
         self.assertEqual(result["sync"][0]["change_id"], CID)
         self.assertTrue(Path(result["sync"][0]["report_path"]).is_file())
-        self.assertTrue((workspace_path(PID) / "01_discovery" / CID / "sync_report.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path(PID), "change_sync_report", change=CID)).is_file())
         forget_read_snapshots()
         kinds = cross_status(PID, CID)["kinds"]
         self.assertEqual(kinds["diseno"]["delta"]["touched"], [5])
@@ -108,7 +109,7 @@ class ProjectConfirmTests(unittest.TestCase):
                 Path("b.md").write_text(Path("a.md").read_text(encoding="utf-8").replace("5.000.000", "3.000.000"), encoding="utf-8")
                 run_ok(["init", "TVCP"])
                 run_ok(["ingest", "TVCP", "--source", "a.md"])
-                run_ok(["sync", "TVCP", "--source", "b.md"])
+                run_ok(["sync", "TVCP", "--source", "b.md", "--kind", "answers"])
                 ids = [r["id"] for r in json.loads(run_ok(["sources", "TVCP"]))["registry"]]
                 self.assertEqual(len(ids), 2)
                 result = json.loads(run_ok(["sources", "TVCP", "--id", ids[0], "--superseded-by", ids[1], "--reason", "v2"]))

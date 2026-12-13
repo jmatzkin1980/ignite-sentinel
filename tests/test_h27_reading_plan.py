@@ -11,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, run_ok, waive_crosses  # noqa: E402
 
+from sentinel.core import layout  # noqa: E402
 from sentinel.core.io import forget_read_snapshots, read_json  # noqa: E402
 from sentinel.extraction import extraction_dir  # noqa: E402
 from sentinel.extraction.inventory import build_inventory, element_lines, element_text, load_inventory  # noqa: E402
@@ -90,7 +91,7 @@ class Plan(SnapshotWorkspaceCase):
         self.assertIn("plan de lectura: 1 lote(s)", out["message"])
         folder = extraction_dir(workspace_path(PID), CID)
         forget_read_snapshots()
-        plan = read_json(folder / "reading_plan.json", None)
+        plan = read_json(layout.artifact_path(workspace_path(PID), "extraction_reading_plan_json", change=CID), None)
         inventory = load_inventory(workspace_path(PID), CID)
         self.assertEqual(plan["budget_chars"], 60000)
         self.assertEqual(plan["schema_version"], 1)
@@ -103,11 +104,11 @@ class Plan(SnapshotWorkspaceCase):
     def test_plan_is_rewritten_when_missing(self):
         build_inventory(PID, CID)
         folder = extraction_dir(workspace_path(PID), CID)
-        (folder / "reading_plan.json").unlink()
+        layout.artifact_path(workspace_path(PID), "extraction_reading_plan_json", change=CID).unlink()
         (folder / "reading_plan.md").unlink()
         forget_read_snapshots()
         build_inventory(PID, CID)
-        self.assertTrue((folder / "reading_plan.json").exists())
+        self.assertTrue(layout.artifact_path(workspace_path(PID), "extraction_reading_plan_json", change=CID).exists())
         self.assertTrue((folder / "reading_plan.md").exists())
 
     def test_next_and_status_name_the_batch(self):

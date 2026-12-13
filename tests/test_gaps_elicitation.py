@@ -14,6 +14,8 @@ from unittest.mock import patch
 
 from sentinel.gap_resolution import apply_gap_responses
 from sentinel.gaps import gap_kind, merge_gaps_by_topic, parse_gap_responses, parse_gap_table
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -162,12 +164,12 @@ class WorkspaceTests(unittest.TestCase):
                     "closes_gap": "GAP-BUSINESS-RULES"}]}), encoding="utf-8")
                 self.assertEqual(main(["assume", pid, "--source", str(assumption)]), 0)
                 self.assertEqual(main(["gaps", pid]), 0)
-                base = tmp / "workspaces" / pid
-                gaps_md = (base / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+                base = workspace_path(pid, tmp)
+                gaps_md = (layout.artifact_path(base, "gaps")).read_text(encoding="utf-8")
                 self.assertIn("Meanwhile (inferred, to ratify): Any SLA breach marks the queue as high risk. (`ASM-RULES`)"
                               " — appears in brief v2 §2.2", gaps_md)
                 self.assertIn("| Kind | Closure |", gaps_md)
-                elicitation = json.loads((base / "01_discovery" / "gap_elicitation.json").read_text(encoding="utf-8"))
+                elicitation = json.loads((layout.artifact_path(base, "gap_elicitation")).read_text(encoding="utf-8"))
                 self.assertEqual(elicitation["GAP-BUSINESS-RULES"]["meanwhile"]["assumption"], "ASM-RULES")
                 self.assertIn(elicitation["GAP-BUSINESS-RULES"]["kind"], {"client", "domain"})
 
@@ -185,7 +187,7 @@ class WorkspaceTests(unittest.TestCase):
                     self.assertEqual(item["choices"][-1]["text"], "Leave pending")
                     if len(item["choices"]) > 1:
                         self.assertTrue(item["choices"][0]["recommended"])
-                self.assertTrue((base / "01_discovery" / "gap_round.md").exists())
+                self.assertTrue((layout.artifact_path(base, "gap_round")).exists())
 
                 answer = tmp / "rules.md"
                 answer.write_text("### GAP-BUSINESS-RULES\n- Answer: Any SLA breach marks the queue as high risk.\n"
@@ -195,13 +197,13 @@ class WorkspaceTests(unittest.TestCase):
                 out.seek(0)
                 self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
                 self.assertEqual(json.loads(out.getvalue())["closure_findings"], [])
-                rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+                rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
                 self.assertEqual(rows["GAP-BUSINESS-RULES"]["status"], "PARTIALLY_CLOSED")
                 self.assertEqual(rows["GAP-BUSINESS-RULES"]["closure_reason"], "resolved_by_inference")
 
                 result = update_assumption_statuses(pid, invalidated_assumption_ids={"ASM-RULES"})
             self.assertEqual(result["reopened_gaps"], ["GAP-BUSINESS-RULES"])
-            rows = {g["id"]: g for g in parse_gap_table((base / "01_discovery" / "gaps.md").read_text(encoding="utf-8"))}
+            rows = {g["id"]: g for g in parse_gap_table((layout.artifact_path(base, "gaps")).read_text(encoding="utf-8"))}
             self.assertEqual(rows["GAP-BUSINESS-RULES"]["status"], "OPEN")
             self.assertIn("reopened: ASM-RULES invalidated", rows["GAP-BUSINESS-RULES"]["resolution_note"])
         finally:

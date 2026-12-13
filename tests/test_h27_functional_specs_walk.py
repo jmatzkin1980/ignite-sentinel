@@ -12,6 +12,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import class_deferred, complete_extraction, run_ok, waive_coherence, waive_crosses  # noqa: E402
@@ -53,7 +54,7 @@ class FunctionalSpecsWalk(FinalCase):
         self.base = workspace_path(PID)
 
     def test_specs_by_functionality(self):
-        text = (self.base / "03_specs" / CID / "specs.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(self.base, "specs", change=CID)).read_text(encoding="utf-8")
         found = re.search(r"^## FUN-\d+ — Aprobación por monto \(", text, re.M)
         self.assertIsNotNone(found, text)
         start = text.index(found.group(0))
@@ -72,8 +73,8 @@ class FunctionalSpecsWalk(FinalCase):
         self.assertEqual(len(res["stories"]), len(res["slices"]))  # one story per cut of plan_change_slices
         covered = [unit for story in res["slices"].values() for unit in story["units"]]
         self.assertEqual(sorted(covered), sorted(u["id"] for u in units))
-        self.assertTrue((self.base / "04_backlog" / CID / "SLICE-PLAN.md").exists())
-        self.assertFalse((self.base / "04_backlog" / "SLICE-PLAN.md").exists())
+        self.assertTrue((layout.artifact_path(self.base, "slice_plan_md", change=CID)).exists())
+        self.assertFalse((layout.artifact_path(self.base, "slice_plan_md")).exists())
 
     def test_next_leaves_the_backlog(self):
         forget_read_snapshots()

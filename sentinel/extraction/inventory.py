@@ -16,6 +16,7 @@ from pathlib import Path
 from typing import Any
 
 from ..changes import change_language, project_request_rows, resolve_scope
+from ..core import layout
 from ..core.io import read_json, write_json, write_text
 from ..core.paths import workspace_path
 from ..source_formats import read_source
@@ -649,11 +650,11 @@ def row_text(base: Path, row: dict) -> str | None:
 
 
 def inventory_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "inventory.json"
+    return layout.artifact_path(base, "extraction_inventory", change=change_id)
 
 
 def worksheet_path(base: Path, change_id: str) -> Path:
-    return extraction_dir(base, change_id) / "proposals_template.md"
+    return layout.artifact_path(base, "extraction_proposals_template", change=change_id)
 
 
 def load_inventory(base: Path, change_id: str) -> dict | None:
@@ -667,7 +668,7 @@ def _by_kind(elements: list[dict]) -> dict[str, int]:
 
 
 def _stale_proposals(base: Path, change_id: str, elements: list[dict]) -> list[str]:
-    path = extraction_dir(base, change_id) / "proposals.json"
+    path = layout.artifact_path(base, "extraction_proposals", change=change_id)
     data = read_json(path, None)
     if not isinstance(data, dict):
         return []
@@ -720,7 +721,7 @@ def _worksheet(project_id: str, change_id: str | None, elements: list[dict], lan
     if language == "es":
         header = (
             f"# Planilla de propuestas — {title}\n\n"
-            f"Copiá este archivo fuera de 02_requirements, completá un bloque por elemento y corré "
+            f"Copiá este archivo fuera de {layout.rel('requirements_dir')}, completá un bloque por elemento y corré "
             f"/extract {project_id}{where} --proposals ARCHIVO. "
             "Un bloque con Tratamiento vacío no es una propuesta.\n"
         )
@@ -729,7 +730,7 @@ def _worksheet(project_id: str, change_id: str | None, elements: list[dict], lan
     else:
         header = (
             f"# Proposals worksheet — {title}\n\n"
-            f"Copy this file outside 02_requirements, fill in one block per element and run "
+            f"Copy this file outside {layout.rel('requirements_dir')}, fill in one block per element and run "
             f"/extract {project_id}{where} --proposals FILE. "
             "A block with an empty Treatment is not a proposal.\n"
         )

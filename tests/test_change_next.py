@@ -7,6 +7,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -45,13 +46,13 @@ def cli_json(argv: list[str]) -> dict:
 
 
 def set_change(project: str, cid: str = CID, **fields) -> None:
-    changes = read_json(workspace_path(project) / "state.json", {})["changes"]
+    changes = read_json(workspace_path(project) / layout.rel("state"), {})["changes"]
     changes[cid].update(fields)
     update_state(project, changes=changes)
 
 
 def requirements_path(project: str = "BORR") -> Path:
-    return workspace_path(project) / "02_requirements" / CID / "requirements.md"
+    return layout.artifact_path(workspace_path(project), "requirements", change=CID)
 
 
 class ChangeNextSequence(SnapshotWorkspaceCase):
@@ -129,7 +130,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         waive_crosses("BORR", CID)
         load_baseline("BORR")
         run_ok(["brief", "BORR", "--change", CID])
-        report = workspace_path("BORR") / "02_requirements" / CID / "change_brief_report.json"
+        report = layout.artifact_path(workspace_path("BORR"), "change_brief_report", change=CID)
         self.assertEqual(json.loads(report.read_text(encoding="utf-8"))["blocking_open"], 3)
         self.assertEqual(step()["key"], "lenses")
         answer("BORR", CID, "a.md", ALL_ANSWERS)
@@ -158,7 +159,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
     def test_specs_report_without_functionalities_goes_back_to_specs(self):
         """IMP-416: a report of 0.31 (no functionalities) is old: /next asks for /specs again."""
         self.test_each_row_of_the_table_in_order()
-        path = workspace_path("BORR") / "03_specs" / CID / "change_specs_report.json"
+        path = layout.artifact_path(workspace_path("BORR"), "change_specs_report", change=CID)
         report = json.loads(path.read_text(encoding="utf-8"))
         del report["functionalities"]
         path.write_text(json.dumps(report), encoding="utf-8")
@@ -180,7 +181,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
         self.test_each_row_of_the_table_in_order()
         self.assertEqual(step()["key"], "done")
         base = workspace_path("BORR")
-        story = base / "04_backlog" / f"{_change_story_ids(base, CID)[0]}.md"
+        story = layout.artifact_path(base, "backlog_item", name=_change_story_ids(base, CID)[0])
         story.write_text(story.read_text(encoding="utf-8") + "\nNota del equipo.\n", encoding="utf-8")
         self.assertEqual(step()["key"], "quality")
         run_ok(["quality", "BORR", "--change", CID])
@@ -188,7 +189,7 @@ class ChangeNextSequence(SnapshotWorkspaceCase):
 
     def test_validate_when_the_change_is_not_valid(self):
         self.test_each_row_of_the_table_in_order()
-        story = workspace_path("BORR") / "04_backlog" / "US-002.md"
+        story = layout.artifact_path(workspace_path("BORR"), "backlog_item", name="US-002")
         lines = [ln.replace("pass-to-pass", "regression") if ln.startswith("| AC-002-06 |") else ln
                  for ln in story.read_text(encoding="utf-8").splitlines()]
         story.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -267,10 +268,10 @@ class ChangeNextSeriesRelease(SnapshotWorkspaceCase):
         run_ok(["init", "NOVA", "--brief-version", "1"])
         run_ok(["ingest", "NOVA", "--source", str(FIXTURES / "complete_requirement.md")])
         run_ok(["maturity", "NOVA"])
-        (base / "02_requirements" / "project-brief.md").write_text(SERIES["brief"], encoding="utf-8")
+        (layout.artifact_path(base, "brief")).write_text(SERIES["brief"], encoding="utf-8")
         from sentinel.discovery import parse_gap_rows, render_gaps
 
-        gaps = base / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(base, "gaps")
         rows = [r for r in parse_gap_rows(gaps.read_text(encoding="utf-8")) if r.get("id") != "NONE"]
         rows += [{"id": g, "lens": "business", "severity": "low", "status": "OPEN", "description": "synthetic gap",
                   "question": "Which?", "evidence_mention": "x", "origin": "agent", "resolution_note": ""}
@@ -301,7 +302,7 @@ class ChangeNextWarnings(SnapshotWorkspaceCase):
         self.assertEqual(changes_overview("BORR")[0]["warnings"], [])
         load_baseline("BORR")  # no baseline would add its own warning: this test is about the escalation ones
         waive_crosses("BORR", CID)
-        border = read_json(workspace_path("BORR") / "state.json", {})["changes"][CID]["border"]
+        border = read_json(workspace_path("BORR") / layout.rel("state"), {})["changes"][CID]["border"]
         set_change("BORR", border=[*border, {"zone": "nuevo", "type": "rol", "name": "Auditor"}])
         (overview,) = changes_overview("BORR")
         self.assertEqual([w["trigger"] for w in overview["warnings"]], ["new_actors"])
@@ -368,7 +369,7 @@ class ChangeNextRemovedUnit(SnapshotWorkspaceCase):
     def test_dropped_unit_does_not_keep_next_on_backlog(self):
         self.assertEqual(change_next_step("MIX", self.cid)["key"], "backlog")
         run_ok(["backlog", "MIX", "--change", self.cid])
-        backlog = read_json(workspace_path("MIX") / "state.json", {})["changes"][self.cid]["backlog"]
+        backlog = read_json(workspace_path("MIX") / layout.rel("state"), {})["changes"][self.cid]["backlog"]
         self.assertEqual(len(backlog["dropped_units"]), 1)
         self.assertIn(change_next_step("MIX", self.cid)["key"], ("quality", "validate", "done"))
         self.assertIn(cli_json(["next", "MIX", "--change", self.cid])["key"], ("quality", "validate", "done"))
@@ -376,7 +377,7 @@ class ChangeNextRemovedUnit(SnapshotWorkspaceCase):
 
     def test_dropped_unit_gone_from_the_specs_is_ignored(self):
         run_ok(["backlog", "MIX", "--change", self.cid])
-        set_change("MIX", self.cid, backlog={**read_json(workspace_path("MIX") / "state.json", {})["changes"][self.cid]["backlog"],
+        set_change("MIX", self.cid, backlog={**read_json(workspace_path("MIX") / layout.rel("state"), {})["changes"][self.cid]["backlog"],
                                    "dropped_units": ["SPEC-U-099"]})
         self.assertEqual(change_next_step("MIX", self.cid)["key"], "backlog")
 

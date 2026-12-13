@@ -8,9 +8,9 @@ it in the workspace and write its text into artifacts. They get the same treatme
 as client sources (IMP-285, IMP-286, IMP-336):
 
 - **Archived copy** (`archive_payload`): secrets are redacted with the `/ingest`
-  sanitizer and each one is logged in `01_discovery/secret_alerts.md`; injection-shaped
-  lines stay verbatim, like the `00_raw/` copy, and are listed in
-  `01_discovery/injection_signals.md` for the BA.
+  sanitizer and each one is logged in the secret alerts file (layout key `secret_alerts`); injection-shaped
+  lines stay verbatim, like the stored copy of the source, and are listed in
+  the injection signals file (layout key `injection_signals`) for the BA.
 - **What is stored or rendered** (`sanitize_payload`): every string of the accepted
   items is redacted and every injection-shaped line becomes `<NEUTRALIZADO:type>`.
 

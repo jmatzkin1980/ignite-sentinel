@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 from sentinel.doctor import REQUIRED_CODEX_SKILLS
+from sentinel.core import layout
 
 REPO = Path(__file__).resolve().parents[1]
 SKILL = "sentinel-brownfield-harvest"
@@ -12,6 +13,10 @@ SKILL = "sentinel-brownfield-harvest"
 
 def _skill_text() -> str:
     return (REPO / ".codex" / "skills" / SKILL / "SKILL.md").read_text(encoding="utf-8-sig")
+
+
+# H29a: the harvest is a Sentinel reading under 2_work/, never a file of 1_sources/
+_HARVEST_DIR = layout.rel("raw_harvest_dir")
 
 
 class BrownfieldHarvestSkillTests(unittest.TestCase):
@@ -35,7 +40,7 @@ class BrownfieldHarvestSkillTests(unittest.TestCase):
             "[DIVERGENCIA repo:file]",
             "## B0 Inventory",
             "/harvest PROJECT_ID",
-            "00_raw/02_technology_context",
+            _HARVEST_DIR,
             "local-first",
         ):
             self.assertIn(anchor, text, f"brownfield-harvest skill missing contract anchor: {anchor!r}")

@@ -6,7 +6,7 @@
  "sources": [
   {
    "file": "sources/request/request_prov.md",
-   "dest": "00_raw/00_client_requirement/request_prov.md",
+   "dest": "1_sources/request/request_prov.md",
    "node": {
     "id": "RAW-001",
     "type": "raw_input",
@@ -23,7 +23,7 @@
   },
   {
    "file": "sources/meetings/workshop-minutes-2026-11-10.md",
-   "dest": "07_changes/01_meetings/workshop-minutes-2026-11-10.md",
+   "dest": "1_sources/meetings/workshop-minutes-2026-11-10.md",
    "node": {
     "id": "EVT-001",
     "type": "change",
@@ -39,7 +39,7 @@
   },
   {
    "file": "sources/mail/slack-thread-treasury-2026-11-12.md",
-   "dest": "07_changes/02_mail_slack/slack-thread-treasury-2026-11-12.md",
+   "dest": "1_sources/conversations/slack-thread-treasury-2026-11-12.md",
    "node": {
     "id": "EVT-002",
     "type": "change",
@@ -55,7 +55,7 @@
   },
   {
    "file": "sources/design/api-contract-suppliers.md",
-   "dest": "07_changes/03_domain_updates/api-contract-suppliers.md",
+   "dest": "1_sources/api-contract-suppliers.md",
    "node": {
     "id": "EVT-003",
     "type": "change",
@@ -71,7 +71,7 @@
   },
   {
    "file": "sources/asis/technical-survey-as-is.md",
-   "dest": "00_raw/06_baseline/technical-survey-as-is.md",
+   "dest": "1_sources/technology/technical-survey-as-is.md",
    "node": null,
    "registry": {
     "id": "F-05",
@@ -84,7 +84,7 @@
   },
   {
    "file": "sources/regulation/resolution-r77-supplier-records.md",
-   "dest": "07_changes/03_domain_updates/resolution-r77-supplier-records.md",
+   "dest": "1_sources/resolution-r77-supplier-records.md",
    "node": {
     "id": "EVT-004",
     "type": "change",
@@ -100,7 +100,7 @@
   },
   {
    "file": "sources/design/prototype-supplier-onboarding.html",
-   "dest": "00_raw/08_new_design/prototype-supplier-onboarding.html",
+   "dest": "1_sources/design/prototype-supplier-onboarding.html",
    "node": null,
    "registry": {
     "id": "F-07",
@@ -113,7 +113,7 @@
   },
   {
    "file": "sources/client/threshold-reply-2026-11-20.md",
-   "dest": "07_changes/00_client_responses/threshold-reply-2026-11-20.md",
+   "dest": "1_sources/answers/threshold-reply-2026-11-20.md",
    "node": {
     "id": "EVT-005",
     "type": "change",
@@ -129,7 +129,7 @@
   },
   {
    "file": "sources/answers/answers-round1.md",
-   "dest": "07_changes/00_client_responses/answers-round1.md",
+   "dest": "1_sources/answers/answers-round1.md",
    "node": {
     "id": "EVT-006",
     "type": "change",
@@ -145,7 +145,7 @@
   },
   {
    "file": "sources/answers/workshop-answers-v1.md",
-   "dest": "07_changes/00_client_responses/workshop-answers-v1.md",
+   "dest": "1_sources/answers/workshop-answers-v1.md",
    "node": {
     "id": "EVT-007",
     "type": "change",
@@ -162,7 +162,7 @@
   },
   {
    "file": "sources/interactions/interim-note-2026-11-23.md",
-   "dest": "00_raw/05_interactions/interim-note-2026-11-23.md",
+   "dest": "1_sources/conversations/interim-note-2026-11-23.md",
    "node": null,
    "registry": {
     "id": "F-11",
@@ -176,7 +176,7 @@
   },
   {
    "file": "sources/answers/workshop-answers-v2.md",
-   "dest": "07_changes/00_client_responses/workshop-answers-v2.md",
+   "dest": "1_sources/answers/workshop-answers-v2.md",
    "node": {
     "id": "EVT-008",
     "type": "change",
@@ -192,7 +192,7 @@
   },
   {
    "file": "sources/change/change-request-cr1.md",
-   "dest": "07_changes/CHG-001/change-request-cr1.md",
+   "dest": "4_changes/CHG-001/1_sources/request/change-request-cr1.md",
    "node": {
     "id": "CHG-001",
     "type": "change",
@@ -210,7 +210,7 @@
   },
   {
    "file": "sources/change/change-request-cr2.md",
-   "dest": "07_changes/CHG-002/change-request-cr2.md",
+   "dest": "4_changes/CHG-002/1_sources/request/change-request-cr2.md",
    "node": {
     "id": "CHG-002",
     "type": "change",
@@ -226,7 +226,7 @@
   },
   {
    "file": "sources/discovery/cross_contradictions.md",
-   "dest": "01_discovery/cross_contradictions.md",
+   "dest": "2_work/cross_contradictions.md",
    "node": null,
    "indexed": false,
    "note": "Sentinel output of /cross (nothing found); not a graph node and outside the indexed folders, as in the 0.51.0 benchmark"

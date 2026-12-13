@@ -8,6 +8,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import table_cell
 from ..discovery import extract_functional_signals, extract_metric_signals, extract_personas, split_evidence_sentences
 from ..decided_values import render_decided_values
@@ -31,10 +32,11 @@ def compile_prd_sections(
     evidence_text: str = "",
     *,
     pending: str = "[PENDING INPUT]",
-    source_path: str = "00_raw/",
+    source_path: str | None = None,
     named_gaps: bool = True,
 ) -> dict[str, str]:
     """Compile PRD sections from evidence, confirmed gap answers, and EARS rows."""
+    source_path = source_path or layout.rel("sources_root") + "/"
     english = language == "en"
     raw_text = str(context.get("raw_text") or evidence_text or "")
     evidence_source = raw_text or req_text
@@ -199,8 +201,9 @@ def render_prd_full(
     *,
     pending: str = "[PENDING INPUT]",
     assumption_rows: str | None = None,
-    source_path: str = "00_raw/",
+    source_path: str | None = None,
 ) -> str:
+    source_path = source_path or layout.rel("sources_root") + "/"
     english = language == "en"
     # the change path (IMP-414) passes its own assumption rows: it never shows the project's placeholders or gap ids
     change = assumption_rows is not None
@@ -288,7 +291,7 @@ def render_prd_full(
     assumption_rows_text = governed_assumption_rows or "\n".join(
         [
             "| ASM-01 | Details absent from confirmed evidence remain pending and must not be silently converted into backlog scope. | Rework and loss of trust. | Sentinel guardrail | Active |",
-            "| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `08_context_packs/specs_generation.json` | Active |",
+            f"| ASM-02 | Domain context in memory is sufficient to draft PRD sections, with gaps where evidence is missing. | PRD may be too generic. | `{SPECS_CONTEXT_PACK}` | Active |",
         ]
     )
     assumption_header = (
@@ -321,10 +324,10 @@ def render_prd_full(
 
 This PRD expands the mature discovery brief into a human-readable product document for Business, Product, Technology, Design, Quality, and Delivery. It must explain what will be implemented, why it matters, how success is measured, and which evidence justifies each downstream decision.
 
-- Mature source: `02_requirements/{source_name}`
-- Discovery handoff: `02_requirements/project-brief.md` when present
+- Mature source: `{requirements_source_ref(source_name)}`
+- Discovery handoff: `{layout.rel('brief')}` when present
 - Trace anchors: `REQ-001`, `PRD-001`
-- Context pack used: `08_context_packs/specs_generation.json`
+- Context pack used: `{SPECS_CONTEXT_PACK}`
 
 ### Problem / Pain
 
@@ -496,8 +499,8 @@ Acceptance criteria are compiled from confirmed EARS rows, confirmed gap answers
 | --- | --- |
 | Version | 1.0 |
 | Mode | GENERATED_FROM_SENTINEL |
-| Source | `02_requirements/{source_name}` |
-| Context Pack | `08_context_packs/specs_generation.json` |
+| Source | `{requirements_source_ref(source_name)}` |
+| Context Pack | `{SPECS_CONTEXT_PACK}` |
 
 ## Decisions Made
 
@@ -581,9 +584,10 @@ def render_out_of_force_note(context: dict[str, object], language: str = "en", l
     blocks: list[str] = []
     lines = out_of_force_lines(found, language)
     if lines:
-        intro = ("Estas reglas siguen en `02_requirements/requirements.md` (fuente de verdad) pero ya no están vigentes; no "
+        requirements_file = layout.rel("requirements")
+        intro = (f"Estas reglas siguen en `{requirements_file}` (fuente de verdad) pero ya no están vigentes; no "
                  "construyas desde ellas." if language == "es" else
-                 "These rules stay in `02_requirements/requirements.md` (the source of truth) but are no longer in force; do "
+                 f"These rules stay in `{requirements_file}` (the source of truth) but are no longer in force; do "
                  "not build from them.")
         heading = OUT_OF_FORCE_HEADING.get(language, OUT_OF_FORCE_HEADING["en"])
         blocks.append(f"{level} {heading}\n\n{intro}\n\n" + "\n".join(lines) + "\n")
@@ -639,10 +643,18 @@ def ears_trace_ids(context: dict[str, object]) -> list[str]:
 # IMP-435 (B-09, owner decision Q5): governed Markdown quotes no retrieval hit. Which hit ranks first depends on the
 # memory backend (JSON index or LanceDB, and its version), so a context row shows what is fixed instead: the need, its
 # lenses (from the retrieval plan), the trace ids of the graph the artifact derives from, sorted, and the context pack
-# where the hits themselves stay (`08_context_packs/*.json`, with their `memory_backend`).
+# where the hits themselves stay (the `packs_dir` folder, with their `memory_backend`).
 SPECS_TRACE_TYPES = ("requirement", "project_brief")
 BACKLOG_TRACE_TYPES = ("requirement", "project_brief", "prd", "spec")
-SPECS_CONTEXT_PACK = "08_context_packs/specs_generation.json"
+SPECS_CONTEXT_PACK = layout.rel("specs_generation")  # R18: import-time, flipped with layout.ACTIVE
+
+
+def requirements_source_ref(source_name: str) -> str:
+    """`<requirements folder>/<source_name>`; a change's source (`CHG-001/project-brief.md`) is in the change's own folder."""
+    head, _, rest = source_name.partition("/")
+    if rest and re.fullmatch(r"CHG-\d{3,}", head, re.IGNORECASE):
+        return f"{layout.rel('requirements_dir', change=head)}/{rest}"
+    return f"{layout.rel('requirements_dir')}/{source_name}"
 
 
 def graph_trace_ids(project_id: str, types: tuple[str, ...]) -> list[str]:

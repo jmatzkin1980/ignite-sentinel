@@ -22,6 +22,9 @@ from unittest.mock import patch
 
 from sentinel.cli import main
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.release_scope import mirror_workspace
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 FX = ROOT / "fixtures" / "synthetic_series"
@@ -36,8 +39,8 @@ class ReleaseGuideFlow(unittest.TestCase):
         os.chdir(cls.tmp.name)
         cls.patch = patch.object(ContextBroker, "_connect_lancedb", lambda self: None)
         cls.patch.start()
-        cls.base = Path("workspaces") / P
-        cls.series = cls.base / "02_requirements" / "series"
+        cls.base = workspace_path(P)
+        cls.series = layout.artifact_path(cls.base, "series_dir")
         # IMP-320: a later /ingest must say --replace (the behavior this flow was built on).
         steps = [["init", P]] + [["ingest", P, "--source", str(FX / n)] + (["--replace"] if i else [])
                                  for i, n in enumerate(("requirement.md", "approval_notes.md", "payment_notes.md"))]
@@ -76,15 +79,15 @@ class ReleaseGuideFlow(unittest.TestCase):
                         "--tech", "Synthetic team", *extra)
 
     def finish_r1(self) -> None:
-        stories = sorted(p.stem for p in (self.base / "04_backlog" / "r1").glob("US-*.md"))
+        stories = sorted(p.stem for p in (layout.artifact_path(self.base, "backlog_dir", release="r1")).glob("US-*.md"))
         self.assertTrue(stories)
         for sid in stories:
             for status in ("Ready", "In Progress", "In Review", "Done"):
                 self.assertEqual(self.cli("story-status", P, "--release", "r1", "--story", sid, "--set", status)[0], 0)
 
     def test_1_release_derives_from_its_own_brief(self) -> None:
-        mirror = self.base / ".series_work" / "r1" / "workspaces" / P / "02_requirements" / "project-brief.md"
-        self.assertEqual(mirror.read_bytes(), (self.base / "02_requirements" / "r1" / "project-brief.md").read_bytes())
+        mirror = layout.artifact_path(mirror_workspace(self.base, P, "r1"), "brief")
+        self.assertEqual(mirror.read_bytes(), (layout.artifact_path(self.base, "brief", release="r1")).read_bytes())
         warnings = self.verdict("r1")["warnings"]
         self.assertFalse([w for w in warnings if "DRIFTED" in w], warnings)
 
@@ -105,7 +108,7 @@ class ReleaseGuideFlow(unittest.TestCase):
         self.assertIn("--tech", out)
         code, out = self.close("r9")
         self.assertIn("not a release", out)
-        partition = json.loads((self.series / "partition.json").read_text(encoding="utf-8"))
+        partition = json.loads(layout.artifact_path(self.base, "series_partition").read_text(encoding="utf-8"))
         self.assertNotIn("closed", partition)
 
     def test_4_close_unblocks_and_the_guide_shows_it(self) -> None:
@@ -114,16 +117,16 @@ class ReleaseGuideFlow(unittest.TestCase):
         self.assertEqual(code, 0, out)
         result = json.loads(out)
         self.assertEqual(result["unblocked"], ["r2"])
-        partition = json.loads((self.series / "partition.json").read_text(encoding="utf-8"))
+        partition = json.loads(layout.artifact_path(self.base, "series_partition").read_text(encoding="utf-8"))
         self.assertEqual(len(partition["closed"]["r1"]["evidence_sha256"]), 64)
         self.assertFalse(any("inheritance" in b for b in self.verdict("r2")["blockers"]))
-        guide = (self.series / "release-guide.md").read_text(encoding="utf-8")
+        guide = layout.artifact_path(self.base, "release_guide").read_text(encoding="utf-8")
         self.assertIn("closed ", guide)
         self.assertIn("NOT READY by inheritance: depends hard on r2, not closed", guide)
         self.assertIn("## Coverage matrix", guide)
         self.assertNotEqual(self.close("r1")[0], 0)  # already closed
         self.assertEqual(self.cli("split", P, "--confirm", "--ba", "Synthetic BA", "--tech", "Synthetic team")[0], 0)
-        partition = json.loads((self.series / "partition.json").read_text(encoding="utf-8"))
+        partition = json.loads(layout.artifact_path(self.base, "series_partition").read_text(encoding="utf-8"))
         self.assertIn("r1", partition["closed"])  # survives a confirmation
 
     def test_5_views(self) -> None:

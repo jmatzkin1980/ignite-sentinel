@@ -18,6 +18,8 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 def run_cli(argv: list[str]) -> tuple[int, str]:
@@ -58,7 +60,7 @@ def review_stale_stories(project_id: str) -> list[str]:
     """The BA's review of the stories a change staled: each goes back to Draft (D-06, 0.43.0: a Stale story stops the project /backlog)."""
     from sentinel.workspace import read_json, workspace_path
 
-    stale = sorted(story for story, item in read_json(workspace_path(project_id) / "state.json", {}).get("story_lifecycle", {}).items()
+    stale = sorted(story for story, item in read_json(workspace_path(project_id) / layout.rel("state"), {}).get("story_lifecycle", {}).items()
                    if isinstance(item, dict) and item.get("status") == "Stale")
     for story in stale:
         run_ok(["story-status", project_id, "--story", story, "--set", "Draft"])
@@ -72,7 +74,7 @@ def place_harvest_docs(project_id: str, text: str) -> None:
 
     for name, path in harvest_doc_paths(text).items():
         target = workspace_path(project_id) / path
-        if path.startswith("00_raw/") and not target.exists():
+        if path.startswith(f"{layout.rel('sources_root')}/") and not target.exists():
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text(f"# {name}\n", encoding="utf-8")
 
@@ -121,7 +123,7 @@ def build_matured_workspace(project_id: str, raw: str, answers: str, *, backlog:
     run_ok(["specs", project_id])
     if backlog:
         run_ok(["backlog", project_id])
-    return root / "workspaces" / project_id
+    return workspace_path(project_id, root)
 
 
 class SnapshotWorkspaceCase(unittest.TestCase):

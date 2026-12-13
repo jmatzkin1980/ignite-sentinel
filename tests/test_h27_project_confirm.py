@@ -7,6 +7,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import _HOME_SECTION, ProjectExtractionCase  # noqa: E402
@@ -64,7 +65,7 @@ def propose_everything(requisito_rn02: str = RN02) -> None:
 
 
 def requirements_text() -> str:
-    return (workspace_path(PID) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+    return (layout.artifact_path(workspace_path(PID), "requirements")).read_text(encoding="utf-8")
 
 
 def ext_rows() -> list[dict]:
@@ -96,7 +97,7 @@ class ProjectConfirm(ProjectExtractionCase):
         for line in rows:
             self.assertEqual(len(line.strip().strip("|").split("|")), 4, line)
         self.assertTrue(any("`EXT:RN-02` / `F-01:" in line for line in rows), rows)
-        self.assertEqual(list((workspace_path(PID) / "02_requirements").glob("CHG-*")), [])
+        self.assertEqual(list((layout.artifact_path(workspace_path(PID), "requirements_dir")).glob("CHG-*")), [])
 
     def test_project_ears_rows_parse_and_resolve_gaps_continues(self):
         self.confirm()
@@ -118,7 +119,7 @@ class ProjectConfirm(ProjectExtractionCase):
         old = next(r for r in ext_rows() if "EXT:RN-02" in r["source"])
         forget_read_snapshots()
         reject_item(PID, None, "RN-02", "el enunciado no refleja la regla")
-        retired = workspace_path(PID) / "02_requirements" / "extraction" / "retired_ears.md"
+        retired = layout.artifact_path(workspace_path(PID), "retired_ears")
         self.assertTrue(retired.is_file())
         self.assertIn(old["id"], retired.read_text(encoding="utf-8"))
         self.assertFalse(any("EXT:RN-02" in r["source"] for r in ext_rows()))
@@ -146,12 +147,12 @@ class ProjectConfirm(ProjectExtractionCase):
     def test_project_sections_and_verify(self):
         self.confirm()
         forget_read_snapshots()
-        path = workspace_path(PID) / "02_requirements" / "extraction" / "sections.json"
+        path = layout.artifact_path(workspace_path(PID), "extraction_sections")
         sections = json.loads(path.read_text(encoding="utf-8"))
         entry = next(e for e in sections["entries"] if e["element"] == "SEC-objetivo")
         self.assertIn("Que el alta de proveedores de Compras se haga", entry["content"])
         start_verification(PID, None)
-        verify = workspace_path(PID) / "02_requirements" / "extraction" / "verify" / "001-muestra.md"
+        verify = layout.artifact_path(workspace_path(PID), "extraction_verify_dir", name="001-muestra.md")
         self.assertTrue(verify.is_file())
 
     def test_ext_rows_keep_health_clean(self):

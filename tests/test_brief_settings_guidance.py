@@ -11,6 +11,8 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, gap_acceptance_answer, run_cli, run_ok  # noqa: E402
@@ -44,7 +46,7 @@ class BriefSettingsGuidanceTests(SnapshotWorkspaceCase):
         run_ok(["resolve-gaps", PROJECT, "--source", str(root / "answers.md")])
 
     def brief(self) -> Path:
-        return self.temp / "workspaces" / PROJECT / "02_requirements" / "project-brief.md"
+        return layout.artifact_path(workspace_path(PROJECT, self.temp), "brief")
 
     def test_next_asks_for_the_brief_settings_with_a_suggested_command(self) -> None:
         step = json.loads(run_ok(["next", PROJECT]))
@@ -68,14 +70,14 @@ class BriefSettingsGuidanceTests(SnapshotWorkspaceCase):
         step = json.loads(run_ok(["next", PROJECT]))
         self.assertNotEqual(step["key"], "brief_settings")
         self.assertTrue(self.brief().read_text(encoding="utf-8").startswith("<!-- sentinel-artifact: v2 -->"))
-        gaps = (self.temp / "workspaces" / PROJECT / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path(PROJECT, self.temp), "gaps")).read_text(encoding="utf-8")
         rows = [line for line in gaps.splitlines() if line.startswith("|") and "GAP-BRIEF-PROFILE" in line]
         self.assertTrue(all("CLOSED" in row for row in rows), rows)
 
     def test_maturity_then_settings_closes_the_gap(self) -> None:
         run_ok(["maturity", PROJECT])
         run_ok(["brief", PROJECT, "--profile", "UI", "--genesis", "greenfield"])
-        gaps = (self.temp / "workspaces" / PROJECT / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path(PROJECT, self.temp), "gaps")).read_text(encoding="utf-8")
         row = next(line for line in gaps.splitlines() if line.startswith("|") and "GAP-BRIEF-PROFILE" in line)
         self.assertIn("CLOSED", row)
         self.assertNotEqual(json.loads(run_ok(["maturity", PROJECT]))["readiness"], "BLOCKED")

@@ -21,6 +21,8 @@ from sentinel.brief_model import V2_GAP_ROUTES, lenses_for_v2_id, parse_brief
 from sentinel.brief_schema import applicability, schema_ids
 from sentinel.compilers.brief_v2 import BriefInputs, render_brief_v2
 from sentinel.discovery import brief_section_for_gap
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 
@@ -210,9 +212,9 @@ class WorkspaceTests(unittest.TestCase):
                     answer = tmp / f"answer-{index}.md"
                     answer.write_text(scenario["answer"].format(s=statement, i=index), encoding="utf-8")
                     self.assertEqual(main(["resolve-gaps", pid, "--source", str(answer)]), 0)
-                base = tmp / "workspaces" / pid
-                brief = base / "02_requirements" / "project-brief.md"
-                gaps = base / "01_discovery" / "gaps.md"
+                base = workspace_path(pid, tmp)
+                brief = layout.artifact_path(base, "brief")
+                gaps = layout.artifact_path(base, "gaps")
 
                 self.assertEqual(main(["brief", pid, "--brief-version", "2"]), 0)
                 self.assertNotIn("sentinel-artifact: v2", brief.read_text(encoding="utf-8"))
@@ -228,7 +230,7 @@ class WorkspaceTests(unittest.TestCase):
                 self.assertEqual(result["self_correction"]["findings"], [])
                 self.assertEqual(result["brief_settings"]["brief_version"], 2)
                 self.assertEqual(result["brief_section_readiness"]["brief_version"], 2)
-                report = json.loads((base / "02_requirements" / "brief_compile_report.json").read_text(encoding="utf-8"))
+                report = json.loads((layout.artifact_path(base, "brief_compile_report")).read_text(encoding="utf-8"))
                 self.assertGreater(report["summary"]["covered"], 0)
                 self.assertEqual(validate_structured_citations(base), [])
 

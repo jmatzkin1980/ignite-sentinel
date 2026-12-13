@@ -16,6 +16,7 @@ from sentinel.health import collect_health
 from sentinel.workspace import config_path
 from tests.h28_support import P, BuiltProject, JsonBackend, cli, next_step, ok, payload, strict_drift, workspace_path
 from tests.test_guide_scenarios_h28_release import R1, BuiltSeries
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -71,7 +72,7 @@ class TestStrictDriftIsActionable(BuiltProject):
         self.assertEqual(cli("quality", P).code, 0)
 
     def test_a_drifted_backlog_alone_lets_backlog_run(self) -> None:
-        with open(workspace_path(P) / "03_specs" / "specs.md", "a", encoding="utf-8") as handle:
+        with open(layout.artifact_path(workspace_path(P), "specs"), "a", encoding="utf-8") as handle:
             handle.write("\nA change of the specs.\n")
         path = config_path(P)
         path.write_text(path.read_text(encoding="utf-8") + "\ndrift_gate:\n  strict: true\n", encoding="utf-8")
@@ -85,14 +86,14 @@ class TestStrictDriftIsActionable(BuiltProject):
 
 class TestEncodingTolerance(BuiltProject):
     def test_a_cp1252_gaps_file_never_stops_health(self) -> None:
-        gaps = workspace_path(P) / "01_discovery" / "gaps.md"
+        gaps = layout.artifact_path(workspace_path(P), "gaps")
         gaps.write_bytes(gaps.read_bytes() + "\nNota del BA: atención, revisión pendiente.\n".encode("cp1252"))
         from sentinel.workspace_state import workspace_state, write_health_cache
 
         # the refresh postflight runs after every mutating command: it must not turn a successful write into a failure
         write_health_cache(P, workspace_state(P))
         for name in ("identity_seeds.md", "decisions.md"):
-            path = workspace_path(P) / "01_discovery" / name
+            path = layout.artifact_path(workspace_path(P), "discovery_dir") / name
             if path.exists():
                 path.write_bytes(path.read_bytes() + "\nrevisión\n".encode("cp1252"))
         collect_health(P, read_only=True)

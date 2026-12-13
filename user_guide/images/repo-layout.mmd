@@ -1,4 +1,10 @@
 flowchart TD
-    A["input/<br/>staging folder for raw files"] -- "/ingest" --> B["workspaces/ACME_PORTAL/<br/>your project"]
-    B --> C[("Your private<br/>project repository")]
+    A["Your files<br/>dropped in a kind folder, or /sync --source FILE --kind KIND"] --> P
+    subgraph CL["workspaces/#lt;CLIENT#gt;/ - one client: CLIENT.md, .sentinel/state/client.json"]
+        direction TB
+        P["projects/#lt;PROJECT_ID#gt;/<br/>1_sources/#lt;kind#gt;/ - what you give<br/>request, answers, meetings, conversations, design,<br/>technology, regulations, product, quality"]
+        P --> W["2_work/ - what you review and answer<br/>3_deliverables/ - what you hand over<br/>4_changes/CHG-NNN/ - one change"]
+        W --> S[".sentinel/state/ - versioned<br/>.sentinel/cache/ - git-ignored, rebuildable"]
+    end
+    CL --> C[("Your private<br/>client repository")]
     F["Sentinel framework clone"] -. "never holds client data" .- C

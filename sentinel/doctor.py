@@ -13,6 +13,7 @@ from typing import Any, NamedTuple
 from .adapters import SKILL_TARGET_DIRS, manifest_command_names, runtime_command_names
 from .memory import ContextBroker, active_embedder_status, embedder_diagnostics
 from .portability import stdlib_purity_violations
+from .core import layout
 from .core.io import remove, write_text
 
 
@@ -114,7 +115,12 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         command_surface_parity_check(),
         network_isolation_check(),
         project_ids_check(root),
+        legacy_workspaces_check(root),
         workspace_portability_check(root),
+        leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
+        cache_tracked_check(root),
+        tracked_workspaces_ignored_check(root),
         write_check(root),
         memory_dependency_check(),
         semantic_embedder_check(),
@@ -152,6 +158,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         vendored_mermaid_check(root),
         user_themes_check(root),
         project_ids_check(root),
+        legacy_workspaces_check(root),
         workspace_portability_check(root),
         *docs_command_mentions_checks(root),
         dashboard_artifact_check(root),
@@ -165,11 +172,8 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         path_check(root, "installers/install.sh", "Unix portable installer"),
         path_check(root, "installers/sentinel.ps1", "Windows portable Sentinel launcher"),
         path_check(root, "installers/sentinel.sh", "Unix portable Sentinel launcher"),
-        path_check(root, "input", "input folder scaffold"),
-        path_check(root, "input/client_requirement", "input client requirement scaffold"),
-        path_check(root, "input/technology_context", "input technology context scaffold"),
-        path_check(root, "input/design_context", "input design context scaffold"),
-        path_check(root, "input/interactions", "input interactions scaffold"),
+        leftover_input_check(root),
+        sentinel_files_in_sources_check(root),
         workspace_template_check(root),
         write_check(root),
         *codex_skill_checks(root),
@@ -178,6 +182,8 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         skill_spec_compliance_check(root),
         tracked_secrets_check(root),
         workspaces_ignored_check(root),
+        tracked_workspaces_ignored_check(root),
+        cache_tracked_check(root),
         network_isolation_check(),
         skill_naming_check(root),
         claude_plugin_check(root),
@@ -234,6 +240,38 @@ def python_check() -> dict[str, str]:
     if sys.version_info >= (3, 10):
         return {"name": "python>=3.10", "status": "PASS", "detail": sys.version.split()[0]}
     return {"name": "python>=3.10", "status": "FAIL", "detail": sys.version.split()[0]}
+
+
+def leftover_input_check(root: Path) -> dict[str, str]:
+    """H29a (spec §3.3): the repo `input/` folder is gone; files still in it are not read by any command."""
+    folder = root / "input"
+    files = sorted(p for p in folder.rglob("*") if p.is_file() and not p.name.startswith(".")) if folder.is_dir() else []
+    if not files:
+        return {"name": "leftover input folder", "status": "PASS", "detail": "no input/ folder with files"}
+    return {
+        "name": "leftover input folder",
+        "status": "WARN",
+        "detail": (f"{len(files)} file(s) under {folder.as_posix()} are no longer read: load each one with /sources --load "
+                   "(`/sources PROJECT_ID --load PATH --kind KIND`), or drop it in the project's 1_sources/<kind>/ and run /sync"),
+    }
+
+
+def sentinel_files_in_sources_check(root: Path) -> dict[str, str]:
+    """B13 (spec §12.12): a file Sentinel wrote under `1_sources/` is a WARN for a user and a FAIL with SENTINEL_STRICT_LAYOUT=1
+    (the test suite): `1_sources/` is only the user's."""
+    from .layout_index import sentinel_files_in_sources
+
+    name = "sentinel files in 1_sources"
+    found: list[str] = []
+    for project in _workspace_folders(root):
+        if layout.is_legacy_workspace(project):
+            continue
+        found += [f"{project.name}/{path}" for path in sentinel_files_in_sources(project)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "1_sources/ holds only your files"}
+    strict = os.environ.get("SENTINEL_STRICT_LAYOUT") == "1"
+    return {"name": name, "status": "FAIL" if strict else "WARN",
+            "detail": f"Sentinel wrote {len(found)} file(s) where only yours belong: {', '.join(found)}; reports go to 2_work/"}
 
 
 def path_check(root: Path, relative: str, label: str) -> dict[str, str]:
@@ -551,15 +589,56 @@ def tracked_secrets_check(root: Path) -> dict[str, str]:
     return {"name": label, "status": "PASS", "detail": "no private key, cloud key, JWT, token, URL credential or connection string in git ls-files"}
 
 
+def cache_tracked_check(root: Path) -> dict[str, str]:
+    """H29a (spec §3.3): Sentinel's cache is git-ignored, and it holds the unredacted original of every file redacted in
+    place (the originals folder). A tracked original is a FAIL: it would leave the machine with the secret in it.
+    Anything else tracked under the cache is a WARN (rebuildable files that do not belong in git)."""
+    label = "Sentinel cache (unredacted originals) is not tracked by git"
+    listing = _git(root, "ls-files", "-z")
+    if listing is None or listing.returncode != 0:
+        return {"name": label, "status": "PASS", "detail": "not a git checkout (or git unavailable): nothing is tracked"}
+    cache, originals = f"/{layout.CACHE}/", f"/{layout.rel('originals_dir')}/"
+    tracked = sorted(name for name in listing.stdout.split("\0") if name and cache in "/" + name)
+    leaked = [name for name in tracked if originals in "/" + name]
+    if leaked:
+        return {"name": label, "status": "FAIL",
+                "detail": f"unredacted original(s) tracked: {', '.join(leaked[:10])}" + (f"; +{len(leaked) - 10} more" if len(leaked) > 10 else "")
+                + f". Run `git rm -r --cached` on them (the files stay on disk), keep `{layout.CACHE}/` in .gitignore and rotate the secrets if they were pushed"}
+    if tracked:
+        return {"name": label, "status": "WARN",
+                "detail": f"cache file(s) tracked: {', '.join(tracked[:10])}. `{layout.CACHE}/` is rebuildable and git-ignored: "
+                          "run `git rm -r --cached` on them"}
+    return {"name": label, "status": "PASS", "detail": f"nothing under {layout.CACHE}/ is tracked"}
+
+
+def tracked_workspaces_ignored_check(root: Path) -> dict[str, str]:
+    """R46 (I2): a workspace a repo versions that the repo's ignore rules now ignore (a 0.5x folder moved by /migrate to
+    a path the blanket `workspaces/*` rule covers), or whose tracked old path is gone from disk, silently stops being
+    versioned at the next `git add -A`. WARN naming the fix; without git the check is skipped quietly."""
+    label = "versioned workspaces still match the repo's ignore rules"
+    ignored = _git(root, "ls-files", "-ci", "--exclude-standard", "--", "workspaces")
+    if ignored is None or ignored.returncode != 0:
+        return {"name": label, "status": "PASS", "detail": "not a git checkout (or git unavailable): nothing is tracked"}
+    gone = _git(root, "ls-files", "-d", "--", "workspaces")
+    names = [*ignored.stdout.splitlines(), *(gone.stdout.splitlines() if gone is not None and gone.returncode == 0 else [])]
+    clients = sorted({line.split("/")[1] for line in names if line.count("/") >= 2 and line.split("/")[1] != layout.TEMPLATE_DIR})
+    if clients:
+        return {"name": label, "status": "WARN",
+                "detail": f"tracked workspace file(s) now ignored or missing under workspaces/{{{','.join(clients)}}}: add "
+                          "`!workspaces/<client>/` to your repo .gitignore (the migrated client folder), or "
+                          "`git rm -r --cached` what you no longer version, before the next `git add -A`"}
+    return {"name": label, "status": "PASS", "detail": "every tracked workspace file is still versionable"}
+
+
 def workspaces_ignored_check(root: Path) -> dict[str, str]:
     """IMP-285 + IMP-212: new workspaces are ignored by default; versioning one is an explicit choice.
 
     A tracked file outside `_template/` and `.gitkeep` is a WARN, not a FAIL: in a
     private project repo the owner may un-ignore their workspace on purpose
-    (`!workspaces/<ID>/`, see .gitignore), but in a public repo it is a leak.
+    (`!workspaces/<CLIENT>/`, see .gitignore), but in a public repo it is a leak.
     """
     label = "workspaces/ is ignored by git"
-    probe = "workspaces/__sentinel_probe__/00_raw/source.md"
+    probe = f"workspaces/__probe__/projects/__probe__/{layout.rel('raw_input', name='source.md')}"
     result = _git(root, "check-ignore", "-q", "--no-index", probe)
     if result is None or result.returncode not in (0, 1):
         return {"name": label, "status": "WARN", "detail": "not a git checkout (or git unavailable); ignore rules not checked"}
@@ -766,23 +845,28 @@ def kilo_agent_metadata_checks(root: Path) -> list[dict[str, str]]:
     return checks
 
 
+TEMPLATE_PROJECT = "_project"  # the project folder of the template client
+
+
 def workspace_template_check(root: Path) -> dict[str, str]:
     """IMP-175 (E1): the versioned `workspaces/_template` scaffold must match the
     `WORKSPACE_DIRS` list that `/init` actually builds from — the single source of
     truth. Deriving the check from `WORKSPACE_DIRS` keeps the two from drifting
-    (the audit found _template had lost `08_context_packs/requests`+`exports`)
+    (the audit found _template had lost the context packs' `requests` and `exports` folders)
     while `/doctor` path-checked a third, partial subset.
     """
-    from .workspace import WORKSPACE_DIRS
-
     label = "workspace template scaffold"
-    base = root / "workspaces" / "_template"
+    # H29a: a client-shaped skeleton (`_template/projects/_project/`), with no client marker
+    base = root / "workspaces" / layout.TEMPLATE_DIR / "projects" / TEMPLATE_PROJECT
     if not base.is_dir():
         return {"name": label, "status": "FAIL", "detail": f"{base} missing"}
-    missing = [relative for relative in WORKSPACE_DIRS if not (base / relative).is_dir()]
+    if (root / "workspaces" / layout.TEMPLATE_DIR / layout.CLIENT_MARKER).exists():
+        return {"name": label, "status": "FAIL", "detail": f"the template carries {layout.CLIENT_MARKER}; it is not a client"}
+    dirs = layout.init_dirs()  # `workspace.WORKSPACE_DIRS`
+    missing = [relative for relative in dirs if not (base / relative).is_dir()]
     if missing:
         return {"name": label, "status": "FAIL", "detail": "missing dirs vs WORKSPACE_DIRS: " + ", ".join(missing)}
-    return {"name": label, "status": "PASS", "detail": f"{len(WORKSPACE_DIRS)} dirs match WORKSPACE_DIRS"}
+    return {"name": label, "status": "PASS", "detail": f"{len(dirs)} dirs match WORKSPACE_DIRS"}
 
 
 # Catch the verb "patch"/"patching" in prose, not identifiers like `apply_patch`
@@ -1079,20 +1163,20 @@ def user_themes_check(root: Path) -> dict[str, str]:  # noqa: C901
     the user's own and never part of the repo.
     """
     from .themes import ThemeError, list_builtin_themes, load_theme, theme_warnings, user_theme_dirs
-    from .workspace import local_themes_rule_present
+    from .workspace import LOCAL_THEMES_IGNORE_RULE, local_themes_rule_present
 
     name = "user-local themes"
     folders = list(user_theme_dirs())
     workspaces = root / "workspaces"
     findings: list[str] = []
     if workspaces.is_dir():
-        for workspace in sorted(path for path in workspaces.iterdir() if path.is_dir()):
-            local = workspace / ".sentinel" / "themes"
+        for workspace in _workspace_folders(root):
+            local = layout.artifact_path(workspace, "themes_dir")
             folders.append(local)
-            gitignore = workspace / ".gitignore"
+            gitignore = layout.artifact_path(workspace, "workspace_gitignore")
             ignored = gitignore.is_file() and local_themes_rule_present(gitignore.read_bytes())
             if local.is_dir() and not ignored:
-                findings.append(f"{workspace.name}: .sentinel/themes exists but the workspace .gitignore does not exclude .sentinel/ (re-run /init {workspace.name}: it only adds what is missing)")
+                findings.append(f"{workspace.name}: {layout.rel('themes_dir')} exists but the workspace .gitignore does not exclude {LOCAL_THEMES_IGNORE_RULE} (re-run /init {workspace.name}: it only adds what is missing)")
     # IMP-367: load_theme matches built-in names case-insensitively, so Neutral.json is shadowed too
     builtin = {theme_name.casefold() for theme_name in list_builtin_themes()}
     count = 0
@@ -1147,6 +1231,19 @@ def vendored_mermaid_check(root: Path) -> dict[str, str]:
     return {"name": name, "status": "FAIL", "detail": f"{detail} ({'/'.join(('sentinel',) + VENDOR_DIR)})"}
 
 
+def _workspace_folders(root: Path) -> list[Path]:
+    """H29a: the project folders of every client, then any other folder straight under ``workspaces/`` (a flat
+    0.5x workspace, or a stray folder whose name the ids check reports). Never a client folder or the template."""
+    from .core.paths import is_client_dir, project_dirs
+
+    found = project_dirs(root)
+    workspaces = root / "workspaces"
+    if workspaces.is_dir():
+        found += sorted(path for path in workspaces.iterdir()
+                        if path.is_dir() and path not in found and path.name != layout.TEMPLATE_DIR and not is_client_dir(path))
+    return found
+
+
 def project_ids_check(root: Path) -> dict[str, str]:
     """IMP-243: list existing workspaces whose folder name is not a valid PROJECT_ID.
 
@@ -1160,12 +1257,12 @@ def project_ids_check(root: Path) -> dict[str, str]:
     workspaces = root / "workspaces"
     if not workspaces.is_dir():
         return {"name": name, "status": "PASS", "detail": "no workspaces"}
-    folders = sorted(path for path in workspaces.iterdir() if path.is_dir() and path.name != "_template")
+    folders = _workspace_folders(root)
     findings: list[str] = []
     invalid = [path.name for path in folders if not is_valid_project_id(path.name)]
     if invalid:
         findings.append("rename to a valid PROJECT_ID (letters, digits, '_' or '-'; no Windows device names): " + ", ".join(invalid))
-    escaping = [path.name for path in folders if path.resolve().parent != workspaces.resolve()]
+    escaping = [path.name for path in folders if path.resolve().parent != path.parent.resolve()]
     if escaping:
         findings.append("resolve outside workspaces/ (symlink or junction): " + ", ".join(escaping))
     by_fold: dict[str, list[str]] = {}
@@ -1176,7 +1273,7 @@ def project_ids_check(root: Path) -> dict[str, str]:
         findings.append("differ only in letter case: " + "; ".join(", ".join(names) for names in collisions))
     mismatched = []
     for path in folders:
-        state = path / "state.json"
+        state = layout.artifact_path(path, "state")
         if state.is_file():
             try:
                 declared = parse_json(state.read_text(encoding="utf-8")).get("project_id")
@@ -1189,6 +1286,43 @@ def project_ids_check(root: Path) -> dict[str, str]:
     if findings:
         return {"name": name, "status": "WARN", "detail": "; ".join(findings)}
     return {"name": name, "status": "PASS", "detail": "all workspace ids are valid"}
+
+
+def _legacy_path_example(folder: Path) -> str:
+    """One old -> new path of a 0.5x workspace (spec §9: ``layout.legacy_to_new`` explains an old path): its gaps file
+    when it has one, else its first file the map moves."""
+    preferred = layout.CATALOG["gaps"].legacy
+    files = (path.relative_to(folder).as_posix() for path in sorted(folder.rglob("*")) if path.is_file())
+    for relative in (preferred, *files):
+        if (folder / relative).is_file():
+            new = layout.legacy_to_new(relative)
+            if new and new != relative:
+                return f"{relative} -> {new}"
+    return ""
+
+
+def legacy_workspaces_check(root: Path) -> dict[str, str]:
+    """H29a (spec §9, B10): a 0.5x workspace runs only /migrate, /doctor, /dashboard, /status and /next; name each one
+    with its /migrate step and one example of where its paths go."""
+    from .core.paths import is_valid_project_id
+
+    name = "legacy workspaces"
+    found = [folder for folder in _workspace_folders(root)
+             if is_valid_project_id(folder.name) and layout.is_legacy_workspace(folder)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "every workspace uses the current layout"}
+    items = []
+    for folder in found:
+        example = _legacy_path_example(folder)
+        where = folder.relative_to(root).as_posix() if folder.is_relative_to(root) else folder.as_posix()
+        items.append(f"{folder.name} ({where}): run /migrate {folder.name} (a dry run that writes the report), then "
+                     f"/migrate {folder.name} --apply" + (f"; for example {example}" if example else ""))
+    return {
+        "name": name,
+        "status": "WARN",
+        "detail": (f"{len(found)} workspace(s) use the 0.5x layout and run only /migrate, /doctor, /dashboard, /status "
+                   "and /next: " + "; ".join(items)),
+    }
 
 
 def workspace_portability_check(root: Path) -> dict[str, str]:
@@ -1214,13 +1348,13 @@ def workspace_portability_check(root: Path) -> dict[str, str]:
             return None
 
     findings: list[str] = []
-    for folder in sorted(path for path in workspaces.iterdir() if path.is_dir() and path.name != "_template"):
+    for folder in _workspace_folders(root):
         if not is_valid_project_id(folder.name):
             continue  # workspace ids check reports it
         problem = state_problem(folder)  # IMP-331: a missing or unreadable state stops every command
         if problem:
             findings.append(f"{folder.name}: {problem}; restore it before running a command")
-        state = load(folder / "state.json")
+        state = load(layout.artifact_path(folder, "state"))
         if isinstance(state, dict):
             version = state.get("schema_version")
             if version is None:
@@ -1229,8 +1363,8 @@ def workspace_portability_check(root: Path) -> dict[str, str]:
                 findings.append(f"{folder.name}: state.json schema_version {version!r}; this Sentinel reads {SCHEMA_VERSION}")
         absolute = 0
         sources = (
-            (folder / "06_traceability" / "traceability_graph.json", ("nodes",), ("path",)),
-            (folder / "memory.lancedb" / "memory.json", ("artifacts", "chunks"), ("source_path", "file_path")),
+            (layout.artifact_path(folder, "graph"), ("nodes",), ("path",)),
+            (layout.artifact_path(folder, "memory_json"), ("artifacts", "chunks"), ("source_path", "file_path")),
         )
         for path, lists, keys in sources:
             data = load(path)
@@ -1681,9 +1815,9 @@ SURFACE_CONTRACTS: dict[str, SurfaceContract] = {
     ),
     "plugins/ignite-sentinel": SurfaceContract(
         surfaces=("Claude Code",),
-        live_check="After installing, `claude plugin details ignite-sentinel` lists one skill per folder of `.codex/skills` and 1 PreToolUse hook; `/ignite-sentinel:sentinel-views` writes the dashboard into the project, not the plugin; a hand Write to `workspaces/<id>/03_specs/*.md` is denied.",
+        live_check="After installing, `claude plugin details ignite-sentinel` lists one skill per folder of `.codex/skills` and 1 PreToolUse hook; `/ignite-sentinel:sentinel-views` writes the dashboard into the project, not the plugin; a hand Write to a governed spec (`*.md` in the workspace's specs folder) is denied.",
         observed="2026-11-15",
-        note="Observed with 0.12.0 from the GitHub marketplace in a signed-in Claude desktop session on Windows (Claude Code 2.1.233 CLI reported, Python 3.13.2): the skills autocomplete as `/ignite-sentinel:sentinel-*`; init, ingest, next, brief, specs (refused, exit 4), view and dashboard run through the command router and write into the project; a hand Write to `03_specs/prueba.md` and a hand Edit of `project-brief.md` are both denied by the hook naming the owning commands; `sentinel /doctor` passes in runtime mode. Git Bash rewrote `/init` and `/doctor` into paths until IMP-315; with 0.12.1 (`#stable`), `sentinel /doctor` ran through `launcher.py /doctor` without MSYS_NO_PATHCONV and passed. Earlier, with 0.3.0: details showed Skills (24, the count at the time) and Hooks (1) PreToolUse. IMP-343 added `gaps.md` and `requirements.md` to the files the hook denies; that refusal has not been watched in the plugin yet.",
+        note="Observed with 0.12.0 from the GitHub marketplace in a signed-in Claude desktop session on Windows (Claude Code 2.1.233 CLI reported, Python 3.13.2): the skills autocomplete as `/ignite-sentinel:sentinel-*`; init, ingest, next, brief, specs (refused, exit 4), view and dashboard run through the command router and write into the project; a hand Write to `prueba.md` in the specs folder and a hand Edit of `project-brief.md` are both denied by the hook naming the owning commands; `sentinel /doctor` passes in runtime mode. Git Bash rewrote `/init` and `/doctor` into paths until IMP-315; with 0.12.1 (`#stable`), `sentinel /doctor` ran through `launcher.py /doctor` without MSYS_NO_PATHCONV and passed. Earlier, with 0.3.0: details showed Skills (24, the count at the time) and Hooks (1) PreToolUse. IMP-343 added `gaps.md` and `requirements.md` to the files the hook denies; that refusal has not been watched in the plugin yet.",
     ),
     "plugins/ignite-sentinel-mcp": SurfaceContract(
         surfaces=("Claude Code",),

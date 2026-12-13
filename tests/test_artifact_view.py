@@ -10,6 +10,8 @@ from pathlib import Path
 from sentinel.blocks import blocks_to_markdown, markdown_to_blocks
 from sentinel.cli import main
 from sentinel.view import collect_artifact_model, markdown_to_html
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 ROOT = Path(__file__).parent
@@ -70,12 +72,7 @@ class ArtifactViewTest(unittest.TestCase):
         self.assertGreater(model["summary"]["trace_edges"], 0)
 
         html = (
-            self.temp
-            / "workspaces"
-            / "EVIDENCE"
-            / "08_context_packs"
-            / "views"
-            / "prd.html"
+            layout.artifact_path(workspace_path("EVIDENCE", self.temp), "views_dir", name="prd.html")
         ).read_text(encoding="utf-8")
         self.assertIn("Source Fragment", html)
         self.assertIn("Mini Trace", html)
@@ -86,7 +83,7 @@ class ArtifactViewTest(unittest.TestCase):
         self.assertEqual(main(["ingest", "GAPVIEW", "--source", str(fixture)]), 0)
         self.assertEqual(main(["view", "GAPVIEW", "--artifact", "gaps"]), 0)
 
-        view_path = self.temp / "workspaces" / "GAPVIEW" / "08_context_packs" / "views" / "gaps.html"
+        view_path = layout.artifact_path(workspace_path("GAPVIEW", self.temp), "views_dir", name="gaps.html")
         self.assertTrue(view_path.exists())
         html = view_path.read_text(encoding="utf-8")
         self.assertIn("read-only derived view", html)
@@ -111,7 +108,7 @@ class ArtifactViewTest(unittest.TestCase):
         self.assertNotIn("http://", html)
         self.assertNotIn("https://", html)
 
-        state = json.loads((self.temp / "workspaces" / "GAPVIEW" / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((workspace_path("GAPVIEW", self.temp) / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["last_command"], "view")
 
     def test_markdown_to_html_renders_ordered_lists(self) -> None:
@@ -165,38 +162,38 @@ class ArtifactViewTest(unittest.TestCase):
         gap_export = self.temp / "artifact-feedback-gap.md"
         gap_export.write_text(
             "# Artifact Review Feedback Export - FEEDBACK\n\n"
-            "- Source artifact: workspaces/FEEDBACK/01_discovery/gaps.md\n"
+            f"- Source artifact: workspaces/FEEDBACK/{layout.rel('gaps')}\n"
             "- Resolve gaps command: sentinel /resolve-gaps FEEDBACK --source PATH\n\n"
             "### GAP-USERS\n"
             "- Answer: Primary users are support operations analysts reviewing queue risk before standup.\n"
             "- Owner / source: Artifact review comment\n"
-            "- Evidence or reference: workspaces/FEEDBACK/01_discovery/gaps.md#marker-1 lines 1-12\n"
+            f"- Evidence or reference: workspaces/FEEDBACK/{layout.rel('gaps')}#marker-1 lines 1-12\n"
             "- Decision status: pending\n",
             encoding="utf-8",
         )
         self.assertEqual(main(["resolve-gaps", "FEEDBACK", "--source", str(gap_export)]), 0)
-        gaps = (self.temp / "workspaces" / "FEEDBACK" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("FEEDBACK", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("ANSWERED", gaps)
         self.assertIn("awaiting-confirmation: substantive answer", gaps)
 
         sync_export = self.temp / "artifact-feedback-sync.md"
         sync_export.write_text(
             "# Artifact Review Feedback Export - FEEDBACK\n\n"
-            "- Source artifact: workspaces/FEEDBACK/01_discovery/gaps.md\n"
+            f"- Source artifact: workspaces/FEEDBACK/{layout.rel('gaps')}\n"
             "- Sync command: sentinel /sync FEEDBACK --source PATH --note \"Artifact review feedback\"\n\n"
             "### Review Comment: FBC-1\n"
             "- Target: section `section-1`\n"
-            "- Source artifact: `workspaces/FEEDBACK/01_discovery/gaps.md`\n"
+            f"- Source artifact: `workspaces/FEEDBACK/{layout.rel('gaps')}`\n"
             "- Section: Discovery Gaps\n"
             "- Comment: Please clarify whether the rollout owner is Product or Delivery.\n"
             "- Suggested command: `sentinel /sync FEEDBACK --source PATH --note \"Artifact review feedback\"`\n",
             encoding="utf-8",
         )
         self.assertEqual(
-            main(["sync", "FEEDBACK", "--source", str(sync_export), "--note", "Artifact review feedback"]),
+            main(["sync", "FEEDBACK", "--source", str(sync_export), "--kind", "answers", "--note", "Artifact review feedback"]),
             0,
         )
-        state = json.loads((self.temp / "workspaces" / "FEEDBACK" / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((workspace_path("FEEDBACK", self.temp) / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["last_command"], "sync")
         self.assertTrue(state.get("last_change_id", "").startswith("EVT-"))
 
@@ -267,12 +264,7 @@ class ArtifactViewTest(unittest.TestCase):
         self.assertFalse(guided["ASM-TECH-METRICS-SOURCE"]["response_needed"])
 
         html = (
-            self.temp
-            / "workspaces"
-            / "ASMMETA"
-            / "08_context_packs"
-            / "views"
-            / "brief.html"
+            layout.artifact_path(workspace_path("ASMMETA", self.temp), "views_dir", name="brief.html")
         ).read_text(encoding="utf-8")
         self.assertIn('"id": "marker-', html)
         self.assertIn("Owner/risk", html)

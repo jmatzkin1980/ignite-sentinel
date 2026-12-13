@@ -1,4 +1,4 @@
-"""IMP-250a: governed source registry, F-NN rows inside `00_raw/source_manifest.json`.
+"""IMP-250a: governed source registry, F-NN rows inside the source manifest (`layout.rel("source_manifest")`).
 
 The manifest already kept one record per path with its sha256. This module adds a
 row per *source content* on top of it, so the same document delivered under two
@@ -18,7 +18,7 @@ paths is one source:
 - **Validity.** current / superseded ("corrects F-NN") / retired (a dead source,
   with its replacement) / expired by a cut-off date, optionally only for one topic.
 
-`07_changes/source_log.md` is the human render of the rows. It is regenerated on
+The source log (`layout.rel("source_log")`) is the human render of the rows. It is regenerated on
 every write and is never edited by hand.
 """
 from __future__ import annotations
@@ -28,6 +28,7 @@ from datetime import date
 from pathlib import Path
 from typing import Any, Collection
 
+from .core import layout
 from .core.io import write_text
 from .core.time import utc_now
 from .core.words import display_role, normalize_role  # noqa: F401  (H29-10)
@@ -39,46 +40,48 @@ REGISTERING_STATUSES = {"initial_ingested", "change_ingested", "synced", "gap_re
 COPY_STATUSES = {"raw_copy", "change_copy", "gap_response_copy"}
 VALIDITY_VALUES = ("current", "superseded", "retired", "expired")
 LIFECYCLE_VALUES = ("open", "closed")
-# Folder name -> source kind. The repo `input/` folders use the same names without the number.
-KIND_BY_FOLDER = {
-    "00_client_requirement": "client_requirement",
-    "01_business_context": "business_context",
-    "02_technology_context": "technology_context",
-    "03_design_context": "design_context",
-    "04_quality_context": "quality_context",
-    "05_interactions": "interaction",
-    "06_baseline": "baseline",
-    "07_prior_plan": "prior_plan",
-    "08_new_design": "new_design",
-    "09_request": "client_requirement",
-    "00_client_responses": "client_response",
-    "01_meetings": "meeting",
-    "02_mail_slack": "mail_slack",
-    "03_domain_updates": "domain_update",
-    "client_requirement": "client_requirement",
-    "business_context": "business_context",
-    "technology_context": "technology_context",
-    "design_context": "design_context",
-    "quality_context": "quality_context",
-    "interactions": "interaction",
-}
 # IMP-400: the role a source plays in a change (brownfield path). Rows of the project path
 # never carry one; the harvest is Sentinel's reading and has no role.
 SOURCE_ROLES = ("pedido", "linea_de_base", "plan_previo", "diseno_nuevo")
-ROLE_FOLDERS = {
-    "pedido": "00_raw/09_request",
-    "linea_de_base": "00_raw/06_baseline",
-    "plan_previo": "00_raw/07_prior_plan",
-    "diseno_nuevo": "00_raw/08_new_design",
-}
-_ROLE_BY_KIND = {
-    "baseline": "linea_de_base",
-    "business_context": "linea_de_base",
-    "technology_context": "linea_de_base",
-    "prior_plan": "plan_previo",
-    "new_design": "diseno_nuevo",
-    "design_context": "diseno_nuevo",
-}
+# H29a (spec §3.6): a row whose role came from the kind folder of a change (`request` -> pedido, `design` ->
+# diseno_nuevo) carries `role_origin: folder`; a role declared with `--role` overrides it without a refusal.
+ROLE_FROM_FOLDER = "folder"
+
+
+def declared_role_files(project_id: str, base: Path) -> dict[str, str]:
+    """The files (relative to the project) of sources that play a role in a change, and the role: a declared role (or
+    the default role of a change's kind folder), or `pedido` for the request `/ingest --change` registered.
+
+    v2 files every source by kind (a baseline sits in `1_sources/technology`), so a folder no longer tells a baseline
+    from technology context: the role does (ruling R17). The project's own request (`/ingest` without `--change`) plays
+    no change role: dropped in `1_sources/request/` and ingested in place, it is still the Product context it was.
+    """
+    from .sources import load_source_manifest
+
+    out: dict[str, str] = {}
+    for row in load_source_manifest(project_id).get("registry", []):
+        events = row.get("events") or []
+        change_request = bool(events) and events[0].get("via") == "change_ingested"
+        role = None if is_harvested(row) else (row.get("role") or ("pedido" if change_request else None))
+        if not role:
+            continue
+        for relative in row_workspace_paths(project_id, row):
+            out[relative] = str(role)
+    return out
+
+
+def row_workspace_paths(project_id: str, row: dict[str, Any]) -> list[str]:
+    """The row's paths and copies that lie inside the project's workspace, relative to it (`1_sources/request/a.md`);
+    a path outside the workspace (an outside original) is left out."""
+    from .core.paths import workspace_relative
+
+    found: list[str] = []
+    for value in [*(row.get("paths") or []), *(row.get("copies") or [])]:
+        text = str(value).replace("\\", "/")
+        relative = workspace_relative(project_id, text)
+        if relative != text and relative not in found:
+            found.append(relative)
+    return found
 
 
 class SourceRegistryError(ValueError):
@@ -94,6 +97,39 @@ def is_harvested(row: dict[str, Any]) -> bool:
     return any(event.get("via") in ("harvested", "crossed") for event in row.get("events") or [])
 
 
+# spec §3.4 (SC-14): the cross-reads and the harvest are Sentinel readings, not evidence. `/sources`, `/status` and the
+# source log list them in their own group, never next to the client's evidence. The heading is the group's fixed name.
+READINGS_HEADING = "Sentinel readings"
+EVIDENCE_HEADING = "Client evidence"
+_GROUP_NOTES = {
+    "es": {
+        "client_evidence": "Lo que entregó el cliente o el equipo: las fuentes que se citan como evidencia.",
+        "sentinel_readings": "Lecturas de Sentinel (cruces y harvest): tienen su F-NN, pero no son evidencia del cliente.",
+    },
+    "en": {
+        "client_evidence": "What the client or the team handed over: the sources cited as evidence.",
+        "sentinel_readings": "Readings by Sentinel (cross-reads and the harvest): they keep their F-NN, but are not client evidence.",
+    },
+}
+
+
+def source_groups(manifest: dict[str, Any], language: str = "en") -> dict[str, dict[str, Any]]:
+    """The F-NN ids in two groups (spec §3.4): `client_evidence` and `sentinel_readings` (rows `via: crossed|harvested`)."""
+    notes = _GROUP_NOTES["es" if language == "es" else "en"]
+    rows = ensure_registry(manifest).get("registry", [])
+    return {
+        "client_evidence": {"heading": EVIDENCE_HEADING, "note": notes["client_evidence"],
+                            "ids": [str(row["id"]) for row in rows if not is_harvested(row)]},
+        "sentinel_readings": readings_group([str(row["id"]) for row in rows if is_harvested(row)], language),
+    }
+
+
+def readings_group(ids: list[str], language: str = "en") -> dict[str, Any]:
+    """The `sentinel_readings` group (heading, note, ids): one shape for `/sources`, `/status` and `/status --change`."""
+    return {"heading": READINGS_HEADING, "note": _GROUP_NOTES["es" if language == "es" else "en"]["sentinel_readings"],
+            "ids": list(ids)}
+
+
 def harvest_role_message(name: str, language: str) -> str:
     if language == "es":
         return f"{name} es una lectura de Sentinel, no una fuente: no se carga con rol."
@@ -101,7 +137,8 @@ def harvest_role_message(name: str, language: str) -> str:
 
 
 def row_role(row: dict[str, Any]) -> str | None:
-    """The declared role, else the one the row's history and kind imply (None if none).
+    """The declared role (or the default role of the change kind folder it was registered in), else `pedido` for an
+    ingested request; None otherwise. The kind alone implies no role (spec §3.5: kind and role are orthogonal).
 
     A harvested row has no role, even if one was declared on it (IMP-400 final review).
     """
@@ -112,7 +149,7 @@ def row_role(row: dict[str, Any]) -> str | None:
     events = row.get("events") or []
     if events and events[0].get("via") in ("change_ingested", "initial_ingested"):
         return "pedido"
-    return _ROLE_BY_KIND.get(str(row.get("kind")))
+    return None
 
 
 def set_role(row: dict[str, Any], role: str, language: str = "en") -> None:
@@ -125,6 +162,12 @@ def set_role(row: dict[str, Any], role: str, language: str = "en") -> None:
     if is_harvested(row):
         raise SourceRegistryError(harvest_role_message(str(row.get("id") or "?"), language))
     row["role"] = role
+    row.pop("role_origin", None)  # declared now: no longer the folder's default
+
+
+def role_is_from_folder(row: dict[str, Any]) -> bool:
+    """The row's role is only the default of the change kind folder it was registered in (spec §3.6)."""
+    return row.get("role_origin") == ROLE_FROM_FOLDER
 
 
 RELIABILITY_VALUES = ("documental", "codigo", "mixta")
@@ -144,10 +187,20 @@ def set_derived(row: dict[str, Any], origin_id: str) -> None:
 
 
 def source_kind(key: str) -> str:
-    for part in reversed(Path(key).parts[:-1]):
-        if part in KIND_BY_FOLDER:
-            return KIND_BY_FOLDER[part]
-    return "external"
+    """The kind a path declares by its folder (spec §3.2): `1_sources/<kind>/` of the project or a change, `unsorted`
+    at the root of `1_sources/` or in an unknown subfolder, `external` outside `1_sources/`. Read once, when the row
+    opens (`open_row`); the row keeps it and never re-derives it from the path."""
+    return layout.kind_for_path(key) or "external"
+
+
+def folder_role(key: str) -> str | None:
+    """The default role of the change kind folder `key` sits in (spec §3.6: `request` -> pedido, `design` ->
+    diseno_nuevo), or None: a project-level file, and every other kind, has no role until one is declared."""
+    if layout.change_for_path(key) is None:
+        return None
+    kind = layout.kind_for_path(key)
+    spec = layout.kinds().get(kind) if kind else None
+    return spec.default_role if spec is not None else None
 
 
 def format_source_id(number: int) -> str:
@@ -204,7 +257,7 @@ def _max_number(rows: list[dict[str, Any]]) -> int:
 
 
 def _new_row(source_id: str, digest: str, key: str, at: str) -> dict[str, Any]:
-    return {
+    row = {
         "id": source_id,
         "hash": digest,
         "kind": source_kind(key),
@@ -227,6 +280,10 @@ def _new_row(source_id: str, digest: str, key: str, at: str) -> dict[str, Any]:
         "authority": None,
         "impact": None,
     }
+    role = folder_role(key)
+    if role:  # spec §3.6: "folder declares, row stores"
+        row.update(role=role, role_origin=ROLE_FROM_FOLDER)
+    return row
 
 
 def find_row(manifest: dict[str, Any], source_id: str) -> dict[str, Any] | None:
@@ -235,6 +292,36 @@ def find_row(manifest: dict[str, Any], source_id: str) -> dict[str, Any] | None:
 
 def row_for_hash(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
     return next((row for row in manifest.get("registry", []) if row.get("hash") == digest), None)
+
+
+def row_for_path(manifest: dict[str, Any], path: str, *, records: bool = True) -> dict[str, Any] | None:
+    """The row one of whose paths (current path, alias or copy) is `path`: the same key, or a key ending in it (a
+    citation relative to the project, such as a 0.5x raw-sources path that `/migrate` kept as an alias). A path the
+    registry only knows as a manifest record of the row (the outside original a file was copied from, record
+    `outside_origin`) names the row too, unless `records` is False (a by_baseline citation must name a file of the
+    workspace, ruling R1). Windows separators and letter case do not matter."""
+    wanted = str(path).replace("\\", "/").strip("/").casefold()
+    if not wanted:
+        return None
+
+    def names(key: object) -> bool:
+        text = str(key).replace("\\", "/").casefold()
+        return text == wanted or text.endswith("/" + wanted)
+
+    rows = manifest.get("registry", [])
+    for row in rows:
+        if any(names(key) for key in [*(row.get("paths") or []), *(row.get("copies") or [])]):
+            return row
+    for key, record in (manifest.get("sources") or {}).items() if records else ():
+        if isinstance(record, dict) and record.get("source_id") and names(key):
+            return find_row(manifest, str(record["source_id"]))
+    return None
+
+
+def row_for_content(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
+    """The row of this content: its hash, or the hash of the outside file its redacted copy came from (`origin_hash`)."""
+    return row_for_hash(manifest, digest) or next(
+        (row for row in manifest.get("registry", []) if row.get("origin_hash") == digest), None)
 
 
 def open_row(manifest: dict[str, Any], key: str, digest: str, via: str, event_id: str | None = None) -> dict[str, Any]:
@@ -449,7 +536,7 @@ _COPY = {
     "en": {
         "title": "# Source log - {project}",
         "intro": (
-            "GENERATED artifact: the human render of the F-NN rows in `00_raw/source_manifest.json`. "
+            "GENERATED artifact: the human render of the F-NN rows in `" + layout.rel("source_manifest") + "`. "
             "Change rows only through `/sources`, never by hand. A row opens when its command starts "
             "and closes when the cross finishes; novelty is decided by content hash, never by date."
         ),
@@ -470,11 +557,13 @@ _COPY = {
         "cells": "impact cells pending: {n}",
         "missing": "original no longer present",
         "unknown": "unknown",
+        "readings": "## " + READINGS_HEADING,
+        "readings_intro": _GROUP_NOTES["en"]["sentinel_readings"],
     },
     "es": {
         "title": "# Registro de fuentes - {project}",
         "intro": (
-            "Artefacto GENERADO: render humano de las filas F-NN de `00_raw/source_manifest.json`. "
+            "Artefacto GENERADO: render humano de las filas F-NN de `" + layout.rel("source_manifest") + "`. "
             "Las filas se cambian solo con `/sources`, nunca a mano. Una fila se abre cuando arranca su "
             "comando y se cierra cuando termina el cruce; la novedad se decide por hash del contenido, nunca por fecha."
         ),
@@ -495,6 +584,8 @@ _COPY = {
         "cells": "celdas de impacto pendientes: {n}",
         "missing": "el original ya no está",
         "unknown": "sin dato",
+        "readings": "## Lecturas de Sentinel (" + READINGS_HEADING + ")",
+        "readings_intro": _GROUP_NOTES["es"]["sentinel_readings"],
     },
 }
 
@@ -509,9 +600,18 @@ def render_source_log(project_id: str, manifest: dict[str, Any], language: str =
     lines = [copy["title"].format(project=project_id), "", copy["intro"], ""]
     if not rows:
         return "\n".join(lines + [copy["empty"], ""])
-    lines.append("| " + " | ".join(copy["headers"]) + " |")
-    lines.append("|" + "---|" * len(copy["headers"]))
     base = root or Path.cwd()
+    evidence = [row for row in rows if not is_harvested(row)]
+    readings = [row for row in rows if is_harvested(row)]
+    if evidence:
+        lines += _log_table(evidence, copy, base)
+    if readings:  # spec §3.4: Sentinel's readings in their own table, never next to the client's evidence
+        lines += ([""] if evidence else []) + [copy["readings"], "", copy["readings_intro"], ""] + _log_table(readings, copy, base)
+    return "\n".join(lines) + "\n"
+
+
+def _log_table(rows: list[dict[str, Any]], copy: dict[str, Any], base: Path) -> list[str]:
+    lines = ["| " + " | ".join(copy["headers"]) + " |", "|" + "---|" * len(copy["headers"])]
     for row in rows:
         notes: list[str] = []
         if row.get("superseded_by"):
@@ -553,7 +653,7 @@ def render_source_log(project_id: str, manifest: dict[str, Any], language: str =
             "; ".join(notes),
         )
         lines.append("| " + " | ".join(_cell(value) for value in cells) + " |")
-    return "\n".join(lines) + "\n"
+    return lines
 
 
 _ABSOLUTE = re.compile(r"^(?:[A-Za-z]:)?[/\\]")
@@ -562,8 +662,11 @@ _ABSOLUTE = re.compile(r"^(?:[A-Za-z]:)?[/\\]")
 def display_source_path(path: object) -> str:
     """IMP-435 (B-08): how a deliverable shows a source path. A source inside the working folder keeps its relative key;
     one outside it (stored absolute) shows only its file name, so no machine path or user name travels in a deliverable.
-    The key itself (`source_manifest.json`, `paths`) does not change."""
+    The key itself (`source_manifest.json`, `paths`) does not change. H29a: a file registered in `1_sources/` (the copy
+    of an outside file is now the row's path) shows its file name too, as the outside file did; its F-NN tells it apart."""
     text = str(path)
+    if layout.is_under_sources(text):
+        return text.replace("\\", "/").rsplit("/", 1)[-1]
     return text.replace("\\", "/").rsplit("/", 1)[-1] if _ABSOLUTE.match(text) else text
 
 

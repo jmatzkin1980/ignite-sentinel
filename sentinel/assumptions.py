@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .core import layout
 from .errors import InputError  # IMP-302: typed errors
 
 import json
@@ -60,19 +61,30 @@ def load_assumption_source(source: Path) -> dict[str, Any]:
 
 def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | None = None) -> str:
     """The local evidence an assumption can quote; `exclude` leaves out files (or folders) so a register cannot cite itself."""
+    from .change_requirements import known_change_ids
+    from .evidence_scope import non_evidence
+
     skipped = (exclude,) if isinstance(exclude, Path) else tuple(exclude or ())
+    never = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never what an assumption quotes
+
     roots = [
-        base / "00_raw",
-        base / "01_discovery",
-        base / "02_requirements",
-        base / "07_changes",
+        layout.artifact_path(base, "sources_root"),
+        layout.artifact_path(base, "discovery_dir"),
+        layout.artifact_path(base, "requirements_dir"),
+        layout.artifact_path(base, "changes_root"),
     ]
+    for change_id in known_change_ids(base):  # v2 keeps a change's folders apart from the project's
+        roots += [layout.sources_dir(base, change=change_id), layout.artifact_path(base, "discovery_dir", change=change_id),
+                  layout.artifact_path(base, "requirements_dir", change=change_id)]
+    roots = layout.outermost(roots)
     chunks: list[str] = []
     for root in roots:
         if not root.exists():
             continue
         for path in sorted(root.rglob("*")):
             if skipped and any(path == gone or gone in path.parents for gone in skipped):
+                continue
+            if never.covers(path):
                 continue
             if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
                 chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
@@ -201,7 +213,7 @@ def assumption_rows(text: str) -> list[dict[str, str]]:
 
 
 def load_assumptions(project_id: str, path: Path | None = None) -> list[dict[str, str]]:
-    path = path or workspace_path(project_id) / "01_discovery" / "assumptions.md"
+    path = path or layout.artifact_path(workspace_path(project_id), "assumptions")
     if not path.exists():
         return []
     return assumption_rows(path.read_text(encoding="utf-8"))
@@ -361,9 +373,9 @@ def assumptions_projection(project_id: str) -> dict[str, Any]:
     cheapest = cheapest_test_candidates(rows)
     return {
         "project_id": project_id,
-        "source": "01_discovery/assumptions.md",
-        "source_of_truth": "01_discovery/assumptions.md",
-        "artifact": "08_context_packs/assumptions_projection.json",
+        "source": layout.rel("assumptions"),
+        "source_of_truth": layout.rel("assumptions"),
+        "artifact": layout.rel("assumptions_projection"),
         "assumptions": assumptions,
         "cheapest_test_candidates": cheapest,
         "summary": {
@@ -379,13 +391,13 @@ def assumptions_projection(project_id: str) -> dict[str, Any]:
 
 
 def persist_assumptions_projection(project_id: str) -> Path:
-    path = workspace_path(project_id) / "08_context_packs" / "assumptions_projection.json"
+    path = layout.artifact_path(workspace_path(project_id), "assumptions_projection")
     write_json(path, assumptions_projection(project_id))
     return path
 
 
 def persist_assumptions(project_id: str, rows: list[dict[str, str]]) -> Path:
-    path = workspace_path(project_id) / "01_discovery" / "assumptions.md"
+    path = layout.artifact_path(workspace_path(project_id), "assumptions")
     write_text(path, render_assumptions(project_id, rows))
     return path
 
@@ -416,7 +428,7 @@ def update_assumption_statuses(
         elif closes_gap and closes_gap in validated_gap_ids and row.get("status") == "ASSUMED":
             validated.append(assumption_id)
             row["status"] = "VALIDATED"
-    path = persist_assumptions(project_id, rows) if validated or invalidated else workspace_path(project_id) / "01_discovery" / "assumptions.md"
+    path = persist_assumptions(project_id, rows) if validated or invalidated else layout.artifact_path(workspace_path(project_id), "assumptions")
     summary = summarize_assumptions(rows)
     update_state(project_id, assumption_summary=summary)
     reopened = reopen_gaps_for_invalidated(project_id, rows, set(invalidated)) if invalidated else []
@@ -433,7 +445,7 @@ def reopen_gaps_for_invalidated(project_id: str, rows: list[dict[str, str]], inv
     """IMP-257: a gap an invalidated assumption held up opens again, keeping its previous closure on record."""
     from .core.io import write_text
 
-    gaps_path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(workspace_path(project_id), "gaps")
     if not gaps_path.exists():
         return []
     held = {row.get("closes_gap", "").upper(): row["id"].upper() for row in rows
@@ -631,13 +643,13 @@ def apply_assumptions(project_id: str, source: Path) -> dict[str, Any]:
     base = workspace_path(project_id)
     if not base.exists():
         raise AssumptionError(f"Workspace not found: {project_id}")
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
-        raise AssumptionError("Cannot register assumptions before /ingest creates 01_discovery/gaps.md.", gate=True)
+        raise AssumptionError(f"Cannot register assumptions before /ingest creates {layout.rel('gaps')}.", gate=True)
     data = load_assumption_source(source)
     # IMP-342: validated as written; stored and rendered redacted and neutralized
     rows = sanitize_payload(base, validate_assumptions(data, assumption_grounding_text(base)))
-    assumption_path = base / "01_discovery" / "assumptions.md"
+    assumption_path = layout.artifact_path(base, "assumptions")
     existing = load_assumptions(project_id)
     existing_ids = {row["id"] for row in existing}
     accepted = [row for row in rows if row["id"] not in existing_ids]
@@ -646,7 +658,7 @@ def apply_assumptions(project_id: str, source: Path) -> dict[str, Any]:
     merged = existing + accepted
     write_text(assumption_path, render_assumptions(project_id, merged))
 
-    source_dir = base / "01_discovery" / "assumptions"
+    source_dir = layout.artifact_path(base, "assumptions_payload_dir")
     source_dir.mkdir(parents=True, exist_ok=True)
     archived = unique_path(source_dir / f"{source.stem}.json")
     archive_payload(base, source, archived)

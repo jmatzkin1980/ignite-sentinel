@@ -13,7 +13,7 @@ from pathlib import Path
 from sentinel.mcp import TOOL_SPECS
 from tests.guide_paths import ROOT
 from tests.inc9d_support import P, JsonBackend, cli, ok, workdir
-from tests.test_h28_2d_legacy import INC9B, unpack_legacy
+from tests.test_h28_2d_legacy import INC9B, migrated_legacy
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -42,7 +42,7 @@ class TestLastEventScope(unittest.TestCase):
 
     def test_story_status_does_not_move_it_a_project_resolve_gaps_does(self) -> None:
         with workdir() as folder:
-            unpack_legacy(folder)
+            migrated_legacy(folder)  # H29a: /migrate --apply first
             Path("input").mkdir(exist_ok=True)
             before = last_event()
             self.assertIsNotNone(before)

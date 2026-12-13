@@ -6,6 +6,7 @@ import sys
 import traceback
 from pathlib import Path
 
+from .core import layout
 from .commands import COMMANDS, VIEW_ARTIFACTS, build_parser, skill_for_next_text  # noqa: F401  IMP-303: the single command registry
 from .errors import EXIT_BUG, EXIT_OK, EXIT_VERDICT, exit_code_for, next_step_for, utf8_streams
 from .protocols import postflight_command, preflight_command
@@ -61,11 +62,11 @@ TEXT_PROJECT = {
         "joiner": " y ",
         "still_missing": "{what} todavía falta",
         "settings_warning": "los ajustes del brief no están confirmados: {what}; GAP-BRIEF-PROFILE sigue abierto. Corré {again}.",
-        "refinements_dropped": "refinamientos aceptados que no se renderizaron de nuevo, su historia ya no existe: {ids}. Ver 04_backlog/refinements/rerender_report.md.",
+        "refinements_dropped": "refinamientos aceptados que no se renderizaron de nuevo, su historia ya no existe: {ids}. Ver {report}.",
         "source_missing": "no se encontró el archivo de --source: {source}",
         "source_is_folder": "--source debe ser un archivo, no una carpeta: {source}",
         "source_folder_next": "Pasá el archivo.",
-        "source_folder_sync_next": "Pasá un archivo por vez, o corré /sync sin --source para revisar las carpetas de entrada y contexto en busca de archivos nuevos o modificados.",
+        "source_folder_sync_next": "Pasá un archivo por vez (uno de afuera del workspace con --kind KIND), o soltá los archivos en 1_sources/<kind>/ y corré /sync sin --source: registra los nuevos o modificados.",
         "source_not_utf8": "--source no es texto UTF-8: {source}",
         "source_not_utf8_next": "Guardá el archivo como UTF-8 (en PowerShell: Out-File -Encoding utf8) y corré el comando de nuevo.",
     },
@@ -76,11 +77,11 @@ TEXT_PROJECT = {
         "joiner": " and ",
         "still_missing": "{what} still missing",
         "settings_warning": "the brief settings are not confirmed: {what}; GAP-BRIEF-PROFILE stays open. Run {again}.",
-        "refinements_dropped": "accepted refinements not rendered again, their target story is gone: {ids}. See 04_backlog/refinements/rerender_report.md.",
+        "refinements_dropped": "accepted refinements not rendered again, their target story is gone: {ids}. See {report}.",
         "source_missing": "--source file not found: {source}",
         "source_is_folder": "--source must be a file, not a folder: {source}",
         "source_folder_next": "Pass the file itself.",
-        "source_folder_sync_next": "Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.",
+        "source_folder_sync_next": "Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files in 1_sources/<kind>/ and run /sync without --source: it registers the new or modified ones.",
         "source_not_utf8": "--source is not UTF-8 text: {source}",
         "source_not_utf8_next": "Save the file as UTF-8 (in PowerShell: Out-File -Encoding utf8) and run the command again.",
     },
@@ -95,6 +96,9 @@ def _project_text(project_id: str | None) -> dict:
 
 def main(argv: list[str] | None = None) -> int:
     utf8_streams()
+    from .core.paths import forget_workspace
+
+    forget_workspace()  # H29a: a long-lived process (the MCP server) never trusts a workspace folder found by an earlier command
     argv = normalize_slash_command(sys.argv[1:] if argv is None else argv)
     args = build_parser().parse_args(argv)
     from .core.lock import command_scope
@@ -103,13 +107,55 @@ def main(argv: list[str] | None = None) -> int:
         # IMP-299: one command at a time per workspace (exit 6 after a bounded wait).
         workspace = command_workspace(args)
         with command_scope(args.command, workspace):
-            if workspace is not None and (workspace / "state.json").is_file():
+            if workspace is not None and layout.is_legacy_workspace(workspace):
+                return legacy_workspace_guard(args, argv)  # H29a (B10): a 0.5x workspace runs only what leads to /migrate
+            if workspace is not None and layout.artifact_path(workspace, "state").is_file():
                 from .core.state import migrate_state
 
                 migrate_state(args.project_id)  # IMP-300: a 0.9.0 workspace, once; a newer schema exits 3
             return run_command(args, argv)
     except Exception as exc:
         return report_error(exc)
+
+
+# H29a (B10, spec §9): on a workspace in the 0.5x layout only these commands run; /status and /next say only that.
+LEGACY_ALLOWED = frozenset({"migrate", "doctor", "dashboard", "status", "next"})
+TEXT_LEGACY = {
+    "es": {"refusal": "este workspace usa el layout 0.5x; corré /migrate {project} [--apply]",
+           "notice": "Este workspace usa el layout 0.5x (carpetas numeradas 0x_). Ningún otro comando corre hasta migrarlo.",
+           "step": "Próximo paso: /migrate {project} (muestra el reporte) y después /migrate {project} --apply."},
+    "en": {"refusal": "this workspace uses the 0.5x layout; run /migrate {project} [--apply]",
+           "notice": "This workspace uses the 0.5x layout (numbered 0x_ folders). No other command runs until it is migrated.",
+           "step": "Next step: /migrate {project} (shows the report), then /migrate {project} --apply."},
+}
+
+
+def _legacy_language(workspace: Path) -> str:
+    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there)."""
+    from .core.io import read_json
+
+    try:
+        data = read_json(Path(workspace) / layout.CATALOG["state"].legacy, {}) or {}
+    except ValueError:
+        data = {}
+    return "es" if isinstance(data, dict) and data.get("project_language") == "es" else "en"
+
+
+def legacy_workspace_guard(args, argv: list[str]) -> int:
+    """B10: `/status` and `/next` print the legacy notice and the `/migrate` step without reading any artifact;
+    `/doctor`, `/dashboard` and `/migrate` run as usual; every other command exits 3 with the spec §9 message."""
+    from .core.paths import workspace_path
+    from .errors import InputError
+
+    project = args.project_id
+    text = TEXT_LEGACY[_legacy_language(workspace_path(project))]
+    if args.command in ("status", "next"):
+        print(text["notice"])
+        print(text["step"].format(project=project))
+        return EXIT_OK
+    if args.command in LEGACY_ALLOWED:
+        return run_command(args, argv)
+    raise InputError(text["refusal"].format(project=project), next_step=f"/migrate {project}")
 
 
 def command_workspace(args) -> Path | None:
@@ -123,6 +169,12 @@ def command_workspace(args) -> Path | None:
         validate_project_id(project_id)
     except Exception:
         return None  # run_command reports the invalid id
+    if args.command == "migrate":
+        from .migrate import flat_workspace
+
+        flat = flat_workspace(project_id)
+        if flat.is_dir():  # Task 12: the 0.5x folder being moved, never a v2 folder in its way (a conflict stays untouched)
+            return flat
     return workspace_path(project_id)
 
 
@@ -149,6 +201,20 @@ def check_source_exists(args) -> None:
 
     path = Path(source)
     text = _project_text(getattr(args, "project_id", None))  # IMP-439 (D-11): the refusal speaks the workspace language
+    if not path.exists() and args.command == "sync" and not path.is_absolute() and getattr(args, "project_id", None):
+        # R45 (I1): a project-relative path (as the README writes it) also works
+        try:
+            from .core.paths import workspace_path
+
+            base = workspace_path(args.project_id).resolve()
+            inside = (base / path).resolve()
+            if not inside.is_relative_to(base):
+                inside = None  # the fallback never reaches outside the project (Task 15 rereview)
+        except Exception:
+            inside = None
+        if inside is not None and inside.exists():
+            args.source = str(inside)
+            path = inside
     if not path.exists():
         raise InputError(
             text["source_missing"].format(source=source),
@@ -156,7 +222,7 @@ def check_source_exists(args) -> None:
         )
     if path.is_dir():
         # IMP-323: a folder used to end in exit 1 with a PermissionError traceback.
-        # IMP-361: /sync too; it reads one file per run (without --source it scans the input folders).
+        # IMP-361: /sync too; it reads one file per run (without --source it scans the kind folders of 1_sources/).
         next_step = text["source_folder_sync_next"] if args.command == "sync" else text["source_folder_next"]
         raise InputError(text["source_is_folder"].format(source=source), next_step=next_step)
     if path.suffix.lower() in _TEXT_SOURCE_SUFFIXES:
@@ -265,11 +331,19 @@ def _run_project_command(args) -> int:
         preflight_command(args.command, project_id, getattr(args, "change", None))
         result = None
         if args.command == "init":
-            from .workspace import ensure_workspace
+            from .workspace import ensure_workspace, init_client
 
-            path = ensure_workspace(args.project_id, brief_version=getattr(args, "brief_version", None))
+            client = init_client(args.project_id, getattr(args, "client", None))
+            path = ensure_workspace(args.project_id, brief_version=getattr(args, "brief_version", None), client=client)
             result = {"workspace": str(path)}
             print_json(result)
+        elif args.command == "migrate":
+            from .errors import EXIT_USAGE
+            from .migrate import migrate
+
+            result = migrate(args.project_id, client=args.client, apply=bool(args.apply))
+            print_json(result)
+            return EXIT_USAGE if result.get("conflicts") and args.apply else EXIT_OK  # B2: refused, nothing moved
         elif args.command == "doctor":
             from .doctor import run_doctor
 
@@ -326,6 +400,9 @@ def _run_project_command(args) -> int:
                     args.artifact_type,
                     args.trace_id,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             elif args.write_pack:
                 result = broker.build_context_pack(
@@ -345,6 +422,9 @@ def _run_project_command(args) -> int:
                     args.order,
                     as_of=args.as_of,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             else:
                 result = broker.retrieve(
@@ -364,13 +444,18 @@ def _run_project_command(args) -> int:
                     args.order,
                     as_of=args.as_of,
                     include_history=args.include_history,
+                    kind=args.kind,
+                    change_id=args.change,
+                    client_id=args.client,
                 )
             print_json(result)
         elif args.command == "sync":
             from .sync import sync_change, sync_change_with_analysis, sync_pending_sources
 
+            if args.kind and not args.source:
+                raise ValueError("/sync --kind goes with --source FILE (a file from outside the workspace)")
             if args.change:
-                if args.analysis or args.digest:
+                if args.analysis or args.digest or args.kind:
                     raise ValueError("/sync --change takes --source, --role, --supersedes and --note")
                 from .change_sync import sync_change_scope
 
@@ -384,11 +469,13 @@ def _run_project_command(args) -> int:
 
                     raise InputError("/sync --analysis needs --source NOTE: the analysis cites the note it reads.")
                 result = sync_change_with_analysis(args.project_id, Path(args.source), Path(args.analysis),
-                                                   args.note, digest=args.digest)
+                                                   args.note, digest=args.digest, kind=args.kind)
             elif args.source:
-                result = sync_change(args.project_id, Path(args.source), args.note, digest=args.digest)
+                result = sync_change(args.project_id, Path(args.source), args.note, digest=args.digest, kind=args.kind)
             else:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
+            if result.get("kind_notice"):  # H29a: --kind on a file already in 1_sources/ is not applied
+                print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors
                 for synced in result.get("changes", [result]):
                     notice = (synced.get("prose_review") or {}).get("notice")
@@ -821,17 +908,25 @@ def _run_project_command(args) -> int:
                 from .sources import keep_single_change
 
                 result = keep_single_change(args.project_id, args.change, args.reason or "")
+            elif args.load and args.kind and not (args.role or args.change or args.derived_from or args.reliability):
+                # H29a (spec §3.2.2): a file with a kind and no change role is a /sync of that file
+                if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):
+                    raise ValueError("/sources --load takes only --role, --change, --kind, --derived-from and --reliability")
+                from .sync import sync_change
+
+                result = sync_change(args.project_id, Path(args.load), kind=args.kind)
             elif args.load or args.change:
                 # IMP-400: --load PATH --role ROLE [--change CHG] registers a source with its role.
                 if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):
-                    raise ValueError("/sources --load takes only --role, --change, --derived-from and --reliability")
+                    raise ValueError("/sources --load takes only --role, --change, --kind, --derived-from and --reliability")
                 if not args.load:
                     raise ValueError("/sources --change goes with --load PATH --role ROLE")
                 if not args.role:
                     raise ValueError("/sources --load needs --role pedido|linea_de_base|plan_previo|diseno_nuevo" if project_language(args.project_id) == "es"
                                      else "/sources --load needs --role request|baseline|prior_plan|new_design (pedido|linea_de_base|plan_previo|diseno_nuevo also work)")
                 result = load_source(args.project_id, Path(args.load), args.role, args.change,
-                                     derived_from=args.derived_from or None, reliability=args.reliability or None)
+                                     derived_from=args.derived_from or None, reliability=args.reliability or None,
+                                     kind=args.kind or None)
                 result = {**result, "message": load_message(args.project_id, result)}
             elif args.precedence or args.between:
                 if not (args.precedence and args.between):
@@ -845,12 +940,21 @@ def _run_project_command(args) -> int:
                 if args.source_id or role_option or any(value for value in changes.values()):
                     raise ValueError("/sources --report takes no other option")
                 result = write_closing_report(args.project_id)
+            elif args.source_id and args.kind:
+                # H29a (spec §3.2.3): --id F-NN --kind KIND moves the row's file to that kind folder
+                if role_option or any(value for value in changes.values()):
+                    raise ValueError("/sources --id F-NN --kind KIND takes no other option")
+                from .sources import reclassify
+
+                result = reclassify(args.project_id, args.source_id, args.kind)
             elif args.source_id:
                 result = update_source(args.project_id, args.source_id, role=role_option, **changes)
-            elif role_option or any(value for value in changes.values()):
-                raise ValueError("/sources needs --id F-NN to change a row (--role goes with --id F-NN or --load PATH)")
+            elif role_option or args.kind or any(value for value in changes.values()):
+                raise ValueError("/sources needs --id F-NN to change a row (--role and --kind go with --id F-NN or --load PATH)")
             else:
                 result = list_sources(args.project_id)
+            if isinstance(result, dict) and result.get("kind_notice"):  # H29a: --kind on a file in 1_sources/ is not applied
+                print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
             print_json(result)
         elif args.command == "export":
             from .export import export_artifact
@@ -891,7 +995,8 @@ def _run_project_command(args) -> int:
                 )
             if result.get("refinements_dropped"):  # IMP-435 (A-02)
                 print("sentinel warning: " + _project_text(args.project_id)["refinements_dropped"].format(
-                    ids=", ".join(result["refinements_dropped"])), file=sys.stderr)
+                    ids=", ".join(result["refinements_dropped"]),
+                    report=layout.rel("rerender_report", change=getattr(args, "change", None) or None)), file=sys.stderr)
             print_json(result)
         elif args.command == "backlog-status":
             from .backlog.rollup import backlog_status

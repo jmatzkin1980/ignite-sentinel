@@ -37,6 +37,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 # `discover -s tests` puts this dir on sys.path; add it explicitly so the sibling
 # harness also resolves when the module is run directly (e.g. `-m unittest
@@ -48,17 +50,17 @@ GOLDEN_DIR = Path(__file__).resolve().parent / "fixtures" / "golden"
 UPDATE = os.environ.get("SENTINEL_UPDATE_GOLDEN") == "1"
 
 ARTIFACTS = {
-    "gaps.md": "01_discovery/gaps.md",
-    "project-brief.md": "02_requirements/project-brief.md",
-    "prd.md": "03_specs/prd.md",
-    "specs.md": "03_specs/specs.md",
-    "backlog.md": "04_backlog/BACKLOG.md",
-    "test-case.md": "05_quality/TC-001.md",
-    "quality-audit.md": "05_quality/backlog_readiness_audit.md",
-    "trace-matrix.md": "06_traceability/traceability_matrix.md",
+    "gaps.md": layout.rel("gaps"),
+    "project-brief.md": layout.rel("brief"),
+    "prd.md": layout.rel("prd"),
+    "specs.md": layout.rel("specs"),
+    "backlog.md": layout.rel("backlog_board"),
+    "test-case.md": layout.rel("test_case", name="TC-001"),
+    "quality-audit.md": layout.rel("readiness_audit"),
+    "trace-matrix.md": layout.rel("traceability_matrix"),
     # IMP-219: the `/trace` mermaid graph, written next to the matrix by the same
     # `trace` command run below.
-    "trace-graph.md": "06_traceability/traceability_graph.md",
+    "trace-graph.md": layout.rel("traceability_graph_md"),
 }
 
 # IMP-219: human-facing `/view` HTML surfaces snapshotted over the same populated
@@ -180,12 +182,12 @@ def _generate(scenario: dict) -> dict[str, str]:
             export_artifact(pid, "prd", "mdx")
             export_artifact(pid, "gaps", "interview")
             export_artifact(pid, "gaps", "faq")
-        workspace = tmp / "workspaces" / pid
+        workspace = workspace_path(pid, tmp)
         produced = {
             name: normalize((workspace / rel).read_text(encoding="utf-8"), pid)
             for name, rel in ARTIFACTS.items()
         }
-        views = workspace / "08_context_packs" / "views"
+        views = layout.artifact_path(workspace, "views_dir")
         roots = {str(tmp.resolve()), tmp.resolve().as_posix(), str(tmp), tmp.as_posix()}
         for view_artifact in VIEW_ARTIFACTS + ("readiness",):
             html = (views / f"{view_artifact}.html").read_text(encoding="utf-8")
@@ -194,7 +196,7 @@ def _generate(scenario: dict) -> dict[str, str]:
             if leaked:
                 raise AssertionError(f"view/{view_artifact}.html embeds the absolute workspace root: {leaked[0]}")
             produced[f"view/{view_artifact}.html"] = normalize(html, pid)
-        exports = workspace / "08_context_packs" / "exports"
+        exports = layout.artifact_path(workspace, "exports_dir")
         produced["export/prd.mdx"] = normalize(
             (exports / "prd-mdx" / "index.mdx").read_text(encoding="utf-8"), pid
         )

@@ -12,7 +12,7 @@ Where terms come from, in order:
   "X refers to Y", a "Glossary"/"Glosario" section with "- Term: definition" lines);
 - expansions of acronyms ("Service Level Agreement (SLA)"), marked inferred.
 
-The glossary is written to `01_discovery/glossary.json`. The brief v2 annex
+The glossary is written to the file of layout key `glossary_json`. The brief v2 annex
 `A.glossary` and PRD section 13 render it; neither invents a term.
 """
 from __future__ import annotations
@@ -20,6 +20,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 from typing import Any
+
+from .core import layout
 
 GLOSSARY_GAP = "GAP-PRD-GLOSSARY-GOVERNANCE"
 _DEFINE_RE = re.compile(
@@ -109,7 +111,7 @@ def write_glossary(project_id: str, glossary: list[dict[str, Any]]) -> Path:
     from .core.io import write_json
     from .workspace import workspace_path
 
-    path = workspace_path(project_id) / "01_discovery" / "glossary.json"
+    path = layout.artifact_path(workspace_path(project_id), "glossary_json")
     write_json(path, {"artifact": "glossary", "terms": glossary})
     return path
 
@@ -118,7 +120,7 @@ def load_glossary(project_id: str) -> list[dict[str, Any]]:
     from .core.io import read_json
     from .workspace import workspace_path
 
-    data = read_json(workspace_path(project_id) / "01_discovery" / "glossary.json", {}) or {}
+    data = read_json(layout.artifact_path(workspace_path(project_id), "glossary_json"), {}) or {}
     terms = data.get("terms", []) if isinstance(data, dict) else []
     return [t for t in terms if isinstance(t, dict) and t.get("term")]
 
@@ -130,15 +132,15 @@ def refresh_glossary(project_id: str) -> list[dict[str, Any]]:
     from .workspace import workspace_path
 
     base = workspace_path(project_id)
-    manifest = read_json(base / "00_raw" / "source_manifest.json", {}) or {}
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {}) or {}
     registry = [row for row in manifest.get("registry", []) if isinstance(row, dict) and row.get("id")]
     raw_sources = []
-    raw_dir = base / "00_raw"
+    raw_dir = layout.artifact_path(base, "raw_inputs_dir")
     for pattern in ("*.md", "*.txt"):
         for path in sorted(raw_dir.glob(pattern)) if raw_dir.exists() else []:
             source = next((row["id"] for row in registry if path.name in [Path(p).name for p in row.get("paths", [])]), "")
             raw_sources.append((source, path.name, path.read_text(encoding="utf-8")))
-    discovery = base / "01_discovery"
+    discovery = layout.artifact_path(base, "discovery_dir")
     answers_text = "\n".join((discovery / name).read_text(encoding="utf-8")
                              for name in ("identity_seeds.md", "decisions.md") if (discovery / name).exists())
     glossary = build_glossary(raw_sources, confirmed_answers(answers_text, registry))

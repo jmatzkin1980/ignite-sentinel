@@ -32,16 +32,17 @@ How each chat tool maps a message to a command is explained in [How you type com
 - `--id` is `id` on `/gaps`, `/context-request`, `/stakeholders` and `/sources`.
 - `/doctor` and `/dashboard` have no `root`: the MCP server always runs at the repository root.
 - `/setup` has no MCP tool: it is never offered to an agent as a tool, because it is the one command that may download.
-- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 40 tools: the 39 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
+- The MCP server also offers one tool with no command, `sentinel_gap_elicitation`. In all it offers 41 tools: the 40 commands other than `/setup`, plus that one (`python -m sentinel.mcp --describe` lists them).
 
 ### `PROJECT_ID`
 
-Every command except `/doctor`, `/dashboard` and `/setup` takes a project id as its first argument. The workspace lives in `workspaces/PROJECT_ID/`.
+Every command except `/doctor`, `/dashboard` and `/setup` takes a project id as its first argument, and only the project id: the client never goes on the command line after `/init`. The workspace lives in `workspaces/<CLIENT>/projects/PROJECT_ID/`; a project created without `--client` lives under the default client `_own` (`workspaces/_own/projects/PROJECT_ID/`).
 
 - Use 1 to 64 characters: letters, digits, `_` or `-`, starting with a letter or digit (for example `ALTA_PROV`).
 - Windows device names (`CON`, `NUL`, `COM1`...) are refused.
-- Ids are case-sensitive, but an id that differs only in case from an existing workspace is refused.
-- The workspace must sit directly inside `workspaces/` (not behind a link).
+- A project id is unique across all clients: Sentinel finds the workspace by scanning `workspaces/*/projects/`.
+- Ids are case-sensitive, but an id that differs only in case from an existing workspace (of any client) is refused.
+- The workspace must sit directly inside a client's `projects/` folder (not behind a link).
 
 An invalid id stops the command with exit code 3 before anything touches the disk.
 
@@ -50,15 +51,15 @@ An invalid id stops the command with exit code 3 before anything touches the dis
 Nine commands take `--release`: `/specs`, `/backlog`, `/quality`, `/story-status`, `/view`, `/validate`, `/trace`, `/status` and `/next`. With it, the command runs for one release of a confirmed release series instead of the whole project.
 
 - The value is `r<N>` or `r<N>.<M>` (for example `r1`, `r2.1`).
-- The command reads the release brief, `02_requirements/rN/project-brief.md`, and writes under `03_specs/rN/`, `04_backlog/rN/`, `05_quality/rN/`, `06_traceability/rN/` and `08_context_packs/rN/`.
-- Each release keeps its own phase, stories and gates in `.series_work/rN/`. The project's own `state.json` is not touched.
+- The command reads the release brief, `3_deliverables/releases/R<n>/project-brief.md`, and writes under `3_deliverables/releases/R<n>/specs`, `3_deliverables/releases/R<n>/backlog`, `3_deliverables/releases/R<n>/tests`, `3_deliverables/releases/R<n>/traceability` and `.sentinel/cache/releases/r<n>/packs`.
+- Each release keeps its own phase, stories and gates in `.sentinel/cache/series/r<n>`. The project's own `state.json` is not touched.
 - Without a confirmed series (`/split --confirm`) the command exits with code 4. With a release that is not in the series, or a value that is not a release id, it exits with code 3.
 
 Release series are explained in [Big changes in releases](09-big-changes-in-releases.md).
 
 ### Paths on this page
 
-Paths under **Reads** and **Writes** are relative to `workspaces/PROJECT_ID/` unless they say otherwise. Generated artifacts cite paths as `workspaces/PROJECT_ID/...`, relative to the repository root, so a workspace can be moved or cloned. See [Artifact reference](14-what-each-step-produces.md) for what each file is.
+Paths under **Reads** and **Writes** are relative to the project workspace (`workspaces/<CLIENT>/projects/PROJECT_ID/`) unless they say otherwise. Generated artifacts cite paths from the Sentinel root (`workspaces/_own/projects/ALTA_PROV/...`), so a workspace can be moved or cloned. Inside a workspace there are four doors: `1_sources/` (everything you give, one folder per kind), `2_work/` (what you review and answer), `3_deliverables/` (what you deliver) and `4_changes/CHG-NNN/` (one change, with its own three doors), plus `.sentinel/` (Sentinel's own state and cache). See [Where everything lives](14-what-each-step-produces.md) for what each file is.
 
 ## Exit codes
 
@@ -68,13 +69,13 @@ Every command ends with one of these codes. A failure prints `sentinel error: ..
 |---|---|---|---|
 | 0 | Success | The command finished. | Read the JSON result. `/status` and `/health` also exit 0 when the verdict is not good: read their `verdict`. |
 | 1 | Unexpected error | A traceback follows the message. It is a genuine bug. | Report the traceback. |
-| 2 | Wrong usage | A missing required option (`--source`), an unknown option or a value outside its choices. Printed by the argument parser with the usage line, without `next step:`. | Fix the command line; `python -m sentinel /command --help` shows the options. |
+| 2 | Wrong usage | A missing required option (`--source`), an unknown option or a value outside its choices, printed by the argument parser with the usage line, without `next step:`. Also a file from outside the workspace passed to `/sync` or `/sources --load` without `--kind` (the message lists the kinds). | Fix the command line; `python -m sentinel /command --help` shows the options. |
 | 3 | Invalid input | An invalid `PROJECT_ID`, a payload the runtime refused (each reason is listed), a `--source` or `--override` file that does not exist (on every command that takes one; `/prototype --inventory` is the exception, it takes a source id `F-NN`), missing or conflicting options (`--ba`/`--tech` missing, `/split --move` without unit/from/to), an invalid release id, an unknown profile or genesis, a `state.json` with a newer schema, a missing or damaged `state.json`, a workspace JSON file that does not parse (the message names the file), a `/sync --analysis` with a quote or target that does not check out, `/stakeholders` fields without `--add`, `/sources --precedence --between` with another option, a file name that already has 998 numbered copies (`NAME-2` to `NAME-999`), an unknown story id, a `/harvest` fact that cites a `doc:` path outside the workspace, a `/extract --proposals` file in which every proposal was rejected, and a `/setup` that cannot use its model files (a folder without them, a failed download, a sha256 mismatch). | Fix the input named in the message and run again. For a missing file, check the path: it is read relative to the folder you run Sentinel from. Nothing was stored. |
 | 4 | Gate refusal | A missing prerequisite or the project's state stops the command: no workspace, `/assume` before `/ingest`, `/specs` before `/ingest`, `/compose` before `/specs`, `/backlog` while health is `DIRTY`, `/split` without the brief, proposal or series it needs, `/view` of an artifact not generated yet, `/export --final` with blocking pending marks, an `/export` of something never generated (a gap list before `/ingest`, a context request never requested), `/setup` without the `model2vec` package (the next step is the pip command). | Run the command the `next step:` line names (often `/init`, `/ingest`, `/maturity` or `/resolve-gaps`); when it ends with `(skill: ...)`, load that skill first. See the [gate matrix](#gate-matrix). |
 | 5 | Unfavourable verdict | `/validate` is not `VALID`, or `/doctor` is not `PASS`. The full result is still printed. | Read the findings in the result and fix them, or record a cited override (`/validate --override`). |
 | 6 | Workspace busy | Another command holds this workspace's lock, or a file changed on disk while the command ran. | Wait for the other command to finish and run again. |
 
-**A missing or damaged `state.json`.** Sentinel does not rebuild it, because a new state would lose the phase, the settings and the story lifecycle. Every state update first copies the previous `state.json` to `.sentinel/state.json.bak`. To recover, copy `.sentinel/state.json.bak` to `state.json` in the workspace folder (or restore `state.json` from git) and run the command again; you lose at most the last update. Without a backup, restore it from git or your own backup. A workspace with no artifacts yet can be recreated with `/init`. `/doctor` lists workspaces whose `state.json` is missing or damaged. See [Recovery](13-when-something-went-wrong.md).
+**A missing or damaged `state.json`.** Sentinel does not rebuild it, because a new state would lose the phase, the settings and the story lifecycle. Every state update first copies the previous `state.json` to `.sentinel/state/state.json.bak`. To recover, copy `.sentinel/state/state.json.bak` over `.sentinel/state/state.json` (or restore `state.json` from git) and run the command again; you lose at most the last update. Without a backup, restore it from git or your own backup. A workspace with no artifacts yet can be recreated with `/init`. `/doctor` lists workspaces whose `state.json` is missing or damaged. See [Recovery](13-when-something-went-wrong.md).
 
 **Not every command before `/ingest` is a refusal.** `/export` and `/gaps --top` before `/ingest` exit 4 and name `/ingest`. `/maturity` before `/ingest` exits 0 with readiness `BLOCKED` and no blocking gap listed, because "blocked" is its answer, not a refusal.
 
@@ -118,7 +119,7 @@ Before running, Sentinel checks the workspace:
 
 1. The workspace exists; otherwise exit 4 with `Run /init PROJECT_ID first`. Its `state.json` exists and parses; otherwise exit 3 naming the file and the fix (see [exit codes](#exit-codes)).
 2. `/specs` and `/backlog` need discovery: in phase `initialized` (nothing ingested) they exit 4.
-3. `/backlog`, `/quality` and `/refine-backlog` compute the state of the workspace at that moment and refuse (exit 4) when any finding that blocks is present, even if `state.json` reads `CLEAN` (for example right after `/resolve-gaps` recompiled the brief: the specs are older than the brief). The stored `health` is a cache that nobody reads. A line that only waits for a step (a node not yet indexed, a project just created) is `pending` and never refuses. A new workspace is `CLEAN` with a `pending` `/ingest`. The gate writes nothing. The message lists each finding with the command that fixes it, in the order to run them (one finding: on one line; several: numbered, ending "Run /backlog again."), and the `next step:` line chains the same commands. `/next` gives the same list. One exception: when the only finding is that knowledge changed after the backlog was generated (the brief and specs are already regenerated, so only `04_backlog/BACKLOG.md` and `08_context_packs/implementation_readiness.json` are stale), `/backlog` runs, because regenerating them is the fix. `/quality` and `/refine-backlog` still refuse until `/backlog` has run. `/quality --change` and `/refine-backlog --change` are outside this gate: they answer to the change's own backlog and refuse when it is missing or behind its units. If the brief or specs are stale too, the message lists the commands to run in order, for example `Run /brief, then /specs, then /backlog.`
+3. `/backlog`, `/quality` and `/refine-backlog` compute the state of the workspace at that moment and refuse (exit 4) when any finding that blocks is present, even if `state.json` reads `CLEAN` (for example right after `/resolve-gaps` recompiled the brief: the specs are older than the brief). The stored `health` is a cache that nobody reads. A line that only waits for a step (a node not yet indexed, a project just created) is `pending` and never refuses. A new workspace is `CLEAN` with a `pending` `/ingest`. The gate writes nothing. The message lists each finding with the command that fixes it, in the order to run them (one finding: on one line; several: numbered, ending "Run /backlog again."), and the `next step:` line chains the same commands. `/next` gives the same list. One exception: when the only finding is that knowledge changed after the backlog was generated (the brief and specs are already regenerated, so only `3_deliverables/backlog/BACKLOG.md` and `.sentinel/state/backlog/implementation_readiness.json` are stale), `/backlog` runs, because regenerating them is the fix. `/quality` and `/refine-backlog` still refuse until `/backlog` has run. `/quality --change` and `/refine-backlog --change` are outside this gate: they answer to the change's own backlog and refuse when it is missing or behind its units. If the brief or specs are stale too, the message lists the commands to run in order, for example `Run /brief, then /specs, then /backlog.`
 4. `/backlog`, `/backlog-status`, `/quality`, `/refine-backlog`, `/implementation-feedback` and `/story-status` run the backlog privacy scan. It warns by default; with `privacy_scan.mode: block` in `sentinel.config.yaml` a finding stops the command (exit 4).
 5. `/quality` needs user stories in the traceability graph (exit 4).
 
@@ -128,11 +129,11 @@ Each command then applies its own checks, listed under **Refuses when** in its b
 
 After a successful command:
 
-- **Every project command** appends a line to `.sentinel/command_log.jsonl`, records `last_command` in `state.json`, and rewrites `06_traceability/command_protocol_log.md` with the last 25 commands. For a read-only command this is all it writes into the workspace (plus the report or view it exists to produce): `/status`, `/next`, `/validate` and `/view` do not rewrite any other workspace file, with or without `--release`. `/dashboard` is exempt (see below) and writes nothing in any workspace.
+- **Every project command** appends a line to `.sentinel/state/command_log.jsonl`, records `last_command` in `state.json`, and rewrites `.sentinel/state/command_protocol_log.md` with the last 25 commands. For a read-only command this is all it writes into the workspace (plus the report or view it exists to produce): `/status`, `/next`, `/validate` and `/view` do not rewrite any other workspace file, with or without `--release`. `/dashboard` is exempt (see below) and writes nothing in any workspace.
 - **Mutating commands** also:
-  - refresh `06_traceability/traceability_matrix.md` and `traceability_graph.md`;
+  - refresh `3_deliverables/traceability/traceability_matrix.md` and `traceability_graph.md`;
   - re-run an existing split assessment and recompile a confirmed release series if the brief changed (except `/split` itself);
-  - snapshot the checksums of the governed artifacts (`01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, `03_specs/*.md`, `04_backlog/*.md`) that the command wrote, so `/health` can flag a hand edit. A file the command did not write keeps its old checksum, so a hand edit stays flagged; a hand edit the command changed is kept under `.sentinel/hand_edits/` (see [`health`](#health));
+  - snapshot the checksums of the governed artifacts (`2_work/gaps.md`, `3_deliverables/brief/requirements.md`, `3_deliverables/brief/project-brief.md`, `3_deliverables/specs/*.md`, `3_deliverables/backlog/*.md`) that the command wrote, so `/health` can flag a hand edit. A file the command did not write keeps its old checksum, so a hand edit stays flagged; a hand edit the command changed is kept under `.sentinel/cache/hand_edits/` (see [`health`](#health));
   - store the computed health in `state.json` (a cache of the result the screens read; never read to decide).
 - `/validate` with `--override` also refreshes the traceability views.
 
@@ -147,18 +148,19 @@ A command that fails runs no postflight and is not logged. `/validate` is the ex
 | Exempt | `/doctor`, `/dashboard`, `/init`, `/setup` | Outside the protocol: `/doctor`, `/dashboard` and `/setup` have no project, and `/init` creates the workspace the protocol needs. `/init` takes the workspace lock when the workspace folder already exists; a first `/init` runs without it. |
 
 > [!IMPORTANT]
-> Governed artifacts change only through commands. A hand Write or Edit of `01_discovery/gaps.md`, `02_requirements/requirements.md`, `02_requirements/project-brief.md`, `03_specs/*.md` or `04_backlog/*.md` is denied by the editor hook, and `/health` flags a hand edit of any of these checksummed files made another way. Client answers go through `/resolve-gaps` or `/sync`; new evidence through `/ingest` or `/sources`.
+> Governed artifacts change only through commands. A hand Write or Edit of `2_work/gaps.md`, `3_deliverables/brief/requirements.md`, `3_deliverables/brief/project-brief.md`, `3_deliverables/specs/*.md` or `3_deliverables/backlog/*.md` is denied by the editor hook, and `/health` flags a hand edit of any of these checksummed files made another way. Client answers go through `/resolve-gaps` or `/sync`; new evidence through `/ingest` or `/sources`.
 
 ## Gate matrix
 
-Which command refuses under which condition. "Before `/ingest`" means `01_discovery/gaps.md` (or `requirements.md`) does not exist yet.
+Which command refuses under which condition. "Before `/ingest`" means `2_work/gaps.md` (or `requirements.md`) does not exist yet.
 
 | Command | Refuses when | Message gist | Exit | What to do |
 |---|---|---|---|---|
 | Every project command | The workspace does not exist | `Workspace not found ... Run /init` | 4 | `/init PROJECT_ID` |
 | Every command with a project | `PROJECT_ID` is invalid | `invalid PROJECT_ID 'x': use 1-64 letters, digits, '_' or '-' ... (for example ALTA_PROV)`. Known limit: English only, because no workspace exists yet to give a language | 3 | Fix the id |
 | Every project command | Another command holds the workspace | `Workspace ... is busy` | 6 | Wait, run again |
-| Every project command | `state.json` is missing or does not parse | `state.json ... is missing` / `... is not valid JSON` | 3 | Copy `.sentinel/state.json.bak` to `state.json`, or restore it from git ([Recovery](13-when-something-went-wrong.md)) |
+| Every project command except `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` | The workspace is still in the 0.5x layout (numbered `0x_` folders) | `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`; `/status` and `/next` print only that notice and the `/migrate` step | 3 | `/migrate PROJECT_ID` (report), then `/migrate PROJECT_ID --apply` |
+| Every project command | `state.json` is missing or does not parse | `state.json ... is missing` / `... is not valid JSON` | 3 | Copy `.sentinel/state/state.json.bak` over `.sentinel/state/state.json`, or restore it from git ([Recovery](13-when-something-went-wrong.md)) |
 | Any command | A workspace JSON file does not parse | `<file> in workspace ... is not valid JSON` | 3 | Restore or regenerate the file named |
 | `/specs`, `/backlog` | Phase `initialized` | `Cannot generate downstream artifacts before /ingest` | 4 | `/ingest` |
 | `/specs`, `/backlog` | Requirement maturity is `BLOCKED` (an open blocking gap, including `GAP-BRIEF-PROFILE`) | `Cannot generate specs/backlog while requirement maturity is BLOCKED` | 4 | `/resolve-gaps`, `/brief --profile --genesis`, then `/maturity` |
@@ -172,20 +174,20 @@ Which command refuses under which condition. "Before `/ingest`" means `01_discov
 | `/story-status` | `backlog_gate.strict` and DoR (to `Ready`) or DoD (to `Done`) is incomplete | `DoR gate blocks Ready` / `DoD gate blocks Done` | 4 | Complete the items named; `--evidence` for DoD |
 | `/story-status` | The transition is not legal | `Illegal story transition` | 3 | See the transition table in [`story-status`](#story-status) |
 | `/ingest` | The project already has its primary requirement and `--replace` is not given | `already has its primary requirement` | 4 | `/sync PROJECT_ID --source PATH` to add the file, or `--replace` on purpose |
-| Any command with `--source` | The path is a folder, or a `.md`/`.txt`/`.json`/`.html` file is not UTF-8 | `--source must be a file` / `--source is not UTF-8 text` | 3 | Pass the file (to `/sync`, one file per run; `/sync` without `--source` scans the input folders); save it as UTF-8. Nothing was written |
+| Any command with `--source` | The path is a folder, or a `.md`/`.txt`/`.json`/`.html` file is not UTF-8 | `--source must be a file` / `--source is not UTF-8 text` | 3 | Pass the file (to `/sync`, one file per run; `/sync` without `--source` scans `1_sources/`); save it as UTF-8. Nothing was written |
 | `/sync --analysis` | No `--source`, a quote not found verbatim, a missing or wrong-state target, a note that declares itself not validated | every reason | 3 | Fix the analysis; nothing was written |
 | `/stakeholders` | `--id`, `--name`, `--domain`, `--topic`, `--profile` or `--notes` without `--add` | `... go with --add` | 3 | Add `--add`, or drop the fields to list |
 | `/sources` | `--precedence --between` with another option | `/sources --precedence --between takes no other option` | 3 | Run the precedence question on its own |
 | `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/self-review`, `/brief` | Before `/ingest` | `Cannot ... before /ingest creates ...` | 4 | `/ingest` |
-| `/annotate`, `/challenge`, `/scrutinize` | No raw input under `00_raw/` to check quotes against | `No raw input found under 00_raw/` | 4 | `/ingest` |
+| `/annotate`, `/challenge`, `/scrutinize` | No raw input under `1_sources` to check quotes against | `No raw input found under 1_sources` | 4 | `/ingest` |
 | `/self-review` (default mode) | No PRD or specs | `Cannot self-review before /specs` | 4 | `/specs` |
 | `/assume` | Before `/ingest` | `Cannot register assumptions before /ingest` | 4 | `/ingest` |
-| `/compose` | No `03_specs/prd.md` | `Cannot compose PRD before /specs` | 4 | `/specs` |
-| `/refine-backlog` | No `04_backlog/EPIC-001.md` | `Cannot refine backlog before /backlog` | 4 | `/backlog` |
-| `/implementation-feedback` | No epic in `04_backlog/` | `Cannot process implementation feedback before /backlog` | 4 | `/backlog` |
+| `/compose` | No `3_deliverables/prd/prd.md` | `Cannot compose PRD before /specs` | 4 | `/specs` |
+| `/refine-backlog` | No `3_deliverables/backlog/EPIC-001.md` | `Cannot refine backlog before /backlog` | 4 | `/backlog` |
+| `/implementation-feedback` | No epic in `3_deliverables/backlog` | `Cannot process implementation feedback before /backlog` | 4 | `/backlog` |
 | `/export --final` | The brief, PRD or context request still has blocking pending marks (domain marks in a brief v2 do not block); with `--change`, also when the change verdict is `NOT_READY` or an element still holds the losing value of a closed decision (consolidation marks it; the limit is that a holder is found by the losing number only) | `/export --final refused: N pending marks remain` or `... the verdict of CHG-001 is NOT_READY (...)` | 4 | Close the gaps, class the open questions (`/gaps --change --id --impact`), or export without `--final` |
-| `/export --format faq` | `01_discovery/gaps.md` exists but neither `decisions.md` nor `identity_seeds.md` does (`/ingest` writes both, so only after they were removed) | `Cannot export a FAQ before gaps are resolved` | 4 | Restore them from git. A FAQ with no confirmed answer yet is not refused: it is written and says it is empty |
-| `/export --format interview`, `--format faq` | Before `/ingest` (no `01_discovery/gaps.md`) | `01_discovery/gaps.md is missing, so gaps cannot be exported` | 4 | `/ingest PROJECT_ID --source PATH` |
+| `/export --format faq` | `2_work/gaps.md` exists but neither `decisions.md` nor `identity_seeds.md` does (`/ingest` writes both, so only after they were removed) | `Cannot export a FAQ before gaps are resolved` | 4 | Restore them from git. A FAQ with no confirmed answer yet is not refused: it is written and says it is empty |
+| `/export --format interview`, `--format faq` | Before `/ingest` (no `2_work/gaps.md`) | `2_work/gaps.md is missing, so gaps cannot be exported` | 4 | `/ingest PROJECT_ID --source PATH` |
 | `/export --artifact context-request` | The request was never made | `... is missing, so context-request cannot be exported` | 4 | `/context-request PROJECT_ID --domain DOMAIN` |
 | `/maturity` | Before `/ingest` | (no refusal: readiness `BLOCKED`, no blocking gap listed) | 0 | `/ingest` |
 | `/setup --semantic-memory` | `model2vec` is not installed | the pip command | 4 | Run the pip command it names |
@@ -201,10 +203,11 @@ Which command refuses under which condition. "Before `/ingest`" means `01_discov
 | `/validate`, `/backlog-status`, `/quality` with `--override` | The file does not exist | `--override file not found: FILE` | 3 | Check the path |
 | `/validate` | Verdict is not `VALID` | (result printed) | 5 | Fix the findings or `--override` |
 | `/doctor` | Verdict is `FAIL` | (result printed) | 5 | Fix the failing checks |
+| `/migrate --apply` | A file already exists in the new layout with different content (a workspace half moved by hand) | the files in conflict | 2 | Resolve the files named, then run `/migrate --apply` again; nothing was moved |
 
 ## Command index
 
-All 40 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 4 exempt; 39 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
+All 41 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30 mutating and 5 exempt; 40 have an MCP tool). **Type** is from the command registry. **Release** means the command takes `--release rN`.
 
 | Stage | Command | Type | Release | What it does |
 |---|---|---|---|---|
@@ -212,6 +215,7 @@ All 40 commands, grouped by lifecycle stage (the registry counts 6 read-only, 30
 | Setup | [`/setup`](#setup) | exempt | | Turn on semantic memory (the one download Sentinel makes, only when you ask) |
 | Setup | [`/init`](#init) | exempt | | Create a project workspace |
 | Setup | [`/dashboard`](#dashboard) | exempt | | Portfolio view of every workspace |
+| Setup | [`/migrate`](#migrate) | exempt | | Move a 0.5x workspace into the new folder layout, once |
 | Discover | [`/ingest`](#ingest) | mutating | | Bring in raw input, create discovery artifacts |
 | Discover | [`/sync`](#sync) | mutating | | Bring in changes, meeting notes, feedback |
 | Discover | [`/harvest`](#harvest) | mutating | | Bring in a tagged harvest of an existing codebase |
@@ -345,7 +349,7 @@ In Kilo Code the assistant asks before it runs `/setup`.
 
 **Ask it like this.** Tell the assistant: "Start a new project called ALTA_PROV."
 
-**What it does.** Creates the workspace `workspaces/PROJECT_ID/` with its folders, `state.json`, `sentinel.config.yaml`, an empty traceability graph and the memory metadata.
+**What it does.** Creates the workspace `workspaces/<CLIENT>/projects/PROJECT_ID/` with its four doors and the nine kind folders of `1_sources/`, `.sentinel/state/state.json`, `sentinel.config.yaml`, an empty traceability graph and the memory metadata. Without `--client` the project goes under the default client `_own`.
 
 **Type.** Exempt (it creates the workspace the protocol needs). On an existing workspace it still takes the workspace lock; a first `/init` has no workspace to lock yet.
 
@@ -357,6 +361,7 @@ In Kilo Code the assistant asks before it runs `/setup`.
 /init ALTA_PROV
 python -m sentinel /init ALTA_PROV
 python -m sentinel /init ALTA_PROV --brief-version 1
+/init ALTA_PROV --client COMPRAS
 ```
 
 In a Claude Code clone, if `/init` starts Claude Code's own built-in project setup (it writes a `CLAUDE.md`), send `/sentinel /init ALTA_PROV`.
@@ -367,20 +372,23 @@ In a Claude Code clone, if `/init` starts Claude Code's own built-in project set
 |---|---|---|---|
 | `PROJECT_ID` | see [`PROJECT_ID`](#project_id) | required | The workspace to create. |
 | `--brief-version` | `1`, `2` | `2` | Which brief compiler the project uses. `1` keeps the v1 brief. |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own`, `_template`, `projects` and `library` are reserved) | `_own` | The client folder the project goes in: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets `.sentinel/state/client.json` (what makes it a client), `CLIENT.md`, a `.gitignore` and `projects/`. The shared client library (`library/`) comes in a later release. |
 
 **Reads.** Nothing.
 
-**Writes.** `workspaces/PROJECT_ID/` with `state.json` (phase `initialized`, health `CLEAN`; `/status` shows a `pending` line asking for `/ingest`), `sentinel.config.yaml`, `00_raw/`, the empty graph and `memory.lancedb/` metadata. Running `/init` again on an existing workspace keeps its `state.json` and config, so `--brief-version` does nothing there; switch with `/brief PROJECT_ID --brief-version N`.
+**Writes.** `workspaces/_own/projects/PROJECT_ID/` (or the `--client` folder) with `.gitignore`, `sentinel.config.yaml`, `.sentinel/state/state.json` (phase `initialized`, health `CLEAN`; `/status` shows a `pending` line asking for `/ingest`), `.sentinel/cache/`, the nine kind folders `1_sources/request/`, `answers/`, `meetings/`, `conversations/`, `design/`, `technology/`, `regulations/`, `product/` and `quality/`, empty `2_work/`, `3_deliverables/` and `4_changes/`, the empty graph and the `.sentinel/cache/memory` metadata. Other folders appear when a command first writes them. Running `/init` again on an existing workspace keeps its `state.json` and config, so `--brief-version` does nothing there; switch with `/brief PROJECT_ID --brief-version N`.
 
 **Refuses when.**
 
 - `PROJECT_ID` is invalid → exit 3.
-- The workspace exists but its `state.json` is missing while there is a backup (`.sentinel/state.json.bak`) or the workspace already holds artifacts → exit 3. `/init` does not recreate it; restore it as described under [exit codes](#exit-codes).
+- The workspace exists but its `state.json` is missing while there is a backup (`.sentinel/state/state.json.bak`) or the workspace already holds artifacts → exit 3. `/init` does not recreate it; restore it as described under [exit codes](#exit-codes).
 - The workspace's `state.json` does not parse → exit 3.
+- `--client` is `_own`, `_template`, `projects` or `library` (reserved), breaks the `PROJECT_ID` rules, names a folder under `workspaces/` that is not a client (a 0.5x project, for example), or differs only in letter case from an existing client → exit 3.
+- `PROJECT_ID` already exists under another client (project ids are unique across clients) → exit 3.
 
-**You get.** `{"workspace": "<path>"}`.
+**You get.** `{"workspace": "<path>"}`, for example `{"workspace": ".../workspaces/_own/projects/ALTA_PROV"}`.
 
-**Next step.** `/ingest PROJECT_ID --source <file>`. A brief v2 project also needs `/brief PROJECT_ID --profile ... --genesis ...` once, right after the first ingest; `/next` asks for it.
+**Next step.** Drop the client's request into `1_sources/request/` and run `/ingest PROJECT_ID --source workspaces/_own/projects/PROJECT_ID/1_sources/request/<file>` (registered in place, no copy), or pass a file from outside the workspace: `/ingest PROJECT_ID --source <file>` copies it into `1_sources/request/` once. A brief v2 project also needs `/brief PROJECT_ID --profile ... --genesis ...` once, right after the first ingest; `/next` asks for it.
 
 **See also.** [First project](03-first-project.md) · [`brief`](#brief).
 
@@ -410,7 +418,7 @@ python -m sentinel /dashboard --theme my-theme.json
 | `--open` | flag | off | Open the page in the browser after writing it. MCP: `open_browser`. |
 | `--theme` | a built-in theme name or a path to a local theme JSON | `neutral` | Visual theme of the page. |
 
-**Reads.** Every `workspaces/*/state.json` (skips `_template`) and the workspace Markdown it embeds.
+**Reads.** The `.sentinel/state/state.json` of every project of every client (`workspaces/*/projects/*/`; a folder without `.sentinel/state/client.json` is not a client, so `_template` is skipped) and the workspace Markdown it embeds. A workspace still in the 0.5x layout is left out until `/migrate` moves it.
 
 **Writes.** Nothing inside a workspace. `dashboard.html` at `--root` (git-ignored in a clone; with the plugin or the wheel it lands in your project folder, where it is not): a rebuildable local snapshot that embeds workspace content, not a source of truth.
 
@@ -424,6 +432,54 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **See also.** [Dashboard](06-deliver-and-follow.md) · [Themes](20-appendix-customization-team.md).
 
+## `migrate`
+
+**Ask it like this.** Tell the assistant: "This workspace is from Sentinel 0.5x. Show me what moving it to the new folders would do." Then, after reading the report: "Move it."
+
+**What it does.** Moves a workspace written by Sentinel 0.5x (numbered folders `00_raw/`, `01_discovery/` ... `08_context_packs/`, `memory.lancedb/`, `.series_work/`, flat under `workspaces/PROJECT_ID/`) into the new layout, once: `1_sources/<kind>/`, `2_work/`, `3_deliverables/`, `4_changes/CHG-NNN/`, `.sentinel/state/` and `.sentinel/cache/`, inside its client folder (`workspaces/<CLIENT or _own>/projects/PROJECT_ID/`). The map of every old folder to its new place is in [Coming from 0.5x](14-what-each-step-produces.md#coming-from-05x-old--new). Ids never change (`F-NN`, `GAP-*`, `DEC-*`, `US-NNN`, `EPIC-*`, `SPEC-U-*`, `TC-*`, `CHG-NNN`, `EVT-*`), and every old path still resolves: each moved source keeps its old path as an alias on its `F-NN` row, and the path strings inside the governed Markdown and JSON of `2_work/`, `3_deliverables/`, `4_changes/` and `.sentinel/state/` are rewritten. Without `--apply` it moves nothing and writes only the report.
+
+**Type.** Exempt (it runs before the v2 state and its protocol log exist). On a workspace in the 0.5x layout every other command except `/doctor`, `/dashboard`, `/status` and `/next` refuses (exit 3, `this workspace uses the 0.5x layout; run /migrate PROJECT [--apply]`); there `/status` and `/next` show only that notice and the `/migrate` step.
+
+**Use it when.** A command says the workspace uses the 0.5x layout, or the `legacy workspaces` check of `/doctor` names it.
+
+**Syntax.**
+
+```text
+/migrate ALTA_PROV
+/migrate ALTA_PROV --apply
+/migrate ALTA_PROV --client COMPRAS --apply
+python -m sentinel /migrate ALTA_PROV --dry-run
+```
+
+**Options.**
+
+| Flag | Values | Default | Meaning |
+|---|---|---|---|
+| `PROJECT_ID` | id | required | The 0.5x workspace to move. |
+| `--apply` | flag | off | Move the files (after a backup). Without it the command is a dry run. MCP: `apply`. |
+| `--dry-run` | flag | on | Write only the report. The default, accepted to say it explicitly. CLI only: the MCP tool dry-runs unless `apply` is true. |
+| `--client` | a client id (same rules as `PROJECT_ID`; `_own`, `_template`, `projects` and `library` are reserved) | `_own` | The client folder the project moves into: `workspaces/COMPRAS/projects/ALTA_PROV/`. A new client folder gets its `.sentinel/state/client.json`, `CLIENT.md`, a `.gitignore` and `projects/`, as with `/init --client`. |
+
+**Reads.** Every file of the 0.5x workspace, its `state.json` and its source manifest.
+
+**Writes.** Without `--apply`: only the report, `.sentinel/state/migration_report.json` and `2_work/migration_report.md`, inside the 0.5x folder: every file, where it goes and why, the files never registered, the path strings no rule maps, and the conflicts. With `--apply`, first a backup `.sentinel/cache/migration_backup.zip` (git-ignored; without the memory index, which is rebuilt), then every file in its new place, the rewritten path strings, `layout_version: 2` and `client_id` in `.sentinel/state/state.json`, the generated `README.md` (and `CHANGE.md`, `CLIENT.md`), the same two reports, and the memory rebuilt (`/reindex --full`). Two old files that land on the same name (`00_raw/06_baseline/sad.md` and `00_raw/02_technology_context/sad.md` both go to `1_sources/technology/`) do not overwrite each other: the second gets a `-2` suffix (`sad-2.md`) and keeps its old path as an alias. A file no rule covers goes to `2_work/unmapped/` and is listed in the report. Nothing is deleted except the empty old folders and Sentinel's own runtime files (a stale lock, the temporary file of an interrupted write), which stay in the backup. `sentinel.config.yaml` and the workspace `.gitignore` stay at the project root: `memory.context_folders` leaves the config (the kind folders replace it) and the `.gitignore` gets the v2 rules, keeping the lines you added. An interrupted run (a file another program holds open) stops with exit 6 and resumes from its journal (`.sentinel/state/migration_journal.json`) on the next `--apply`.
+
+**Your repository's `.gitignore`.** `/migrate` never edits the `.gitignore` at the root of your repo. If you version the 0.5x workspace (a `!workspaces/ALTA_PROV/` line, or files of it tracked by git), its new path `workspaces/_own/projects/ALTA_PROV/` falls under the blanket `workspaces/*` rule and would silently stop being versioned. The dry-run report and the `--apply` notes (`notes`) then name the line to add by hand: `!workspaces/COMPRAS/` (or `!workspaces/_own/`). `/doctor` warns (`versioned workspaces still match the repo's ignore rules`) when workspace files tracked by git are now ignored or gone from disk; without git both checks are skipped.
+
+**Refuses when.**
+
+- With `--apply`, a destination of the new layout already holds other content (a workspace half moved by hand) → exit 2, listing the files in `conflicts`; nothing is moved. The dry run lists the same conflicts and exits 0.
+- `--client` is `_own`, `_template`, `projects` or `library`, breaks the `PROJECT_ID` rules, or names a folder under `workspaces/` that is not a client → exit 3.
+- There is neither a 0.5x nor a migrated workspace for `PROJECT_ID` → exit 3.
+
+A second run on a workspace already migrated is a no-op (`already_v2`).
+
+**You get.** The dry run: `moves` (the count of files that would move), `not_registered` (files the next `/sync` registers), `unmapped_files`, `unmapped_strings`, `rewrites`, `conflicts` and the `report` paths. `--apply`: `moved`, `backup`, `not_registered`, `unmapped_files`, `unmapped_strings`, `rewritten`, `notes`, `reindex` and the `report` paths.
+
+**Next step.** After the dry run, read `2_work/migration_report.md`, then run `/migrate PROJECT_ID --apply`. After it, `/status PROJECT_ID` and `/health PROJECT_ID`; the report says where each old folder went.
+
+**See also.** [Where everything lives](14-what-each-step-produces.md) · [`doctor`](#doctor) · [`status`](#status).
+
 ---
 
 # Discover
@@ -432,7 +488,7 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **Ask it like this.** Tell the assistant: "Here is the client's request in this file. Start the project from it."
 
-**What it does.** Copies a raw input into the workspace, registers it as a source row (`F-NN`), and creates the discovery artifacts: requirement register, source synthesis, requirement units, gap report, decision log, digest, graph nodes and memory chunks.
+**What it does.** Registers the client's request as a source row (`F-NN`): a file already in `1_sources/request/` is registered where it is, and a file from outside the workspace is copied once into `1_sources/request/` (the default kind of `/ingest`). It then creates the discovery artifacts: requirement register, source synthesis, requirement units, gap report, decision log, digest, graph nodes and memory chunks.
 
 **Type.** Mutating.
 
@@ -441,9 +497,9 @@ python -m sentinel /dashboard --theme my-theme.json
 **Syntax.**
 
 ```text
-/ingest ALTA_PROV --source input/request.md
-python -m sentinel /ingest ALTA_PROV --source input/request.docx
-/ingest ALTA_PROV --source input/request-v2.md --replace
+/ingest ALTA_PROV --source ../compras/request.md
+python -m sentinel /ingest ALTA_PROV --source ../compras/request.docx
+/ingest ALTA_PROV --source ../compras/request-v2.md --replace
 ```
 
 **Options.**
@@ -457,13 +513,13 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 
 **`--change` in detail.**
 
-- The request is stored in `00_raw/09_request/` (not in the project's input folders) and the result carries `next_step` and `skill`.
-- Opens `CHG-nnn` with only the scope round (`GAP-OBJECTIVE`, `GAP-USERS`, `GAP-SCOPE`, `GAP-PRODUCT-ASIS-TOBE`) in `01_discovery/CHG-nnn/gaps.md`; the project's requirement and gaps are untouched.
+- The request is stored in `4_changes/CHG-nnn/1_sources/request/` (not in the project's `1_sources/`) and the result carries `next_step` and `skill`.
+- Opens `CHG-nnn` with only the scope round (`GAP-OBJECTIVE`, `GAP-USERS`, `GAP-SCOPE`, `GAP-PRODUCT-ASIS-TOBE`) in `4_changes/CHG-nnn/2_work/gaps.md`; the project's requirement and gaps are untouched.
 - No change brief, specs or backlog yet.
 
 **Reads.** The `--source` file.
 
-**Writes.** A redacted copy under `00_raw/` (a `.docx` becomes `00_raw/NAME.md` plus `00_raw/NAME_media/`), `00_raw/source_manifest.json`, `01_discovery/` (gaps, source synthesis, requirement units, `decisions.md`, `raw_input_digest.md`, `identity_seeds.md`, `discovery_log.md`, `lens_review.md`, `knowledge_state.md` and `.json`, `statement_ledger.json` and `contradictions.md`, and with `--replace` the requirement-unit delta view), `02_requirements/requirements.md`, the discovery focus pack under `08_context_packs/`, graph nodes and memory chunks. It sets phase `discovery_completed`, and health `DIRTY` when gaps are open (`CLEAN` when none are). A `.md`, `.txt`, `.html` or `.htm` copy keeps its extension; a UTF-8 file with an unknown extension is stored as Markdown with a `source_format.warning`.
+**Writes.** For a file from outside the workspace, one redacted copy in `1_sources/request/` (a `.docx` becomes `1_sources/request/NAME.md` plus `1_sources/request/NAME_media/`); a file already in `1_sources/request/` stays as it is (redacted in place when it holds secrets, its original kept in `.sentinel/cache/originals/<F-NN>/`; a dropped `.docx` keeps its binary and its text extraction goes to `.sentinel/state/extracted/<F-NN>.md`), `.sentinel/state/source_manifest.json`, `2_work` (gaps, source synthesis, requirement units, `decisions.md`, `raw_input_digest.md`, `identity_seeds.md`, `discovery_log.md`, `lens_review.md`, `knowledge_state.md` and `.json`, `statement_ledger.json` and `contradictions.md`, and with `--replace` the requirement-unit delta view), `3_deliverables/brief/requirements.md`, the discovery focus pack under `.sentinel/cache/packs`, graph nodes and memory chunks. It sets phase `discovery_completed`, and health `DIRTY` when gaps are open (`CLEAN` when none are). A `.md`, `.txt`, `.html` or `.htm` copy keeps its extension; a UTF-8 file with an unknown extension is stored as Markdown with a `source_format.warning`.
 
 **Refuses when.**
 
@@ -472,9 +528,9 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 - The file is not UTF-8 text and not a readable `.docx` (a PDF, a damaged `.docx`) → exit 3, before any source row opens. Convert it to Markdown first.
 - The file does not exist → exit 3 (`--source file not found`) with no traceback; check the path, it is read relative to the folder you run Sentinel from.
 
-**You get.** The paths created and the source row. With `--replace`, a `replaced` block: the previous primary file, the answered gaps open again (`gaps_reopened`, counted in `answered_gaps_reopened`), the decided rules kept or retired and the questions opened, carried, retired or released (`rules_carried`, `rules_retired`, `questions_opened`, `questions_carried`, `questions_retired`, `questions_released`), the `saved_answers` files under `07_changes/00_client_responses/` (only the answer files you sent to `/resolve-gaps` for the project: no resolution reports, no responses of a change) and how to re-apply them.
+**You get.** The paths created and the source row. With `--replace`, a `replaced` block: the previous primary file, the answered gaps open again (`gaps_reopened`, counted in `answered_gaps_reopened`), the decided rules kept or retired and the questions opened, carried, retired or released (`rules_carried`, `rules_retired`, `questions_opened`, `questions_carried`, `questions_retired`, `questions_released`), the `saved_answers` files under `1_sources/answers/` (only the answer files you sent to `/resolve-gaps` for the project: no resolution reports, no responses of a change) and how to re-apply them.
 
-**Next step.** On the first ingest of a brief v2 project, confirm its settings now with `/brief PROJECT_ID --profile ... --genesis ...` (`/next` asks for it with suggested values). Then read `01_discovery/gaps.md`, deepen it with `/annotate`, `/challenge` or `/scrutinize` if useful, and share it with the client.
+**Next step.** On the first ingest of a brief v2 project, confirm its settings now with `/brief PROJECT_ID --profile ... --genesis ...` (`/next` asks for it with suggested values). Then read `2_work/gaps.md`, deepen it with `/annotate`, `/challenge` or `/scrutinize` if useful, and share it with the client.
 
 **See also.** [First project](03-first-project.md) · skill `sentinel-discovery`.
 
@@ -492,20 +548,23 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 
 ```text
 /sync ALTA_PROV
-/sync ALTA_PROV --source notes/2026-11-10-review.md --note "Steering review"
-/sync ALTA_PROV --source notes/meeting.md --digest
+/sync ALTA_PROV --source ../compras/2026-11-10-review.md --kind meetings --note "Steering review"
+/sync ALTA_PROV --source ../compras/meeting.md --kind meetings --digest
 /sync ALTA_PROV --digest
-/sync ALTA_PROV --source notes/board-note.md --analysis change-analysis.json
-/sync ALTA_PROV --change CHG-001 --source v2/pedido.md --role pedido --supersedes F-02
+/sync ALTA_PROV --source ../compras/board-note.md --kind conversations --analysis change-analysis.json
+/sync ALTA_PROV --change CHG-001 --source ../compras/v2/pedido.md --role pedido --supersedes F-02
 /sync ALTA_PROV --change CHG-001
 ```
+
+The first form is the usual one: drop the file into its kind folder (`workspaces/_own/projects/ALTA_PROV/1_sources/meetings/` for minutes) and run a bare `/sync ALTA_PROV`. The file you dropped **is** the source: Sentinel registers it where it is, with the kind of its folder, and makes no copy. `--source` with `--kind` is for a file that sits outside the workspace (here in `../compras/`, a folder of yours outside the Sentinel root): Sentinel copies it once into that kind folder and registers the copy.
 
 **Options.**
 
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--source` | a file path | none | The change to bring in. Without it, `/sync` scans the input and context folders for new or modified files (by content hash, recorded in `00_raw/source_manifest.json`). |
+| `--source` | a file path | none | The file to bring in. A file inside `1_sources/` is registered in place; a file from outside the workspace needs `--kind`. Without `--source`, `/sync` scans `1_sources/` (and only it: `2_work/`, `3_deliverables/` and `.sentinel/` are never read as input) for new files, by content hash recorded in `.sentinel/state/source_manifest.json`. |
+| `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | none | With `--source` from outside the workspace: the `1_sources/` folder the file is copied to. Required for such a file. On a file already in `1_sources/` the folder is the kind: a different `--kind` is not applied, and the result names `/sources PROJECT_ID --id F-NN --kind KIND`, which moves it. |
 | `--note` | text | empty | Why the change exists; kept in the change record (with `--change`, in the header of `sync_report.md`). |
 | `--change` | `CHG-NNN` | none | Sync one open change instead of the project (see below). The project form is unchanged. |
 | `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted) | none | Required with `--change --source`: what the new document is. |
@@ -515,25 +574,28 @@ python -m sentinel /ingest ALTA_PROV --source input/request.docx
 
 **Prose is stored, not interpreted.** `/sync` interprets `### GAP-*` answer blocks and short `Subject: value` statements. Any other line is stored and indexed but changes nothing: `prose_review` in the result (and the impact report) counts those lines and lists each decision line ("The board decided: ...", "El directorio decidió: ...") next to the closed gaps and live assumptions it shares words with. That list is a hint: it never claims a contradiction and never opens, closes or reopens anything. To act on it, pass `--analysis`.
 
-**A new source in a change.** In chat: "the client sent a new version of the request for CHG-001". `/sync PROJECT_ID --change CHG-NNN --source PATH --role ROLE` loads the file with the role it plays (as `/sources --load` does) and decides whether it is a new version: the same path as a loaded row, or the same role and file name as a current one, makes it a candidate. `--supersedes F-NN` is the BA's confirmation (the old row becomes `superseded`); without it the row stays a candidate and the next step is `/sources PROJECT_ID --id F-OLD --superseded-by F-NEW` (or `--id F-NEW --current`). Once confirmed, Sentinel computes what the new source touched: the claims of the cross-reads whose quote is still literal are carried with their questions and answers, and the touched claims and the new or changed elements are marked to read again. The result lists `loaded` (with `version_of`, `confirmed`, `reused`), `sync` (with `report_path` and the commands) and `next_step`. Without `--source` it scans the shared role folders (`00_raw/06_baseline`, `07_prior_plan`, `08_new_design`, `09_request`) for files not yet registered, and skips the ones already registered to another change; confirm with the BA which change the files belong to. The same content as a loaded row is "nothing new" and runs nothing; a source that is a version of nothing runs the touched set at once.
+**A new source in a change.** In chat: "the client sent a new version of the request for CHG-001". `/sync PROJECT_ID --change CHG-NNN --source PATH --role ROLE` loads the file with the role it plays (as `/sources --load` does) and decides whether it is a new version: the same path as a loaded row, or the same role and file name as a current one, makes it a candidate. `--supersedes F-NN` is the BA's confirmation (the old row becomes `superseded`); without it the row stays a candidate and the next step is `/sources PROJECT_ID --id F-OLD --superseded-by F-NEW` (or `--id F-NEW --current`). Once confirmed, Sentinel computes what the new source touched: the claims of the cross-reads whose quote is still literal are carried with their questions and answers, and the touched claims and the new or changed elements are marked to read again. The result lists `loaded` (with `version_of`, `confirmed`, `reused`), `sync` (with `report_path` and the commands) and `next_step`. Without `--source` it scans, for each role, the kind folder that role defaults to (`request/` for `pedido`, `technology/` for `linea_de_base`, `product/` for `plan_previo`, `design/` for `diseno_nuevo`), first in `4_changes/CHG-NNN/1_sources/` and then in the project's `1_sources/` (shared by every change), for files not yet registered, and skips the ones already registered to another change; confirm with the BA which change the files belong to. The same content as a loaded row is "nothing new" and runs nothing; a source that is a version of nothing runs the touched set at once.
 
 **Reads.** The `--source` file or the scanned folders; the source registry; with `--analysis`, the analysis file, `gaps.md`, `assumptions.md` and the confirmed answers.
 
-**Writes.** A redacted copy of the change and its `<name>_impact_report.md` in a `07_changes/` sub-folder chosen from the source path: `01_meetings/` when the path contains `meeting`, `minutes` or `minuta`, `02_mail_slack/` for `mail` or `slack`, `00_client_responses/` for `interaction`, `client` or `response`, and `03_domain_updates/` otherwise (also for a path under a technology, design or quality context folder). Also `07_changes/metabolism_log.md`, `01_discovery/gaps.md` when the change raises new gaps (`origin: sync`), seeds and decisions for any `### GAP-*` answer it closes, refreshed `01_discovery/knowledge_state.*` and `development_readiness.json` when knowledge moves, `01_discovery/statement_ledger.json` and `contradictions.md`, the focus pack `08_context_packs/sync_focus.json`, source rows, graph edges and memory chunks. With `--digest`, `<name>_interaction_digest.md` (section (f) lists the decision-line hints) and, when it finds candidate answers, a `<name>_gap_response_proposed.md` file with every entry `PROPOSED`, for the BA to review; both land in the same `07_changes/` sub-folder as the copy. With `--analysis`, the `GAP-CHG` rows in `gaps.md`, `01_discovery/change_candidates.json`, a copy of the analysis under `01_discovery/change_analyses/` and a line in `agent_sweep_log.md`. Nothing else moves: the target gap stays closed and the assumption keeps its status until the BA accepts.
+**Writes.** For a file from outside the workspace, one copy in `1_sources/<kind>/` (redacted when it holds secrets); a file already in `1_sources/` is not copied (when it holds secrets it is redacted in place, and its original goes to `.sentinel/cache/originals/<F-NN>/`, git-ignored). The report `<name>_impact_report.md` goes to `2_work/sync_reports/`, never next to the source. Also `2_work/sync_reports/metabolism_log.md`, `2_work/gaps.md` when the change raises new gaps (`origin: sync`), seeds and decisions for any `### GAP-*` answer it closes, refreshed `2_work/knowledge_state.*` and `development_readiness.json` when knowledge moves, `.sentinel/state/discovery/statement_ledger.json` and `contradictions.md`, the focus pack `.sentinel/cache/packs/sync_focus.json`, source rows, graph edges and memory chunks. With `--digest`, `<name>_interaction_digest.md` (section (f) lists the decision-line hints) and, when it finds candidate answers, a `<name>_gap_response_proposed.md` file with every entry `PROPOSED`, for the BA to review; both land in `2_work/sync_reports/` next to the impact report. With `--analysis`, the `GAP-CHG` rows in `gaps.md`, `.sentinel/state/discovery/change_candidates.json`, a copy of the analysis under `.sentinel/state/discovery/change_analyses` and a line in `agent_sweep_log.md`. Nothing else moves: the target gap stays closed and the assumption keeps its status until the BA accepts.
 
 **Refuses when.**
 
 - The workspace does not exist → exit 4.
-- `--source` is a folder → exit 3 (`--source must be a file`). `/sync` reads one file per run; to pick up a folder of new files, put them in the input folders and run `/sync` without `--source`.
+- `--source` is a folder → exit 3 (`--source must be a file`). `/sync` reads one file per run; to pick up a folder of new files, drop them into their kind folders under `1_sources/` and run `/sync` without `--source`.
+- `--source` from outside the workspace without `--kind` → exit 2, with the list of kinds (`a file from outside the workspace needs --kind KIND; kinds: ...`). `--kind` without `--source` → exit 3.
 - `--analysis` without `--source` → exit 3.
-- With `--change`: `--source` without `--role`, `--role` or `--supersedes` without `--change` or without `--source`, `--analysis` or `--digest` → exit 3; an id that is an event of the project `/sync` (`07_changes/`) and not an open change is refused with the list of changes.
+- With `--change`: `--source` without `--role`, `--role` or `--supersedes` without `--change` or without `--source`, `--analysis` or `--digest` → exit 3; an id that is an event of a project `/sync` and not an open change is refused with the list of changes.
 - `--analysis` with a quote not found verbatim in the note or the target, a target that does not exist or is in the wrong state (a gap that is not `CLOSED`/`PARTIALLY_CLOSED`, an assumption that is not `ASSUMED`/`VALIDATED`, an unregistered source), or a note that declares itself not validated → exit 3 listing every reason. The analysis is checked before the note is stored, so nothing is written.
 
 **New gaps come from the change.** A gap that quotes a mention (`GAP-AUTH-MODEL` for "auth", `GAP-CTP-BATCH` for "batch process", a weak-word gap) opens only when the synced file itself says it; the workspace text (gaps, brief, specs) is read only to tell whether something is still missing everywhere.
 
-**Source kind.** The new row gets its authority (the source kind precedence uses) from its folder, as for any source. A file outside the known input folders takes the kind its sub-folder implies when the path named it: `minutes` for a meeting, `interaction` for mail or Slack, `client_document` for a client response. Otherwise it stays `unclassified`, and `source_authority.next_step` gives the command to set it (`/sources PROJECT_ID --id F-NN --authority KIND`).
+**Source kind.** The folder declares the kind and the row stores it at registration: `request/`, `answers/` and `product/` give authority `client_document`, `meetings/` `minutes`, `conversations/` `interaction`, `design/` `prototype`, `technology/` `tech_lead`, `regulations/` `norm`, `quality/` `spec`. Nothing is guessed from the file name. A file at the root of `1_sources/` (or in an unknown sub-folder) registers as kind `unsorted`, authority `unclassified`: it is indexed but left out of cross-reads and precedence, and `/status`, `/next` and `source_authority.next_step` ask for `/sources PROJECT_ID --id F-NN --kind KIND`, which moves it into its folder. A finer authority within a kind (an API contract in `technology/`) is set with `/sources PROJECT_ID --id F-NN --authority KIND`.
 
-**You get.** With `--source`: `event_id` (an `EVT-nnn`: the id of this `/sync`; no change is opened, so it is not a `CHG-nnn`), the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `coverage_questions` (only when the answers it carried opened a `GAP-COV-*` question: a gap with rules in force answered again), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`; its `gap_answer_candidates` lists open gaps only, and a line that matches a gap that is already closed is listed apart in `closed_gap_matches` with `gap_id`, `reason: "already closed"`, `quote` and `line`, never as an answer), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
+**A registered file edited by hand.** A file in `1_sources/` whose content no longer matches its row is a candidate new version of that same row (`candidate_versions` in the bare `/sync` result; `/status` and `/health` show it), never a new source. Confirm it with `/sync PROJECT_ID --source PATH`, or revert the file.
+
+**You get.** With `--source`: `event_id` (an `EVT-nnn`: the id of this `/sync`; no change is opened, so it is not a `CHG-nnn`), the copy `path`, `source_authority` (the row's id and authority, plus `next_step` when it is `unclassified`), `coverage_questions` (only when the answers it carried opened a `GAP-COV-*` question: a gap with rules in force answered again), `closed_gaps_detected_again` (closed gaps the scan found again; they stay `CLOSED`, report only), answered context requests, the `context_pack` path, `prose_review`, `interaction_digest` (with `--digest`; its `gap_answer_candidates` lists open gaps only, and a line that matches a gap that is already closed is listed apart in `closed_gap_matches` with `gap_id`, `reason: "already closed"`, `quote` and `line`, never as an answer), and with `--analysis` the `change_analysis` block (`opened`, `skipped_existing`). Without `--source`: `{"mode": "autonomous", "detected", "processed", "duplicate_content", "candidate_versions" (only when a registered file was edited), "changes": [...]}`, where each item of `changes` is the result above for one file and `duplicate_content` lists new paths whose content was already registered. There is no top-level change id in that mode, and the default note is `autonomous sync`.
 
 A file whose content is already loaded answers `already_loaded` with its `F-NN` and its `event_id` (`EVT-NNN`) and writes nothing: no new event, copy or review. A note whose prose changed nothing says so on stderr (the same hint `/next` shows until the next `/sync`).
 
@@ -569,7 +631,7 @@ python -m sentinel /harvest ALTA_PROV --source harvest.md
 
 **Reads.** The harvest file.
 
-**Writes.** A redacted copy as a source row of kind `built` under `00_raw/02_technology_context/harvest/`, and `01_discovery/harvest.json`, which the brief v2 reads. An "out of code" claim opens a non-blocking domain gap; a README/code divergence opens a high gap.
+**Writes.** A redacted copy as a source row of kind `built` under `2_work/harvest`, and `.sentinel/state/discovery/harvest.json`, which the brief v2 reads. An "out of code" claim opens a non-blocking domain gap; a README/code divergence opens a high gap.
 
 You can deliver the harvest one block at a time: each run adds its blocks to `harvest.json`. The first file needs B0; later files may name the repos listed in an earlier B0. A block delivered again replaces that block only.
 
@@ -611,7 +673,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | `--disposition` | `accepted`, `rejected`, `irrelevant` | none | The BA's verdict on a gap raised by an agentic channel, that is a gap whose origin is `agent`, `challenge`, `scrutiny`, `implementability-probe`, `self-review`, `sufficiency` (`GAP-SUF-*`), `anchor-review` (`GAP-ANC-*`) or `cross-review` (`GAP-XRV-*`). |
 | `--reason` | text | empty | Why. Required for `rejected` and `irrelevant`. |
 | `--top` | an integer | none | Plan a round of at most N open gaps. Every blocking gap comes first, even when they are more than N (the answer then carries `blocking_over_top` and `message`, and no medium gap is listed); then the medium ones, each group ordered scope, then security and privacy, then UX, then technical, then by severity. Not available for a change: a workspace that only has changes refuses it (exit 4) and points at `/next --change`. |
-| `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`01_discovery/CHG-nnn/gaps.md`) instead of the project's. |
+| `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`4_changes/CHG-nnn/2_work/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` (also `construction`, `operational`; the stored key is Spanish) | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
 
@@ -623,7 +685,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 - It closes with the earlier decision as it stands now and keeps its option; the result carries `match`, `basis`, `option` and `warnings`.
 - Refused when there is no earlier decision, the earlier decision was reopened or withdrawn, or the question is closed.
 
-**On any other gap the disposition only records your call.** It goes to `01_discovery/agent_dispositions.json` and feeds the per-channel false-alarm metrics that `/maturity` reports. The gap row in `gaps.md` does not change: a critical or high gap marked `irrelevant` stays open and keeps `/maturity` `BLOCKED`. To take it out of the way, close it through `/resolve-gaps` (for example with `Decision status: not applicable` and the reason).
+**On any other gap the disposition only records your call.** It goes to `.sentinel/state/discovery/agent_dispositions.json` and feeds the per-channel false-alarm metrics that `/maturity` reports. The gap row in `gaps.md` does not change: a critical or high gap marked `irrelevant` stays open and keeps `/maturity` `BLOCKED`. To take it out of the way, close it through `/resolve-gaps` (for example with `Decision status: not applicable` and the reason).
 
 **On a `GAP-CHG` the disposition has an effect** (a late change opened by `/sync --analysis`):
 
@@ -632,13 +694,13 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 
 Both count in the per-channel disposition metrics (channel `agent`).
 
-**Reads.** `01_discovery/gaps.md` and its side records.
+**Reads.** `2_work/gaps.md` and its side records.
 
 **Writes.**
 
-- Default: `01_discovery/gaps.md` with `Kind` and `Closure` columns, and `01_discovery/gap_elicitation.json`.
-- `--top`: `01_discovery/gap_round.md`.
-- `--disposition`: `01_discovery/agent_dispositions.json`. On a `GAP-CHG`, also `gaps.md`, `change_candidates.json`, and with `accepted` `assumptions.md` and the knowledge ledger.
+- Default: `2_work/gaps.md` with `Kind` and `Closure` columns, and `.sentinel/state/discovery/gap_elicitation.json`.
+- `--top`: `2_work/gap_round.md`.
+- `--disposition`: `.sentinel/state/discovery/agent_dispositions.json`. On a `GAP-CHG`, also `gaps.md`, `change_candidates.json`, and with `accepted` `assumptions.md` and the knowledge ledger.
 
 **Refuses when.**
 
@@ -679,18 +741,18 @@ python -m sentinel /annotate ALTA_PROV --source analysis.json
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--source` | a JSON file | required | `gaps` (each with `id` `GAP-*`, `lens`, `severity`, `question`, verbatim `evidence`), optional `ambiguities` and `assumptions`. Written with the `sentinel-annotate` skill. |
-| `--change` | `CHG-NNN` | none | Read that change instead of the project: its own text is quoted and its gaps open in `01_discovery/CHG-NNN/gaps.md` (see below). A workspace that only has changes refuses the command without it. |
+| `--change` | `CHG-NNN` | none | Read that change instead of the project: its own text is quoted and its gaps open in `4_changes/CHG-NNN/2_work/gaps.md` (see below). A workspace that only has changes refuses the command without it. |
 
-**Reads.** The JSON and the raw input under `00_raw/` (every quote must be found there verbatim).
+**Reads.** The JSON and the raw input under `1_sources` (every quote must be found there verbatim).
 
-**Writes.** `01_discovery/gaps.md` (with an `Origin` column), `01_discovery/agent_annotation_log.md`, a copy under `01_discovery/annotations/`, a graph node, `gap_counts.agent_origin` in `state.json`, and a line in `01_discovery/agent_sweep_log.md`.
+**Writes.** `2_work/gaps.md` (with an `Origin` column), `2_work/agent_annotation_log.md`, a copy under `.sentinel/cache/annotations`, a graph node, `gap_counts.agent_origin` in `state.json`, and a line in `2_work/agent_sweep_log.md`.
 
 **Refuses when.**
 
 - Before `/ingest`, or no raw input → exit 4.
 - The payload is refused (bad id, undeclared lens, severity outside `critical`, `high`, `medium`, `low`, missing question, quote not verbatim, or a sweep-protocol violation) → exit 3, nothing stored.
 
-**With `--change CHG-NNN`.** In chat: "read the change CHG-001 for meaning". The quotable text is the change's own: its request, the answers already given, its brief when it exists, and the current baseline, new-design and harvest readings (not the project's raw input). The gaps open in `01_discovery/CHG-NNN/gaps.md`, the log is `01_discovery/CHG-NNN/agent_annotation_log.md` and the project's `gaps.md`, ledger and counts do not move. A workspace that only has changes refuses the form without `--change` and names it.
+**With `--change CHG-NNN`.** In chat: "read the change CHG-001 for meaning". The quotable text is the change's own: its request, the answers already given, its brief when it exists, and the current baseline, new-design and harvest readings (not the project's raw input). The gaps open in `4_changes/CHG-NNN/2_work/gaps.md`, the log is `4_changes/CHG-NNN/2_work/agent_annotation_log.md` and the project's `gaps.md`, ledger and counts do not move. A workspace that only has changes refuses the form without `--change` and names it.
 
 **You get.** The accepted gaps and the counts.
 
@@ -722,13 +784,13 @@ python -m sentinel /challenge ALTA_PROV --source findings.json
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--source` | a JSON file | required | Shaped like `/annotate` (`gaps` with an optional `technique`), plus optional `premortem` and `assumptions_inverted`. Written with the `sentinel-challenge` skill. |
-| `--change` | `CHG-NNN` | none | Challenge that change instead of the project; its questions open in `01_discovery/CHG-NNN/gaps.md` (see below). A workspace that only has changes refuses the command without it. |
+| `--change` | `CHG-NNN` | none | Challenge that change instead of the project; its questions open in `4_changes/CHG-NNN/2_work/gaps.md` (see below). A workspace that only has changes refuses the command without it. |
 
 **Reads.** The JSON, the raw input, the technique catalog `sentinel/techniques/*.json`.
 
-**Writes.** `01_discovery/gaps.md`, `01_discovery/challenge_report.md`, a copy under `01_discovery/challenges/`, a graph node and `gap_counts.challenge_origin`.
+**Writes.** `2_work/gaps.md`, `2_work/challenge_report.md`, a copy under `.sentinel/cache/challenges`, a graph node and `gap_counts.challenge_origin`.
 
-**With `--change CHG-NNN`.** In chat: "challenge the change CHG-001: what is nobody asking?". Same techniques, same quote check, over the change's own text (request, answers, brief, baseline and design readings). The questions open in `01_discovery/CHG-NNN/gaps.md` (a question the change already decided is not asked again), the report is `01_discovery/CHG-NNN/challenge_report.md` in the language of the change, and nothing of the project moves. A blocking question makes `/next --change` ask for the lenses again.
+**With `--change CHG-NNN`.** In chat: "challenge the change CHG-001: what is nobody asking?". Same techniques, same quote check, over the change's own text (request, answers, brief, baseline and design readings). The questions open in `4_changes/CHG-NNN/2_work/gaps.md` (a question the change already decided is not asked again), the report is `4_changes/CHG-NNN/2_work/challenge_report.md` in the language of the change, and nothing of the project moves. A blocking question makes `/next --change` ask for the lenses again.
 
 **Refuses when.** Before `/ingest`, or no raw input → exit 4. Payload refused → exit 3. A workspace that only has changes, without `--change` → exit 4, naming the flag.
 
@@ -772,17 +834,17 @@ python -m sentinel /challenge ALTA_PROV --source findings.json
 | `--mode` | `scrutiny`, `implementability-probe`, `anchors` | `scrutiny` | Which review. |
 | `--change` | `CHG-NNN` | none | Scrutinize that change instead of the project (only the `scrutiny` mode; see below). A workspace that only has changes refuses the command without it. |
 
-**Reads.** The JSON, the raw input and the domain context folders; for `anchors`, the brief v2 and the source registry.
+**Reads.** The JSON, the raw input and the domain sources in `1_sources/`; for `anchors`, the brief v2 and the source registry.
 
 **Writes.**
 
-- `scrutiny`: `01_discovery/gaps.md`, `01_discovery/scrutiny_report.md`, a copy under `01_discovery/scrutiny/`, `knowledge_state.*`.
-- `implementability-probe`: `01_discovery/implementability_probe_report.md` and a copy under `01_discovery/implementability_probe/`; gaps with `origin: implementability-probe`.
-- `anchors`: `GAP-ANC-*` gaps and a line in `01_discovery/anchor_review_log.md`. The brief is never edited.
+- `scrutiny`: `2_work/gaps.md`, `2_work/scrutiny_report.md`, a copy under `.sentinel/cache/scrutiny`, `knowledge_state.*`.
+- `implementability-probe`: `2_work/implementability_probe_report.md` and a copy under `.sentinel/cache/implementability_probe`; gaps with `origin: implementability-probe`.
+- `anchors`: `GAP-ANC-*` gaps and a line in `2_work/anchor_review_log.md`. The brief is never edited.
 
-**With `--change CHG-NNN`.** In chat: "scrutinize the change CHG-001 by lens". Only the `scrutiny` mode, over the change's own text (request, answers, brief, baseline and design readings; the project's domain context is not part of it). Findings open in `01_discovery/CHG-NNN/gaps.md` and the report is `01_discovery/CHG-NNN/scrutiny_report.md`; the knowledge ledger, readiness and health of the project are not touched. `--mode implementability-probe` and `--mode anchors` are per project and refuse with `--change`.
+**With `--change CHG-NNN`.** In chat: "scrutinize the change CHG-001 by lens". Only the `scrutiny` mode, over the change's own text (request, answers, brief, baseline and design readings; the project's domain context is not part of it). Findings open in `4_changes/CHG-NNN/2_work/gaps.md` and the report is `4_changes/CHG-NNN/2_work/scrutiny_report.md`; the knowledge ledger, readiness and health of the project are not touched. `--mode implementability-probe` and `--mode anchors` are per project and refuse with `--change`.
 
-**Refuses when.** Before `/ingest`, or no evidence under `00_raw/` → exit 4. `anchors` without a brief v2 → exit 4. Payload refused → exit 3. `--change` with the probe or anchors mode → exit 3. A workspace that only has changes, without `--change` → exit 4, naming the flag.
+**Refuses when.** Before `/ingest`, or no evidence under `1_sources` → exit 4. `anchors` without a brief v2 → exit 4. Payload refused → exit 3. `--change` with the probe or anchors mode → exit 3. A workspace that only has changes, without `--change` → exit 4, naming the flag.
 
 **You get.** The accepted findings and gaps.
 
@@ -816,14 +878,14 @@ python -m sentinel /assume ALTA_PROV --source assumptions.json
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--source` | a JSON file | required, except with `--change --id` | `assumptions[]`: `id` (`ASM-*`), `lens`, `statement`, human `owner`, `risk` and `uncertainty` (`low`, `med`, `high`), verbatim `justification`, optional `closes_gap` and `risk_category` (`value`, `usability`, `viability`, `feasibility`). Written with the `sentinel-assume` skill. |
-| `--change` | `CHG-NNN` | none | The assumption belongs to a change: `closes_gap` is required and must be an open question of that change, `justification` a verbatim quote of a source of the change, and `validate_with` (optional) says who validates it. The question closes as `assumed` and is counted apart. The register is `01_discovery/CHG-nnn/assumptions.md`; the project's is not touched. |
+| `--change` | `CHG-NNN` | none | The assumption belongs to a change: `closes_gap` is required and must be an open question of that change, `justification` a verbatim quote of a source of the change, and `validate_with` (optional) says who validates it. The question closes as `assumed` and is counted apart. The register is `4_changes/CHG-nnn/2_work/assumptions.md`; the project's is not touched. |
 | `--id` | `ASM-...` | none | With `--change` and `--validate` or `--invalidate`: the assumption of that change to resolve. |
 | `--validate` / `--invalidate` | flag | off | Validating keeps the closure as an answer; invalidating opens the question again. One of them, with `--id`, `--change` and `--reason`. |
 | `--reason` | text | none | The BA's reason, in their words. Required with `--validate` and `--invalidate`. |
 
 **Reads.** The JSON and the workspace evidence.
 
-**Writes.** `01_discovery/assumptions.md`, a copy under `01_discovery/assumptions/`, `knowledge_state.*` with `ASSUMED` units, a graph node.
+**Writes.** `2_work/assumptions.md`, a copy under `.sentinel/cache/assumptions`, `knowledge_state.*` with `ASSUMED` units, a graph node.
 
 **Refuses when.** Before `/ingest` → exit 4. Payload refused, or `--source` file not found → exit 3. `/assume` with neither `--source` nor `--change` → exit 3. A `closes_gap` that is already `CLOSED` is refused in the project too (exit 3: `ASM-...: closes_gap GAP-USERS is already CLOSED; an assumption cannot close it again.`, with the step: leave the assumption without `closes_gap` or reopen the gap with `/gaps PROJECT_ID --id GAP-USERS --disposition accepted`). In a change: a `closes_gap` that does not exist or is already closed rejects the whole file; `--validate` or `--invalidate` without `--reason`, or on an assumption that is not `ASSUMED` or not of that change → exit 3.
 
@@ -850,9 +912,9 @@ An assumption never unblocks a blocking gap, even with `closes_gap`: `/maturity`
 **Syntax.**
 
 ```text
-/resolve-gaps ALTA_PROV --source input/client-gap-response.md
-python -m sentinel /resolve-gaps ALTA_PROV --source input/client-gap-response.md
-/resolve-gaps ALTA_PROV --source input/change-answers.md --change CHG-001
+/resolve-gaps ALTA_PROV --source ../compras/client-gap-response.md
+python -m sentinel /resolve-gaps ALTA_PROV --source ../compras/client-gap-response.md
+/resolve-gaps ALTA_PROV --source ../compras/change-answers.md --change CHG-001
 ```
 
 **Options.**
@@ -866,11 +928,11 @@ python -m sentinel /resolve-gaps ALTA_PROV --source input/client-gap-response.md
 **`--change` in detail.**
 
 - When `GAP-SCOPE` closes with a valid `Borde:` or `Border:` block (one line per surface: zone, type and name separated by bars; the zone and type words are accepted in Spanish or English), the border is confirmed and the lens round opens, scoped by the surface types; one bad line rejects the file and nothing is written.
-- In a change, `Closure reason: by_baseline` (`Motivo de cierre`) closes a gap only when the answer is confirmed and `Evidence or reference` holds a backticked `00_raw/` path followed by a quote of 20 or more characters that appears literally in that file; a change note never counts.
+- In a change, `Closure reason: by_baseline` (`Motivo de cierre`) closes a gap only when the answer is confirmed and `Evidence or reference` holds a backticked `1_sources` path followed by a quote of 20 or more characters that appears literally in that file; a change note never counts.
 - Otherwise the gap stays `ANSWERED` with a finding.
 - In a change, an answer phrased as EARS ("the system shall", "el sistema debe") also carries `- Delta: ADDED | MODIFIED | REMOVED | UNCHANGED` (`GAP-SCOPE` is exempt; plain prose needs none): without a valid Delta it does not close and stays `ANSWERED` with a proposal (`delta_findings`).
-- Closed EARS answers become `REQ-EARS-nnn` rows in `02_requirements/CHG-nnn/requirements.md`; answering a gap again updates the Delta of a row in place (`delta_updated`) and moves rows whose wording is gone to a `Superseded requirements` table (`superseded_rows`), whose ids are never reused.
-- When the workspace already has stories in `04_backlog/`, a confirmed `MODIFIED` or `REMOVED` answer also carries `- Afecta: US-001, US-007` or `- Afecta: ninguna` (`Affects` / `none`): without it, or naming a story that does not exist, it does not close and stays `ANSWERED` with `affects_findings` and candidate stories.
+- Closed EARS answers become `REQ-EARS-nnn` rows in `4_changes/CHG-nnn/3_deliverables/brief/requirements.md`; answering a gap again updates the Delta of a row in place (`delta_updated`) and moves rows whose wording is gone to a `Superseded requirements` table (`superseded_rows`), whose ids are never reused.
+- When the workspace already has stories in `3_deliverables/backlog`, a confirmed `MODIFIED` or `REMOVED` answer also carries `- Afecta: US-001, US-007` or `- Afecta: ninguna` (`Affects` / `none`): without it, or naming a story that does not exist, it does not close and stays `ANSWERED` with `affects_findings` and candidate stories.
 - It is ignored on `ADDED` and `UNCHANGED`, and optional in a workspace with no stories.
 - Every confirmed EARS answer of a change except `GAP-SCOPE` also carries `- Superficie: <border name>[; <name>]` (`Surface` in English files), naming the surfaces of the confirmed border it touches; a missing line or a name outside the border keeps the answer `ANSWERED` with `surface_findings` and candidate surfaces.
 - The surfaces travel into the requirement rows, the units and the stories.
@@ -883,11 +945,11 @@ A gap closes when the answer is substantive and the decision status is confirmed
 
 **Already decided.** With `--change`, a question that an earlier decision of the same change already answers is born `PRE_DECIDED` and does not block. Answering it here closes it; if the answer differs from the earlier decision, the result lists it under `prior_overridden`, except when the earlier decision has EARS rules in force and your answer is not exactly those statements (fewer, the same count, more, or prose): then a `GAP-COV-*` question (replace or complement) opens first and the result lists it under `coverage_questions`. The same question opens when the earlier decision is the project's or an earlier change's (change on change, any question). A `Delta: MODIFIED` row of a question with no earlier rules is matched by text against the project's rules in force: one match opens that question; none or several are listed under `modified_unlinked` (only when there is one). `pre_decided` lists the questions still waiting for a confirmation. `/gaps --accept-prior` confirms one with the earlier decision. A question is born `PRE_DECIDED` only when the earlier decision covers it (the same quoted statement, or the same rule, criterion or story of the request, and nothing else); a decision closed as not applicable, by absence or by removal does not count; a `critical` question stays open and blocking with the earlier answer only prefilled. A section left untouched when you send the file to `/resolve-gaps` stays `PRE_DECIDED` (it does not block) and the result tells you to confirm it with `Estado de decisión: confirmado` or `--accept-prior`. If the earlier decision is reopened, the result lists `prior_reopened` and those questions go back to `OPEN`; if it is answered differently, `prior_changed` lists the questions refreshed with the new answer and marked "the earlier decision changed". The lookup runs when a question is registered: one registered before its earlier decision closed is not re-evaluated, so close the divergences before registering the contradictions.
 
-**Reads.** The response file and `01_discovery/gaps.md`.
+**Reads.** The response file and `2_work/gaps.md`.
 
 An answer under `### GAP-FEEDBACK-nnn` is not applied here: the finding says `this is an implementation-feedback question: answer it with /implementation-feedback PROJECT_ID --source FILE.` In a Spanish workspace the unknown-id finding is Spanish too.
 
-**Writes.** `01_discovery/gaps.md`, a copy (secrets redacted, as in `/ingest`) and a resolution report under `07_changes/00_client_responses/`, `01_discovery/gap_resolution_log.md`, `knowledge_state.*`, `development_readiness.json`, seeds and decisions, EARS rows in `02_requirements/requirements.md`. In a v2 project it recompiles the brief.
+**Writes.** `2_work/gaps.md`; the answers file as a source in `1_sources/answers/` (with `--change`, `4_changes/CHG-nnn/1_sources/answers/`): a file already there is registered in place, a file from outside the workspace is copied there once (secrets redacted, as in `/ingest`), and a file you answered inside `2_work/` (the gaps list or the interview script) becomes a dated snapshot `1_sources/answers/<YYYY-MM-DD>-<name>.md`, which is the registered source (a file under `2_work/` is never itself a source). The `<name>_gap_resolution_report.md` goes to `2_work/answer_reports/`. Also `2_work/gap_resolution_log.md`, `knowledge_state.*`, `development_readiness.json`, seeds and decisions, EARS rows in `3_deliverables/brief/requirements.md`. In a v2 project it recompiles the brief.
 
 When the answers change what the project knows (a knowledge unit moves) or change the recompiled brief, the PRD, specs and backlog that already exist are marked stale; the recompiled brief itself is fresh. `/backlog` then refuses with "Run /specs, then /backlog." A file whose answers move no gap (every id unknown, or every answer left its gap where it was) marks nothing stale.
 
@@ -931,7 +993,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 
 **Reads.** The registry.
 
-**Writes.** `01_discovery/stakeholders.md`.
+**Writes.** `2_work/stakeholders.md`.
 
 **Refuses when.** `--add` without `--name` or `--domain`, a `--domain` that is not a lens (the message lists the valid ones), a duplicate `--id`, or an owner field (`--id`, `--name`, `--domain`, `--topic`, `--profile`, `--notes`) without `--add` → exit 3.
 
@@ -945,7 +1007,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 
 **Ask it like this.** Tell the assistant: "The new contract replaces the old one. Which source governs?"
 
-**What it does.** Lists and governs the source registry: every input gets one `F-NN` row with its kind, who delivered it, its hash and what it may impact. Here you confirm which version governs, retire or expire a source, set its authority, close impact cells, settle precedence between two sources and write the closing report.
+**What it does.** Lists and governs the source registry: every input gets one `F-NN` row with its kind, who delivered it, its hash and what it may impact. Here you confirm which version governs, retire or expire a source, set its authority, give an unsorted or misfiled source its kind, close impact cells, settle precedence between two sources and write the closing report. Cross-reads (`2_work/crosses/`) and the harvest (`2_work/harvest/`) keep their rows but are listed apart, as "Sentinel readings", never next to client evidence; the analyses agents submit to `/annotate`, `/challenge`, `/scrutinize`, `/extract`, `/compose` and `/refine-backlog` never get a row.
 
 **Type.** Mutating.
 
@@ -966,7 +1028,9 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 /sources ALTA_PROV --id F-07 --cell specs/contracts --mark reviewed --reason "no change"
 /sources ALTA_PROV --precedence scope --between F-03,F-07
 /sources ALTA_PROV --report
-/sources ALTA_PROV --load input/sad-compras.md --role linea_de_base --change CHG-001
+/sources ALTA_PROV --load ../compras/sad-compras.md --role linea_de_base --change CHG-001
+/sources ALTA_PROV --load ../compras/api-contract.md --kind technology
+/sources ALTA_PROV --id F-05 --kind meetings
 /sources ALTA_PROV --id F-04 --role diseno_nuevo
 /sources ALTA_PROV --change CHG-001 --no-baseline --reason "the system is new, nothing is built yet"
 /sources ALTA_PROV --change CHG-001 --keep-single --reason "the release ships together"
@@ -993,13 +1057,14 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 | `--precedence` | a scope: `business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule` | none | Ask which row governs in this scope. Goes with `--between`. |
 | `--between` | `F-NN,F-NN` | none | The rows to compare. |
 | `--report` | flag | off | Write the closing report. Takes no other option. |
-| `--load` | path | none | Register a document with the role it plays. Needs `--role`; takes only `--role`, `--change` and, by role, `--derived-from` or `--reliability`. A file already inside a `00_raw/` context folder is registered in place; otherwise Sentinel copies it into the folder of its role. The same content reuses its `F-NN`. The harvest folder and Sentinel's own outputs are refused. |
-| `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted; the stored key is the Spanish one) | none | What the document is: the request, the system as it stands (SAD, survey of what is built), the plan of an earlier release, or the design of what is new. Goes with `--load PATH` or `--id F-NN` (to correct a role). Folders: `00_raw/09_request`, `06_baseline`, `07_prior_plan`, `08_new_design`. The harvest has no role. |
+| `--load` | path | none | Register a document with the role it plays (`--role`), or with only its kind (`--kind`, no change role: the same as `/sync --source PATH --kind KIND`). Takes only `--role`, `--change`, `--kind` and, by role, `--derived-from` or `--reliability`. A file already inside `1_sources/` (of the project or a change) is registered in place, whatever its folder; a file from outside the workspace is copied once into the folder of `--kind`, or else of the role's default kind: `pedido` → `4_changes/CHG-nnn/1_sources/request/`, `diseno_nuevo` → `4_changes/CHG-nnn/1_sources/design/`, `linea_de_base` → `1_sources/technology/`, `plan_previo` → `1_sources/product/` (the last two are the project's, shared by its changes). The same content reuses its `F-NN`. The harvest and Sentinel's own outputs are refused. |
+| `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted; the stored key is the Spanish one) | none | What the document is: the request, the system as it stands (SAD, survey of what is built), the plan of an earlier release, or the design of what is new. Goes with `--load PATH` or `--id F-NN` (to correct a role). A role is not a folder: it is stored on the row, for one change. The harvest has no role. |
 | `--derived-from` | `F-NN` | none | With `--load` and `--role new_design` (and `--change`). Details below. |
 | `--reliability` | `documental`, `codigo`, `mixta` | `codigo` | With `--load` and `--role baseline`: how complete the baseline is. `codigo` is complete (the default). `documental` (only documents, nobody read the code) and `mixta` are partial: a NOT FOUND reads "not found in a partial baseline: confirm" and is asked once, as a new-surface candidate. Loading the same file again with the flag marks it afterwards. |
 | `--change` | `CHG-NNN` | none | With `--load`: the change the document belongs to (required for `pedido`). With `--no-baseline`: the change that waives its baseline. |
 | `--keep-single` | flag | off | The BA decides to keep the request as one change despite the escalation warning. Needs `--change` and `--reason`; takes no other option. The warning stops repeating for the size it had; if the same trigger grows or a new one appears it warns again. It does not combine with `--no-baseline`. Its threshold follows the size of the request. |
 | `--no-baseline` | flag | off | The change has no baseline to load (a system with nothing built). Needs `--change` and `--reason`; takes no other option. |
+| `--kind` | `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality` | none | With `--load PATH`: the folder an outside file is copied to (default: the role's kind). With `--id F-NN`: moves the row's file into that kind folder (of the same change, when it sits in one), sets the row's kind and keeps the old path as an alias, so every citation of the old path still resolves. Use it for a file at the root of `1_sources/` (kind `unsorted`) or one dropped in the wrong folder. The authority follows the new kind unless you set it yourself with `--authority`. |
 
 **`--derived-from` in detail.**
 
@@ -1009,15 +1074,15 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 
 Pass one validity change at a time. The newest source never wins by default: an unsettled precedence answers `unresolved`.
 
-**Confirming a version in a change.** In chat: "the new request replaces the old one". `--superseded-by` (or `--current` on a candidate) on a row of a change also runs the touched set of that change: the claims of the cross-reads whose quote stays literal are carried with their questions and answers, what to read again is marked and `01_discovery/CHG-NNN/sync_report.md` is written. The result adds `sync` (`change_id`, `report_path`, `commands`). `/next --change` names a version nobody confirmed once, with the command; `/status --change` carries it once in the verdict warnings and in its next step, not again in its own `warnings`. It is a warning, not a blocker.
+**Confirming a version in a change.** In chat: "the new request replaces the old one". `--superseded-by` (or `--current` on a candidate) on a row of a change also runs the touched set of that change: the claims of the cross-reads whose quote stays literal are carried with their questions and answers, what to read again is marked and `4_changes/CHG-NNN/2_work/sync_report.md` is written. The result adds `sync` (`change_id`, `report_path`, `commands`). `/next --change` names a version nobody confirmed once, with the command; `/status --change` carries it once in the verdict warnings and in its next step, not again in its own `warnings`. It is a warning, not a blocker.
 
-**Roles in a change.** Only a current source registered as `linea_de_base` can close a question `by_baseline`; a hand copy in `00_raw/`, the harvest, a `plan_previo`, a `diseno_nuevo` or a replaced source is rejected, and the message says which and how to register it. Loading a document with a different role than the one it already has is refused: correct the role with `--id F-NN --role ROLE` (the request citations of every change are checked again right away). Reloading a document whose row is retired, superseded or expired registers it but the message says it is not current and names its replacement. A change created with 0.23.0 whose baseline was copied into `00_raw/` by hand and never registered now shows the `baseline` step: register that file in place with `--load <that path> --role linea_de_base --change CHG-NNN`, or waive it with `--no-baseline --reason`. If the request cites a document by name or sha and another version of it is loaded (or the sha, raw or line-ending-aware, does not match; the same name in another format or spacing with the same version marks counts as the same document), a blocking `GAP-VER-xxxxxx` opens in the change, one per citation. A cited document that was never loaded is only a warning in `/status --change`. `/status --change` lists the `sources` by role and `/next --change` has a `baseline` step between the scope and the lenses.
+**Roles in a change.** Only a current source registered as `linea_de_base` can close a question `by_baseline`; a file in `1_sources/` that nobody registered with that role, the harvest, a `plan_previo`, a `diseno_nuevo` or a replaced source is rejected, and the message says which and how to register it. Loading a document with a different role than the one it already has is refused: correct the role with `--id F-NN --role ROLE` (the request citations of every change are checked again right away). Reloading a document whose row is retired, superseded or expired registers it but the message says it is not current and names its replacement. A change whose baseline file sits in `1_sources/` but was never registered with its role shows the `baseline` step: register that file in place with `--load <that path> --role linea_de_base --change CHG-NNN`, or waive it with `--no-baseline --reason`. If the request cites a document by name or sha and another version of it is loaded (or the sha, raw or line-ending-aware, does not match; the same name in another format or spacing with the same version marks counts as the same document), a blocking `GAP-VER-xxxxxx` opens in the change, one per citation. A cited document that was never loaded is only a warning in `/status --change`. `/status --change` lists the `sources` by role and `/next --change` has a `baseline` step between the scope and the lenses.
 
-`--retire` marks the memory rows of the source's files `retired`, and `--superseded-by` marks them `superseded`: the original path, any other path with the same content, and Sentinel's copy under `00_raw/` or `07_changes/`. Nothing is removed (since 0.53.0): `/retrieve` and context packs stop returning them by default, `--include-history` and `--as-of` still reach them, and `/reindex` keeps the mark. The files stay on disk, and so do their graph nodes and Sentinel's own reports about the source (the impact report, for example). `--current` or `--expire` makes the rows current again at once, with no `/reindex`.
+`--retire` marks the memory rows of the source's files `retired`, and `--superseded-by` marks them `superseded`: the file's path, its old paths (aliases) and any other path with the same content. Nothing is removed (since 0.53.0): `/retrieve` and context packs stop returning them by default, `--include-history` and `--as-of` still reach them, and `/reindex` keeps the mark. The files stay on disk, and so do their graph nodes and Sentinel's own reports about the source (the impact report, for example). `--current` or `--expire` makes the rows current again at once, with no `/reindex`.
 
-**Reads.** `00_raw/source_manifest.json`.
+**Reads.** `.sentinel/state/source_manifest.json`.
 
-**Writes.** The registry rows in `00_raw/source_manifest.json`, `07_changes/source_log.md`, and with `--report` `07_changes/closing_report.md` (it never deletes a file). With `--retire`, `--superseded-by`, `--current` or `--expire`, also the status of the rows in `memory.lancedb/`.
+**Writes.** The registry rows in `.sentinel/state/source_manifest.json`, `2_work/sources/source_log.md`, and with `--report` `2_work/sources/closing_report.md` (it never deletes a file). With `--id F-NN --kind KIND` it moves the row's file into `1_sources/KIND/` (one of the few writes Sentinel makes inside `1_sources/`) and keeps the old path on the row as an alias. With `--retire`, `--superseded-by`, `--current` or `--expire`, also the status of the rows in `.sentinel/cache/memory`.
 
 **Refuses when.**
 
@@ -1026,7 +1091,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 - `--report` with another option → exit 3.
 - `--cell` without `--mark`, or an invalid value (unknown row, cycle, missing reason) → exit 3.
 - `--derived-from` without `--load`, with a role other than `diseno_nuevo`, or with an origin that is not a current `diseno_nuevo` row of the same change (or is the row itself); `--reliability` with a role other than `linea_de_base` or a value other than `documental`, `codigo` or `mixta` → exit 3, nothing is registered.
-- `--load` without `--role`, with another option besides `--role`, `--change`, `--derived-from` and `--reliability`, or with a role that is not one of the four; `--role pedido` without `--change`; `--no-baseline` or `--keep-single` without `--change` or `--reason`, or with another option → exit 3.
+- `--load` with neither `--role` nor `--kind`, with another option besides `--role`, `--change`, `--kind`, `--derived-from` and `--reliability`, or with a role that is not one of the four; `--load --change` without `--role` → exit 3. A `--kind` that is not one of the nine kinds → exit 2, and the message lists them; `--role pedido` without `--change`; `--no-baseline` or `--keep-single` without `--change` or `--reason`, or with another option → exit 3.
 - `--load` of a file that is the harvest (or has the same content as a harvest draft), a Sentinel output or not UTF-8 text, or whose content already has another declared role → exit 3, the message says why; nothing is registered.
 - `--id F-NN --role ROLE` on a row the harvest registered → exit 3: the harvest is Sentinel's reading and has no role.
 
@@ -1068,7 +1133,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 **Reads.** Open gaps and the domain context.
 
-**Writes.** With `--domain`: `08_context_packs/requests/<domain>_context_request.md` only. With `--id --status`: `08_context_packs/requests/ctx_lifecycle.json`.
+**Writes.** With `--domain`: `2_work/context_requests<domain>_context_request.md` only. With `--id --status`: `.sentinel/state/context_requests/ctx_lifecycle.json`.
 
 **Refuses when.**
 
@@ -1126,9 +1191,9 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 By default an excerpt from a retired or superseded source (`/sources --retire`, `--superseded-by`) is not returned, in results, packs or the timeline: those rows stay in memory, marked, and `--include-history` or `--as-of` reach them. Every result carries `status`, `valid_from`, `invalid_at` and `superseded_by`.
 
-**Reads.** `memory.lancedb/`, the indexed artifacts and the source rows in `00_raw/source_manifest.json`.
+**Reads.** `.sentinel/cache/memory`, the indexed artifacts and the source rows in `.sentinel/state/source_manifest.json`.
 
-**Writes.** Nothing, except `08_context_packs/<workflow>.json` with `--write-pack`.
+**Writes.** Nothing, except `.sentinel/cache/packs<workflow>.json` with `--write-pack`.
 
 **Refuses when.** `--query` or `--workflow` missing without `--timeline` → exit 3.
 
@@ -1142,7 +1207,7 @@ By default an excerpt from a retired or superseded source (`/sources --retire`, 
 
 **Ask it like this.** Tell the assistant: "Refresh the memory search after the context changed."
 
-**What it does.** Rebuilds local memory from the traceability graph, the workspace artifacts and the context folders.
+**What it does.** Rebuilds local memory from the traceability graph, the workspace artifacts and the sources in `1_sources/` (each source indexed in the memory domain of its kind).
 
 **Type.** Mutating.
 
@@ -1164,9 +1229,9 @@ By default an excerpt from a retired or superseded source (`/sources --retire`, 
 
 Both modes index every file, the files of retired and superseded sources included, and keep their mark (`retired`, `superseded`), so a default `/retrieve` still leaves them out. A file whose content is already indexed (the `/sync` copy of a graph node, or the same content in another folder) is indexed once. After upgrading to 0.53.0 (chunking version `heading-table:v3`), run `/reindex PROJECT_ID --full` once per project.
 
-**Reads.** The graph, the artifacts, the context folders and the source rows in `00_raw/source_manifest.json`.
+**Reads.** The graph, the artifacts, the sources in `1_sources/` and the source rows in `.sentinel/state/source_manifest.json`.
 
-**Writes.** `memory.lancedb/`.
+**Writes.** `.sentinel/cache/memory`.
 
 **Refuses when.** Only the common gates.
 
@@ -1203,9 +1268,9 @@ python -m sentinel /maturity ALTA_PROV
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 
-**Reads.** `01_discovery/gaps.md`, `02_requirements/requirements.md`, the blocking severities in `sentinel.config.yaml`.
+**Reads.** `2_work/gaps.md`, `3_deliverables/brief/requirements.md`, the blocking severities in `sentinel.config.yaml`.
 
-**Writes.** `01_discovery/requirement_maturity_report.md`, `01_discovery/development_readiness.json`, and `02_requirements/project-brief.md` when ready. Sets phase `maturity_evaluated` and health `CLEAN` (ready) or `DIRTY` (blocked).
+**Writes.** `2_work/requirement_maturity_report.md`, `.sentinel/state/discovery/development_readiness.json`, and `3_deliverables/brief/project-brief.md` when ready. Sets phase `maturity_evaluated` and health `CLEAN` (ready) or `DIRTY` (blocked).
 
 **Refuses when.** The common gates, and a workspace that only holds changes: it has no project brief to measure, so it writes no report and leaves phase, health and metrics as they were, and names `/status PROJECT --change CHG-001` and `/next PROJECT --change CHG-001`. A `BLOCKED` readiness is a result, not a refusal: the command exits 0, and `/specs` and `/backlog` are the ones that refuse.
 
@@ -1244,7 +1309,7 @@ python -m sentinel /maturity ALTA_PROV
 | `--genesis` | `greenfield`, `brownfield-integration`, `brownfield-extension`, `brownfield-replacement` (comma list when mixed) | previous confirmation | Where it starts from. With two values, the most demanding one wins and the other is noted. |
 | `--validation-direction` | `to-build`, `built` | `to-build` | Whether you validate something to build or something already built. Overrides `validation_direction:` in the config. |
 | `--brief-version` | `1`, `2` | the project's | Switch the project's brief compiler. |
-| `--change` | `CHG-NNN` | none | Compile the brief of that change (`02_requirements/CHG-nnn/project-brief.md` and `change_brief_report.json`) instead of the project's. Details below. |
+| `--change` | `CHG-NNN` | none | Compile the brief of that change (`4_changes/CHG-nnn/3_deliverables/brief/project-brief.md` and `change_brief_report.json`) instead of the project's. Details below. |
 
 **`--change` in detail.**
 
@@ -1257,9 +1322,9 @@ A flag you leave out keeps the previous confirmation. Run it with `--profile` an
 
 Three checks can stop the brief phase from closing when no blocking gap is open. The command still exits 0, with `"blocked": true`, and `/next` gives *Fix what stopped the brief*: a confirmed answer the compiled brief does not carry (`self_correction`, always on); brief section readiness below `brief_gate.threshold` (default 0.5) with `brief_gate.strict: true` (stage `BRIEF_BELOW_THRESHOLD`); a requirement unit that is not implementable with `implementability_gate.strict: true`. Without `strict`, the last two only warn.
 
-**Reads.** `02_requirements/requirements.md`, `01_discovery/gaps.md`, the source registry.
+**Reads.** `3_deliverables/brief/requirements.md`, `2_work/gaps.md`, the source registry.
 
-**Writes.** `02_requirements/project-brief.md`, `02_requirements/brief_compile_report.json` (v2), the settings in `state.json`.
+**Writes.** `3_deliverables/brief/project-brief.md`, `.sentinel/state/brief/brief_compile_report.json` (v2), the settings in `state.json`.
 
 **Refuses when.**
 
@@ -1327,7 +1392,7 @@ Three checks can stop the brief phase from closing when no blocking gap is open.
 
 **`--change` in detail.**
 
-- Files go under the change: `01_discovery/CHG-nnn/split_assessment.*`, `02_requirements/CHG-nnn/series/` and `02_requirements/CHG-nnn/rN/`.
+- Files go under the change: `4_changes/CHG-nnn/2_work/split_assessment.*`, `4_changes/CHG-nnn/2_work/series` and `4_changes/CHG-nnn/3_deliverables/releases/R<n>`.
 - `--close rN` with it closes a derived sub-release once all its stories are Done and its specs and stories are current (what it delivered becomes preserved behavior in the later releases); `--move` with it moves a unit inside the change's series (the same checks as the project's; a closed release is not touched, and the derivations it makes old come back as `stale_derivations`).
 - MCP: `change`.
 
@@ -1337,12 +1402,12 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **Writes.**
 
-- `--assess`: `01_discovery/split_assessment.md` and `.json`.
-- `--propose`: `02_requirements/series/proposal.json`.
-- `--confirm`: `02_requirements/series/partition.json`, `index.md`, one `02_requirements/rN/project-brief.md` per release; opens `GAP-SPLIT-CLIENT` for the client's confirmation (an operational item: it does not hold the derivation of r1 nor stop the first `--move`).
-- `--move`: the partition, the recompiled series, `02_requirements/series/scope_changes.md` and its JSON.
-- `--close`: the close in `partition.json` and `02_requirements/series/release-guide.md`.
-- With `--change CHG-NNN`, the files of `--assess`, `--propose` and `--confirm` under the change (`01_discovery/CHG-nnn/`, `02_requirements/CHG-nnn/series/` with its `release-guide.md` in the change's language, and `02_requirements/CHG-nnn/rN/project-brief.md`); the client's confirmation opens `GAP-SPLIT-CLIENT` in the gaps of the change.
+- `--assess`: `2_work/series/split_assessment.md` and `.json`.
+- `--propose`: `.sentinel/state/series/proposal.json`.
+- `--confirm`: `.sentinel/state/series/partition.json`, `index.md`, one `3_deliverables/releases/R<n>/project-brief.md` per release; opens `GAP-SPLIT-CLIENT` for the client's confirmation (an operational item: it does not hold the derivation of r1 nor stop the first `--move`).
+- `--move`: the partition, the recompiled series, `2_work/series/scope_changes.md` and its JSON.
+- `--close`: the close in `partition.json` and `3_deliverables/releases/release-guide.md`.
+- With `--change CHG-NNN`, the files of `--assess`, `--propose` and `--confirm` under the change (`4_changes/CHG-nnn/2_work`, `4_changes/CHG-nnn/2_work/series` with its `release-guide.md` in the change's language, and `4_changes/CHG-nnn/3_deliverables/releases/R<n>/project-brief.md`); the client's confirmation opens `GAP-SPLIT-CLIENT` in the gaps of the change.
 
 **Refuses when.** Nothing is stored in either case.
 
@@ -1388,11 +1453,11 @@ The modes are mutually exclusive; giving none or two is exit 2.
 | `--trace` | flag | | Mode: store one screen's trace. Needs `--source`. |
 | `--manual` | flag | | Mode: merge the user manual. Needs `--source`. |
 | `--source` | `F-NN` (`--inventory`) or a JSON file (`--trace`, `--manual`) | none | `--inventory`: only this prototype (with `--change`, a row of that change). `--trace`/`--manual`: the payload. |
-| `--change` | `CHG-NNN` | none | Works the prototype of one change: only the `diseno_nuevo` rows of that change (a render loaded with `--derived-from` counts as one), and the files go under `02_requirements/CHG-nnn/prototype/`. The trace anchors cite the deliverable of the change and a trace's open gap is a gap of the change. Without it the project command is unchanged. |
+| `--change` | `CHG-NNN` | none | Works the prototype of one change: only the `diseno_nuevo` rows of that change (a render loaded with `--derived-from` counts as one), and the files go under `4_changes/CHG-nnn/2_work/prototype`. The trace anchors cite the deliverable of the change and a trace's open gap is a gap of the change. Without it the project command is unchanged. |
 
-**Reads.** The redacted prototype copies under `00_raw/`; the inventory; for `--trace`, the brief v2.
+**Reads.** The redacted prototype copies under `1_sources`; the inventory; for `--trace`, the brief v2.
 
-**Writes.** `02_requirements/prototype/inventory.json` and `inventory.md`; `02_requirements/prototype/trace/F-NN-SN.json` and `trace.md`; `02_requirements/prototype/manual.md`. With `--change`, the same files under `02_requirements/CHG-nnn/prototype/`.
+**Writes.** `.sentinel/state/prototype/inventory.json` and `inventory.md`; `.sentinel/state/prototype/trace/F-NN-SN.json` and `trace.md`; `3_deliverables/prototype/manual.md`. With `--change`, the same files under `4_changes/CHG-nnn/2_work/prototype`.
 
 **Refuses when.** No ingested HTML prototype for `--inventory`, `--manual` or `--trace` before an inventory, or `--trace` without a compiled brief → exit 4. `--trace`/`--manual` without `--source`, a `--source` file that does not exist, or a refused payload (every finding listed) → exit 3. With `--inventory`, `--source` is a source id (`F-NN`), not a path.
 
@@ -1440,7 +1505,7 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **`--change` in detail.**
 
-- The runtime writes the lens view (`01_discovery/CHG-nnn/coherence/view.md`: the request, the border, the decided surfaces and the harvest, placed at the places of a brief v2) and the deterministic checks (`checks.json`); the agent reads the view and reports the crosses.
+- The runtime writes the lens view (`4_changes/CHG-nnn/2_work/coherence/view.md`: the request, the border, the decided surfaces and the harvest, placed at the places of a brief v2) and the deterministic checks (`checks.json`); the agent reads the view and reports the crosses.
 - It is ready once the cross-reads and new surfaces of the change are decided.
 - Without `--source` or `--skip` it only refreshes the view and reports the checks.
 - Recording is all or nothing: one rejected cross rejects the whole file and writes nothing.
@@ -1449,7 +1514,7 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **Reads.** The JSON; the PRD and specs (default) or the brief v2 (other modes).
 
-**Writes.** Default: `03_specs/self_review/` (copy, `self_review_report.md`, `decision_register.md`) and `01_discovery/gaps.md` when gaps are accepted. `--sufficiency`: gaps and `01_discovery/sufficiency_log.md`. `--crosses`: gaps and `01_discovery/cross_review_log.md`. `--crosses --change`: `01_discovery/CHG-nnn/coherence/` (`view.md`, `checks.json`, `coherence.json`, `coherence.md` and the submitted copy) and the change's `gaps.md`. A change that moves after the reading makes it stale, and `/next --change` asks for it again.
+**Writes.** Default: `2_work/self_review` (copy, `self_review_report.md`, `decision_register.md`) and `2_work/gaps.md` when gaps are accepted. `--sufficiency`: gaps and `2_work/sufficiency_log.md`. `--crosses`: gaps and `2_work/cross_review_log.md`. `--crosses --change`: `4_changes/CHG-nnn/2_work/coherence` (`view.md`, `checks.json`, `coherence.json`, `coherence.md` and the submitted copy) and the change's `gaps.md`. A change that moves after the reading makes it stale, and `/next --change` asks for it again.
 
 **Refuses when.** Default mode before `/specs` or before `/ingest` → exit 4. `--sufficiency` or `--crosses` without a compiled brief → exit 4; `--crosses --change` before the cross-reads and new surfaces of the change are decided → exit 4. A refused payload, a missing `--source`, or `--skip` with no `--reason` → exit 3.
 
@@ -1491,17 +1556,17 @@ The modes are mutually exclusive; giving none or two is exit 2.
 
 **`--change` in detail.**
 
-- one `SPEC-U` unit per `ADDED`, `MODIFIED` or `REMOVED` row of `02_requirements/CHG-nnn/requirements.md`, with the line citation of its element (`path:Lnn-Lmm`) and the headings in the language of the change, and a `specs.md` organized by functionality: one `FUN-nn` section per surface with eight blocks of registered data (`sin dato registrado` when there is none) and a traceability table (unit, REQ-EARS, element, citation, surface, GAP); `UNCHANGED` rows are listed as preserved behavior.
-- It also writes the PRD of the change (`03_specs/CHG-nnn/prd.md`) from the current consolidated final export; without one the result says `prd_skipped`.
+- one `SPEC-U` unit per `ADDED`, `MODIFIED` or `REMOVED` row of `4_changes/CHG-nnn/3_deliverables/brief/requirements.md`, with the line citation of its element (`path:Lnn-Lmm`) and the headings in the language of the change, and a `specs.md` organized by functionality: one `FUN-nn` section per surface with eight blocks of registered data (`sin dato registrado` when there is none) and a traceability table (unit, REQ-EARS, element, citation, surface, GAP); `UNCHANGED` rows are listed as preserved behavior.
+- It also writes the PRD of the change (`4_changes/CHG-nnn/3_deliverables/prd/prd.md`) from the current consolidated final export; without one the result says `prd_skipped`.
 - No maturity run, and nothing of the project's is touched.
 - Unit ids are stable across re-runs.
-- With a confirmed series of the change, `--release rN` goes with it: it derives the units that release owns (same `SPEC-U` ids) into `03_specs/CHG-nnn/rN/`, and what an earlier closed release delivered reads as preserved behavior ("entregado en rM"), never as units.
+- With a confirmed series of the change, `--release rN` goes with it: it derives the units that release owns (same `SPEC-U` ids) into `4_changes/CHG-nnn/3_deliverables/releases/R<n>/specs`, and what an earlier closed release delivered reads as preserved behavior ("entregado en rM"), never as units.
 
-**Re-runs `/maturity` first.** `/specs` evaluates maturity again before it generates anything, so the `BLOCKED` refusal reflects the gaps as they are now, not the last `/maturity` you ran. That run rewrites `01_discovery/requirement_maturity_report.md` and `development_readiness.json`, may recompile `02_requirements/project-brief.md` (or open `GAP-BRIEF-PROFILE` on a brief v2 with unconfirmed settings), and sets phase and health as `/maturity` does.
+**Re-runs `/maturity` first.** `/specs` evaluates maturity again before it generates anything, so the `BLOCKED` refusal reflects the gaps as they are now, not the last `/maturity` you ran. That run rewrites `2_work/requirement_maturity_report.md` and `development_readiness.json`, may recompile `3_deliverables/brief/project-brief.md` (or open `GAP-BRIEF-PROFILE` on a brief v2 with unconfirmed settings), and sets phase and health as `/maturity` does.
 
-**Reads.** The brief, `02_requirements/requirements.md`, confirmed answers, decisions, local memory.
+**Reads.** The brief, `3_deliverables/brief/requirements.md`, confirmed answers, decisions, local memory.
 
-**Writes.** `03_specs/prd.md`, `03_specs/specs.md`, `03_specs/units/SPEC-U-NNN.md`, `08_context_packs/specs_generation.json`, plus what the `/maturity` run writes. With `--release`, under `03_specs/rN/`. With `--change CHG-nnn` (the maturity run does not apply): `03_specs/CHG-nnn/specs.md` (by functionality), `03_specs/CHG-nnn/units/SPEC-U-NNN.md` and `03_specs/CHG-nnn/change_specs_report.json` (with the `functionalities`) and, when a current final export exists, `03_specs/CHG-nnn/prd.md` (the specs are stale when that final is replaced); a unit whose row was superseded is removed on the next run. With `--change --release rN`: `03_specs/CHG-nnn/rN/specs.md` and `03_specs/CHG-nnn/rN/units/`.
+**Writes.** `3_deliverables/prd/prd.md`, `3_deliverables/specs/specs.md`, `3_deliverables/specs/units/SPEC-U-NNN.md`, `.sentinel/state/specs/specs_generation.json`, plus what the `/maturity` run writes. With `--release`, under `3_deliverables/releases/R<n>/specs`. With `--change CHG-nnn` (the maturity run does not apply): `4_changes/CHG-nnn/3_deliverables/specs/specs.md` (by functionality), `4_changes/CHG-nnn/3_deliverables/specs/units/SPEC-U-NNN.md` and `.sentinel/state/changes/CHG-nnn/specs/change_specs_report.json` (with the `functionalities`) and, when a current final export exists, `4_changes/CHG-nnn/3_deliverables/prd/prd.md` (the specs are stale when that final is replaced); a unit whose row was superseded is removed on the next run. With `--change --release rN`: `4_changes/CHG-nnn/3_deliverables/releases/R<n>/specs/specs.md` and `4_changes/CHG-nnn/3_deliverables/releases/R<n>/specs/units`.
 
 **Refuses when.** Phase `initialized` → exit 4. Maturity `BLOCKED` → exit 4. `drift_gate.strict` with a stale foundation → exit 4. `specs_gate.strict` below the threshold → exit 4. With `--change`: the change has no brief (`/brief --change` first), blocking gaps are still open, or it has no `ADDED`, `MODIFIED` or `REMOVED` rows → exit 4; `--change --release rN` without a confirmed series of the change → exit 4; a unit owned by two releases or by none (the message names it and the releases), a release the series does not have, or a closed one → exit 3. A plain `/specs` in a workspace that only has changes → exit 4, naming the change.
 
@@ -1536,11 +1601,11 @@ In chat: "compose the PRD of this change"; behind it `/compose ALTA_PROV --sourc
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--source` | a JSON file | required | `blocks[]`, each with a PRD section and cited paragraphs. Written with the `sentinel-compose` skill. |
-| `--change` | `CHG-NNN` | none | Composes onto `03_specs/CHG-nnn/prd.md` (written by `/specs --change`; before that the command refuses and names it). Blocks and report go to `03_specs/CHG-nnn/compositions/`, and `/specs --change` keeps them when it regenerates the PRD. `/compose` without it does not touch the PRD of a change. `--release` is not accepted. |
+| `--change` | `CHG-NNN` | none | Composes onto `4_changes/CHG-nnn/3_deliverables/prd/prd.md` (written by `/specs --change`; before that the command refuses and names it). Blocks and report go to `4_changes/CHG-nnn/2_work/compositions`, and `/specs --change` keeps them when it regenerates the PRD. `/compose` without it does not touch the PRD of a change. `--release` is not accepted. |
 
-**Reads.** The JSON, `03_specs/prd.md` and the evidence in `00_raw/`, `01_discovery/`, `02_requirements/`, `07_changes/`.
+**Reads.** The JSON, `3_deliverables/prd/prd.md` and the evidence in `1_sources`, `2_work`, `3_deliverables/brief`, `1_sources`.
 
-**Writes.** `03_specs/prd.md` (an `Agent Composition` subsection), `03_specs/compositions/` (copy, `accepted_blocks.json`, `composition_report.md`). A later `/specs` reapplies still-valid blocks and writes `regeneration_report.md`.
+**Writes.** `3_deliverables/prd/prd.md` (an `Agent Composition` subsection), `2_work/compositions` (copy, `accepted_blocks.json`, `composition_report.md`). A later `/specs` reapplies still-valid blocks and writes `regeneration_report.md`.
 
 **Refuses when.** No PRD yet (before `/specs`) → exit 4. The payload is not a JSON object with a `blocks` array, or no block is accepted → exit 3; the message lists why each block was refused and only `composition_report.md` is written: the PRD, the payload archive, state and the graph are untouched.
 
@@ -1558,7 +1623,7 @@ In chat: "compose the PRD of this change"; behind it `/compose ALTA_PROV --sourc
 
 **Type.** Mutating. With `--change` for a change; without it on the request of the project when that request writes element ids (RN-, CA-, HU-, PD-; a section titled Acceptance criteria, or a loose "Regla 3", does not count), the project has no specs yet and its brief is v2. A project already at specs, backlog or quality keeps its step unless an inventory or a cross-read exists.
 
-**In chat for a project.** Say "the brief has contradictions with the prototype, cross them" or "cross the request with itself". The assistant reads both sides whole and writes the claims file; underneath it runs `/cross ALTA_PROV --kind diseno --claims cruce_diseno.md` and `/cross ALTA_PROV --kind contradicciones --claims cruce_contradicciones.md`. The same rules apply (verbatim quotes of the right role, a rejected file records nothing). The records go to `01_discovery/crosses/` and the questions they open to the `01_discovery/gaps.md` of the project with their exact id (`GAP-DIS-`, `GAP-SRD-`, `GAP-SED-`, `GAP-CON-`): two contradictions about one topic stay two questions. The design is the prototype loaded with `/sources --load PATH --role diseno_nuevo`; the baseline is read after `/harvest PROJECT_ID --source PATH` (waived when none is loaded). A project has no border: `--accept-new` and `--decline-new` are refused without `--change`, and so is a request without ids (the refusal says to go on with `/next`). `/next` names the step `crosses`.
+**In chat for a project.** Say "the brief has contradictions with the prototype, cross them" or "cross the request with itself". The assistant reads both sides whole and writes the claims file; underneath it runs `/cross ALTA_PROV --kind diseno --claims cruce_diseno.md` and `/cross ALTA_PROV --kind contradicciones --claims cruce_contradicciones.md`. The same rules apply (verbatim quotes of the right role, a rejected file records nothing). The records go to `.sentinel/state/crosses` and the questions they open to the `2_work/gaps.md` of the project with their exact id (`GAP-DIS-`, `GAP-SRD-`, `GAP-SED-`, `GAP-CON-`): two contradictions about one topic stay two questions. The design is the prototype loaded with `/sources --load PATH --role diseno_nuevo`; the baseline is read after `/harvest PROJECT_ID --source PATH` (waived when none is loaded). A project has no border: `--accept-new` and `--decline-new` are refused without `--change`, and so is a request without ids (the refusal says to go on with `/next`). `/next` names the step `crosses`.
 
 **Use it when.** `/next --change` asks for the cross-reads (`crosses`) or for the decision on the new surfaces (`cross_new_surfaces`), or when `/status --change` shows a cross-read as missing or stale.
 
@@ -1632,7 +1697,7 @@ A request quote must be in a source with the role `pedido`, a design quote in on
 
 **Reads.** The request and the design (roles `pedido` and `diseno_nuevo`), the harvest of the change and its border.
 
-**Writes.** Under `01_discovery/CHG-nnn/crosses/`: one JSON per cross-read, the submitted copies and the report `crosses.md`; the questions of the change; the border when a new surface is accepted.
+**Writes.** Under `.sentinel/state/changes/CHG-nnn/crosses`: one JSON per cross-read, the submitted copies and the report `crosses.md`; the questions of the change; the border when a new surface is accepted.
 
 **Refuses when.** The change is unknown; `--kind` is not one of the three; a quote is not in a source of its role or the claim does not fit its tag; there is no source with the role `diseno_nuevo` for a design cross-read; a waiver has no reason or targets a cross-read already done; the border is still open (GAP-SCOPE) when a surface is accepted; the candidate is unknown or the type or name is invalid.
 
@@ -1648,7 +1713,7 @@ A request quote must be in a source with the role `pedido`, a design quote in on
 
 **Type.** Mutating. With `--change` for a change; without it on the request of the project when that request writes element ids (RN-, CA-, HU-, PD-; a section titled Acceptance criteria, or a loose "Regla 3", does not count), the project has no specs yet and its brief is v2. A project already at specs, backlog or quality keeps its step unless an inventory or a cross-read exists.
 
-**On the project.** In chat: "the brief has numbered rules and criteria: go through each one and propose what it becomes". Underneath, `/extract ALTA_PROV`, `/extract ALTA_PROV --proposals proposals.md`, `/extract ALTA_PROV --confirm all` and the other options work as for a change, with these differences: the files are in `02_requirements/extraction/`; every statement is ADDED (a `Delta` is optional and only `ADDED` is accepted, there is no `Superficie` check and no `Afecta`); the confirmed rows enter the EARS table of `02_requirements/requirements.md` with `EXT:<element>` in the source cell and the global numbering (a retired row goes to `02_requirements/extraction/retired_ears.md`, so no id is reused); the brief v2 transcribes the confirmed sections and rows, and a brief compiled before the extraction is asked to be compiled again. The project offers it whenever its request has an element with an id, or an inventory or a cross-read exists, with or without a compiled brief; a request without ids sees nothing new, and `--consolidate`, `--confirm-replacement`, `--keep-text`, `--accept-new` and `--decline-new` stay with `--change`. `/next` names the steps `extract_inventory`, `extract_proposals`, `extract_confirm`, `extract_orphans` and `extract_verify`.
+**On the project.** In chat: "the brief has numbered rules and criteria: go through each one and propose what it becomes". Underneath, `/extract ALTA_PROV`, `/extract ALTA_PROV --proposals proposals.md`, `/extract ALTA_PROV --confirm all` and the other options work as for a change, with these differences: the files are in `2_work/extraction`; every statement is ADDED (a `Delta` is optional and only `ADDED` is accepted, there is no `Superficie` check and no `Afecta`); the confirmed rows enter the EARS table of `3_deliverables/brief/requirements.md` with `EXT:<element>` in the source cell and the global numbering (a retired row goes to `2_work/extraction/retired_ears.md`, so no id is reused); the brief v2 transcribes the confirmed sections and rows, and a brief compiled before the extraction is asked to be compiled again. The project offers it whenever its request has an element with an id, or an inventory or a cross-read exists, with or without a compiled brief; a request without ids sees nothing new, and `--consolidate`, `--confirm-replacement`, `--keep-text`, `--accept-new` and `--decline-new` stay with `--change`. `/next` names the steps `extract_inventory`, `extract_proposals`, `extract_confirm`, `extract_orphans` and `extract_verify`.
 
 **Use it when.** `/next --change` says to inventory the request, to propose the treatment of each element, to confirm the extraction, to complete the partial readings or to cover what is preserved.
 
@@ -1677,7 +1742,7 @@ A request quote must be in a source with the role `pedido`, a design quote in on
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
 | `--change` | `CHG-NNN` | none | The change whose request is extracted; without it, the request of the project. An unknown change is refused. |
-| `--proposals` | path | none | Record the cited proposals of a file kept outside `02_requirements`. |
+| `--proposals` | path | none | Record the cited proposals of a file kept outside `3_deliverables/brief`. |
 | `--confirm` | a section or `all` | none | Confirm every proposal of a section (or all of them), except what is flagged. |
 | `--confirm-item` | element id | none | Confirm one proposal, flagged or not. |
 | `--reject-item` | element id | none | Take one element back to pending. Needs `--reason`; its rows are superseded. |
@@ -1692,7 +1757,7 @@ A request quote must be in a source with the role `pedido`, a design quote in on
 | `--keep-text` | element id | none | Keep the request text for an element a closed decision touches. Needs `--gap` (the decision) and `--reason` (the BA's words). |
 | `--gap` | `GAP-…` | none | Only with `--keep-text`: the closed decision. |
 
-With no option it inventories the request and writes the worksheet `02_requirements/CHG-nnn/extraction/proposals_template.md`. `--proposals`, `--confirm`, `--confirm-item`, `--reject-item`, `--verify`, `--verify-result`, `--consolidate`, `--confirm-replacement` and `--keep-text` are alternatives: more than one is an error (exit 3). The inventory also writes the reading plan `extraction/reading_plan.md` (the request in batches of up to 60000 characters, with the lines of each source).
+With no option it inventories the request and writes the worksheet `4_changes/CHG-nnn/2_work/extraction/proposals_template.md`. `--proposals`, `--confirm`, `--confirm-item`, `--reject-item`, `--verify`, `--verify-result`, `--consolidate`, `--confirm-replacement` and `--keep-text` are alternatives: more than one is an error (exit 3). The inventory also writes the reading plan `extraction/reading_plan.md` (the request in batches of up to 60000 characters, with the lines of each source).
 
 **The proposals file.** One block per element, headed by its id. Copy the worksheet, complete it and record it:
 
@@ -1728,19 +1793,19 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 | `Decisión` | `Decision` | The closed decisions of the change (`GAP-...`) the proposal rests on. Unknown or clashing ones are refused; a clash opens a `GAP-CHQ-*` question for the BA. |
 | `Marca` | `Flag` | `divergencia`, `contradiccion` or `sin_respaldo`, with a note. |
 
-**What is flagged is not confirmed in bulk.** A proposal carries a flag when it contradicts the baseline, diverges from it, has no support, touches an open gap, leaves lines of its element uncovered, is a partial reading or came back from a verification with `difiere`. `--confirm` and `--confirm all` hold those back and say how many; each one is confirmed on its own with `--confirm-item ID`, after the BA has read it in `02_requirements/CHG-nnn/extraction/review.md`, or taken out with `--reject-item ID --reason TEXT`. A partial reading or one with uncovered lines is not confirmed even one by one: the refusal names the lines still to read (for example `69-78`). Complete the reading, record the proposal again with the full `Líneas` and `Lectura: completa`, and confirm.
+**What is flagged is not confirmed in bulk.** A proposal carries a flag when it contradicts the baseline, diverges from it, has no support, touches an open gap, leaves lines of its element uncovered, is a partial reading or came back from a verification with `difiere`. `--confirm` and `--confirm all` hold those back and say how many; each one is confirmed on its own with `--confirm-item ID`, after the BA has read it in `4_changes/CHG-nnn/2_work/extraction/review.md`, or taken out with `--reject-item ID --reason TEXT`. A partial reading or one with uncovered lines is not confirmed even one by one: the refusal names the lines still to read (for example `69-78`). Complete the reading, record the proposal again with the full `Líneas` and `Lectura: completa`, and confirm.
 
-**The reading plan.** The inventory writes `02_requirements/CHG-nnn/extraction/reading_plan.md` and `reading_plan.json`: the elements in batches of up to 60000 characters, each with its lines. The agent reads one batch at a time and `/status --change` shows `reading_plan.text` (for example `lote 1 de 1`).
+**The reading plan.** The inventory writes `4_changes/CHG-nnn/2_work/extraction/reading_plan.md` and `reading_plan.json`: the elements in batches of up to 60000 characters, each with its lines. The agent reads one batch at a time and `/status --change` shows `reading_plan.text` (for example `lote 1 de 1`).
 
 **Verification.** `--verify` draws a reproducible sample of confirmed elements to `extraction/verify/NNN-muestra.md` (5 % of the confirmed, at least 10; `--sample N` sets the size; elements confirmed without a line check come first). Re-read each against the request and answer under `## Resultados`, one line per element: `- ID: igual` or `- ID: difiere — nota`. `--verify-result PATH` records all the answers or none; each `difiere` takes its element back to proposed (`reopened`) with a `verify` flag, and it is confirmed again only with a proposal that differs from the one that was reopened (`--confirm-item` on the same proposal is refused, and re-submitting the same block keeps the mark), and the mark goes away with that confirmation. A change with more than 100 elements and no verification that covers its confirmations (its sample saw at least 80 % of what is confirmed now) gets a `verification_missing` warning, and `/next --change` says `extract_verify` before `brief`; it does not block the verdict. Items confirmed before the line check existed (no `Líneas`) are listed as `legacy_confirmed` and keep the verdict from `READY`.
 
 **You get.** `action` (`inventory`, `proposals`, `confirm` or `reject`), `coverage` (`total`, `covered`, `pending`, `proposed`, `flagged`, `by_kind`, `text`), `next_step` and a one-line `message`. The inventory also gives `split` (the sections divided into parts) and `reading_plan`. The proposals phase also lists `recorded`, `rejected` (with the reason of each) and `flagged`; the confirmation phase lists `confirmed`, `held`, `invalid` and the EARS rows added, updated or superseded. On the project (no `--change`) it also lists `coverage_questions` when a confirmed row looks like a rule already answered as a gap (0.54.0): one `GAP-COV-*` question per pair, high and blocking, asking "one rule or two?" (A keep the gap answer's wording, B keep the extraction row's, C keep both), and `rules_already_decided` for a row word for word the same as a gap-answer rule, which is not written twice. `--verify` lists the sampled ids and `--verify-result` the `reopened` ones.
 
-**Consolidating.** A closed decision linked to an element (by the element or by a line it quotes) that does not choose an option keeping the request text leaves the element **pending to consolidate**. Resolve it one of two ways: write the text with the decision applied (`--consolidate`, then `--confirm-replacement ID` one by one) or keep the request text (`--keep-text ID --gap GAP --reason TEXT`). A number, amount, date, percentage or id that is neither in the element nor in the answer, or a lost or added `no`/`sin`/`nunca`, is refused unless the block says `Tipo: extension`. `--keep-text` is for a decision that changes the content and whose request text the BA keeps anyway; it is refused when the option already keeps the text or takes the element out of the change (propose a discard). The internal table `01_discovery/CHG-nnn/consolidation_control.md|json` lists every element as included, modified, excluded or pending; `/status --change` shows `consolidation` and `/next --change` says `consolidate` or `consolidate_confirm`. `/export --final` is refused while an element is pending.
+**Consolidating.** A closed decision linked to an element (by the element or by a line it quotes) that does not choose an option keeping the request text leaves the element **pending to consolidate**. Resolve it one of two ways: write the text with the decision applied (`--consolidate`, then `--confirm-replacement ID` one by one) or keep the request text (`--keep-text ID --gap GAP --reason TEXT`). A number, amount, date, percentage or id that is neither in the element nor in the answer, or a lost or added `no`/`sin`/`nunca`, is refused unless the block says `Tipo: extension`. `--keep-text` is for a decision that changes the content and whose request text the BA keeps anyway; it is refused when the option already keeps the text or takes the element out of the change (propose a discard). The internal table `4_changes/CHG-nnn/2_work/consolidation_control.md|json` lists every element as included, modified, excluded or pending; `/status --change` shows `consolidation` and `/next --change` says `consolidate` or `consolidate_confirm`. `/export --final` is refused while an element is pending.
 
 **Reads.** The loaded request (role `pedido`), the border and gaps of the change.
 
-**Writes.** Under `02_requirements/CHG-nnn/extraction/`: the inventory, the worksheet, the reading plan, `proposals.json`, `consolidation.json`, `review.md`, the verification samples and the submitted files, and `01_discovery/CHG-nnn/consolidation_control.md|json`; the EARS rows of the change and the sections of its brief.
+**Writes.** Under `4_changes/CHG-nnn/2_work/extraction`: the inventory, the worksheet, the reading plan, `proposals.json`, `consolidation.json`, `review.md`, the verification samples and the submitted files, and `4_changes/CHG-nnn/2_work/consolidation_control.md|json`; the EARS rows of the change and the sections of its brief.
 
 **Refuses when.** The change is unknown; the border is not closed yet (answer GAP-SCOPE first); proposals are recorded before the inventory exists or after the request changed (run `/extract` again); a proposal has no verbatim quote, no `Líneas` (or lines outside its element) or names a surface outside the border.
 
@@ -1752,7 +1817,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Ask it like this.** Tell the assistant: "Give me the brief for the client as a file."
 
-**What it does.** Writes a shareable copy of an artifact under `08_context_packs/exports/`. An export of the brief, PRD or a context request with pending marks is stamped as a draft; `--final` refuses until none remain.
+**What it does.** Writes a shareable copy of an artifact under `3_deliverables/exports`. An export of the brief, PRD or a context request with pending marks is stamped as a draft; `--final` refuses until none remain.
 
 **Type.** Mutating.
 
@@ -1783,7 +1848,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 | `--format` (alias `--fmt`) | `md`, `mdx`, `interview`, `faq` | `md` | `mdx` only for `prd`; `interview` and `faq` only for `gaps`. |
 | `--domain` | a context-request domain | none | Required with `--artifact context-request`. |
 | `--final` | flag | off | Refuse while pending marks remain. |
-| `--change` | `CHG-NNN` | none | Export the brief or the gaps (`md`, `interview`) of one change to `08_context_packs/exports/CHG-nnn-<name>`; the project's exports are untouched. Details below. |
+| `--change` | `CHG-NNN` | none | Export the brief or the gaps (`md`, `interview`) of one change to its own `4_changes/CHG-nnn/3_deliverables/exports/<name>`; the project's exports are untouched. Details below. |
 
 **`--change` in detail.**
 
@@ -1802,10 +1867,10 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 | Format | Writes | Notes |
 |---|---|---|
-| `md` | `08_context_packs/exports/<file>.md` | A copy; with pending marks, a draft banner under the title. |
-| `mdx` | `08_context_packs/exports/prd-mdx/` (`index.mdx`, `blocks.json`, `README.md`) | For an offline renderer you already control. |
-| `interview` | `08_context_packs/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers. Never gated. |
-| `faq` | `08_context_packs/exports/gaps-faq.md` | Confirmed closures as questions and answers. Never gated by `--final`. |
+| `md` | `3_deliverables/exports<file>.md` | A copy; with pending marks, a draft banner under the title. |
+| `mdx` | `3_deliverables/exports/prd-mdx` (`index.mdx`, `blocks.json`, `README.md`) | For an offline renderer you already control. |
+| `interview` | `3_deliverables/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers. Never gated. |
+| `faq` | `3_deliverables/exports/gaps-faq.md` | Confirmed closures as questions and answers. Never gated by `--final`. |
 
 **Reads.** The artifact.
 
@@ -1814,13 +1879,13 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 **Refuses when.**
 
 - `--final` with blocking pending marks → exit 4. Domain marks in a brief v2 do not block (see below).
-- `faq` when `gaps.md` exists but neither `01_discovery/decisions.md` nor `identity_seeds.md` does → exit 4. `/ingest` writes both, so after it `faq` does not refuse: with no confirmed answer yet, the file says the FAQ is empty.
+- `faq` when `gaps.md` exists but neither `2_work/decisions.md` nor `identity_seeds.md` does → exit 4. `/ingest` writes both, so after it `faq` does not refuse: with no confirmed answer yet, the file says the FAQ is empty.
 - The source artifact was never generated (`interview` or `faq` before `/ingest`, since `gaps.md` is not there yet; a context request nobody made) → exit 4, and the next step names the command that produces it.
 - A format that does not fit the artifact, `context-request` without `--domain`, or a secret found in the output → exit 3.
 
 **You get.** The path, `deliverable` (`working`, `draft` or `final`), `pending_marks` (the blocking count) and, when there are any, `deferred_marks`.
 
-**How marks are counted.** `/export` and `/validate` count the same way. For a brief v2, the count comes from `02_requirements/brief_compile_report.json` when it exists, so it is the brief's own "Ready to build" number. Client marks (`⏳ PENDING`) block. Domain marks (`⏳ PENDING DOMAIN`) can wait: they are reported as `deferred_marks` and do not block `--final`. In the brief of a change (`--change`), a `⏳ PENDING EXTRACTION` mark (the request covers a topic and the brief does not hold it yet) is also deferred, but it does block `--final`, and the draft banner and `extraction_pending` name its sections. Without the report, Sentinel reads the brief's body and skips the §0.1 legend and the tables that list the marks. In any other artifact, every `[PENDING …]`, `[POR COMPLETAR]` and `⏳ PENDING` blocks.
+**How marks are counted.** `/export` and `/validate` count the same way. For a brief v2, the count comes from `.sentinel/state/brief/brief_compile_report.json` when it exists, so it is the brief's own "Ready to build" number. Client marks (`⏳ PENDING`) block. Domain marks (`⏳ PENDING DOMAIN`) can wait: they are reported as `deferred_marks` and do not block `--final`. In the brief of a change (`--change`), a `⏳ PENDING EXTRACTION` mark (the request covers a topic and the brief does not hold it yet) is also deferred, but it does block `--final`, and the draft banner and `extraction_pending` name its sections. Without the report, Sentinel reads the brief's body and skips the §0.1 legend and the tables that list the marks. In any other artifact, every `[PENDING …]`, `[POR COMPLETAR]` and `⏳ PENDING` blocks.
 
 **Next step.** Share the file. Bring answers back with `/resolve-gaps` or `/sync`.
 
@@ -1862,26 +1927,26 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **`--change` in detail.**
 
-- vertical slices by functionality and Delta of `03_specs/CHG-nnn/` (`ADDED`, `MODIFIED` or `REMOVED`; a group of more than `story_size.max_units`, 5, units is split with SPIDR; a `REMOVED` slice over only not-implemented stories makes none), plus an enabler per new surface the stories use, under the epic `EPIC-CHG-nnn`, each story listing its `source_units` and with the `UNCHANGED` rows of the change as pass-to-pass criteria.
+- vertical slices by functionality and Delta of `4_changes/CHG-nnn/3_deliverables/specs` (`ADDED`, `MODIFIED` or `REMOVED`; a group of more than `story_size.max_units`, 5, units is split with SPIDR; a `REMOVED` slice over only not-implemented stories makes none), plus an enabler per new surface the stories use, under the epic `EPIC-CHG-nnn`, each story listing its `source_units` and with the `UNCHANGED` rows of the change as pass-to-pass criteria.
 - Existing stories that a `MODIFIED` or `REMOVED` row says it affects (`Afecta`) become `Stale` or get a change request.
 - No maturity run; the project's epic and phase are not touched and its stories are not rewritten (only their status becomes `Stale`, or they gain the `modificada_por` frontmatter key).
 - `--story-format` and the config `story_format` apply; `--with-task-seeds` is refused.
-- With a confirmed series of the change, `--release rN` goes with it: the stories of that release (canonical `04_backlog/US-nnn.md`; `04_backlog/CHG-nnn/rN/` holds `stories.md`, their ids linked to those files, never copies, and `SLICE-PLAN.md`) come from the units `/specs --change --release rN` wrote, and `EPIC-CHG-nnn` lists the stories of every derived release.
+- With a confirmed series of the change, `--release rN` goes with it: the stories of that release (canonical `3_deliverables/backlog/US-nnn.md`; `4_changes/CHG-nnn/3_deliverables/releases/R<n>/backlog` holds `stories.md`, their ids linked to those files, never copies, and `SLICE-PLAN.md`) come from the units `/specs --change --release rN` wrote, and `EPIC-CHG-nnn` lists the stories of every derived release.
 - Once the change's series is confirmed, `--change` without `--release` is refused (exit 4) and names the release to derive; the stories of a plain backlog the change already had are reused, never duplicated.
 
 **Re-runs `/maturity` first**, like `/specs`: the `BLOCKED` refusal is computed fresh, and the maturity report, the readiness matrix and the brief may be rewritten.
 
-**Reads.** `03_specs/units/`, the spec, the slicing model, domain context.
+**Reads.** `3_deliverables/specs/units`, the spec, the slicing model, domain context.
 
-**Writes.** `04_backlog/EPIC-001.md` (and `EPIC-002-cross-cutting-enablers.md` when needed), `04_backlog/US-NNN.md`, `04_backlog/BACKLOG.md`, `04_backlog/SLICE-PLAN.md`, `04_backlog/acceptance_criteria_deltas.md` when frozen criteria changed or a story was replaced by a new answer to the same question (the old story goes `Stale` with `replaced_by`; one in progress or `Done` is only flagged, `replacement_review`), `08_context_packs/backlog_generation.json`, `implementation_readiness.json`, `slice_plan.json`. With `--release`, under `04_backlog/rN/` and `08_context_packs/rN/`. With `--change CHG-nnn` (the maturity run does not apply): `04_backlog/EPIC-CHG-nnn.md`, `04_backlog/CHG-nnn/SLICE-PLAN.md`, one `04_backlog/US-NNN.md` per slice (frontmatter `change`, `source_unit`, `source_units`, `delta`; a `change_request` story also has `modifica`), the readiness items of those stories merged into `implementation_readiness.json`, `08_context_packs/CHG-nnn/backlog_generation.json`, `08_context_packs/CHG-nnn/backlog_report.json` and `08_context_packs/CHG-nnn/slice_plan.json`. An existing story that a change request modifies gets `modificada_por` and nothing else.
+**Writes.** `3_deliverables/backlog/EPIC-001.md` (and `EPIC-002-cross-cutting-enablers.md` when needed), `3_deliverables/backlog/US-NNN.md`, `3_deliverables/backlog/BACKLOG.md`, `3_deliverables/backlog/SLICE-PLAN.md`, `3_deliverables/backlog/acceptance_criteria_deltas.md` when frozen criteria changed or a story was replaced by a new answer to the same question (the old story goes `Stale` with `replaced_by`; one in progress or `Done` is only flagged, `replacement_review`), `.sentinel/state/backlog/backlog_generation.json`, `implementation_readiness.json`, `slice_plan.json`. With `--release`, under `3_deliverables/releases/R<n>/backlog` and `.sentinel/cache/releases/r<n>/packs`. With `--change CHG-nnn` (the maturity run does not apply): `3_deliverables/backlog/EPIC-CHG-nnn.md`, `4_changes/CHG-nnn/3_deliverables/backlog/SLICE-PLAN.md`, one `3_deliverables/backlog/US-NNN.md` per slice (frontmatter `change`, `source_unit`, `source_units`, `delta`; a `change_request` story also has `modifica`), the readiness items of those stories merged into `implementation_readiness.json`, `.sentinel/state/changes/CHG-nnn/backlog/backlog_generation.json`, `.sentinel/state/changes/CHG-nnn/backlog/backlog_report.json` and `.sentinel/state/changes/CHG-nnn/backlog/slice_plan.json`. An existing story that a change request modifies gets `modificada_por` and nothing else.
 
 **Refuses when.** Phase `initialized`, health `DIRTY` (except when only the backlog is stale after a knowledge change; see [preflight](#2-preflight)), maturity `BLOCKED`, privacy scan in `block` mode, `drift_gate.strict` with a stale foundation, or `backlog_gate.strict` with a story failing DoR → exit 4. With `--change`: the change has no specs (`/specs --change` first), blocking gaps are still open, or the specs are not current with the requirements (they changed since `/specs --change`, or they come from a version before 0.32 and have no functionalities) → exit 4; `--change --release rN` without a confirmed series, or before `/specs --change --release rN` → exit 4. A plain `/backlog` in a workspace that only has changes → exit 4, naming the change.
 
-Refinements accepted earlier with `/refine-backlog` are rendered again; one whose story is gone is listed in `04_backlog/refinements/rerender_report.md` and warned on stderr. A story statement is built in the workspace language from its parts: the actor that `GAP-USERS` confirms, the capability and trigger of the unit and the benefit that `GAP-OBJECTIVE` confirms ("Como los analistas de Compras, quiero ..., para que ..."); with no confirmed actor it says "a user" ("usuario").
+Refinements accepted earlier with `/refine-backlog` are rendered again; one whose story is gone is listed in `2_work/refinements/rerender_report.md` and warned on stderr. A story statement is built in the workspace language from its parts: the actor that `GAP-USERS` confirms, the capability and trigger of the unit and the benefit that `GAP-OBJECTIVE` confirms ("Como los analistas de Compras, quiero ..., para que ..."); with no confirmed actor it says "a user" ("usuario").
 
 **You get.** The paths, the story count, foundation warnings and the pre-handoff gate. With `--change`: the epic, the stories, `change_requests`, `stale` and `warnings` (an In Progress or In Review story the change affects is left as it is). The foundation warnings are checked after the run: they name specs that are older than the brief or requirements, never the backlog this run rewrote.
 
-**Next step.** Review `04_backlog/BACKLOG.md`; `/quality`; move stories with `/story-status`. On a brief v2, `/validate` warns about build items of §9.1 that no story covers.
+**Next step.** Review `3_deliverables/backlog/BACKLOG.md`; `/quality`; move stories with `/story-status`. On a brief v2, `/validate` warns about build items of §9.1 that no story covers.
 
 **See also.** [From brief to backlog](05-from-brief-to-backlog.md) · skill `sentinel-backlog`.
 
@@ -1907,11 +1972,11 @@ Refinements accepted earlier with `/refine-backlog` are rendered again; one whos
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite the board's warnings. Recorded under `06_traceability/gate_overrides/`; the gate result itself does not change. |
+| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite the board's warnings. Recorded under `.sentinel/state/gate_overrides`; the gate result itself does not change. |
 
-**Reads.** `04_backlog/US-NNN.md`, `state.json` lifecycle and gates, `implementation_readiness.json`.
+**Reads.** `3_deliverables/backlog/US-NNN.md`, `state.json` lifecycle and gates, `implementation_readiness.json`.
 
-**Writes.** `04_backlog/BACKLOG.md`, `backlog_rollup` in `state.json`; with `--override`, `06_traceability/gate_overrides/`.
+**Writes.** `3_deliverables/backlog/BACKLOG.md`, `backlog_rollup` in `state.json`; with `--override`, `.sentinel/state/gate_overrides`.
 
 **Refuses when.** Privacy scan in `block` mode → exit 4. `--override` with nothing to override, or uncited decisions → exit 3.
 
@@ -1947,7 +2012,7 @@ Refinements accepted earlier with `/refine-backlog` are rendered again; one whos
 | `--story` | `US-NNN` | required | The story. |
 | `--set` | `Draft`, `Ready`, `In Progress`, `In Review`, `Done`, `Blocked`, `Stale` (case-insensitive; `in-progress` also works) | required | The new status. |
 | `--owner` | text | unchanged | The owner. |
-| `--evidence` | a file path | none | Acceptance evidence, copied under `04_backlog/acceptance_evidence/` and traced. Needed for DoD. |
+| `--evidence` | a file path | none | Acceptance evidence, copied under `3_deliverables/backlog/acceptance_evidence` and traced. Needed for DoD. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | A story of one release of a confirmed series. |
 
 Legal transitions:
@@ -1968,7 +2033,7 @@ Moving one story changes no other story: only a real change marks stories `Stale
 
 **Reads.** The story file, `state.json`, the gate config.
 
-**Writes.** `state.json` (lifecycle, gates, criteria freezes), the story's frontmatter and checklists, `04_backlog/status_log.md`, `04_backlog/BACKLOG.md`, the local memory.
+**Writes.** `state.json` (lifecycle, gates, criteria freezes), the story's frontmatter and checklists, `3_deliverables/backlog/status_log.md`, `3_deliverables/backlog/BACKLOG.md`, the local memory.
 
 **Refuses when.** The story does not exist → exit 4. Strict DoR or DoD incomplete → exit 4. Privacy scan in `block` mode → exit 4. Illegal transition, unknown status or a malformed story id → exit 3.
 
@@ -2008,16 +2073,16 @@ In chat: "refine this change's stories"; behind it `/refine-backlog ALTA_PROV --
 **`--change` in detail.**
 
 - targets are stories of the change, units are those the change (and its releases) owns, citations are lines of the change's own text.
-- Opens in `04_backlog/CHG-nnn/refinements/` and leaves the quality audit of the change stale.
+- Opens in `4_changes/CHG-nnn/2_work/refinements` and leaves the quality audit of the change stale.
 - Refuses when the change's backlog is missing or behind its units ("The backlog of CHG-nnn is missing or behind", next `/backlog --change`).
 - `/refine-backlog` without it ignores the stories of a change; in a workspace that only has changes it refuses (no `EPIC-001`, health not clean).
 - `--release` is not accepted.
 
 **Reads.** The JSON, the epic and stories, the evidence.
 
-**Writes.** `04_backlog/EPIC-001.md` and the targeted stories (an `Agent Backlog Refinements` section), `04_backlog/refinements/` (copy, `accepted_refinements.json`, `refinement_report.md`). Proposals accumulate across runs. A proposal already on record with the same content is not added again (its id comes back in `unchanged`), so sending the same file twice changes nothing. A new proposal without `id` gets `BREF-NNN` from its position in the file, or the next free number when that id is taken; a proposal with an explicit `id` already on record replaces it.
+**Writes.** `3_deliverables/backlog/EPIC-001.md` and the targeted stories (an `Agent Backlog Refinements` section), `2_work/refinements` (copy, `accepted_refinements.json`, `refinement_report.md`). Proposals accumulate across runs. A proposal already on record with the same content is not added again (its id comes back in `unchanged`), so sending the same file twice changes nothing. A new proposal without `id` gets `BREF-NNN` from its position in the file, or the next free number when that id is taken; a proposal with an explicit `id` already on record replaces it.
 
-**Refuses when.** Health `DIRTY` or privacy scan in `block` mode → exit 4. No `04_backlog/EPIC-001.md` (`/backlog` has not written an epic yet) → exit 4. A payload that is not a JSON object with `proposals`, or no proposal accepted → exit 3; the message lists why each proposal was refused and only `refinement_report.md` is written: the backlog, the payload archive, state and the graph are untouched. When some are accepted, the refused ones are listed in the same report.
+**Refuses when.** Health `DIRTY` or privacy scan in `block` mode → exit 4. No `3_deliverables/backlog/EPIC-001.md` (`/backlog` has not written an epic yet) → exit 4. A payload that is not a JSON object with `proposals`, or no proposal accepted → exit 3; the message lists why each proposal was refused and only `refinement_report.md` is written: the backlog, the payload archive, state and the graph are untouched. When some are accepted, the refused ones are listed in the same report.
 
 **You get.** `event_id` (the `EVT-nnn` of the refinement, with or without `--change`; `refinement_id` was removed in 0.51.0; with `--change`, `change_id` is the change), the accepted proposals (`accepted`; the ones already on record are listed again in `unchanged`) and the refused ones.
 
@@ -2048,7 +2113,7 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--release` | `rN` | none | Record the feedback in that release of a confirmed series (its backlog, state and files under `<rN>/`); the project health does not change. An unknown release exits 3 with the next step `Run /next PROJECT_ID --release r1.` |
+| `--release` | `rN` | none | Record the feedback in that release of a confirmed series (its backlog and state, and its files under `2_work/releases/R<n>/`); the project health does not change. An unknown release exits 3 with the next step `Run /next PROJECT_ID --release r1.` |
 | `--source` | a JSON file | required | `findings[]` with `type` (`new-dependency`, `gap`, `ac-challenge`, `surface-not-covered`), `story`, `summary`, `evidence`, `blocks_dod` (default true), `mark_stale` (needs `source_units`), and optional `id` (default `IFB-NNN` by position), `status` (`open` or `resolved`, default `open`), `acceptance_criteria`, `source_units`, `gap_id` (a `gap` finding without one gets `GAP-FEEDBACK-NNN` by position). Details below. |
 
 **`--source` in detail.**
@@ -2057,11 +2122,11 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **Reads.** The JSON and the stories.
 
-**Writes.** `07_changes/05_implementation_feedback/` (copy, `feedback_report.md`; the report lists every file's findings, one section per file), `01_discovery/implementation_feedback_gaps.md` for `GAP-FEEDBACK-*` (with `--release rN`: the same files under `<rN>/`, in `01_discovery/rN/`), `implementation_feedback` in `state.json`, the DoD item of affected stories. Runs accumulate: a finding without `id` gets the next free `IFB-NNN` and a gap without `gap_id` the next free `GAP-FEEDBACK-NNN`, so an earlier finding is never overwritten; sending a finding again with its `id` updates it (`status: resolved` closes it) and keeps its `GAP-FEEDBACK-NNN`, and its row in `implementation_feedback_gaps.md` is marked `RESOLVED`, not deleted. While any finding that blocks DoD is `open`, it sets health `DIRTY`, so `/backlog`, `/quality` and `/refine-backlog` refuse until it is resolved, and `/health` reports "Open implementation feedback blocks DoD". Once none is open, health is recomputed from the current findings, as `/health` does.
+**Writes.** `2_work/implementation_feedback` (copy, `feedback_report.md`; the report lists every file's findings, one section per file), `2_work/implementation_feedback_gaps.md` for `GAP-FEEDBACK-*` (with `--release rN`: the same files under `2_work/releases/R<n>/`), `implementation_feedback` in `state.json`, the DoD item of affected stories. Runs accumulate: a finding without `id` gets the next free `IFB-NNN` and a gap without `gap_id` the next free `GAP-FEEDBACK-NNN`, so an earlier finding is never overwritten; sending a finding again with its `id` updates it (`status: resolved` closes it) and keeps its `GAP-FEEDBACK-NNN`, and its row in `implementation_feedback_gaps.md` is marked `RESOLVED`, not deleted. While any finding that blocks DoD is `open`, it sets health `DIRTY`, so `/backlog`, `/quality` and `/refine-backlog` refuse until it is resolved, and `/health` reports "Open implementation feedback blocks DoD". Once none is open, health is recomputed from the current findings, as `/health` does.
 
-**Feedback gaps live apart.** A `GAP-FEEDBACK-*` gap is listed in `01_discovery/implementation_feedback_gaps.md` and in the graph, never in `gaps.md`. `/resolve-gaps` does not apply an answer to it (the id comes back in `unknown_gap_ids`, with a finding that names `/implementation-feedback`), and the gap counts of `/status` do not include it. To close one, send a new feedback file with the same finding `id` and `"status": "resolved"` (the finding keeps the gap it opened; `gap_id` is not needed): the finding stops blocking DoD, and when no finding is left open the health is recomputed (`CLEAN` if nothing else is wrong).
+**Feedback gaps live apart.** A `GAP-FEEDBACK-*` gap is listed in `2_work/implementation_feedback_gaps.md` and in the graph, never in `gaps.md`. `/resolve-gaps` does not apply an answer to it (the id comes back in `unknown_gap_ids`, with a finding that names `/implementation-feedback`), and the gap counts of `/status` do not include it. To close one, send a new feedback file with the same finding `id` and `"status": "resolved"` (the finding keeps the gap it opened; `gap_id` is not needed): the finding stops blocking DoD, and when no finding is left open the health is recomputed (`CLEAN` if nothing else is wrong).
 
-**Refuses when.** Privacy scan in `block` mode → exit 4. No epic in `04_backlog/` (`/backlog` has not written one yet) → exit 4. A refused payload, or no finding accepted → exit 3; the message lists why each finding was refused and only `feedback_report.md` is written: gaps, stories, state and the graph are untouched.
+**Refuses when.** Privacy scan in `block` mode → exit 4. No epic in `3_deliverables/backlog` (`/backlog` has not written one yet) → exit 4. A refused payload, or no finding accepted → exit 3; the message lists why each finding was refused and only `feedback_report.md` is written: gaps, stories, state and the graph are untouched.
 
 **You get.** `event_id` (an `EVT-nnn`, the id of this run; it is not a change), the ids accepted, the refused ones with the reason, the staleness it caused and the paths of the copy and the report.
 
@@ -2095,13 +2160,13 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite the audit's warnings. Recorded under `06_traceability/gate_overrides/`. |
+| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite the audit's warnings. Recorded under `.sentinel/state/gate_overrides`. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | One release of a confirmed series. |
 | `--change` | `CHG-NNN` | none | Audit only the stories of that change. Does not combine with `--release`. |
 
 **Reads.** The stories and the traceability graph. Without `--change` it audits only the stories that no change wrote; with it, only that change's stories (every derived release, when the change has a confirmed series).
 
-**Writes.** `05_quality/TC-NNN.md`, `05_quality/backlog_readiness_audit.md`, `story_quality` and `story_gates` in `state.json`. With `--release`, under `05_quality/rN/`. With `--change`, `05_quality/CHG-nnn/` (in the change's language) and the verdict in the change's record, never the project's phase or health.
+**Writes.** `3_deliverables/tests/TC-NNN.md`, `2_work/quality/backlog_readiness_audit.md`, `story_quality` and `story_gates` in `state.json`. With `--release`, under `3_deliverables/releases/R<n>/tests`. With `--change`, `4_changes/CHG-nnn/3_deliverables/tests` (in the change's language) and the verdict in the change's record, never the project's phase or health.
 
 **Refuses when.** Health `DIRTY`, no user stories, or privacy scan in `block` mode → exit 4 (`--change` answers to its own gates, not to the project's health). A workspace that only holds changes refuses `/quality` without `--change` and names `/quality PROJECT --change CHG-001`. `--change` refuses when the change's backlog is missing or old. `--override` with nothing to override → exit 3.
 
@@ -2142,9 +2207,9 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 | `--reason` | text | "BA reviewed the flagged trace links; nothing downstream changes." | Why nothing changes. Only with `--reviewed`. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | One release of a confirmed series. |
 
-**Reads.** `06_traceability/traceability_graph.json`; with `--reviewed`, `state.json`.
+**Reads.** `.sentinel/state/traceability_graph.json`; with `--reviewed`, `state.json`.
 
-**Writes.** `06_traceability/traceability_matrix.md` and `06_traceability/traceability_graph.md`. With `--reviewed`: `review_status: reviewed` on each flagged edge of the graph, the review (date and reason) in `state.json#suspicious_trace_links`, and the `/health` report.
+**Writes.** `3_deliverables/traceability/traceability_matrix.md` and `3_deliverables/traceability/traceability_graph.md`. With `--reviewed`: `review_status: reviewed` on each flagged edge of the graph, the review (date and reason) in `state.json#suspicious_trace_links`, and the `/health` report.
 
 **Refuses when.** Only the common gates. With `--reviewed`: no semantic change waits for review, or the id is not the one `/health` names (exit 3, with the right id in the next step); `--reason` without `--reviewed` (exit 3).
 
@@ -2160,11 +2225,11 @@ python -m sentinel /implementation-feedback ALTA_PROV --source feedback.json
 
 **What it does.** Runs deterministic health checks and sets the project's health to `CLEAN` or `DIRTY`. `DIRTY` means a finding that blocks (orphan stories and criteria, open blocking gaps, metrics without a source, broken graph paths, missing discovery artifacts, and the rest of the 18 listed in [What a health line means](13-when-something-went-wrong.md#what-a-health-line-means-blocks-warns-or-is-pending)). What only waits for a step (an artifact not indexed in memory, a project with nothing loaded yet) is listed under `pending`, does not make it `DIRTY`, and the key is present only then. Warnings include hand edits of governed artifacts, derived artifacts that drifted from their sources (a blocker under `drift_gate.strict`), domain context updated after the backlog, privacy findings, and the needs-context signal.
 
-A metric in a raw source (`00_raw/`) stops counting once every `GAP-METRIC-SOURCE` gap is `CLOSED`, because the raw file itself never changes. A change request with a figure asks its own `GAP-METRIC-SOURCE` in the change's `gaps.md` (since 0.52.0); once it is closed with `/resolve-gaps PROJECT_ID --change CHG-NNN`, that request stops counting. Known limit: once the project's `GAP-METRIC-SOURCE` is closed, a figure that arrives later in client evidence (a `/sync` of new minutes) is not checked again; `/sync` lists the gap under `closed_gaps_detected_again`, so ask for that figure's source yourself.
+A metric in a raw source (`1_sources`) stops counting once every `GAP-METRIC-SOURCE` gap is `CLOSED`, because the raw file itself never changes. A change request with a figure asks its own `GAP-METRIC-SOURCE` in the change's `gaps.md` (since 0.52.0); once it is closed with `/resolve-gaps PROJECT_ID --change CHG-NNN`, that request stops counting. Known limit: once the project's `GAP-METRIC-SOURCE` is closed, a figure that arrives later in client evidence (a `/sync` of new minutes) is not checked again; `/sync` lists the gap under `closed_gaps_detected_again`, so ask for that figure's source yourself.
 
 A `DIRTY` verdict holds until its cause is fixed. Every command that writes stores the freshly computed verdict, so the value in `state.json` is never older than the last command; `/status`, `/next`, `/validate` and the guards compute it again on their own and read the same result.
 
-A hand-edit warning survives the next commands. Before a mutating command runs, Sentinel copies each hand-edited governed file to `.sentinel/hand_edits/<timestamp>-<command>/`. If the command leaves the file alone, the copy is dropped and the warning stays. If the command changes the file, it prints a `sentinel warning:` line naming the copy, and `/health` keeps warning until you delete the copy.
+A hand-edit warning survives the next commands. Before a mutating command runs, Sentinel copies each hand-edited governed file to `.sentinel/cache/hand_edits/<timestamp>-<command>/`. If the command leaves the file alone, the copy is dropped and the warning stays. If the command changes the file, it prints a `sentinel warning:` line naming the copy, and `/health` keeps warning until you delete the copy.
 
 **Type.** Read-only (it writes its own report).
 
@@ -2186,7 +2251,7 @@ python -m sentinel /health ALTA_PROV
 
 **Reads.** The graph, the workspace Markdown, memory, the checksum snapshot.
 
-**Writes.** `06_traceability/health_report.md` and `health_report.json`; `health` in `state.json`.
+**Writes.** `2_work/health/health_report.md` and `health_report.json`; `health` in `state.json`.
 
 **Refuses when.** Only the common gates. A `DIRTY` verdict exits 0.
 
@@ -2245,7 +2310,7 @@ With a story set to `Stale` the blocker is `Backlog contains Stale stories after
 | Flag | Values | Default | Meaning |
 |---|---|---|---|
 | `PROJECT_ID` | id | required | The workspace. |
-| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite an `INVALID` verdict or warnings. Recorded under `06_traceability/gate_overrides/`; the verdict stays as it is. |
+| `--override` | a JSON file | none | Cited `DEC-*` decisions to proceed despite an `INVALID` verdict or warnings. Recorded under `.sentinel/state/gate_overrides`; the verdict stays as it is. |
 | `--release` | `r<N>` or `r<N>.<M>` | none | One release of a confirmed series. |
 | `--change` | `CHG-NNN` | none | Validate that change only, with four checks. Details below. |
 
@@ -2271,7 +2336,7 @@ $ python -m sentinel /validate ALTA_PROV --change CHG-001
   "change_id": "CHG-001",
   "verdict": "INVALID",
   "findings": [
-    "02_requirements/CHG-001/requirements.md, 03_specs/CHG-001/prd.md, 03_specs/CHG-001/specs.md, 03_specs/CHG-001/units/SPEC-U-003.md, 05_quality/CHG-001/TC-003.md, 04_backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
+    "4_changes/CHG-001/3_deliverables/brief/requirements.md, 4_changes/CHG-001/3_deliverables/prd/prd.md, 4_changes/CHG-001/3_deliverables/specs/specs.md, 4_changes/CHG-001/3_deliverables/specs/units/SPEC-U-003.md, 4_changes/CHG-001/3_deliverables/tests/TC-003.md, 3_deliverables/backlog/US-003.md still says 5,000,000, which decision GAP-DIS-23156935 gave up (the value in force is 1,000,000): it comes from BR-02, Decision 1. Next step: /extract ALTA_PROV --change CHG-001 --proposals <proposals> — propose BR-02, Decision 1 again with the value in force (each element); then, in this order: /extract ALTA_PROV --change CHG-001 --confirm all → /brief ALTA_PROV --change CHG-001 → /export ALTA_PROV --artifact brief --change CHG-001 --final → /specs ALTA_PROV --change CHG-001 → /backlog ALTA_PROV --change CHG-001 → /quality ALTA_PROV --change CHG-001 (/next --change guides you)."
   ],
   "checks": [
     {
@@ -2307,7 +2372,7 @@ On a project with a series, a plain `/validate` also reports the series' sync fi
 
 **Reads.** The whole workspace.
 
-**Writes.** Nothing besides the audit trail every project command adds, except `06_traceability/gate_overrides/` and a traceability refresh with `--override`.
+**Writes.** Nothing besides the audit trail every project command adds, except `.sentinel/state/gate_overrides` and a traceability refresh with `--override`.
 
 **Refuses when.** Verdict not `VALID` → exit 5 (the result is still printed). A workspace that only has `/init` is `VALID` with exit 0 and one warning, `nothing_generated_yet: the workspace was just created and holds nothing to validate yet. Next step: /ingest PROJECT_ID --source PATH.`; it is not an error, it says nothing is there yet. `--override` with nothing to override → exit 3. With `--change`: `INVALID` → exit 5; an unknown change → exit 4; a plain `/validate` in a workspace that only has changes → exit 4, naming the change to use.
 
@@ -2354,7 +2419,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 
 **Reads.** `state.json` and the workspace artifacts.
 
-**Writes.** Nothing in the workspace besides the audit trail every project command adds (`.sentinel/command_log.jsonl`, `06_traceability/command_protocol_log.md`, `last_command` in `state.json`).
+**Writes.** Nothing in the workspace besides the audit trail every project command adds (`.sentinel/state/command_log.jsonl`, `.sentinel/state/command_protocol_log.md`, `last_command` in `state.json`).
 
 **Refuses when.** Only the common gates. A `NOT_READY` verdict exits 0. `--change` with `--release` → exit 3; an unknown change → exit 4.
 
@@ -2409,7 +2474,7 @@ On a brief v2 with a backlog, `cross_artifact_consistency` also warns about each
 
 **Reads.** The same as `/status`.
 
-**Writes.** Nothing in the workspace besides the audit trail every project command adds (`.sentinel/command_log.jsonl`, `06_traceability/command_protocol_log.md`, `last_command` in `state.json`).
+**Writes.** Nothing in the workspace besides the audit trail every project command adds (`.sentinel/state/command_log.jsonl`, `.sentinel/state/command_protocol_log.md`, `last_command` in `state.json`).
 
 **Refuses when.** Only the common gates. `--change` with `--release` → exit 3; an unknown change → exit 4.
 
@@ -2475,13 +2540,13 @@ Every next step also carries `skill`: the skill that holds the format and the ru
 
 **`--change` in detail.**
 
-- the to-be of the change with its as-is, written to `CHG-nnn-diagrams.html`; a component's status comes only from the `Name (new\|extends\|unchanged\|retired)` notation of the deliverable's section 5.1, else `sin dato registrado`) or the prototype (`prototype`, `prototype-manual`, `prototype-trace`) or the series guide (`release-guide`, after `/split --change --confirm`: `CHG-nnn-release-guide.html`) of one change, written to `08_context_packs/views/CHG-nnn-<artifact>.html`.
+- the to-be of the change with its as-is, written to `CHG-nnn-diagrams.html`; a component's status comes only from the `Name (new\|extends\|unchanged\|retired)` notation of the deliverable's section 5.1, else `sin dato registrado`) or the prototype (`prototype`, `prototype-manual`, `prototype-trace`) or the series guide (`release-guide`, after `/split --change --confirm`: `CHG-nnn-release-guide.html`) of one change, written to `4_changes/CHG-nnn/3_deliverables/views/CHG-nnn-<artifact>.html`.
 - Another artifact is refused.
 - A workspace that only has changes refuses a view without it and names the `--change` form (`readiness` is the exception: it works without).
 
 **Reads.** The artifact's Markdown, `state.json`, gaps, assumptions, readiness and the graph.
 
-**Writes.** `08_context_packs/views/<artifact>.html` (git-ignored). Comments in the feedback panel stay in the browser; their export uses the `/resolve-gaps` answer shape for gap markers and `/sync --source` for the rest.
+**Writes.** `3_deliverables/views<artifact>.html` (git-ignored). Comments in the feedback panel stay in the browser; their export uses the `/resolve-gaps` answer shape for gap markers and `/sync --source` for the rest.
 
 **Refuses when.** An unknown theme → exit 3. The artifact has not been generated yet → exit 4 with the next step that makes it (`/prototype PROJECT_ID --inventory`, `--trace --source TRACE.json` or `--manual --source MANUAL.json` for the three prototype views, `/next PROJECT_ID` for the others). `diagrams` without a brief → exit 4 with the next step "Run /brief PROJECT_ID first."; `diagrams` on a workspace that compiles brief v1 → exit 3.
 
@@ -2529,6 +2594,8 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "I have these documents, where do I start?" | `sentinel-intake-triage` skill (entry check), then the first step it names | The skill classifies what you hold (request, baseline, earlier plan, design, domains, people's answers) and proposes a starting point from the [flow matrix](15-flow-step-matrix.md); nothing runs until you confirm. |
 | "I got a pile of requests, how many projects is this?" | `sentinel-intake-triage` skill, then `/init` | Groups requests by theme before any project exists. |
 | "I have a new client requirement in this file" | `/init` → `/ingest --source FILE` → `/brief --profile ... --genesis ...` → `/next` | `gaps.md` is ready after `/ingest`. Confirm the brief settings right after the first `/ingest`; `/next` asks for it and suggests values. In a Claude Code clone, if `/init` starts Claude Code's own setup, send `/sentinel /init`. |
+| "Start ALTA_PROV for the client COMPRAS" | `/init --client COMPRAS` | The project goes in `workspaces/COMPRAS/projects/ALTA_PROV/`; every later command takes only the project id. Without `--client` it goes under `_own`. |
+| "I have a 0.5x workspace" / "Sentinel says this workspace uses the 0.5x layout" | `/migrate` → read `2_work/migration_report.md` → `/migrate --apply` | Dry run first: it writes only the report. `--apply` backs up first, moves every file once, keeps every id and every old source path as an alias, and the memory is rebuilt (`/reindex --full`). Until then only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` run. See [`migrate`](#migrate). |
 | "Keep the older v1 brief on this new project" | `/init --brief-version 1` | New projects get the brief v2. Switch an existing project with `/brief --brief-version N`; `/init` on an existing workspace does not change it. |
 | "The client sent a new version of the main requirement" | `/ingest --source FILE --replace` | Replaces the primary requirement on purpose: gaps are rebuilt, answered ones open again, and the result lists the saved answer files to re-apply with `/resolve-gaps`. Without `--replace` a second `/ingest` is refused; to add a file instead, use `/sync --source FILE`. |
 | "Set up the brief for a new screen-based system" | `/brief` → `/brief --profile UI --genesis greenfield` | Required once on a new project, right after the first `/ingest`. If skipped, see [what happens](03-first-project.md#if-you-skip-the-brief-settings). |
@@ -2565,14 +2632,16 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Here are meeting notes / an email with changes" | `/sync --source FILE --note TEXT` → `/health` | Traced change, not silent scope creep. |
 | "Metabolize this raw mail thread" | `/sync --digest --source FILE` | Proposes cited impacts without applying them. |
 | "This note reverses what we confirmed" | `/sync --source NOTE --analysis FILE` → `/gaps --id GAP-CHG-x --disposition accepted\|rejected` | The agent writes the cited analysis (skill `sentinel-sync`); prose alone never reopens anything. `rejected` needs `--reason TEXT`. |
-| "Pick up whatever changed in the input folders" | `/sync` | Autonomous scan. |
+| "Pick up the files I dropped into the project" | `/sync` | Autonomous scan of `1_sources/` only: each file is registered where it is, with the kind of its folder. A file at the root of `1_sources/` registers as `unsorted` and `/next` asks for its kind. |
+| "This file on my disk is the API contract" / "load this minutes file" | `/sync --source FILE --kind technology` (or `meetings`, `conversations`, ...) | A file from outside the workspace needs `--kind`: Sentinel copies it once into `1_sources/<kind>/`. Without `--kind` it is refused with the list of kinds. Dropping the file into the kind folder and running `/sync` does the same with no copy. |
+| "That file is meeting minutes, not unsorted" / "I put it in the wrong folder" | `/sources --id F-NN --kind meetings` | Moves the file into the kind folder, updates the row and keeps the old path as an alias. |
 | "I have a mature brief for a new project" (numbered rules, criteria, stories or decisions written with an id; before specs; brief v2) | `/cross --kind diseno\|contradicciones --claims FILE` → `/extract` → `--proposals FILE` → `--confirm SECTION\|all` → `/brief` | The same cross-reads and element-by-element extraction as a change, on the request of the project (no `--change`). Nothing is rewritten: each element is quoted and you confirm. Flagged items are confirmed one by one with `--confirm-item ID`; the brief transcribes what you confirmed. A request without ids does not see any of this; `/next` names each step. |
 | "This is a change or new feature on something that already exists" | `/ingest --source NOTE --change` → `/resolve-gaps --source ANSWERS --change CHG-nnn` → `/gaps --change CHG-nnn` | Opens a change (`CHG-nnn`) with a short scope round and never touches the project's artifacts. Answer `GAP-SCOPE` with a `Borde:` block (one line per surface: `zona \| tipo \| nombre`) to open the review round. `/brief --change CHG-nnn` compiles the change's brief (then `/view` or `/export` with the same `--change`); specs and backlog come later. Walkthrough: [Scenario 11](12-scenarios-change.md#scenario-11-a-change-on-something-that-already-exists). |
 | "This document is the request / the system as it is today / the prototype of the new design" | `/sources --load FILE --role pedido\|linea_de_base\|plan_previo\|diseno_nuevo --change CHG-nnn` | `--id F-NN --role ROLE` corrects a role. `--change CHG-nnn --no-baseline --reason TEXT` when nothing is built yet. Only a `linea_de_base` source can close a question by the baseline. |
 | "Cross the request with the prototype" / "with itself" / "with the existing system" | `/cross --change CHG-nnn --kind diseno\|contradicciones --claims FILE`; the existing system is `/harvest --change CHG-nnn` | Every claim quotes the request and the design word for word. Divergences and contradictions open blocking questions. Nothing found: one `[SIN HALLAZGOS]` claim. Not applicable: `--skip --reason TEXT`. `/next --change` asks for all three. |
 | "The harvest lists something that does not exist yet" | `/cross --change CHG-nnn --accept-new NEW-ID --type TYPE --name NAME` or `--decline-new NEW-ID --reason TEXT` | Decides each candidate new surface. A design-only question (`GAP-SED-…`) is accepted the same way. |
-| "A new version of the request arrived for the change" | `/sync --change CHG-nnn --source FILE --role pedido --supersedes F-NN` → `/cross --change CHG-nnn --kind diseno --claims FILE --delta` | Say which row it replaces: that is your confirmation. Without `--supersedes` the file stays a candidate and `/next --change` names `/sources --id F-OLD --superseded-by F-NEW`. Sentinel carries the claims whose quote is still literal, with their questions and answers, writes `01_discovery/CHG-nnn/sync_report.md` and asks only for what it touched. Without `--source`, `/sync --change CHG-nnn` scans the shared role folders for files not yet registered (it skips those of another change): confirm with the BA which change they belong to. |
-| "Challenge the change" / "scrutinize the change" / "find what the change misses" | `/challenge --change CHG-nnn --source FILE`; `/scrutinize --change CHG-nnn --source FILE`; `/annotate --change CHG-nnn --source FILE` | The quotable text is the change's own (request, answers, brief, baseline and design readings). Questions open in `01_discovery/CHG-nnn/gaps.md`; the reports are `challenge_report.md`, `scrutiny_report.md` and `agent_annotation_log.md` in `01_discovery/CHG-nnn/`. The probe and anchors modes do not go with `--change`. |
+| "A new version of the request arrived for the change" | `/sync --change CHG-nnn --source FILE --role pedido --supersedes F-NN` → `/cross --change CHG-nnn --kind diseno --claims FILE --delta` | Say which row it replaces: that is your confirmation. Without `--supersedes` the file stays a candidate and `/next --change` names `/sources --id F-OLD --superseded-by F-NEW`. Sentinel carries the claims whose quote is still literal, with their questions and answers, writes `4_changes/CHG-nnn/2_work/sync_report.md` and asks only for what it touched. Without `--source`, `/sync --change CHG-nnn` scans the shared role folders for files not yet registered (it skips those of another change): confirm with the BA which change they belong to. |
+| "Challenge the change" / "scrutinize the change" / "find what the change misses" | `/challenge --change CHG-nnn --source FILE`; `/scrutinize --change CHG-nnn --source FILE`; `/annotate --change CHG-nnn --source FILE` | The quotable text is the change's own (request, answers, brief, baseline and design readings). Questions open in `4_changes/CHG-nnn/2_work/gaps.md`; the reports are `challenge_report.md`, `scrutiny_report.md` and `agent_annotation_log.md` in `4_changes/CHG-nnn/2_work`. The probe and anchors modes do not go with `--change`. |
 | "Do the lenses of this change agree?" | `/self-review --crosses --change CHG-nnn` → `--source FILE` or `--skip --reason TEXT` | After the cross-reads and the new surfaces, before the extraction. Sentinel writes the lens view and the deterministic checks; the agent reports conflicts and missing counterparts with verbatim quotes. `{"crosses": []}` records a reading that found nothing. |
 | "Didn't I already answer this?" | `/gaps --change CHG-nnn --id GAP-X --accept-prior` | A question an earlier decision of the change already answers is born `PRE_DECIDED` and does not block. This confirms it with that decision as it stands now; answering it in `/resolve-gaps` changes it. A memory suggestion or a request already made to Design is not confirmed this way: answer it. |
 | "Go through everything the request says" | `/extract --change CHG-nnn` → `--proposals FILE` → `--confirm SECTION\|all` | Inventory, cited proposals, confirmation. What is flagged is confirmed one by one with `--confirm-item ID`. Coverage shows in `/status --change` and `/next --change`. |
@@ -2580,9 +2649,9 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Apply the decisions to the brief text" | `/extract --change CHG-nnn --consolidate FILE` → `--confirm-replacement ID` | The assistant writes the new text of each element a closed decision changed, with words of the request and of your answer only; you confirm each replacement. An extension (`Tipo: extension`) is confirmed on its own. |
 | "Keep the request text for this element" | `/extract --change CHG-nnn --keep-text ID --gap GAP --reason TEXT` | The element keeps what the request says although a decision touches it; the reason is yours. Refused if the option already keeps the text or takes the element out of the change. |
 | "Give me the final consolidated brief" | `/export --artifact brief --change CHG-nnn --final` | Decisions applied with their GAP reference, requirements as the request's literal text, discards only in 6.2, annex `A.decisions`. Refused while an element is pending to consolidate (`/next --change` says `consolidate`). |
-| "Generate the change PRD" | `/specs --change CHG-nnn` | Also writes `03_specs/CHG-nnn/prd.md` from the current final brief; pending (`prd_skipped`) when the final is missing. |
-| "Give me the change specs an AI can build from" | `/specs --change CHG-nnn` | `03_specs/CHG-nnn/specs.md` by functionality: eight blocks per functionality with only registered data and its line citation (`sin dato registrado` when there is none), the traceability table and the preserved behavior. |
-| "Slice the change into stories" | `/backlog --change CHG-nnn` | Stories by functionality and Delta (a group over 5 units is split by SPIDR), an enabler per new surface, `source_units` in each story and the plan `04_backlog/CHG-nnn/SLICE-PLAN.md`. Needs the specs first. |
+| "Generate the change PRD" | `/specs --change CHG-nnn` | Also writes `4_changes/CHG-nnn/3_deliverables/prd/prd.md` from the current final brief; pending (`prd_skipped`) when the final is missing. |
+| "Give me the change specs an AI can build from" | `/specs --change CHG-nnn` | `4_changes/CHG-nnn/3_deliverables/specs/specs.md` by functionality: eight blocks per functionality with only registered data and its line citation (`sin dato registrado` when there is none), the traceability table and the preserved behavior. |
+| "Slice the change into stories" | `/backlog --change CHG-nnn` | Stories by functionality and Delta (a group over 5 units is split by SPIDR), an enabler per new surface, `source_units` in each story and the plan `4_changes/CHG-nnn/3_deliverables/backlog/SLICE-PLAN.md`. Needs the specs first. |
 | "Confirm the extraction on my behalf" | `/extract --change CHG-nnn --confirm all --delegated --note TEXT` | Only when you said so, with your words in `--note`. What is flagged is still confirmed one by one; the delegated ones are listed to review. In an answer file: `Confirmado por: delegación del BA`. |
 | "We keep it as one change" | `/sources --change CHG-nnn --keep-single --reason TEXT` | Your decision on the escalation warning; it stops repeating. |
 | "The new contract replaces the old one" | `/sources` → `/sources --id F-NN --superseded-by F-MM` | Ask the BA which governs; never assume the newest. |
@@ -2590,7 +2659,7 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "This source was withdrawn" | `/sources --id F-NN --retire --reason TEXT --replacement F-MM` | `--replacement` is optional. Its memory rows are marked `retired` and leave the default search; `/sources --id F-NN --current` brings it back. |
 | "This source stops governing at the end of the year" | `/sources --id F-NN --expire YYYY-MM-DD` | Add `--topic TOPIC` to expire it for one topic only. |
 | "We carried this source into the brief" | `/sources --id F-NN --cell brief/business --mark updated` | `--mark reviewed --reason TEXT` when nothing had to change, `pending` to reopen the cell. `--authority`, `--from` and `--close` set the other row fields. |
-| "Write the closing report of the sources" | `/sources --report` | `07_changes/closing_report.md`. |
+| "Write the closing report of the sources" | `/sources --report` | `2_work/sources/closing_report.md`. |
 | "Is it ready to move forward?" | `/maturity` → `/status` | `READY_FOR_SPECS` or `BLOCKED`. |
 | "What do I do next?" | `/next` | One step, one command. On a new project it first asks for the requirement (`/ingest`), then for the one-time brief settings. |
 | "Why did the command refuse?" | `/next`, then [A gate refused](13-when-something-went-wrong.md#a-command-refused) | Read the exit code. |
@@ -2609,14 +2678,14 @@ Use this when you know what you want but not the command. Commands are in chat f
 | "Polish the PRD wording with citations" | `/compose --source composition.json` | After `/specs`. |
 | "Review the PRD skeptically" | `/self-review --source review.json` | |
 | "Prepare the backlog" | `/backlog` → `/backlog-status` → `/quality` → `/trace` → `/health` → `/validate` | `--story-format job` for job stories; `--with-task-seeds` only on request. |
-| "Show me the backlog board" | `/backlog-status` | `04_backlog/BACKLOG.md`. `--override FILE` records cited decisions to proceed despite the board's warnings. |
+| "Show me the backlog board" | `/backlog-status` | `3_deliverables/backlog/BACKLOG.md`. `--override FILE` records cited decisions to proceed despite the board's warnings. |
 | "Move US-001 to Ready / Done" | `/story-status --story US-001 --set Ready --owner NAME` | Done takes `--evidence FILE`. |
 | "Reslice these stories" | `/refine-backlog --source refinement.json` | Proposals for BA review. Refused while health is `DIRTY`, for example while implementation feedback is still open. |
-| "Refine this change's stories" | `/refine-backlog --source refinement.json --change CHG-nnn` | The proposals cite the change's own text and name stories and units of that change; they open in `04_backlog/CHG-nnn/refinements/`. The change's quality audit goes stale: ask for `/quality --change CHG-nnn` again. |
-| "Compose the PRD of this change" | `/compose --source composition.json --change CHG-nnn` | After `/specs --change CHG-nnn`; the blocks are kept in `03_specs/CHG-nnn/compositions/` and `/specs --change` writes them back when it regenerates the PRD. |
-| "Implementation found a missing dependency" | `/implementation-feedback --source feedback.json` | May open `GAP-FEEDBACK-*`, kept in `01_discovery/implementation_feedback_gaps.md`, not in `gaps.md`. While a finding that blocks DoD is open, health is `DIRTY` and `/backlog`, `/quality` and `/refine-backlog` refuse. Close it with a new feedback file that gives the same finding `id` with `"status": "resolved"`, then run `/health`. |
+| "Refine this change's stories" | `/refine-backlog --source refinement.json --change CHG-nnn` | The proposals cite the change's own text and name stories and units of that change; they open in `4_changes/CHG-nnn/2_work/refinements`. The change's quality audit goes stale: ask for `/quality --change CHG-nnn` again. |
+| "Compose the PRD of this change" | `/compose --source composition.json --change CHG-nnn` | After `/specs --change CHG-nnn`; the blocks are kept in `4_changes/CHG-nnn/2_work/compositions` and `/specs --change` writes them back when it regenerates the PRD. |
+| "Implementation found a missing dependency" | `/implementation-feedback --source feedback.json` | May open `GAP-FEEDBACK-*`, kept in `2_work/implementation_feedback_gaps.md`, not in `gaps.md`. While a finding that blocks DoD is open, health is `DIRTY` and `/backlog`, `/quality` and `/refine-backlog` refuse. Close it with a new feedback file that gives the same finding `id` with `"status": "resolved"`, then run `/health`. |
 | "Score the stories and write test cases" | `/quality` | Needs stories. Refused while health is `DIRTY`. `--override FILE` records cited decisions to proceed despite the audit's warnings. |
-| "Check the quality of this change's stories" | `/quality --change CHG-nnn` | Audits only the change's stories into `05_quality/CHG-nnn/`; the verdict stays in the change. A workspace that only holds changes refuses `/quality` without it and names the `--change` form. `/maturity` has no `--change`: in such a workspace it refuses and names `/next --change` and `/status --change`. |
+| "Check the quality of this change's stories" | `/quality --change CHG-nnn` | Audits only the change's stories into `4_changes/CHG-nnn/3_deliverables/tests`; the verdict stays in the change. A workspace that only holds changes refuses `/quality` without it and names the `--change` form. `/maturity` has no `--change`: in such a workspace it refuses and names `/next --change` and `/status --change`. |
 
 ### Review, share and maintain
 

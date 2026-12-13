@@ -6,6 +6,8 @@ from .knowledge.ledger import knowledge_ledger_summary
 from .maturity import maturity_metrics
 from .readiness_verdict import build_readiness_verdict
 from .gaps import parse_gap_table
+from .core import layout
+from .layout_index import layout_block, readme_hint
 from .workspace import read_json, state_path, workspace_path
 from .workspace_state import workspace_state
 
@@ -20,9 +22,9 @@ def project_next(project_id: str, change_id: str | None = None) -> dict[str, obj
         from .readiness_verdict import change_next_step
 
         return {"project_id": project_id, **change_next_step(project_id, change_id),
-                "warnings": escalation_warnings(project_id, change_id)}
+                "warnings": escalation_warnings(project_id, change_id), "readme": readme_hint(project_id)}
     verdict = build_readiness_verdict(project_id)
-    result: dict[str, object] = {"project_id": project_id, **verdict["next_step"]}
+    result: dict[str, object] = {"project_id": project_id, **verdict["next_step"], "readme": readme_hint(project_id)}
     if "changes" in verdict:
         result["changes"] = verdict["changes"]
     return result
@@ -49,9 +51,11 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
         "verdict": verdict,
         "gap_counts": {**verdict["counts"], **gap_origin_counts(project_id)},
         "maturity_score": verdict["maturity_score"],
-        "sources": verdict["sources"],
+        # spec §3.4: Sentinel readings listed apart from client evidence (inside `sources`: the top-level keys stay)
+        "sources": {**verdict["sources"], **_source_groups(project_id)},
         "next_step": verdict["next_step"]["text"],
-        "next_action": verdict["next_step"],
+        "next_action": {**verdict["next_step"], "readme": readme_hint(project_id)},  # equals /next (Task 13b)
+        "layout": layout_block(project_id),  # H29a (spec §7): where the README is, unsorted files, open changes
     }
     if "changes" in verdict:  # IMP-396: only a workspace with changes grows the key
         summary["changes"] = verdict["changes"]
@@ -61,10 +65,17 @@ def project_status(project_id: str, full: bool = True, change_id: str | None = N
     from .health import STORY_WARNING_TEXT, replaced_in_progress_stories
 
     replaced = replaced_in_progress_stories(project_id)  # IMP-441 (D-42): a line per replaced story still in progress, nothing otherwise
+    warnings: list[dict[str, str]] = []
     if replaced:
         text = STORY_WARNING_TEXT[project_language(project_id)]["replaced"]
-        summary["warnings"] = [{"trigger": "story_replaced_in_progress", "message": text.format(story=story, new=new, pid=project_id)}
-                               for story, new in replaced.items()]
+        warnings = [{"trigger": "story_replaced_in_progress", "message": text.format(story=story, new=new, pid=project_id)}
+                    for story, new in replaced.items()]
+    from .sources import candidate_version_notices
+
+    # SC-15 (spec §3.3): a registered source edited by hand is reported as a candidate new version of its row
+    warnings += [{"trigger": "source_candidate_version", "message": line} for line in candidate_version_notices(project_id)]
+    if warnings:
+        summary["warnings"] = warnings
     if not full:
         return summary
     metrics = maturity_metrics(project_id)
@@ -159,6 +170,7 @@ def change_status(project_id: str, change_id: str) -> dict[str, object]:
         "final_export_current": _final_export_current(workspace_path(project_id), change_id, change),
         "next_step": step["text"],
         "next_action": step,
+        "readme": readme_hint(project_id),
         "sources": sources,
         "extraction": extraction,
         "reading_plan": reading_plan_status(project_id, change_id),
@@ -280,7 +292,20 @@ def change_sources(project_id: str, change_id: str) -> dict[str, object]:
         "baseline_waived": change.get("baseline_waived") or None,
         "not_loaded": list(dict.fromkeys(not_loaded)),
         "open_rows": [str(r["id"]) for r in mine if r.get("lifecycle") == "open"],
+        "sentinel_readings": _change_readings(project_id, change_id, change, rows),
     }
+
+
+def _change_readings(project_id: str, change_id: str, change: dict, rows: dict[str, dict]) -> dict[str, object]:
+    """Spec §3.4: the change's Sentinel readings: its harvests and the cross-reads filed under its folder."""
+    from .changes import change_language
+    from .source_registry import is_harvested, readings_group, row_workspace_paths
+
+    own = {str(i) for i in [*(change.get("sources") or []), *(change.get("harvests") or [])]}
+    folder = layout.rel("crosses_submitted_dir", change=change_id) + "/"
+    ids = [source_id for source_id, row in rows.items() if is_harvested(row) and (
+        source_id in own or any(path.startswith(folder) for path in row_workspace_paths(project_id, row)))]
+    return readings_group(ids, change_language(project_id, change))
 
 
 def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]) -> list[dict[str, object]]:
@@ -305,9 +330,17 @@ def _source_warnings(project_id: str, change_id: str, sources: dict[str, object]
     return warnings
 
 
+def _source_groups(project_id: str) -> dict[str, dict[str, object]]:
+    from .core.text import project_language
+    from .source_registry import source_groups
+    from .sources import load_source_manifest
+
+    return source_groups(load_source_manifest(project_id), project_language(project_id))
+
+
 def gap_origin_counts(project_id: str) -> dict[str, int]:
     """`<origin>_origin` counts (agent, challenge, scrutiny, sync, self-review...) from gaps.md."""
-    gaps_path = workspace_path(project_id) / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(workspace_path(project_id), "gaps")
     counts: dict[str, int] = {}
     if gaps_path.exists():
         for gap in parse_gap_table(gaps_path.read_text(encoding="utf-8")):

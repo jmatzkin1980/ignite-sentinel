@@ -1,7 +1,7 @@
 # Harvest del manual de Compras
 
 ## B0 Inventario
-- doc: manual-compras — 00_raw/06_baseline/manual-compras.md
+- doc: manual-compras — 1_sources/technology/manual-compras.md
 
 ## B1 Arquitectura y componentes
 - [HECHO manual-compras:manual-compras.md] El backoffice se despliega en tres ambientes: desarrollo, homologación y producción.

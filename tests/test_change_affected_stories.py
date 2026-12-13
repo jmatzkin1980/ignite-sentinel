@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, review_stale_stories, run_ok  # noqa: E402
@@ -28,7 +29,7 @@ ANSWERS = REMOVED_ROW + "\n" + MODIFIED_ROW + "\n" + UNCHANGED_ROW
 
 
 def backlog_dir() -> Path:
-    return workspace_path("MIX") / "04_backlog"
+    return layout.artifact_path(workspace_path("MIX"), "backlog_dir")
 
 
 def story(story_id: str) -> str:
@@ -36,7 +37,7 @@ def story(story_id: str) -> str:
 
 
 def state() -> dict:
-    return read_json(workspace_path("MIX") / "state.json", {})
+    return read_json(workspace_path("MIX") / layout.rel("state"), {})
 
 
 def set_status(story_id: str, *statuses: str) -> None:

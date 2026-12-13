@@ -23,6 +23,7 @@ log, the sweep log) is redacted and neutralized, each text cleaned before it is 
 """
 from __future__ import annotations
 
+from .core import layout
 from .errors import InputError  # IMP-302: typed errors
 
 import hashlib
@@ -148,7 +149,7 @@ def apply_cross_review(project_id: str, source: Path) -> dict[str, Any]:
     from .workspace import read_state, update_state, workspace_path
 
     base = workspace_path(project_id)
-    brief_path = base / "02_requirements" / "project-brief.md"
+    brief_path = layout.artifact_path(base, "brief")
     if not brief_path.exists():
         raise CrossReviewError("Cross review needs a compiled brief: run /brief first.", gate=True)
     payload = read_json(source, None)
@@ -159,7 +160,7 @@ def apply_cross_review(project_id: str, source: Path) -> dict[str, Any]:
     log_payload_findings(base, source)
     result["rejected"] = sanitize_payload(base, result["rejected"], verbatim_keys=("reason",))
     payload = sanitize_payload(base, payload)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     existing = [g for g in parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if g.get("id") != "NONE"] if gaps_path.exists() else []
     merged = merge_gaps_by_topic(existing, result["accepted"])
     if gaps_path.exists() and (merged["added"] or merged["extended"]):
@@ -170,7 +171,7 @@ def apply_cross_review(project_id: str, source: Path) -> dict[str, Any]:
         counts = count_gaps(merged["gaps"])
         update_state(project_id, gap_counts=counts, readiness_stage=readiness_stage_after_gap_change(project_id, counts))
     record_sweep(base, "cross-review", payload, [g["id"] for g in merged["added"]])
-    log = base / "01_discovery" / "cross_review_log.md"
+    log = layout.artifact_path(base, "cross_review_log")
     if not log.exists():
         write_text(log, f"# Cross review log - {project_id}\n\nDo the lenses of the brief agree in substance?\n")
     c = result["counts"]

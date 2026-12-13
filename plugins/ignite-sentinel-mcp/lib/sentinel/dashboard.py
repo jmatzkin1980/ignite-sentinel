@@ -10,7 +10,10 @@ from pathlib import Path
 from typing import Any, Callable
 
 from .gaps import parse_gap_rows
-from .core.paths import is_valid_project_id
+from .core import layout
+from .core.paths import (
+    is_valid_project_id, project_client, project_dirs, workspace_citation, workspace_path, workspace_relative,
+)
 from .core.local_browser import open_local_file
 from .shell import (
     content_fingerprint, fill, json_for_script, provenance_section, render_shell, template_text, theme_argument_for_display,
@@ -116,6 +119,7 @@ PAGE_TEXT = {
         "nav_grid": "Workspaces",
         "nav_legend": "Leyenda",
         "nav_provenance": "Procedencia",
+        "nav_legacy": "Layout 0.5x: necesitan /migrate",
         "legend_title": "Leyenda de colores",
     },
     "en": {
@@ -133,6 +137,7 @@ PAGE_TEXT = {
         "nav_grid": "Workspaces",
         "nav_legend": "Legend",
         "nav_provenance": "Provenance",
+        "nav_legacy": "0.5x layout: needs /migrate",
         "legend_title": "Colour legend",
     },
 }
@@ -236,12 +241,13 @@ UI_TEXT = {
     },
 }
 
+# (document key, label, layout key of the file)
 DOCUMENT_SOURCES = [
-    ("requirements", "Requirements", "02_requirements/requirements.md"),
-    ("brief", "Project Brief", "02_requirements/project-brief.md"),
-    ("prd", "PRD", "03_specs/prd.md"),
-    ("specs", "Specs", "03_specs/specs.md"),
-    ("backlog", "Backlog", "04_backlog/BACKLOG.md"),
+    ("requirements", "Requirements", "requirements"),
+    ("brief", "Project Brief", "brief"),
+    ("prd", "PRD", "prd"),
+    ("specs", "Specs", "specs"),
+    ("backlog", "Backlog", "backlog_board"),
 ]
 
 
@@ -353,21 +359,27 @@ def collect_dashboard_model(root: str | Path = ".") -> dict[str, Any]:
     root_path = Path(root).resolve()
     workspaces_dir = root_path / "workspaces"
     workspaces: list[dict[str, Any]] = []
+    legacy: list[dict[str, str]] = []
     if not workspaces_dir.exists():
         return _portfolio_model(root_path, [])
 
     old_cwd = Path.cwd()
     os.chdir(root_path)
     try:
-        for candidate in sorted(workspaces_dir.iterdir(), key=lambda item: item.name.lower()):
-            if candidate.name == "_template" or not candidate.is_dir() or not (candidate / "state.json").exists():
-                continue
-            if not is_valid_project_id(candidate.name) or candidate.resolve().parent != workspaces_dir.resolve():
+        for candidate in project_dirs(root_path):  # H29a: the projects of every client, _own first
+            if not is_valid_project_id(candidate.name) or candidate.resolve().parent != candidate.parent.resolve():
                 continue  # IMP-243: the dashboard shows what commands can act on (see /doctor "workspace ids")
+            if layout.is_legacy_workspace(candidate):
+                # a 0.5x workspace runs only /migrate, /doctor, /status and /next (B10): listed with its step, no card
+                legacy.append({"project_id": candidate.name, "path": candidate.relative_to(root_path).as_posix(),
+                               "command": f"/migrate {candidate.name}"})
+                continue
+            if not layout.artifact_path(candidate, "state").exists():
+                continue
             workspaces.append(_workspace_model(candidate.name, root_path))
     finally:
         os.chdir(old_cwd)
-    return _portfolio_model(root_path, workspaces)
+    return _portfolio_model(root_path, workspaces, legacy)
 
 
 def _json_for_script(value: Any) -> str:
@@ -450,10 +462,20 @@ def _nav(model: dict[str, Any]) -> str:
     parts += [f'<li><a href="#{anchor}">{label}</a></li>' for anchor, label in links]
     parts.append("</ul>")
     if model["workspaces"]:
-        parts.append("<h2>Workspaces</h2><ul>")
-        for workspace in model["workspaces"]:
-            pid = html.escape(str(workspace["project_id"]), quote=True)
-            parts.append(f'<li><button type="button" data-open-ws="{pid}">{pid}</button></li>')
+        parts.append("<h2>Workspaces</h2>")
+        by_client: dict[str, list[str]] = {}
+        for workspace in model["workspaces"]:  # already in client order (`_own` first), then by id
+            by_client.setdefault(str(workspace.get("client") or layout.DEFAULT_CLIENT), []).append(str(workspace["project_id"]))
+        for client, project_ids in by_client.items():  # H29a (spec §10): grouped by client
+            parts.append(f"<h3>{html.escape(client)}</h3><ul>")
+            for project_id in project_ids:
+                pid = html.escape(project_id, quote=True)
+                parts.append(f'<li><button type="button" data-open-ws="{pid}">{pid}</button></li>')
+            parts.append("</ul>")
+    if model.get("legacy"):
+        parts.append(f"<h2>{html.escape(text['nav_legacy'])}</h2><ul>")
+        for item in model["legacy"]:
+            parts.append(f"<li><code>{html.escape(str(item['command']))}</code></li>")
         parts.append("</ul>")
     return "".join(parts)
 
@@ -485,11 +507,12 @@ def _provenance_section(provenance: dict[str, Any], theme_arg: str, language: st
     )
 
 
-def _portfolio_model(root: Path, workspaces: list[dict[str, Any]]) -> dict[str, Any]:
+def _portfolio_model(root: Path, workspaces: list[dict[str, Any]], legacy: list[dict[str, str]] | None = None) -> dict[str, Any]:
     return {
         "language": portfolio_language([str(ws.get("language")) for ws in workspaces]),
         "kpis": _kpis(workspaces),
         "workspaces": workspaces,
+        "legacy": legacy or [],  # H29a: 0.5x workspaces, each with its /migrate step (spec §9)
         "provenance": _provenance(root, workspaces),
     }
 
@@ -499,10 +522,10 @@ def _provenance(root: Path, workspaces: list[dict[str, Any]]) -> dict[str, Any]:
     sources: list[dict[str, str]] = []
     for workspace in workspaces:
         project_id = workspace["project_id"]
-        base = root / "workspaces" / project_id
-        state = base / "state.json"
-        sources.append({"path": f"workspaces/{project_id}/state.json", "sha256": content_fingerprint(state.read_bytes())})
-        read = [state, base / "01_discovery" / "gaps.md"] + [root / doc["path"] for doc in workspace.get("documents", [])]
+        base = workspace_path(project_id, root)
+        state = layout.artifact_path(base, "state")
+        sources.append({"path": workspace_citation(project_id, state, root), "sha256": content_fingerprint(state.read_bytes())})
+        read = [state, layout.artifact_path(base, "gaps")] + [root / doc["path"] for doc in workspace.get("documents", [])]
         for path in read:
             if path.is_file():
                 newest = max(newest, path.stat().st_mtime)
@@ -534,31 +557,35 @@ def validate_dashboard_model(model: dict[str, Any]) -> list[str]:
     if not isinstance(provenance, dict) or "cutoff" not in provenance:
         errors.append("provenance with a cutoff is required")
     else:
-        fingerprinted = {item.get("path") for item in provenance.get("sources") or []}
+        fingerprinted = {str(item.get("path")) for item in provenance.get("sources") or []}
+        state = layout.rel("state")
         for project_id in ids:
-            if f"workspaces/{project_id}/state.json" not in fingerprinted:
+            # the state file cited from the repo root (`workspaces/<pid>/...` or `workspaces/<client>/projects/<pid>/...`)
+            if not any(path != state and workspace_relative(project_id, path) == state for path in fingerprinted):
                 errors.append(f"provenance misses the state.json fingerprint of {project_id!r}")
     return errors
 
 
 def _workspace_model(project_id: str, root: Path) -> dict[str, Any]:
-    base = root / "workspaces" / project_id
+    base = workspace_path(project_id, root)
     status = project_status(project_id)
-    state = read_json(base / "state.json", {})
+    state = read_json(layout.artifact_path(base, "state"), {})
     language = workspace_language(state.get("project_language") if isinstance(state, dict) else None)
     stage = lifecycle_for(status.get("readiness_stage"), language)
     gaps_detail = _gaps_detail(base)
-    documents = _documents(base, project_id)
+    documents = _documents(base, project_id, root)
     next_action = _next_action(project_id, status, stage, language)
     backlog_rollup = _normalize_backlog_rollup(status.get("backlog_rollup"))
     ledger = status.get("knowledge_ledger")
     if isinstance(ledger, dict) and ledger.get("path"):
-        status = {**status, "knowledge_ledger": {**ledger, "path": f"workspaces/{project_id}/01_discovery/knowledge_state.json"}}
+        ledger_path = workspace_citation(project_id, layout.rel("knowledge_state_json"), root)
+        status = {**status, "knowledge_ledger": {**ledger, "path": ledger_path}}
     model = {
         **status,
+        "client": project_client(project_id, root),  # H29a: the client folder the project lives in
         "language": language,
         "backlog_rollup": backlog_rollup,
-        "updated_at": state.get("updated_at") or _mtime_iso(base / "state.json"),
+        "updated_at": state.get("updated_at") or _mtime_iso(layout.artifact_path(base, "state")),
         "lifecycle": stage,
         "steps": STEPS if language == "es" else STEPS_EN,
         "gaps_detail": gaps_detail,
@@ -585,7 +612,7 @@ def lifecycle_for(readiness_stage: object, language: str = "es") -> dict[str, An
 
 
 def _gaps_detail(base: Path) -> list[dict[str, str]]:
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return []
     rows = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
@@ -597,16 +624,17 @@ def _gaps_detail(base: Path) -> list[dict[str, str]]:
     return pending
 
 
-def _documents(base: Path, project_id: str) -> list[dict[str, str]]:
+def _documents(base: Path, project_id: str, root: Path | None = None) -> list[dict[str, str]]:
     docs: list[dict[str, str]] = []
-    for key, label, relative in DOCUMENT_SOURCES:
+    for key, label, layout_key in DOCUMENT_SOURCES:
+        relative = layout.rel(layout_key)
         path = base / relative
         if path.exists():
             docs.append(
                 {
                     "key": key,
                     "label": label,
-                    "path": f"workspaces/{project_id}/{relative}",
+                    "path": workspace_citation(project_id, relative, root),
                     "content": path.read_text(encoding="utf-8"),
                 }
             )

@@ -9,6 +9,7 @@ import sys
 import unittest
 from dataclasses import replace
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, class_deferred, complete_extraction, run_ok, waive_crosses, waive_coherence  # noqa: E402
@@ -94,7 +95,7 @@ class ExportCase(SnapshotWorkspaceCase):
         waive_coherence(PID, CID)  # the lens view is written in the language of the change (IMP-410)
 
     def internal_brief(self) -> str:
-        return (workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_text(encoding="utf-8")
 
     def next_step(self) -> dict:
         return json.loads(run_ok(["next", PID, "--change", CID]))
@@ -113,7 +114,7 @@ class ProjectBriefUnchanged(unittest.TestCase):
             project_id="PRJ", language="en", profiles=["UI"], genesis="greenfield",
             raw_sources=[("F-01", "raw.md", text)],
             gaps=[{"id": "GAP-OBJECTIVE", "severity": "high", "status": "OPEN", "origin": "checklist"}],
-            registry=[{"id": "F-01", "paths": ["00_raw/raw.md"], "validity": "current"}],
+            registry=[{"id": "F-01", "paths": [layout.rel("raw_input", name="raw.md")], "validity": "current"}],
         )
 
     def test_project_brief_v2_unchanged(self):
@@ -171,7 +172,7 @@ class Deliverable(ExportCase):
         build, operational = verdict["deferred"]["construccion"], verdict["deferred"]["operativo"]
         self.assertIn(f"**Pendientes diferidos:** {build + operational} (construcción {build}, operativo {operational})", text)
         recorded = self.final_export()
-        self.assertEqual(recorded["brief_sha"], hashlib.sha256((workspace_path(PID) / "02_requirements" / CID / "project-brief.md").read_bytes()).hexdigest()[:16])
+        self.assertEqual(recorded["brief_sha"], hashlib.sha256((layout.artifact_path(workspace_path(PID), "brief", change=CID)).read_bytes()).hexdigest()[:16])
         self.assertEqual(recorded["verdict"], verdict["verdict"])
         self.assertTrue(recorded["path"].endswith(f"{CID}-project-brief.md"), recorded)
         self.assertTrue(recorded["at"])

@@ -143,7 +143,7 @@ class TestGuardSweep(unittest.TestCase):
                 (("maturity", P), 0), (("specs", P), 0), (("backlog", P), 0), (("quality", P), 0),
                 (("refine-backlog", P, "--source", "input/refinement_alta_en.json"), 0), (("quality", P), 0),
                 (("trace", P), 0), (("health", P), 0), (("validate", P), 0), (("backlog", P), 0), (("quality", P), 0),
-                (("sync", P, "--source", "input/minutes_committee_en.md"), 0),
+                (("sync", P, "--source", "input/minutes_committee_en.md", "--kind", "meetings"), 0),
                 (("backlog", P), 4), (("quality", P), 4), (("specs", P), 0), (("backlog", P), 0), (("quality", P), 4),
             ]
             self.assertEqual(walk(first), [])

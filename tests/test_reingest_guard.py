@@ -14,6 +14,8 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, run_cli, run_ok  # noqa: E402
@@ -56,11 +58,11 @@ class ReingestGuardTests(SnapshotWorkspaceCase):
         run_ok(["resolve-gaps", PROJECT, "--source", str(root / "answers.md")])
 
     def gaps_text(self) -> str:
-        return (self.temp / "workspaces" / PROJECT / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        return (layout.artifact_path(workspace_path(PROJECT, self.temp), "gaps")).read_text(encoding="utf-8")
 
     def test_second_ingest_is_refused_and_changes_nothing(self):
         before = self.gaps_text()
-        requirements = self.temp / "workspaces" / PROJECT / "02_requirements" / "requirements.md"
+        requirements = layout.artifact_path(workspace_path(PROJECT, self.temp), "requirements")
         req_before = requirements.read_text(encoding="utf-8")
         code, _ = run_cli(["ingest", PROJECT, "--source", str(self.temp / "context.md")])
         self.assertEqual(code, 4)
@@ -82,7 +84,7 @@ class ReingestGuardTests(SnapshotWorkspaceCase):
 
     def test_sync_adds_the_file_and_keeps_the_answer(self):
         self.assertIn("GAP-ACCEPTANCE", self.gaps_text())
-        run_ok(["sync", PROJECT, "--source", str(self.temp / "context.md")])
+        run_ok(["sync", PROJECT, "--source", str(self.temp / "context.md"), "--kind", "answers"])
         text = self.gaps_text()
         block = text.split("### GAP-ACCEPTANCE", 1)[1].split("### ", 1)[0]
         self.assertNotIn("Status: `OPEN`", block)

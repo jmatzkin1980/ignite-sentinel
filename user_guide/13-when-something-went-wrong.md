@@ -13,7 +13,7 @@ The example is **ALTA_PROV**, the made-up supplier registration project of [From
 | You say | Section |
 |---|---|
 | "The assistant stopped. What should I do next on ALTA_PROV?" | [A command refused](#a-command-refused) |
-| "I loaded the wrong first request. Replace it with input/the-right-request.md." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
+| "I loaded the wrong first request. Replace it with ../compras/the-right-request.md." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
 | "The file F-05 was loaded by mistake. Stop using it." | [A wrong file was ingested](#a-wrong-file-was-ingested) |
 | "The answer to the question about users was wrong. Reopen it: the premise was false." | [A wrong answer was applied](#a-wrong-answer-was-applied) |
 | "Someone edited a file by hand. Check the health of ALTA_PROV." | [Someone edited a generated file by hand](#someone-edited-a-generated-file-by-hand) |
@@ -99,7 +99,7 @@ next step: Run /init ALTA_PROV first. (skill: sentinel-discovery)
 ```
 
 ```text
-sentinel error: 01_discovery/gaps.md is missing, so gaps cannot be exported: it was not generated yet.
+sentinel error: 2_work/gaps.md is missing, so gaps cannot be exported: it was not generated yet.
 next step: /ingest ALTA_PROV --source PATH (skill: sentinel-discovery)
 ```
 
@@ -116,7 +116,7 @@ A second request is also refused: it would replace the first one and reopen ever
 
 ```text
 sentinel error: ALTA_PROV already has its primary requirement (request_alta_en.md); a second /ingest would replace it and reopen every answered gap.
-next step: To add this file, run /sync ALTA_PROV --source input/request_alta_en.md. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source input/request_alta_en.md --replace.
+next step: To add this file, run /sync ALTA_PROV --source ../compras/request_alta_en.md. To replace the primary requirement on purpose, run /ingest ALTA_PROV --source ../compras/request_alta_en.md --replace.
 ```
 
 ### The specs refuse because questions are still blocking (exit 4)
@@ -212,7 +212,7 @@ For `/quality` the list ends with a last item, `3. Run /quality again.` After th
 A later `/sync` without those words does not clear it, and neither does a note in plain prose: only a regeneration that applied the change, or your recorded review, does.
 
 ```text
-/sync ALTA_PROV --source input/minutes_committee_en.md
+/sync ALTA_PROV --source ../compras/minutes_committee_en.md --kind meetings
 /backlog ALTA_PROV
 ```
 
@@ -255,7 +255,7 @@ Every line that `/health` can print has a class, and the five screens (`/status`
 
 The 18 findings that block, grouped by what clears them: open gaps (`/resolve-gaps`, `/gaps`), including, since 0.52.0, an open "replace or complement?" question that holds rules (`Coverage question GAP-COV-... is open: rules ... are pending its decision.`; `/backlog` still runs then and marks the stories it holds `blocked_by`, while `/quality` and `/refine-backlog` wait); stale documents and semantic changes (regenerate, or `/trace --reviewed`); stale stories (`/story-status`); open implementation feedback (`/implementation-feedback`); and the integrity findings: a metric with no source, a path outside the workspace or missing, a raw input without its seeds, log or lens review, a story with no parent trace, a criterion with no parent story, a requirement with no downstream trace, a story that is not in an epic, a backlog privacy finding, and a strict needs-context check. With `drift_gate.strict: true` in `sentinel.config.yaml`, a derived file that drifted or cannot be verified blocks too, and its step is the command that regenerates that file: `/specs` when the brief changed after the specs, `/backlog` when the specs changed after the backlog (`/backlog` runs to clear its own drift).
 
-Real result, in a project whose backlog was written, after a note with a metric and no source was dropped into `03_specs/`:
+Real result, in a project whose backlog was written, after a note with a metric and no source was dropped into `3_deliverables/specs`:
 
 ```text
 /quality ALTA_PROV
@@ -336,7 +336,7 @@ sentinel error: DoR gate blocks Ready: Implementation readiness must be Ready Wi
 **What it means:** Fix all of them and submit again. Never paraphrase a quote to get past the check: shorten it to the exact words in the source, or drop the finding.
 
 ```text
-/annotate ALTA_PROV --source input/annotate_bad_quote_en.json
+/annotate ALTA_PROV --source ../compras/annotate_bad_quote_en.json
 ```
 
 ```text
@@ -345,7 +345,7 @@ sentinel error: GAP-SUPPLIER-DUPLICATES: the evidence quote is not found verbati
 
 ### Another prerequisite is missing (exit 3 or 4)
 
-**Tell the assistant:** "Confirm the release split." (no proposal yet) / "Draw the diagrams." (no brief yet) / "Export the design context request." (nobody asked for it yet) / "Export the PRD as final." (marks still pending) / "Add everything in the input folder." (a folder) / "Validate, with the decisions in decisions.json." (the file is not there)
+**Tell the assistant:** "Confirm the release split." (no proposal yet) / "Draw the diagrams." (no brief yet) / "Export the design context request." (nobody asked for it yet) / "Export the PRD as final." (marks still pending) / "Add everything in ../compras." (a folder) / "Validate, with the decisions in decisions.json." (the file is not there)
 
 **You'll see:** Each time, a plain statement of what is missing and, in most cases, the step to run.
 
@@ -356,12 +356,12 @@ sentinel error: /split --confirm needs a stored proposal; run /split --propose f
 ```
 
 ```text
-sentinel error: /view diagrams needs the brief: workspaces/ALTA_PROV/02_requirements/project-brief.md does not exist.
+sentinel error: /view diagrams needs the brief: workspaces/_own/projects/ALTA_PROV/3_deliverables/brief/project-brief.md does not exist.
 next step: Run /brief ALTA_PROV first. (skill: sentinel-project-brief)
 ```
 
 ```text
-sentinel error: 08_context_packs/requests/design_context_request.md is missing, so context-request cannot be exported: it was not generated yet.
+sentinel error: 2_work/context_requests/design_context_request.md is missing, so context-request cannot be exported: it was not generated yet.
 next step: /context-request ALTA_PROV --domain design (skill: sentinel-domain-request)
 ```
 
@@ -370,19 +370,19 @@ sentinel error: /export --final refused: 17 pending marks remain in the prd. Clo
 ```
 
 ```text
-sentinel error: --source must be a file, not a folder: input
+sentinel error: --source must be a file, not a folder: ../compras
 next step: Pass the file itself.
 ```
 
-That is what `/ingest --source input` answers. `/sync --source input`, which is what "add everything in the input folder" asks for once the project is running, answers (exit 3):
+That is what `/ingest --source ../compras` answers. `/sync --source ../compras`, which is what "add everything in ../compras" asks for once the project is running, answers (exit 3):
 
 ```text
-sentinel error: --source must be a file, not a folder: input
+sentinel error: --source must be a file, not a folder: ../compras
 next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
 ```
 
 ```text
-sentinel error: --override file not found: input/nofile.json
+sentinel error: --override file not found: ../compras/nofile.json
 next step: Check the path; it is read relative to the folder you run Sentinel from (C:\...\w1).
 ```
 
@@ -390,7 +390,7 @@ next step: Check the path; it is read relative to the folder you run Sentinel fr
 sentinel error: /prototype --trace needs --source TRACE.json (written with the sentinel-prototype-trace skill)
 ```
 
-(The folder in the `--override` message is shortened.) For a folder of new files, ask to scan the input and context folders instead: `/sync` without `--source` picks up new or modified files.
+(The folder in the `--override` message is shortened.) For a folder of new files, drop them into the kind folders of `1_sources/` (for example `1_sources/meetings/`) and ask to scan instead: `/sync` without `--source` registers new or modified files in place, with no copy.
 
 ### The workspace only holds a change (exit 4)
 
@@ -448,7 +448,7 @@ A command such as `/ingest`, `/brief`, `/sync` or `/reindex` normally ends in se
 3. **Know what you give up.** With the JSON index, `/retrieve` and the packs lose the vector candidates (semantic retrieval): the search is lexical over the full JSON index. The traceability, the quotes and the results of the commands are the same; the search is slower on a very large workspace. [When memory runs in degraded mode](17-traceability-and-memory.md#when-memory-runs-in-degraded-mode) shows the real `/doctor` and `/health` in that mode.
 4. **Come back later.** When the machine has memory again, close that terminal (or remove the variable) and run `/reindex PROJECT_ID` to rebuild the index.
 
-**The lock file.** A command you stopped may leave `workspaces/<PROJECT_ID>/.sentinel/lock` behind, with the old command named in it. The file is not the lock: the lock belongs to the operating system and is released when the process ends, so there is nothing to clear and the next command runs. If the next command still stops with exit 6 ("Workspace ... is busy"), the old process is still alive: read the pid in the message, end that process, and run the command again. Do not delete the file to "release" it; deleting it releases nothing ([The workspace lock](19-appendix-security-admin.md#the-workspace-lock)).
+**The lock file.** A command you stopped may leave `workspaces/<client>/projects/<PROJECT_ID>/.sentinel/cache/lock` behind, with the old command named in it. The file is not the lock: the lock belongs to the operating system and is released when the process ends, so there is nothing to clear and the next command runs. If the next command still stops with exit 6 ("Workspace ... is busy"), the old process is still alive: read the pid in the message, end that process, and run the command again. Do not delete the file to "release" it; deleting it releases nothing ([The workspace lock](19-appendix-security-admin.md#the-workspace-lock)).
 
 ### `/setup` refusals (exit 3 and 4)
 
@@ -463,21 +463,21 @@ It exits 3 for bad input: a folder passed to `--offline-from` that does not exis
 
 ## A wrong file was ingested
 
-**Tell the assistant:** "I loaded the wrong first request. Replace it with input/the-right-request.md." or "The file F-05 was loaded by mistake. Stop using it."
+**Tell the assistant:** "I loaded the wrong first request. Replace it with ../compras/the-right-request.md." or "The file F-05 was loaded by mistake. Stop using it."
 
 **If it was the first file (`/ingest`)** and it is not the client requirement you meant, replace the primary requirement on purpose:
 
 ```text
-/ingest ALTA_PROV --source input/the-right-request.md --replace
+/ingest ALTA_PROV --source ../compras/the-right-request.md --replace
 ```
 
-Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS rules decided so far stay in `requirements.md` (their ids are never reused), the open `GAP-COV-*` and `GAP-SPLIT-*` questions stay in `gaps.md` with their status, and an answered gap whose rules are kept stays `CLOSED` with its answer. The other answered gaps open again: the result lists them (`gaps_reopened`), counts them (`answered_gaps_reopened`) and names the saved answer files under `07_changes/00_client_responses/` that answer them. Real result of replacing `request_alta_v1_en.md` with itself after `answers.md` decided `GAP-USERS` in prose and `GAP-ACCEPTANCE` with two rules (abridged, paths shortened):
+Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS rules decided so far stay in `requirements.md` (their ids are never reused), the open `GAP-COV-*` and `GAP-SPLIT-*` questions stay in `gaps.md` with their status, and an answered gap whose rules are kept stays `CLOSED` with its answer. The other answered gaps open again: the result lists them (`gaps_reopened`), counts them (`answered_gaps_reopened`) and names the saved answer files under `1_sources/answers` that answer them. Real result of replacing `request_alta_v1_en.md` with itself after `answers.md` decided `GAP-USERS` in prose and `GAP-ACCEPTANCE` with two rules (abridged, paths shortened):
 
 ```json
 "replaced": {
-  "previous_raw_input": "00_raw/request_alta_v1_en.md",
+  "previous_raw_input": "1_sources/request/request_alta_v1_en.md",
   "answered_gaps_reopened": 1,
-  "saved_answers": [".../07_changes/00_client_responses/answers.md"],
+  "saved_answers": [".../1_sources/answers/answers.md"],
   "next_step": "Re-apply the answers of the reopened gaps (GAP-USERS) with /resolve-gaps ALTA_PROV --source FILE, one file at a time (an answer identical to the rules in force changes nothing): .../answers.md",
   "rules_carried": ["REQ-EARS-001", "REQ-EARS-002"],
   "gaps_reopened": ["GAP-USERS"]
@@ -490,7 +490,7 @@ Gaps are rebuilt from the new file, but nothing you decided is dropped. The EARS
 
 ```json
 "replaced": {
-  "previous_raw_input": "00_raw/request_alta_v1_en.md",
+  "previous_raw_input": "1_sources/request/request_alta_v1_en.md",
   "answered_gaps_reopened": 1,
   "saved_answers": [".../answers.md", ".../one-rule.md"],
   "rules_carried": ["REQ-EARS-002"],
@@ -531,7 +531,7 @@ mentions are retired (REQ-EARS-001); (B) it complements: they stay in force.
 
 Use `--replacement F-NN` when another row takes its place. Retiring does not delete any file:
 
-- The copy under `00_raw/` or `07_changes/` stays on disk for audit, and its text stays in the local memory marked `retired`. `/retrieve` and context packs stop returning it by default (`--include-history` or `--as-of` still reach it), and `/reindex` (with or without `--full`) keeps the mark. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back at once; no `/reindex` is needed.
+- The file under `1_sources` (or `4_changes/CHG-nnn/1_sources` for a change) stays on disk for audit, and its text stays in the local memory marked `retired`. `/retrieve` and context packs stop returning it by default (`--include-history` or `--as-of` still reach it), and `/reindex` (with or without `--full`) keeps the mark. If you retired the wrong row, `/sources ALTA_PROV --id F-05 --current` brings it back at once; no `/reindex` is needed.
 - Sentinel's own reports about the file (its impact report, for example) stay in memory: they record what happened.
 - A retired source reaches every document: its row gets a `pending` impact cell for each one. Review each cell and close it with `/sources ALTA_PROV --id F-05 --cell DOCUMENT/SECTION --mark reviewed --reason "..."` (or `updated` after you regenerated it).
 - A note that used words of meaning change also left a semantic review. Retiring the file does not clear it: record `/trace ALTA_PROV --reviewed EVT-001 --reason "..."` (see [the semantic change](#backlog-quality-and-refinement-refuse-while-health-is-dirty-exit-4)).
@@ -547,7 +547,7 @@ Use `--replacement F-NN` when another row takes its place. Retiring does not del
   ```
 
   ```text
-  /resolve-gaps ALTA_PROV --source input/close-retired-gaps.md
+  /resolve-gaps ALTA_PROV --source ../compras/close-retired-gaps.md
   ```
 
   The gap closes as out of scope: the result lists `GAP-QUALITY` under `closed`, and `decisions.md` records it as a `non-goal` decision. A disposition (`/gaps ALTA_PROV --id GAP-X --disposition irrelevant --reason "..."`) does not close anything: it only records that a gap an agent raised was a false alarm, and it is refused for gaps from the checklist, a contradiction or `/sync` (exit 3): `sentinel error: GAP-QUALITY-HANDOFF has origin 'checklist'; a disposition applies only to gaps an agentic channel raised (...)`.
@@ -570,7 +570,7 @@ Use `--replacement F-NN` when another row takes its place. Retiring does not del
 ```
 
 ```text
-/resolve-gaps ALTA_PROV --source input/reopen-users.md
+/resolve-gaps ALTA_PROV --source ../compras/reopen-users.md
 /maturity ALTA_PROV
 ```
 
@@ -610,16 +610,16 @@ When you answer a rule question again and the earlier rules come from more than 
 /health ALTA_PROV
 ```
 
-**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN`, no command refuses because of it, and nothing is reverted. Real result after one line was added by hand to `02_requirements/project-brief.md` and to `04_backlog/US-001.md` (abridged):
+**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN`, no command refuses because of it, and nothing is reverted. Real result after one line was added by hand to `3_deliverables/brief/project-brief.md` and to `3_deliverables/backlog/US-001.md` (abridged):
 
 ```json
 {
   "verdict": "CLEAN",
   "findings": [],
   "warnings": [
-    "Governed artifact edited outside the CLI: 02_requirements/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/hand_edits/ before it may change the file.",
-    "Governed artifact edited outside the CLI: 04_backlog/US-001.md. Its bytes differ from ...",
-    "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 02_requirements/project-brief.md. ..."
+    "Governed artifact edited outside the CLI: 3_deliverables/brief/project-brief.md. Its bytes differ from the last command-produced version; revert the edit, or carry the change through the owning Sentinel command or /sync instead of hand-editing. The next mutating command keeps a copy under .sentinel/cache/hand_edits/ before it may change the file.",
+    "Governed artifact edited outside the CLI: 3_deliverables/backlog/US-001.md. Its bytes differ from ...",
+    "Derived artifact `specs` may have DRIFTED: its source(s) changed since generation: 3_deliverables/brief/project-brief.md. ..."
   ]
 }
 ```
@@ -628,16 +628,16 @@ When you answer a rule question again and the earlier rules come from more than 
 
 **What it means:** A hand edit is never absorbed in silence:
 
-- Before a mutating command runs, Sentinel copies every hand-edited file to `.sentinel/hand_edits/<timestamp>-<command>/`.
+- Before a mutating command runs, Sentinel copies every hand-edited file to `.sentinel/cache/hand_edits/<timestamp>-<command>/`.
 - If the command then changes that file, it prints a `sentinel warning:` on standard error naming the file and the copy. A command that does not touch the file leaves it flagged.
 
-Real case: a line was added to `01_discovery/gaps.md`, and then `/resolve-gaps` rewrote that file:
+Real case: a line was added to `2_work/gaps.md`, and then `/resolve-gaps` rewrote that file:
 
 ```text
-sentinel warning: /resolve-gaps changed hand-edited 01_discovery/gaps.md; the edited text is kept in .sentinel/hand_edits/2026-11-28T210429Z-resolve-gaps/. Carry the change through the owning command or /sync, then delete the copy.
+sentinel warning: /resolve-gaps changed hand-edited 2_work/gaps.md; the edited text is kept in .sentinel/cache/hand_edits/2026-11-28T210429Z-resolve-gaps/. Carry the change through the owning command or /sync, then delete the copy.
 ```
 
-From then on `/health` warns about every kept copy whose text is no longer in the file: *Hand edit of 01_discovery/gaps.md was changed by a later command; the edited text is kept at .sentinel/hand_edits/2026-11-28T210429Z-resolve-gaps/01_discovery/gaps.md. Carry the change through the owning Sentinel command or /sync, then delete that copy to clear this warning.* The copies live in `.sentinel/`, which is not in git and exists only on the machine that ran the command.
+From then on `/health` warns about every kept copy whose text is no longer in the file: *Hand edit of 2_work/gaps.md was changed by a later command; the edited text is kept at .sentinel/cache/hand_edits/2026-11-28T210429Z-resolve-gaps/2_work/gaps.md. Carry the change through the owning Sentinel command or /sync, then delete that copy to clear this warning.* The copies live in `.sentinel/cache/`, which is not in git and exists only on the machine that ran the command.
 
 Then pick one:
 
@@ -651,26 +651,26 @@ Then pick one:
 | Better PRD wording | "Compose this into the PRD with citations." | `/compose` |
 | A backlog change | "Refine the backlog" or "move the story." | `/refine-backlog` or `/story-status` |
 
-**How you know it worked.** `/health` no longer reports the hand edit or a kept copy. After the folder under `.sentinel/hand_edits/` was deleted, the real `/health` no longer listed the warning.
+**How you know it worked.** `/health` no longer reports the hand edit or a kept copy. After the folder under `.sentinel/cache/hand_edits/` was deleted, the real `/health` no longer listed the warning.
 
 **If something goes wrong.**
 
 - The health check keeps saying the edited text was changed by a later command and is kept somewhere: delete that copy once you carried the change.
 - In Claude Code, an agent that tries to edit a governed file is stopped by a hook that names the owning command. That is expected.
-- Do not read a change in a file as a hand edit when a command wrote it. Commands that only read (`/status`, `/next`, `/validate`, `/dashboard`) do not rewrite your documents: they only add to the audit trail (`.sentinel/command_log.jsonl`, `06_traceability/command_protocol_log.md` and the `last_command` entry of `state.json`, whose previous copy is `.sentinel/state.json.bak`). `/health` refreshes its own report (`06_traceability/health_report.json` and `.md`), and `/view` writes the page it builds under `08_context_packs/views/`.
+- Do not read a change in a file as a hand edit when a command wrote it. Commands that only read (`/status`, `/next`, `/validate`, `/dashboard`) do not rewrite your documents: they only add to the audit trail (`.sentinel/state/command_log.jsonl`, `.sentinel/state/command_protocol_log.md` and the `last_command` entry of `.sentinel/state/state.json`, whose previous copy is `.sentinel/state/state.json.bak`). `/health` refreshes its own report (`.sentinel/state/health_report.json` and `2_work/health/health_report.md`), and `/view` writes the page it builds under `3_deliverables/views`.
 
 ## A file was deleted or is corrupted
 
 **Tell the assistant:** "The brief is gone. Write it again." (or the PRD, the specs, the backlog)
 
-Regenerate the file with the command that owns it. The [artifact reference](14-what-each-step-produces.md) has a "Written by" column for every file. Real case: `02_requirements/project-brief.md` was deleted.
+Regenerate the file with the command that owns it. The [artifact reference](14-what-each-step-produces.md) has a "Written by" column for every file. Real case: `3_deliverables/brief/project-brief.md` was deleted.
 
 ```text
 /health ALTA_PROV
 /validate ALTA_PROV
 ```
 
-`/health` reports it as `DIRTY`: `REQ-002 points to a path that does not exist: 02_requirements/project-brief.md.` `/validate` fails (exit 5) with `REQ-002 points to missing artifact: <path>`. Run the command that writes the file:
+`/health` reports it as `DIRTY`: `REQ-002 points to a path that does not exist: 3_deliverables/brief/project-brief.md.` `/validate` fails (exit 5) with `REQ-002 points to missing artifact: <path>`. Run the command that writes the file:
 
 ```text
 /brief ALTA_PROV --profile UI --genesis greenfield
@@ -680,28 +680,28 @@ Regenerate the file with the command that owns it. The [artifact reference](14-w
 
 Two kinds of file cannot be regenerated, because they are the input, not the output:
 
-- **Raw evidence** under `00_raw/` and the copies under `07_changes/`: restore them from git or your backup, or bring the original in again with `/sync --source`.
-- **`state.json`** (the project's state): while it does not parse, every command refuses with exit 3 and names the fix. While it is missing, commands refuse the same way once the workspace has artifacts or a backup exists. Every state update first copies the previous file to `.sentinel/state.json.bak`: copy that file back to `state.json` in the workspace folder (you lose at most the last update), or restore it from git. `.sentinel/` is git-ignored, so that backup, like the hand-edit copies, exists only on the machine that ran the last command: after a clone or a pull on another machine, restore from git. A workspace with no artifacts yet can be recreated with `/init`. `/doctor` lists the workspaces whose `state.json` is missing or damaged.
+- **Raw evidence** under `1_sources/` (and `4_changes/CHG-nnn/1_sources/` for a change): restore it from git or your backup, or bring the original in again with `/sync --source`. A file whose secrets were masked keeps its unmasked original only in `.sentinel/cache/originals/<F-NN>/`, on the machine that loaded it.
+- **`state.json`** (the project's state): while it does not parse, every command refuses with exit 3 and names the fix. While it is missing, commands refuse the same way once the workspace has artifacts or a backup exists. Every state update first copies the previous file to `.sentinel/state/state.json.bak`: copy that file back to `.sentinel/state/state.json` (you lose at most the last update), or restore it from git. The backup sits in `.sentinel/state/`, which is versioned with the project; the hand-edit copies sit in `.sentinel/cache/`, which is git-ignored and exists only on the machine that ran the command. A workspace with no artifacts yet can be recreated with `/init`. `/doctor` lists the workspaces whose `state.json` is missing or damaged.
 
 Real refusals (exit 3):
 
 ```text
-sentinel error: workspaces/ALTA_PROV/state.json is not valid JSON: Extra data at line 342, column 1. The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.
-next step: Keep the broken file aside if you want to inspect it, then copy workspaces/ALTA_PROV/.sentinel/state.json.bak to workspaces/ALTA_PROV/state.json (or restore workspaces/ALTA_PROV/state.json from git), then run the command again.
+sentinel error: workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json is not valid JSON: Extra data at line 342, column 1. The state before the last update is in workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json.bak.
+next step: Keep the broken file aside if you want to inspect it, then copy workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json.bak to workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json (or restore workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json from git), then run the command again.
 ```
 
 ```text
-sentinel error: workspaces/ALTA_PROV/state.json is missing. Sentinel will not rebuild it, because a new state would lose the project's phase, settings and story lifecycle. The state before the last update is in workspaces/ALTA_PROV/.sentinel/state.json.bak.
-next step: Copy workspaces/ALTA_PROV/.sentinel/state.json.bak to workspaces/ALTA_PROV/state.json (or restore workspaces/ALTA_PROV/state.json from git), then run the command again.
+sentinel error: workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json is missing. Sentinel will not rebuild it, because a new state would lose the project's phase, settings and story lifecycle. The state before the last update is in workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json.bak.
+next step: Copy workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json.bak to workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json (or restore workspaces/_own/projects/ALTA_PROV/.sentinel/state/state.json from git), then run the command again.
 ```
 
 After the backup was copied back, `/status` ran normally in both cases.
 
-Any other workspace JSON file that Sentinel reads and that does not parse stops the command with exit 3 and its name. The `next step:` says which fix applies: restore it from git or a backup, or regenerate it with the command that writes it; delete `.sentinel/derived/state.json` (the next command rebuilds it); for a file under `memory.lancedb/`, run `/reindex ALTA_PROV`.
+Any other workspace JSON file that Sentinel reads and that does not parse stops the command with exit 3 and its name. The `next step:` says which fix applies: restore it from git or a backup, or regenerate it with the command that writes it; delete `.sentinel/cache/derived/state.json` (the next command rebuilds it); for a file under `.sentinel/cache/memory`, run `/reindex ALTA_PROV`.
 
 ```text
-sentinel error: 01_discovery/knowledge_state.json in workspace ALTA_PROV is not valid JSON: Expecting property name enclosed in double quotes at line 1, column 2.
-next step: Restore 01_discovery/knowledge_state.json from git or a backup, or regenerate it by running the command that writes it again.
+sentinel error: .sentinel/state/discovery/knowledge_state.json in workspace ALTA_PROV is not valid JSON: Expecting property name enclosed in double quotes at line 1, column 2.
+next step: Restore .sentinel/state/discovery/knowledge_state.json from git or a backup, or regenerate it by running the command that writes it again.
 ```
 
 Then run `/health ALTA_PROV` and `/validate ALTA_PROV`.

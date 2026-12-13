@@ -1,7 +1,7 @@
 """IMP-299 (H18): one command at a time per workspace.
 
 Every command that names a project with an existing workspace holds an exclusive
-lock on ``workspaces/<id>/.sentinel/lock`` while it runs. The lock is the
+lock on its ``lock`` file (``layout.rel("lock")``) while it runs. The lock is the
 operating system's (``msvcrt.locking`` on Windows, ``fcntl.flock`` elsewhere), so
 it is released when the holder exits, even if it crashes or is killed: a dead
 process never blocks the next one.
@@ -28,14 +28,13 @@ import os
 import threading
 import time
 from pathlib import Path
-from typing import Iterator
+from typing import Callable, Iterator
 
 from ..errors import WorkspaceBusy
+from . import layout
 
 DEFAULT_TIMEOUT = 10.0
 POLL_SECONDS = 0.1
-LOCK_DIR = ".sentinel"
-LOCK_NAME = "lock"
 _LOCK_OFFSET = 1 << 30  # the locked byte, past any holder line
 
 _STATE = threading.local()
@@ -50,7 +49,7 @@ def lock_timeout() -> float:
 
 
 def lock_path(workspace: Path) -> Path:
-    return workspace / LOCK_DIR / LOCK_NAME
+    return layout.artifact_path(workspace, "lock")
 
 
 def _try_lock(descriptor: int) -> bool:
@@ -124,11 +123,21 @@ def command_scope(command: str, workspace: Path | None, timeout: float | None = 
     if workspace is None or not workspace.is_dir():
         yield
         return
+    descriptor = _acquire(workspace, command, lock_timeout() if timeout is None else timeout)
+    _STATE.depth, _STATE.descriptor, _STATE.command = 1, descriptor, command
+    try:
+        yield
+    finally:
+        _STATE.depth = 0
+        _release(_STATE.descriptor)
+        _STATE.descriptor = None
+
+
+def _acquire(workspace: Path, command: str, wait: float) -> int:
     path = lock_path(workspace)
     path.parent.mkdir(parents=True, exist_ok=True)
     descriptor = os.open(path, os.O_RDWR | os.O_CREAT, 0o666)
     try:
-        wait = lock_timeout() if timeout is None else timeout
         deadline = time.monotonic() + wait
         while not _try_lock(descriptor):
             if time.monotonic() >= deadline:
@@ -140,13 +149,38 @@ def command_scope(command: str, workspace: Path | None, timeout: float | None = 
                 )
             time.sleep(POLL_SECONDS)
         _write_holder(descriptor, command)
-        _STATE.depth = 1
-        try:
-            yield
-        finally:
-            _STATE.depth = 0
-            with contextlib.suppress(OSError):
-                os.ftruncate(descriptor, 0)
-            _unlock(descriptor)
+    except BaseException:
+        os.close(descriptor)
+        raise
+    return descriptor
+
+
+def _release(descriptor: int | None) -> None:
+    if descriptor is None:
+        return
+    try:
+        with contextlib.suppress(OSError):
+            os.ftruncate(descriptor, 0)
+        _unlock(descriptor)
     finally:
         os.close(descriptor)
+
+
+def relocate(old_workspace: Path, new_workspace: Path, move: Callable[[], None]) -> None:
+    """H29a (/migrate): run ``move``, which moves the whole workspace folder, while this command holds its lock.
+
+    The lock file lives inside the folder, and Windows cannot rename a folder that holds an open file: the lock is
+    released, the folder moved, and the lock taken again inside the folder at its new place (at the old place when
+    the move failed, so the error is reported under the lock). Outside a command scope ``move`` just runs."""
+    if not holds_lock() or getattr(_STATE, "descriptor", None) is None:
+        move()
+        return
+    command = getattr(_STATE, "command", "migrate")
+    _release(_STATE.descriptor)
+    _STATE.descriptor = None
+    try:
+        move()
+    except BaseException:
+        _STATE.descriptor = _acquire(old_workspace, command, lock_timeout())
+        raise
+    _STATE.descriptor = _acquire(new_workspace, command, lock_timeout())

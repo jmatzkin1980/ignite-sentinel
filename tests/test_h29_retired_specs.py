@@ -21,6 +21,7 @@ from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, FX_ES, P, JsonBackend, coverage_gaps, ok, stage, workdir
 from tests.test_guide_scenarios_inc9d_coverage import coverage_answer
 from tests.test_h29_reanswer_sync import RULES, V1 as REANSWER_V1, V2 as REANSWER_V2, acceptance
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -96,17 +97,17 @@ class _RetiredBySupersededSource:
         ok("init", P)
         ok("ingest", P, "--source", f"input/{cls.request[0]}")
         ok("brief", P, "--profile", "UI", "--genesis", "greenfield")
-        ok("sync", P, "--source", "input/answers/workshop-v1.md")
+        ok("sync", P, "--source", "input/answers/workshop-v1.md", "--kind", "meetings")
         ok("specs", P)
         if cls.backlog:
             ok("backlog", P)
-        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
         retired = next(str(r["id"]) for r in parse_ears_requirements(text) if r["statement"] == t["rules"][2])
         marker = retired if cls.retire == "id" else t["quote"]
         v2 = (f"Version 2 of the Purchasing workshop answers.\n\n- Delta: REMOVED {marker} (the draft reminder is dropped)\n\n"
               + answer_block("GAP-USERS", t["users_v2"], "workshop 2026-11-29"))
         Path("input/answers/workshop-v2.md").write_text(v2, encoding="utf-8")
-        ok("sync", P, "--source", "input/answers/workshop-v2.md")
+        ok("sync", P, "--source", "input/answers/workshop-v2.md", "--kind", "meetings")
         rows = ok("sources", P).json["registry"]
         ids = {Path(path).name: str(row["id"]) for row in rows for path in row["paths"]}
         result = ok("sources", P, "--id", ids["workshop-v1.md"], "--superseded-by", ids["workshop-v2.md"],
@@ -131,13 +132,13 @@ class _RetiredBySupersededSource:
         return (self.ws / rel).read_text(encoding="utf-8")
 
     def unit_of(self, rule: str) -> tuple[str, str]:
-        found = [(path.stem, text) for path in sorted((self.ws / "03_specs" / "units").glob("SPEC-U-*.md"))
+        found = [(path.stem, text) for path in sorted((layout.artifact_path(self.ws, "units_dir")).glob("SPEC-U-*.md"))
                  if f"- {rule}" in (text := path.read_text(encoding="utf-8")) or f"`{rule}`" in text]
         self.assertEqual(len(found), 1, f"expected one unit citing {rule}, found {[u for u, _ in found]}")
         return found[0]
 
     def in_force_ids(self) -> list[str]:
-        return [str(r["id"]) for r in parse_ears_requirements(self.read("02_requirements/requirements.md"))
+        return [str(r["id"]) for r in parse_ears_requirements(self.read(layout.rel("requirements")))
                 if str(r["id"]) != self.retired]
 
     # --- the scenario ------------------------------------------------------------------------------------------------
@@ -149,7 +150,7 @@ class _RetiredBySupersededSource:
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
 
     def test_specs_no_longer_list_the_rule_as_confirmed(self) -> None:
-        specs = self.read("03_specs/specs.md")
+        specs = self.read(layout.rel("specs"))
         confirmed = section_of(specs, "## Confirmed EARS Requirements")
         self.assertNotIn(self.retired, confirmed, "specs.md lists the retired rule as confirmed")
         for rule in self.in_force_ids():
@@ -168,7 +169,7 @@ class _RetiredBySupersededSource:
         self.assertNotIn(self.retired, trace, "the trace ids of in-force rows still cite the retired rule")
 
     def test_prd_no_longer_lists_the_rule_as_confirmed(self) -> None:
-        prd = self.read("03_specs/prd.md")
+        prd = self.read(layout.rel("prd"))
         heading = "Confirmed EARS Requirements" if self.language == "en" else "Requerimientos EARS confirmados"
         self.assertNotIn(self.retired, section_of(prd, heading), "prd.md lists the retired rule as confirmed")
         functional = section_of(prd, "## 4.")
@@ -177,7 +178,7 @@ class _RetiredBySupersededSource:
 
     def test_backlog_epics_no_longer_list_the_rule_as_confirmed(self) -> None:
         """Fix round 1: the backlog is derived too; no epic lists the rule as confirmed or traces it."""
-        epics = sorted((self.ws / "04_backlog").glob("EPIC-*.md"))
+        epics = sorted((layout.artifact_path(self.ws, "backlog_dir")).glob("EPIC-*.md"))
         self.assertTrue(epics, "no epic was generated")
         for path in epics:
             text = path.read_text(encoding="utf-8")
@@ -186,13 +187,13 @@ class _RetiredBySupersededSource:
             trace = text.split("\n---", 1)[0]  # the frontmatter
             trace_ids = [line.strip()[2:] for line in trace.split("trace:", 1)[-1].splitlines() if line.strip().startswith("- ")]
             self.assertNotIn(self.retired, trace_ids, f"{path.name} traces the retired rule")
-        epic = (self.ws / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        epic = (layout.artifact_path(self.ws, "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         for rule in self.in_force_ids():
             self.assertIn(rule, section_of(epic, "## Confirmed EARS Requirements"), f"{rule} is in force and missing")
         self.assertIn(self.retired, section_of(epic, "Retired or replaced EARS rules"), "EPIC-001 does not say the rule was retired")
 
     def test_requirements_keep_the_row_and_name_it_retired(self) -> None:
-        text = self.read("02_requirements/requirements.md")
+        text = self.read(layout.rel("requirements"))
         ids = [str(r["id"]) for r in parse_ears_requirements(text)]
         self.assertIn(self.retired, ids, "the EARS table lost the retired row (it is the source of truth)")
         self.assertEqual(len(ids), len(set(ids)))
@@ -201,7 +202,7 @@ class _RetiredBySupersededSource:
         self.assertIn("GAP-COV-", section, "requirements.md does not name the question that retired it")
         self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
         ok("specs", P)  # idempotent: a second /specs writes the same section
-        self.assertEqual(self.read("02_requirements/requirements.md"), text)
+        self.assertEqual(self.read(layout.rel("requirements")), text)
 
     def test_the_section_is_not_read_as_requirement_text(self) -> None:
         """Release review m-6: text-wide readers of requirements.md read it without the regenerated section. Its heading
@@ -210,7 +211,7 @@ class _RetiredBySupersededSource:
         from sentinel.compilers.specs import strip_out_of_force_section
         from sentinel.validation import requirement_quality_validation
 
-        text = self.read("02_requirements/requirements.md")
+        text = self.read(layout.rel("requirements"))
         self.assertIn(f"## {TEXT[self.language]['heading']}", text)
         self.assertEqual(brief_settings_proposal(P), propose_brief_settings(strip_out_of_force_section(text)))
         report, _ = requirement_quality_validation(workspace_path(P))
@@ -219,7 +220,7 @@ class _RetiredBySupersededSource:
     def test_traceability_matrix_no_longer_calls_the_rule_confirmed(self) -> None:
         """Fix round 2 (I-1): the graph node of the retired rule says `retired`, so the matrix no longer calls it confirmed."""
         ok("trace", P)
-        matrix = self.read("06_traceability/traceability_matrix.md")
+        matrix = self.read(layout.rel("traceability_matrix"))
         rows = [line for line in matrix.splitlines() if f"`{self.retired}` | ears_requirement |" in line]
         node_rows = [line for line in rows if line.count("|") == 6]  # Artifact Registry: 5 cells
         edges = [line for line in rows if line.count("|") == 8]  # Edge Matrix: 7 cells, the target status last
@@ -233,21 +234,21 @@ class _RetiredBySupersededSource:
 
     def test_the_next_rule_takes_the_next_id_after_the_section_exists(self) -> None:
         """Fix round 2 (M-3): the section names ids again; the next EARS row still takes max + 1, inside the table."""
-        before = [str(r["id"]) for r in parse_ears_requirements(self.read("02_requirements/requirements.md"))]
+        before = [str(r["id"]) for r in parse_ears_requirements(self.read(layout.rel("requirements")))]
         rule = ("When a supplier registration is approved, the system shall send a confirmation to the Purchasing analyst."
                 if self.language == "en" else
                 "Cuando se aprueba un alta de proveedor, el sistema deberá enviar una confirmación al analista de Compras.")
         Path("input/answers/new-rule.md").write_text(answer_block("GAP-DESIGN-STATES", rule, "workshop 2026-12-01"),
                                                      encoding="utf-8")
         ok("resolve-gaps", P, "--source", "input/answers/new-rule.md")
-        after = parse_ears_requirements(self.read("02_requirements/requirements.md"))
+        after = parse_ears_requirements(self.read(layout.rel("requirements")))
         newest = max(int(i.rsplit("-", 1)[1]) for i in before)
         added = [r for r in after if str(r["id"]) not in before]
         self.assertEqual([str(r["id"]) for r in added], [f"REQ-EARS-{newest + 1:03d}"], "the next EARS id was skipped or the row was lost")
 
     def test_specs_prd_and_epics_are_stable_on_a_second_run(self) -> None:
         """Fix round 2 (M-3): a second /specs and /backlog write the same specs.md, prd.md and epics."""
-        names = ["03_specs/specs.md", "03_specs/prd.md", *(f"04_backlog/{p.name}" for p in sorted((self.ws / "04_backlog").glob("EPIC-*.md")))]
+        names = [layout.rel("specs"), layout.rel("prd"), *(layout.rel("backlog_dir", name=p.name) for p in sorted((layout.artifact_path(self.ws, "backlog_dir")).glob("EPIC-*.md")))]
         first = {name: self.read(name) for name in names}
         ok("specs", P)
         ok("backlog", P)
@@ -298,7 +299,7 @@ class TestReplacedAndDrafts(unittest.TestCase):
         ok("specs", P)
 
     def rule_id(self, words: str) -> str:
-        text = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
         return next(str(r["id"]) for r in parse_ears_requirements(text) if words in r["statement"])
 
     def confirmed(self, rel: str, heading: str) -> str:
@@ -314,8 +315,8 @@ class TestReplacedAndDrafts(unittest.TestCase):
         ok("resolve-gaps", P, "--source", "input/answers/blocking.md")
         Path("input/answers/v1.md").write_text(REANSWER_V1, encoding="utf-8")
         Path("input/answers/v2.md").write_text(REANSWER_V2, encoding="utf-8")
-        ok("sync", P, "--source", "input/answers/v1.md")
-        ok("sync", P, "--source", "input/answers/v2.md")
+        ok("sync", P, "--source", "input/answers/v1.md", "--kind", "answers")
+        ok("sync", P, "--source", "input/answers/v2.md", "--kind", "answers")
         (question, _status), = coverage_gaps()
         Path("input/coverage-answer.md").write_text(coverage_answer("en", question, option), encoding="utf-8")
         ok("resolve-gaps", P, "--source", "input/coverage-answer.md")
@@ -327,27 +328,27 @@ class TestReplacedAndDrafts(unittest.TestCase):
             self.reanswer("B")
             ok("backlog", P)
             kept = [self.rule_id("3 working days"), self.rule_id("5 working days")]
-            for rel, heading in (("03_specs/specs.md", "## Confirmed EARS Requirements"),
-                                 ("03_specs/prd.md", "### Confirmed EARS Requirements"),
-                                 ("04_backlog/EPIC-001.md", "## Confirmed EARS Requirements")):
+            for rel, heading in ((layout.rel("specs"), "## Confirmed EARS Requirements"),
+                                 (layout.rel("prd"), "### Confirmed EARS Requirements"),
+                                 (layout.rel("backlog_item", name="EPIC-001"), "## Confirmed EARS Requirements")):
                 for rule in kept:
                     self.assertIn(rule, self.confirmed(rel, heading), f"{rel} dropped {rule}, which B keeps")
                 self.assertNotIn("Retired or replaced EARS rules", (workspace_path(P) / rel).read_text(encoding="utf-8"))
-            requirements = (workspace_path(P) / "02_requirements" / "requirements.md").read_text(encoding="utf-8")
+            requirements = (layout.artifact_path(workspace_path(P), "requirements")).read_text(encoding="utf-8")
             self.assertNotIn("## Retired or replaced EARS rules", requirements)
 
     def test_a_replaced_rule_is_not_confirmed(self) -> None:
         with workdir():
             self.reanswer("A")
             old, new = self.rule_id("3 working days"), self.rule_id("5 working days")
-            for rel, heading in (("03_specs/specs.md", "## Confirmed EARS Requirements"),
-                                 ("03_specs/prd.md", "### Confirmed EARS Requirements")):
+            for rel, heading in ((layout.rel("specs"), "## Confirmed EARS Requirements"),
+                                 (layout.rel("prd"), "### Confirmed EARS Requirements")):
                 self.assertNotIn(old, self.confirmed(rel, heading), f"{rel} lists the replaced rule as confirmed")
                 self.assertIn(new, self.confirmed(rel, heading))
                 note = self.confirmed(rel, "Retired or replaced EARS rules")
                 self.assertIn(old, note)
                 self.assertIn(new, note, f"{rel} does not say which rule replaced it")
-            section = self.confirmed("02_requirements/requirements.md", "## Retired or replaced EARS rules")
+            section = self.confirmed(layout.rel("requirements"), "## Retired or replaced EARS rules")
             self.assertIn(old, section)
             self.assertIn("GAP-COV-", section)
             self.assertEqual(ok("health", P).json["verdict"], "CLEAN")
@@ -365,12 +366,12 @@ class TestReplacedAndDrafts(unittest.TestCase):
                 ok("resolve-gaps", P, "--source", f"input/answers/rule-{index}.md")
             self.answer_a()
             draft = self.rule_id(RULES[1].rstrip("."))
-            units = workspace_path(P) / "03_specs" / "units"
+            units = layout.artifact_path(workspace_path(P), "units_dir")
             unit = next(p.read_text(encoding="utf-8") for p in sorted(units.glob("SPEC-U-*.md"))
                         if f"`{draft}`" in p.read_text(encoding="utf-8") or f"- {draft}" in p.read_text(encoding="utf-8"))
             self.assertIn("retired_by: GAP-COV-", unit, "the draft A retired is not marked on its unit")
-            self.assertNotIn(draft, self.confirmed("03_specs/specs.md", "## Confirmed EARS Requirements"))
-            self.assertIn(draft, self.confirmed("03_specs/specs.md", "Retired or replaced EARS rules"))
+            self.assertNotIn(draft, self.confirmed(layout.rel("specs"), "## Confirmed EARS Requirements"))
+            self.assertIn(draft, self.confirmed(layout.rel("specs"), "Retired or replaced EARS rules"))
 
 
 if __name__ == "__main__":

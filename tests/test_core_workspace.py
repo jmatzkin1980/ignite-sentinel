@@ -18,6 +18,7 @@ from sentinel.workspace import (
     workspace_path as workspace_workspace_path,
     write_json as workspace_write_json,
 )
+from sentinel.core import layout
 
 
 class CoreWorkspaceTests(unittest.TestCase):
@@ -34,12 +35,12 @@ class CoreWorkspaceTests(unittest.TestCase):
     def test_core_paths_match_workspace_shims(self):
         self.assertEqual(workspace_path("CORE"), workspace_workspace_path("CORE"))
         self.assertEqual(state_path("CORE"), workspace_state_path("CORE"))
-        self.assertEqual(graph_path("CORE"), workspace_path("CORE") / "06_traceability" / "traceability_graph.json")
-        self.assertEqual(memory_path("CORE"), workspace_path("CORE") / "memory.lancedb" / "memory.json")
-        self.assertEqual(source_manifest_path("CORE"), workspace_path("CORE") / "00_raw" / "source_manifest.json")
+        self.assertEqual(graph_path("CORE"), layout.artifact_path(workspace_path("CORE"), "graph"))
+        self.assertEqual(memory_path("CORE"), layout.artifact_path(workspace_path("CORE"), "memory_json"))
+        self.assertEqual(source_manifest_path("CORE"), layout.artifact_path(workspace_path("CORE"), "source_manifest"))
 
     def test_core_io_is_available_and_workspace_shim_delegates(self):
-        path = workspace_path("CORE") / "state.json"
+        path = workspace_path("CORE") / layout.rel("state")
         write_json(path, {"project_id": "CORE", "phase": "initialized"})
         self.assertEqual(workspace_read_json(path, {}), {"project_id": "CORE", "phase": "initialized"})
 
@@ -47,7 +48,7 @@ class CoreWorkspaceTests(unittest.TestCase):
         self.assertEqual(read_json(path, {}), {"project_id": "CORE", "phase": "updated"})
         self.assertFalse((path.parent / ".state.json.tmp").exists())
 
-        log_path = workspace_path("CORE") / "06_traceability" / "command_protocol_log.md"
+        log_path = layout.artifact_path(workspace_path("CORE"), "command_protocol_log")
         append_text(log_path, "one\n")
         append_text(log_path, "two\n")
         self.assertEqual(log_path.read_text(encoding="utf-8"), "one\ntwo\n")
@@ -65,7 +66,7 @@ class CoreWorkspaceTests(unittest.TestCase):
         self.assertEqual(read_json(path, {})["phase"], "brief_completed")
 
     def test_core_io_normal_write_after_read_has_no_conflict_warning(self):
-        path = workspace_path("CORE") / "state.json"
+        path = workspace_path("CORE") / layout.rel("state")
         write_json(path, {"project_id": "CORE", "phase": "initialized"})
         read_json(path, {})
 
@@ -81,7 +82,7 @@ class CoreWorkspaceTests(unittest.TestCase):
         from sentinel.core.io import WriteConflict
         from sentinel.errors import EXIT_BUSY, exit_code_for
 
-        path = workspace_path("CORE") / "state.json"
+        path = workspace_path("CORE") / layout.rel("state")
         write_json(path, {"project_id": "CORE", "phase": "initialized"})
         self.assertEqual(read_json(path, {})["phase"], "initialized")
         path.write_text('{"project_id": "CORE", "phase": "external"}\n', encoding="utf-8")
@@ -93,7 +94,7 @@ class CoreWorkspaceTests(unittest.TestCase):
         self.assertEqual(read_json(path, {})["phase"], "external")
 
     def test_read_json_cache_hits_and_invalidates_on_write(self):
-        path = workspace_path("CORE") / "state.json"
+        path = workspace_path("CORE") / layout.rel("state")
         clear_read_json_cache()
         write_json(path, {"project_id": "CORE", "phase": "initialized"})
 
@@ -106,7 +107,7 @@ class CoreWorkspaceTests(unittest.TestCase):
         self.assertEqual(read_json_cache_stats()["misses"], 2)
 
     def test_read_json_cache_does_not_expose_mutable_cached_value(self):
-        path = workspace_path("CORE") / "state.json"
+        path = workspace_path("CORE") / layout.rel("state")
         clear_read_json_cache()
         write_json(path, {"items": ["a"]})
 

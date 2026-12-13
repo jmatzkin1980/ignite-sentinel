@@ -12,6 +12,8 @@ from pathlib import Path
 from sentinel.cli import main
 from sentinel.maturity import prd_gate_warnings, prd_section_readiness
 from sentinel.status import project_status
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = """# Client Request: Support Operations Dashboard
@@ -115,7 +117,7 @@ class SpecsGateLifecycleTests(unittest.TestCase):
         self.assertEqual(main(["init", "SPEC41", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "SPEC41", "--source", str(self.raw)]), 0)
         self.assertEqual(main(["brief", "SPEC41"]), 0)
-        self.ws = self.temp / "workspaces" / "SPEC41"
+        self.ws = workspace_path("SPEC41", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
@@ -131,7 +133,7 @@ class SpecsGateLifecycleTests(unittest.TestCase):
         self.assertIn("prd_section_readiness", project_status("SPEC41")["maturity_metrics"])
 
     def test_strict_specs_gate_blocks_when_below_threshold(self):
-        config = self.ws / "sentinel.config.yaml"
+        config = self.ws / layout.rel("config")
         config.write_text(
             config.read_text(encoding="utf-8") + "\nspecs_gate:\n  threshold: 0.99\n  strict: true\n",
             encoding="utf-8",

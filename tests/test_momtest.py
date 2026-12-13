@@ -11,6 +11,7 @@ from sentinel.discovery.momtest import (
     scan_questions,
 )
 from sentinel.validation import momtest_gap_warnings
+from sentinel.core import layout
 
 
 class MomTestTriggerTest(unittest.TestCase):
@@ -119,7 +120,7 @@ class MomTestValidationTest(unittest.TestCase):
 
     def _write_gaps(self, question: str) -> Path:
         tmp = self._tmpdir()
-        discovery = tmp / "01_discovery"
+        discovery = layout.artifact_path(tmp, "discovery_dir")
         discovery.mkdir(parents=True)
         row = f"| GAP-X | product | high | OPEN | `REQ-001` | Desc | {question} | Source input. |\n"
         (discovery / "gaps.md").write_text(self.HEADER + row, encoding="utf-8")

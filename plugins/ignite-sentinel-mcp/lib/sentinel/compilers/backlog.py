@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from ..core import layout
 from ..core.markdown import table_cell
 from ..brief_model import load_brief_model
 from ..core.markdown import frontmatter_list
@@ -11,7 +12,7 @@ from .prd import (
     render_ears_requirements_table, render_out_of_force_note,
 )
 
-BACKLOG_CONTEXT_PACK = "08_context_packs/backlog_generation.json"
+BACKLOG_CONTEXT_PACK = layout.rel("backlog_generation")  # R18: import-time, flipped with layout.ACTIVE
 
 TASK_SEED_BOUNDARY_NOTE = (
     "Task seeds are optional implementation intentions for downstream agents. "
@@ -299,7 +300,7 @@ status: draft
 priority: Must Have
 trace:
 {trace_frontmatter}
-context_pack: 08_context_packs/backlog_generation.json
+context_pack: {BACKLOG_CONTEXT_PACK}
 slicing_model: vertical-value-slices
 ---
 
@@ -314,17 +315,17 @@ Deliver the first ordered set of vertical slices derived from evidence-backed Sp
 | Field | Value |
 | --- | --- |
 | Project | `{project_id}` |
-| Primary sources | `02_requirements/project-brief.md`, `03_specs/prd.md`, `03_specs/specs.md` |
-| Context pack | `08_context_packs/backlog_generation.json` |
-| Implementation readiness | `08_context_packs/implementation_readiness.json` ({readiness.get('verdict', 'PENDING')}) |
+| Primary sources | `{layout.rel('brief')}`, `{layout.rel('prd')}`, `{layout.rel('specs')}` |
+| Context pack | `{BACKLOG_CONTEXT_PACK}` |
+| Implementation readiness | `{layout.rel('implementation_readiness')}` ({readiness.get('verdict', 'PENDING')}) |
 | Generation rule | Use focused local retrieval before slicing. Workspace files remain source of truth; memory is a retrieval aid. |
 | Privacy | Do not copy credentials, private URLs, raw payloads, account IDs, or confidential client-specific facts into backlog artifacts. |
 
 ## Confirmed EARS Requirements
 
-These normalized statements come from `02_requirements/requirements.md`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs when planning or testing the backlog.
+These normalized statements come from `{layout.rel('requirements')}`. Stories and acceptance criteria should preserve applicable `REQ-EARS-*` IDs when planning or testing the backlog.
 
-{ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
+{ears_block or f"`[PENDING INPUT]` - no confirmed EARS statements are present in `{layout.rel('requirements')}`."}
 {out_of_force}
 ## Domain Context Coverage
 
@@ -419,7 +420,7 @@ priority: Must Have
 type: cross_cutting_enabler_epic
 trace:
 {trace_frontmatter}
-context_pack: 08_context_packs/backlog_generation.json
+context_pack: {BACKLOG_CONTEXT_PACK}
 ---
 
 # EPIC-002 - Cross-Cutting Enablers For Validated Requirement Value
@@ -434,7 +435,7 @@ This epic exists only for implementation enablers that must be built in advance 
 
 ## Confirmed EARS Requirements
 
-{ears_block or "`[PENDING INPUT]` - no confirmed EARS statements are present in `02_requirements/requirements.md`."}
+{ears_block or f"`[PENDING INPUT]` - no confirmed EARS statements are present in `{layout.rel('requirements')}`."}
 {out_of_force}
 ## Accepted Enabler Test
 
@@ -819,7 +820,7 @@ This file mirrors the story embedded in its parent epic so quality and traceabil
 | --- | --- |
 | Product requirement | {product_requirement} |
 | Normalized EARS requirements | {normalized_req_text} |
-| Backlog context pack | `{story.get('context_pack', '08_context_packs/backlog_generation.json')}` |
+| Backlog context pack | `{story.get('context_pack', BACKLOG_CONTEXT_PACK)}` |
 | Retrieved signal | `{story['context']['artifact_id']}` ({story['context']['artifact_type']}) |
 
 ## Domain Context Coverage

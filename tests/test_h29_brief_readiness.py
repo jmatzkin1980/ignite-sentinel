@@ -14,6 +14,7 @@ from pathlib import Path
 from sentinel.core.paths import workspace_path
 from sentinel.maturity import brief_gate_warnings
 from tests.inc9d_support import FX, FX9D, JsonBackend, P, ok, stage, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -21,7 +22,7 @@ setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
 
 def own_titles(project_id: str = P) -> dict[str, str]:
     """`## N. Title` of the brief on disk -> {N: Title}."""
-    text = (workspace_path(project_id) / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+    text = (layout.artifact_path(workspace_path(project_id), "brief")).read_text(encoding="utf-8")
     return {m.group(1): m.group(2).strip() for m in re.finditer(r"^## (\d+)\.\s+(.*?)\s*$", text, re.M)}
 
 
@@ -155,8 +156,8 @@ class TestBriefToPrdContinuity(unittest.TestCase):
             base = workspace_path(P)
             readiness = ok("brief", P).json["brief_section_readiness"]["sections"]
             self.assertEqual(readiness["2"]["status"], "partial")  # some filled, some pending: not empty
-            (base / "03_specs").mkdir(exist_ok=True)
-            (base / "03_specs" / "prd.md").write_text("# PRD\n\n## 1. Executive Summary\n\n[PENDING INPUT]\n", encoding="utf-8")
+            (layout.artifact_path(base, "prd")).parent.mkdir(parents=True, exist_ok=True)
+            (layout.artifact_path(base, "prd")).write_text("# PRD\n\n## 1. Executive Summary\n\n[PENDING INPUT]\n", encoding="utf-8")
             checks, warnings = [], []
             check_brief_prd_continuity(P, base, checks, warnings)
             self.assertEqual(checks[0]["status"], "WARN")

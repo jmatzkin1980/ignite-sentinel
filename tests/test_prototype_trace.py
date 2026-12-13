@@ -17,6 +17,8 @@ from pathlib import Path
 
 from sentinel.cli import main
 from sentinel.prototype_trace import FINDING_CODES, STATES, validate_trace
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT / "evals"))
@@ -97,14 +99,14 @@ class CommandTests(unittest.TestCase):
         self.assertEqual(self.cli("init", "P")[0], 0)
         self.assertEqual(self.cli("ingest", "P", "--source", "claims-portal.html")[0], 0)
         self.assertEqual(self.cli("prototype", "P", "--inventory")[0], 0)
-        self.base = Path("workspaces") / "P"
-        brief = self.base / "02_requirements" / "project-brief.md"
+        self.base = workspace_path("P", Path("."))
+        brief = layout.artifact_path(self.base, "brief")
         brief.write_text(VALID["brief"], encoding="utf-8")
         from sentinel.discovery import render_gaps
 
         rows = [{"id": g, "lens": "design", "severity": "medium", "status": "OPEN", "description": "synthetic gap",
                  "question": "Which?", "evidence_mention": "§4.1", "origin": "agent", "resolution_note": ""} for g in VALID["open_gaps"]]
-        (self.base / "01_discovery" / "gaps.md").write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
+        (layout.artifact_path(self.base, "gaps")).write_text(render_gaps("P", rows, "REQ-001", "en"), encoding="utf-8")
 
     def tearDown(self) -> None:
         os.chdir(self.old)
@@ -124,8 +126,8 @@ class CommandTests(unittest.TestCase):
         code, out = self.trace(VALID["payload"])
         self.assertEqual(code, 0, out)
         self.assertEqual(json.loads(out)["verdict"], "has_gaps")
-        self.assertTrue((self.base / "02_requirements" / "prototype" / "trace" / "F-01-S2.json").is_file())
-        view = (self.base / "02_requirements" / "prototype" / "trace.md").read_text(encoding="utf-8")
+        self.assertTrue((layout.artifact_path(self.base, "prototype_trace_dir", name="F-01-S2.json")).is_file())
+        view = (layout.artifact_path(self.base, "prototype_trace_md")).read_text(encoding="utf-8")
         self.assertIn("| S2-E06 | Continue | established |", view)
         self.assertEqual(self.cli("view", "P", "--artifact", "prototype-trace")[0], 0)
 
@@ -137,7 +139,7 @@ class CommandTests(unittest.TestCase):
         self.assertNotEqual(code, 0)
         self.assertIn("quote_mismatch", out)
         self.assertIn("written_figure", out)
-        self.assertFalse((self.base / "02_requirements" / "prototype" / "trace").exists())
+        self.assertFalse((layout.artifact_path(self.base, "prototype_trace_dir")).exists())
 
     def test_trace_needs_a_source(self) -> None:
         code, out = self.cli("prototype", "P", "--trace")

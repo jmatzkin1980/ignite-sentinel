@@ -27,6 +27,8 @@ from pathlib import Path
 from tests import test_guide_scenarios_change as C
 from tests import test_guide_scenarios_project as GP
 from tests.change_inc8b_flow import isolated_flow
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 PID = GP.P
 FX = GP.FX
@@ -126,9 +128,9 @@ def project(lang: str) -> dict:
         mark("quality")
         ok("story-status", PID, "--story", "US-001", "--set", "Stale")
         mark("stale")
-    ws = found["dirs"]["quality"] / "workspaces" / PID
-    found["facts"]["units"] = sorted(p.name for p in (ws / "03_specs" / "units").glob("SPEC-U-*.md"))
-    found["facts"]["stories"] = sorted(p.name for p in (ws / "04_backlog").glob("US-*.md"))
+    ws = workspace_path(PID, found["dirs"]["quality"])
+    found["facts"]["units"] = sorted(p.name for p in (layout.artifact_path(ws, "units_dir")).glob("SPEC-U-*.md"))
+    found["facts"]["stories"] = sorted(p.name for p in (layout.artifact_path(ws, "backlog_dir")).glob("US-*.md"))
     _PROJECTS[lang] = found
     return found
 
@@ -237,10 +239,11 @@ CHG_ID = re.compile(r"(?<![A-Z-])CHG-\d+")
 
 
 def open_changes(directory: Path) -> set[str]:
-    """The changes a workspace really has: one folder per change in `01_discovery` or `02_requirements`."""
-    base = directory / "workspaces" / PID
+    """The changes a workspace really has: one folder per change (v2 `4_changes/`; 0.5x `01_discovery` or `02_requirements`)."""
+    base = workspace_path(PID, directory)
     found: set[str] = set()
-    for folder in ("01_discovery", "02_requirements"):
+    folders = (layout.DOORS[3],) if layout.ACTIVE == "v2" else (layout.rel("discovery_dir"), layout.rel("requirements_dir"))
+    for folder in folders:
         if (base / folder).is_dir():
             found.update(path.name for path in (base / folder).iterdir() if re.fullmatch(r"CHG-\d+", path.name))
     return found
@@ -302,7 +305,7 @@ class TestFieldConsistency(unittest.TestCase):
                 "resolve-gaps": ["resolve-gaps", PID, "--source", "input/answers_alta_round2_en.md"],
                 "story-status": ["story-status", PID, "--story", "US-001", "--set", "Ready"],
                 "implementation-feedback": ["implementation-feedback", PID, "--source", "input/feedback_alta_en.json"],
-                "sync": ["sync", PID, "--source", "input/minutes_committee_en.md"],
+                "sync": ["sync", PID, "--source", "input/minutes_committee_en.md", "--kind", "meetings"],
                 "status": ["status", PID],
                 "next": ["next", PID],
             }
@@ -375,16 +378,16 @@ ENGLISH_STORY = re.compile(r"\b(As|I want to|so that)\b")
 
 def stories(directory: Path) -> list[dict]:
     """Each `US-*.md` of the backlog with its title, its story sentence and the text of the unit it comes from."""
-    base = directory / "workspaces" / PID
+    base = workspace_path(PID, directory)
     found = []
-    for path in sorted((base / "04_backlog").rglob("US-*.md")):
+    for path in sorted((layout.artifact_path(base, "backlog_dir")).rglob("US-*.md")):
         text = path.read_text(encoding="utf-8")
         title = TITLE.search(text)
         sentence = re.search(r"## User Story\s+(.+?)\n\s*\n", text, re.S)
         if not title or not sentence:
             continue
         unit_id = title.group(2) or (re.search(r"^source_unit: (SPEC-U-\d+)", text, re.M) or [None, ""])[1]
-        unit = next(iter((base / "03_specs").rglob(f"{unit_id}.md")), None) if unit_id else None
+        unit = next(iter((layout.artifact_path(base, "specs_dir")).rglob(f"{unit_id}.md")), None) if unit_id else None
         found.append({"id": title.group(1), "title": title.group(3), "sentence": " ".join(sentence.group(1).split()),
                       "text": text, "unit": unit.read_text(encoding="utf-8") if unit else ""})
     return found

@@ -6,6 +6,7 @@ import shutil
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -55,13 +56,13 @@ class Inc8aWalk(SnapshotWorkspaceCase):
         status = cli_json(["status", PID, "--change", CID])
         self.assertIn(status["quality"]["verdict"], ("PASS", "PARTIAL", "ATTENTION"))
         self.assertTrue(status["quality"]["current"])
-        before = read_json(workspace_path(PID) / "state.json", {})
-        report = workspace_path(PID) / "01_discovery" / "requirement_maturity_report.md"
+        before = read_json(workspace_path(PID) / layout.rel("state"), {})
+        report = layout.artifact_path(workspace_path(PID), "maturity_report")
         code, out = cli(["maturity", PID])
         self.assertNotEqual(code, 0, out)
         self.assertIn(f"/status {PID} --change {CID}", out)
         self.assertFalse(report.exists())
-        after = read_json(workspace_path(PID) / "state.json", {})
+        after = read_json(workspace_path(PID) / layout.rel("state"), {})
         for key in ("phase", "health", "maturity_metrics"):
             self.assertEqual(after.get(key), before.get(key), key)
         code, out = cli(["quality", PID])

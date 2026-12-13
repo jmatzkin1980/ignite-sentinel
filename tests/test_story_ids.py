@@ -5,6 +5,7 @@ import json
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer, run_ok  # noqa: E402
@@ -43,7 +44,7 @@ trace:
 
 
 def backlog_dir() -> Path:
-    return workspace_path(PID) / "04_backlog"
+    return layout.artifact_path(workspace_path(PID), "backlog_dir")
 
 
 def snapshot_stories() -> dict[str, str]:
@@ -56,7 +57,7 @@ def open_change() -> None:
 
 def add_change_story() -> None:
     (backlog_dir() / "US-005.md").write_text(CHANGE_STORY, encoding="utf-8")
-    pack_path = workspace_path(PID) / "08_context_packs" / "implementation_readiness.json"
+    pack_path = layout.artifact_path(workspace_path(PID), "implementation_readiness")
     pack = json.loads(pack_path.read_text(encoding="utf-8"))
     pack["stories"].append({"story_id": "US-005", "source_unit": "SPEC-U-050", "status": "ready"})
     pack_path.write_text(json.dumps(pack), encoding="utf-8")
@@ -94,9 +95,9 @@ class StoryIds(SnapshotWorkspaceCase):
         self.assertEqual(stories["US-005.md"], CHANGE_STORY)
         self.assertIn("US-001.md", stories)
         self.assertIn("US-002.md", stories)
-        state = read_json(workspace_path(PID) / "state.json", {})
+        state = read_json(workspace_path(PID) / layout.rel("state"), {})
         self.assertEqual(state["story_lifecycle"]["US-005"], {"status": "Ready", "owner": "ana"})
-        pack = json.loads((workspace_path(PID) / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        pack = json.loads((layout.artifact_path(workspace_path(PID), "implementation_readiness")).read_text(encoding="utf-8"))
         self.assertIn("US-005", [item["story_id"] for item in pack["stories"]])
 
     def test_removed_project_story_lifecycle_still_disappears(self):
@@ -108,13 +109,13 @@ class StoryIds(SnapshotWorkspaceCase):
         update_state(PID, story_lifecycle=lifecycle)
         open_change()
         run_ok(["backlog", PID])
-        self.assertNotIn("US-077", read_json(workspace_path(PID) / "state.json", {})["story_lifecycle"])
+        self.assertNotIn("US-077", read_json(workspace_path(PID) / layout.rel("state"), {})["story_lifecycle"])
 
     def test_project_ids_go_through_registry_with_changes(self):
         run_ok(["backlog", PID])
         open_change()
         add_change_story()
-        units = workspace_path(PID) / "03_specs" / "units"
+        units = layout.artifact_path(workspace_path(PID), "units_dir")
         text = (units / "SPEC-U-002.md").read_text(encoding="utf-8").replace("SPEC-U-002", "SPEC-U-009")
         (units / "SPEC-U-009.md").write_text(text, encoding="utf-8")
         run_ok(["backlog", PID])
@@ -128,7 +129,7 @@ class StoryIds(SnapshotWorkspaceCase):
         run_ok(["backlog", PID])
         open_change()
         add_change_story()  # US-005 held by the change: the next project story is US-006, graph has no US-005 node
-        units = workspace_path(PID) / "03_specs" / "units"
+        units = layout.artifact_path(workspace_path(PID), "units_dir")
         text = (units / "SPEC-U-002.md").read_text(encoding="utf-8").replace("SPEC-U-002", "SPEC-U-009")
         (units / "SPEC-U-009.md").write_text(text, encoding="utf-8")
         run_ok(["backlog", PID])
@@ -136,12 +137,12 @@ class StoryIds(SnapshotWorkspaceCase):
         nodes = {n["id"]: n for n in graph["nodes"] if n["type"] == "user_story"}
         self.assertEqual(sorted(nodes), ["US-001", "US-002", "US-006"])
         for sid, node in nodes.items():
-            self.assertTrue(node["path"].endswith(f"04_backlog/{sid}.md"))
+            self.assertTrue(node["path"].endswith(layout.rel("backlog_item", name=sid)))
             self.assertIn({"from": "EPIC-001", "to": sid, "relation": "contains"}, graph["edges"])
             acs = [e["to"] for e in graph["edges"] if e["from"] == sid and e["relation"] == "validated_by"]
             self.assertEqual(len(acs), 1)
             ac = next(n for n in graph["nodes"] if n["id"] == acs[0])
-            self.assertTrue(ac["path"].endswith(f"04_backlog/{sid}.md"))
+            self.assertTrue(ac["path"].endswith(layout.rel("backlog_item", name=sid)))
 
     def test_seed_prefers_readiness_source_unit_over_trace_order(self):
         run_ok(["backlog", PID])

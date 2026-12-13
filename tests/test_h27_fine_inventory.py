@@ -25,6 +25,7 @@ from sentinel.extraction.inventory import (  # noqa: E402
 )
 from sentinel.extraction.proposals import load_proposals, record_proposals  # noqa: E402
 from sentinel.workspace import workspace_path  # noqa: E402
+from sentinel.core import layout  # noqa: E402
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 IDS = FIXTURES / "change_extraction" / "pedido_ids.md"
@@ -110,7 +111,7 @@ class Fine(SnapshotWorkspaceCase):
 
     def test_old_inventory_upgrades(self):
         self.extract()
-        path = extraction_dir(workspace_path(PID), CID) / "inventory.json"
+        path = layout.artifact_path(workspace_path(PID), "extraction_dir", change=CID, name="inventory.json")
         forget_read_snapshots()
         data = read_json(path, None)
         data["schema_version"] = 1

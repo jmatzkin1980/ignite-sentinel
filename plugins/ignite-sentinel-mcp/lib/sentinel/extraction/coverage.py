@@ -14,7 +14,7 @@ from ..change_requirements import load_change_ears
 from ..changes import change_language, resolve_scope
 from ..core.io import read_json
 from ..core.paths import workspace_path
-from . import extraction_dir
+from ..core import layout
 from .inventory import KINDS, _fold, inventory_state, load_inventory
 from .proposals import extraction_orphans, load_proposals
 
@@ -133,14 +133,14 @@ def extraction_fingerprint(base: Path, change_id: str) -> str:
         (str(i), str(item.get("treatment", "")), str(item.get("element_sha", "")), list(item.get("rows") or []))
         for i, item in items.items() if isinstance(item, dict) and item.get("status") == "confirmed"
     )
-    sections = read_json(extraction_dir(base, change_id) / "sections.json", {})
+    sections = read_json(layout.artifact_path(base, "extraction_sections", change=change_id), {})
     entries = sections.get("entries", []) if isinstance(sections, dict) else []
     payload = {"version": inventory.get("version", 1), "confirmed": confirmed, "sections": entries}
     return hashlib.sha256(json.dumps(payload, sort_keys=True).encode("utf-8")).hexdigest()[:12]
 
 
 def _in_workspace(base: Path, path: Any) -> str:
-    """The path as the workspace cites it (`00_raw/pedido.md`), whatever the inventory recorded."""
+    """The path as the workspace cites it (a path inside the sources folder), whatever the inventory recorded."""
     text = str(path or "")
     for root, target in ((base, Path(text)), (base.resolve(), Path(text).resolve())):
         try:
@@ -175,7 +175,7 @@ def extraction_view(project_id: str, change_id: str) -> dict[str, Any]:
                     {"id": row["id"], "statement": row["statement"], "delta": row["delta"],
                      **({"a_confirmar": True} if row.get("a_confirmar") else {})}
                 )
-        stored = read_json(extraction_dir(base, change_id) / "sections.json", {})
+        stored = read_json(layout.artifact_path(base, "extraction_sections", change=change_id), {})
         for entry in stored.get("entries", []) if isinstance(stored, dict) else []:
             element = by_id.get(entry.get("element"))
             item = items.get(entry.get("element"))

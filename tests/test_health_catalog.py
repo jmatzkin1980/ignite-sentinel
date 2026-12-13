@@ -21,6 +21,7 @@ from sentinel.health import STORY_WARNING_TEXT, collect_health, health_fixes
 from sentinel.health_catalog import BY_CODE, CATALOG, CLASSES, SCOPES, classify
 from sentinel.workspace import read_json, state_path, update_state
 from tests.inc9d_support import JsonBackend, P, build_to_backlog, ok, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -200,8 +201,8 @@ class TestCatalogShape(unittest.TestCase):
         samples = {
             "story_no_parent_trace": ("US-001 has no parent trace.", "finding", {"id": "US-001"}),
             "metric_without_source": ("Metric without explicit source detected in note.md.", "finding", {"file": "note.md"}),
-            "path_missing": ("NOTE-002 points to a path that does not exist: 03_specs/gone.md.", "finding",
-                             {"id": "NOTE-002", "path": "03_specs/gone.md"}),
+            "path_missing": (f"NOTE-002 points to a path that does not exist: {layout.rel('specs_dir', name='gone.md.')}", "finding",
+                             {"id": "NOTE-002", "path": layout.rel("specs_dir", name="gone.md")}),
             "path_outside_workspace": ("NOTE-001 points outside the workspace: C:/x/y.md. Move the file into the workspace and regenerate it.",
                                        "finding", {"id": "NOTE-001", "path": "C:/x/y.md"}),
             "project_stale_stories": ("Backlog contains Stale stories after source changes: US-001, US-002.", "finding",
@@ -238,27 +239,27 @@ class TestCatalogDriven(unittest.TestCase):
         shutil.copytree(self.snap, self.tmp / "workspaces")
 
     def _metric(self) -> None:
-        (workspace_path(P) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
 
     def _unindexed(self) -> None:
         graph = load_graph(P)
-        graph["nodes"].append({"id": "NOTE-001", "type": "note", "title": "n", "path": "03_specs/not_indexed.md"})
+        graph["nodes"].append({"id": "NOTE-001", "type": "note", "title": "n", "path": layout.rel("specs_dir", name="not_indexed.md")})
         save_graph(P, graph)
-        (workspace_path(P) / "03_specs" / "not_indexed.md").write_text("Plain text.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "specs_dir", name="not_indexed.md")).write_text("Plain text.\n", encoding="utf-8")
 
     def test_every_finding_and_warning_produced_is_classified(self) -> None:
         self._metric()
         self._unindexed()
         graph = load_graph(P)
-        graph["nodes"].append({"id": "NOTE-002", "type": "note", "title": "n", "path": str(workspace_path(P) / "03_specs" / "gone.md")})
+        graph["nodes"].append({"id": "NOTE-002", "type": "note", "title": "n", "path": str(layout.artifact_path(workspace_path(P), "specs_dir", name="gone.md"))})
         save_graph(P, graph)
         lifecycle = read_json(state_path(P), {}).get("story_lifecycle", {})
-        (workspace_path(P) / "04_backlog" / "US-CHG.md").write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "backlog_item", name="US-CHG")).write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
         update_state(P, story_lifecycle={**lifecycle, "US-001": {"status": "Stale"}, "US-CHG": {"status": "Stale"},
                                          "US-002": {"status": "In Progress", "replacement_review": "US-003"}},
                      implementation_feedback={"open_by_story": {"US-001": ["F-1"]}},
                      suspicious_trace_links={"change_id": "EVT-001", "links": [{"to": "US-001"}], "reviewed": None})
-        with open(workspace_path(P) / "03_specs" / "specs.md", "a", encoding="utf-8") as handle:
+        with open(layout.artifact_path(workspace_path(P), "specs"), "a", encoding="utf-8") as handle:
             handle.write("\nA hand edit.\n")
         collected = collect_health(P, read_only=True)
         seen = set()

@@ -6,6 +6,8 @@ import unittest
 from pathlib import Path
 
 from sentinel.discovery import extract_requirement_units, ingest
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 class RequirementUnitsTest(unittest.TestCase):
@@ -45,7 +47,7 @@ class RequirementUnitsTest(unittest.TestCase):
         second = ingest("RUDEMO", source, replace=True)
 
         self.assertEqual(first["requirement_unit_ids"], second["requirement_unit_ids"])
-        units_md = self.temp / "workspaces" / "RUDEMO" / "01_discovery" / "requirement_units.md"
+        units_md = layout.artifact_path(workspace_path("RUDEMO", self.temp), "requirement_units")
         self.assertTrue(units_md.exists())
         text = units_md.read_text(encoding="utf-8")
         self.assertIn("Requirement Units are discovery-time analysis units", text)
@@ -53,7 +55,7 @@ class RequirementUnitsTest(unittest.TestCase):
         self.assertIn("`dashboard`", text)
         self.assertIn("do not replace Spec Units", text)
 
-        graph = json.loads((self.temp / "workspaces" / "RUDEMO" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+        graph = json.loads((layout.artifact_path(workspace_path("RUDEMO", self.temp), "graph")).read_text(encoding="utf-8"))
         nodes = {node["id"]: node for node in graph["nodes"]}
         self.assertEqual(nodes["RU-001"]["type"], "requirement_unit")
         self.assertIn({"from": "RAW-001", "to": "RU-001", "relation": "decomposes_into"}, graph["edges"])

@@ -13,6 +13,7 @@ import unittest
 
 from sentinel.discovery import brief_section_for_gap
 from sentinel.maturity import compile_brief_sections, parse_gap_answers
+from sentinel.core import layout
 
 # Markers the eval harness treats as "section still pending".
 PENDING_MARKERS = ("TBD", "[PENDING INPUT]", "PENDING DOMAIN", "No structured evidence", "Documentar el", "Documentar la")
@@ -50,7 +51,7 @@ class EvidenceSectionTests(unittest.TestCase):
         for s in ("1", "2", "3"):
             self.assertFalse(_is_pending(sec[s]), f"section {s} should be populated:\n{sec[s]}")
         # Citations and concrete evidence are present.
-        self.assertIn("00_raw/", sec["1"])
+        self.assertIn(f"{layout.rel('sources_root')}/", sec["1"])
         self.assertIn("30%", sec["1"])
         self.assertIn("support team leads", sec["2"])
         self.assertIn("read-only dashboard", sec["3"])

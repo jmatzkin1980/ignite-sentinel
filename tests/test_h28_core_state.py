@@ -17,6 +17,7 @@ from tests.h28_support import (
     P, BuiltProject, JsonBackend, as_text, expected_health, hand_edit, lose_memory, metric_without_source, ok, payload,
     strict_drift, unindexed_node, update_state, workdir, workspace_path,
 )
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -153,8 +154,8 @@ class TestChangeScope(unittest.TestCase):
     def test_the_change_scope_is_the_project_result_plus_the_change_lines(self) -> None:
         from sentinel.workspace import read_json, state_path
 
-        (workspace_path("HLTC") / "04_backlog").mkdir(exist_ok=True)
-        (workspace_path("HLTC") / "04_backlog" / "US-CHG.md").write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path("HLTC"), "backlog_dir")).mkdir(exist_ok=True)
+        (layout.artifact_path(workspace_path("HLTC"), "backlog_item", name="US-CHG")).write_text("---\nchange: CHG-001\n---\n# US-CHG\n", encoding="utf-8")
         lifecycle = read_json(state_path("HLTC"), {}).get("story_lifecycle", {})
         update_state("HLTC", story_lifecycle={**lifecycle, "US-CHG": {"status": "Stale"}})
         project = workspace_state("HLTC", scope="project")

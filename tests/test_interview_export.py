@@ -15,6 +15,8 @@ from sentinel.discovery import (
     render_interview_script,
 )
 from sentinel.export import export_interview
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 RAW = (
@@ -90,17 +92,17 @@ class InterviewExportLifecycleTests(unittest.TestCase):
         self.raw.write_text(RAW, encoding="utf-8")
         self.assertEqual(main(["init", "DEMO", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "DEMO", "--source", str(self.raw)]), 0)
-        self.ws = self.temp / "workspaces" / "DEMO"
+        self.ws = workspace_path("DEMO", self.temp)
 
     def tearDown(self):
         os.chdir(self.old_cwd)
         shutil.rmtree(self.temp, ignore_errors=True)
 
     def test_export_writes_script_without_mutating_gaps(self):
-        gaps_path = self.ws / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(self.ws, "gaps")
         before = gaps_path.read_text(encoding="utf-8")
         self.assertEqual(main(["export", "DEMO", "--artifact", "gaps", "--format", "interview"]), 0)
-        script_path = self.ws / "08_context_packs" / "exports" / "gaps-interview.md"
+        script_path = layout.artifact_path(self.ws, "exports_dir", name="gaps-interview.md")
         self.assertTrue(script_path.exists())
         script = script_path.read_text(encoding="utf-8")
         self.assertIn("Interview Script - DEMO", script)
@@ -111,7 +113,7 @@ class InterviewExportLifecycleTests(unittest.TestCase):
 
     def test_build_interview_script_matches_export(self):
         self.assertEqual(main(["export", "DEMO", "--artifact", "gaps", "--format", "interview"]), 0)
-        script_path = self.ws / "08_context_packs" / "exports" / "gaps-interview.md"
+        script_path = layout.artifact_path(self.ws, "exports_dir", name="gaps-interview.md")
         self.assertEqual(build_interview_script("DEMO"), script_path.read_text(encoding="utf-8"))
 
     def test_interview_format_rejected_for_non_gaps_artifact(self):

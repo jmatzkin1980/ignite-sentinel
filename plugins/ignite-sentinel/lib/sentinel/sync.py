@@ -3,7 +3,6 @@ from __future__ import annotations
 from .errors import GateRefusal  # IMP-302: typed errors
 
 import re
-import shutil
 from pathlib import Path
 
 from .gaps import count_gaps, parse_gap_rows, readiness_stage_after_gap_change, render_gaps
@@ -21,19 +20,21 @@ from .gap_resolution import (
 from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
-from .secrets_scan import ingest_source, pii_report_enabled
-from .source_formats import read_source, target_suffix
+from .source_formats import read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import already_loaded_source, discover_source_novelty, mark_source_processed, open_source_row, record_duplicate_source, source_row
-from .core.graph import add_edge, add_node, children_of, count_by_type, load_graph, save_graph
+from .sources import (already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
+                      open_source_row, open_staged_row, record_candidate_versions, record_duplicate_source, source_row, stage_source)
+from .core import layout
+from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
 from .core.io import append_text, write_text
 from .core.text import project_language, unique_path
 from .core.time import utc_now_ns
 from .ids import EVENT_PREFIX
-from .workspace import load_config, read_json, update_state, utc_now, workspace_path
+from .workspace import read_json, state_path, update_state, utc_now, workspace_path
 
 
-def sync_change(project_id: str, source: Path, note: str = "", digest: bool = False, reload: bool = False) -> dict[str, object]:
+def sync_change(project_id: str, source: Path, note: str = "", digest: bool = False, reload: bool = False,
+                kind: str | None = None) -> dict[str, object]:
     base = workspace_path(project_id)
     if not base.exists():
         raise GateRefusal(f"Workspace not found: {project_id}")
@@ -46,16 +47,19 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
                             if project_language(project_id) == "es" else
                             f"{source.name} is already loaded as {loaded['source_id']} ({loaded['event_id']}); nothing was written.")}
 
-    target_dir = change_target_dir(base, source)
-    target = unique_path(target_dir / f"{source.stem}{target_suffix(source)}")
-    # IMP-270: read (and reject an unreadable format) before the F-NN row opens.
-    extracted = read_source(source, media_stem=target.stem)
+    # H29a (spec §3.2): a file in `1_sources/` is registered in place, with the kind of its folder; one from outside
+    # needs `kind` and is copied once into that folder (without it, refused with the list of kinds). IMP-270: an
+    # unreadable format is refused before anything is written; IMP-285: the same redaction as /ingest.
+    staged = stage_source(project_id, source, kind, language=project_language(project_id))
+    target = Path(staged["target"])
+    extracted, sanitized = staged["extracted"], staged["sanitized"]
+    # Sentinel's reports of this sync go to its working folder, never beside the sources (spec §3.4).
+    target_dir = layout.artifact_path(base, "sync_reports_dir")
+    target_dir.mkdir(parents=True, exist_ok=True)
     # IMP-250a: the F-NN row opens before the cross and closes when it finishes.
-    source_id = open_source_row(project_id, source, "synced", fallback_kind=routed_source_kind(source))
-    # IMP-285: same redaction as /ingest before the change is analyzed or stored.
-    text, sanitized = ingest_source(base, source, target, pii_report_enabled(load_config(project_id)), extracted)
-    text, injection_ids = shield_source(base, source.name, text)  # IMP-286
-    change_id = add_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
+    source_id = open_staged_row(project_id, staged, source, "synced")
+    text, injection_ids = shield_source(base, source.name, staged["text"])  # IMP-286
+    change_id = add_run_node(project_id, EVENT_PREFIX, "change", target, source.stem, status="pending", domain="product")
 
     affected = impacted_nodes(project_id)
     blast_radius = summarize_impact(project_id, affected)
@@ -174,8 +178,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         max_chars=1600,
         global_budget_chars=4000,
     )
-    mark_source_processed(project_id, source, "synced", change_id, source_id=source_id, impacted=affected)
-    mark_source_processed(project_id, target, "change_copy", change_id, source_id=source_id)
+    mark_source_processed(project_id, target, "synced", change_id, source_id=source_id, impacted=affected)
     mark_source_processed(project_id, impact_path, "impact_report", impact_id)
     if interaction_digest:
         # IMP-293: the digest outputs are Sentinel's own; record them so they are
@@ -191,15 +194,19 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
         prose_notice={"event_id": change_id, "notice": prose["notice"]} if prose["notice"] else {},
         **suspicious_links_state(project_id, change_id, suspicious_links),
     )
+    kind_notice = in_place_kind_notice(project_id, source, kind, source_id)
     return {
+        **({"kind_notice": kind_notice} if kind_notice else {}),
         "event_id": change_id,  # D-08: the id of this /sync event (EVT-nnn); no change was opened, `--change` ids are CHG-nnn
         "source_id": source_id,
         "source_authority": source_authority_report(project_id, source_id),
         "secret_redactions": sanitized.redactions,
+        **({"redaction": staged["redaction"]} if staged.get("redaction") else {}),  # spec §3.3: redacted in place
         "injection_signals": injection_ids,
         "source_format": {"kind": extracted.kind, "images": len(extracted.images),
                           "comments": extracted.comments, "warning": extracted.warning},
         "impact_report_id": impact_id,
+        "impact_report": str(impact_path.as_posix()),
         "source": str(source.as_posix()),
         "path": str(target.as_posix()),
         "affected": affected,
@@ -222,7 +229,7 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
 
 
 def sync_change_with_analysis(
-    project_id: str, source: Path, analysis: Path, note: str = "", digest: bool = False
+    project_id: str, source: Path, analysis: Path, note: str = "", digest: bool = False, kind: str | None = None
 ) -> dict[str, object]:
     """IMP-337 (337b): validate the agent's change analysis BEFORE anything is written,
     then run the normal /sync and open one blocking GAP-CHG per valid candidate."""
@@ -236,7 +243,7 @@ def sync_change_with_analysis(
     data = load_change_analysis(analysis)
     note_text = read_source(source).text
     candidates = validate_change_analysis(project_id, data, note_text)
-    result = sync_change(project_id, source, note, digest=digest, reload=True)  # the analysis is new input on a note
+    result = sync_change(project_id, source, note, digest=digest, reload=True, kind=kind)  # the analysis is new input on a note
     result["change_analysis"] = apply_change_analysis(
         project_id, analysis, data, candidates,
         change_id=str(result["event_id"]), source_id=str(result["source_id"]), note_text=note_text,
@@ -298,7 +305,20 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         raise GateRefusal(f"Workspace not found: {project_id}")
 
     novelty = discover_source_novelty(project_id)
-    pending = novelty["pending"]
+    if novelty["pending"] and not layout.artifact_path(base, "gaps").exists():
+        # M1 (R47): the knowledge ledger needs gaps.md; refuse before any row is opened, not halfway through
+        from .errors import InputError
+
+        raise InputError(
+            "Todavía no hay pedido cargado: /sync no registra archivos antes de /ingest. Cargá el pedido primero."
+            if project_language(project_id) == "es" else
+            "No request is loaded yet: /sync registers nothing before /ingest. Load the request first.",
+            next_step=f"/ingest {project_id} --source 1_sources/request/<file>")
+    # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
+    edited = {item["key"]: item for item in hand_edited_sources(project_id)}
+    candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]
+                                                        if item["reason"] == "modified" and item["key"] in edited])
+    pending = [item for item in novelty["pending"] if not (item["reason"] == "modified" and item["key"] in edited)]
     results = []
     source_ids: dict[str, str] = {}
     for item in pending:
@@ -332,6 +352,7 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         "detected": len(pending),
         "processed": len(results),
         "duplicate_content": duplicates,
+        **({"candidate_versions": candidates} if candidates else {}),
         "changes": results,
     }
 
@@ -417,7 +438,7 @@ def mark_suspicious_trace_links(
 
 
 def suspicious_links_state(project_id: str, change_id: str, links: list[dict[str, object]]) -> dict[str, object]:
-    """IMP-369: the semantic-change marker this /sync leaves in state.json.
+    """IMP-369: the semantic-change marker this /sync leaves in the state.
 
     It records when the change happened and which downstream artifacts it
     feeds, so regenerating them afterwards (or `/trace --reviewed`) clears the
@@ -441,9 +462,9 @@ def suspicious_links_state(project_id: str, change_id: str, links: list[dict[str
     }
     if links and waiting:
         # D-37: an older review is still pending; this one queues behind it, so the id /health names stays the oldest
-        state = read_json(workspace_path(project_id) / "state.json", {})
+        state = read_json(state_path(project_id), {})
         return {SEMANTIC_QUEUE_KEY: [*(state.get(SEMANTIC_QUEUE_KEY) or []), marker]}
-    queued = read_json(workspace_path(project_id) / "state.json", {}).get(SEMANTIC_QUEUE_KEY)
+    queued = read_json(state_path(project_id), {}).get(SEMANTIC_QUEUE_KEY)
     return {"suspicious_trace_links": marker, **({SEMANTIC_QUEUE_KEY: []} if queued else {})}
 
 
@@ -457,13 +478,13 @@ def focus_query_for_change(note: str, change_text: str, limit: int = 600) -> str
 def sync_detection_text(base: Path, change_text: str) -> str:
     """Evaluate a change against accumulated knowledge, not as an isolated note."""
     context_paths = [
-        base / "01_discovery" / "gaps.md",
-        base / "01_discovery" / "identity_seeds.md",
-        base / "01_discovery" / "decisions.md",
-        base / "02_requirements" / "requirements.md",
-        base / "02_requirements" / "project-brief.md",
-        base / "03_specs" / "prd.md",
-        base / "03_specs" / "specs.md",
+        layout.artifact_path(base, "gaps"),
+        layout.artifact_path(base, "identity_seeds"),
+        layout.artifact_path(base, "decisions"),
+        layout.artifact_path(base, "requirements"),
+        layout.artifact_path(base, "brief"),
+        layout.artifact_path(base, "prd"),
+        layout.artifact_path(base, "specs"),
     ]
     chunks = [change_text]
     for path in context_paths:
@@ -502,7 +523,7 @@ def detect_sync_gaps(base: Path, change_text: str) -> list[dict[str, str]]:
 
 def materialize_sync_gaps(project_id: str, detected: list[dict[str, str]], change_id: str) -> dict[str, list[str]]:
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists() or not detected:
         return {"merged": [], "skipped_existing": []}
 
@@ -544,7 +565,7 @@ def apply_structured_gap_responses(
     if not responses:
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     base = workspace_path(project_id)
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
@@ -596,53 +617,13 @@ def summarize_impact(project_id: str, affected: list[str]) -> dict[str, object]:
 
 
 def reopened_closed_gap_ids(base: Path, detected_gaps: list[dict[str, str]]) -> list[str]:
-    gaps_path = base / "01_discovery" / "gaps.md"
+    gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists() or not detected_gaps:
         return []
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     closed = {gap["id"] for gap in existing if str(gap.get("status", "")).upper() == "CLOSED"}
     detected = {gap["id"] for gap in detected_gaps}
     return sorted(closed & detected)
-
-
-def change_route(source: Path) -> tuple[str, bool]:
-    """The 07_changes sub-folder a change goes to, and whether its path named it.
-
-    False means no keyword matched and the change fell into the domain-updates
-    folder by default, which says nothing about what kind of source it is.
-    """
-    normalized = source.as_posix().lower()
-    if "technology_context" in normalized or "design_context" in normalized or "quality_context" in normalized:
-        return "03_domain_updates", True
-    if "meeting" in normalized or "minuta" in normalized or "minutes" in normalized:
-        return "01_meetings", True
-    if "mail" in normalized or "slack" in normalized:
-        return "02_mail_slack", True
-    if "interaction" in normalized or "client" in normalized or "response" in normalized:
-        return "00_client_responses", True
-    return "03_domain_updates", False
-
-
-def change_target_dir(base: Path, source: Path) -> Path:
-    target = base / "07_changes" / change_route(source)[0]
-    target.mkdir(parents=True, exist_ok=True)
-    return target
-
-
-def routed_source_kind(source: Path) -> str | None:
-    """IMP-370: the source kind the /sync routing implies (meeting, mail_slack...), or None.
-
-    A file outside the known input folders used to stay `unclassified`, so no
-    precedence rule could ever settle a contradiction it took part in. When its
-    path named the routing (a "meeting" or "mail" file), that is its kind.
-    """
-    from .source_registry import KIND_BY_FOLDER
-    from .sources import source_key
-
-    # The path as the registry keys it (relative to the project root when it can be), so a
-    # temp or home folder name ("tmpmail3x", "/home/client") never decides the kind.
-    folder, matched = change_route(Path(source_key(source)))
-    return KIND_BY_FOLDER.get(folder) if matched else None
 
 
 AUTHORITY_HINT = (
@@ -652,12 +633,19 @@ AUTHORITY_HINT = (
 )
 
 
+UNSORTED_HINT = (
+    "{source_id} sits at the root of 1_sources/ (kind `unsorted`): it is indexed, but out of cross-reads and precedence. "
+    "Say what it is: /sources {project_id} --id {source_id} --kind KIND (the file moves into that folder)."
+)
+
+
 def source_authority_report(project_id: str, source_id: str) -> dict[str, object]:
     row = source_row(project_id, source_id) or {}
     authority = str(row.get("authority") or "unclassified")
     report: dict[str, object] = {"source_id": source_id, "authority": authority}
     if authority == "unclassified":
-        report["next_step"] = AUTHORITY_HINT.format(project_id=project_id, source_id=source_id)
+        hint = UNSORTED_HINT if row.get("kind") == layout.UNSORTED else AUTHORITY_HINT
+        report["next_step"] = hint.format(project_id=project_id, source_id=source_id)
     return report
 
 
@@ -671,7 +659,7 @@ def append_metabolism_log(
     reopened: list[str] | None = None,
     knowledge_metabolism: dict[str, object] | None = None,
 ) -> Path:
-    path = workspace_path(project_id) / "07_changes" / "metabolism_log.md"
+    path = layout.artifact_path(workspace_path(project_id), "metabolism_log")
     if not path.exists():
         write_text(path, f"""# Metabolism Log - {project_id}
 

@@ -6,6 +6,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import (  # noqa: E402
@@ -46,14 +47,15 @@ def project_quality_hashes(work: Path) -> dict[str, str]:
             tokens.append((value, token))
     tokens.sort(key=lambda item: -len(item[0]))
     found = {}
-    for path in sorted((base / "05_quality").rglob("*")):
+    files = [*layout.artifact_path(base, "quality_dir").rglob("*"), layout.artifact_path(base, "readiness_audit")]  # v2: the audit is work
+    for path in sorted(dict.fromkeys(files)):
         if path.is_file():
             found[path.relative_to(base).as_posix()] = normalized_sha256(path.read_bytes(), tokens)
     return found
 
 
 def project_stories(base: Path, cid: str = "CHG-001") -> list[str]:
-    ids = {path.stem for path in (base / "04_backlog").glob("US-*.md")}
+    ids = {path.stem for path in (layout.artifact_path(base, "backlog_dir")).glob("US-*.md")}
     return sorted(ids - set(_change_story_ids(base, cid)))
 
 
@@ -86,7 +88,7 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         forget_read_snapshots()
 
     def state(self) -> dict:
-        return read_json(workspace_path("MIX") / "state.json", {})
+        return read_json(workspace_path("MIX") / layout.rel("state"), {})
 
     def test_change_audit_only_change_stories(self):
         base = workspace_path("MIX")
@@ -96,26 +98,26 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         self.assertEqual(set(result["story_quality"]), own)
         self.assertEqual(result["change_id"], self.cid)
         self.assertTrue(project_stories(base, self.cid))
-        self.assertTrue((base / "05_quality" / self.cid / "TC-001.md").is_file())
-        self.assertTrue((base / "05_quality" / self.cid / "backlog_readiness_audit.md").is_file())
-        self.assertEqual(len(list((base / "05_quality" / self.cid).glob("TC-*.md"))), len(own))
+        self.assertTrue((layout.artifact_path(base, "test_case", change=self.cid, name="TC-001")).is_file())
+        self.assertTrue((layout.artifact_path(base, "readiness_audit", change=self.cid)).is_file())
+        self.assertEqual(len(list((layout.artifact_path(base, "quality_dir", change=self.cid)).glob("TC-*.md"))), len(own))
 
     def test_maturity_mixed_workspace_unchanged(self):
         run_ok(["maturity", "MIX"])
-        self.assertTrue((workspace_path("MIX") / "01_discovery" / "requirement_maturity_report.md").is_file())
+        self.assertTrue((layout.artifact_path(workspace_path("MIX"), "maturity_report")).is_file())
 
     def test_project_audit_skips_change_stories(self):
         base = workspace_path("MIX")
         generate_quality("MIX", change_id=self.cid)
         forget_read_snapshots()
-        before = {p.name: p.read_bytes() for p in (base / "05_quality" / self.cid).iterdir()}
+        before = {p.name: p.read_bytes() for p in (layout.artifact_path(base, "quality_dir", change=self.cid)).iterdir()}
         result = generate_quality("MIX")
         own = set(_change_story_ids(base, self.cid))
         self.assertFalse(own & set(result["story_quality"]))
         self.assertEqual(set(result["story_quality"]), set(project_stories(base, self.cid)))
         # I2: the project audit keeps the change stories' entries (their DoR gate keeps its INVEST check)
         self.assertTrue(own <= set(self.state()["story_quality"]))
-        self.assertEqual({p.name: p.read_bytes() for p in (base / "05_quality" / self.cid).iterdir()}, before)
+        self.assertEqual({p.name: p.read_bytes() for p in (layout.artifact_path(base, "quality_dir", change=self.cid)).iterdir()}, before)
 
     def test_project_audit_keeps_the_invest_check_of_change_stories(self):
         from sentinel.backlog.gates import evaluate_story_gates
@@ -139,22 +141,22 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         story_id = _change_story_ids(base, self.cid)[0]
         run_ok(["story-status", "MIX", "--story", story_id, "--set", "Blocked", "--owner", "ana"])
         forget_read_snapshots()
-        self.assertIn("Status: Blocked.", (base / "04_backlog" / f"{story_id}.md").read_text(encoding="utf-8"))
+        self.assertIn("Status: Blocked.", (layout.artifact_path(base, "backlog_dir") / f"{story_id}.md").read_text(encoding="utf-8"))
         self.assertFalse(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
         run_ok(["story-status", "MIX", "--story", story_id, "--set", "Draft", "--owner", "luis"])
         forget_read_snapshots()
         self.assertFalse(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
-        path = base / "04_backlog" / f"{story_id}.md"
+        path = layout.artifact_path(base, "backlog_dir") / f"{story_id}.md"
         path.write_text(path.read_text(encoding="utf-8") + "\nnota\n", encoding="utf-8")
         self.assertTrue(_change_quality_old("MIX", self.cid, get_change("MIX", self.cid)))
 
     def test_override_is_recorded_with_the_change(self):
         """M2: `/quality --change --override` is the change's, not a project override."""
         base = workspace_path("MIX")
-        story = base / "04_backlog" / f"{_change_story_ids(base, self.cid)[0]}.md"
+        story = layout.artifact_path(base, "backlog_dir") / f"{_change_story_ids(base, self.cid)[0]}.md"
         story.write_text("\n".join(line for line in story.read_text(encoding="utf-8").splitlines() if not line.startswith("| AC-")),
                          encoding="utf-8")
-        brief = (base / "02_requirements" / "project-brief.md").read_text(encoding="utf-8").splitlines()
+        brief = (layout.artifact_path(base, "brief")).read_text(encoding="utf-8").splitlines()
         quote = next(line.strip() for line in brief if len(line.strip()) > 30 and not line.startswith(("#", "|", "-", "*", ">")))
         source = Path("override.json")
         source.write_text(json.dumps({"decisions": [{
@@ -166,7 +168,7 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         self.assertEqual(result["override"]["change_id"], self.cid)
         entry = self.state()["gate_override_decisions"][-1]
         self.assertEqual((entry["gate"], entry["change"]), ("quality", self.cid))
-        overrides = base / "06_traceability" / "gate_overrides"
+        overrides = layout.artifact_path(base, "gate_overrides_dir")
         self.assertTrue(list(overrides.glob(f"quality-{self.cid}-*.json")))
         (report,) = overrides.glob(f"quality-{self.cid}-override-report*.md")
         self.assertIn(f"- Change: `{self.cid}`", report.read_text(encoding="utf-8"))
@@ -182,10 +184,10 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         forget_read_snapshots()
         own = _change_story_ids(base, self.cid)
         mine = project_stories(base, self.cid)[0]
-        folder = base / "05_quality" / self.cid
+        folder = layout.artifact_path(base, "quality_dir", change=self.cid)
         stale_in_scope = folder / f"TC-{len(own) + 1:03d}.md"
         stale_in_scope.write_text("# stale\n", encoding="utf-8")
-        old_038 = base / "05_quality" / "TC-900.md"  # what a 0.38 project run gave a change story
+        old_038 = layout.artifact_path(base, "test_case", name="TC-900")  # what a 0.38 project run gave a change story
         old_038.write_text("# old\n", encoding="utf-8")
         scoped = add_node("MIX", "TC", "test_case", stale_in_scope, "stale", domain="quality")
         leftover = add_node("MIX", "TC", "test_case", old_038, "old", domain="quality")
@@ -222,7 +224,7 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         self.assertEqual(record["stories"], own)
         self.assertEqual(sum(record["counts"].values()), len(own))
         self.assertEqual(set(record["counts"]), {"PASS", "PARTIAL", "FAIL"})
-        self.assertEqual(record["audit"], f"05_quality/{self.cid}/backlog_readiness_audit.md")
+        self.assertEqual(record["audit"], layout.rel("readiness_audit", change=self.cid))
         self.assertEqual(len(record["test_cases"]), len(own))
         self.assertTrue(record["audited_at"])
 
@@ -230,7 +232,7 @@ class ChangeQualityWithProject(SnapshotWorkspaceCase):
         base = workspace_path("MIX")
         digest = change_backlog_digest("MIX", self.cid)
         self.assertEqual(digest, change_backlog_digest("MIX", self.cid))
-        path = base / "04_backlog" / f"{_change_story_ids(base, self.cid)[0]}.md"
+        path = layout.artifact_path(base, "backlog_dir") / f"{_change_story_ids(base, self.cid)[0]}.md"
         path.write_text(path.read_text(encoding="utf-8") + "\nnota\n", encoding="utf-8")
         self.assertNotEqual(change_backlog_digest("MIX", self.cid), digest)
 
@@ -258,17 +260,17 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         forget_read_snapshots()
 
     def changes(self) -> dict:
-        return read_json(workspace_path("BORR") / "state.json", {})["changes"]
+        return read_json(workspace_path("BORR") / layout.rel("state"), {})["changes"]
 
     def audit_files(self) -> dict:
-        folder = workspace_path("BORR") / "05_quality" / "CHG-001"
+        folder = layout.artifact_path(workspace_path("BORR"), "quality_dir", change="CHG-001")
         return {path.name: path.read_bytes() for path in folder.glob("*.md")} if folder.exists() else {}
 
     def test_change_quality_language(self):
         generate_quality("BORR", change_id="CHG-001")
-        folder = workspace_path("BORR") / "05_quality" / "CHG-001"
+        folder = layout.artifact_path(workspace_path("BORR"), "quality_dir", change="CHG-001")
         case = (folder / "TC-001.md").read_text(encoding="utf-8")
-        audit = (folder / "backlog_readiness_audit.md").read_text(encoding="utf-8")
+        audit = layout.artifact_path(workspace_path("BORR"), "readiness_audit", change="CHG-001").read_text(encoding="utf-8")
         self.assertTrue(case.startswith("# Casos de prueba - US-"), case[:80])
         self.assertTrue(audit.startswith("# Auditoría de preparación del backlog - BORR / CHG-001"), audit[:80])
         for text in (case, audit):
@@ -285,9 +287,9 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         update_state("BORR", changes=changes)
         forget_read_snapshots()
         generate_quality("BORR", change_id="CHG-001")
-        folder = workspace_path("BORR") / "05_quality" / "CHG-001"
+        folder = layout.artifact_path(workspace_path("BORR"), "quality_dir", change="CHG-001")
         self.assertTrue((folder / "TC-001.md").read_text(encoding="utf-8").startswith("# Test Case Set - US-"))
-        audit = (folder / "backlog_readiness_audit.md").read_text(encoding="utf-8")
+        audit = layout.artifact_path(workspace_path("BORR"), "readiness_audit", change="CHG-001").read_text(encoding="utf-8")
         self.assertTrue(audit.startswith("# Backlog Readiness Audit - BORR / CHG-001"))
 
     def test_change_quality_refusals(self):
@@ -308,7 +310,7 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         self.assertEqual(str(unknown.exception), str(expected.exception))
 
     def test_change_quality_refuses_a_backlog_that_is_behind(self):
-        (workspace_path("BORR") / "04_backlog" / "CHG-001" / "SLICE-PLAN.md").unlink()
+        (layout.artifact_path(workspace_path("BORR"), "slice_plan_md", change="CHG-001")).unlink()
         with self.assertRaises(GateRefusal) as caught:
             generate_quality("BORR", change_id="CHG-001")
         self.assertEqual(caught.exception.next_step, "/backlog BORR --change CHG-001")
@@ -316,7 +318,7 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
     def test_change_without_stories_refuses(self):
         base = workspace_path("BORR")
         for sid in _change_story_ids(base, "CHG-001"):
-            (base / "04_backlog" / f"{sid}.md").unlink()
+            (layout.artifact_path(base, "backlog_dir") / f"{sid}.md").unlink()
         changes = self.changes()  # every unit dropped on purpose: the backlog is current and has no story
         changes["CHG-001"]["backlog"]["dropped_units"] = [unit["id"] for unit in read_change_units("BORR", "CHG-001")]
         update_state("BORR", changes=changes)
@@ -337,15 +339,15 @@ class ChangeQualityOnly(SnapshotWorkspaceCase):
         self.assertIn("/quality BORR --change CHG-001", out)
 
     def test_maturity_refuses_change_only_without_writing(self):
-        state = read_json(workspace_path("BORR") / "state.json", {})
-        report = workspace_path("BORR") / "01_discovery" / "requirement_maturity_report.md"
+        state = read_json(workspace_path("BORR") / layout.rel("state"), {})
+        report = layout.artifact_path(workspace_path("BORR"), "maturity_report")
         self.assertFalse(report.exists())
         code, out = cli(["maturity", "BORR"])
         self.assertNotEqual(code, 0, out)
         self.assertIn("/status BORR --change CHG-001", out)
         self.assertIn("/next BORR --change CHG-001", out)
         self.assertFalse(report.exists())
-        after = read_json(workspace_path("BORR") / "state.json", {})
+        after = read_json(workspace_path("BORR") / layout.rel("state"), {})
         for key in ("phase", "health", "maturity_metrics"):
             self.assertEqual(after.get(key), state.get(key), key)
 
@@ -394,7 +396,7 @@ class SeriesQuality(ReleaseFlowCase):
         self.assertEqual((step["key"], step["command"]), ("quality", f"/quality {PID} --change {CID}"))
         self.quality()
         self.assertEqual(self.step()["key"], "done")
-        path = self.base() / "04_backlog" / f"{self.stories('r1')[0]}.md"
+        path = layout.artifact_path(self.base(), "backlog_dir") / f"{self.stories('r1')[0]}.md"
         path.write_text(path.read_text(encoding="utf-8") + "\nNota.\n", encoding="utf-8")
         self.assertEqual(self.step()["key"], "quality")
 
@@ -402,7 +404,7 @@ class SeriesQuality(ReleaseFlowCase):
         """M1: the gate follows `series_step` like readiness; no /next -> /quality -> /backlog loop."""
         from sentinel.readiness_verdict import _backlog_behind
         self.derive("r1", "r2")
-        changes = read_json(workspace_path(PID) / "state.json", {})["changes"]
+        changes = read_json(workspace_path(PID) / layout.rel("state"), {})["changes"]
         changes[CID]["backlog"] = {"dropped_units": []}  # a record of `/backlog --change` made before the series was confirmed
         update_state(PID, changes=changes)
         forget_read_snapshots()

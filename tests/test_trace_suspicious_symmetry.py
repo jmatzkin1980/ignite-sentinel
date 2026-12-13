@@ -25,6 +25,7 @@ from sentinel.traceability import (
     write_mermaid_graph,
     write_traceability_matrix,
 )
+from sentinel.core import layout
 
 # Deliberately free of the substring "SUSPICIOUS" so the project-id echo in the
 # matrix title cannot inflate the annotation count below.
@@ -33,9 +34,9 @@ SUSPICION_REASON = "citation not found in source"
 
 GRAPH = {
     "nodes": [
-        {"id": "REQ-001", "type": "requirement", "domain": "product", "status": "active", "path": "01_discovery/gaps.md"},
-        {"id": "US-001", "type": "user_story", "domain": "product", "status": "ready", "path": "04_backlog/US-001.md"},
-        {"id": "SPEC-U-001", "type": "spec_unit", "domain": "product", "status": "active", "path": "03_specs/specs.md"},
+        {"id": "REQ-001", "type": "requirement", "domain": "product", "status": "active", "path": layout.rel("gaps")},
+        {"id": "US-001", "type": "user_story", "domain": "product", "status": "ready", "path": layout.rel("backlog_item", name="US-001")},
+        {"id": "SPEC-U-001", "type": "spec_unit", "domain": "product", "status": "active", "path": layout.rel("specs")},
     ],
     "edges": [
         {"from": "REQ-001", "to": "SPEC-U-001", "relation": "refines"},

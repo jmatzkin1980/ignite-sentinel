@@ -25,6 +25,8 @@ from unittest import mock
 
 from sentinel.cli import main
 from sentinel.health import pending_stale_artifacts
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SnapshotWorkspaceCase, build_matured_workspace, gap_acceptance_answer  # noqa: E402
@@ -69,17 +71,17 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         build_matured_workspace(PROJECT, RAW, gap_acceptance_answer(EARS))
 
     def ws(self) -> Path:
-        return self.temp / "workspaces" / PROJECT
+        return workspace_path(PROJECT, self.temp)
 
     def state(self) -> dict:
-        return json.loads((self.ws() / "state.json").read_text(encoding="utf-8"))
+        return json.loads((self.ws() / layout.rel("state")).read_text(encoding="utf-8"))
 
     def write_state(self, state: dict) -> None:
-        (self.ws() / "state.json").write_text(json.dumps(state, indent=2), encoding="utf-8")
+        (self.ws() / layout.rel("state")).write_text(json.dumps(state, indent=2), encoding="utf-8")
 
     def scope_cut(self) -> str:
         (self.temp / "scope-cut.md").write_text(SCOPE_CUT, encoding="utf-8")
-        result = ok(["sync", PROJECT, "--source", str(self.temp / "scope-cut.md"), "--note", "steering decision"])
+        result = ok(["sync", PROJECT, "--source", str(self.temp / "scope-cut.md"), "--kind", "answers", "--note", "steering decision"])
         self.assertTrue(result["suspicious_trace_links"], "the change words must flag the trace links")
         return str(result["event_id"])
 
@@ -113,7 +115,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         self.assertEqual(result["event_id"], change)
         self.assertGreater(result["reviewed_links"], 0)
         self.assertFalse([f for f in run_health(PROJECT)["findings"] if SEMANTIC in f])
-        graph = json.loads((self.ws() / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+        graph = json.loads((layout.artifact_path(self.ws(), "graph")).read_text(encoding="utf-8"))
         flagged = [e for e in graph["edges"] if e.get("from") == change and e.get("suspicious")]
         self.assertTrue(flagged)
         self.assertTrue(all(e["review_status"] == "reviewed" for e in flagged))
@@ -141,7 +143,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
     def test_a_neutral_sync_does_not_wipe_a_pending_review(self) -> None:
         change = self.scope_cut()
         (self.temp / "note.md").write_text("Minutes: the team met and agreed the agenda.\n", encoding="utf-8")
-        ok(["sync", PROJECT, "--source", str(self.temp / "note.md"), "--note", "minutes"])
+        ok(["sync", PROJECT, "--source", str(self.temp / "note.md"), "--kind", "answers", "--note", "minutes"])
         findings = [f for f in run_health(PROJECT)["findings"] if SEMANTIC in f]
         self.assertEqual(len(findings), 1)
         self.assertIn(change, findings[0])
@@ -175,7 +177,7 @@ class DirtyExitTests(SnapshotWorkspaceCase):
         base = self.ws()
         state = self.state()
         now = datetime.now(timezone.utc).replace(microsecond=0)
-        artifacts = [(base / rel).as_posix() for rel in ("03_specs/prd.md", "03_specs/specs.md", "04_backlog/BACKLOG.md")]
+        artifacts = [(base / rel).as_posix() for rel in (layout.rel("prd"), layout.rel("specs"), layout.rel("backlog_board"))]
         state["knowledge_staleness"] = {"change_id": "CHG-001", "impacted_knowledge_units": [],
                                         "downstream_artifacts": artifacts, "recorded_at": (now + timedelta(seconds=30)).isoformat()}
         state["health"] = "CLEAN"
@@ -292,7 +294,7 @@ class BriefRiskAndNonSoftwareAnswerTests(unittest.TestCase):
     def answer_everything(self, pid: str) -> Path | None:
         from sentinel.gaps import parse_gap_table
 
-        gaps_path = self.tmp / "workspaces" / pid / "01_discovery" / "gaps.md"
+        gaps_path = layout.artifact_path(workspace_path(pid, self.tmp), "gaps")
         blocks = []
         for gap in parse_gap_table(gaps_path.read_text(encoding="utf-8")):
             if str(gap.get("status", "")).upper() == "CLOSED":
@@ -321,7 +323,7 @@ class BriefRiskAndNonSoftwareAnswerTests(unittest.TestCase):
             ok(["brief", pid, "--profile", "UI", "--genesis", "greenfield"])
             # the first round closes the routed gaps; the recompile opens the §7/§9
             # umbrellas, which the later rounds answer place by place (`7.1: …`)
-            gaps_path = self.tmp / "workspaces" / pid / "01_discovery" / "gaps.md"
+            gaps_path = layout.artifact_path(workspace_path(pid, self.tmp), "gaps")
             seen: set[str] = set()
             for _ in range(3):
                 seen |= {g["id"] for g in parse_gap_table(gaps_path.read_text(encoding="utf-8"))
@@ -337,7 +339,7 @@ class BriefRiskAndNonSoftwareAnswerTests(unittest.TestCase):
         self.assertTrue(seen, "the rounds must reach a §7 or §9 umbrella")
         for gid in seen:
             self.assertEqual(rows[gid]["status"], "CLOSED", gid)
-        text = (self.tmp / "workspaces" / pid / "02_requirements" / "project-brief.md").read_text(encoding="utf-8")
+        text = (layout.artifact_path(workspace_path(pid, self.tmp), "brief")).read_text(encoding="utf-8")
         for gid in seen:
             self.assertIn(f"(`{gid}`)", text)
         self.assertIn("(`GAP-PRD-DEPENDENCIES-ROADMAP`)", text)  # §7.1 carries its confirmed answer

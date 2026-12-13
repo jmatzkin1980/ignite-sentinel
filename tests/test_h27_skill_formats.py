@@ -11,6 +11,7 @@ import re
 import sys
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, SyncCase, run_ok  # noqa: E402
@@ -393,6 +394,11 @@ def _stale(kind: str, body: str) -> str:
     return json.dumps(data, ensure_ascii=False)
 
 
+def _release_of_change(key: str) -> str:
+    """The folder of a release of a change as the skill texts write it (`4_changes/CHG-NNN/.../R<n>/specs`)."""
+    return layout.rel(key, change="CHG-001", release="r1").replace("CHG-001", "CHG-NNN").replace("R1", "R<n>")
+
+
 class SkillFormatTests(unittest.TestCase):
     def test_change_examples_parse(self):
         for kind, check in CHANGE_CHECKS.items():
@@ -592,12 +598,12 @@ class ChangeSeriesSkillTextTest(unittest.TestCase):
         section = body.split("## Release split of a change", 1)[1].split("\n## ", 1)[0]
         for leftover in ("until 7d", "7d", "is refused for now", "comes later"):
             self.assertNotIn(leftover, body)
-        for needle in ("--release rN", "--close rN", "--move", "stale_derivations", "03_specs/CHG-nnn/rN/", "delivered in rN"):
+        for needle in ("--release rN", "--close rN", "--move", "stale_derivations", f"{_release_of_change('specs_dir')}/", "delivered in rN"):
             self.assertIn(needle, section)
 
     def test_specs_backlog_and_router_name_the_release_of_a_change(self):
         self.assertIn("--change CHG-nnn --release rN", self.text("sentinel-specs"))
-        self.assertIn("04_backlog/CHG-nnn/rN/", self.text("sentinel-backlog"))
+        self.assertIn(f"{_release_of_change('backlog_dir')}/", self.text("sentinel-backlog"))
         router = self.text("sentinel-command-router")
         split_line = router.split("`/split PROJECT_ID --assess|--propose", 1)[1].split("\n", 1)[0]
         self.assertNotIn("are refused", split_line)

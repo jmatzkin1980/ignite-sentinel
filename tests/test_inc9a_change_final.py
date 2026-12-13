@@ -13,6 +13,7 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
+from sentinel.core import layout
 
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
@@ -48,18 +49,18 @@ class DoneChange(SnapshotWorkspaceCase):
         test_change_next.ChangeNextSequence("test_each_row_of_the_table_in_order").test_each_row_of_the_table_in_order()
 
     def exports(self) -> Path:
-        return workspace_path("BORR") / "08_context_packs" / "exports"
+        return layout.artifact_path(workspace_path("BORR"), "exports_dir")
 
     def test_plain_export_keeps_final(self):
         """B-06: `/export --artifact brief --change` without `--final` does not rewrite the sealed final."""
-        final = self.exports() / f"{BORR_CID}-project-brief.md"
+        final = layout.artifact_path(workspace_path("BORR"), "sealed_change_brief", change=BORR_CID)
         self.assertTrue(final.is_file())
         before = sha_of(final)
         forget_read_snapshots()
         self.assertEqual(json.loads(run_ok(["next", "BORR", "--change", BORR_CID]))["key"], "done")
         forget_read_snapshots()
         result = json.loads(run_ok(["export", "BORR", "--artifact", "brief", "--change", BORR_CID]))
-        draft = self.exports() / f"{BORR_CID}-project-brief-draft.md"
+        draft = layout.artifact_path(workspace_path("BORR"), "change_export", change=BORR_CID, name="project-brief-draft.md")
         self.assertTrue(draft.is_file())
         self.assertEqual(Path(result["path"]).name, draft.name)
         self.assertEqual(result["deliverable"], "draft")
@@ -82,7 +83,7 @@ class DoneChange(SnapshotWorkspaceCase):
 
 class EveryHolder(test_h27_consolidated_export.FinalCase):
     def control(self) -> str:
-        path = workspace_path(PID) / "01_discovery" / CID / "consolidation_control.md"
+        path = layout.artifact_path(workspace_path(PID), "consolidation_control_md", change=CID)
         return path.read_text(encoding="utf-8")
 
     def test_consolidation_flags_every_holder(self):

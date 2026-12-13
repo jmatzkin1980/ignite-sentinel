@@ -20,6 +20,8 @@ from sentinel import dashboard
 from sentinel.dashboard import collect_dashboard_model, portfolio_language, render_dashboard, validate_dashboard_model, workspace_language
 from tests.test_dashboard import DashboardFixtureMixin
 from tests.test_dashboard_shell import pin_mtimes
+from sentinel.core.paths import workspace_path
+from sentinel.core import layout
 
 GOLDEN_EN = Path(__file__).resolve().parent / "fixtures" / "golden" / "dashboard" / "portfolio-en.html"
 UPDATE = os.environ.get("SENTINEL_UPDATE_GOLDEN") == "1"
@@ -49,7 +51,7 @@ def without_provenance(html: str) -> str:
 class _LanguageFixture(DashboardFixtureMixin):
     def set_languages(self, **languages: str) -> None:
         for project_id, language in languages.items():
-            path = self.temp / "workspaces" / project_id / "state.json"
+            path = workspace_path(project_id, self.temp) / layout.rel("state")
             state = json.loads(path.read_text(encoding="utf-8"))
             state["project_language"] = language
             path.write_text(json.dumps(state, indent=2) + "\n", encoding="utf-8")

@@ -1,13 +1,13 @@
 {
-  "01_discovery/split_assessment.json": "d73215544d4960ce56c5b4742e249d16697766a93c30f129cd115b24024ee929",
-  "01_discovery/split_assessment.md": "04bb2bd04771cb935798d7cd64182ac447be78c93f695b587cfd0d2348901697",
-  "02_requirements/r1/project-brief.md": "4fe4488a2421ce1c9c035fce253a27012042fb0a6f686571574ae291014e1594",
-  "02_requirements/r2/project-brief.md": "136814d3f6f87cbb4f701b33c855c4b48f002fed9626118ccdd8dc1a8211e77b",
-  "02_requirements/r3/project-brief.md": "a0c9f85c53bce7f24c6e6150c2d0c1871966a7c1e345d4ead2d67a08716cf381",
-  "02_requirements/series/index.md": "3757d46da8a7e295b80aab19948dddde6e8dbf09135162f643a47ede2cb513ee",
-  "02_requirements/series/partition.json": "6f190778bb70eaf536390ed98e4c6828ed69004953f11f3794f61eb906c673de",
-  "02_requirements/series/proposal.json": "2f8fcf59e831e54f033e7c986f22a5740bbb06b0c48e4b210f7a7d67cb29ca5a",
-  "02_requirements/series/release-guide.md": "70d9ec641117ea3ad70a44f8d466b5e6e4a9ad2712126957fe8b8b1b604c0b9f",
-  "02_requirements/series/series_map.json": "6d5c192b31b721ef0ad25fe5a8b167a4c9f1ca7d0c2d313b9665d2dca3c85af5",
-  "02_requirements/series/series_report.json": "87f45175403cad4bf21596e6fa97fc994b508f75ce0e1533de654a07be1f30b5"
+  ".sentinel/state/series/partition.json": "6f190778bb70eaf536390ed98e4c6828ed69004953f11f3794f61eb906c673de",
+  ".sentinel/state/series/proposal.json": "2f8fcf59e831e54f033e7c986f22a5740bbb06b0c48e4b210f7a7d67cb29ca5a",
+  ".sentinel/state/series/series_map.json": "6d5c192b31b721ef0ad25fe5a8b167a4c9f1ca7d0c2d313b9665d2dca3c85af5",
+  ".sentinel/state/series/series_report.json": "87f45175403cad4bf21596e6fa97fc994b508f75ce0e1533de654a07be1f30b5",
+  ".sentinel/state/series/split_assessment.json": "d73215544d4960ce56c5b4742e249d16697766a93c30f129cd115b24024ee929",
+  "2_work/series/split_assessment.md": "04bb2bd04771cb935798d7cd64182ac447be78c93f695b587cfd0d2348901697",
+  "3_deliverables/releases/R1/project-brief.md": "76d85dd383f34aa389cf99d968830df69538594c1e9ed7fcdeec6695197b1b10",
+  "3_deliverables/releases/R2/project-brief.md": "74fb608a298490df1fcfd2871696705e023ce373ce5ee9943c0c8c3c29f060f8",
+  "3_deliverables/releases/R3/project-brief.md": "3ad7230e38df162ffb3305a4c18e9715974fe23e758b859568ddea395556457a",
+  "3_deliverables/releases/index.md": "9216918872dbd250710a367de61bdc6d12a2e77991564593d1133072da2240ac",
+  "3_deliverables/releases/release-guide.md": "70d9ec641117ea3ad70a44f8d466b5e6e4a9ad2712126957fe8b8b1b604c0b9f"
 }

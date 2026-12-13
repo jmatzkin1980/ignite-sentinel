@@ -19,6 +19,7 @@ from sentinel.validation import VALIDATE_TEXT, semantic_quality_report
 from sentinel.workspace import update_state
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX_ES, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -72,8 +73,8 @@ class TestTexts(unittest.TestCase):
     def _brief(self, body: str) -> Path:
         base = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, base, True)
-        (base / "02_requirements").mkdir()
-        (base / "02_requirements" / "project-brief.md").write_text(body, encoding="utf-8")
+        (layout.artifact_path(base, "requirements_dir")).mkdir(parents=True)
+        (layout.artifact_path(base, "brief")).write_text(body, encoding="utf-8")
         return base
 
     def test_scaffolding_warning_not_contradictory_on_closed_brief(self) -> None:
@@ -109,7 +110,7 @@ class TestHealthNext(SnapshotWorkspaceCase):
 
     def _inject_metric_finding(self) -> None:
         """A finding of `/health` that is neither Stale nor an index gap; state.json still says CLEAN."""
-        (workspace_path(P) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
         update_state(P, health="CLEAN")
 
     def test_next_names_health_step_when_status_dirty(self) -> None:
@@ -126,15 +127,15 @@ class TestHealthNext(SnapshotWorkspaceCase):
         from sentinel.core.graph import load_graph, save_graph
 
         graph = load_graph(P)
-        graph["nodes"].append({"id": "NOTE-001", "type": "note", "title": "n", "path": "03_specs/not_indexed.md"})
+        graph["nodes"].append({"id": "NOTE-001", "type": "note", "title": "n", "path": layout.rel("specs_dir", name="not_indexed.md")})
         save_graph(P, graph)
-        (workspace_path(P) / "03_specs" / "not_indexed.md").write_text("Plain text.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "specs_dir", name="not_indexed.md")).write_text("Plain text.\n", encoding="utf-8")
         update_state(P, health="CLEAN")
         after = ok("next", P).json
         self.assertEqual((after["key"], after["command"]), (before["key"], before["command"]))
 
     def _stale_backlog_only(self) -> None:
-        backlog = workspace_path(P) / "04_backlog" / "BACKLOG.md"
+        backlog = layout.artifact_path(workspace_path(P), "backlog_board")
         update_state(P, health="DIRTY", knowledge_staleness={
             "recorded_at": "2999-01-01T00:00:00+00:00", "recorded_at_ns": time.time_ns() + 10 ** 15,
             "downstream_artifacts": [str(backlog)], "impacted_knowledge_units": []})
@@ -156,7 +157,7 @@ class TestHealthNext(SnapshotWorkspaceCase):
 
     def test_next_says_everything_refuses_when_another_finding_exists(self) -> None:
         self._stale_backlog_only()
-        (workspace_path(P) / "03_specs" / "note.md").write_text("Reach 99% of suppliers.\n", encoding="utf-8")
+        (layout.artifact_path(workspace_path(P), "specs_dir", name="note.md")).write_text("Reach 99% of suppliers.\n", encoding="utf-8")
         text = ok("next", P).json["text"]
         self.assertIn("refuse until this is done", text)
 
@@ -176,11 +177,11 @@ class TestHealthNext(SnapshotWorkspaceCase):
     def test_semantic_review_text_names_clearing_step(self) -> None:
         from sentinel.health import suspicious_trace_link_findings
 
-        backlog = workspace_path(P) / "04_backlog" / "BACKLOG.md"
+        backlog = layout.artifact_path(workspace_path(P), "backlog_board")
         update_state(P, suspicious_trace_links={
             "change_id": "EVT-901", "count": 1, "links": [{"from": "EVT-901", "to": "US-001"}],
             "recorded_at": "2000-01-01T00:00:00+00:00", "recorded_at_ns": 1,
-            "downstream_artifacts": [str(workspace_path(P) / "03_specs" / "specs.md"), str(backlog)]})
+            "downstream_artifacts": [str(layout.artifact_path(workspace_path(P), "specs")), str(backlog)]})
         text = suspicious_trace_link_findings(P)[0]
         self.assertNotIn("nothing of the change reached", text)
         self.assertIn("/specs, /backlog regenerated the documents without applying the change", text)

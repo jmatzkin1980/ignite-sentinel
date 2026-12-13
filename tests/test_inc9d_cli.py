@@ -10,6 +10,8 @@ from pathlib import Path
 
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX, P, JsonBackend, build_to_backlog, cli, next_step, ok, stage, workdir
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -118,13 +120,13 @@ class TestBacklogRefusalsInc9d(SnapshotWorkspaceCase):
         res = cli("assume", P, "--source", "input/assumptions_alta_en.json")
         self.assertEqual(res.code, 3, res.err)
         self.assertIn(f"/gaps {P} --id GAP-USERS --disposition accepted", next_step(res.err))
-        register = Path("workspaces") / P / "01_discovery" / "assumptions.md"
+        register = layout.artifact_path(workspace_path(P), "assumptions")
         self.assertFalse(register.exists() and "ASM-USERS-SCOPE" in register.read_text(encoding="utf-8"))
 
     def test_d36_digest_text_names_the_closed_gap(self) -> None:
         line = "The target users or personas are explicit now: the Purchasing analysts are the target users of the form."
         Path("input/minutes_users.md").write_text(f"# Follow-up minutes\n\n{line}\n", encoding="utf-8")
-        digest = ok("sync", P, "--source", "input/minutes_users.md", "--digest").json["interaction_digest"]
+        digest = ok("sync", P, "--source", "input/minutes_users.md", "--kind", "meetings", "--digest").json["interaction_digest"]
         text = Path(digest["digest_path"]).read_text(encoding="utf-8")
         self.assertIn("already closed", text)
         self.assertIn("GAP-USERS", text)

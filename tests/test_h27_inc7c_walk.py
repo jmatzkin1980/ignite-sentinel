@@ -7,6 +7,7 @@ import sys
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
+from sentinel.core import layout
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import SyncCase, run_ok  # noqa: E402
@@ -36,9 +37,9 @@ class Inc7cWalk(SyncCase):
         run_ok(["split", PID, "--confirm", "--ba", "Ana", "--tech", "Equipo", "--change", CID])
         run_ok(["view", PID, "--artifact", "release-guide", "--change", CID])
         base = workspace_path(PID)
-        self.assertTrue((base / "08_context_packs" / "views" / f"{CID}-release-guide.html").is_file())
-        self.assertTrue((base / "02_requirements" / CID / "series" / "release-guide.md").is_file())
-        self.assertFalse((base / "02_requirements" / "series").exists())
+        self.assertTrue((layout.artifact_path(base, "views_dir", change=CID) / f"{CID}-release-guide.html").is_file())
+        self.assertTrue((layout.artifact_path(base, "release_guide", change=CID)).is_file())
+        self.assertFalse((layout.artifact_path(base, "series_dir")).exists())
         # the series of a change does not move where the change goes next
         self.assertEqual(self.next_key(), before)
         err = io.StringIO()

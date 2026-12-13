@@ -10,6 +10,7 @@ from sentinel.discovery import render_gaps
 from sentinel.sync import semantic_change_analysis, sync_change
 from sentinel.traceability import write_mermaid_graph, write_traceability_matrix
 from sentinel.workspace import ensure_workspace, write_json
+from sentinel.core import layout
 
 
 class SemanticImpactTest(unittest.TestCase):
@@ -18,18 +19,20 @@ class SemanticImpactTest(unittest.TestCase):
         self.old_cwd = Path.cwd()
         os.chdir(self.temp)
         self.ws = ensure_workspace("IMPACT")
-        (self.ws / "02_requirements" / "requirements.md").write_text("# Requirements\n\nREQ-001 baseline.\n", encoding="utf-8")
-        (self.ws / "01_discovery" / "gaps.md").write_text(render_gaps("IMPACT", [], "REQ-001"), encoding="utf-8")
-        (self.ws / "03_specs" / "prd.md").write_text("# PRD\n\nDashboard scope.\n", encoding="utf-8")
-        (self.ws / "03_specs" / "specs.md").write_text("# Specs\n\nDashboard implementation.\n", encoding="utf-8")
+        for key in ("requirements", "gaps", "prd", "specs"):
+            layout.artifact_path(self.ws, key).parent.mkdir(parents=True, exist_ok=True)
+        (layout.artifact_path(self.ws, "requirements")).write_text("# Requirements\n\nREQ-001 baseline.\n", encoding="utf-8")
+        (layout.artifact_path(self.ws, "gaps")).write_text(render_gaps("IMPACT", [], "REQ-001"), encoding="utf-8")
+        (layout.artifact_path(self.ws, "prd")).write_text("# PRD\n\nDashboard scope.\n", encoding="utf-8")
+        (layout.artifact_path(self.ws, "specs")).write_text("# Specs\n\nDashboard implementation.\n", encoding="utf-8")
         write_json(
-            self.ws / "06_traceability" / "traceability_graph.json",
+            layout.artifact_path(self.ws, "graph"),
             {
                 "nodes": [
                     {
                         "id": "REQ-001",
                         "type": "requirement",
-                        "path": "workspaces/IMPACT/02_requirements/requirements.md",
+                        "path": f"workspaces/IMPACT/{layout.rel('requirements')}",
                         "title": "Requirement",
                         "status": "active",
                         "domain": "product",
@@ -37,7 +40,7 @@ class SemanticImpactTest(unittest.TestCase):
                     {
                         "id": "PRD-001",
                         "type": "prd",
-                        "path": "workspaces/IMPACT/03_specs/prd.md",
+                        "path": f"workspaces/IMPACT/{layout.rel('prd')}",
                         "title": "PRD",
                         "status": "active",
                         "domain": "product",
@@ -45,7 +48,7 @@ class SemanticImpactTest(unittest.TestCase):
                     {
                         "id": "SPEC-001",
                         "type": "spec",
-                        "path": "workspaces/IMPACT/03_specs/specs.md",
+                        "path": f"workspaces/IMPACT/{layout.rel('specs')}",
                         "title": "Specs",
                         "status": "active",
                         "domain": "technical",
@@ -72,15 +75,15 @@ class SemanticImpactTest(unittest.TestCase):
         change = self.temp / "semantic-change.md"
         change.write_text("The dashboard is no longer in scope; replace it with a workflow export instead.", encoding="utf-8")
 
-        result = sync_change("IMPACT", change, "semantic scope change")
+        result = sync_change("IMPACT", change, "semantic scope change", kind="answers")
 
         links = result["suspicious_trace_links"]
         self.assertGreaterEqual(len(links), 2)
-        graph = json.loads((self.ws / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8"))
+        graph = json.loads((layout.artifact_path(self.ws, "graph")).read_text(encoding="utf-8"))
         suspicious_edges = [edge for edge in graph["edges"] if edge.get("suspicious")]
         self.assertTrue(suspicious_edges)
         self.assertTrue(all(edge["review_status"] == "needs-ba-review" for edge in suspicious_edges))
-        report = next((self.ws / "07_changes").rglob("*impact_report.md")).read_text(encoding="utf-8")
+        report = next((layout.artifact_path(self.ws, "sync_reports_dir")).rglob("*impact_report.md")).read_text(encoding="utf-8")
         self.assertIn("## Suspicious Trace Links", report)
         self.assertIn("semantic-change-cue", report)
         matrix = write_traceability_matrix("IMPACT").read_text(encoding="utf-8")

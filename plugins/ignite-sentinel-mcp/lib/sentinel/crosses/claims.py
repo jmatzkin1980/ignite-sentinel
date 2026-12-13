@@ -9,6 +9,7 @@ import html
 import re
 from pathlib import Path
 
+from ..core import layout
 from ..core.grounding import resolve_quote
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
 from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows
@@ -213,16 +214,20 @@ def locate_quote(text: str, suffix: str, quote: str) -> dict | None:
 
 
 def cross_sources(project_id: str, change_id: str | None) -> dict[str, dict[str, dict]]:
-    pedido = {str(row["id"]): row for row in pedido_rows(project_id, change_id)}
+    """The sources a cross may cite. H29a (spec §3.2.3): an unsorted source (root of `1_sources/`) is cited by none until
+    it has a kind (`/sources PROJECT_ID --id F-NN --kind KIND`)."""
+    pedido = {str(row["id"]): row for row in pedido_rows(project_id, change_id) if row.get("kind") != layout.UNSORTED}
     if change_id is None:  # H27 inc 6b: the design of the project is what no change holds
         from ..changes import _project_rows
 
-        diseno = {str(row["id"]): row for row in _project_rows(project_id) if row_role(row) == "diseno_nuevo"}
+        diseno = {str(row["id"]): row for row in _project_rows(project_id)
+                  if row_role(row) == "diseno_nuevo" and row.get("kind") != layout.UNSORTED}
         return {"pedido": pedido, "diseno": diseno}
     diseno = {
         str(row["id"]): row
         for row in load_source_manifest(project_id).get("registry", [])
         if row.get("validity", "current") == "current" and row_role(row) == "diseno_nuevo"
+        and row.get("kind") != layout.UNSORTED
     }
     return {"pedido": pedido, "diseno": diseno}
 
@@ -347,7 +352,7 @@ def rebase_claim(project_id: str, change_id: str, claim: dict, current: set[str]
 
 
 def _workspace_path(base: Path, relative: str) -> str:
-    """The path as the workspace cites it (`00_raw/...`), when the file lives inside it."""
+    """The path as the workspace cites it (a workspace-relative path), when the file lives inside it."""
     found = _resolve(base, relative)
     if found is None:
         return relative

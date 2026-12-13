@@ -8,6 +8,8 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
+from sentinel.workspace import workspace_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from helpers import IDS_SCOPE_ANSWER, export_final_brief, run_ok, waive_crosses  # noqa: E402
@@ -64,7 +66,7 @@ class ExtractionWalk(unittest.TestCase):
         waive_crosses(PID, CID)
 
         # the request itemizes its acceptance criteria: the lens round does not ask for them
-        gaps = next((Path("workspaces") / PID).rglob(f"{CID}/gaps.md")).read_text(encoding="utf-8")
+        gaps = layout.artifact_path(workspace_path(PID), "gaps", change=CID).read_text(encoding="utf-8")
         self.assertNotIn("GAP-ACCEPTANCE", gaps)
 
         # 2. inventory is the next step
@@ -133,7 +135,7 @@ class ExtractionWalk(unittest.TestCase):
         # 10. the brief carries the extraction and its coverage
         self.assertEqual(next_step()["key"], "brief")
         run_ok(["brief", PID, "--change", CID])
-        base = Path("workspaces") / PID
+        base = workspace_path(PID)
         brief = next(base.rglob("project-brief.md")).read_text(encoding="utf-8")
         self.assertIn("la jefatura aprueba las altas de monto alto dentro del sistema", brief_section(brief, 2))
         self.assertIn("RN-04", brief_section(brief, 9))
@@ -167,7 +169,7 @@ class ExtractionWalk(unittest.TestCase):
         self.assertEqual(validation["verdict"], "VALID")
         unchanged_ids = [r.split("|")[1].strip() for r in rows if "UNCHANGED" in r]
         self.assertEqual(len(unchanged_ids), 2)
-        stories = sorted((base / "04_backlog").glob("US-*.md"))
+        stories = sorted((layout.artifact_path(base, "backlog_dir")).glob("US-*.md"))
         self.assertTrue(stories)
         for story in stories:
             p2p = [line for line in story.read_text(encoding="utf-8").splitlines()

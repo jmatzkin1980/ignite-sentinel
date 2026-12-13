@@ -26,7 +26,8 @@ from typing import Any, Callable
 
 from . import memory
 from .core import io as core_io
-from .core.paths import is_valid_project_id
+from .core import layout
+from .core.paths import is_valid_project_id, project_dirs
 from .errors import WorkspaceBusy
 from .resources import package_resource, read_package_json
 
@@ -263,9 +264,9 @@ def _reindex_all(root: Path | None) -> tuple[list[str], list[str]]:
     old_cwd = Path.cwd()
     os.chdir(root_path)
     try:
-        for candidate in sorted(workspaces.iterdir(), key=lambda item: item.name.lower()):
-            if candidate.name == "_template" or not candidate.is_dir() or not (candidate / "state.json").exists():
-                continue
+        for candidate in project_dirs(root_path):  # H29a: the projects of every client
+            if not layout.artifact_path(candidate, "state").exists() or layout.is_legacy_workspace(candidate):
+                continue  # a 0.5x workspace waits for /migrate (B10)
             if not is_valid_project_id(candidate.name):
                 continue
             try:

@@ -16,6 +16,7 @@ from sentinel.gaps import parse_gap_rows
 from tests.helpers import SnapshotWorkspaceCase
 from tests.inc9d_support import FX9D, FX_ES, P, FX, JsonBackend, coverage_gaps, ok, workdir, stage
 from tests.test_guide_scenarios_inc9d_coverage import LABELS, _ProjectCoverage, coverage_answer
+from sentinel.core import layout
 
 _BACKEND = JsonBackend()
 setUpModule, tearDownModule = _BACKEND.up, _BACKEND.down
@@ -97,7 +98,7 @@ class FlippedAnswer(_Flow):
         self.regenerate()
         self.assertEqual(self.replaced_units(), [], "answer B left a rule replaced")
         self.assertNotIn("Stale", self.statuses().values(), "answer B left the story Stale")
-        state = json.loads((self.ws / "state.json").read_text(encoding="utf-8"))
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertEqual(state["coverage_questions"][gap_id]["option"], "B")
         self.assertEqual(state.get("story_replacements", {}), {})
         Path("input/flip-a.md").write_text(coverage_answer(self.language, gap_id, "A"), encoding="utf-8")
@@ -150,7 +151,7 @@ class SplitClientGapHelper(unittest.TestCase):
             stage(["request_alta_en.md"], FX)
             ok("init", P)
             ok("ingest", P, "--source", "input/request_alta_en.md")
-            path = workspace_path(P) / "01_discovery" / "gaps.md"
+            path = layout.artifact_path(workspace_path(P), "gaps")
 
             def rows() -> list[dict]:
                 return [r for r in parse_gap_rows(path.read_text(encoding="utf-8")) if r["id"] == CLIENT_GAP_ID]

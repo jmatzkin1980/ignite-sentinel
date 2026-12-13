@@ -12,6 +12,8 @@ from pathlib import Path
 from unittest.mock import patch
 
 from sentinel.cli import main
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 from sentinel.memory import ContextBroker
 
 ROOT = Path(__file__).resolve().parent
@@ -44,10 +46,10 @@ def run_release_flow(work: Path) -> None:
                 code, text = _cli(argv)
                 if code:
                     raise AssertionError(f"{argv}: {text[-500:]}")
-            base = Path("workspaces") / P
+            base = workspace_path(P)
             evidence = work / "evidence.md"
             evidence.write_text("Synthetic evidence of r1.\n", encoding="utf-8")
-            for sid in sorted(p.stem for p in (base / "04_backlog" / "r1").glob("US-*.md")):
+            for sid in sorted(p.stem for p in layout.artifact_path(base, "backlog_dir", release="r1").glob("US-*.md")):
                 for status in ("Ready", "In Progress", "In Review", "Done"):
                     code, text = _cli(["story-status", P, "--release", "r1", "--story", sid, "--set", status])
                     if code:
@@ -77,9 +79,16 @@ def normalized_sha256(data: bytes, tokens: list[tuple[str, str]]) -> str:
 
 
 def release_output_hashes(work: Path) -> dict[str, str]:
-    base = work / "workspaces" / P
-    files = [*(base / "03_specs" / "r1").rglob("*"), *(base / "04_backlog" / "r1").rglob("*"),
-             *(base / "02_requirements" / "series").glob("*")]
+    base = workspace_path(P, work)
+    series = layout.artifact_path(base, "series_dir")
+    files = [*layout.artifact_path(base, "specs_dir", release="r1").rglob("*"),
+             *layout.artifact_path(base, "backlog_dir", release="r1").rglob("*"), *series.glob("*")]
+    if layout.ACTIVE != "legacy":  # v2: the series JSON is state, its index and guide are deliverables (H29a)
+        files += [*layout.artifact_path(base, "series_partition").parent.glob("*"),
+                  layout.artifact_path(base, "series_index"), layout.artifact_path(base, "release_guide"),
+                  layout.artifact_path(base, "prd", release="r1")]  # 0.5x: the release PRD sat in its specs folder
+        assessment = {layout.artifact_path(base, "split_assessment_md"), layout.artifact_path(base, "split_assessment_json")}
+        files = [f for f in files if f not in assessment]  # 0.5x kept the assessment in 01_discovery, not hashed
     tokens = []
     for root, token in ((ROOT.parent, "<REPO>"), (work, "<WORK>"), (base, "<WORK>")):
         for value in {str(root), root.as_posix(), str(root.resolve()), root.resolve().as_posix()}:

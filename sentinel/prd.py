@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+from .core import layout
 from .core.graph import add_edge, add_node, nodes_by_type
 from .core.io import write_json, write_text
 from .core.text import unique_path
@@ -32,15 +33,10 @@ CHANGE_TEXT = {
 }
 
 
-def _specs_dir(base: Path, change_id: str | None) -> Path:
-    """IMP-433: where the PRD and its compositions live: the project's `03_specs`, or that of the change."""
-    return base / "03_specs" / change_id if change_id else base / "03_specs"
-
-
 def apply_prd_composition(project_id: str, source: Path, change_id: str | None = None) -> dict[str, object]:
-    """The project's composition, or (IMP-433) the one of a change onto `03_specs/CHG-nnn/prd.md`."""
+    """The project's composition, or (IMP-433) the one of a change onto the change's own PRD."""
     base = workspace_path(project_id)
-    prd_path = _specs_dir(base, change_id) / "prd.md"
+    prd_path = layout.artifact_path(base, "prd", change=change_id)  # IMP-433: the project's PRD, or the change's
     if not prd_path.exists():
         if change_id:
             from .changes import change_language, get_change
@@ -49,7 +45,7 @@ def apply_prd_composition(project_id: str, source: Path, change_id: str | None =
             language = "en" if change_language(project_id, get_change(project_id, change_id)) == "en" else "es"
             raise GateRefusal(CHANGE_TEXT[language]["no_prd"].format(cid=change_id),
                               next_step=f"/specs {project_id} --change {change_id}")
-        raise ComposeError("Cannot compose PRD before /specs creates 03_specs/prd.md.", gate=True)
+        raise ComposeError(f"Cannot compose PRD before /specs creates {layout.rel('prd')}.", gate=True)
     if not source.exists():
         raise ComposeError(f"Composition source not found: {source}")
 
@@ -71,15 +67,16 @@ def apply_prd_composition(project_id: str, source: Path, change_id: str | None =
         write_composition_report(project_id, accepted, rejected, source, change_id)
         raise ComposeError(
             "No PRD composition blocks were accepted: " + rejection_summary(rejected)
-            + " Details in " + (_specs_dir(base, change_id) / "compositions").relative_to(base).as_posix() + "/composition_report.md."
+            + " Details in " + layout.rel("composition_report", change=change_id) + "."
         )
 
-    comp_dir = _specs_dir(base, change_id) / "compositions"
-    comp_dir.mkdir(parents=True, exist_ok=True)
-    archived = unique_path(comp_dir / source.name)
+    # spec §3.4: the agent's payload is kept in the cache (no F-NN row); accepted_blocks.json is what later runs read
+    payloads = layout.artifact_path(base, "compositions_payload_dir", change=change_id)
+    payloads.mkdir(parents=True, exist_ok=True)
+    archived = unique_path(payloads / source.name)
     archive_payload(base, source, archived)
 
-    accepted_path = comp_dir / "accepted_blocks.json"
+    accepted_path = layout.artifact_path(base, "accepted_blocks", change=change_id)
     existing = read_json(accepted_path, [])
     existing_blocks = existing if isinstance(existing, list) else []
     merged_blocks = [*existing_blocks, *accepted]
@@ -199,8 +196,7 @@ def validate_block_shape(block: Any, section: str, sections: dict[str, str], evi
 def render_prd_compositions(project_id: str, prd_text: str, change_id: str | None = None) -> str:
     prd_text = strip_agent_compositions(prd_text)
     base = workspace_path(project_id)
-    comp_dir = _specs_dir(base, change_id) / "compositions"
-    accepted_path = comp_dir / "accepted_blocks.json"
+    accepted_path = layout.artifact_path(base, "accepted_blocks", change=change_id)
     blocks = read_json(accepted_path, [])
     if not isinstance(blocks, list) or not blocks:
         return prd_text
@@ -284,29 +280,44 @@ def composition_evidence_text(base: Path, change_id: str | None = None, project_
 
         project_id = project_id or base.name
         parts = [change_grounding_text(project_id, change_id)]
-        specs = base / "03_specs" / change_id / "specs.md"
+        specs = layout.artifact_path(base, "specs", change=change_id)
         if specs.is_file():
             parts.append(specs.read_text(encoding="utf-8", errors="ignore"))
         parts += list(change_unit_texts(project_id, change_id).values())
         return "\n\n".join(parts)
-    roots = [
-        base / "00_raw",
-        base / "01_discovery",
-        base / "02_requirements",
-        base / "07_changes",
-    ]
+    roots = layout.outermost(layout.artifact_path(base, key) for key in (
+        "sources_root", "discovery_dir", "requirements_dir", "changes_root"))
     parts: list[str] = []
+    from .evidence_scope import non_evidence
+
+    own = agent_output_roots(base)  # v2: the reports of rejected quotes sit in 2_work, next to the evidence
+    skip = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never evidence
     for root in roots:
         if not root.exists():
             continue
         for path in sorted(root.rglob("*")):
-            if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
+            if (path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"} and not any(r in path.parents for r in own)
+                    and not skip.covers(path)):
                 parts.append(path.read_text(encoding="utf-8", errors="ignore"))
     return "\n\n".join(parts)
 
 
+def agent_output_roots(base: Path) -> list[Path]:
+    """Sentinel's own agent-channel outputs (reports of rejected quotes included), which an evidence walk must never read.
+
+    In the 0.5x layout they sit outside the walked folders (compositions, self-review) or are walked as before (feedback,
+    refinements), so nothing changes there; in v2 `2_work` holds them next to the evidence, so they are excluded."""
+    from .crosses import reading_dirs
+
+    if layout.ACTIVE == "legacy":
+        return []
+    # spec §3.4: the registered cross-reads (2_work/crosses/) are Sentinel readings, never evidence (R31)
+    return [*(layout.artifact_path(base, key) for key in ("compositions_dir", "self_review_dir", "feedback_dir", "refinements_dir")),
+            *reading_dirs(base)]
+
+
 def write_composition_report(project_id: str, accepted: list[dict[str, Any]], rejected: list[dict[str, str]], source: Path, change_id: str | None = None) -> Path:
-    path = _specs_dir(workspace_path(project_id), change_id) / "compositions" / "composition_report.md"
+    path = layout.artifact_path(workspace_path(project_id), "composition_report", change=change_id)
     title = f"{project_id} / {change_id}" if change_id else project_id
     accepted_rows = "\n".join(f"| {block['id']} | {block['section']} | agent |" for block in accepted) or "| N/A | N/A | N/A |"
     rejected_rows = "\n".join(f"| {item['id']} | {item['section']} | {item['reason']} |" for item in rejected) or "| N/A | N/A | N/A |"
@@ -330,7 +341,7 @@ Source: `{source.as_posix()}`
 
 
 def write_composition_regeneration_report(project_id: str, valid: list[dict[str, Any]], discarded: list[dict[str, str]], change_id: str | None = None) -> Path:
-    path = _specs_dir(workspace_path(project_id), change_id) / "compositions" / "regeneration_report.md"
+    path = layout.artifact_path(workspace_path(project_id), "composition_regeneration_report", change=change_id)
     title = f"{project_id} / {change_id}" if change_id else project_id
     valid_rows = "\n".join(f"| {block['id']} | {block['section']} | kept |" for block in valid) or "| N/A | N/A | N/A |"
     discarded_rows = "\n".join(f"| {item['id']} | {item['section']} | {item['reason']} |" for item in discarded) or "| N/A | N/A | N/A |"

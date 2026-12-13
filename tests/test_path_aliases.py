@@ -16,6 +16,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from sentinel.core import layout
 
 
 def make_alias(real: Path, alias: Path) -> bool:
@@ -69,8 +70,8 @@ class RelativizeTextTests(_AliasedCwd):
 
         for root in (Path.cwd(), Path.cwd().resolve()):
             with self.subTest(root=str(root)):
-                text = f"(Anchor: {root.as_posix()}/workspaces/P/03_specs/specs.md:1-4)"
-                self.assertEqual(relativize_text("P", text), "(Anchor: workspaces/P/03_specs/specs.md:1-4)")
+                text = f"(Anchor: {root.as_posix()}/workspaces/P/{layout.rel('specs')}:1-4)"
+                self.assertEqual(relativize_text("P", text), f"(Anchor: workspaces/P/{layout.rel('specs')}:1-4)")
 
 
 if __name__ == "__main__":

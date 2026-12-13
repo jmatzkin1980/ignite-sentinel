@@ -19,7 +19,7 @@ The recommendation follows explicit rules, never a score:
   session (step 0, question 2);
 * nothing lit, but the build list is still pending → ``cannot_decide``.
 
-The assessment writes `01_discovery/split_assessment.md` and its JSON, with the
+The assessment writes its report (`layout` key `split_assessment_md`) and its JSON, with the
 brief's sha256. When a later command changes the brief (a spike or measurer closes,
 a gap is answered), `refresh_if_stale` runs the assessment again [A45]. A v1 brief
 cannot be split: a series does not mix v1 and v2 [A43].
@@ -37,13 +37,12 @@ from typing import Any, Callable
 
 from .gaps import parse_gap_rows
 from .brief_model import BriefModel, parse_brief
+from .core import layout
 from .core.io import read_json, write_text
 from .core.paths import workspace_path
 from .core.state import read_state
 from .release_split_model import load_release_split_model
 
-ASSESSMENT_JSON = "split_assessment.json"
-ASSESSMENT_MD = "split_assessment.md"
 # S1 detector parameter: more build items than this no longer fit one writing
 # session. It lights one signal; it is not a threshold on the recommendation.
 SESSION_BUILD_ITEMS = 12
@@ -294,7 +293,7 @@ def _inputs(project_id: str, change_id: str | None = None) -> tuple[Any, dict[st
     if not scope.brief_text:
         from .errors import GateRefusal  # IMP-312: a prerequisite, not invalid input
 
-        brief_path = base / "02_requirements" / "project-brief.md"
+        brief_path = layout.artifact_path(base, "brief")
         step = f"/brief {project_id} --profile UI --genesis greenfield"
         message = {
             "es": f"/split --assess necesita un brief v2 compilado: {brief_path.as_posix()} no existe. Corré {step} primero.",
@@ -305,7 +304,7 @@ def _inputs(project_id: str, change_id: str | None = None) -> tuple[Any, dict[st
         report = scope.compile_report or {}  # paired with the text the scope pinned (a sealed export without one: none)
         settings = {}
     else:
-        report = read_json(base / "02_requirements" / "brief_compile_report.json", {}) or {}
+        report = read_json(layout.artifact_path(base, "brief_compile_report"), {}) or {}
         settings = (read_state(project_id, {}) or {}).get("brief_settings") or {}
     gaps_path = scope.gaps_path
     gaps = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.is_file() else []
@@ -318,29 +317,28 @@ def run_assess(project_id: str, change_id: str | None = None) -> dict[str, Any]:
     data = assess_brief(scope.brief_text, report, settings, gaps)
     data = {"project_id": project_id, "brief_sha256": scope.brief_sha256, **data}
     language = scope.language
-    discovery = scope.assessment_dir
-    write_text(discovery / ASSESSMENT_JSON, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
-    write_text(discovery / ASSESSMENT_MD, render_assessment(project_id, data, language))
+    assessment_json, assessment_md = scope.file("split_assessment_json"), scope.file("split_assessment_md")
+    write_text(assessment_json, json.dumps(data, ensure_ascii=False, indent=2) + "\n")
+    write_text(assessment_md, render_assessment(project_id, data, language))
     return {
         "recommendation": data["recommendation"]["value"],
         "why": data["recommendation"]["why"],
         "lit": [s["id"] for s in data["signals"] if s["status"] == "lit"],
         "undetermined": [s["id"] for s in data["signals"] if s["status"] == "undetermined"],
-        "path": (discovery / ASSESSMENT_MD).as_posix(),
-        "json": (discovery / ASSESSMENT_JSON).as_posix(),
+        "path": assessment_md.as_posix(),
+        "json": assessment_json.as_posix(),
     }
 
 
-def _assessment_dir(project_id: str, change_id: str | None) -> Path:
-    base = workspace_path(project_id)
-    return base / "01_discovery" / change_id if change_id else base / "01_discovery"
+def _assessment_json(project_id: str, change_id: str | None) -> Path:
+    return layout.artifact_path(workspace_path(project_id), "split_assessment_json", change=change_id)
 
 
 def refresh_if_stale(project_id: str, change_id: str | None = None) -> dict[str, Any] | None:
     """Assess again when an earlier assessment exists and the brief changed since [A45]."""
     from .series_scope import series_scope
 
-    stored_path = _assessment_dir(project_id, change_id) / ASSESSMENT_JSON
+    stored_path = _assessment_json(project_id, change_id)
     if not stored_path.is_file():
         return None  # no assessment: nothing to refresh, and no brief is read
     scope = series_scope(project_id, change_id)

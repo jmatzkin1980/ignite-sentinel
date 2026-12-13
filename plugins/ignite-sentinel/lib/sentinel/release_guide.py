@@ -7,7 +7,7 @@
   confirmations and moves while the release exists.
 * **NOT READY by inheritance** [A38]: a release that depends hard on a release that
   is not closed is NOT READY, whatever its own state, with the dependency named.
-* **The guide** `02_requirements/series/release-guide.md` (and `/view --artifact
+* **The guide** (`layout` key `release_guide`; and `/view --artifact
   release-guide`): the waves, each release with its type, goal, edges with their
   why, status (closed, waiting on a dependency, open), the frozen contracts, the
   coverage matrix (each §6.1 line, `C-NN` and `P-N` with its owner) and what has no
@@ -23,11 +23,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from .release_split import PARTITION_FILE, ReleaseSplitError, _dicts, _s
-from .split_proposal import PROPOSAL_FILE, release_order
-
-GUIDE_FILE = "release-guide.md"
-WORK_DIR = ".series_work"
+from .core import layout
+from .release_split import ReleaseSplitError, _dicts, _s
+from .split_proposal import release_order
 
 COPY = {
     "en": {
@@ -64,13 +62,12 @@ FAMILY_LABELS = {"scope_6_1": "§6.1", "build_items": "§9 C-NN", "screens": "P-
 
 def _series(base: Path, change_id: str | None = None) -> tuple[dict[str, Any], dict[str, Any]]:
     from .core.io import read_json
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
-    series = series_dir(base, change_id)
-    partition = read_json(series / PARTITION_FILE, None)
+    partition = read_json(series_file(base, "series_partition", change_id), None)
     if not isinstance(partition, dict) or partition.get("status") != "confirmed":
         raise ReleaseSplitError("this needs a confirmed release series; run /split --confirm first", gate=True)
-    stored = read_json(series / PROPOSAL_FILE, None)
+    stored = read_json(series_file(base, "series_proposal", change_id), None)
     payload = stored.get("proposal") if isinstance(stored, dict) else None
     return partition, payload if isinstance(payload, dict) else {}
 
@@ -92,11 +89,13 @@ def inherited_blockers(main_base: Path, rid: str, change_id: str | None = None) 
 
 
 def _mirror(base: Path, project_id: str, rid: str) -> Path:
-    return base / WORK_DIR / rid / "workspaces" / project_id
+    from .release_scope import mirror_workspace
+
+    return mirror_workspace(base, project_id, rid)
 
 
 def release_stories(base: Path, project_id: str, rid: str, change_id: str | None = None) -> dict[str, str]:
-    """Story id → lifecycle status of a release, from its mirror; of a change: the index `04_backlog/CHG-nnn/rN/stories.md`
+    """Story id → lifecycle status of a release, from its mirror; of a change: the `stories.md` index of its release
     and the lifecycle of the workspace (IMP-429)."""
     from .core.io import read_json
 
@@ -110,9 +109,11 @@ def release_stories(base: Path, project_id: str, rid: str, change_id: str | None
         stories = sorted(release_story_ids(base, change_id, rid))
         return {sid: str((lifecycle.get(sid) or {}).get("status", "Draft")) for sid in stories}
     mirror = _mirror(base, project_id, rid)
-    state = read_json(mirror / "state.json", {}) if (mirror / "state.json").exists() else {}
+    mirror_state = layout.artifact_path(mirror, "state")
+    state = read_json(mirror_state, {}) if mirror_state.exists() else {}
     lifecycle = state.get("story_lifecycle") or {}
-    stories = sorted(p.stem for p in (mirror / "04_backlog").glob("US-*.md")) if (mirror / "04_backlog").is_dir() else []
+    backlog = layout.artifact_path(mirror, "backlog_dir")
+    stories = sorted(p.stem for p in backlog.glob("US-*.md")) if backlog.is_dir() else []
     return {sid: str((lifecycle.get(sid) or {}).get("status", "Draft")) for sid in stories}
 
 
@@ -134,7 +135,7 @@ def close_release(project_id: str, rid: str, evidence: str, ba: str, tech: str, 
 
     if not _s(ba) or not _s(tech):
         raise ReleaseSplitError("/split --close records who closes: --ba NAME and --tech NAME are both required")
-    from .series_scope import series_dir
+    from .series_scope import series_file
 
     base = workspace_path(project_id)
     partition, payload = _series(base, change_id)
@@ -171,14 +172,14 @@ def close_release(project_id: str, rid: str, evidence: str, ba: str, tech: str, 
     if units is not None:
         closed[rid]["units"] = units
     partition["closed"] = dict(sorted(closed.items(), key=lambda kv: release_order(kv[0])))
-    target = series_dir(base, change_id) / PARTITION_FILE
+    target = series_file(base, "series_partition", change_id)
     write_text(target, json.dumps(partition, ensure_ascii=False, indent=2) + "\n")
     write_release_guide(project_id, change_id)
     unblocked = sorted((_s(r.get("id")) for r in _dicts(payload.get("releases"))
                         if rid in hard_dependencies(payload, _s(r.get("id")))
                         and not inherited_blockers(base, _s(r.get("id")), change_id)), key=release_order)
     result = {"status": "closed", "release": rid, "closed": closed[rid], "unblocked": unblocked,
-              "guide": (series_dir(base, change_id) / GUIDE_FILE).as_posix()}
+              "guide": series_file(base, "release_guide", change_id).as_posix()}
     if change_id:  # I1: a later release derived before this close lacks its preserved rows: derive it again
         from .change_release import stale_derivations
 
@@ -193,7 +194,7 @@ def release_status(base: Path, project_id: str, payload: dict[str, Any], partiti
 
     closed = (partition.get("closed") or {}).get(rid)
     waiting = [d for d in hard_dependencies(payload, rid) if d not in (partition.get("closed") or {})]
-    mirror_state = _mirror(base, project_id, rid) / "state.json"
+    mirror_state = layout.artifact_path(_mirror(base, project_id, rid), "state")
     stage = (read_json(mirror_state, {}) or {}).get("readiness_stage") if mirror_state.exists() else None
     if closed:
         status = "closed"
@@ -201,13 +202,13 @@ def release_status(base: Path, project_id: str, payload: dict[str, Any], partiti
         status = "waiting"
     else:
         status = "open"
-    if change_id:  # IMP-429: the sub-release of a change is derived into 03_specs/CHG-nnn/rN/ and 04_backlog/CHG-nnn/rN/
+    if change_id:  # IMP-429: the sub-release of a change is derived into its own specs and backlog folders
         stories = release_stories(base, project_id, rid, change_id)
         return {"id": rid, "status": status, "closed": closed, "waiting_on": waiting, "stage": None,
-                "derived": (base / "03_specs" / change_id / rid / "specs.md").is_file(),
+                "derived": layout.artifact_path(base, "specs", change=change_id, release=rid).is_file(),
                 "stories": len(stories), "done": sum(1 for s in stories.values() if s == "Done")}
     return {"id": rid, "status": status, "closed": closed, "waiting_on": waiting, "stage": stage,
-            "derived": (base / "03_specs" / rid).is_dir()}
+            "derived": layout.artifact_path(base, "specs_dir", release=rid).is_dir()}
 
 
 def render_release_guide(project_id: str, partition: dict[str, Any], payload: dict[str, Any], statuses: dict[str, dict[str, Any]],
@@ -286,7 +287,7 @@ def write_release_guide(project_id: str, change_id: str | None = None) -> Path:
     absent = out_of_scope + sum(len(_dicts(s.get("contains"))) for s in _dicts(payload.get("sketches")))
     statuses = {rid: release_status(base, project_id, payload, partition, rid, change_id) for rid in partition.get("releases") or []}
     partition = {**partition, "unresolved": len(assignment["unresolved"])}
-    target = scope.series_dir / GUIDE_FILE
+    target = scope.file("release_guide")
     write_text(target, render_release_guide(project_id, partition, payload, statuses, families, absent, scope.language, change_id))
     return target
 

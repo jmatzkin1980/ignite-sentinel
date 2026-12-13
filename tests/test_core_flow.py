@@ -12,6 +12,8 @@ from sentinel.blocks import blocks_to_markdown
 from sentinel.cli import main
 from sentinel.doctor import run_doctor
 from sentinel.memory import ContextBroker
+from sentinel.core import layout
+from sentinel.core.paths import workspace_path
 
 
 ROOT = Path(__file__).parent
@@ -49,13 +51,13 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertEqual(main(["init", "ACME", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ACME", "--source", str(fixture)]), 0)
         self.assertEqual(main(["maturity", "ACME"]), 0)
-        gaps = (self.temp / "workspaces" / "ACME" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("ACME", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("Document version: `1.0`", gaps)
         self.assertIn("How To Respond", gaps)
         self.assertIn("Example of a useful answer", gaps)
         self.assertIn("Client / domain response", gaps)
         self.assertIn("Framework Trace Table", gaps)
-        report = (self.temp / "workspaces" / "ACME" / "01_discovery" / "requirement_maturity_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path("ACME", self.temp), "maturity_report")).read_text(encoding="utf-8")
         self.assertIn("`BLOCKED`", report)
         self.assertNotEqual(main(["specs", "ACME"]), 0)
 
@@ -68,7 +70,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertEqual(main(["init", "THIN", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "THIN", "--source", str(source)]), 0)
         self.assertEqual(main(["brief", "THIN"]), 0)
-        state = read_workspace_state(self.temp / "workspaces" / "THIN")
+        state = read_workspace_state(workspace_path("THIN", self.temp))
         self.assertEqual(state["health"], "DIRTY")
         self.assertEqual(state["readiness_stage"], "CLIENT_RESPONSE_NEEDED")
         self.assertGreater(state["gap_counts"]["blocking_open"], 0)
@@ -83,9 +85,9 @@ class SentinelCoreFlowTest(unittest.TestCase):
         )
         self.assertEqual(main(["init", "LANG_DEMO", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "LANG_DEMO", "--source", str(source)]), 0)
-        state = read_workspace_state(self.temp / "workspaces" / "LANG_DEMO")
+        state = read_workspace_state(workspace_path("LANG_DEMO", self.temp))
         self.assertEqual(state["project_language"], "es")
-        gaps = (self.temp / "workspaces" / "LANG_DEMO" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("LANG_DEMO", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("Versión del documento: `1.0`", gaps)
         self.assertIn("## Cómo responder", gaps)
         self.assertIn("Ejemplo de respuesta útil", gaps)
@@ -95,7 +97,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         fixture = ROOT / "fixtures" / "complete_requirement.md"
         self.assertEqual(main(["init", "NOVA", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "NOVA", "--source", str(fixture)]), 0)
-        lens_review = self.temp / "workspaces" / "NOVA" / "01_discovery" / "lens_review.md"
+        lens_review = layout.artifact_path(workspace_path("NOVA", self.temp), "lens_review")
         self.assertTrue(lens_review.exists())
         lens_review_text = lens_review.read_text(encoding="utf-8")
         self.assertIn("Multi-Lens Critical Review", lens_review_text)
@@ -104,7 +106,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertIn("Frontend implementation readiness", lens_review_text)
         self.assertIn("Backend implementation readiness", lens_review_text)
         self.assertEqual(main(["maturity", "NOVA"]), 0)
-        project_brief = self.temp / "workspaces" / "NOVA" / "02_requirements" / "project-brief.md"
+        project_brief = layout.artifact_path(workspace_path("NOVA", self.temp), "brief")
         self.assertTrue(project_brief.exists())
         brief_text = project_brief.read_text(encoding="utf-8")
         self.assertIn("Project Brief", brief_text)
@@ -113,20 +115,20 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertIn("Domain Context Pack Requests", brief_text)
         self.assertIn("endpoint/event inventory", brief_text)
         self.assertEqual(main(["specs", "NOVA"]), 0)
-        prd_text = (self.temp / "workspaces" / "NOVA" / "03_specs" / "prd.md").read_text(encoding="utf-8")
-        spec_text = (self.temp / "workspaces" / "NOVA" / "03_specs" / "specs.md").read_text(encoding="utf-8")
+        prd_text = (layout.artifact_path(workspace_path("NOVA", self.temp), "prd")).read_text(encoding="utf-8")
+        spec_text = (layout.artifact_path(workspace_path("NOVA", self.temp), "specs")).read_text(encoding="utf-8")
         self.assertIn("Executive Summary", prd_text)
         self.assertIn("Users And Personas", prd_text)
         self.assertIn("Functional Requirements", prd_text)
         self.assertIn("FR-01 Acceptance Criteria", prd_text)
         self.assertIn("Business Success Criteria", prd_text)
         self.assertIn("Dependency Map", prd_text)
-        self.assertIn("Mature source: `02_requirements/project-brief.md`", spec_text)
+        self.assertIn(f"Mature source: `{layout.rel('brief')}`", spec_text)
         self.assertIn("Backlog-Relevant Contract", spec_text)
         self.assertIn("Retrieval Plan For Backlog Agents", spec_text)
-        self.assertTrue((self.temp / "workspaces" / "NOVA" / "08_context_packs" / "specs_generation.json").exists())
+        self.assertTrue((layout.artifact_path(workspace_path("NOVA", self.temp), "specs_generation")).exists())
         self.assertEqual(main(["export", "NOVA", "--artifact", "prd", "--fmt", "mdx"]), 0)
-        mdx_dir = self.temp / "workspaces" / "NOVA" / "08_context_packs" / "exports" / "prd-mdx"
+        mdx_dir = layout.artifact_path(workspace_path("NOVA", self.temp), "exports_dir", name="prd-mdx")
         self.assertTrue((mdx_dir / "index.mdx").exists())
         self.assertTrue((mdx_dir / "blocks.json").exists())
         mdx_text = (mdx_dir / "index.mdx").read_text(encoding="utf-8")
@@ -137,12 +139,12 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertEqual(blocks_to_markdown(blocks), prd_text)
         self.assertTrue(blocks["roundtrip"]["idempotent"])
         self.assertEqual(main(["backlog", "NOVA"]), 0)
-        backlog_pack = self.temp / "workspaces" / "NOVA" / "08_context_packs" / "backlog_generation.json"
+        backlog_pack = layout.artifact_path(workspace_path("NOVA", self.temp), "backlog_generation")
         self.assertTrue(backlog_pack.exists())
-        readiness_pack = self.temp / "workspaces" / "NOVA" / "08_context_packs" / "implementation_readiness.json"
+        readiness_pack = layout.artifact_path(workspace_path("NOVA", self.temp), "implementation_readiness")
         self.assertTrue(readiness_pack.exists())
-        slice_plan_md = self.temp / "workspaces" / "NOVA" / "04_backlog" / "SLICE-PLAN.md"
-        slice_plan_json = self.temp / "workspaces" / "NOVA" / "08_context_packs" / "slice_plan.json"
+        slice_plan_md = layout.artifact_path(workspace_path("NOVA", self.temp), "slice_plan_md")
+        slice_plan_json = layout.artifact_path(workspace_path("NOVA", self.temp), "slice_plan_json")
         self.assertTrue(slice_plan_md.exists())
         self.assertTrue(slice_plan_json.exists())
         readiness = json.loads(readiness_pack.read_text(encoding="utf-8"))
@@ -153,7 +155,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertEqual(slice_plan["workflow"], "slice_plan")
         self.assertIn("handoff_packs", slice_plan)
         self.assertIn("Implementation Waves", slice_plan_md.read_text(encoding="utf-8"))
-        epic_text = (self.temp / "workspaces" / "NOVA" / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        epic_text = (layout.artifact_path(workspace_path("NOVA", self.temp), "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         self.assertIn("## Story Map", epic_text)
         self.assertIn("## Slicing Strategy", epic_text)
         self.assertIn("## Domain Context Coverage", epic_text)
@@ -163,7 +165,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertIn("Fail-to-Pass", epic_text)
         self.assertIn("Pass-to-Pass", epic_text)
         self.assertIn("[PENDING DOMAIN CONTEXT]", epic_text)
-        self.assertFalse((self.temp / "workspaces" / "NOVA" / "04_backlog" / "EPIC-002-cross-cutting-enablers.md").exists())
+        self.assertFalse((layout.artifact_path(workspace_path("NOVA", self.temp), "backlog_item", name="EPIC-002-cross-cutting-enablers")).exists())
         self.assertIn("SPEC-U", epic_text)
         self.assertIn("backlog_generation.json", epic_text)
         self.assertIn("implementation_readiness.json", epic_text)
@@ -171,7 +173,7 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertEqual(main(["health", "NOVA"]), 0)
         self.assertEqual(main(["validate", "NOVA"]), 0)
         self.assertEqual(main(["trace", "NOVA"]), 0)
-        graph = (self.temp / "workspaces" / "NOVA" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(workspace_path("NOVA", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "project_brief"', graph)
         self.assertIn('"type": "prd"', graph)
         self.assertIn('"type": "user_story"', graph)
@@ -179,15 +181,15 @@ class SentinelCoreFlowTest(unittest.TestCase):
         self.assertIn('"type": "test_case"', graph)
         self.assertIn('"id": "US-001"', graph)
         self.assertIn('"id": "TC-001"', graph)
-        story = (self.temp / "workspaces" / "NOVA" / "04_backlog" / "US-001.md").read_text(encoding="utf-8")
+        story = (layout.artifact_path(workspace_path("NOVA", self.temp), "backlog_item", name="US-001")).read_text(encoding="utf-8")
         self.assertIn("Acceptance Criteria", story)
         self.assertIn("AC-001-01", story)
         self.assertIn("Agent Execution Contract", story)
         self.assertIn("Retrieval Plan For Execution Agents", story)
         self.assertIn("pass-to-pass", story)
-        mermaid = self.temp / "workspaces" / "NOVA" / "06_traceability" / "traceability_graph.md"
+        mermaid = layout.artifact_path(workspace_path("NOVA", self.temp), "traceability_graph_md")
         self.assertTrue(mermaid.exists())
-        command_log = self.temp / "workspaces" / "NOVA" / "06_traceability" / "command_protocol_log.md"
+        command_log = layout.artifact_path(workspace_path("NOVA", self.temp), "command_protocol_log")
         self.assertTrue(command_log.exists())
         self.assertIn("`quality`", command_log.read_text(encoding="utf-8"))
 
@@ -224,8 +226,8 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["specs", "ENABLE"]), 0)
         self.assertEqual(main(["backlog", "ENABLE"]), 0)
 
-        base = self.temp / "workspaces" / "ENABLE"
-        enabler_epic = base / "04_backlog" / "EPIC-002-cross-cutting-enablers.md"
+        base = workspace_path("ENABLE", self.temp)
+        enabler_epic = layout.artifact_path(base, "backlog_item", name="EPIC-002-cross-cutting-enablers")
         self.assertTrue(enabler_epic.exists())
         enabler_text = enabler_epic.read_text(encoding="utf-8")
         self.assertIn("Cross-Cutting Enablers", enabler_text)
@@ -233,7 +235,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertIn("Agent Execution Contract", enabler_text)
         self.assertIn("precondition", enabler_text)
         self.assertIn("US-001", enabler_text)
-        graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
         self.assertIn('"relation": "enables"', graph)
 
     def test_retrieval_is_project_scoped(self) -> None:
@@ -250,12 +252,12 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
     def test_context_folders_are_indexed_for_hybrid_retrieval(self) -> None:
         complete = ROOT / "fixtures" / "complete_requirement.md"
         self.assertEqual(main(["init", "NOVA", "--brief-version", "1"]), 0)
-        tech_context = self.temp / "workspaces" / "NOVA" / "00_raw" / "02_technology_context" / "integration.md"
+        tech_context = layout.artifact_path(workspace_path("NOVA", self.temp), "raw_technology_context", name="integration.md")
         tech_context.write_text(
             "The support queue integration uses webhook retries and the Atlas CRM account identifier.",
             encoding="utf-8",
         )
-        design_context = self.temp / "workspaces" / "NOVA" / "00_raw" / "03_design_context" / "states.md"
+        design_context = layout.artifact_path(workspace_path("NOVA", self.temp), "raw_design_context", name="states.md")
         design_context.write_text(
             "Queue screens must show loading, empty, and recoverable error states for SLA triage.",
             encoding="utf-8",
@@ -270,19 +272,19 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["maturity", "NOVA"]), 0)
         self.assertEqual(main(["specs", "NOVA"]), 0)
         self.assertEqual(main(["backlog", "NOVA"]), 0)
-        epic_text = (self.temp / "workspaces" / "NOVA" / "04_backlog" / "EPIC-001.md").read_text(encoding="utf-8")
+        epic_text = (layout.artifact_path(workspace_path("NOVA", self.temp), "backlog_item", name="EPIC-001")).read_text(encoding="utf-8")
         self.assertIn("Domain Context Coverage", epic_text)
         self.assertRegex(epic_text, r"\| Technology \| .* \| Confirmed \|")
         self.assertRegex(epic_text, r"\| Design \| .* \| Confirmed \|")
         self.assertIn("Agent Execution Contract", epic_text)
         self.assertIn("Retrieval Plan For Execution Agents", epic_text)
-        readiness = json.loads((self.temp / "workspaces" / "NOVA" / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8"))
+        readiness = json.loads((layout.artifact_path(workspace_path("NOVA", self.temp), "implementation_readiness")).read_text(encoding="utf-8"))
         self.assertIn(readiness["verdict"], {"READY", "PARTIAL"})
         self.assertTrue(readiness["stories"][0]["retrieval_plan"])
-        changed_context = self.temp / "workspaces" / "NOVA" / "00_raw" / "02_technology_context" / "changed-contract.md"
+        changed_context = layout.artifact_path(workspace_path("NOVA", self.temp), "raw_technology_context", name="changed-contract.md")
         changed_context.write_text("New deployment command and API contract detail added after backlog generation.", encoding="utf-8")
         self.assertEqual(main(["health", "NOVA"]), 0)
-        health = json.loads((self.temp / "workspaces" / "NOVA" / "06_traceability" / "health_report.json").read_text(encoding="utf-8"))
+        health = json.loads((layout.artifact_path(workspace_path("NOVA", self.temp), "health_report_json")).read_text(encoding="utf-8"))
         self.assertEqual(health["verdict"], "CLEAN")
         self.assertIn("Domain context changed after backlog generation", " ".join(health["warnings"]))
 
@@ -293,8 +295,8 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["ingest", "NOVA", "--source", str(complete)]), 0)
         self.assertEqual(main(["specs", "NOVA"]), 0)
         self.assertEqual(main(["backlog", "NOVA"]), 0)
-        self.assertEqual(main(["sync", "NOVA", "--source", str(change), "--note", "client follow-up"]), 0)
-        graph = (self.temp / "workspaces" / "NOVA" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        self.assertEqual(main(["sync", "NOVA", "--source", str(change), "--kind", "answers", "--note", "client follow-up"]), 0)
+        graph = (layout.artifact_path(workspace_path("NOVA", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "change"', graph)
         self.assertIn('"relation": "may_impact"', graph)
         self.assertEqual(
@@ -313,7 +315,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
             ),
             0,
         )
-        pack = self.temp / "workspaces" / "NOVA" / "08_context_packs" / "sync.json"
+        pack = layout.artifact_path(workspace_path("NOVA", self.temp), "packs_dir", name="sync.json")
         self.assertTrue(pack.exists())
 
     def test_autonomous_sync_detects_new_and_modified_inputs(self) -> None:
@@ -323,8 +325,9 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         self.assertEqual(main(["specs", "NOVA"]), 0)
         self.assertEqual(main(["backlog", "NOVA"]), 0)
 
-        interactions = self.temp / "input" / "interactions"
-        interactions.mkdir(parents=True)
+        # H29a Task 10a: a note dropped in the project's `1_sources/<kind>/` is found by /sync and registered in place
+        interactions = layout.sources_dir(workspace_path("NOVA", self.temp), "answers")
+        interactions.mkdir(parents=True, exist_ok=True)
         response = interactions / "client-gap-response.md"
         response.write_text(
             "Client confirms target users are support leads. New concern: dashboard export scope remains undefined.",
@@ -333,10 +336,10 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
 
         self.assertEqual(main(["sync", "NOVA"]), 0)
         manifest = json.loads(
-            (self.temp / "workspaces" / "NOVA" / "00_raw" / "source_manifest.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("NOVA", self.temp), "source_manifest")).read_text(encoding="utf-8")
         )
-        self.assertIn("input/interactions/client-gap-response.md", manifest["sources"])
-        graph = (self.temp / "workspaces" / "NOVA" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        self.assertTrue(any(key.endswith("1_sources/answers/client-gap-response.md") for key in manifest["sources"]), manifest["sources"])
+        graph = (layout.artifact_path(workspace_path("NOVA", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "change"', graph)
 
         self.assertEqual(main(["sync", "NOVA"]), 0)
@@ -357,7 +360,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         )
         self.assertEqual(main(["init", "HTML", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "HTML", "--source", str(html)]), 0)
-        raw_copy = self.temp / "workspaces" / "HTML" / "00_raw" / "prototype.html"
+        raw_copy = layout.artifact_path(workspace_path("HTML", self.temp), "raw_input", name="prototype.html")
         self.assertTrue(raw_copy.exists())
         self.assertEqual(main(["reindex", "HTML"]), 0)
         results = ContextBroker("HTML").retrieve("Filter stale queues", "discovery")
@@ -367,25 +370,25 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         update = self.temp / "input" / "design_context" / "prototype-update.html"
         update.parent.mkdir(parents=True)
         update.write_text("<html><body>Empty state copy for no risk queues.</body></html>", encoding="utf-8")
-        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--note", "design prototype update"]), 0)
-        manifest = json.loads((self.temp / "workspaces" / "HTML" / "00_raw" / "source_manifest.json").read_text(encoding="utf-8"))
+        self.assertEqual(main(["sync", "HTML", "--source", str(update), "--kind", "design", "--note", "design prototype update"]), 0)
+        manifest = json.loads((layout.artifact_path(workspace_path("HTML", self.temp), "source_manifest")).read_text(encoding="utf-8"))
         self.assertIn("input/design_context/prototype-update.html", manifest["sources"])
-        synced_copy = self.temp / "workspaces" / "HTML" / "07_changes" / "03_domain_updates" / "prototype-update.html"
+        synced_copy = layout.sources_dir(workspace_path("HTML", self.temp), "design") / "prototype-update.html"
         self.assertTrue(synced_copy.exists())
 
     def test_sync_materializes_only_new_missing_gaps(self) -> None:
         fixture = ROOT / "fixtures" / "complete_requirement.md"
         self.assertEqual(main(["init", "SYNCGAP", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "SYNCGAP", "--source", str(fixture)]), 0)
-        before = (self.temp / "workspaces" / "SYNCGAP" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        before = (layout.artifact_path(workspace_path("SYNCGAP", self.temp), "gaps")).read_text(encoding="utf-8")
 
         change = self.temp / "late-note.md"
         change.write_text(
             "New note: the dashboard should improve operational throughput by 40 percent.",
             encoding="utf-8",
         )
-        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(change), "--note", "late metric uncertainty"]), 0)
-        after = (self.temp / "workspaces" / "SYNCGAP" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(change), "--kind", "answers", "--note", "late metric uncertainty"]), 0)
+        after = (layout.artifact_path(workspace_path("SYNCGAP", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("| sync |", after.lower())
         self.assertIn("GAP-METRIC-SOURCE", after)
         self.assertGreater(after.count("GAP-METRIC-SOURCE"), before.count("GAP-METRIC-SOURCE"))
@@ -395,8 +398,8 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
             "Another note: the dashboard should improve operational throughput by 40 percent.",
             encoding="utf-8",
         )
-        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(same_gap_again), "--note", "duplicate uncertainty"]), 0)
-        final = (self.temp / "workspaces" / "SYNCGAP" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        self.assertEqual(main(["sync", "SYNCGAP", "--source", str(same_gap_again), "--kind", "answers", "--note", "duplicate uncertainty"]), 0)
+        final = (layout.artifact_path(workspace_path("SYNCGAP", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertEqual(final.count("GAP-METRIC-SOURCE"), after.count("GAP-METRIC-SOURCE"))
 
     def test_doctor_passes_for_repo_root(self) -> None:
@@ -450,7 +453,7 @@ Auth/API enabler: role permissions and API contract are shared by the value stor
         fixture = ROOT / "fixtures" / "evals" / "support-dashboard" / "requirement.md"
         self.assertEqual(main(["init", "EVID", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "EVID", "--source", str(fixture)]), 0)
-        gaps_md = (self.temp / "workspaces" / "EVID" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(workspace_path("EVID", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("Evidence that triggers the question:", gaps_md)
         self.assertIn("Detected Trigger", gaps_md)
 
@@ -788,7 +791,7 @@ Second section paragraph.
         self.assertEqual(main(["specs", "SCOR"]), 0)
         self.assertEqual(main(["backlog", "SCOR"]), 0)
         specs_pack = json.loads(
-            (self.temp / "workspaces" / "SCOR" / "08_context_packs" / "specs_generation.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("SCOR", self.temp), "specs_generation")).read_text(encoding="utf-8")
         )
         self.assertIn("coverage_map", specs_pack)
         self.assertIn("coverage_score", specs_pack)
@@ -798,10 +801,10 @@ Second section paragraph.
             self.assertIn(payload["evidence_strength"], {"none", "weak", "strong"})
             self.assertEqual(payload["result_count"], len(payload["results"]))
         readiness = json.loads(
-            (self.temp / "workspaces" / "SCOR" / "08_context_packs" / "implementation_readiness.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("SCOR", self.temp), "implementation_readiness")).read_text(encoding="utf-8")
         )
         slice_plan = json.loads(
-            (self.temp / "workspaces" / "SCOR" / "08_context_packs" / "slice_plan.json").read_text(encoding="utf-8")
+            (layout.artifact_path(workspace_path("SCOR", self.temp), "slice_plan_json")).read_text(encoding="utf-8")
         )
         self.assertIn("summary", readiness)
         self.assertEqual(slice_plan["summary"]["stories_total"], len(readiness["stories"]))
@@ -866,26 +869,26 @@ Second section paragraph.
         self.assertEqual(main(["specs", "STALE"]), 0)
         self.assertEqual(main(["backlog", "STALE"]), 0)
         self.assertEqual(main(["health", "STALE"]), 0)
-        state = read_workspace_state(self.temp / "workspaces" / "STALE")
+        state = read_workspace_state(workspace_path("STALE", self.temp))
         self.assertEqual(state["health"], "CLEAN")
 
-        tech_dir = self.temp / "workspaces" / "STALE" / "00_raw" / "02_technology_context"
+        tech_dir = layout.artifact_path(workspace_path("STALE", self.temp), "raw_technology_context")
         tech_dir.mkdir(parents=True, exist_ok=True)
         (tech_dir / "architecture-update.md").write_text(
             "New architecture note: the risk service moves to an event-driven contract.",
             encoding="utf-8",
         )
         self.assertEqual(main(["health", "STALE"]), 0)
-        report = (self.temp / "workspaces" / "STALE" / "06_traceability" / "health_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path("STALE", self.temp), "health_report")).read_text(encoding="utf-8")
         self.assertIn("Domain context changed after backlog generation", report)
         self.assertIn("Technology", report)
         self.assertIn("Regenerate backlog only if the change materially affects", report)
-        state = read_workspace_state(self.temp / "workspaces" / "STALE")
+        state = read_workspace_state(workspace_path("STALE", self.temp))
         self.assertEqual(state["health"], "CLEAN")
 
         self.assertEqual(main(["reindex", "STALE"]), 0)
         self.assertEqual(main(["health", "STALE"]), 0)
-        state = read_workspace_state(self.temp / "workspaces" / "STALE")
+        state = read_workspace_state(workspace_path("STALE", self.temp))
         self.assertEqual(state["health"], "CLEAN")
 
     def test_gap_resolution_distinguishes_intermediate_states(self) -> None:
@@ -935,9 +938,9 @@ Second section paragraph.
         counts = result["gap_counts"]
         self.assertGreaterEqual(counts["answered"], 1)
         self.assertGreater(counts["blocking_open"], 0)
-        gaps_md = (self.temp / "workspaces" / "NUAN" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps_md = (layout.artifact_path(workspace_path("NUAN", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("ANSWERED", gaps_md)
-        report_files = list((self.temp / "workspaces" / "NUAN" / "07_changes" / "00_client_responses").glob("*report*.md"))
+        report_files = list(layout.artifact_path(workspace_path("NUAN", self.temp), "answer_report", name="x.md").parent.glob("*report*.md"))
         report_text = report_files[0].read_text(encoding="utf-8")
         self.assertIn("Answered (Awaiting Confirmation)", report_text)
         self.assertIn("confirmed-but-vague", report_text)
@@ -950,11 +953,11 @@ Second section paragraph.
         self.assertEqual(main(["ingest", "REGEN", "--source", str(fixture)]), 0)
         self.assertEqual(main(["maturity", "REGEN"]), 0)
         self.assertEqual(main(["specs", "REGEN"]), 0)
-        regen_dir = self.temp / "workspaces" / "REGEN" / "07_changes" / "04_regeneration"
+        regen_dir = layout.artifact_path(workspace_path("REGEN", self.temp), "regeneration_dir")
         self.assertFalse(regen_dir.exists())  # first generation: no diff
 
-        self.assertEqual(main(["sync", "REGEN", "--source", str(change), "--note", "client follow-up"]), 0)
-        raw_dir = self.temp / "workspaces" / "REGEN" / "00_raw" / "00_client_requirement"
+        self.assertEqual(main(["sync", "REGEN", "--source", str(change), "--kind", "answers", "--note", "client follow-up"]), 0)
+        raw_dir = layout.artifact_path(workspace_path("REGEN", self.temp), "raw_client_requirement")
         (raw_dir / "follow-up-note.md").write_text(
             "The client confirms the dashboard must also flag SLA breach risk by queue before standup.",
             encoding="utf-8",
@@ -967,7 +970,7 @@ Second section paragraph.
         self.assertIn("Regeneration Diff", diff_text)
         self.assertIn("Triggering change: `EVT-001`", diff_text)
         self.assertIn("Lines added:", diff_text)
-        graph = (self.temp / "workspaces" / "REGEN" / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        graph = (layout.artifact_path(workspace_path("REGEN", self.temp), "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "regeneration_diff"', graph)
         self.assertIn('"relation": "triggers_regeneration"', graph)
         self.assertEqual(main(["validate", "REGEN"]), 0)
@@ -1042,10 +1045,10 @@ Second section paragraph.
 
     def test_slash_command_aliases_work(self) -> None:
         self.assertEqual(main(["/init", "SLASH_DEMO"]), 0)
-        workspace = self.temp / "workspaces" / "SLASH_DEMO"
-        self.assertTrue((workspace / "state.json").exists())
+        workspace = workspace_path("SLASH_DEMO", self.temp)
+        self.assertTrue((workspace / layout.rel("state")).exists())
         state = read_workspace_state(workspace)
-        config = (workspace / "sentinel.config.yaml").read_text(encoding="utf-8")
+        config = (workspace / layout.rel("config")).read_text(encoding="utf-8")
         self.assertEqual(state["project_language"], "auto")
         self.assertEqual(state["privacy_mode"], "local-only")
         self.assertIn("project_language: auto", config)
@@ -1055,9 +1058,9 @@ Second section paragraph.
         self.assertIn("strict: false", config)
         self.assertIn("privacy_scan:", config)
         self.assertIn("mode: warn", config)
-        self.assertTrue((workspace / "00_raw" / "02_technology_context").is_dir())
-        self.assertTrue((workspace / "00_raw" / "03_design_context").is_dir())
-        self.assertTrue((workspace / "07_changes" / "03_domain_updates").is_dir())
+        self.assertTrue((layout.artifact_path(workspace, "raw_technology_context")).is_dir())
+        self.assertTrue((layout.artifact_path(workspace, "raw_design_context")).is_dir())
+        self.assertTrue((layout.artifact_path(workspace, "domain_updates_dir")).is_dir())
 
     def test_protocol_guard_requires_initialized_workspace(self) -> None:
         self.assertNotEqual(main(["maturity", "MISSING"]), 0)
@@ -1067,7 +1070,7 @@ Second section paragraph.
         self.assertEqual(main(["init", "ACME", "--brief-version", "1"]), 0)
         self.assertEqual(main(["ingest", "ACME", "--source", str(fixture)]), 0)
         self.assertEqual(main(["gaps", "ACME"]), 0)
-        gaps = (self.temp / "workspaces" / "ACME" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("ACME", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("# Discovery Gaps - ACME", gaps)
         self.assertIn("## Client Response Sections", gaps)
         self.assertIn("### GAP-USERS", gaps)
@@ -1099,11 +1102,11 @@ Second section paragraph.
         )
 
         self.assertEqual(main(["resolve-gaps", "ACME", "--source", str(response)]), 0)
-        gaps = (self.temp / "workspaces" / "ACME" / "01_discovery" / "gaps.md").read_text(encoding="utf-8")
+        gaps = (layout.artifact_path(workspace_path("ACME", self.temp), "gaps")).read_text(encoding="utf-8")
         self.assertIn("| GAP-USERS | business | high | CLOSED |", gaps)
         self.assertIn("| GAP-SCOPE | product | critical | ANSWERED |", gaps)
         self.assertEqual(main(["maturity", "ACME"]), 0)
-        report = (self.temp / "workspaces" / "ACME" / "01_discovery" / "requirement_maturity_report.md").read_text(encoding="utf-8")
+        report = (layout.artifact_path(workspace_path("ACME", self.temp), "maturity_report")).read_text(encoding="utf-8")
         self.assertIn("`BLOCKED`", report)
 
     def test_resolve_gaps_creates_traceable_seeds_decisions_and_report(self) -> None:
@@ -1133,15 +1136,15 @@ Second section paragraph.
         )
 
         self.assertEqual(main(["resolve-gaps", "ACME", "--source", str(response)]), 0)
-        base = self.temp / "workspaces" / "ACME"
-        self.assertTrue((base / "01_discovery" / "gap_resolution_log.md").exists())
-        self.assertIn("AUTO-SEED", (base / "01_discovery" / "identity_seeds.md").read_text(encoding="utf-8"))
-        self.assertIn("AUTO-DEC", (base / "01_discovery" / "decisions.md").read_text(encoding="utf-8"))
-        graph = (base / "06_traceability" / "traceability_graph.json").read_text(encoding="utf-8")
+        base = workspace_path("ACME", self.temp)
+        self.assertTrue((layout.artifact_path(base, "gap_resolution_log")).exists())
+        self.assertIn("AUTO-SEED", (layout.artifact_path(base, "identity_seeds")).read_text(encoding="utf-8"))
+        self.assertIn("AUTO-DEC", (layout.artifact_path(base, "decisions")).read_text(encoding="utf-8"))
+        graph = (layout.artifact_path(base, "graph")).read_text(encoding="utf-8")
         self.assertIn('"type": "identity_seed"', graph)
         self.assertIn('"type": "decision"', graph)
         self.assertIn('"relation": "confirms"', graph)
-        report_files = list((base / "07_changes" / "00_client_responses").glob("*_gap_resolution_report.md"))
+        report_files = list(layout.artifact_path(base, "answer_report", name="x.md").parent.glob("*_gap_resolution_report.md"))
         self.assertTrue(report_files)
 
     def test_brief_context_request_status_export_and_retrieve_filters(self) -> None:
@@ -1154,16 +1157,16 @@ Second section paragraph.
         self.assertEqual(main(["status", "NOVA"]), 0)
         self.assertEqual(main(["export", "NOVA", "--artifact", "brief", "--format", "md"]), 0)
 
-        base = self.temp / "workspaces" / "NOVA"
-        self.assertTrue((base / "02_requirements" / "project-brief.md").exists())
-        tech_request = (base / "08_context_packs" / "requests" / "technology_context_request.md").read_text(encoding="utf-8")
-        design_request = (base / "08_context_packs" / "requests" / "design_context_request.md").read_text(encoding="utf-8")
+        base = workspace_path("NOVA", self.temp)
+        self.assertTrue((layout.artifact_path(base, "brief")).exists())
+        tech_request = (layout.artifact_path(base, "requests_dir", name="technology_context_request.md")).read_text(encoding="utf-8")
+        design_request = (layout.artifact_path(base, "requests_dir", name="design_context_request.md")).read_text(encoding="utf-8")
         self.assertIn("endpoints/events", tech_request)
         self.assertIn("repositories/components", tech_request)
         self.assertIn("journeys", design_request)
         self.assertIn("prototype", design_request)
-        self.assertTrue((base / "08_context_packs" / "exports" / "project-brief.md").exists())
-        self.assertTrue((base / "memory.lancedb" / "artifact_manifest.json").exists())
+        self.assertTrue((layout.artifact_path(base, "exports_dir", name="project-brief.md")).exists())
+        self.assertTrue((layout.artifact_path(base, "memory_artifact_manifest")).exists())
 
         results = ContextBroker("NOVA").retrieve(
             "SLA support leads",
