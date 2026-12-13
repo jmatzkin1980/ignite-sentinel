@@ -57,7 +57,7 @@ TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("status", "Report the ready-to-build verdict, gap counts, gate matrix, maturity score and next step; full=true adds the detailed metrics. release=rN gives the verdict over that release's brief and backlog. A workspace with changes adds changes; change=CHG-nnn (IMP-396) reports only that change: round, gap counts, next step and escalation warnings. With full=true, last_event_id is the last project /resolve-gaps or /sync event (EVT-nnn; a workspace from before 0.50.0 may show an old CHG-nnn; null until the first one; changes, /story-status, /refine-backlog and /implementation-feedback do not move it); last_change_id was removed in 0.51.0.", ["project_id"]),
     ("sync", "Metabolize new evidence; without source runs the autonomous novelty scan (registers the files dropped in 1_sources/<kind>/ that are new or modified). A source from outside the workspace needs kind (request, answers, meetings, conversations, design, technology, regulations, product, quality): it is copied once into that folder (H29a). The result's prose_review says how many lines were stored but not interpreted and hints the confirmed items each decision line talks about. With source and analysis (an agent's cited change candidates: reopen_gap, invalidate_assumption, contradiction), each valid candidate opens a blocking GAP-CHG for the BA to accept or reject with sentinel_gaps. With change=CHG-nnn (IMP-418) it syncs one open change: source needs role (pedido, linea_de_base, plan_previo or diseno_nuevo) and loads the file like sources load; supersedes=F-NN is the BA's confirmation that it is a new version of that row (without it a file with the same path, or the same role and file name, stays a candidate until sources superseded_by); the claims of the cross-reads whose quote stays literal are carried with their questions and answers, the rest is marked to read again with cross delta, and 4_changes/CHG-NNN/2_work/sync_report.md says what and with which commands; without source it scans the change's 1_sources/ folders for files not yet registered to another change; note goes to the report; analysis and digest refuse with change; an id of a project sync event (EVT-nnn) is refused.", ["project_id"]),
     ("reindex", "Rebuild local memory from workspace artifacts.", ["project_id"]),
-    ("retrieve", "Focused context retrieval (progressive disclosure) for a workflow. query and workflow are required unless timeline=true.", ["project_id"]),
+    ("retrieve", "Focused context retrieval (progressive disclosure) for a workflow; for typed facts use sentinel_kb_search. query and workflow are required unless timeline=true.", ["project_id"]),
     ("specs", "Generate PRD and AI-friendly specs (blocked while maturity is BLOCKED). release=rN derives from that release's brief into 3_deliverables/releases/R<n>/specs/. change=CHG-NNN builds spec units from that change's REQ-EARS rows into 4_changes/CHG-NNN/3_deliverables/specs/ with specs.md by functionality (and its prd.md when the final brief is exported).", ["project_id"]),
     ("backlog", "Generate epics, stories, and implementation readiness; optionally include task-seed contracts (gated by health; an open GAP-COV replace-or-complement question alone does not stop it, but an open overlap GAP-COV question (a gap-answer rule and an extraction row that look like the same rule, Option A|B|C) is a high gap and blocks /specs and /backlog until answered). release=rN derives that release's backlog and slice plan into 3_deliverables/releases/R<n>/backlog/. change=CHG-NNN builds that change's stories as vertical slices by functionality and delta (split with SPIDR above story_size.max_units, 5; a REMOVED slice over only not-implemented stories makes none), plus one enabler per new surface accepted from a cross-read and 4_changes/CHG-NNN/3_deliverables/backlog/SLICE-PLAN.md, under EPIC-CHG-NNN, UNCHANGED rows as pass-to-pass, into 3_deliverables/backlog/; it needs /specs --change first and does not combine with release. A story built from a rule an open GAP-COV question holds is marked blocked_by that question (result blocked_stories, story -> question).", ["project_id"]),
     ("quality", "Generate test cases and the backlog readiness audit. release=rN audits that release into 3_deliverables/releases/R<n>/tests/. change=CHG-NNN audits only that change's stories into 4_changes/CHG-NNN/3_deliverables/tests/ with its own verdict; it does not combine with release.", ["project_id"]),
@@ -86,13 +86,16 @@ TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("cross", "IMP-404: cross-read the request of change CHG-nnn (IMP-420: without change, the request of the project) with the new design and with itself, in three cross-reads: the baseline (`linea_de_base`, English `baseline`, which is `harvest` with `change`), the new design (`diseno`, English `design`, needs a source loaded with the role diseno_nuevo or new_design) and the request against itself (`contradicciones`, English `contradictions`); kind takes the English or the Spanish word and the stored key is Spanish. With none of claims, skip, accept_new or decline_new it only reports where each stands. With kind and claims PATH it records the cross-read the BA wrote: one `- [TAG] sentence` per claim followed by indented lines `Pedido: F-NN \"verbatim quote\"` and `Diseño: F-NN \"verbatim quote\"`; every quote is checked word for word against the sources of its role, and nothing enters without it. Tags: RESPALDADO, SIN RESPALDO EN DISEÑO, SOLO EN DISEÑO, DIVERGENCIA, CONTRADICCIÓN (in an English change BACKED, NOT IN DESIGN, ONLY IN DESIGN, DIVERGENCE, CONTRADICTION); a cross-read the BA read and found nothing in is one claim SIN HALLAZGOS (NOTHING FOUND) with no quotes. DIVERGENCIA and CONTRADICCIÓN open blocking questions; SIN RESPALDO and SOLO EN DISEÑO open non-blocking questions that flag the element in the extraction. skip with kind and reason waives a cross-read (never for the BA without a reason; also accepted when the cross-read is stale). accept_new ID with surface_type and name (only of a change) takes a NO ENCONTRADO candidate of the change's harvest (NEW-…), or the GAP-SED-… question of a SOLO EN DISEÑO claim, into the border as a new surface; decline_new ID with reason rules it out. With claims, delta true (IMP-418) records only what a new source of the change touched: the claims the sync marked to re-read are replaced by the ones sent, the others stay with their questions and answers; it needs a cross-read already recorded. Every result carries crosses, new_surface_candidates and the next step. H29a: draft the claims file in .sentinel/cache/crosses/ (a change's in .sentinel/cache/changes/CHG-nnn/crosses/); the recorded cross-read lives in 2_work/crosses/ and, like 2_work/crosses.md and gaps.md, is never evidence (no cross claim, PRD block, refinement, decision or assumption can cite it).", ["project_id"]),
     ("sources", "List the F-NN source registry (one row per source content, opened and closed by /ingest, /sync and /resolve-gaps) and render 2_work/sources/source_log.md. Pass id with one change: from_who, superseded_by (IMP-450: in a project after the first backlog, a new version that no longer answers a gap whose rules the old one decided opens GAP-COV, result coverage_questions; a `Delta: REMOVED` line in it retires the rule, result rules_retired), retire with reason (and replacement), expire (and topic), current, or close; authority sets the row's authority; cell DOCUMENT/SECTION with mark updated, reviewed (with reason) or pending closes an impact-matrix cell. precedence SCOPE with between F-NN,F-NN says which source governs; report writes 2_work/sources/closing_report.md by recipient. IMP-400: load PATH with role pedido|linea_de_base|plan_previo|diseno_nuevo (English request|baseline|prior_plan|new_design also work; the stored key is Spanish) (and change CHG-nnn; pedido requires it) registers the file as a source with that role: in place when it already sits in 1_sources/<kind>/, else one redacted copy in the kind folder (kind, default the role's: pedido request, linea_de_base technology, plan_previo product, diseno_nuevo design) (never the harvest); the same content reuses its row. id F-NN with role fixes the role of a registered row; id F-NN with kind moves the row's file into that kind folder of 1_sources/ (H29a reclassify; the old path stays an alias). change CHG-nnn with no_baseline and reason says the change has no baseline to load (the /next baseline step stops asking). T2-05: change CHG-nnn with keep_single and reason records the BA decision that the change stays one change (the escalation warnings it covers become one decided notice). H27 inc 7a: derived_from F-NN with load and role diseno_nuevo (and change) loads a readable render or transcript of a prototype that has no visible text as a derived source: citations verify against it, crosses.md and the brief of the change show its origin, the origin is never replaced; reliability documental|codigo|mixta with load and role linea_de_base declares how complete the baseline is (codigo, the default, is complete; documental and mixta are partial: a NOT FOUND reads not found in a partial baseline: confirm and is asked once). R-b: link L-NN (a document of the client library, registered with /library) gives the project its own F-NN row for it, pinned by hash (kind of the library row, its path the library key, event via link): the project cites, crosses and indexes it like its own source, a library file the project did not link is never evidence, and a hand-edited library file is a candidate new version until confirmed; linking the same L-NN again returns the same row; a superseded L-NN is refused naming the current one; it goes with change and role.", ["project_id"]),
     ("gap_elicitation", "Return a structured MCP elicitation request for one GAP when the client declares elicitation support; otherwise fall back to sentinel_gaps.", ["project_id", "gap_id"]),
+    ("kb_search", "Search the project knowledge base of typed pieces (decisions, rules, screens, terms...), read-only. Returns hits with a snippet citing the source place, a resource_link per piece and `evidence` none|weak|present: search the KB before asking the BA; evidence none means register a gap or [PENDING INPUT], never answer. Filters: kind, lens, status, certainty, entity, change, source (comma-separated lists allowed for kind, lens, status); as_of and include_history read past versions; response_format concise|detailed.", ["project_id", "query"]),
+    ("kb_get", "Read one knowledge piece by piece_id (as of a time when given), with its neighbours up to expand hops (0-2, links and part_of). Read-only.", ["project_id", "piece_id"]),
+    ("kb_history", "Every version of one knowledge piece, oldest first, with the supersede chain. Read-only.", ["project_id", "piece_id"]),
 ]
 
 # Look up descriptions by tool name so tool registrations do not depend on the
 # positional index of TOOL_SPECS (IMP-176 F4: inserting a tool used to silently
 # shift every later `TOOL_SPECS[N][1]` reference).
 TOOL_DESCRIPTIONS: dict[str, str] = {name: description for name, description, _ in TOOL_SPECS}
-MCP_ONLY_TOOLS = frozenset({"gap_elicitation"})  # tools with no CLI command
+MCP_ONLY_TOOLS = frozenset({"gap_elicitation", "kb_search", "kb_get", "kb_history"})  # tools with no CLI command
 # IMP-333: the only defaults that differ from the CLI, on purpose (tests/test_mcp_parity.py
 # checks every other default against the parser; user_guide/16-command-reference.md lists these).
 MCP_DEFAULTS: dict[tuple[str, str], str] = {
@@ -234,6 +237,9 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
     if gap is None:
         return {"exit_code": 1, "error": f"Gap not found: {normalized_gap_id}"}
 
+    from .knowledge.candidates import candidate_snippets
+
+    kb_rows = candidate_snippets(project_id).get(normalized_gap_id, [])  # H29b R4: the side file only, no search here
     options = candidate_options_for_gap(gap, language)
     properties = {
         "answer": {"type": "string"},
@@ -258,6 +264,8 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
         "unblocks": unblocks_for_gap(normalized_gap_id, language),
         "expected_format": expected_format_for_gap(normalized_gap_id, language),
         "candidate_options": options,
+        "kb_candidates": kb_rows,
+        "already_answered": bool(kb_rows),
         "schema": {
             "type": "object",
             "required": ["answer", "status", "evidence"],
@@ -265,6 +273,190 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
         },
     }
     return {"exit_code": 0, "output": output}
+
+
+# --- H29b R4: the read-only knowledge tools and resources (MCP only; they call knowledge.search directly) ---
+
+
+def _kb_project(project_id: str) -> dict[str, object] | None:
+    """An error envelope when the project id is invalid, else None (the CLI's guard, as in gap_elicitation)."""
+    from .core.paths import InvalidProjectId, validate_project_id
+
+    try:
+        validate_project_id(project_id)
+    except InvalidProjectId as exc:
+        return {"exit_code": 1, "error": f"sentinel error: {exc}"}
+    return None
+
+
+def _kb_error(message: str, next_step: str = "") -> dict[str, object]:
+    return {"exit_code": 3, "error": message, "next_step": next_step}
+
+
+def _csv(value: str) -> tuple[str, ...]:
+    return tuple(part.strip() for part in str(value or "").split(",") if part.strip())
+
+
+def _piece_summary(project_id: str, row: dict[str, object], detailed: bool) -> dict[str, object]:
+    from .knowledge import mcp_schema, search as kb
+
+    summary: dict[str, object] = {
+        "piece_id": row["piece_id"], "kind": row["kind"], "lens": row.get("lens"), "status": row["status"],
+        "certainty": row["certainty"], "title": row.get("title") or "", "snippet": kb.snippet(row),
+        "version": row.get("version"),
+        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+    }
+    if detailed:
+        defaults: dict[str, object] = {"narrative": "", "attrs": {}, "citations": [], "links": [], "scope": {}}
+        summary.update({name: row.get(name) or default for name, default in defaults.items()})
+        summary.update({name: row.get(name) for name in ("recorded_at", "valid_from", "valid_to", "superseded_by")})
+        summary["lens"] = row.get("lens") or ""
+    return summary
+
+
+def kb_search(project_id: str, query: str, kind: str = "", lens: str = "", status: str = "", certainty: str = "",
+              entity: str = "", change: str = "", source: str = "", as_of: str = "", include_history: bool = False,
+              response_format: str = "concise", limit: int = 10) -> dict[str, object]:
+    from .knowledge import mcp_schema, registry
+    from .knowledge.search import KBQuery, search
+
+    if (bad := _kb_project(project_id)) is not None:
+        return bad
+    if not str(query or "").strip():
+        return _kb_error("query is required", "pass the words to look for")
+    if response_format not in mcp_schema.RESPONSE_FORMATS:
+        return _kb_error(f"response_format must be one of {list(mcp_schema.RESPONSE_FORMATS)}")
+    kinds, statuses = _csv(kind), _csv(status)
+    for given, allowed, label in ((kinds, registry.KINDS, "kind"), (_csv(lens), registry.LENSES, "lens"),
+                                  (statuses, registry.STATUSES, "status")):
+        unknown = [g for g in given if g not in allowed]
+        if unknown:
+            return _kb_error(f"unknown {label} {unknown}; expected one of {sorted(allowed)}")
+    if certainty and certainty not in registry.CERTAINTIES:
+        return _kb_error(f"unknown certainty {certainty!r}; expected one of {list(registry.CERTAINTIES)}")
+    from .knowledge import search as kb
+
+    q = KBQuery(query=query, kinds=kinds, lenses=_csv(lens), statuses=statuses or kb.DEFAULT_STATUSES,
+                certainty=certainty, entity=entity, change_id=change, source_id=source, as_of=as_of,
+                include_history=bool(include_history), limit=min(max(int(limit or 10), 1), 50),
+                response_format=response_format)
+    return {"exit_code": 0, "output": search(project_id, q)}
+
+
+def kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
+           response_format: str = "detailed") -> dict[str, object]:
+    from .knowledge import mcp_schema, pieces
+    from .knowledge.search import get_piece
+
+    if (bad := _kb_project(project_id)) is not None:
+        return bad
+    if response_format not in mcp_schema.RESPONSE_FORMATS:
+        return _kb_error(f"response_format must be one of {list(mcp_schema.RESPONSE_FORMATS)}")
+    found = get_piece(project_id, piece_id, as_of=as_of, expand=min(max(int(expand or 0), 0), 2))
+    if found is None:
+        return _kb_error(f"unknown piece {piece_id!r} in project {project_id}"
+                         + (f" as of {as_of}" if as_of else ""), "sentinel_kb_search to find the piece_id")
+    # Neighbours are the pieces in force: a superseded one is left out unless the read is as of a time.
+    state = {r["piece_id"]: r.get("status") for r in pieces.load_ledger(project_id).get("pieces", [])}
+    neighbors = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])} for n in found["neighbors"]
+                 if as_of or state.get(n["piece_id"]) != "superseded"]
+    piece = _piece_summary(project_id, found["piece"], response_format == "detailed")
+    return {"exit_code": 0, "output": {"project_id": project_id, "piece": piece, "neighbors": neighbors}}
+
+
+def kb_history(project_id: str, piece_id: str) -> dict[str, object]:
+    from .knowledge import mcp_schema
+    from .knowledge.search import piece_history
+
+    if (bad := _kb_project(project_id)) is not None:
+        return bad
+    versions = piece_history(project_id, piece_id)
+    if not versions:
+        return _kb_error(f"unknown piece {piece_id!r} in project {project_id}", "sentinel_kb_search to find the piece_id")
+    rows = [{
+        "piece_id": row["piece_id"], "version": row.get("version"), "status": row["status"],
+        "status_reason": row.get("status_reason"), "title": row.get("title") or "", "narrative": row.get("narrative") or "",
+        "recorded_at": row.get("recorded_at"), "retracted_at": row.get("retracted_at"),
+        "superseded_by": row.get("superseded_by"),
+        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+    } for row in versions]
+    return {"exit_code": 0, "output": {"project_id": project_id, "piece_id": piece_id, "versions": rows}}
+
+
+def _cited(row: dict[str, object]) -> str:
+    """``F-07:31`` (source id and first line) of the first citation with a source id; empty when none has one."""
+    for cite in row.get("citations") or []:
+        where = str(cite.get("source_id") or "")
+        if where.startswith("F-"):
+            return where + (f":{cite['line_start']}" if cite.get("line_start") else "")
+    return ""
+
+
+def _one_line(text: object) -> str:
+    return " ".join(str(text or "").split())
+
+
+def kb_core(project_id: str, max_chars: int = 0) -> str:
+    """The always-on core of the KB (resource ``sentinel://{project_id}/kb/core``): the confirmed current decisions,
+    the OPEN critical and high gaps and the first ten terms, one cited line each, at most ``KB_CORE_MAX_CHARS``."""
+    from .core import layout
+    from .knowledge import mcp_schema, pieces
+    from .workspace import read_state, workspace_path
+
+    if (bad := _kb_project(project_id)) is not None:
+        raise ValueError(str(bad["error"]))
+    spanish = read_state(project_id).get("project_language") == "es"
+    rows = [r for r in pieces.load_ledger(project_id).get("pieces", []) if r.get("status") == "current"]
+    decisions = [f"- [{r['piece_id']}] {_one_line((r.get('attrs') or {}).get('answer') or r.get('narrative'))} — {_cited(r)}"
+                 for r in rows if r["kind"] == "decision" and r.get("certainty") == "confirmed" and _cited(r)]
+    gaps: list[str] = []
+    gaps_path = layout.artifact_path(workspace_path(project_id), "gaps")
+    if gaps_path.exists():
+        for gap in parse_gap_rows(gaps_path.read_text(encoding="utf-8")):
+            state = str(gap.get("status", "OPEN")).strip("`").upper()
+            severity = str(gap.get("severity", "")).strip("`").lower()
+            if state == "OPEN" and severity in ("critical", "high"):
+                gaps.append(f"- [{gap.get('id')} OPEN {severity}] {_one_line(gap.get('question'))}")
+    terms = [f"- [{r['piece_id']}] {_one_line(r.get('narrative'))} — {_cited(r)}"
+             for r in sorted((r for r in rows if r["kind"] == "term" and _cited(r)), key=lambda r: r["piece_id"])[:10]]
+    titles = ("Decisiones confirmadas", "Brechas abiertas críticas y altas", "Términos") if spanish else \
+        ("Confirmed decisions", "Open critical and high gaps", "Terms")
+    lines = [f"# {project_id} - {'núcleo de conocimiento' if spanish else 'knowledge core'}"]
+    for title, group in zip(titles, (decisions, gaps, terms)):
+        if group:
+            lines += [f"## {title}", *group]
+    total = len(lines)
+    kept = lines
+    cap = max_chars or mcp_schema.KB_CORE_MAX_CHARS
+    if len("\n".join(lines)) > cap:
+        kept = []
+        for line in lines:
+            more = f"... {total - len(kept)} {'más' if spanish else 'more'}"
+            if len("\n".join([*kept, line, more])) > cap:
+                kept.append(more)
+                break
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _unescape(segment: str) -> str:
+    """Undo the percent escapes of a piece id path segment (the inverse of ``search._uri_id``)."""
+    return re.sub(r"%([0-9A-Fa-f]{2})", lambda m: chr(int(m.group(1), 16)), segment)
+
+
+def piece_resource(project_id: str, piece_id: str) -> str:
+    """The resource ``sentinel://{project_id}/piece/{piece_id}``: the piece with its one-hop neighbours, as JSON."""
+    from .knowledge import mcp_schema
+    from .knowledge.search import get_piece
+
+    if (bad := _kb_project(project_id)) is not None:
+        raise ValueError(str(bad["error"]))
+    found = get_piece(project_id, _unescape(piece_id), expand=1)
+    if found is None:
+        raise ValueError(f"unknown piece {_unescape(piece_id)!r} in project {project_id}")
+    found["neighbors"] = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])}
+                          for n in found["neighbors"]]
+    return json.dumps(found, ensure_ascii=False, default=str, indent=2)
 
 
 def dashboard_arguments(open_browser: bool = False, theme: str = "") -> list[str]:
@@ -362,12 +554,32 @@ def build_server():
             "Sentinel registers them as injection signals for the BA. "
             "A failed command comes back as an error result whose text is JSON with code "
             "(3 invalid input, 4 gate refusal, 5 unfavourable verdict, 6 workspace busy, 1 unexpected), "
-            "error and next_step: follow next_step."
+            "error and next_step: follow next_step. "
+            "Search the KB (sentinel_kb_search) before asking the BA; evidence none: register a gap or "
+            "[PENDING INPUT], never answer."
         ),
     )
 
     def tool(**options):  # IMP-302: a failed command is reported with isError
         return failing_tools_raise(server.tool(**options))
+
+    def kb_tool(name: str):
+        """H29b R4: a knowledge tool with its output schema when the installed server accepts one (never fails)."""
+        import inspect
+
+        from .knowledge.mcp_schema import KB_OUTPUT_SCHEMAS
+
+        try:
+            accepted = {n for n, p in inspect.signature(server.tool).parameters.items()
+                        if p.kind is not inspect.Parameter.VAR_KEYWORD}
+        except (TypeError, ValueError):
+            accepted = set()
+        extra: dict[str, object] = {}
+        if "output_schema" in accepted:
+            extra["output_schema"] = KB_OUTPUT_SCHEMAS[name.removeprefix("sentinel_")]
+        elif "structured_output" in accepted:
+            extra["structured_output"] = True
+        return tool(name=name, description=TOOL_DESCRIPTIONS[name.removeprefix("sentinel_")], **extra)
 
     @tool(name="sentinel_doctor", description=TOOL_DESCRIPTIONS["doctor"])
     def sentinel_doctor() -> dict:
@@ -751,6 +963,34 @@ def build_server():
     @tool(name="sentinel_gap_elicitation", description=TOOL_DESCRIPTIONS["gap_elicitation"])
     def sentinel_gap_elicitation(project_id: str, gap_id: str, client_capabilities: str = "") -> dict:
         return gap_elicitation(project_id, gap_id, client_capabilities)
+
+    @kb_tool("sentinel_kb_search")
+    def sentinel_kb_search(project_id: str, query: str, kind: str = "", lens: str = "", status: str = "",
+                           certainty: str = "", entity: str = "", change: str = "", source: str = "",
+                           as_of: str = "", include_history: bool = False, response_format: str = "concise",
+                           limit: int = 10) -> dict:
+        return kb_search(project_id, query, kind, lens, status, certainty, entity, change, source, as_of,
+                         include_history, response_format, limit)
+
+    @kb_tool("sentinel_kb_get")
+    def sentinel_kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
+                        response_format: str = "detailed") -> dict:
+        return kb_get(project_id, piece_id, as_of, expand, response_format)
+
+    @kb_tool("sentinel_kb_history")
+    def sentinel_kb_history(project_id: str, piece_id: str) -> dict:
+        return kb_history(project_id, piece_id)
+
+    if hasattr(server, "resource"):  # H29b R4: resources need a server that offers them (older mcp: tools only)
+        @server.resource("sentinel://{project_id}/kb/core", name="kb_core", mime_type="text/markdown",
+                         description="Confirmed decisions, open critical/high gaps and key terms, each cited.")
+        def resource_kb_core(project_id: str) -> str:
+            return kb_core(project_id)
+
+        @server.resource("sentinel://{project_id}/piece/{piece_id}", name="kb_piece", mime_type="application/json",
+                         description="One knowledge piece with its neighbours, as JSON.")
+        def resource_kb_piece(project_id: str, piece_id: str) -> str:
+            return piece_resource(project_id, piece_id)
 
     return server
 

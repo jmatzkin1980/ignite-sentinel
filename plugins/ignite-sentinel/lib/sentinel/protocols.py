@@ -346,6 +346,20 @@ def _postflight(command: str, project_id: str | None, result: Any) -> None:
         except Exception as exc:  # noqa: BLE001 - memory is retrieval, never authority
             print(f"sentinel warning: could not index the new records ({exc}); run /reindex {project_id}.",
                   file=sys.stderr)
+    from .knowledge.refresh import KB_REFRESH_COMMANDS, refresh_kb
+
+    if command in MUTATING_COMMANDS and command in KB_REFRESH_COMMANDS:
+        # H29b R2 (R-7): a piece may have appeared or changed; the refresh writes only when the ledger bytes change.
+        try:
+            refresh_kb(project_id)
+        except Exception as exc:  # noqa: BLE001 - the pieces index is derived, never a reason to fail the command
+            print(f"sentinel warning: could not refresh the knowledge pieces ({exc}); run /reindex {project_id}.",
+                  file=sys.stderr)
+        try:
+            # H29b R4: every OPEN gap carries a lookup; a gap that already has one is not searched again
+            record_missing_kb_lookups(project_id)
+        except Exception as exc:  # noqa: BLE001 - derived help, never a reason to fail the command
+            print(f"sentinel warning: could not record the knowledge lookups ({exc}).", file=sys.stderr)
     if command in MUTATING_COMMANDS:
         # IMP-147: a mutating command is the only sanctioned writer of governed
         # artifacts. IMP-332: refresh the checksum of the artifacts it wrote only,
@@ -416,6 +430,7 @@ def evaluate_needs_context(project_id: str, indexed_chunks: int) -> dict[str, An
             "artifacts before downstream work. /ingest and /sync write one; to write one directly, "
             f"run /retrieve {project_id} --query \"...\" --workflow <name>_focus --write-pack."
         )
+    kb_missing = kb_lookup_missing(project_id)
     return {
         "needs_context": needs_context,
         "strict": strict,
@@ -423,7 +438,75 @@ def evaluate_needs_context(project_id: str, indexed_chunks: int) -> dict[str, An
         "indexed_chunks": indexed_chunks,
         "has_focus_pack": has_focus_pack,
         "message": message,
+        # H29b R4: OPEN gaps with no recorded KB lookup; soft (WARN) unless `needs_context_gate.kb_strict`
+        "kb_lookup_missing": kb_missing,
+        "kb_strict": bool(gate.get("kb_strict", False)),
+        "kb_message": _kb_lookup_message(project_id, kb_missing) if kb_missing else None,
     }
+
+
+KB_LOOKUP_LISTED = 8
+
+
+def _kb_unlooked_gaps(project_id: str) -> list[tuple[str | None, list[dict]]]:
+    """The one scope of the KB lookup gate and recorder: the OPEN gaps of the project and of every change that is not
+    closed, minus the gaps that already have an entry in that scope's lookup side file. ``[(change_id, gaps)]``."""
+    from .changes import list_changes
+    from .gaps import parse_gap_rows
+    from .knowledge import candidates
+
+    base = workspace_path(project_id)
+    changes = list_changes(project_id)
+    scopes: list[str | None] = [None] + [cid for cid, rec in changes.items()
+                                         if not (isinstance(rec, dict) and str(rec.get("status", "")).lower() == "closed")]
+    out: list[tuple[str | None, list[dict]]] = []
+    for scope in scopes:
+        gaps_file = layout.artifact_path(base, "gaps", **({"change": scope} if scope else {}))
+        if candidates.candidates_path(base, scope) is None or not gaps_file.exists():
+            continue
+        stored = candidates.load_lookups(base, scope)
+        pending = [g for g in parse_gap_rows(gaps_file.read_text(encoding="utf-8"))
+                   if str(g.get("status", "OPEN")).strip("`").upper() == "OPEN"
+                   and str(g.get("id", "")).strip("`") not in ("", "NONE")
+                   and str(g.get("id", "")).strip("`") not in stored]
+        if pending:
+            out.append((scope, pending))
+    return out
+
+
+def kb_lookup_missing(project_id: str) -> list[str]:
+    """H29b R4: ids of the OPEN gaps (project and open changes) that have no entry in the KB lookup side file.
+
+    Only when the pieces ledger holds at least one current piece: a project without pieces has nothing to look up, and a
+    workspace upgraded from 0.56 gets its legacy gaps recorded by the first mutating KB command. Derived help, so any
+    failure reads as "nothing missing"."""
+    try:
+        from .knowledge import pieces
+
+        if not any(row.get("status") == "current" for row in pieces.load_ledger(project_id).get("pieces", [])):
+            return []
+        ids: list[str] = []
+        for _scope, gaps in _kb_unlooked_gaps(project_id):
+            ids.extend(i for i in (str(g["id"]).strip("`") for g in gaps) if i not in ids)
+        return ids
+    except Exception:  # noqa: BLE001
+        return []
+
+
+def _kb_lookup_message(project_id: str, missing: list[str]) -> str:
+    shown = ", ".join(missing[:KB_LOOKUP_LISTED])
+    more = f", +{len(missing) - KB_LOOKUP_LISTED} more" if len(missing) > KB_LOOKUP_LISTED else ""
+    return (f"{len(missing)} OPEN gap(s) opened without a knowledge-base lookup: {shown}{more}. "
+            f"Run /reindex {project_id} to record the lookup before asking the client.")
+
+
+def record_missing_kb_lookups(project_id: str) -> None:
+    """H29b R4: the KB postflight records a lookup for each OPEN gap in the gate's scope that has none; a gap that already
+    has an entry is never searched again."""
+    from .knowledge import candidates
+
+    for scope, gaps in _kb_unlooked_gaps(project_id):
+        candidates.record_lookups(project_id, gaps, scope)
 
 
 def summarize_result(result: Any) -> str:

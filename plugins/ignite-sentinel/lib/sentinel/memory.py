@@ -4,6 +4,7 @@ import math
 import re
 import json
 import os
+import sys
 from hashlib import blake2b, sha256
 from collections import Counter
 from contextlib import contextmanager
@@ -77,6 +78,8 @@ EPISODIC_ARTIFACT_TYPES = {
     *(context_kind_spec(kind)[0] for kind in ("answers", "meetings", "conversations")),
 }
 RETRIEVE_ORDERS = ("relevance", "recency")
+# H29b R2: artifact types of the typed knowledge pieces rendered into memory (`kb_term`, `kb_decision`...).
+KB_ARTIFACT_PREFIX = "kb_"
 # 0.53.0 (D2): memory row statuses. Rows are marked, never deleted; "current" is what a
 # default retrieve serves. Nothing sets `contradicted` yet (reserved).
 CURRENT_STATUSES = ("active", "contradicted")
@@ -1914,6 +1917,18 @@ def reindex_workspace(project_id: str, full: bool = False, optimize: bool = Fals
         decisions = index_change_decisions(project_id, broker=broker, full=full)  # IMP-410
         indexed = [*indexed, *decisions["indexed"]]
         skipped = [*skipped, *decisions["skipped"]]
+        # H29b R2 (R-7): the pieces ledger is refreshed here too; the table and the KB- documents are derived from it.
+        # A failure of this derived index never fails /reindex.
+        try:
+            from .knowledge.refresh import refresh_kb
+
+            refresh_kb(project_id, broker, force=True, full=full)
+            from .protocols import record_missing_kb_lookups
+
+            record_missing_kb_lookups(project_id)  # M5: /reindex records the lookups the gate asks for
+        except Exception as exc:  # noqa: BLE001 - memory is retrieval, never authority
+            print(f"sentinel warning: could not refresh the knowledge pieces ({exc}); run /reindex {project_id}.",
+                  file=sys.stderr)
         broker.mark_sources(source_status_marks(project_id))
     return {
         "project_id": project_id,
@@ -2638,6 +2653,11 @@ def chunk_passes_filters(chunk: dict[str, Any], filters: dict[str, Any]) -> bool
     `invalid_at` empty or later, any status), and the default keeps the current rows.
     """
     if filters["artifact_type"] and chunk.get("artifact_type") != filters["artifact_type"]:
+        return False
+    if not filters["artifact_type"] and not filters["trace_id"] and str(chunk.get("artifact_type") or "").startswith(KB_ARTIFACT_PREFIX):
+        # H29b R2: a rendered knowledge piece restates a statement its sources already carry; served only to a query
+        # that asks for it (an artifact type, or a trace id such as a piece id or an F-NN), never mixed into the
+        # chunk ranking that specs, backlog and packs read.
         return False
     if filters["domain"] and chunk.get("domain") != filters["domain"]:
         return False

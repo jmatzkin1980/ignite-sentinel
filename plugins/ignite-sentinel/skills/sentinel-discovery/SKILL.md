@@ -261,6 +261,12 @@ It writes `3_deliverables/exports/gaps-faq.md`: each **question** is an elicited
 - Sentinel uses local LanceDB memory under `workspaces/<CLIENT>/projects/PROJECT_ID/.sentinel/cache/memory/`.
 - `/ingest` indexes generated artifacts and the `1_sources/` folders so Codex can retrieve technology, design, quality, business, and interaction evidence without generating those domain specs.
 - If artifacts were edited manually, run `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /reindex PROJECT_ID` before relying on `/retrieve`.
+## Knowledge Base First (H29b)
+
+- Before asking the BA or the client, search the typed pieces: `sh "${CLAUDE_PLUGIN_ROOT}/python.sh" "${CLAUDE_PLUGIN_ROOT}/launcher.py" /knowledge PROJECT_ID --search "QUESTION"` (or `sentinel_kb_search` over MCP). Evidence `present`: cite the piece's `F-NN:line`; `weak`: a lead, not an answer; `none`: register a `GAP-*` or `[PENDING INPUT]`, never answer.
+- A new gap records its lookup in `kb_candidates` (side file). A candidate never closes or pre-decides the gap: it stays OPEN and the interview script lists it under "Confirm with the BA — already in the knowledge base" for the BA to confirm.
+- Plain `/retrieve` hides `kb_*` documents; use `--artifact-type kb_<kind>` or a trace id, or `/knowledge`.
+
 
 ## Rules
 

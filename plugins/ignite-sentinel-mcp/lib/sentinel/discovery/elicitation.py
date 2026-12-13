@@ -105,6 +105,15 @@ def _interview_gap_entry(number: int, gap: dict[str, str], language: str = "en")
     return "\n".join(lines)
 
 
+def _confirm_entry(gap: dict[str, str], pieces: list[dict[str, str]], language: str) -> str:
+    """H29b R4: one KB-answered question for the BA: its id, severity (a critical one stays visible), the question and
+    the confirmed pieces with the place and words that state them."""
+    label = "severidad" if language == "es" else "severity"
+    severity = str(gap.get("severity", "")).strip("`").lower()
+    head = f"- `{str(gap['id']).strip('`')}`" + (f" ({label}: {severity})" if severity else "") + f": {_interview_question(gap, language)}"
+    return "\n".join([head] + [f"  - `{p['piece_id']}` {p.get('snippet', '')}".rstrip() for p in pieces])
+
+
 def _by_severity(gaps: list[dict[str, str]]) -> list[dict[str, str]]:
     return sorted(gaps, key=lambda g: (_INTERVIEW_SEVERITY_ORDER.get(str(g.get("severity", "")).strip("`").lower(), 4), g["id"]))
 
@@ -177,14 +186,20 @@ def render_interview_script(
     gaps: list[dict[str, str]],
     language: str = "en",
     stakeholders: list[dict[str, str]] | None = None,
+    kb_candidates: dict[str, list[dict[str, str]]] | None = None,
 ) -> str:
     from ..brief_schema import SETTINGS_GAP_ID
 
     # IMP-344: the brief settings gap is the BA's own decision (a CLI command), not a client question
     open_gaps = [gap for gap in gaps if str(gap.get("status", "OPEN")).strip("`").upper() != "CLOSED"
                  and str(gap.get("id", "")).strip("`") != SETTINGS_GAP_ID]
-    blocking = [gap for gap in open_gaps if is_blocking(gap)]
-    followup = [gap for gap in open_gaps if not is_blocking(gap)]
+    # H29b R4 (R-10): a question the KB already answers (a confirmed current piece) goes to the BA to confirm instead of
+    # to the client; it is annotated, never dropped, and never leaves the gap ledger (the gap stays OPEN).
+    answered = [gap for gap in open_gaps if (kb_candidates or {}).get(str(gap.get("id", "")).strip("`"))]
+    answered_ids = {id(gap) for gap in answered}
+    open_gaps_to_ask = [gap for gap in open_gaps if id(gap) not in answered_ids]
+    blocking = [gap for gap in open_gaps_to_ask if is_blocking(gap)]
+    followup = [gap for gap in open_gaps_to_ask if not is_blocking(gap)]
     route_by_owner = bool(stakeholders)
 
     def group(section_gaps: list[dict[str, str]], counter: int) -> tuple[list[str], int]:
@@ -207,6 +222,7 @@ def render_interview_script(
         )
         blocking_heading = "## Preguntas bloqueantes"
         followup_heading = "## Preguntas de seguimiento"
+        confirm_heading = "## Confirmar con el BA — ya está en la base de conocimiento"
         empty = "_No hay preguntas abiertas para la entrevista._"
     else:
         header = (
@@ -221,6 +237,7 @@ def render_interview_script(
         )
         blocking_heading = "## Blocking questions"
         followup_heading = "## Follow-up questions"
+        confirm_heading = "## Confirm with the BA — already in the knowledge base"
         empty = "_No open questions: there are no interview questions._"
     if not open_gaps:
         return header + "\n" + empty + "\n"
@@ -232,6 +249,10 @@ def render_interview_script(
     if followup:
         sections, number = group(followup, number)
         parts.append(followup_heading + "\n\n" + "\n\n".join(sections))
+    if answered:
+        entries = [_confirm_entry(gap, (kb_candidates or {})[str(gap.get("id", "")).strip("`")], language)
+                   for gap in _by_severity(answered)]
+        parts.append(confirm_heading + "\n\n" + "\n\n".join(entries))
     return "\n\n".join(parts) + "\n"
 
 
@@ -255,7 +276,10 @@ def build_interview_script(project_id: str, change_id: str | None = None) -> str
         language = configured if configured in {"es", "en"} else "en"
     from ..stakeholders import load_stakeholders
 
-    return render_interview_script(project_id, gaps, language, load_stakeholders(project_id))
+    from ..knowledge.candidates import candidate_snippets
+
+    return render_interview_script(project_id, gaps, language, load_stakeholders(project_id),
+                                   candidate_snippets(project_id, change_id))
 
 
 def build_faq(project_id: str) -> str:

@@ -188,6 +188,11 @@ def collect_health(project_id: str, read_only: bool = False) -> dict:
             findings.append(needs_context["message"])
         else:
             warnings.append(needs_context["message"])
+    if needs_context["kb_message"]:  # H29b R4: OPEN gaps opened without a KB lookup; soft unless `kb_strict`
+        if needs_context["kb_strict"]:
+            findings.append(needs_context["kb_message"])
+        else:
+            warnings.append(needs_context["kb_message"])
 
     return {
         "findings": findings,

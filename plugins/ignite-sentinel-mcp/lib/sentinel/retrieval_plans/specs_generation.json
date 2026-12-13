@@ -24,6 +24,7 @@
       "query": "functional requirements acceptance criteria given when then business rules priority",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["business_rule", "acceptance_criterion", "decision"], "limit": 3},
       "lenses": ["product", "quality"],
       "source_sections": ["Functional Requirements", "Requerimientos funcionales", "Normalized Requirements"]
     },
@@ -31,6 +32,7 @@
       "query": "non functional requirements security privacy reliability auditability kpi target measurement baseline timeframe",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["system_fact", "service", "endpoint", "field", "data_entity"], "limit": 3},
       "lenses": ["technical", "quality", "compliance", "business"],
       "source_sections": ["Non-Functional", "KPI", "Metric", "Lente Tecnico", "Technical Lens"]
     },
@@ -45,6 +47,7 @@
       "query": "dependencies owners mvp roadmap rollout environments team delivery",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["system_fact", "service", "endpoint", "field", "data_entity"], "limit": 3},
       "lenses": ["delivery", "technical"],
       "source_sections": ["Dependency", "Roadmap", "Delivery"]
     },
@@ -52,6 +55,7 @@
       "query": "constraints compliance privacy glossary pending inputs decisions assumptions audit trail",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["decision", "term"], "limit": 3},
       "lenses": ["compliance", "delivery"],
       "source_sections": ["Governance", "Constraints", "Decisions"]
     },
@@ -59,6 +63,7 @@
       "query": "epics user stories slicing acceptance criteria traceability progressive disclosure",
       "domain": null,
       "filters": {},
+      "kb": {"kinds": ["acceptance_criterion"], "limit": 3},
       "lenses": ["product", "quality", "delivery"],
       "source_sections": ["Backlog", "Acceptance", "Traceability"]
     }

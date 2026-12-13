@@ -421,6 +421,10 @@ def _run_project_command(args) -> int:
 
             result = ingest(args.project_id, Path(args.source), replace=bool(args.replace), change=bool(args.change))
             print_json(result)
+        elif args.command == "knowledge":
+            from .knowledge.cli import run_knowledge
+
+            print_json(run_knowledge(args))
         elif args.command == "retrieve":
             from .memory import ContextBroker
 
