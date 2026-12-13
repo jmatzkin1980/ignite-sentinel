@@ -185,6 +185,11 @@ def preflight_command(command: str, project_id: str | None, change: str | None =
     state = load_durable_state(project_id, require=True) or {}
     phase = str(state.get("phase", "unknown"))
 
+    if change:  # R-b: a closed change is read-only
+        from .change_close import refuse_if_closed
+
+        refuse_if_closed(command, project_id, change, state)
+
     if command in {"specs", "backlog", "validate", "quality"} and not change:
         from .changes import refuse_change_only_specs
 

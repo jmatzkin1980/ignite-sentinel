@@ -542,6 +542,103 @@ def load_source(
     return result
 
 
+# --- R-b (spec §6): a project row that follows a document of the client library --------------------------------------
+
+
+def linked_rows(manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """The current rows of a project manifest that follow a library row (`link`)."""
+    from .evidence_scope import linked_rows as current_linked
+
+    return current_linked(manifest)
+
+
+def link_source(project_id: str, library_id: str, change_id: str | None = None, role: str | None = None) -> dict[str, Any]:
+    """`/sources PROJECT --link L-NN [--change CHG] [--role ROLE]`: give the project its own F-NN row for a document of
+    its client's library. The row has the library row's kind, `paths = [library key]`, its hash and `link =
+    {client_id, library_id, path, sha256}`; its event is `via: "link"`. The project cites, crosses and indexes it like
+    its own source. Linking the same L-NN again returns the same row. Refused (exit 3, nothing written) when the L-NN
+    is unknown, not current (the message names the current one), or its file is not the one registered."""
+    from . import library
+    from .changes import get_change, list_changes
+    from .core.paths import project_client
+    from .errors import InputError
+    from .memory import index_context_folders
+    from .source_registry import LIBRARY_ID_RE
+    from .workspace import ensure_workspace, update_state
+
+    language = _load_language(project_id, change_id)
+    if role is not None:
+        role = normalize_role(role)
+        if role not in SOURCE_ROLES:
+            raise InputError(_text(language, f"rol desconocido: {role}; roles válidos: {', '.join(SOURCE_ROLES)}",
+                                   f"unknown role: {role}; valid roles: {', '.join(display_role(r, 'en') for r in SOURCE_ROLES)}"))
+        if role == "pedido" and not change_id:
+            raise InputError(_text(language, "el pedido de un proyecto entra con /ingest", "a project's request enters with /ingest"))
+    if change_id:
+        get_change(project_id, change_id)
+    ensure_workspace(project_id)
+    base = workspace_path(project_id)
+    if layout.is_legacy_workspace(base):
+        old = layout.workspace_layout_version(base) >= 2  # R-b: layout 2 needs the one-step /migrate --apply
+        raise InputError(_text(language, f"{project_id} usa el layout {'2' if old else '0.5x'}",
+                               f"{project_id} uses the {'layout 2' if old else '0.5x layout'}"),
+                         next_step=f"/migrate {project_id}" + (" --apply" if old else ""))
+    client = library.check_client(project_client(project_id))
+    if not LIBRARY_ID_RE.match(str(library_id)):
+        raise InputError(_text(language, f"{library_id!r} no es un id de biblioteca (L-NN)", f"{library_id!r} is not a library id (L-NN)"),
+                         next_step=f"/library {client} --add PATH --kind KIND")
+    lm = library.load_library(client)
+    lrow = find_row(lm, library_id)
+    if lrow is None:
+        raise InputError(_text(language, f"la biblioteca de {client} no tiene {library_id}", f"the library of {client} has no {library_id}"),
+                         next_step=f"/library {client} --add PATH --kind KIND")
+    library._current_or_refuse(lm, lrow)  # a superseded L-NN is refused, naming the current one
+    source = library._file_of(lrow)
+    if source is None or not library._inside(source, layout.library_sources_dir(client)):
+        raise InputError(_text(language, f"el archivo de {library_id} no está en la biblioteca", f"the file of {library_id} is not in the library"))
+    if file_hash(source) != lrow.get("hash"):
+        raise InputError(_text(language, f"el archivo de {library_id} cambió desde que se registró (edición a mano): no se vincula",
+                               f"the file of {library_id} changed since it was registered (a hand edit): it is not linked"),
+                         next_step=f"/library {client} --version {library_id} {source_key(source)}")
+    manifest = load_source_manifest(project_id)
+    row = next((r for r in linked_rows(manifest) if (r["link"] or {}).get("library_id") == library_id
+                and (r["link"] or {}).get("client_id") == client), None)
+    reused = row is not None
+    if row is None:
+        twin = row_for_hash(manifest, str(lrow["hash"]))
+        if twin is not None and twin.get("validity", "current") != "current":  # open_row would reopen a dead row
+            raise InputError(_text(language, f"el proyecto ya tiene este contenido como {twin['id']} ({twin.get('validity')}): no se vincula",
+                                   f"the project already has this content as {twin['id']} ({twin.get('validity')}): it is not linked"),
+                             next_step=f"/sources {project_id} --id {twin['id']} --current")
+        row = library.open_link_row(manifest, client, lrow, "link")
+    if role:
+        set_role(row, role, language)
+        if row_authority(row) == "unclassified" or not row.get("authority") or row.get("authority") == default_authority(str(row.get("kind") or ""), ""):
+            by_role = role_authority(role)
+            if by_role not in ("unclassified", row_authority(row)):
+                set_authority(row, by_role)
+    save_source_manifest(project_id, manifest)
+    if change_id:
+        changes = {k: dict(v) for k, v in list_changes(project_id).items()}
+        listed = list(changes[change_id].get("sources") or [])
+        if str(row["id"]) not in listed:
+            listed.append(str(row["id"]))
+        changes[change_id]["sources"] = listed
+        update_state(project_id, changes=changes)
+    index_context_folders(project_id)
+    result = {"project_id": project_id, "source_id": str(row["id"]), "library_id": library_id, "client_id": client,
+              "kind": str(row.get("kind") or ""), "path": row["link"]["path"], "sha256": row["link"]["sha256"],
+              "role": row.get("role"), "change_id": change_id, "reused": reused, "row": row,
+              "next_step": f"/sync {project_id}"}
+    if change_id:
+        from .source_versions import check_versions_for
+
+        result["version_gaps"] = check_versions_for(project_id, change_id)
+    result["message"] = _text(language, f"{row['id']} vinculada a {library_id} de {client}: `{row['link']['path']}`",
+                              f"{row['id']} linked to {library_id} of {client}: `{row['link']['path']}`")
+    return result
+
+
 def in_place_kind_notice(project_id: str, source: Path, kind: str | None, source_id: str) -> str | None:
     """`--kind` on a file already in `1_sources/`: the folder is its kind (spec §3.2.1), so a different `--kind` changes
     nothing; say so and name the command that does (review 10a, minor 4). None when it agrees or no `--kind` was given."""
@@ -758,11 +855,59 @@ def hand_edited_sources(project_id: str) -> list[dict[str, Any]]:
             continue
         found.append({"source_id": str(record["source_id"]), "key": key, "hash": content_sha256(data),
                       "path": key if not Path(key).is_absolute() else workspace_relative(project_id, path.as_posix())})
+    found.extend(_hand_edited_links(project_id, manifest))
     return found
+
+
+def _hand_edited_links(project_id: str, manifest: dict[str, Any]) -> list[dict[str, Any]]:
+    """R-b (spec §6): a library file a current linked row stands on whose bytes are no longer the pinned `link.sha256`.
+    A candidate new version of that row, never evidence: the pinned hash stays what the row says it is."""
+    from .evidence_scope import LINK_STALE, link_state, linked_file
+
+    base = workspace_path(project_id)
+    found: list[dict[str, Any]] = []
+    for row in linked_rows(manifest):
+        if link_state(base, row) != LINK_STALE:
+            continue
+        path = linked_file(base, row)
+        if path is not None:
+            found.append({"source_id": str(row["id"]), "key": str(row["link"]["path"]), "hash": file_hash(path),
+                          "path": str(row["link"]["path"]), "linked": True, "library_id": str(row["link"].get("library_id"))})
+    return found
+
+
+def missing_linked_sources(project_id: str) -> list[dict[str, Any]]:
+    """R-b: a current linked row whose library file is gone. Its evidence is dropped (the link is never read); the BA
+    restores the file or removes the library entry's link. Nothing is written here."""
+    from .evidence_scope import LINK_MISSING, link_state
+
+    base = workspace_path(project_id)
+    manifest = load_source_manifest(project_id)
+    return [{"source_id": str(row["id"]), "path": str(row["link"]["path"]), "linked": True, "missing": True,
+             "library_id": str(row["link"].get("library_id"))}
+            for row in linked_rows(manifest) if link_state(base, row) == LINK_MISSING]
+
+
+def missing_link_message(project_id: str, item: dict[str, Any]) -> str:
+    source_id, path, library_id = item["source_id"], item["path"], item.get("library_id") or "L-NN"
+    return _text(_language(project_id),
+                 f"{source_id} (vinculada a {library_id}) no tiene su archivo en la biblioteca: {path} no está. Su "
+                 f"evidencia quedó fuera de lectura; restaurá el archivo en la biblioteca",
+                 f"{source_id} (linked to {library_id}) has no library file: {path} is missing. Its evidence is dropped "
+                 f"from every read; restore the file in the library")
 
 
 def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
     source_id, path = item["source_id"], item["path"]
+    if item.get("linked"):  # the library owns the file: the project cannot register a new version of it
+        library_id = item.get("library_id") or "L-NN"
+        return _text(_language(project_id),
+                     f"{source_id} (vinculada a {library_id}) tiene una posible versión nueva: el archivo de la biblioteca {path} "
+                     f"cambió después de fijarse por hash. Nada lo lee como evidencia hasta confirmarlo; restaurá el archivo o "
+                     f"registralo en la biblioteca con /library CLIENTE --version {library_id} {path}",
+                     f"{source_id} (linked to {library_id}) has a candidate new version: the library file {path} changed after "
+                     f"it was pinned by hash. Nothing reads it as evidence until confirmed; restore the file or register it in "
+                     f"the library with /library CLIENT --version {library_id} {path}")
     return _text(_language(project_id),
                  f"{source_id} tiene una posible versión nueva: {path} cambió después de registrarse. No se "
                  f"registró nada; para registrarla como versión nueva de {source_id}: /sync {project_id} --source {path}",
@@ -772,7 +917,8 @@ def candidate_version_message(project_id: str, item: dict[str, Any]) -> str:
 
 def candidate_version_notices(project_id: str) -> list[str]:
     """The /status and /health line per hand-edited source (`hand_edited_sources`)."""
-    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)]
+    return [candidate_version_message(project_id, item) for item in hand_edited_sources(project_id)] + [
+        missing_link_message(project_id, item) for item in missing_linked_sources(project_id)]
 
 
 def record_candidate_versions(project_id: str, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -1057,10 +1203,25 @@ def scan_candidate_sources(project_id: str) -> list[Path]:
     candidates: list[Path] = []
     for root in source_roots(project_id):
         candidates.extend(iter_source_files(root))
+    candidates.extend(_linked_scan_files(project_id))
     unique: dict[str, Path] = {}
     for path in candidates:
         unique[source_key(path)] = path
     return sorted(unique.values(), key=lambda item: source_key(item))
+
+
+def _linked_scan_files(project_id: str) -> list[Path]:
+    """R-b (spec §6): the library files of the project's current linked rows (pinned or edited: an edited one is met as a
+    candidate version). A library file the project did not link is never here."""
+    from .evidence_scope import LINK_PINNED, LINK_STALE, link_state, linked_file
+
+    base = workspace_path(project_id)
+    found: list[Path] = []
+    for row in linked_rows(load_source_manifest(project_id)):
+        path = linked_file(base, row)
+        if path is not None and link_state(base, row) in (LINK_PINNED, LINK_STALE) and path.suffix.lower() in TRACKED_SUFFIXES:
+            found.append(path)
+    return found
 
 
 def iter_source_files(folder: Path) -> list[Path]:

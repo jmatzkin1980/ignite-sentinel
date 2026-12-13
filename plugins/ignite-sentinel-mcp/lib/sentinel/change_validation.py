@@ -83,20 +83,20 @@ TEXT = {
 
 
 def _change_stories(project_id: str, change_id: str) -> list[dict]:
+    from .story_ids import change_story_paths
+
     stories: list[dict] = []
-    for path in sorted(layout.artifact_path(workspace_path(project_id), "backlog_dir").glob("US-*.md")):
+    for path in change_story_paths(workspace_path(project_id), change_id):
         try:
             text = path.read_text(encoding="utf-8")
         except OSError:
             continue
-        front = parse_frontmatter(text)
-        if str(front.get("change", "")).strip() == change_id:
-            surfaces = front.get("surfaces")
-            stories.append({
-                "id": path.stem,
-                "text": text,
-                "surfaces": [str(s) for s in surfaces if str(s).strip()] if isinstance(surfaces, list) else [],
-            })
+        surfaces = parse_frontmatter(text).get("surfaces")
+        stories.append({
+            "id": path.stem,
+            "text": text,
+            "surfaces": [str(s) for s in surfaces if str(s).strip()] if isinstance(surfaces, list) else [],
+        })
     return stories
 
 

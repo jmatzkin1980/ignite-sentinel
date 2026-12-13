@@ -55,6 +55,7 @@ _REWRITE_BATCH = 10  # step 5 journals the hash pairs of each batch before it wr
 
 JOURNAL_VERSION = 1
 STEPS = 7
+V2_LAYOUT_VERSION = 2  # what steps 1-7 write: the layout of 0.55.0; migrate_v3 takes it to LAYOUT_VERSION (R-b)
 LEGACY_STATE = layout.CATALOG["state"].legacy                    # state.json at the root of the flat folder
 LEGACY_MANIFEST = layout.CATALOG["source_manifest"].legacy       # 00_raw/source_manifest.json
 _V2_HEADS = tuple(f"{door}/" for door in layout.DOORS) + (f"{layout.STATE}/", f"{layout.CACHE}/")
@@ -485,7 +486,7 @@ def _migrated_workspace(project_id: str, client: str | None, root: Path) -> Path
         candidates += [entry / "projects" / project_id for entry in sorted(workspaces.iterdir()) if is_client_dir(entry)]
     for candidate in candidates:
         state = layout.artifact_path(candidate, "state")
-        if state.is_file() and (read_json(state, {}) or {}).get("layout_version") == layout.LAYOUT_VERSION:
+        if state.is_file() and (read_json(state, {}) or {}).get("layout_version") in (V2_LAYOUT_VERSION, layout.LAYOUT_VERSION):
             return candidate
     return None
 
@@ -902,7 +903,7 @@ def _rewrite_text(rel: str, text: str, mapper: Callable[[str], str | None], tabl
         for line in text.split("\n"):
             done = _rewrite_json(line, mapper, table, project_id, client) if line.strip() else (line, [])
             if done is None:
-                done = layout.rewrite_paths(line, mapper, project_id, client, json_text=True)
+                done = layout.rewrite_paths(_spaced_moves(line, table), mapper, project_id, client, json_text=True)
             out.append(done[0])
             missed.extend(done[1])
         return "\n".join(out), missed
@@ -921,8 +922,9 @@ def _spaced_moves(value: str, table: dict[str, str]) -> str:
     return value
 
 
-def _rewrite_json(text: str, mapper: Callable[[str], str | None], table: dict[str, str], project_id: str,
-                  client: str) -> tuple[str, list[str]] | None:
+def _rewrite_json(text: str, mapper: Callable[[str], str | None] | None, table: dict[str, str], project_id: str,
+                  client: str, *, string_fn: Callable[[str], tuple[str, list[str]]] | None = None,
+                  pathlike: re.Pattern[str] | None = None) -> tuple[str, list[str]] | None:
     """The JSON ``text`` with every string (keys too) rewritten as decoded text; each changed string is replaced in
     place in its encoded form (``ensure_ascii`` or not, as the file wrote it), so the file keeps its layout. A string
     whose encoded form is not found (another escape style) is left as it was and listed as unmapped: never a silent
@@ -946,8 +948,8 @@ def _rewrite_json(text: str, mapper: Callable[[str], str | None], table: dict[st
 
     collect(data)
     out, missed = text, []
-    for value in sorted((s for s in strings if _PATHLIKE_RE.search(s)), key=len, reverse=True):
-        new, miss = _rewrite_string(value, mapper, table, project_id, client)
+    for value in sorted((s for s in strings if (pathlike or _PATHLIKE_RE).search(s)), key=len, reverse=True):
+        new, miss = string_fn(value) if string_fn else _rewrite_string(value, mapper, table, project_id, client)  # type: ignore[arg-type]
         missed.extend(miss)
         if new == value:
             continue
@@ -1034,7 +1036,7 @@ def _follow_hashes(base: Path, plan: MigrationPlan, file_hashes: dict[str, dict[
 
 
 _HASH_FIELD = re.compile(r"^(?:hash|sha256|.+_hash|.+_sha256)$", re.IGNORECASE)
-_SERIES_FILES = ("series_proposal", "series_partition", "series_map", "split_assessment_json")
+_SERIES_FILES = ("series_proposal", "series_partition", "series_map", "series_report", "split_assessment_json")
 
 
 def _pairs(entry: dict[str, Any]) -> dict[str, str]:
@@ -1136,13 +1138,14 @@ def _finish_settings(base: Path, plan: MigrationPlan) -> list[str]:
     new, translated = _v2_gitignore(old or "", plan)
     if new != old:
         write_text(gitignore, new, root=base, newline="")
-        notes.append(text["gitignore_note"])
+        if _effective_ignore_lines(new) != _effective_ignore_lines(old or ""):  # N5: a reorder or a resumed step 6 says nothing
+            notes.append(text["gitignore_note"])
     for line, forms in translated:
         notes.append(text["gitignore_rewritten"].format(line=line, new=", ".join(f"`{form}`" for form in forms)))
     state_file = layout.artifact_path(base, "state")
     state = read_json(state_file, {}) or {}
-    if state.get("layout_version") != layout.LAYOUT_VERSION or state.get("client_id") != plan.client:
-        state["layout_version"] = layout.LAYOUT_VERSION
+    if state.get("layout_version") != V2_LAYOUT_VERSION or state.get("client_id") != plan.client:
+        state["layout_version"] = V2_LAYOUT_VERSION  # layout 3 is the next step (migrate_v3), run by the same --apply
         state["client_id"] = plan.client  # spec §6, as /init writes it
         _write_json_like(state_file, state, base)
     _refresh_indexes(plan.project_id, base)
@@ -1266,6 +1269,11 @@ def _glob_forms(path: str, folder: bool, plan: MigrationPlan, prefix: str) -> li
     slash = "/" if folder else ""
     return [prefix + p + slash for p in patterns] + [prefix + p + (slash if p not in (m.new for m in matched) else "")
                                                       for p in dict.fromkeys(extra)]
+
+
+def _effective_ignore_lines(text: str) -> set[str]:
+    """The rules of a ``.gitignore`` (blank lines, comments and order do not change what it ignores)."""
+    return {line.strip() for line in text.splitlines() if line.strip() and not line.lstrip().startswith("#")}
 
 
 def _v2_gitignore(old: str, plan: MigrationPlan) -> tuple[str, list[tuple[str, list[str]]]]:
@@ -1396,10 +1404,24 @@ def _write_reports(base: Path, plan: MigrationPlan, result: dict[str, Any] | Non
 def migrate(project_id: str, client: str | None = None, apply: bool = False, root: Path | None = None) -> dict[str, Any]:
     """``/migrate PROJECT [--client CLIENT] [--apply | --dry-run]``: the dry run (default) writes only the report into
     the 0.5x folder; ``--apply`` runs the plan."""
+    from . import migrate_v3
+
     root = _root(root)
     plan = plan_migration(project_id, client, root)
     if apply:
-        return apply_migration(plan, root)
+        result = apply_migration(plan, root)
+        if plan.conflicts:
+            return result
+        # R-b: the second step, in the same --apply: a workspace of layout 2 (just migrated, or migrated before) -> 3
+        step3 = migrate_v3.migrate_v3(project_id, apply=True, root=root, client=plan.client)
+        if plan.already_v2:
+            return step3
+        result["layout_v3"] = step3
+        result["layout_version"] = layout.LAYOUT_VERSION
+        return result
+    if plan.already_v2:  # layout 2: the report of the v3 step; layout 3: a no-op
+        return migrate_v3.migrate_v3(project_id, apply=False, root=root, client=plan.client)
+    plan.notes.append(migrate_v3.TEXT["es" if plan.language == "es" else "en"]["from_05x"])
     result = {"project_id": project_id, "client": plan.client, "applied": False, "dry_run": True, "moved": 0,
               "already_v2": plan.already_v2, "moves": len([m for m in plan.moves if m.new != m.old]),
               "not_registered": [m.new for m in plan.moves if m.reason == "not registered"],

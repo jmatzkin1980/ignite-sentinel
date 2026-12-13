@@ -12,7 +12,7 @@ from pathlib import Path
 from ..core import layout
 from ..core.grounding import resolve_quote
 from ..changes import MIN_BASELINE_QUOTE, _squash, change_language, resolve_scope
-from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows
+from ..extraction.inventory import _read_text, _resolve, _row_path, pedido_rows, row_text
 from ..core.words import display_role
 from ..source_registry import row_role
 from ..sources import load_source_manifest
@@ -309,7 +309,7 @@ def rebase_claim(project_id: str, change_id: str, claim: dict, current: set[str]
         if row is None:
             return None
         if source_id not in texts:
-            texts[source_id] = _read_text(base, _row_path(row))
+            texts[source_id] = row_text(base, row)  # R-b: a stale linked file reads as nothing
         text = texts[source_id]
         return None if text is None else locate_quote(text, Path(_row_path(row)).suffix, quote)
 
@@ -393,6 +393,11 @@ def _check_citation(
                 rule = (f"«Design:» quotes a new_design source ({ids}, or load the prototype with "
                         f"/sources {project_id} --load FILE --role new_design --change {change_id})")
             errors.append(head + f"{source_id} is registered as {display_role(role, 'en') if role else 'no role'}: {rule}")
+        return None
+    from ..evidence_scope import LINK_PINNED, link_state, stale_link_message
+
+    if link_state(base, row) not in (None, LINK_PINNED):  # R-b: a linked library file that is not the pinned one is no evidence
+        errors.append(head + stale_link_message(row, "es" if es else "en"))
         return None
     quote = cite["quote"]
     minimum = MIN_REQUEST_QUOTE if side == "pedido" else MIN_DESIGN_QUOTE

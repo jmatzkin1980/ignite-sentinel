@@ -128,14 +128,30 @@ TEXT_LEGACY = {
            "notice": "This workspace uses the 0.5x layout (numbered 0x_ folders). No other command runs until it is migrated.",
            "step": "Next step: /migrate {project} (shows the report), then /migrate {project} --apply."},
 }
+# R-b (0.56.0): a workspace of layout 2 needs one step: the stories of its open changes move into their change folder.
+TEXT_LAYOUT2 = {
+    "es": {"refusal": "este workspace usa el layout 2; corré /migrate {project} --apply: un solo paso, mueve las historias "
+                      "de los cambios abiertos a la carpeta de su cambio",
+           "notice": "Este workspace usa el layout 2. Ningún otro comando corre hasta migrarlo.",
+           "step": "Próximo paso: /migrate {project} --apply (un solo paso: mueve las historias de los cambios abiertos a "
+                   "la carpeta de su cambio; /migrate {project} muestra antes el reporte)."},
+    "en": {"refusal": "this workspace uses layout 2; run /migrate {project} --apply: one step, moves the stories of open "
+                      "changes into their change folder",
+           "notice": "This workspace uses layout 2. No other command runs until it is migrated.",
+           "step": "Next step: /migrate {project} --apply (one step: it moves the stories of open changes into their "
+                   "change folder; /migrate {project} shows the report first)."},
+}
 
 
 def _legacy_language(workspace: Path) -> str:
-    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there)."""
+    """The language of a 0.5x workspace, from its root state (the v2 readers do not look there); a layout 2 workspace
+    from its own state."""
     from .core.io import read_json
 
     try:
         data = read_json(Path(workspace) / layout.CATALOG["state"].legacy, {}) or {}
+        if not data:
+            data = read_json(layout.artifact_path(Path(workspace), "state"), {}) or {}
     except ValueError:
         data = {}
     return "es" if isinstance(data, dict) and data.get("project_language") == "es" else "en"
@@ -148,14 +164,17 @@ def legacy_workspace_guard(args, argv: list[str]) -> int:
     from .errors import InputError
 
     project = args.project_id
-    text = TEXT_LEGACY[_legacy_language(workspace_path(project))]
+    base = workspace_path(project)
+    table = TEXT_LAYOUT2 if layout.workspace_layout_version(base) >= 2 else TEXT_LEGACY
+    text = table[_legacy_language(base)]
     if args.command in ("status", "next"):
         print(text["notice"])
         print(text["step"].format(project=project))
         return EXIT_OK
     if args.command in LEGACY_ALLOWED:
         return run_command(args, argv)
-    raise InputError(text["refusal"].format(project=project), next_step=f"/migrate {project}")
+    step = f"/migrate {project} --apply" if table is TEXT_LAYOUT2 else f"/migrate {project}"
+    raise InputError(text["refusal"].format(project=project), next_step=step)
 
 
 def command_workspace(args) -> Path | None:
@@ -344,6 +363,11 @@ def _run_project_command(args) -> int:
             result = migrate(args.project_id, client=args.client, apply=bool(args.apply))
             print_json(result)
             return EXIT_USAGE if result.get("conflicts") and args.apply else EXIT_OK  # B2: refused, nothing moved
+        elif args.command == "change":
+            from .change_close import close_change
+
+            result = close_change(args.project_id, args.close, args.by)
+            print_json(result)
         elif args.command == "doctor":
             from .doctor import run_doctor
 
@@ -378,6 +402,13 @@ def _run_project_command(args) -> int:
             from .dashboard import generate_dashboard
 
             result = generate_dashboard(Path(args.root), open_browser=bool(args.open), theme=args.theme)
+            print_json(result)
+        elif args.command == "library":
+            from .library import run_library
+
+            # R-b: client-level like /dashboard (no PROJECT_ID); a refusal is an InputError, exit 3, with nothing moved
+            result = run_library(args.client, add_path=args.add, kind=args.kind, promote_args=args.promote,
+                                 version_args=args.version)
             print_json(result)
         elif args.command == "view":
             from .view import generate_artifact_view
@@ -892,7 +923,7 @@ def _run_project_command(args) -> int:
                     raise ValueError("/sources --no-baseline needs --change CHG-NNN")
                 if args.keep_single:
                     raise ValueError("/sources --no-baseline and --keep-single are two decisions: run them one at a time")
-                if (args.load or args.role or args.precedence or args.between or args.report or args.source_id
+                if (args.load or args.link or args.role or args.precedence or args.between or args.report or args.source_id
                         or any(value for key, value in changes.items() if key != "reason")):
                     raise ValueError("/sources --no-baseline takes only --change and --reason")
                 from .sources import waive_baseline
@@ -902,12 +933,20 @@ def _run_project_command(args) -> int:
                 # T2-05: --change CHG --keep-single --reason TEXT records the BA's escalation decision.
                 if not args.change:
                     raise ValueError("/sources --keep-single needs --change CHG-NNN")
-                if (args.load or args.role or args.precedence or args.between or args.report or args.source_id
+                if (args.load or args.link or args.role or args.precedence or args.between or args.report or args.source_id
                         or any(value for key, value in changes.items() if key != "reason")):
                     raise ValueError("/sources --keep-single takes only --change and --reason")
                 from .sources import keep_single_change
 
                 result = keep_single_change(args.project_id, args.change, args.reason or "")
+            elif args.link:
+                # R-b (spec §6): --link L-NN [--change CHG] [--role ROLE] opens the project's row for a library document
+                if (args.load or args.kind or args.derived_from or args.reliability or args.precedence or args.between or args.report
+                        or args.source_id or any(value for value in changes.values())):
+                    raise ValueError("/sources --link takes only --change and --role")
+                from .sources import link_source
+
+                result = link_source(args.project_id, args.link, args.change or None, role_option or None)
             elif args.load and args.kind and not (args.role or args.change or args.derived_from or args.reliability):
                 # H29a (spec §3.2.2): a file with a kind and no change role is a /sync of that file
                 if args.precedence or args.between or args.report or args.source_id or any(value for value in changes.values()):

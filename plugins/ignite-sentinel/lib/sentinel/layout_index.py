@@ -48,9 +48,13 @@ TEXT: dict[str, dict[str, str]] = {
         "client_projects_none": "Ninguno todavía.",
         "client_project_line": "- [{pid}]({link}): fase `{phase}`",
         "client_library": "Documentos compartidos (library)",
-        "client_library_none": "Ninguno: la biblioteca compartida llega en una versión posterior.",
+        "client_library_none": "Ninguno todavía (`/library CLIENTE --add RUTA --kind KIND` registra el primero).",
+        "client_library_line": "- {id} · {kind} · `{path}`{state} · vinculado por: {linked}",
+        "client_library_unlinked": "ningún proyecto",
+        "client_library_superseded": " (reemplazado por {id})",
         "client_pending": "Versiones pendientes de la biblioteca",
         "client_pending_none": "Ninguna.",
+        "client_pending_line": "- {project}: {old} → {candidate} (candidata, {library}): `/sources {project} --id {old} --superseded-by {candidate}`",
         "change_title": "{cid}: {origin}",
         "change_status": "Estado",
         "change_opened": "Abierto el",
@@ -59,7 +63,18 @@ TEXT: dict[str, dict[str, str]] = {
         "change_sources": "Fuentes",
         "change_folders": "Carpetas",
         "change_close": "Cierre",
-        "change_close_none": "Sin cerrar: el paso de cierre llega en una versión posterior.",
+        "change_close_none": "Sin cerrar. Se cierra con /change PROYECTO --close CHG-NNN --by NOMBRE.",
+        "close_date": "Cerrado el",
+        "close_by": "Por",
+        "close_sealed": "Brief sellado",
+        "close_moved": "Épica e historias pasadas al backlog del proyecto",
+        "close_supersedes": "Reemplaza del proyecto",
+        "close_units": "Unidades",
+        "close_stories": "Historias",
+        "close_rules": "Reglas",
+        "close_decisions": "Decisiones",
+        "close_deferred": "Preguntas diferidas (operativas, con motivo)",
+        "close_none": "ninguno",
         "w_unsorted": "{n} fuente(s) en la raíz de 1_sources/ sin kind: {ids}. Darle su kind a cada una: /sources {pid} --id F-NN --kind KIND.",
         "w_sentinel": "Sentinel escribió un archivo en 1_sources/: {path}. 1_sources/ es solo tuyo; los reportes van a 2_work/.",
     },
@@ -96,9 +111,13 @@ TEXT: dict[str, dict[str, str]] = {
         "client_projects_none": "None yet.",
         "client_project_line": "- [{pid}]({link}): phase `{phase}`",
         "client_library": "Shared documents (library)",
-        "client_library_none": "None: the shared library arrives in a later release.",
+        "client_library_none": "None yet (`/library CLIENT --add PATH --kind KIND` registers the first).",
+        "client_library_line": "- {id} · {kind} · `{path}`{state} · linked by: {linked}",
+        "client_library_unlinked": "no project",
+        "client_library_superseded": " (superseded by {id})",
         "client_pending": "Pending library versions",
         "client_pending_none": "None.",
+        "client_pending_line": "- {project}: {old} → {candidate} (candidate, {library}): `/sources {project} --id {old} --superseded-by {candidate}`",
         "change_title": "{cid}: {origin}",
         "change_status": "Status",
         "change_opened": "Opened on",
@@ -107,7 +126,18 @@ TEXT: dict[str, dict[str, str]] = {
         "change_sources": "Sources",
         "change_folders": "Folders",
         "change_close": "Close record",
-        "change_close_none": "Not closed: the close step arrives in a later release.",
+        "change_close_none": "Not closed. Close it with /change PROJECT --close CHG-NNN --by NAME.",
+        "close_date": "Closed on",
+        "close_by": "By",
+        "close_sealed": "Sealed brief",
+        "close_moved": "Epic and stories moved to the project backlog",
+        "close_supersedes": "Supersedes in the project",
+        "close_units": "Units",
+        "close_stories": "Stories",
+        "close_rules": "Rules",
+        "close_decisions": "Decisions",
+        "close_deferred": "Deferred questions (operational, with a reason)",
+        "close_none": "none",
         "w_unsorted": "{n} source(s) at the root of 1_sources/ have no kind: {ids}. Give each its kind: /sources {pid} --id F-NN --kind KIND.",
         "w_sentinel": "Sentinel wrote a file under 1_sources/: {path}. 1_sources/ is only yours; reports go to 2_work/.",
     },
@@ -338,6 +368,28 @@ def _changes(project_id: str) -> dict[str, dict]:
     return dict(sorted(list_changes(project_id).items()))
 
 
+def _close_record_lines(entry: dict, text: dict[str, str]) -> list[str]:
+    """R-b: the close record of a closed change: date, who, what of the project it supersedes (ids), what moved, what was deferred."""
+    record = entry.get("close") if isinstance(entry.get("close"), dict) else {}
+    none = text["close_none"]
+    supersedes = record.get("supersedes") if isinstance(record.get("supersedes"), dict) else {}
+
+    def ids(key: str) -> str:
+        return ", ".join(str(item) for item in supersedes.get(key) or []) or none
+
+    deferred = [f"  - {item.get('gap', '')}: {item.get('reason', '')}" for item in record.get("deferred") or [] if isinstance(item, dict)]
+    return [f"- {text['close_date']}: {str(entry.get('closed_at', ''))[:10]}",
+            f"- {text['close_by']}: {entry.get('closed_by', '')}",
+            f"- {text['close_sealed']}: `{record.get('sealed', '')}`",
+            f"- {text['close_moved']}: " + (", ".join(f"`{item}`" for item in record.get("moved") or []) or none),
+            f"- {text['close_supersedes']}:",
+            f"  - {text['close_units']}: {ids('units')}",
+            f"  - {text['close_stories']}: {ids('stories')}",
+            f"  - {text['close_rules']}: {ids('rules')}",
+            f"  - {text['close_decisions']}: {ids('decisions')}",
+            f"- {text['close_deferred']}:" + ("" if deferred else f" {none}"), *deferred]
+
+
 def render_change_index(project_id: str, change_id: str, root: Path | None = None) -> str:
     text = _text(_language(project_id))
     entry = _changes(project_id).get(change_id, {})
@@ -350,7 +402,7 @@ def render_change_index(project_id: str, change_id: str, root: Path | None = Non
              f"- {text['change_sources']}: {', '.join(str(item) for item in entry.get('sources', [])) or '-'}",
              f"- {text['change_folders']}: " + ", ".join(f"`{door}/`" for door in layout.DOORS[:3]),
              "", f"## {text['change_close']}", "",
-             text["change_close_none"] if status == "open" else str(entry.get("closed_at", ""))]
+             *(_close_record_lines(entry, text) if status == "closed" else [text["change_close_none"]])]
     return "\n".join(lines) + "\n"
 
 
@@ -371,14 +423,22 @@ def render_client_index(client_id: str, root: Path | None = None) -> str:
         link = f"projects/{project.name}/{layout.CATALOG['project_readme'].v2}"
         lines_projects.append((project.name, link, str(state.get("phase", "unknown"))))
     text = _text(language)
-    library = client / "library" / layout.DOORS[0]
-    shared = sorted(p.relative_to(client).as_posix() for p in library.rglob("*") if p.is_file()) if library.is_dir() else []
+    from .library import library_report
+
+    report = library_report(client_id, root)  # R-b: the library's own rows (L-NN) and who is linked to each
     lines = [f"> {layout.INDEX_HEADER}", "", f"# {text['client_title'].format(cid=client_id)}", "", f"## {text['client_projects']}", ""]
     lines += [text["client_project_line"].format(pid=pid, link=link, phase=phase) for pid, link, phase in lines_projects] \
         or [text["client_projects_none"]]
     lines += ["", f"## {text['client_library']}", ""]
-    lines += [f"- `{path}`" for path in shared] or [text["client_library_none"]]
-    lines += ["", f"## {text['client_pending']}", "", text["client_pending_none"]]
+    lines += [text["client_library_line"].format(
+        id=doc["id"], kind=doc["kind"], path=doc["path"],
+        state=text["client_library_superseded"].format(id=doc["superseded_by"]) if doc["validity"] == "superseded" and doc["superseded_by"] else "",
+        linked=", ".join(f"{item['project']} ({item['id']})" for item in doc["linked_by"]) or text["client_library_unlinked"])
+        for doc in report["documents"]] or [text["client_library_none"]]
+    lines += ["", f"## {text['client_pending']}", ""]
+    lines += [text["client_pending_line"].format(project=item["project"], old=item["old"], candidate=item["candidate"],
+                                                 library=item["library_id"]) for item in report["pending"]] \
+        or [text["client_pending_none"]]
     return "\n".join(lines) + "\n"
 
 
@@ -404,6 +464,7 @@ def refresh_indexes(project_id: str, root: Path | None = None) -> list[Path]:
         put(layout.artifact_path(base, "change_index", change=change_id), render_change_index(project_id, change_id, root))
     client_id = project_client(project_id, root)
     client = client_path(client_id, root)
-    if client_id != layout.DEFAULT_CLIENT and is_client_dir(client):
+    if is_client_dir(client) and (client_id != layout.DEFAULT_CLIENT or (client / layout.CLIENT_INDEX).is_file()):
+        # `_own` has a CLIENT.md only once its library is used (`/library _own ...` writes it)
         put(client / layout.CLIENT_INDEX, render_client_index(client_id, root))
     return written

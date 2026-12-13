@@ -62,7 +62,7 @@ def load_assumption_source(source: Path) -> dict[str, Any]:
 def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | None = None) -> str:
     """The local evidence an assumption can quote; `exclude` leaves out files (or folders) so a register cannot cite itself."""
     from .change_requirements import known_change_ids
-    from .evidence_scope import non_evidence
+    from .evidence_scope import linked_evidence_files, non_evidence
 
     skipped = (exclude,) if isinstance(exclude, Path) else tuple(exclude or ())
     never = non_evidence(base)  # R31/R36: cross-reads, their report and the gap registers are never what an assumption quotes
@@ -88,6 +88,9 @@ def assumption_grounding_text(base: Path, exclude: Path | tuple[Path, ...] | Non
                 continue
             if path.is_file() and path.suffix.lower() in {".md", ".txt", ".json"}:
                 chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
+    for path in linked_evidence_files(base):  # R-b (spec §6): the library files this project linked, still the pinned ones
+        if path.suffix.lower() in {".md", ".txt", ".json"}:
+            chunks.append(path.read_text(encoding="utf-8", errors="ignore"))
     return "\n\n".join(chunks)
 
 

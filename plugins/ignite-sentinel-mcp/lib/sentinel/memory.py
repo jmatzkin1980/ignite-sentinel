@@ -2227,51 +2227,85 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             continue
         by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     rows = source_rows_by_file(project_id)
-    for tree in _source_trees(base):
-        if not tree.is_dir():
-            continue
-        for path in sorted(tree.rglob("*")):
-            if path.suffix.lower() not in INDEXABLE_SUFFIXES or not path.is_file():
-                continue
+    linked = dict(_linked_context_files(project_id, base))
+
+    def context_files() -> Iterator[Path]:
+        for tree in _source_trees(base):
+            if tree.is_dir():
+                for found in sorted(tree.rglob("*")):
+                    if found.suffix.lower() in INDEXABLE_SUFFIXES and found.is_file():
+                        yield found
+        yield from linked  # R-b (spec §6): the library files of the current linked rows, as their own sources
+
+    for path in context_files():
+        if path in linked:
+            provenance = linked[path]
+            artifact_id = linked_artifact_id(provenance["link_path"])
+            provenance = {key: value for key, value in provenance.items() if key in PROVENANCE_KEYS}
+        else:
             relative = path.relative_to(base).as_posix()
             provenance = source_provenance(project_id, relative, rows.get(memory_key(project_id, path)))
-            artifact_type, domain = context_kind_spec(provenance["kind"])
             artifact_id = context_artifact_id(project_id, path)
-            node_id = node_by_key.get(memory_key(project_id, path))
-            if node_id and node_id != artifact_id and node_id in in_memory:
-                duplicates.append(artifact_id)
-                continue
-            client_source = str(path.resolve()) not in own_outputs
-            try:
-                text = path.read_text(encoding="utf-8")
-            except UnicodeDecodeError:
-                continue  # not UTF-8 text: never indexed (any file a person drops in `1_sources/` is read here)
-            stored = memory_text(project_id, text, client_source)
-            digest = content_hash(stored)
-            first = by_hash.get(digest) if stored.strip() else None
-            if first and first != artifact_id:
-                duplicates.append(artifact_id)
-                continue
-            changed = broker.index_artifact(
-                artifact_id,
-                artifact_type,
-                path,
-                text,
-                domain=domain,
-                trace_ids=[artifact_id],
-                skip_unchanged=not full,
-                client_source=client_source,
-                provenance=provenance,
-            )
-            by_hash.setdefault(digest, artifact_id)
-            if changed:
-                indexed.append(artifact_id)
-            else:
-                skipped.append(artifact_id)
+        artifact_type, domain = context_kind_spec(provenance["kind"])
+        node_id = node_by_key.get(memory_key(project_id, path))
+        if node_id and node_id != artifact_id and node_id in in_memory:
+            duplicates.append(artifact_id)
+            continue
+        client_source = str(path.resolve()) not in own_outputs
+        try:
+            text = path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            continue  # not UTF-8 text: never indexed (any file a person drops in `1_sources/` is read here)
+        stored = memory_text(project_id, text, client_source)
+        digest = content_hash(stored)
+        first = by_hash.get(digest) if stored.strip() else None
+        if first and first != artifact_id:
+            duplicates.append(artifact_id)
+            continue
+        changed = broker.index_artifact(
+            artifact_id,
+            artifact_type,
+            path,
+            text,
+            domain=domain,
+            trace_ids=[artifact_id],
+            skip_unchanged=not full,
+            client_source=client_source,
+            provenance=provenance,
+        )
+        by_hash.setdefault(digest, artifact_id)
+        if changed:
+            indexed.append(artifact_id)
+        else:
+            skipped.append(artifact_id)
     stale = set(duplicates) & in_memory
     if stale:
         broker.forget_artifacts(stale)
     return {"indexed": indexed, "skipped": skipped, "duplicates": duplicates}
+
+
+def _linked_context_files(project_id: str, base: Path) -> list[tuple[Path, dict[str, Any]]]:
+    """R-b (spec §6): the library files of the project's current linked rows that are still the pinned ones, each with
+    its provenance (`linked: True`, the client of the link, the row's kind and role) and its key (`link_path`). A file
+    edited by hand is a candidate version, not indexed; a link to a file of another client never is."""
+    from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+
+    manifest = read_json(source_manifest_path(project_id), {})
+    found: list[tuple[Path, dict[str, Any]]] = []
+    for row in linked_rows(manifest if isinstance(manifest, dict) else {}):
+        path = linked_file(base, row)
+        if path is None or link_state(base, row) != LINK_PINNED or path.suffix.lower() not in INDEXABLE_SUFFIXES:
+            continue
+        provenance = source_provenance(project_id, str(row["link"]["path"]), row)
+        provenance.update(client_id=str(row["link"].get("client_id")), linked=True, link_path=str(row["link"]["path"]))
+        found.append((path, provenance))
+    return found
+
+
+def linked_artifact_id(link_path: str) -> str:
+    """The CTX id of a linked library file: its repo-relative key, not the machine path."""
+    slug = re.sub(r"[^A-Za-z0-9]+", "-", str(link_path)).strip("-").upper()
+    return f"CTX-{slug[:80]}"
 
 
 def context_artifact_id(project_id: str, path: Path) -> str:

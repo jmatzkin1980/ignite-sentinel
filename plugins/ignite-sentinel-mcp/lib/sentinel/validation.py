@@ -18,6 +18,7 @@ from .iso29148 import coverage_report as iso29148_coverage_report
 from .maturity import brief_section_readiness, prd_section_readiness
 from .core.graph import load_graph, parents_of
 from .core.paths import is_absolute_path, workspace_relative
+from .story_ids import find_story_path
 from .workspace import read_json, state_path, workspace_path
 
 
@@ -918,8 +919,8 @@ def check_spec_unit_story_handoff_fidelity(
         statement = str(units[source_unit]).strip()
         if not statement:
             continue
-        story_path = layout.artifact_path(base, "backlog_item", name=story_id)
-        if not story_path.exists():
+        story_path = find_story_path(base, story_id)
+        if story_path is None or not story_path.exists():
             continue
         checked += 1
         acceptance = story_acceptance_criteria(read_text(story_path))

@@ -675,7 +675,7 @@ def mark_downstream_of_rewritten_brief(project_id: str, change_id: str) -> None:
     from .knowledge.metabolism import downstream_stale_artifacts
 
     base = workspace_path(project_id)
-    brief = (layout.artifact_path(base, "brief")).as_posix()
+    brief = layout.artifact_path(base, "brief").as_posix()
     state = read_json(state_path(project_id), {})
     marker = state.get("knowledge_staleness", {})
     marker = marker if isinstance(marker, dict) else {}

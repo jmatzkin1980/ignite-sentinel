@@ -6,7 +6,9 @@ from typing import Any
 
 from ..core import layout
 from ..core.markdown import parse_frontmatter
+from ..core.text import project_language
 from ..decisions import register_gate_override
+from ..story_ids import change_backlog_dir, change_story_paths, open_change_ids
 from ..workspace import read_json, state_path, update_state, workspace_path
 from ..core.io import write_text
 
@@ -22,7 +24,7 @@ def backlog_status(project_id: str, write: bool = True, override_source: Path | 
     gate = backlog_status_gate(stories)
     path = layout.artifact_path(base, "backlog_board")
     if write:
-        write_text(path, render_backlog_board(project_id, summary, epics, stories))
+        write_text(path, render_backlog_board(project_id, summary, epics, stories, open_change_lines(project_id)))
         update_state(project_id, backlog_rollup=summary, backlog_board_path=path.relative_to(base).as_posix())
     result: dict[str, Any] = {
         "project_id": project_id,
@@ -80,6 +82,24 @@ def collect_story_rows(project_id: str) -> list[dict[str, Any]]:
             }
         )
     return rows
+
+
+_OPEN_CHANGE_LINE = {"es": "{cid}: {n} historias abiertas en {folder}", "en": "{cid}: {n} stories open in {folder}"}
+_OPEN_CHANGES_TITLE = {"es": "Cambios abiertos", "en": "Open Changes"}
+
+
+def open_change_lines(project_id: str) -> list[str]:
+    """R-b: the project board lists project stories only; each open change with stories adds one line pointing at its folder."""
+    base = workspace_path(project_id)
+    language = project_language(project_id)
+    lines: list[str] = []
+    for change_id in open_change_ids(base):
+        folder = change_backlog_dir(base, change_id)
+        count = len(change_story_paths(base, change_id))
+        if count and folder != layout.artifact_path(base, "backlog_dir"):
+            lines.append(_OPEN_CHANGE_LINE.get(language, _OPEN_CHANGE_LINE["en"]).format(
+                cid=change_id, n=count, folder=folder.relative_to(base).as_posix()))
+    return lines
 
 
 def readiness_by_story(project_id: str) -> dict[str, dict[str, Any]]:
@@ -202,6 +222,7 @@ def render_backlog_board(
     summary: dict[str, Any],
     epics: dict[str, dict[str, Any]],
     stories: list[dict[str, Any]],
+    open_changes: list[str] | None = None,
 ) -> str:
     story_files = layout.rel("backlog_item", name="US-NNN")
     readiness_file = layout.rel("implementation_readiness")
@@ -222,7 +243,14 @@ This board is generated from `state.json`, `{story_files}`, and `{readiness_file
 ## Board By Status
 
 {render_status_board(stories)}
-"""
+{render_open_changes(open_changes or [], project_id)}"""
+
+
+def render_open_changes(lines: list[str], project_id: str) -> str:
+    if not lines:
+        return ""
+    title = _OPEN_CHANGES_TITLE.get(project_language(project_id), _OPEN_CHANGES_TITLE["en"])
+    return f"\n## {title}\n\n" + "\n".join(f"- {line}" for line in lines) + "\n"
 
 
 def render_epic_rollup_table(epics: dict[str, dict[str, Any]]) -> str:
