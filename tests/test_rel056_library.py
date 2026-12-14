@@ -484,7 +484,7 @@ class TestParkedMinors(unittest.TestCase):
         with workdir():
             _setup()
             row = _project_source(PA, "sad.md", SAD)
-            with patch.object(sources, "_repoint_moved_file", side_effect=OSError("disk full")):
+            with patch.object(sources, "_repoint_moved_file", side_effect=OSError("disk full")):  # injects: a failure after the move is committed (no command can force it)
                 res = cli("library", CLIENT, "--promote", PA, row["id"])
             self.assertEqual(res.code, 3)
             self.assertNotIn("Traceback", res.err)

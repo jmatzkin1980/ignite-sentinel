@@ -328,7 +328,9 @@ class TestOriginalsSafety(unittest.TestCase):
         def leaks(base: Path, original: Path) -> list[str]:
             found: list[str] = []
             digest = content_hash_of(original)
-            for path in (base / ".sentinel" / "cache" / "memory").rglob("*"):
+            # memory (JSON and LanceDB metadata) and, since 0.58.0, the KB pieces ledger derived from it
+            ledger = base / ".sentinel" / "state" / "discovery" / "knowledge_pieces.json"
+            for path in [*(base / ".sentinel" / "cache" / "memory").rglob("*"), ledger]:
                 if path.is_file() and path.suffix in (".json", ".jsonl"):
                     text = path.read_text(encoding="utf-8", errors="replace")
                     flat = text.replace("\\\\", "/").replace("\\", "/")
