@@ -416,6 +416,15 @@ class CloseDone(SnapshotWorkspaceCase):
         result = sentinel_mcp.run_cli(["export", PROJECT, "--artifact", "gaps", "--change", CID])
         self.assertEqual(result["exit_code"], 4, result)
 
+    def test_a_close_without_a_recorded_file_hash_hands_out_an_unverified_copy_with_a_note(self):
+        entry = change()
+        set_change(close={k: v for k, v in entry["close"].items() if k != "sealed_sha256"},
+                   final_export={k: v for k, v in entry["final_export"].items() if k != "file_sha256"})  # a 0.57 close
+        code, out, err = cli(["export", PROJECT, "--artifact", "brief", "--change", CID])
+        self.assertEqual(code, 0, err)
+        self.assertIs(json.loads(out)["verified"], False)
+        self.assertIn(f"sentinel note: {CID} was closed before 0.58.0", err)
+
     def test_a_tampered_or_missing_sealed_brief_is_refused_never_re_rendered(self):
         exports = base() / "3_deliverables" / "exports"
         sealed = self.sealed()
@@ -566,7 +575,10 @@ class CloseConsistency(SnapshotWorkspaceCase):
 
     def test_a_derived_step_that_fails_after_the_close_is_reported_not_silent(self):
         with mock.patch("sentinel.backlog.rollup.backlog_status", side_effect=OSError("board held open")):
-            record = json.loads(run_ok(["change", PROJECT, "--close", CID, "--by", BY]))
+            code, out, err = cli(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(code, 0, err)
+        record = json.loads(out)
+        self.assertIn(f"sentinel note: backlog-status failed after the close (board held open); run /backlog-status {PROJECT}", err)
         self.assertEqual(change()["status"], "closed")
         self.assertEqual([(w["step"], w["command"]) for w in record["warnings"]], [("backlog-status", f"/backlog-status {PROJECT}")])
         self.assertIn("board held open", record["warnings"][0]["error"])

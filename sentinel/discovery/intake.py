@@ -82,6 +82,10 @@ def _supersede_previous_request(project_id: str, previous_raw: str, source_id: s
     if (previous is None or new is None or str(new.get("pending_version_of") or "") != str(previous.get("id"))
             or previous.get("validity", "current") != "current"):
         return
+    from ..change_close import closed_change_of_row
+
+    if closed_change_of_row(project_id, previous):  # 0.58.0: a closed change's row stays as sealed (the replace stands)
+        return
     update_row(manifest, str(previous["id"]), superseded_by=source_id, reason="/ingest --replace")
     save_source_manifest(project_id, manifest)
 

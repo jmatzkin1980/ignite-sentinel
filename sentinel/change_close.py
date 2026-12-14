@@ -208,14 +208,13 @@ _PROJECT = ""  # the scope of a path in the project's own folders (not under 4_c
 def _row_scopes(base: Path, row: dict[str, Any]) -> set[str]:
     """The scopes of the row's paths inside the workspace: `CHG-NNN` for a change folder, `_PROJECT` for the project's
     own folders. A path outside the workspace (a library file, an outside original) has no scope here."""
-    resolved = base.resolve()
+    from .core.paths import workspace_relative
+
     scopes: set[str] = set()
     for key in row.get("paths") or []:
-        path = Path(str(key))
-        path = path if path.is_absolute() else Path.cwd() / path
-        try:
-            rel_path = path.resolve().relative_to(resolved).as_posix()
-        except (ValueError, OSError):
+        text = str(key).replace("\\", "/")
+        rel_path = workspace_relative(base.name, text)  # wherever the process runs (an MCP server's cwd is not the repo)
+        if rel_path == text or rel_path.startswith("workspaces/"):  # outside the workspace (a library file, an original)
             continue
         scopes.add(layout.change_for_path(rel_path) or _PROJECT)
     return scopes
