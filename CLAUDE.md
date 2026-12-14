@@ -66,14 +66,14 @@ Gates implementados (no forzarlos): `/specs` y `/backlog` requieren ingest previ
 Forma recomendada (resuelve el intérprete solo y corre los tres pasos):
 
 ```powershell
-.\verify.ps1            # tests + /doctor + evals
-.\verify.ps1 -SkipEvals # solo tests + /doctor
+.\verify.ps1            # tier rápido (--jobs safe) + /doctor + evals
+.\verify.ps1 -SkipEvals # solo tier rápido + /doctor
 ```
 
-Equivalente manual:
+El tier completo corre en CI (`ci-full`), no en local: `--jobs safe` usa un worker por cada 1.5 GB de RAM libre (1 a 4). Equivalente manual:
 
 ```text
-python -m unittest discover -s tests
+python tools/run_tests.py --tier fast --jobs safe
 python -m sentinel /doctor
 python tests/evals/run_discovery_evals.py
 ```

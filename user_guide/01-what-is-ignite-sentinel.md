@@ -280,6 +280,8 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Brief v1 / v2** | The two brief layouts: v2 (the default for new projects) has sections §0 to §9 and two annexes and is rewritten in place as answers arrive, while v1 is the older layout with 11 sections, kept for older projects or with `/init --brief-version 1`. |
 | **Cross-read** | In a change on an existing system, reading the request against another source: the system as it is today (`/harvest --change`), the new design or prototype (`/cross`) or the request itself (`/cross`). Each finding quotes both sides word for word; a divergence or a contradiction opens a blocking question. |
 | **Change (`CHG-`)** | A recorded change to the project, created by `/sync` or by processing answers, with the list of what it affects. |
+| **Client library (`L-NN`)** | The documents several projects of one client share, stored once in `workspaces/<CLIENT>/library/` and changed only by `/library`; a project uses one by linking it (`/sources --link L-NN`). |
+| **Closed change** | A change closed with `/change --close` after its five gates pass: its brief is sealed, its stories join the project backlog, and it and its own sources become read-only. |
 | **Context pack** | A small bundle of focused context under `.sentinel/cache/packs`, so an AI assistant reads only what one task needs. |
 | **Context request (`CTX-`)** | A request for context to a domain team (technology, design, quality, frontend, backend), made with `/context-request` and tracked as `active`, `answered`, `closed` or `obsolete`. |
 | **Dashboard** | A read-only HTML page, written by `/dashboard`, that shows every project under the current folder side by side. |
@@ -298,6 +300,7 @@ For an IT or security review, see [Secure environments](19-appendix-security-adm
 | **Health** | Whether anything is in the way: `CLEAN`, or `DIRTY` when blocking gaps, hand edits or out-of-date documents need attention first. `/health` lists every finding; the `health` line of `/status` shows the same verdict: both compute it at that moment, from the same result. A line that only waits for a step (a node not yet indexed, a project with nothing loaded) is `pending`, not `DIRTY`. |
 | **Interview script** | The client-facing list of every open question with an answer form under each, written by `/export --artifact gaps --format interview`. |
 | **INVEST / SPIDR** | Story checks used by `/quality`: INVEST asks whether a story is Independent, Negotiable, Valuable, Estimable, Small and Testable, and SPIDR names ways to split a story that is too big (Spike, Paths, Interfaces, Data, Rules). |
+| **Knowledge base (KB piece)** | The typed, cited facts the project already states (decisions, terms, rules, screens, harvest entries), each a piece with a stable id; searched with `/knowledge` before asking anyone. A piece never closes a gap by itself. |
 | **LanceDB** | An optional local database that improves search in the workspace (the `memory` extra); without it Sentinel uses a built-in local index. |
 | **Lens** | A point of view used to review the evidence and classify gaps: business, product, technical, design, quality, compliance or delivery. |
 | **Maturity** | Whether discovery is ready for specs: `/maturity` answers `READY_FOR_SPECS` when no blocking gap is left, or `BLOCKED`. |

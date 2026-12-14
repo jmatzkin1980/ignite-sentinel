@@ -53,6 +53,8 @@ A **gap** is something missing, ambiguous, risky or unverifiable, written as a q
 | `PARTIALLY_CLOSED` | Some information arrived, not enough (for example "TBD"). |
 | `CLOSED` | A confirmed, real answer closed it. |
 
+**What counts as already said.** The checklist looks for words in the request. A section heading such as `## Objective` or `## Users` with a body under it answers `GAP-OBJECTIVE` or `GAP-USERS`, unless every line of the body reads as a negation ("without", "not yet", "sin"). Business rules are different: a `## Business rules` list of `BR-01`, `BR-02` rows still opens `GAP-BUSINESS-RULES`, because a client's list may be incomplete. Answer it by confirming the list is complete or adding what is missing.
+
 You do not send the client the working list of gaps. You send an **interview script**: the same open questions, blocking ones first, grouped by topic (or by person once you register who owns which topic), with a short form under each one. The client fills the form; `/resolve-gaps` reads the answers back. A gap closes only when its answer says `Decision status: confirmed` (or `not applicable`, which records something as out of scope).
 
 ### The brief
@@ -232,7 +234,7 @@ These decide which parts of the brief are required. Sentinel proposes values fro
 
 If the request is a mature brief whose rules, criteria, stories or decisions carry an id, a mention is not a resolution: the assistant goes through it element by element, with the same coverage a change gets. It writes the cross-reads with literal quotes, proposes each element with the lines it read, and you confirm; what is flagged is confirmed one by one. The confirmed rows enter the requirements table of the project and the brief transcribes them, it does not rewrite them. A request without written ids (a few lines, the usual first request), a project that already has specs, and a project on the brief v1 do not see any of this.
 
-One thing may surprise you. A mature brief is still asked what it already says: Sentinel does not read the headings of the brief (for example "Objetivo", "Usuarios") as answers, so right after `/ingest` it opens the blocking questions `GAP-OBJECTIVE`, `GAP-SCOPE` and `GAP-ACCEPTANCE`, and `/next` says *Waiting for client answers* before it offers the cross-reads. Answer them first, quoting the brief as the evidence; the page describes the behavior as it is today. In the run below, the mature brief is a Spanish file (the cross-read files use Spanish markers), so its workspace is in Spanish; the commands and the order are the same in any language.
+One thing may surprise you. A mature brief is still asked some of what it already says. An objective or users heading with a body counts as the answer ([see Gaps](#gaps)), but a body that reads as a negation does not: this brief's objective says "sin firmas en papel" ("without paper signatures"), so `/ingest` opens the blocking questions `GAP-OBJECTIVE`, `GAP-SCOPE` and `GAP-ACCEPTANCE`, and once the brief settings are confirmed `/next` says *Waiting for client answers* before it offers the cross-reads. Answer them first, quoting the brief as the evidence. In the run below, the mature brief is a Spanish file (the cross-read files use Spanish markers), so its workspace is in Spanish; the commands and the order are the same in any language.
 
 ```text
 /ingest ALTA_PROV --source ../compras/brief_alta_proveedores.md
@@ -253,7 +255,7 @@ One thing may surprise you. A mature brief is still asked what it already says: 
 
 What the real run showed:
 
-- Right after `/ingest`: 24 gaps, 3 of them blocking (`GAP-ACCEPTANCE`, `GAP-OBJECTIVE`, `GAP-SCOPE`), and `/next` named `resolve_blocking`. After the three answers, `/next` named `crosses`: *Register the cross-reads of the request ... Missing: contradicciones.* Once the prototype is loaded it asks for both reads (`diseno`, `contradicciones`).
+- Right after `/ingest`: 17 gaps, 3 of them blocking (`GAP-ACCEPTANCE`, `GAP-OBJECTIVE`, `GAP-SCOPE`), and `/next` asked to confirm the brief settings. After `/brief --profile UI --genesis brownfield-extension`: 24 gaps (the brief adds its own questions), the same 3 blocking, and `/next` named `resolve_blocking`. After the three answers, `/next` named `crosses`: *Register the cross-reads of the request ... Missing: contradicciones.* Once the prototype is loaded it asks for both reads (`diseno`, `contradicciones`).
 - Each cross-read opens its own blocking questions (here `GAP-CON-...` for the contradiction between two thresholds in the brief and `GAP-DIS-...` for the divergence with the prototype). Until they are answered `/next` goes back to *Waiting for client answers*; the extraction itself does not wait for them.
 - `/extract --proposals` recorded `RN-01`, `RN-03`, `RN-04` and `RN-05`. `/extract --confirm all` confirmed `RN-01`, `RN-04` and `RN-05` and **held** `RN-03` (the rule the brief contradicts itself on); the held one is confirmed after its question is answered. Confirmed rows came out as `REQ-EARS-002` and `REQ-EARS-003`.
 - Without `--change`, the project is the scope; `--accept-new`, `--decline-new` and the consolidation options stay with a change.
@@ -751,6 +753,21 @@ Start from a project where `GAP-USERS` is still open (before the client answered
    /gaps ALTA_PROV --id GAP-APPROVER-ABSENCE --disposition accepted
    /gaps ALTA_PROV --id GAP-AUDIT-EXPORT --disposition irrelevant --reason "out of scope for this release"
    ```
+
+4. Confirm what the knowledge base already answers.
+
+   **Tell the assistant:** "Which of the new questions does the project already answer?"
+
+   **You'll see:** The questions whose answer is a confirmed, cited piece of the [knowledge base](17-traceability-and-memory.md#the-knowledge-base-typed-pieces), each with the piece and its quote. They are left out of the client script and listed on a page for you only, `3_deliverables/exports/gaps-interview-ba.md`, written by the interview export.
+
+   **What it means:** A knowledge-base answer never closes a question by itself. If it holds, say "the KB answer for GAP-APPROVER-ABSENCE holds, accept it in my name". If it does not, the question goes to the client like any other.
+
+   ```text
+   /export ALTA_PROV --artifact gaps --format interview
+   /gaps ALTA_PROV --accept-kb GAP-APPROVER-ABSENCE --piece PIECE_ID --by "Ana"
+   ```
+
+   Sentinel checks the piece again (still current, confirmed, cited with an `F-NN` quote, and one of that question's candidates), closes the question with your name and the citation, and adds a row to `decisions.md`. Otherwise it refuses (exit 3) and says why. Questions with their own gate (the brief profile, a change's scope, change notices `GAP-CHG-*`, coverage or option questions, pre-decided questions) cannot be accepted this way. See [`gaps`](16-command-reference.md#gaps).
 
 **How you know it worked.** The assistant lists each accepted finding, and the status counts the questions by origin (`checklist_origin`, `agent_origin`, `challenge_origin`, `scrutiny_origin`).
 

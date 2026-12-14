@@ -409,6 +409,17 @@ A workspace that holds only changes has no project brief, no project specs and n
   Confirming needs a stored proposal (`/split --propose` first), and `--close` needs `--ba` and `--tech` (exit 3).
 - **A warning can say "split" while the assessment says "no split".** When the border of a change adds a new role, `/next --change` carries a warning that asks the BA to decide: split the change, or keep it as one. The split assessment is a separate check of size and signals, and it can answer that no signal is lit (`"recommendation": "no_split"`, `"why": ["no split signal lit", ...]`). Both are true: the warning asks for your decision, the assessment informs it. [Big changes in releases](09-big-changes-in-releases.md) shows both outputs in one run.
 
+### The change is closed (exit 4)
+
+A closed change is read-only, and so are its own sources. A mutating command with `--change CHG-001`, or a change to one of its rows, is refused:
+
+```text
+sentinel error: CHG-001 is closed (2026-12-10): read-only
+sentinel error: F-07 is a source of CHG-001, which is closed (2026-12-10): read-only
+```
+
+Nothing is wrong: the close froze them on purpose. New work on the same area goes into a new change ("Open a change for ALTA_PROV: ..."); a row that lives in the project's own folders stays editable. To hand the change's brief out again, ask for its export: `/export ALTA_PROV --artifact brief --change CHG-001` gives the copy sealed at close, byte for byte. If that sealed file is missing or was edited, the export refuses rather than re-render it. A change whose close recorded no hash (an earlier version closed it) gets its copy marked `verified: false`. See [closing a change in page 08](08-consolidate-and-deliver-a-change.md#5-quality-of-the-change-stories).
+
 ### The validation or the installation check is not green (exit 5)
 
 **Tell the assistant:** "Validate ALTA_PROV."

@@ -15,6 +15,7 @@ The examples use the supplier registration project, `ALTA_PROV`, with its specs 
 | "Add the notes of the steering meeting to ALTA_PROV: ../compras/meeting-notes.md." | [Something changed after a meeting or an email](#something-changed-after-a-meeting-or-an-email) |
 | "This board note may reverse a decision we already confirmed: ../compras/board-note.md. Analyse it with quotes and register it." | [A late change to something already confirmed](#a-late-change-to-something-already-confirmed) |
 | "The client sent a new version of the request for CHG-001." | [A new version of a document for a change](#a-new-version-of-a-document-for-a-change) |
+| "Purchasing sent version 2 of the supplier catalogue that every COMPRAS project links." | [A new version of a shared library document](#a-new-version-of-a-shared-library-document) |
 | "Add the steering minutes. They disagree with the client's reply." | [Two sources contradict each other](#two-sources-contradict-each-other) |
 | "Retire the client's reply F-08: the steering minutes, F-09, replaced it." | [A source was wrong or is outdated](#a-source-was-wrong-or-is-outdated) |
 | "The sponsor sent a note that changes the scope. Update the backlog." | [The scope changes after the backlog exists](#the-scope-changes-after-the-backlog-exists) |
@@ -171,6 +172,26 @@ When the client sends a new version of the request, a prototype or the baseline 
 ```
 
 The claims of the cross-reads whose quotes are still word for word in the new version are carried over with their question and answer. The ones whose quote moved, and the elements that are new, changed or removed, are listed in `4_changes/CHG-001/2_work/sync_report.md` with the exact commands to read again. The next real step is the delta cross-read (`crosses`), not the extraction; the whole walk is on [page 07](07-open-a-change.md#a-new-source-arrives-halfway). `--analysis` and `--digest` do not go with `--change`. The same content as a source already loaded is "nothing new". Documents that belong only to the change live in `4_changes/CHG-001/1_sources/<kind>/` (a request in `request/` gets the role `pedido`, a design in `design/` gets `diseno_nuevo`); a project document the change uses, such as the baseline in `1_sources/technology/`, is not copied: `/sources ALTA_PROV --load PATH --role linea_de_base --change CHG-001` records the role where the file is. Without `--source` Sentinel scans the source folders and loads the files not yet registered: confirm with the BA which change they belong to.
+
+## A new version of a shared library document
+
+A document that several projects of one client use (a supplier catalogue, a SAD) lives once in the client library, `workspaces/COMPRAS/library/`, and each project links it ([the client library](14-what-each-step-produces.md#the-client-library)). A new version goes into the library, not into a project.
+
+**Tell the assistant:** "Purchasing sent version 2 of the supplier catalogue that every COMPRAS project links: ../compras/catalogo-v2.md."
+
+```text
+/library COMPRAS --version L-01 ../compras/catalogo-v2.md
+```
+
+**What happens.** The old `L-01` row is `superseded` by the new one. Every project with a current row linked to it gets a candidate new version of that row: nothing in a project changes yet. The result lists the candidates per project and, under `confirm_with`, the command each BA runs:
+
+```text
+/sources ALTA_PROV --id F-04 --superseded-by F-11
+```
+
+Until that BA confirms, the project keeps citing the old version. If a third version arrives first, only the newest candidate stays pending; the older one is marked `superseded`, so a project never has two versions waiting. A project whose linked row belongs to a closed change is skipped with a note: a closed change's sources are read-only ([page 08](08-consolidate-and-deliver-a-change.md)).
+
+A `.docx` in the library is read through its redacted text extraction, kept with the library; the unredacted original stays on your machine and never reaches memory, the knowledge base or an export.
 
 ## Two sources contradict each other
 

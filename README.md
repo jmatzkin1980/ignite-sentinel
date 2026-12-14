@@ -55,7 +55,9 @@ The commands behind the first sentence are `/init ALTA_PROV`, `/ingest ALTA_PROV
 ## Good to know
 
 - **One folder per client, one workspace per project.** The folder you open is the root; each `/init` adds a project under `workspaces/<CLIENT>/projects/`, `_own` unless you pass `/init ALTA_PROV --client COMPRAS`, and `/dashboard` shows every project of that root, grouped by client. See [organizing folders](user_guide/03-first-project.md#organizing-folders-one-per-client-one-workspace-per-project).
-- **Your files go in `1_sources/`.** Each project keeps what you bring in `1_sources/<kind>/`: `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product` or `quality`. Drop a file in its folder and `/sync` registers it where it is; a file from elsewhere goes in with `/sync ALTA_PROV --source FILE --kind meetings`. A workspace made by a version before 0.55 moves to this layout once with `/migrate ALTA_PROV`.
+- **Your files go in `1_sources/`.** Each project keeps what you bring in `1_sources/<kind>/`: `request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product` or `quality`. Drop a file in its folder and `/sync` registers it where it is; a file from elsewhere goes in with `/sync ALTA_PROV --source FILE --kind meetings`. A workspace made by a version before 0.55, or a 0.55.0 one with open changes, moves to the current layout once with `/migrate ALTA_PROV --apply` (without `--apply` it only reports).
+- **Documents a client's projects share live once, in its library.** Say "put the supplier catalogue in the COMPRAS library" and each project links it instead of copying it. A new version reaches every linked project as a candidate its BA confirms; nothing changes silently. See [the client library](user_guide/14-what-each-step-produces.md#the-client-library).
+- **A closed change is frozen.** Once "CHG-001 is done: close it" passes its checks, the change, its sources and its sealed brief are read-only; exporting its brief again hands out the sealed copy. See [closing a change in page 08](user_guide/08-consolidate-and-deliver-a-change.md#5-quality-of-the-change-stories).
 - **Do not edit Sentinel's documents by hand.** The brief, the gaps list, the specs and the backlog change only through their command; fix the answer or the evidence instead. See [what you may edit](user_guide/01-what-is-ignite-sentinel.md#what-you-may-edit).
 - **Updates.** With the plugin, a new release arrives through **Update marketplace** in `/plugin`; see [updating the plugin](user_guide/18-appendix-integrations.md#updating-the-plugin).
 - **The assistant closes with a choice.** When something waits on you, it ends with one question and a few options, the recommended one first. Pick one or answer in your own words; picking never closes a gap for you.
@@ -94,7 +96,7 @@ You rarely type these: ask in your own words and the assistant runs them. The [c
 - **From request to brief:** `/ingest`, `/sync`, `/sources`, `/gaps`, `/resolve-gaps`, `/annotate`, `/challenge`, `/scrutinize`, `/assume`, `/stakeholders`, `/harvest`, `/cross`, `/extract`, `/maturity`, `/brief`, `/context-request`, `/split`, `/prototype`, `/change` (close a finished change).
 - **From brief to backlog:** `/specs`, `/compose`, `/self-review`, `/backlog`, `/refine-backlog`, `/backlog-status`, `/story-status`, `/implementation-feedback`, `/quality`.
 - **Check, find and show:** `/status`, `/next`, `/health`, `/validate`, `/trace`, `/reindex`, `/retrieve`, `/knowledge`, `/view`, `/export`.
-- **Knowledge base:** `/knowledge` searches, lists and traces the typed, cited pieces the project already states (decisions, terms, rules, screens, harvest entries). Search it before asking the client: evidence `none` means open a gap, never answer. See [Traceability and memory](user_guide/17-traceability-and-memory.md#the-knowledge-base-typed-pieces).
+- **Knowledge base:** `/knowledge` searches, lists and traces the typed, cited pieces the project already states (decisions, terms, rules, screens, harvest entries). Search it before asking the client: evidence `none` means open a gap, never answer. See [Traceability and memory](user_guide/17-traceability-and-memory.md#the-knowledge-base-typed-pieces).
 
 ## For IT and security
 
@@ -104,7 +106,7 @@ You rarely type these: ask in your own words and the assistant runs them. The [c
 - [Admin guide](user_guide/19-appendix-security-admin.md#admin-guide-claude-code-plugin-under-managed-settings): managed settings, version pinning, retention, audit trail. All of it is on [one appendix page](user_guide/19-appendix-security-admin.md).
 - [Security policy](SECURITY.md): how to report a vulnerability, supported versions.
 
-Contributing to the framework itself? See [MAINTAINERS.md](MAINTAINERS.md). Release history: [CHANGELOG.md](CHANGELOG.md).
+Contributing to the framework itself? See [MAINTAINERS.md](MAINTAINERS.md); the local check is `.\verify.ps1` (`./verify.sh`), which runs the fast test tier sized to your free memory, `/doctor` and the evals, while the full tier runs in CI. Release history: [CHANGELOG.md](CHANGELOG.md).
 
 ## License
 
