@@ -463,6 +463,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         pm = load_source_manifest(project_id)
         row = find_row(pm, source_id)
         created: list[Path] = []
+        overwritten: list[tuple[Path, bytes]] = []  # files a step replaced: a rollback writes their old bytes back
         old_key = source_key(source)
         try:
             if plan["twin_file"] is None:
@@ -486,7 +487,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
             lm["sources"][library_key(destination)] = {"path": library_key(destination), "hash": digest, "status": "library",
                                                        "source_id": lrow["id"], "last_processed_at": utc_now()}
             if source.suffix.lower() not in (".md", ".txt", ".html", ".htm"):
-                created += _extract_into_library(client, lrow["id"], destination, project_id)
+                created += _extract_into_library(client, lrow["id"], destination, project_id, overwritten)
             link_row(row, client, lrow, library_key(destination))
             records = pm.setdefault("sources", {})
             if old_key in records:  # the registered file is now the library's: the record follows it, like a reclassify
@@ -496,6 +497,11 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         except BaseException:
             for path in reversed(created):
                 _discard(path, root)
+            for path, data in overwritten:
+                try:
+                    write_bytes(path, data, root=root)
+                except OSError:
+                    pass
             if plan["media"] is not None and plan["twin_file"] is None and plan["media_target"].is_dir():
                 _discard_tree(plan["media_target"], root)  # the folder this call created (a pre-existing one is refused earlier)
             write_json(layout.library_manifest_path(client), snapshots[0], root=root)
@@ -522,23 +528,35 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
     return result
 
 
-def _extract_into_library(client: str, library_id: str, path: Path, project_id: str) -> list[Path]:
-    """A binary promoted (a `.docx`) carries its extraction as library state, redacted like the project's; every
-    library reader takes its text from there (`linked_text`). Returns the files it created (the extraction and its
-    images), so a failed promote takes them back; a file already there (a twin row's) is not listed."""
-    from .core.paths import workspace_path
-    from .secrets_scan import detect_secrets, extraction_path, load_allowlist, redact
+def _extract_into_library(client: str, library_id: str, path: Path, project_id: str,
+                          saved: list[tuple[Path, bytes]]) -> list[Path]:
+    """A binary promoted (a `.docx`) carries its extraction as library state; every library reader takes its text from
+    there (`linked_text`). Returns the files it created (the extraction and its images) and adds to `saved` the bytes
+    of each file it overwrote, so a failed promote takes the new ones back and restores the old ones.
+
+    The library serves every project of the client, so no project's allowlist applies to it: a document with a secret
+    (one the project let through) is refused, exit 3, nothing kept - the same as a binary with secrets added in place.
+    A twin row whose extraction is already valid for these bytes keeps it as it is (it is shared, never rewritten)."""
+    from .secrets_scan import detect_secrets, extraction_path, read_extraction, redact
     from .source_formats import read_source
 
     root = layout.library_root(client)
     target = extraction_path(root, library_id)
     media = layout.artifact_path(root, "extracted_media", name=library_id)
-    before = {target} if target.exists() else set()
+    extracted = read_source(path)  # no images written yet: the checks come first
+    if detect_secrets(extracted.text):
+        raise InputError(f"{path.name} is a document with a secret (the project's allowlist let it through): the client "
+                         "library is shared by every project of the client, so it cannot be promoted as a binary",
+                         next_step=f"/library {client} --add FILE --kind KIND with a copy of the document from outside the "
+                                   "library: its redacted text is what is registered; then /sources PROJECT --link L-NN")
+    if read_extraction(root, library_id, path) is not None:
+        return []
+    before = {found for found in [target, *(media.rglob("*") if media.is_dir() else [])] if found.is_file()}
+    saved += [(found, found.read_bytes()) for found in sorted(before)]
     if media.is_dir():
-        before |= {child for child in media.rglob("*")} | {media}
+        before.add(media)
     extracted = read_source(path, media_stem=library_id)
-    allowed = load_allowlist(workspace_path(project_id))  # what the project let through stays let through
-    text = redact(extracted.text, detect_secrets(extracted.text, allowed))
+    text = redact(extracted.text, detect_secrets(extracted.text))  # no allowlist: the library is client-wide
     _store_extraction(root, library_id, path, extracted, text)
     written = [target] if target.exists() else []
     if media.is_dir():

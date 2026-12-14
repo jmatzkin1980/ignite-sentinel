@@ -237,18 +237,29 @@ class TestLinkedExport(unittest.TestCase):
     def test_export_carries_the_extraction_text_never_the_binary(self) -> None:
         with workdir():
             base = _client_project()
-            _linked_docx()
+            _project_row, lrow = _linked_docx()
+            # a linked text file with the same stem in the same kind: the two bundled files never collide
+            notes = Path("outside") / "relevamiento.md"
+            notes.parent.mkdir(exist_ok=True)
+            notes.write_text("# Notas del relevamiento\n\nNotas en texto del alta de proveedores.\n", encoding="utf-8")
+            text_row = ok("library", CLIENT, "--add", str(notes.resolve()), "--kind", "technology").json["library_row"]
+            ok("sources", PA, "--link", text_row["id"])
             res = ok("export", PA, "--artifact", "gaps")
             exports = base / "3_deliverables" / "exports"
-            bundled = exports / "linked" / "technology" / "relevamiento.md"
+            bundled = exports / "linked" / "technology" / f"relevamiento.{lrow['id']}.md"
             self.assertTrue(bundled.is_file())
             self.assertIn(QUOTE, bundled.read_text(encoding="utf-8"))
             self.assertNotIn("sentinel-extraction", bundled.read_text(encoding="utf-8"))  # the header stays in state
+            text_copy = exports / "linked" / "technology" / Path(text_row["paths"][0]).name
+            self.assertIn("Notas en texto", text_copy.read_text(encoding="utf-8"))
+            self.assertNotEqual(text_copy, bundled)
             self.assertEqual([p for p in exports.rglob("*.docx")], [])
-            self.assertIn(bundled.as_posix(), {Path(p).as_posix() for p in res.json["linked"]})
+            listed = {Path(p).as_posix() for p in res.json["linked"]}
+            self.assertIn(bundled.as_posix(), listed)
+            self.assertIn(text_copy.as_posix(), listed)
             index = (exports / "linked" / "LINKED.md").read_text(encoding="utf-8")
             self.assertIn("extraction", index)
-            self.assertIn("linked/technology/relevamiento.md", index)
+            self.assertIn(f"linked/technology/relevamiento.{lrow['id']}.md", index)
 
     def test_a_linked_binary_without_a_valid_extraction_is_not_bundled(self) -> None:
         with workdir():
@@ -366,6 +377,123 @@ class TestOriginalsNeverLeak(unittest.TestCase):
                         self.assertNotIn(CANARY, path.read_bytes().decode("utf-8", "ignore"), path.as_posix())
                         self.assertNotIn("originals", path.as_posix())
                 self.assertFalse((LIBRARY / ".sentinel" / "cache" / "originals").exists())
+
+
+def _library_tree_text() -> str:
+    """Every file of the client library, cache included, read as text."""
+    return "\n".join(p.read_bytes().decode("utf-8", "ignore") for p in LIBRARY.rglob("*") if p.is_file())
+
+
+class TestPromoteRedaction(unittest.TestCase):
+    """Fix round 1 (security review): what a promote writes to the client-wide library is redacted for every project."""
+
+    def test_a_docx_with_a_secret_is_promoted_only_as_its_redacted_text(self) -> None:
+        for backend in _backends():
+            with self.subTest(backend=backend), workdir(), _backend_env(backend):
+                if backend != "json":
+                    os.environ.pop("SENTINEL_MEMORY_BACKEND", None)
+                base = _client_project()
+                make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={CANARY}", QUOTE])
+                ok("sync", PA)
+                row = row_with_path(registry(PA), "1_sources/technology/conexion.docx")  # the binary's path is an alias
+                res = ok("library", CLIENT, "--promote", PA, row["id"])
+                self.assertTrue(res.json["library_row"]["paths"][0].endswith("conexion.md"))
+                self.assertNotIn(CANARY, _library_tree_text())
+                self.assertIn(QUOTE, _library_tree_text())  # control: the document's text did reach the library
+                ok("reindex", PA, "--full")
+                self.assertTrue(_stored_row_chunks(row["id"]))  # control: indexed
+                self.assertNotIn(CANARY, _memory_texts(base))
+                ok("export", PA, "--artifact", "gaps")
+                bundled = list((base / "3_deliverables" / "exports" / "linked").rglob("*.md"))
+                self.assertTrue([p for p in bundled if QUOTE in p.read_text(encoding="utf-8")])
+                for path in bundled:
+                    self.assertNotIn(CANARY, path.read_text(encoding="utf-8"), path.as_posix())
+
+    def test_a_binary_the_project_allowlisted_a_secret_in_is_refused(self) -> None:
+        from sentinel.secrets_scan import fingerprint
+
+        with workdir():
+            base = _client_project()
+            (base / "secrets_allowlist.txt").write_text(f"{fingerprint(CANARY)}  # vendor sample key\n", encoding="utf-8")
+            docx = make_docx(base / "1_sources" / "technology" / "conexion.docx", ["Conexion del batch", f"password={CANARY}", QUOTE])
+            ok("sync", PA)
+            row = row_with_path(registry(PA), "1_sources/technology/conexion.docx")
+            self.assertTrue(docx.is_file(), "the project let the secret through: the binary is its own source")
+            before = json.dumps(registry(PA), sort_keys=True)
+            res = cli("library", CLIENT, "--promote", PA, row["id"])
+            self.assertEqual(res.code, 3)
+            self.assertIn("secret", res.err)
+            self.assertIn(f"/library {CLIENT} --add", res.err)  # the redaction path to take
+            self.assertTrue(docx.is_file())  # nothing moved
+            self.assertEqual(json.dumps(registry(PA), sort_keys=True), before)
+            self.assertNotIn(CANARY, _library_tree_text())  # no raw extraction, no copy
+            self.assertFalse([p for p in (LIBRARY / "1_sources").rglob("*") if p.is_file()] if (LIBRARY / "1_sources").exists() else [])
+
+    def _twin(self) -> tuple[dict, dict, Path]:
+        """L-01 is a library .docx registered in place; the project holds the same bytes as its own row."""
+        import shutil as _shutil
+
+        base = _client_project()
+        lrow = _library_docx()
+        _shutil.copy(LIBRARY / "1_sources" / "technology" / "relevamiento.docx", base / "1_sources" / "technology" / "relevamiento.docx")
+        ok("sync", PA)
+        return row_with_path(registry(PA), "1_sources/technology/relevamiento.docx"), lrow, \
+            LIBRARY / ".sentinel" / "state" / "extracted" / f"{lrow['id']}.md"
+
+    def test_a_twin_promote_keeps_the_shared_valid_extraction(self) -> None:
+        with workdir():
+            row, lrow, extraction = self._twin()
+            marked = extraction.read_text(encoding="utf-8") + "\nLinea que solo tiene la extraccion compartida.\n"
+            extraction.write_text(marked, encoding="utf-8")  # still valid (same header): a rewrite would drop the line
+            res = ok("library", CLIENT, "--promote", PA, row["id"])
+            self.assertEqual(res.json["library_row"]["id"], lrow["id"])
+            self.assertEqual(extraction.read_text(encoding="utf-8"), marked)
+
+    def test_a_failed_twin_promote_restores_the_previous_extraction(self) -> None:
+        from sentinel import sources
+
+        with workdir():
+            row, lrow, extraction = self._twin()
+            _stale(extraction)  # a stale one is rewritten by the promote...
+            stale = extraction.read_bytes()
+            real = sources.save_source_manifest
+            calls = []
+
+            def flaky(project_id, manifest):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise RuntimeError("boom")
+                return real(project_id, manifest)
+
+            with mock.patch.object(sources, "save_source_manifest", flaky):  # injects: a failure after the rewrite
+                self.assertEqual(cli("library", CLIENT, "--promote", PA, row["id"]).code, 1)
+            self.assertEqual(extraction.read_bytes(), stale)  # ...and a failed promote puts it back
+            ok("library", CLIENT, "--promote", PA, row["id"])
+            self.assertNotEqual(extraction.read_bytes(), stale)
+            self.assertIn(QUOTE, extraction.read_text(encoding="utf-8"))
+
+
+class TestExtractionIds(unittest.TestCase):
+    def test_only_row_ids_name_an_extraction(self) -> None:
+        from sentinel.library import linked_text
+        from sentinel.secrets_scan import extraction_path, read_extraction, stored_text
+        from sentinel.workspace import workspace_path
+
+        with workdir():
+            base = _client_project()
+            project_row, lrow = _linked_docx()
+            docx = Path(lrow["paths"][0])
+            for bad in ("../L-01", "L-01/../../x", "L-1", "X-01", "", "L-01.md"):
+                with self.assertRaises(ValueError):
+                    extraction_path(base, bad)
+                self.assertIsNone(read_extraction(LIBRARY, bad, docx))
+                self.assertIsNone(stored_text(LIBRARY, bad, docx))
+            self.assertIsNotNone(read_extraction(LIBRARY, lrow["id"], docx))  # control
+            manifest_path = base / ".sentinel" / "state" / "source_manifest.json"
+            manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+            forged = next(r for r in manifest["registry"] if r["id"] == project_row["id"])
+            forged["link"]["library_id"] = "../extracted/L-01"
+            self.assertIsNone(linked_text(workspace_path(PA), forged))
 
 
 if __name__ == "__main__":
