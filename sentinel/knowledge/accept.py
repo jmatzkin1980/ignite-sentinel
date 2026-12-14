@@ -11,6 +11,16 @@ reason ``kb_accept`` and a note naming who accepted it, the piece and its citati
 writes a decision row in ``decisions.md`` (``materialize_resolution_decisions``, the one /resolve-gaps writes), a
 change indexes its decisions from its gap rows (as ``accept_prior_decision`` does). The side file keeps the acceptance
 next to the lookup, and the BA-only interview page drops the gap (removed when nothing is left to confirm).
+
+"Match" means the candidate recorded when the gap was looked up (``record_lookups``, once, when the gap opened): the KB
+is never searched again at accept time. A gap that has its own closure path is refused with that path (``dedicated``):
+the brief settings (``/brief``), a change's ``GAP-SCOPE`` (the border block), a late change ``GAP-CHG-*``
+(``--disposition``), a conflict ``GAP-CHQ-*`` or coverage ``GAP-COV-*`` question and any question that offers options
+(an option letter in ``/resolve-gaps``), and a ``PRE_DECIDED`` question (``--accept-prior``). ``record_lookups``
+records no candidate for those gaps either.
+
+The writes are all or nothing: every file the command touches is read first and, if any step after the first write
+fails, written back as it was (removed if it did not exist), so a retry starts from the same state.
 """
 from __future__ import annotations
 
@@ -18,7 +28,7 @@ import re
 from typing import Any
 
 from ..core import layout
-from ..core.io import write_json
+from ..core.io import remove, write_bytes, write_json
 from ..core.paths import workspace_path
 from ..core.time import utc_now
 from ..errors import GateRefusal, InputError
@@ -45,6 +55,12 @@ TEXT = {
         "note": "aceptado por {by} desde la base de conocimiento: {piece} {cite}",
         "decision": "[kb_accept] {piece} {cite}",
         "message": "{gap} cerrado: {by} aceptó {piece} ({cite})",
+        "dedicated": "{gap} se cierra por su propio camino, no con una respuesta de la base de conocimiento: {why}.",
+        "why_settings": "son los ajustes del brief, los decide el BA con /brief",
+        "why_scope": "es el borde del cambio: se responde con el bloque Borde en /resolve-gaps",
+        "why_disposition": "es un cambio tardío: se acepta o rechaza con --disposition",
+        "why_options": "pide elegir una opción: se responde con la letra en /resolve-gaps",
+        "why_prior": "ya tiene una decisión previa: se confirma con --accept-prior o se responde con /resolve-gaps",
     },
     "en": {
         "by": "/gaps --accept-kb needs --by NAME: who on the team accepts the knowledge base's answer.",
@@ -63,6 +79,12 @@ TEXT = {
         "note": "accepted by {by} from the knowledge base: {piece} {cite}",
         "decision": "[kb_accept] {piece} {cite}",
         "message": "{gap} closed: {by} accepted {piece} ({cite})",
+        "dedicated": "{gap} closes through its own path, not with a knowledge-base answer: {why}.",
+        "why_settings": "it holds the brief settings, which the BA decides with /brief",
+        "why_scope": "it is the change's border: answer it with the Border block in /resolve-gaps",
+        "why_disposition": "it is a late change: accept or reject it with --disposition",
+        "why_options": "it asks to pick an option: answer it with the letter in /resolve-gaps",
+        "why_prior": "an earlier decision already answers it: confirm it with --accept-prior or answer it with /resolve-gaps",
     },
 }
 
@@ -86,6 +108,55 @@ def _check_by(by: str, text: dict[str, str]) -> str:
     if _mentions_any(name.lower(), AGENT_OWNER_TOKENS):
         raise InputError(text["by_agent"].format(by=name))
     return name
+
+
+def dedicated_closure(gap: dict, change_id: str | None = None) -> str | None:
+    """The reason key (``why_*``) when ``gap`` closes only through its own command, else None. Also used by
+    ``candidates.record_lookups``: such a gap never gets a KB candidate."""
+    from ..brief_schema import SETTINGS_GAP_ID
+    from ..gaps import PRE_DECIDED
+    from ..gaps.render import question_option_labels
+
+    gap_id = str(gap.get("id") or "").strip().strip("`").upper()
+    if gap_id == SETTINGS_GAP_ID:
+        return "why_settings"
+    if change_id and gap_id == "GAP-SCOPE":
+        return "why_scope"
+    if gap_id.startswith("GAP-CHG-"):
+        return "why_disposition"
+    if gap_id.startswith(("GAP-CHQ-", "GAP-COV-")) or question_option_labels(str(gap.get("question") or "")):
+        return "why_options"
+    if str(gap.get("status") or "").strip("`").upper() == PRE_DECIDED:
+        return "why_prior"
+    return None
+
+
+def _dedicated_step(why: str, project_id: str, gap_id: str, change_id: str | None) -> str:
+    flag = f" --change {change_id}" if change_id else ""
+    if why == "why_settings":
+        return f"/brief {project_id} --profile PROFILE --genesis GENESIS"
+    if why == "why_disposition":
+        return f"/gaps {project_id} --id {gap_id} --disposition accepted|rejected --reason TEXT"
+    if why == "why_prior":
+        return f"/gaps {project_id}{flag} --id {gap_id} --accept-prior"
+    return f"/resolve-gaps {project_id} --source ANSWERS.md{flag}"
+
+
+class _Snapshot:
+    """The bytes of every file a command may write, to put back if a later step fails (None = it did not exist)."""
+
+    def __init__(self, paths) -> None:
+        self.saved = {}
+        for path in paths:
+            if path is not None and path not in self.saved:
+                self.saved[path] = path.read_bytes() if path.is_file() else None
+
+    def restore(self) -> None:
+        for path, data in self.saved.items():
+            if data is None:
+                remove(path)
+            else:
+                write_bytes(path, data)
 
 
 def surviving_citation(project_id: str, row: dict[str, Any]) -> dict[str, Any] | None:
@@ -137,6 +208,10 @@ def accept_kb_candidate(project_id: str, gap_id: str, piece_id: str, by: str, ch
         raise InputError(text["unknown_gap"].format(gap=gap_id, rel=rel), next_step=f"/status {project_id}{change_flag}")
     if str(row.get("status", "")).strip("`").upper() == "CLOSED":
         raise InputError(text["closed"].format(gap=gap_id), next_step=f"/status {project_id}{change_flag}")
+    why = dedicated_closure(row, change_id)
+    if why:
+        raise InputError(text["dedicated"].format(gap=gap_id, why=text[why]),
+                         next_step=_dedicated_step(why, project_id, gap_id, change_id))
     live = next((r for r in pieces.load_ledger(project_id).get("pieces", []) if r.get("piece_id") == piece_id), None)
     if live is None:
         raise InputError(text["no_piece"].format(piece=piece_id), next_step=answer_step)
@@ -159,24 +234,39 @@ def accept_kb_candidate(project_id: str, gap_id: str, piece_id: str, by: str, ch
     row["status"] = "CLOSED"
     row["closure_reason"] = KB_ACCEPT_ORIGIN
     row["resolution_note"] = text["note"].format(by=name, piece=piece_id, cite=shown)
-    acceptance = {"piece_id": piece_id, "by": name, "at": utc_now(), "citation": {
+    quote = " ".join(str(cite.get("quote") or "").split())
+    acceptance = {"piece_id": piece_id, "by": name, "at": utc_now(), "answer": quote, "citation_text": shown, "citation": {
         k: cite.get(k) for k in ("source_id", "path", "line_start", "line_end", "quote")}}
     lookups[gap_id] = {**entry, "accepted": acceptance}
 
     from ..crosses.record import _save_change_gaps
+    from ..export import _export_file
 
-    _save_change_gaps(project_id, change_id, path, rows)
     side = candidates.candidates_path(base, change_id)
-    if side is not None:
-        write_json(side, lookups)
+    touched = [path, layout.artifact_path(base, "state"), side, layout.artifact_path(base, "graph"),
+               _export_file(base, "gaps-interview-ba.md", change_id)]
+    if change_id:
+        from ..decision_conflicts import superseded_path
+
+        touched.append(superseded_path(base, change_id))
+    else:
+        touched += [layout.artifact_path(base, "decisions"), layout.artifact_path(base, "brief")]
+    snapshot = _Snapshot(touched)
     result: dict[str, Any] = {"project_id": project_id, **({"change_id": change_id} if change_id else {}),
                               "action": "accept_kb", "gap_id": gap_id, "piece_id": piece_id, "by": name,
                               "citation": shown, "closure_reason": KB_ACCEPT_ORIGIN}
-    if change_id:
-        result.update(_finish_change(project_id, change_id))
-    else:
-        result.update(_finish_project(project_id, row, name, piece_id, shown, text))
-    ba_page = refresh_ba_page(project_id, change_id)
+    try:
+        _save_change_gaps(project_id, change_id, path, rows)
+        if side is not None:
+            write_json(side, lookups)
+        if change_id:
+            result.update(_finish_change(project_id, change_id))
+        else:
+            result.update(_finish_project(project_id, row, name, piece_id, shown, text))
+        ba_page = refresh_ba_page(project_id, change_id)
+    except BaseException:
+        snapshot.restore()  # all or nothing: a retry starts from the state before this command
+        raise
     if ba_page is not None:
         result["ba_page"] = ba_page
     result["message"] = text["message"].format(gap=gap_id, by=name, piece=piece_id, cite=shown)

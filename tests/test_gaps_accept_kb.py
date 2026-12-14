@@ -61,6 +61,18 @@ class AcceptCase(KBCandidatesCase):
                 row.update(fields)
         candidates.pieces.save_ledger(PID, ledger)
 
+    def snapshot(self, change: str | None = None) -> dict:
+        """The bytes of every file an acceptance writes (None when absent)."""
+        from sentinel.decision_conflicts import superseded_path
+        from sentinel.export import _export_file
+
+        base = workspace_path(PID)
+        paths = [changes.change_gaps_path(base, change) if change else layout.artifact_path(base, "gaps"),
+                 layout.artifact_path(base, "state"), candidates.candidates_path(base, change), layout.artifact_path(base, "graph"),
+                 _export_file(base, "gaps-interview-ba.md", change)]
+        paths += [superseded_path(base, change)] if change else [layout.artifact_path(base, "decisions"), layout.artifact_path(base, "brief")]
+        return {str(p): (p.read_bytes() if p.is_file() else None) for p in paths}
+
     def ba_page(self, change: str | None = None) -> Path:
         from sentinel.export import _export_file
 
@@ -219,6 +231,85 @@ class AcceptChange(AcceptCase):
         code, _ = self.accept("--change", CID, gap="GAP-APROBADOR-MONTO", piece=CHANGE_PIECE)
         self.assertEqual(code, 4)  # the closed-change read-only guard of every mutating command
         self.assertEqual(self.status("GAP-APROBADOR-MONTO", CID), "OPEN")
+
+
+    def test_change_brief_reads_the_accepted_answer_as_a_plain_closure(self):
+        from sentinel.compilers.change_brief import collect_change_brief_inputs
+
+        code, out = self.accept("--change", CID, gap="GAP-APROBADOR-MONTO", piece=CHANGE_PIECE)
+        self.assertEqual(code, 0, out)
+        gap = next(g for g in collect_change_brief_inputs(PID, CID, extraction=False)["gaps"] if g["id"] == "GAP-APROBADOR-MONTO")
+        self.assertEqual((gap["owner"], gap["evidence"]), ("Ana Compras", out["citation"]))
+        self.assertTrue(gap["answer"])
+        self.assertIn(gap["answer"], out["citation"])  # the verbatim quote of the accepted piece
+
+    def test_change_failure_after_the_first_write_leaves_nothing_half_done(self):
+        before = self.snapshot(CID)
+        with mock.patch("sentinel.decision_memory.index_change_decisions", side_effect=RuntimeError("boom")):
+            with self.assertRaises(RuntimeError):
+                accept.accept_kb_candidate(PID, "GAP-APROBADOR-MONTO", CHANGE_PIECE, "Ana Compras", change_id=CID)
+        self.assertEqual(self.snapshot(CID), before)
+        self.assertEqual(self.accept("--change", CID, gap="GAP-APROBADOR-MONTO", piece=CHANGE_PIECE)[0], 0)  # a retry succeeds
+        self.assertEqual(self.status("GAP-APROBADOR-MONTO", CID), "CLOSED")
+
+
+class Atomicity(AcceptCase):
+    def test_failure_after_the_first_write_leaves_nothing_half_done(self):
+        from sentinel.export import export_interview
+
+        self.annotate(LEGAL)
+        export_interview(PID, "gaps")
+        before = self.snapshot()
+        for target in ("sentinel.gap_resolution.materialize_resolution_decisions",  # right after the gap row is saved
+                       "sentinel.knowledge.accept.refresh_ba_page"):  # the last step: decision row and graph written
+            with self.subTest(target=target), mock.patch(target, side_effect=RuntimeError("boom")):
+                with self.assertRaises(RuntimeError):
+                    accept.accept_kb_candidate(PID, "GAP-NOMBRE-LEGAL", PIECE, "Ana Compras")
+                self.assertEqual(self.snapshot(), before)
+        code, out = self.accept()  # a retry is not refused as "already closed"
+        self.assertEqual(code, 0, out)
+        self.assertEqual(self.status("GAP-NOMBRE-LEGAL"), "CLOSED")
+
+
+class DedicatedGaps(AcceptCase):
+    def test_gaps_with_their_own_path_are_named(self):
+        cases = {("GAP-BRIEF-PROFILE", None): "why_settings", ("GAP-SCOPE", CID): "why_scope",
+                 ("GAP-CHG-3F9A1C", None): "why_disposition", ("GAP-CHQ-001", CID): "why_options",
+                 ("GAP-COV-001", None): "why_options", ("GAP-SCOPE", None): None, ("GAP-NOMBRE-LEGAL", None): None}
+        for (gap_id, change), why in cases.items():
+            self.assertEqual(accept.dedicated_closure({"id": gap_id, "status": "OPEN", "question": "¿Qué?"}, change), why, gap_id)
+        self.assertEqual(accept.dedicated_closure({"id": "GAP-X", "question": "¿(A) uno o (B) otro?"}), "why_options")
+        self.assertEqual(accept.dedicated_closure({"id": "GAP-X", "status": "PRE_DECIDED", "question": "¿Qué?"}, CID), "why_prior")
+
+    def test_an_option_question_is_refused_and_never_gets_a_candidate(self):
+        options = {**LEGAL, "id": "GAP-NOMBRE-OPCION", "question": LEGAL["question"] + " (A) la razón social o (B) el nombre de fantasía"}
+        self.annotate(options)
+        entry = candidates.load_lookups(workspace_path(PID))["GAP-NOMBRE-OPCION"]
+        self.assertEqual((entry["pieces"], entry.get("dedicated")), ([], True))
+        # even with a candidate written into the side file by hand, the dedicated path wins
+        side = candidates.candidates_path(workspace_path(PID), None)
+        stored = candidates.load_lookups(workspace_path(PID))
+        stored["GAP-NOMBRE-OPCION"] = {**entry, "pieces": [PIECE]}
+        side.write_text(json.dumps(stored, ensure_ascii=False), encoding="utf-8")
+        with self.assertRaises(InputError) as caught:
+            accept.accept_kb_candidate(PID, "GAP-NOMBRE-OPCION", PIECE, "Ana Compras")
+        self.assertIn("opción", str(caught.exception))
+        self.assertIn("/resolve-gaps", caught.exception.next_step)
+        self.assertEqual(self.accept(gap="GAP-NOMBRE-OPCION")[0], 3)
+
+    def test_the_brief_settings_gap_points_at_brief(self):
+        from sentinel.crosses.record import _save_change_gaps
+
+        path = layout.artifact_path(workspace_path(PID), "gaps")
+        rows = [g for g in self.rows() if g["id"] not in ("NONE", "GAP-BRIEF-PROFILE")]
+        rows.append({"id": "GAP-BRIEF-PROFILE", "lens": "product", "severity": "high", "status": "OPEN", "description": "Ajustes del brief.",
+                     "question": "¿Qué perfil y génesis tiene el brief?"})
+        _save_change_gaps(PID, None, path, rows)
+        with self.assertRaises(InputError) as caught:
+            accept.accept_kb_candidate(PID, "GAP-BRIEF-PROFILE", PIECE, "Ana Compras")
+        self.assertIn("/brief", str(caught.exception))
+        self.assertTrue(caught.exception.next_step.startswith(f"/brief {PID}"))
+        self.assertEqual(self.status("GAP-BRIEF-PROFILE"), "OPEN")
 
 
 class McpArgs(unittest.TestCase):
