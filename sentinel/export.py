@@ -100,7 +100,7 @@ def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
     and list them in `linked/LINKED.md` (F-NN, L-NN, sha256, library path). Only the registered, redacted library file
     is copied (never a `.sentinel/cache/originals/` file: a link names a file of `library/1_sources/` or none), and
     only while it is still the file the link pinned: an edited, missing or foreign one is listed as not bundled. A
-    linked binary (`.docx`) travels as its redacted extraction, `<stem>.md` (0.58.0, A2), never as the binary; one
+    linked binary (`.docx`) travels as its redacted extraction, `<stem>.<L-NN>.md` (0.58.0, A2), never as the binary; one
     with no valid extraction, or a file that is not UTF-8 text, cannot be checked for secrets and is listed as not
     bundled. Every text is checked for secrets before anything is written. No linked rows: no `linked/` folder.
     Returns what it wrote."""
@@ -137,8 +137,10 @@ def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
             bundled = ("not bundled (no text extraction matches this document: it cannot be checked for secrets)"
                        if extraction_backed(path) else "not bundled (not UTF-8 text: it cannot be checked for secrets)")
         elif path is not None and extraction_backed(path):
-            target = folder / kind / f"{path.stem}.md"  # a re-export rewrites it, like a copied file
-            write_text(target, text)
+            # the L-NN in the name: never the name of a linked text file (`<stem>.md`) nor of another extraction; a
+            # re-export rewrites it, like a copied file
+            target = folder / kind / f"{path.stem}.{link.get('library_id')}.md"
+            write_text(target, text, root=export_dir)
             written.append(target)
             bundled = f"linked/{kind}/{target.name} (redacted text extraction of {path.name})"
         elif path is not None:

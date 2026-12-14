@@ -319,9 +319,16 @@ def originals_path(workspace: Path, source_id: str) -> Path:
     return layout.artifact_path(workspace, "originals_dir", name=source_id)
 
 
+_EXTRACTION_ID_RE = re.compile(r"[FL]-\d{2,}")
+
+
 def extraction_path(base: Path, source_id: str) -> Path:
     """`.sentinel/state/extracted/<F-NN>.md`: the versioned text of a non-text source, so its citations verify on a
-    fresh clone. Its header records the hash of the file it came from (`from_hash`)."""
+    fresh clone. Its header records the hash of the file it came from (`from_hash`). The name is a row id, `F-NN` of
+    a project or `L-NN` of the library, and nothing else: any other value is refused (ValueError), so no id read from
+    a manifest can name a file outside the folder."""
+    if not isinstance(source_id, str) or not _EXTRACTION_ID_RE.fullmatch(source_id):
+        raise ValueError(f"not a source row id for an extraction: {source_id!r}")
     return layout.artifact_path(base, "extracted", name=source_id)
 
 
@@ -337,8 +344,11 @@ def write_extraction(base: Path, source_id: str, source: Path, extracted: Source
 
 def read_extraction(base: Path, source_id: str, source: Path) -> str | None:
     """The stored extraction of `source`, or None when there is none or it came from other bytes (it is rebuilt when
-    the file is registered again)."""
-    path = extraction_path(base, source_id)
+    the file is registered again). An id that is not a row id reads nothing (fail closed)."""
+    try:
+        path = extraction_path(base, source_id)
+    except ValueError:
+        return None
     if not path.is_file() or not source.is_file():
         return None
     text = path.read_text(encoding="utf-8")
