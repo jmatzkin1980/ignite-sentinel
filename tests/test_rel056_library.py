@@ -387,6 +387,113 @@ class TestFixRound1(unittest.TestCase):
             self.assertTrue((project_dir(PA, CLIENT) / "1_sources" / "technology" / "otro.md").is_file())
 
 
+class TestStackedVersions(unittest.TestCase):
+    """0.58.0 A1: a newer library version supersedes the older still-pending candidate; only the latest stays pending."""
+
+    def _three_versions(self):
+        row = _project_source(PA, "sad.md", SAD)
+        ok("library", CLIENT, "--promote", PA, row["id"])
+        ok("library", CLIENT, "--version", "L-01", str(_write("sad.md", SAD + "\nVersion 2.\n")))
+        res = ok("library", CLIENT, "--version", "L-02", str(_write("sad.md", SAD + "\nVersion 3.\n")))
+        return row, res
+
+    def test_three_stacked_versions_leave_one_pending_pointing_at_the_current_row(self) -> None:
+        with workdir():
+            _setup()
+            row, res = self._three_versions()
+            self.assertEqual(res.json["candidates"], {PA: "F-04"})
+            rows = {r["id"]: r for r in _project_manifest(PA)["registry"]}
+            self.assertEqual(rows[row["id"]]["validity"], "current")
+            self.assertEqual(rows["F-04"]["pending_version_of"], row["id"])  # the confirmed row, not the superseded candidate
+            self.assertEqual(rows["F-04"]["link"]["library_id"], "L-03")
+            self.assertEqual(rows["F-04"]["validity"], "current")
+            old_candidate = rows["F-03"]
+            self.assertEqual((old_candidate["validity"], old_candidate["superseded_by"]), ("superseded", "F-04"))
+            self.assertIsNone(old_candidate["pending_version_of"])
+            self.assertIn("L-03", old_candidate["reason"])
+            self.assertIn("validity:superseded", [e["via"] for e in old_candidate["events"]])
+            pending = [r["id"] for r in rows.values() if r.get("pending_version_of") and r["validity"] == "current"]
+            self.assertEqual(pending, ["F-04"])
+            self.assertEqual(res.json["confirm_with"], [f"/sources {PA} --id {row['id']} --superseded-by F-04"])
+
+    def test_client_md_shows_one_pending_version_and_the_latest_still_confirms(self) -> None:
+        with workdir():
+            _setup()
+            row, _ = self._three_versions()
+            text = (Path("workspaces") / CLIENT / "CLIENT.md").read_text(encoding="utf-8")
+            pending = text.split("## Pending library versions", 1)[1]
+            self.assertEqual(pending.count("(candidate"), 1)
+            self.assertIn(f"{PA}: {row['id']} → F-04 (candidate, L-03)", pending)
+            ok("sources", PA, "--id", row["id"], "--superseded-by", "F-04")
+            self.assertEqual({r["id"]: r["validity"] for r in registry(PA)},
+                             {"F-01": "current", row["id"]: "superseded", "F-03": "superseded", "F-04": "current"})
+            self.assertIn("None.", (Path("workspaces") / CLIENT / "CLIENT.md").read_text(encoding="utf-8").split("## Pending library versions", 1)[1])
+
+
+class TestParkedMinors(unittest.TestCase):
+    def test_twin_dedupe_removes_the_media_folder_it_wrote(self) -> None:
+        from unittest.mock import patch
+
+        from sentinel import source_formats
+
+        with workdir():
+            _setup()
+            ok("library", CLIENT, "--add", str(_write("catalogo.md", CATALOG)), "--kind", "product")
+            real = source_formats.read_source
+
+            def with_image(source, **kw):
+                got = real(source, **kw)
+                got.images = [("a.png", b"png")]
+                return got
+
+            with patch.object(source_formats, "read_source", with_image):
+                ok("library", CLIENT, "--add", str(_write("copia.md", CATALOG)), "--kind", "product")
+            self.assertEqual(sorted(p.name for p in (LIBRARY / "1_sources" / "product").iterdir()), ["catalogo.md"])
+
+    def test_promote_rollback_removes_media_folder_and_refreshes_client_md(self) -> None:
+        from unittest.mock import patch
+
+        from sentinel import sources
+
+        with workdir():
+            _setup()
+            row = _project_source(PA, "sad.md", SAD)
+            media = project_dir(PA, CLIENT) / "1_sources" / "technology" / "sad_media"
+            media.mkdir()
+            (media / "img.png").write_bytes(b"png")
+            real = sources.save_source_manifest
+            calls = []
+
+            def flaky(project_id, manifest):
+                calls.append(1)
+                if len(calls) == 1:
+                    raise RuntimeError("boom")
+                return real(project_id, manifest)
+
+            with patch.object(sources, "save_source_manifest", flaky):
+                self.assertEqual(cli("library", CLIENT, "--promote", PA, row["id"]).code, 1)
+            self.assertFalse((LIBRARY / "1_sources" / "technology" / "sad_media").exists())
+            self.assertTrue((media / "img.png").is_file())
+            self.assertNotIn("L-01", (Path("workspaces") / CLIENT / "CLIENT.md").read_text(encoding="utf-8"))
+
+    def test_repoint_failure_after_commit_is_a_clear_message(self) -> None:
+        from unittest.mock import patch
+
+        from sentinel import sources
+
+        with workdir():
+            _setup()
+            row = _project_source(PA, "sad.md", SAD)
+            with patch.object(sources, "_repoint_moved_file", side_effect=OSError("disk full")):
+                res = cli("library", CLIENT, "--promote", PA, row["id"])
+            self.assertEqual(res.code, 3)
+            self.assertNotIn("Traceback", res.err)
+            self.assertIn("disk full", res.err)
+            self.assertIn("L-01", res.err)
+            self.assertEqual(next(r for r in registry(PA) if r["id"] == row["id"])["link"]["library_id"], "L-01")  # the move stands
+            self.assertIn("L-01", (Path("workspaces") / CLIENT / "CLIENT.md").read_text(encoding="utf-8"))
+
+
 class TestClientIndex(unittest.TestCase):
     def test_client_md_lists_library_and_pending_versions(self) -> None:
         with workdir():

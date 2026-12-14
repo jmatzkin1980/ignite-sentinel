@@ -35,6 +35,7 @@ from .errors import InputError
 from .source_registry import (
     LIBRARY_ID_RE,
     SOURCE_ID_RE,
+    _set_validity,
     attach_alias,
     close_row,
     ensure_registry,
@@ -273,8 +274,10 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
             write_bytes(target, sanitized.text.encode("utf-8"), root=root)
         else:
             copy_file(source, target, root=root)
+        media_folder = target.parent / media_dir_name(target.stem)
+        media_existed = media_folder.exists()
         for name, data in extracted.images:
-            write_bytes(target.parent / media_dir_name(target.stem) / name, data, root=root)
+            write_bytes(media_folder / name, data, root=root)
         if sanitized.redactions:
             original_copy = (source, source.name)
             info["redaction"] = {"redactions": sanitized.redactions}
@@ -282,6 +285,8 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
     twin = row_for_hash(manifest, digest)
     if twin is not None and not in_place:  # the redacted copy equals a row already there: the copy just written is not needed
         remove(target, root=root)
+        if not media_existed and media_folder.is_dir():  # the images written for the copy that was not needed
+            _remove_tree(media_folder)
         if not reuse:
             raise InputError(f"that content is already {twin['id']}: it is not a new version")
         _current_or_refuse(manifest, twin)
@@ -490,8 +495,11 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         except BaseException:
             for path in reversed(created):
                 _discard(path, root)
+            if plan["media"] is not None and plan["twin_file"] is None and plan["media_target"].is_dir():
+                _discard_tree(plan["media_target"], root)  # the folder this call created (a pre-existing one is refused earlier)
             write_json(layout.library_manifest_path(client), snapshots[0], root=root)
             save_source_manifest(project_id, snapshots[1])
+            _refresh(project_id, client)  # CLIENT.md was written with the link: it follows the restored manifest
             raise
         leftover: list[str] = []
         try:  # the project's file goes last, once both manifests hold the link: until here nothing was lost
@@ -500,7 +508,12 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
                 _remove_tree(plan["media"])
         except OSError as exc:  # held open by another program: the library copy and the link are valid, the file is a duplicate
             leftover.append(f"{source_key(source)}: {exc}")
-        _repoint_moved_file(project_id, source, destination)
+        try:
+            _repoint_moved_file(project_id, source, destination)
+        except Exception as exc:  # noqa: BLE001 - the move is committed: say so, never leave a traceback
+            _refresh(project_id, client)
+            raise InputError(f"{source_id} is promoted to {lrow['id']} and linked, but the references to the old file could not be "
+                             f"updated: {exc}", next_step=f"/health {project_id}") from exc
         _refresh(project_id, client)
     result = {"library_row": lrow, "project_row": row}
     if leftover:
@@ -534,6 +547,12 @@ def _remove_tree(folder: Path) -> None:
     for child in sorted(folder.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         remove(child)
     remove(folder)
+
+
+def _discard_tree(folder: Path, root: Path) -> None:
+    for child in sorted(folder.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        _discard(child, root)
+    _discard(folder, root)
 
 
 def _discard(path: Path, root: Path) -> None:
@@ -622,8 +641,8 @@ def _linked_rows(client: str, library_id: str) -> list[tuple[str, dict[str, Any]
 
 def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
     """For each project of `client` with a current row linked to `old_id`, open a candidate F-NN row linked to
-    `new_id` (`pending_version_of` = the old F-NN; each project under its own lock). Nothing is superseded: the project's
-    BA confirms. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it."""
+    `new_id` (`pending_version_of` = the confirmed F-NN; each project under its own lock). The current row is never
+    superseded (the project's BA confirms), but an older candidate still pending is: only the latest stays pending. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it."""
     from .core.lock import exclusive
     from .core.paths import workspace_path
     from .sources import load_source_manifest, save_source_manifest
@@ -639,10 +658,16 @@ def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
             changed = False
             for old in [r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == old_id
                         and (r.get("link") or {}).get("client_id") == client and r.get("validity", "current") == "current"]:
+                # stacked versions: an older candidate still pending is replaced; the new one follows the confirmed row
+                confirmed = str(old.get("pending_version_of") or old["id"])
                 known = next((r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == new_id
-                              and r.get("pending_version_of") == old["id"]), None)
+                              and r.get("pending_version_of") == confirmed and r.get("validity", "current") == "current"), None)
                 if known is None:
-                    known = open_link_row(pm, client, new_row, LIBRARY_VIA["version"], pending_of=str(old["id"]))
+                    known = open_link_row(pm, client, new_row, LIBRARY_VIA["version"], pending_of=confirmed)
+                    changed = True
+                if confirmed != str(old["id"]):
+                    _set_validity(old, "superseded", superseded_by=str(known["id"]), reason=f"superseded by the newer library version {new_id}")
+                    old["pending_version_of"] = None
                     changed = True
                 candidates[project_id] = str(known["id"])
             if changed:
