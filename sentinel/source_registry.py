@@ -301,8 +301,29 @@ def find_row(manifest: dict[str, Any], source_id: str) -> dict[str, Any] | None:
     return next((row for row in manifest.get("registry", []) if row.get("id") == source_id), None)
 
 
-def row_for_hash(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
-    return next((row for row in manifest.get("registry", []) if row.get("hash") == digest), None)
+PROJECT_SCOPE = "project"
+
+
+def key_scope(key: object) -> str:
+    """R29 (0.58.0): the scope a registry key registers in, derived from the path (never stored): `CHG-NNN` for a file
+    under `4_changes/CHG-NNN/`, else the project (`PROJECT_SCOPE`), including a project-kind file a `--change` load
+    copied to the project folder (ruling R28) and a library key."""
+    return layout.change_for_path(str(key)) or PROJECT_SCOPE
+
+
+def in_scope(row: dict[str, Any], scope: str | None) -> bool:
+    """`row` belongs to `scope` when any of its `paths` is in it (a 0.57 row shared by the project and a change has a
+    path in each and answers to both: it is read as it is, never rewritten). Copies and records (outside originals) do
+    not count. A row with no path answers to every scope, and `scope=None` matches every row (a library manifest)."""
+    if scope is None:
+        return True
+    scopes = {key_scope(key) for key in row.get("paths") or []}
+    return not scopes or scope in scopes
+
+
+def row_for_hash(manifest: dict[str, Any], digest: str, scope: str | None = None) -> dict[str, Any] | None:
+    """The first row with this hash in `scope` (R29: the dedupe key is content + scope; None = any scope)."""
+    return next((row for row in manifest.get("registry", []) if row.get("hash") == digest and in_scope(row, scope)), None)
 
 
 def _norm_key(value: object) -> str:
@@ -368,31 +389,34 @@ def ambiguity_message(path: str, rows: list[dict[str, Any]], language: str = "es
     wanted = _norm_key(path)
     keys = []
     for row in rows:
-        for key in [*(row.get("paths") or []), *(row.get("copies") or [])]:
-            if any(_names(key, wanted)):
-                keys.append(str(key).replace("\\", "/"))
-                break
+        named = next((key for key in [*(row.get("paths") or []), *(row.get("copies") or [])] if any(_names(key, wanted))), None)
+        # a row named only through its record (the outside original it was copied from) is listed by its id
+        keys.append(str(named).replace("\\", "/") if named is not None else str(row.get("id")))
     listed = ", ".join(f"`{key}`" for key in keys)
     if language == "en":
         return f"`{path}` is ambiguous: {len(rows)} registered sources end with that name ({listed}). Cite the full path."
     return f"`{path}` es ambigua: {len(rows)} fuentes registradas terminan con ese nombre ({listed}). Citá la ruta completa."
 
 
-def row_for_content(manifest: dict[str, Any], digest: str) -> dict[str, Any] | None:
-    """The row of this content: its hash, or the hash of the outside file its redacted copy came from (`origin_hash`)."""
-    return row_for_hash(manifest, digest) or next(
-        (row for row in manifest.get("registry", []) if row.get("origin_hash") == digest), None)
+def row_for_content(manifest: dict[str, Any], digest: str, scope: str | None = None) -> dict[str, Any] | None:
+    """The row of this content in `scope`: its hash, or the hash of the outside file its redacted copy came from
+    (`origin_hash`). R29: None = any scope (a library manifest)."""
+    return row_for_hash(manifest, digest, scope) or next(
+        (row for row in manifest.get("registry", []) if row.get("origin_hash") == digest and in_scope(row, scope)), None)
 
 
-def open_row(manifest: dict[str, Any], key: str, digest: str, via: str, event_id: str | None = None) -> dict[str, Any]:
-    """Open the row for this content, reusing the row that already has the same hash.
+def open_row(manifest: dict[str, Any], key: str, digest: str, via: str, event_id: str | None = None,
+             scope: str | None = None) -> dict[str, Any]:
+    """Open the row for this content, reusing the row that already has the same hash in `scope`.
 
+    R29 (0.58.0): a project manifest passes the scope of `key` (`key_scope`), so the same text in the project and in a
+    change is two rows, each with its own role and first event; None (a library manifest) reuses any row, as before.
     A known path with different content opens a new row and records the row it may
     replace as `pending_version_of`; nothing is superseded until a person says so.
     """
     ensure_registry(manifest)
     now = utc_now()
-    row = row_for_hash(manifest, digest)
+    row = row_for_hash(manifest, digest, scope)
     if row is None:
         row = _new_row(format_source_id(int(manifest["next_source_number"]), id_prefix(manifest)), digest, key, now)
         manifest["next_source_number"] = int(manifest["next_source_number"]) + 1
