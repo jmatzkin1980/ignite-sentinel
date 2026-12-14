@@ -225,7 +225,7 @@ class TestPromotedBinary(unittest.TestCase):
             _project_row, lrow = _linked_docx()
             ws = workspace_path(PA)
             # the role check is not what this test is about: the content read is
-            with mock.patch("sentinel.changes._baseline_row_finding", return_value=None):
+            with mock.patch("sentinel.changes._baseline_row_finding", return_value=None):  # injects: a baseline role, so the test is about the content read
                 self.assertIsNone(validate_baseline_citation(ws, PA, "CHG-001", f'`{lrow["paths"][0]}` "{QUOTE}"'))
                 missing = validate_baseline_citation(ws, PA, "CHG-001", f'`{lrow["paths"][0]}` "Una frase que el relevamiento no dice nunca."')
                 self.assertIn("literal", missing or "")
