@@ -357,7 +357,7 @@ def registered_text(base: Path, path: Path) -> str:
     extraction (`extraction_path` of its row), read again from the binary only when none matches its bytes."""
     if not _binary(path):
         return path.read_text(encoding="utf-8")
-    from .source_registry import row_for_hash, row_for_path
+    from .source_registry import key_scope, row_for_hash, row_for_path
 
     manifest = read_json(layout.artifact_path(base, "source_manifest"), {})
     try:
@@ -365,7 +365,8 @@ def registered_text(base: Path, path: Path) -> str:
     except ValueError:
         relative = path.as_posix()
     # the row of these very bytes first (after a new version the path names the old row too), then the row of the path
-    for row in (row_for_hash(manifest, file_content_hash(path)), row_for_path(manifest, relative)):
+    # (R29: the row of those bytes in the path's own scope, project or change)
+    for row in (row_for_hash(manifest, file_content_hash(path), key_scope(relative)), row_for_path(manifest, relative)):
         stored = read_extraction(base, str(row["id"]), path) if row else None
         if stored is not None:
             return stored

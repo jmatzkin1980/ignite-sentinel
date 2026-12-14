@@ -179,7 +179,7 @@ Other roles you can name: "this is the prototype of the new design" (`diseno_nue
 }
 ```
 
-The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
+The same content loaded twice reuses its `F-NN`, within one scope: the project (where the baseline lives, even when it is loaded with `--change`) or the folder of one change. The same text as the project's request ingested as a change's request is a row of its own, with its own role. The manual becomes `F-04`.
 
 **Close questions with the baseline.** Some review questions are answered by the documents of the system already in production. The assistant shows each quote before processing, and the answer cites the exact sentence:
 
