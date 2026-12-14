@@ -10,12 +10,12 @@ This audit checks whether backlog items are ready for downstream execution using
 
 | Story ID | Title | INVEST/SPIDR Score | Status | Review Notes |
 | --- | --- | ---: | --- | --- |
-| `US-001` | SPEC-U-001 - haya metricas de cola disponibles, el sistema debe mostrar las colas de riesgo abiertas | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-002` | SPEC-U-002 - un caso incumpla el SLA, el sistema debe marcar la cola como riesgo alto | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-003` | SPEC-U-003 - una cola no tenga casos abiertos, el sistema debe ocultar los indicadores de riesgo | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-004` | SPEC-U-004 - los datos de riesgo esten desactualizados, el sistema debe mostrar una advertencia de datos… | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-005` | SPEC-U-005 - el servicio de metricas no esta disponible, entonces el sistema debe mostrar estado de riesgo… | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-006` | SPEC-U-006 - el registro de auditoria este habilitado, el sistema debe registrar el acceso al tablero | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-001` | SPEC-U-001 - Mostrar las colas de riesgo abiertas | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-002` | SPEC-U-002 - Marcar la cola como riesgo alto | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-003` | SPEC-U-003 - Ocultar los indicadores de riesgo | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-004` | SPEC-U-004 - Mostrar una advertencia de datos obsoletos | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-005` | SPEC-U-005 - Mostrar estado de riesgo desconocido | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-006` | SPEC-U-006 - Registrar el acceso al tablero | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
 | `US-007` | Preparar persistencia y consultas internas del flujo | 1.00 | PASS | No INVEST/SPIDR warnings. |
 
 ## Story Quality Checks
