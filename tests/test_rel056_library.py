@@ -550,7 +550,7 @@ def _close_change_in_state(project: str, change_id: str = "CHG-001", sources: tu
 
     changes = dict(read_state(project, {}).get("changes") or {})
     changes[change_id] = {"status": "closed", "closed_at": "2026-12-01T10:00:00+00:00", "closed_by": "Ana", "sources": list(sources)}
-    update_state(project, changes=changes)
+    update_state(project, changes=changes)  # injects: a closed change without the minute-long walk to its close
 
 
 class TestClosedChangeRows(unittest.TestCase):

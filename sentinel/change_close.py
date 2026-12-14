@@ -8,7 +8,7 @@ Spec units and the slice plan stay in the change folder (units are history; the 
 """
 from __future__ import annotations
 
-import json
+import copy
 import re
 from pathlib import Path
 from typing import Any, TypedDict
@@ -538,7 +538,7 @@ def close_change(project_id: str, change_id: str, by: str) -> dict[str, Any]:
         raise WorkspaceBusy(text["move_failed"].format(cid=change_id, error=exc),
                             next_step=f"/change {project_id} --close {change_id} --by NAME") from exc
     graph_before = load_graph(project_id)
-    graph_snapshot = json.loads(json.dumps(graph_before))
+    graph_snapshot = copy.deepcopy(graph_before)
     changes_before = {key: dict(value) for key, value in (read_state(project_id, {}).get("changes") or {}).items()}
     try:  # 0.58.0: the steps that make the close (graph, release index, state) undo with the moves when one fails
         graph = graph_before
