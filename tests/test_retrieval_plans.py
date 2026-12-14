@@ -97,6 +97,37 @@ class RetrievalPlanTests(unittest.TestCase):
         if first.get("section_path"):
             self.assertIn(first["section_path"].split(" > ")[-1].split("/")[0], excerpt)
 
+    def test_plan_section_kind_filter_restricts_results(self):
+        # REL-058 (kind filters): a section's filters.kind is forwarded to the broker; unknown kinds are refused.
+        workspace = self.prepare_project("PLAN_KIND")
+        plans_dir = self.temp / "plans_kind"
+        plans_dir.mkdir()
+        repo_plan = Path(__file__).resolve().parents[1] / "sentinel" / "retrieval_plans" / "specs_generation.json"
+        data = json.loads(repo_plan.read_text(encoding="utf-8"))
+        requirements = (layout.artifact_path(workspace, "requirements")).read_text(encoding="utf-8")
+        (plans_dir / "specs_generation.json").write_text(json.dumps(data), encoding="utf-8")
+        base = build_specs_generation_context("PLAN_KIND", requirements, retrieval_plans_dir=plans_dir)
+        self.assertTrue(any(section.get("results") for section in base["sections"].values()))
+        for section in data["sections"].values():
+            section.setdefault("filters", {})["kind"] = "technology"  # no technology source in this project
+        (plans_dir / "specs_generation.json").write_text(json.dumps(data), encoding="utf-8")
+        from sentinel.retrieval_plans import clear_cache
+        clear_cache()
+        pack = build_specs_generation_context("PLAN_KIND", requirements, retrieval_plans_dir=plans_dir)
+        self.assertEqual(pack["sections"]["strategic_foundation"]["filters"].get("kind"), "technology")
+        self.assertFalse(any(section.get("results") for section in pack["sections"].values()))
+
+    def test_normalize_plan_validates_kind_against_source_registry(self):
+        from sentinel.retrieval_plans import normalize_plan
+        ok = normalize_plan("w", {"sections": {"a": {"query": "q", "filters": {"kind": "Request"}}}})
+        self.assertEqual(ok["sections"]["a"]["filters"]["kind"], "request")
+        with self.assertRaises(ValueError) as caught:
+            normalize_plan("w", {"sections": {"a": {"query": "q", "filters": {"kind": "term"}}}})
+        self.assertIn("kind", str(caught.exception))
+        self.assertIn("request", str(caught.exception))  # names the valid source kinds
+        plain = normalize_plan("w", {"sections": {"a": {"query": "q", "filters": {}}}})
+        self.assertNotIn("kind", plain["sections"]["a"]["filters"])
+
 
 if __name__ == "__main__":
     unittest.main()

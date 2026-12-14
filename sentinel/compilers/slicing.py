@@ -617,6 +617,7 @@ def build_story_backlog_context(
             status=filters.get("status"),
             language=filters.get("language"),
             sensitivity=filters.get("sensitivity"),
+            kind=filters.get("kind"),
             section=filters.get("section"),
             max_chars=int(retrieval["budget_chars"]),
             summary_only=True,
@@ -635,6 +636,7 @@ def build_story_backlog_context(
                 status=filters.get("status"),
                 language=filters.get("language"),
                 sensitivity=filters.get("sensitivity"),
+                kind=filters.get("kind"),
                 section=filters.get("section"),
                 max_chars=int(retrieval["budget_chars"]),
                 summary_only=True,
@@ -728,10 +730,24 @@ def pending_backlog_story(
     }
 
 
+_RESPONSE_CLAUSE = re.compile(
+    r"^(?:When|While|If|Where|Cuando|Mientras|Si|Donde)\b.+?,\s*(?:then\s+|entonces\s+)?"
+    r"(?:the system shall|el sistema (?:deber[aá]|debe))\s+(?P<response>\S.*)$",
+    re.I | re.S,
+)
+
+
 def title_for_spec_unit_story(unit: dict[str, Any]) -> str:
     unit_id = str(unit.get("id", "SPEC-U-PENDING"))
     statement = str(unit.get("statement", "")).strip()
     if statement:
+        # REL-058 (SC-16c): with a condition clause the title is the response ("the system shall ..." onward), capitalised,
+        # instead of the tail of the condition cut mid-sentence.
+        response = _RESPONSE_CLAUSE.match(" ".join(statement.split()))
+        if response:
+            action = response.group("response").rstrip(".").strip()
+            if action:
+                return f"{unit_id} - {table_cell(word_cut(action[0].upper() + action[1:], 96))}"
         cleaned = re.sub(r"^(When|While|If|Where|The system shall|Cuando|Mientras|Si|Donde)\s+", "", statement, flags=re.I)
         cleaned = cleaned.rstrip(".")
         return f"{unit_id} - {table_cell(word_cut(cleaned, 96))}"
