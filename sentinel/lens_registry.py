@@ -21,6 +21,9 @@ Check schema (per entry in a lens file's ``checks`` array):
       anchors the question to the detected mention.
     - "metric_without_source": fires when a quantitative metric is present but
       none of ``suppressors`` (source/baseline words) appear.
+- heading_evidence (optional, absent_tokens): true lets a markdown heading naming a token count as evidence when it has a
+  non-empty body (SC-05); a bare heading never does.
+- evidence_patterns (optional, absent_tokens): regexes (case-insensitive) that count as evidence on their own, e.g. rule ids.
 - evidence_scope: which text the rule reads — source | technical | design |
   quality | frontend | all.
 - applies_to (optional): which work kinds the check serves, a subset of
