@@ -563,7 +563,7 @@ A second run on a workspace already migrated is a no-op (`already_v3`).
 
 **Reads.** The library manifest, the project's source manifest and the file to move or add; `--version` also reads the source manifest of each project of the client.
 
-**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays); for `--version`, a candidate row in each linked project; `CLIENT.md`.
+**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays) and, for a `.docx`, its redacted text extraction at `library/.sentinel/state/extracted/L-NN.md`, which is what linked projects read, index and export (valid only while it matches the document's hash; without it the document is no evidence); for `--version`, a candidate row in each linked project; `CLIENT.md`.
 
 **Refuses when.** Always exit 3 and nothing moved:
 
@@ -2013,7 +2013,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 
 **Reads.** The artifact.
 
-**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked file edited by hand after it was pinned is listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
+**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked `.docx` travels as its redacted text extraction, `<export folder>/linked/<kind>/<stem>.md`, never as the binary; a linked file edited by hand after it was pinned, a `.docx` with no matching extraction and a file that is not UTF-8 text are listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
 
 **Refuses when.**
 

@@ -485,7 +485,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
             lm["sources"][library_key(destination)] = {"path": library_key(destination), "hash": digest, "status": "library",
                                                        "source_id": lrow["id"], "last_processed_at": utc_now()}
             if source.suffix.lower() not in (".md", ".txt", ".html", ".htm"):
-                _extract_into_library(client, lrow["id"], destination, project_id)
+                created += _extract_into_library(client, lrow["id"], destination, project_id)
             link_row(row, client, lrow, library_key(destination))
             records = pm.setdefault("sources", {})
             if old_key in records:  # the registered file is now the library's: the record follows it, like a reclassify
@@ -521,17 +521,28 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
     return result
 
 
-def _extract_into_library(client: str, library_id: str, path: Path, project_id: str) -> None:
-    """A binary promoted (a `.docx`) carries its extraction as library state, redacted like the project's."""
+def _extract_into_library(client: str, library_id: str, path: Path, project_id: str) -> list[Path]:
+    """A binary promoted (a `.docx`) carries its extraction as library state, redacted like the project's; every
+    library reader takes its text from there (`linked_text`). Returns the files it created (the extraction and its
+    images), so a failed promote takes them back; a file already there (a twin row's) is not listed."""
     from .core.paths import workspace_path
-    from .secrets_scan import load_allowlist
-    from .secrets_scan import detect_secrets, redact
+    from .secrets_scan import detect_secrets, extraction_path, load_allowlist, redact
     from .source_formats import read_source
 
+    root = layout.library_root(client)
+    target = extraction_path(root, library_id)
+    media = layout.artifact_path(root, "extracted_media", name=library_id)
+    before = {target} if target.exists() else set()
+    if media.is_dir():
+        before |= {child for child in media.rglob("*")} | {media}
     extracted = read_source(path, media_stem=library_id)
     allowed = load_allowlist(workspace_path(project_id))  # what the project let through stays let through
     text = redact(extracted.text, detect_secrets(extracted.text, allowed))
-    _store_extraction(layout.library_root(client), library_id, path, extracted, text)
+    _store_extraction(root, library_id, path, extracted, text)
+    written = [target] if target.exists() else []
+    if media.is_dir():
+        written += [media, *sorted(media.rglob("*"), key=lambda p: len(p.parts))]  # a rollback walks it backwards
+    return [found for found in written if found not in before]
 
 
 def _copy_tree(folder: Path, target: Path, root: Path, created: list[Path]) -> None:
@@ -610,6 +621,27 @@ def open_link_row(pm: dict[str, Any], client: str, library_row: dict[str, Any], 
     pm.setdefault("sources", {})[key] = {"path": key, "hash": digest, "status": "linked", "source_id": row["id"],
                                          "last_seen_at": utc_now()}
     return row
+
+
+def linked_text(base: Path, row: dict[str, Any]) -> str | None:
+    """0.58.0 (A2): the one text a project reads from its linked row's library file, for every consumer (memory, PRD
+    composition, backlog refinement, assumptions, by_baseline, the export bundle).
+
+    Only while the link is pinned (`evidence_scope.link_state`): a text file its own UTF-8 text; a binary (`.docx`) the
+    library's stored extraction of the linked L-NN (`<library>/.sentinel/state/extracted/<L-NN>.md`, written by
+    `--add` in place and by `--promote`), only while its `from_hash` is the binary's hash. None otherwise: a stale,
+    missing or foreign link, a binary with no valid extraction, a non-UTF-8 file. The extraction is the redacted text;
+    the unredacted original in the library cache is never read."""
+    from .evidence_scope import LINK_PINNED, link_state, linked_file
+    from .secrets_scan import stored_text
+
+    if link_state(base, row) != LINK_PINNED:
+        return None
+    path = linked_file(base, row)
+    if path is None:
+        return None
+    link = row["link"]
+    return stored_text(layout.library_root(str(link["client_id"])), str(link.get("library_id") or ""), path)
 
 
 def linked_projects(client: str, library_id: str) -> list[tuple[str, str]]:

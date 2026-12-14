@@ -345,11 +345,31 @@ def read_extraction(base: Path, source_id: str, source: Path) -> str | None:
     match = _EXTRACTION_HEADER_RE.match(text)
     try:
         recorded = parse_json(match.group(1)).get("from_hash") if match else None
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError):  # a malformed header proves nothing: stale, so it fails closed (None)
         recorded = None
     if recorded != file_content_hash(source):
         return None
     return text[match.end():]
+
+
+def stored_text(base: Path, source_id: str, path: Path) -> str | None:
+    """The text a registered file stands for, never read live (0.58.0, A2): a text file its own UTF-8 text; a binary
+    (`.docx`) the stored extraction of its row (`base`'s `extraction_path(source_id)`) only while its `from_hash` is the
+    binary's hash. None when there is none, it is stale, or the file is not UTF-8: the caller fails closed. The
+    extraction is the redacted text; the unredacted original (`originals_path`) is never what this reads."""
+    if extraction_backed(path):
+        return read_extraction(base, source_id, path)
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def extraction_backed(path: Path) -> bool:
+    """A supported non-text source (`.docx`): what Sentinel reads of it is its stored extraction, never its bytes."""
+    from .source_formats import SUPPORTED_SUFFIXES
+
+    return _binary(path) and path.suffix.lower() in SUPPORTED_SUFFIXES
 
 
 def registered_text(base: Path, path: Path) -> str:
