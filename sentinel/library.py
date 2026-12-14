@@ -400,6 +400,9 @@ def _check_promotable(client: str, project_id: str, source_id: str, lm: dict[str
     row = find_row(pm, source_id)
     if row is None:
         raise InputError(_t(language, f"{project_id} no tiene la fuente {source_id}", f"{project_id} has no source {source_id}"))
+    from .change_close import refuse_frozen_row
+
+    refuse_frozen_row(project_id, row)  # 0.58.0 (owner ruling 4): a closed change's source is read-only (exit 4)
     validity = row.get("validity", "current")
     if validity != "current":
         raise InputError(_t(language, f"{source_id} no está vigente ({validity}): solo se promueve una fuente vigente",
@@ -672,11 +675,17 @@ def _linked_rows(client: str, library_id: str) -> list[tuple[str, dict[str, Any]
 # --- --version -------------------------------------------------------------------------------------------------------
 
 
-def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
+def propagate_version(client: str, old_id: str, new_id: str,
+                      skipped: list[dict[str, str]] | None = None) -> dict[str, str]:
     """For each project of `client` with a current row linked to `old_id`, open a candidate F-NN row linked to
     `new_id` (`pending_version_of` = the confirmed F-NN; each project under its own lock). The current row is never
-    superseded (the project's BA confirms), but an older candidate still pending is: only the latest stays pending. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it."""
+    superseded (the project's BA confirms), but an older candidate still pending is: only the latest stays pending. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it.
+
+    0.58.0 (Q1 = C): a row a closed change froze (`change_close.closed_change_of_row`) is skipped, never refused: each
+    one is appended to `skipped` as {project_id, source_id, change_id, note}, and the rest of the client goes on."""
+    from .change_close import closed_change_of_row
     from .core.lock import exclusive
+    from .core.state import read_state
     from .core.paths import workspace_path
     from .sources import load_source_manifest, save_source_manifest
 
@@ -689,8 +698,17 @@ def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
             pm = load_source_manifest(project_id)
             ensure_registry(pm)
             changed = False
+            project_state = read_state(project_id, {})
             for old in [r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == old_id
                         and (r.get("link") or {}).get("client_id") == client and r.get("validity", "current") == "current"]:
+                frozen_by = closed_change_of_row(project_id, old, project_state)
+                if frozen_by:
+                    if skipped is not None:
+                        skipped.append({"project_id": project_id, "source_id": str(old["id"]), "change_id": frozen_by,
+                                        "note": _t(_language(client),
+                                                   f"{frozen_by} está cerrado: a {old['id']} de {project_id} no se le ofrece la versión nueva {new_id}",
+                                                   f"{frozen_by} is closed: {old['id']} of {project_id} is not offered the new version {new_id}")})
+                    continue
                 # stacked versions: an older candidate still pending is replaced; the new one follows the confirmed row
                 confirmed = str(old.get("pending_version_of") or old["id"])
                 known = next((r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == new_id
@@ -733,12 +751,17 @@ def version(client: str, library_id: str, path: str | Path) -> dict[str, Any]:
         update_row(lm, str(old["id"]), superseded_by=str(row["id"]))
         save_library(client, lm)
         try:
-            candidates = propagate_version(client, str(old["id"]), str(row["id"]))
+            skipped: list[dict[str, str]] = []
+            candidates = propagate_version(client, str(old["id"]), str(row["id"]), skipped)
         except Exception as exc:  # the library is consistent (new row, old superseded); a project that was missed can --link it
             raise InputError(f"{row['id']} is registered in the library but a project could not get its candidate: {exc}",
                              next_step=f"/sources PROJECT --link {row['id']}") from exc
         refresh_client_index(client)
-    return {"library_row": row, "candidates": candidates, "superseded": old["id"], "redaction": info.get("redaction")}
+    result = {"library_row": row, "candidates": candidates, "superseded": old["id"], "redaction": info.get("redaction")}
+    if skipped:  # 0.58.0 (Q1 = C): a closed change's linked row keeps the version it was sealed with
+        result["skipped"] = skipped
+        result["notes"] = [item["note"] for item in skipped]
+    return result
 
 
 # --- the report CLIENT.md and the commands print ---------------------------------------------------------------------

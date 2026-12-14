@@ -348,6 +348,90 @@ class CloseDone(SnapshotWorkspaceCase):
         self.assertTrue(sealed.is_file())
         self.assertEqual(change()["final_export"]["path"], change()["close"]["sealed"])
 
+    # --- 0.58.0 (owner ruling 4, Q1 = A + C): the closed change's sources are read-only ------------------------------
+
+    def rows(self) -> dict[str, dict]:
+        return {row["id"]: row for row in load_source_manifest(PROJECT)["registry"]}
+
+    def test_closed_change_source_rows_are_read_only_and_a_project_row_stays_mutable(self):
+        rows = self.rows()
+        frozen = next(r for r in rows.values() if "4_changes/CHG-001/1_sources/request/" in r["paths"][0])
+        project_row = next(r for r in rows.values() if "/1_sources/technology/" in r["paths"][0] and "4_changes" not in r["paths"][0])
+        self.assertIn(project_row["id"], change()["sources"])  # the closed change listed it, the project folder holds it
+        self.assertEqual(change_close.closed_change_of_row(PROJECT, frozen), CID)
+        self.assertIsNone(change_close.closed_change_of_row(PROJECT, project_row))
+        manifest = (base() / layout.rel("source_manifest")).read_bytes()
+        for flags in (["--superseded-by", project_row["id"]], ["--retire", "--reason", "x"], ["--role", "linea_de_base"],
+                      ["--authority", "tech_lead"], ["--kind", "product"], ["--close"], ["--current"]):
+            with self.subTest(flags=flags[0]):
+                code, _out, err = cli(["sources", PROJECT, "--id", frozen["id"], *flags])
+                self.assertEqual(code, 4, err)
+                self.assertRegex(err, rf"{frozen['id']} (is a source of|es una fuente de) {CID}")
+                self.assertRegex(err, r"read-only|solo lectura")
+                self.assertIn(f"/status {PROJECT} --change {CID}", err)
+                self.assertEqual((base() / layout.rel("source_manifest")).read_bytes(), manifest)
+        result = sentinel_mcp.run_cli(["sources", PROJECT, "--id", frozen["id"], "--retire", "--reason", "x"])
+        self.assertEqual(result["exit_code"], 4, result)  # MCP goes through the same CLI
+        run_ok(["sources", PROJECT, "--id", project_row["id"], "--authority", "tech_lead"])
+        self.assertEqual(self.rows()[project_row["id"]]["authority"], "tech_lead")
+
+    # --- 0.58.0 (owner ruling 3): /export --change on the closed change hands out its sealed brief -------------------
+
+    def sealed(self) -> Path:
+        return base() / change()["close"]["sealed"]
+
+    def test_close_records_the_sealed_file_hash(self):
+        import hashlib
+
+        self.assertEqual(change()["close"]["sealed_sha256"], hashlib.sha256(self.sealed().read_bytes()).hexdigest())
+
+    def test_export_of_a_closed_change_is_a_byte_identical_copy_of_the_sealed_brief(self):
+        change_dir = base() / "4_changes" / CID
+        before = {p: p.read_bytes() for p in change_dir.rglob("*") if p.is_file()}
+        state_before = (base() / layout.rel("state")).read_bytes()
+        for extra in ([], ["--final"]):
+            with self.subTest(extra=extra):
+                result = json.loads(run_ok(["export", PROJECT, "--artifact", "brief", "--change", CID, *extra]))
+                self.assertIs(result["sealed_copy"], True)
+                self.assertIs(result["verified"], True)
+                self.assertEqual(result["source"], change()["close"]["sealed"])
+                copy = Path(result["path"])
+                self.assertEqual(copy.read_bytes(), self.sealed().read_bytes())
+                self.assertNotIn("4_changes", copy.as_posix())  # outside the closed change's folders
+                self.assertEqual(copy.name, f"{CID}-project-brief.md")
+        self.assertEqual({p: p.read_bytes() for p in change_dir.rglob("*") if p.is_file()}, before)
+        self.assertEqual(json.loads((base() / layout.rel("state")).read_bytes())["changes"],
+                         json.loads(state_before)["changes"])
+        result = sentinel_mcp.run_cli(["export", PROJECT, "--artifact", "brief", "--change", CID])
+        self.assertEqual(result["exit_code"], 0, result)
+
+    def test_any_other_export_of_a_closed_change_is_refused_naming_the_sealed_copy(self):
+        for argv in (["--artifact", "gaps"], ["--artifact", "brief", "--format", "interview"],
+                     ["--artifact", "brief", "--format", "faq"]):
+            with self.subTest(argv=argv):
+                code, _out, err = cli(["export", PROJECT, *argv, "--change", CID])
+                self.assertEqual(code, 4, err)
+                self.assertIn(f"/export {PROJECT} --artifact brief --change {CID}", err)
+                self.assertRegex(err, r"read-only|solo lectura")
+        result = sentinel_mcp.run_cli(["export", PROJECT, "--artifact", "gaps", "--change", CID])
+        self.assertEqual(result["exit_code"], 4, result)
+
+    def test_a_tampered_or_missing_sealed_brief_is_refused_never_re_rendered(self):
+        exports = base() / "3_deliverables" / "exports"
+        sealed = self.sealed()
+        original = sealed.read_bytes()
+        sealed.write_bytes(original + b"\nEditado a mano.\n")
+        code, _out, err = cli(["export", PROJECT, "--artifact", "brief", "--change", CID])
+        self.assertEqual(code, 4, err)
+        self.assertRegex(err, r"was edited|se editó")
+        self.assertEqual(sealed.read_bytes(), original + b"\nEditado a mano.\n")  # not re-rendered over
+        self.assertFalse((exports / f"{CID}-project-brief.md").exists())
+        sealed.unlink()
+        code, _out, err = cli(["export", PROJECT, "--artifact", "brief", "--change", CID])
+        self.assertEqual(code, 4, err)
+        self.assertRegex(err, r"is missing|no está")
+        self.assertFalse(sealed.exists())
+
 
 class CloseSeals(SnapshotWorkspaceCase):
     @classmethod
@@ -412,6 +496,80 @@ class CloseConsistency(SnapshotWorkspaceCase):
         self.assertEqual(sorted(Path(p).name for p in record["moved"]), ["EPIC-CHG-001.md", "US-001.md", "US-002.md"])
         self.assertEqual(sorted(p.name for p in (base() / "3_deliverables" / "backlog").glob("*.md")),
                          ["BACKLOG.md", "EPIC-CHG-001.md", "US-001.md", "US-002.md"])
+
+    def test_a_rollback_that_also_fails_reports_both_and_names_the_stuck_files(self):
+        original = change_close.move
+        calls: list[int] = []
+
+        def flaky(source, target, *args, **kwargs):
+            calls.append(1)
+            if len(calls) == 2:
+                raise WorkspaceBusy("held by another program")
+            if len(calls) == 3:  # the move back of the first file
+                raise WorkspaceBusy("still held by the antivirus")
+            return original(source, target, *args, **kwargs)
+
+        with mock.patch.object(change_close, "move", flaky):
+            code, _out, err = cli(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(code, 6, err)
+        self.assertIn("held by another program", err)
+        self.assertRegex(err, r"Out of place|Quedaron fuera de lugar")
+        self.assertIn("3_deliverables/backlog/EPIC-CHG-001.md -> 4_changes/CHG-001/3_deliverables/backlog/EPIC-CHG-001.md", err)
+        self.assertNotEqual(change().get("status"), "closed")
+
+    def test_a_failure_after_the_moves_undoes_them_and_the_close_runs_again(self):
+        graph_before = read_json(base() / ".sentinel/state/traceability_graph.json", {})
+        change_dir = base() / "4_changes" / CID / "3_deliverables" / "backlog"
+        files_before = sorted(p.name for p in change_dir.glob("*.md"))
+        from sentinel import change_release
+
+        real = change_release.relink_release_stories
+        calls: list[int] = []
+
+        def once(*args, **kwargs):  # the relink of the close fails; the relink of the undo works
+            calls.append(1)
+            if len(calls) == 1:
+                raise OSError("disk said no")
+            return real(*args, **kwargs)
+
+        with mock.patch.object(change_release, "relink_release_stories", once):
+            code, _out, err = cli(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(code, 6, err)
+        self.assertIn("disk said no", err)
+        self.assertRegex(err, r"back in place|volvió a su lugar")
+        self.assertEqual(sorted(p.name for p in change_dir.glob("*.md")), files_before)
+        self.assertEqual([p.name for p in (base() / "3_deliverables" / "backlog").glob("US-*.md")], [])
+        self.assertEqual(read_json(base() / ".sentinel/state/traceability_graph.json", {}), graph_before)
+        self.assertNotEqual(change().get("status"), "closed")
+        run_ok(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(change()["status"], "closed")
+
+    def test_a_failed_state_write_undoes_the_moves_and_says_what_it_could_not_undo(self):
+        from sentinel.core import state as core_state
+
+        original = core_state.update_state
+
+        def failing(project_id, **fields):
+            changes = fields.get("changes") or {}
+            if (changes.get(CID) or {}).get("status") == "closed":
+                raise OSError("state.json is locked")
+            return original(project_id, **fields)
+
+        change_dir = base() / "4_changes" / CID / "3_deliverables" / "backlog"
+        files_before = sorted(p.name for p in change_dir.glob("*.md"))
+        with mock.patch.object(core_state, "update_state", failing):
+            code, _out, err = cli(["change", PROJECT, "--close", CID, "--by", BY])
+        self.assertEqual(code, 6, err)
+        self.assertIn("state.json is locked", err)
+        self.assertEqual(sorted(p.name for p in change_dir.glob("*.md")), files_before)
+        self.assertNotEqual(change().get("status"), "closed")
+
+    def test_a_derived_step_that_fails_after_the_close_is_reported_not_silent(self):
+        with mock.patch("sentinel.backlog.rollup.backlog_status", side_effect=OSError("board held open")):
+            record = json.loads(run_ok(["change", PROJECT, "--close", CID, "--by", BY]))
+        self.assertEqual(change()["status"], "closed")
+        self.assertEqual([(w["step"], w["command"]) for w in record["warnings"]], [("backlog-status", f"/backlog-status {PROJECT}")])
+        self.assertIn("board held open", record["warnings"][0]["error"])
 
     def test_the_release_stories_index_links_resolve_after_the_close(self):
         from sentinel.change_release import write_release_stories
