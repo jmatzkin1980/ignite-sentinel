@@ -491,6 +491,8 @@ def load_source(
     # R29: the row of this content in the scope it registers in (a file in place: its folder's; a copy: `home`'s)
     manifest = load_source_manifest(project_id)
     existing = row_for_content(manifest, file_hash(source), registration_scope(project_id, source, home))
+    # 0.58.0 (owner ruling 4): a frozen row is not reloaded (role, origin, reliability, authority, a change's list)
+    refuse_frozen(project_id, source_key(source) if in_place else None, existing)
     if existing is not None and is_harvested(existing):  # the same content as a harvest draft
         raise _harvest_refusal(source.name, language)
     if derived_from and existing is not None and str(existing["id"]) == derived_from:
@@ -644,8 +646,9 @@ def link_source(project_id: str, library_id: str, change_id: str | None = None, 
     row = next((r for r in linked_rows(manifest) if (r["link"] or {}).get("library_id") == library_id
                 and (r["link"] or {}).get("client_id") == client), None)
     reused = row is not None
-    if row is not None and role:
-        refuse_frozen(project_id, None, row)  # 0.58.0: a closed change's linked row keeps its role
+    if row is not None and (role or change_id):
+        # 0.58.0: a closed change's linked row keeps its role, and an open change listing it would unfreeze it
+        refuse_frozen(project_id, None, row)
     if row is None:
         twin = row_for_hash(manifest, str(lrow["hash"]), scope=PROJECT_SCOPE)  # R29: never a change-scope twin
         refuse_frozen(project_id, None, twin)  # 0.58.0: open_row would reopen a frozen twin
@@ -819,6 +822,10 @@ def settle_rerun(project_id: str, source_id: str, via: str,
     previous_id = row.get("pending_version_of") if row else None
     if not row or not previous_id:
         return None
+    from .change_close import closed_change_of_row
+
+    if closed_change_of_row(project_id, row):  # 0.58.0: a closed change's row is never rewritten by a re-run
+        return None
     if previous_ids is not None and str(previous_id) not in {str(i) for i in previous_ids}:
         return None
     previous = find_row(manifest, str(previous_id))
@@ -860,10 +867,13 @@ def discover_source_novelty(project_id: str, paths: list[Path] | None = None) ->
     frozen = frozen_ids(project_id, manifest) if closed else set()
     pending: list[dict[str, Any]] = []
     duplicates: list[dict[str, Any]] = []
+    sealed: list[dict[str, str]] = []
     first_new: dict[tuple[str, str], str] = {}  # (scope, hash) -> key of the first unseen path with it in this scan
     for path in (scan_candidate_sources(project_id) if paths is None else paths):
         key = source_key(path)
         if closed and (key_scope(key) in closed or str((known.get(key) or {}).get("source_id")) in frozen):
+            if key_scope(key) in closed and (known.get(key) is None or not hash_matches(known[key].get("hash"), path.read_bytes())):
+                sealed.append({"key": key, "change_id": key_scope(key)})  # new or edited there: said, never registered
             continue
         data = path.read_bytes()
         current_hash = content_sha256(data)
@@ -887,7 +897,7 @@ def discover_source_novelty(project_id: str, paths: list[Path] | None = None) ->
         else:
             continue
         pending.append({"path": path, "key": key, "hash": current_hash, "reason": reason})
-    return {"pending": pending, "duplicates": duplicates}
+    return {"pending": pending, "duplicates": duplicates, "sealed": sealed}
 
 
 def _record_file(key: str) -> Path:
@@ -1016,11 +1026,11 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
     return None
 
 
-def record_duplicate_source(project_id: str, path: Path, source_id: str) -> None:
+def record_duplicate_source(project_id: str, path: Path, source_id: str, frozen: set[str] | None = None) -> None:
     """A second path for content already registered joins that row instead of opening one."""
     manifest = load_source_manifest(project_id)
     row = find_row(manifest, source_id)
-    if row is None or source_id in frozen_ids(project_id, manifest):  # 0.58.0: a closed change's row gains no alias
+    if row is None or source_id in (frozen_ids(project_id, manifest) if frozen is None else frozen):  # 0.58.0: no alias
         return
     attach_alias(row, source_key(path))
     manifest.setdefault("sources", {})[source_key(path)] = source_record(path, "duplicate_content", None, source_id)
@@ -1052,12 +1062,16 @@ def update_source(
 ) -> dict[str, Any]:
     manifest = load_source_manifest(project_id)
     refuse_frozen(project_id, None, find_row(manifest, source_id))  # 0.58.0 (owner ruling 4): every --id flag
+    for other in (changes.get("superseded_by"), changes.get("replacement")):  # the newer row is written too
+        if other:
+            refuse_frozen(project_id, None, find_row(manifest, str(other)))
     if (cell is None) != (mark is None):
         raise SourceRegistryError("--cell and --mark go together: --cell DOCUMENT/SECTION --mark updated|reviewed|pending.")
     if cell is not None:
         find_row_or_raise(manifest, source_id)
     was_candidate = bool((find_row(manifest, source_id) or {}).get("pending_version_of"))
-    row = update_row(manifest, source_id, **{**changes, "reason": None if cell else changes.get("reason")})
+    row = update_row(manifest, source_id, **{**changes, "reason": None if cell else changes.get("reason")},
+                     frozen=frozen_ids(project_id, manifest) if changes.get("retire") else None)
     if authority:
         set_authority(row, authority)
     if role:

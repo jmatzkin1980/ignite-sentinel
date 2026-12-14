@@ -470,7 +470,9 @@ def update_row(
     current: bool = False,
     close: bool = False,
     reason: str | None = None,
+    frozen: Collection[str] | None = None,
 ) -> dict[str, Any]:
+    """`frozen` (0.58.0): ids of rows a closed change froze; a `--retire` leaves their pending versions alone."""
     ensure_registry(manifest)
     row = find_row(manifest, source_id)
     if row is None:
@@ -497,7 +499,7 @@ def update_row(
         if replacement:
             _existing_other(manifest, row, replacement)
         _set_validity(row, "retired", reason=reason, replacement=replacement)
-        _clear_pending_versions(manifest, row["id"])
+        _clear_pending_versions(manifest, row["id"], frozen)
     elif expire:
         try:
             date.fromisoformat(expire)
@@ -546,9 +548,10 @@ def _set_validity(row: dict[str, Any], validity: str, **fields: Any) -> None:
     row.setdefault("events", []).append({"via": f"validity:{validity}", "at": utc_now()})
 
 
-def _clear_pending_versions(manifest: dict[str, Any], source_id: str) -> None:
+def _clear_pending_versions(manifest: dict[str, Any], source_id: str, frozen: Collection[str] | None = None) -> None:
+    skip = {str(item) for item in frozen or ()}
     for other in manifest.get("registry", []):
-        if other.get("pending_version_of") == source_id:
+        if other.get("pending_version_of") == source_id and str(other.get("id")) not in skip:
             other["pending_version_of"] = None
 
 

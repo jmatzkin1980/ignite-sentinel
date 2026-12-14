@@ -575,6 +575,22 @@ class TestClosedChangeRows(unittest.TestCase):
             self.assertEqual(refused.code, 4, refused.err)
             self.assertIn("CHG-001", refused.err)
             self.assertEqual(_project_manifest(PORTAL), portal_before)
+            # review I1: reloading the frozen row's content from an outside file would set its role and authority
+            reload = cli("sources", PORTAL, "--load", str(_write("sad-de-nuevo.md", SAD)), "--role", "linea_de_base")
+            self.assertEqual(reload.code, 4, reload.err)
+            self.assertIn("F-01 is a source of CHG-001", reload.err)
+            self.assertEqual(_project_manifest(PORTAL), portal_before)
+            # review I2: listing the frozen linked row in an open change would unfreeze it
+            from sentinel.workspace import read_state, update_state
+
+            changes = dict(read_state(PORTAL, {}).get("changes") or {})
+            changes["CHG-002"] = {"status": "open", "sources": []}
+            update_state(PORTAL, changes=changes)  # injects: an open change beside the closed one, without its ingest
+            relink = cli("sources", PORTAL, "--link", "L-01", "--change", "CHG-002")
+            self.assertEqual(relink.code, 4, relink.err)
+            self.assertIn("F-01 is a source of CHG-001", relink.err)
+            self.assertEqual(read_state(PORTAL, {})["changes"]["CHG-002"]["sources"], [])
+            self.assertEqual(_project_manifest(PORTAL), portal_before)
             new_file = _write("sad.md", SAD + "\nVersion 2: el alta tambien valida el rubro.\n")
             res = cli("library", CLIENT, "--version", "L-01", str(new_file))
             self.assertEqual(res.code, 0, res.err)
@@ -610,11 +626,32 @@ class TestClosedChangeRows(unittest.TestCase):
             drop(base, "4_changes/CHG-001/1_sources/technology/otro.md", "# Otro\n\nNota nueva del cambio cerrado.\n")
             (base / "4_changes/CHG-001/1_sources/technology/sad-cambio.md").write_text(SAD + "\nEditado a mano.\n", encoding="utf-8")
             manifest_before = _project_manifest(PA)
-            ok("sync", PA)
+            synced = ok("sync", PA)
             self.assertEqual(_project_manifest(PA)["registry"], manifest_before["registry"])
+            notes = synced.json["notes"]  # review M5: said, never skipped in silence
+            self.assertEqual(len(notes), 2, notes)
+            self.assertTrue(any("otro.md is in the folder of CHG-001, which is closed" in n for n in notes), notes)
+            self.assertTrue(any("sad-cambio.md" in n for n in notes), notes)
+            self.assertIn("sentinel note:", synced.err)
             explicit = cli("sync", PA, "--source", str(base / "4_changes/CHG-001/1_sources/technology/otro.md"))
             self.assertEqual(explicit.code, 4, explicit.err)
             self.assertEqual(_project_manifest(PA)["registry"], manifest_before["registry"])
+            # review I3: a mutable row cannot write a frozen one through --superseded-by or --replacement
+            manifest_before = _project_manifest(PA)
+            for flags in (["--superseded-by", frozen["id"]], ["--retire", "--reason", "x", "--replacement", frozen["id"]]):
+                with self.subTest(other=flags[0]):
+                    res = cli("sources", PA, "--id", shared["id"], *flags)
+                    self.assertEqual(res.code, 4, res.err)
+                    self.assertIn(f"{frozen['id']} is a source of CHG-001", res.err)
+                    self.assertEqual(_project_manifest(PA), manifest_before)
+            # ...and a --retire of the mutable row leaves the frozen row's pending version alone
+            path = project_dir(PA, CLIENT) / ".sentinel" / "state" / "source_manifest.json"
+            data = _project_manifest(PA)
+            next(r for r in data["registry"] if r["id"] == frozen["id"])["pending_version_of"] = shared["id"]
+            path.write_text(json.dumps(data), encoding="utf-8")  # a frozen candidate of the shared row, sealed by the close
+            ok("sources", PA, "--id", shared["id"], "--retire", "--reason", "ya no aplica")
+            self.assertEqual(next(r for r in _project_manifest(PA)["registry"] if r["id"] == frozen["id"])["pending_version_of"], shared["id"])
+            ok("sources", PA, "--id", shared["id"], "--current")
             # the project row the closed change also listed has a project-folder path: still mutable
             ok("sources", PA, "--id", shared["id"], "--authority", "tech_lead")
             self.assertEqual(next(r for r in registry(PA) if r["id"] == shared["id"])["authority"], "tech_lead")

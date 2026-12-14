@@ -781,6 +781,8 @@ def _migrate_rows(base: Path, plan: MigrationPlan, root: Path) -> None:
         row["paths"] = list(dict.fromkeys([*current, *aliases]))
         had_copies = bool(row.get("copies"))
         row["copies"] = []
+        # 0.58.0: no frozen-row guard here on purpose. A 0.5x workspace predates /change --close (0.56.0), so none of its
+        # rows can belong to a closed change, and this is the path rewrite of the layout itself, not a mutation of a row.
         for alias in aliases:
             attach_alias(row, alias)
         live = root / current[0]

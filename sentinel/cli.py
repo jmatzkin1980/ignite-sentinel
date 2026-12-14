@@ -368,6 +368,9 @@ def _run_project_command(args) -> int:
             from .change_close import close_change
 
             result = close_change(args.project_id, args.close, args.by)
+            for warning in result.get("warnings") or []:  # 0.58.0: a derived step failed after the close; never silent
+                print(f"sentinel note: {warning['step']} failed after the close ({warning['error']}); run {warning['command']}",
+                      file=sys.stderr)
             print_json(result)
         elif args.command == "doctor":
             from .doctor import run_doctor
@@ -516,6 +519,8 @@ def _run_project_command(args) -> int:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
             if result.get("kind_notice"):  # H29a: --kind on a file already in 1_sources/ is not applied
                 print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
+            for note in result.get("notes") or []:  # 0.58.0: a file in a closed change's folder is not registered
+                print(f"sentinel note: {note}", file=sys.stderr)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors
                 for synced in result.get("changes", [result]):
                     notice = (synced.get("prose_review") or {}).get("notice")
@@ -1025,6 +1030,9 @@ def _run_project_command(args) -> int:
 
             result = export_artifact(args.project_id, args.artifact, args.format, args.domain, final=args.final,
                                      change_id=args.change)
+            if result.get("sealed_copy") and not result.get("verified"):  # 0.58.0: a close before 0.58 recorded no file hash
+                print(f"sentinel note: {result['change_id']} was closed before 0.58.0 and recorded no hash of its sealed brief: "
+                      "the copy could not be checked against the close", file=sys.stderr)
             print_json(result)
         elif args.command == "specs":
             if args.change:
