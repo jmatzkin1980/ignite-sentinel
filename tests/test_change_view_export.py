@@ -97,7 +97,7 @@ class ChangeViewExport(SnapshotWorkspaceCase):
         out = json.loads(run_ok(["view", "BORR", "--artifact", "brief", "--change", CHG]))
         views = layout.artifact_path(self.base, "views_dir", change=CHG)  # H29a (R23): the change's own views folder
         self.assertTrue((views / f"{CHG}-brief.html").exists())
-        self.assertEqual(str(views / f"{CHG}-brief.html"), out["path"])
+        self.assertEqual((views / f"{CHG}-brief.html").as_posix(), out["path"])
         project_views = layout.artifact_path(self.base, "views_dir")
         self.assertFalse((project_views / "brief.html").exists())
         self.assertFalse((project_views / f"{CHG}-brief.html").exists())
