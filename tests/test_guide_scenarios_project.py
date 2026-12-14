@@ -360,7 +360,8 @@ class TestProjectJourney(_Folder):
         unit = (layout.artifact_path(self.ws, "units_dir", name="SPEC-U-001.md")).read_text(encoding="utf-8")
         last = title.rstrip(".… ").split()[-1]
         self.assertTrue(title.endswith(("…", "...")) or re.search(rf"\b{re.escape(last)}\b", unit), title)
-        self.assertTrue(title.endswith("…"), title)
+        # 0.58.0 (SC-16c): the title is the response clause, short enough to need no cut, and names its object (D-09)
+        self.assertIn("Send the supplier registration to the approvals queue", title)
 
     def test_story_has_no_pronoun_without_antecedent(self) -> None:
         """D-09: the story names the supplier registration instead of 'it'."""

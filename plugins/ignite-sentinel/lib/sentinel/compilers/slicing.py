@@ -731,8 +731,8 @@ def pending_backlog_story(
 
 
 _RESPONSE_CLAUSE = re.compile(
-    r"^(?:When|While|If|Where|Cuando|Mientras|Si|Donde)\b.+?,\s*(?:then\s+|entonces\s+)?"
-    r"(?:the system shall|el sistema (?:deber[aá]|debe))\s+(?P<response>\S.*)$",
+    r"^(?:When|While|If|Where|Cuando|Mientras|Si|Donde)\b(?P<trigger>.+?),\s*(?:then\s+|entonces\s+)?"
+    r"(?P<system>the system shall|el sistema (?:deber[aá]|debe))\s+(?P<response>\S.*)$",
     re.I | re.S,
 )
 
@@ -746,6 +746,9 @@ def title_for_spec_unit_story(unit: dict[str, Any]) -> str:
         response = _RESPONSE_CLAUSE.match(" ".join(statement.split()))
         if response:
             action = response.group("response").rstrip(".").strip()
+            # D-09 still holds: a pronoun whose antecedent stayed in the condition names it ("Send the supplier registration")
+            language = "es" if response.group("system").lower().startswith("el ") else "en"
+            action = resolve_pronoun(action, response.group("trigger"), language)
             if action:
                 return f"{unit_id} - {table_cell(word_cut(action[0].upper() + action[1:], 96))}"
         cleaned = re.sub(r"^(When|While|If|Where|The system shall|Cuando|Mientras|Si|Donde)\s+", "", statement, flags=re.I)

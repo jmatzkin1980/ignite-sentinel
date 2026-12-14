@@ -39,8 +39,6 @@
     },
     {
       "id": "GAP-BUSINESS-RULES",
-      "heading_evidence": true,
-      "evidence_patterns": ["\\bbr-\\d+"],
       "severity": "medium",
       "rule": "absent_tokens",
       "evidence_scope": "source",

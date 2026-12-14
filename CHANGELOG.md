@@ -14,7 +14,7 @@ Backlog release: the five owner rulings on libraries, binary sources and closed 
 
 - `/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME [--change CHG-NNN]` (owner ruling 5): the BA accepts a KB candidate as the answer to a gap. At accept time it re-reads the live `knowledge_pieces.json`: the piece must exist, be `current` and `confirmed`, keep a surviving citation, and be the candidate recorded for that gap. The gap closes with `closure_reason: kb_accept`, a resolution note naming who accepted which piece with its quote, a `gap_acceptance` event and a decision row; the BA page `gaps-interview-ba.md` is refreshed. `--by` is required. Gaps with a dedicated gate (brief profile, a change's scope, change and conflict questions, coverage questions, option questions, pre-decided questions) are refused with exit 3. The writes are all or nothing. A KB candidate still never closes a gap by itself. MCP `sentinel_gaps` gains `accept_kb`, `piece` and `by`.
 - Retrieval plans accept `filters.kind` (a source kind from the source routing registry, validated and normalized); a KB piece kind still goes under `kb.kinds`.
-- SC-05: a lens can opt in to heading-body evidence (`heading_evidence`, `evidence_patterns` in `lenses/business.json`): a heading whose body carries the evidence counts for that checklist item.
+- SC-05: a lens check can opt in to heading-body evidence (`heading_evidence`, and `evidence_patterns` for id patterns): a heading with a non-negated body counts for that checklist item. `GAP-OBJECTIVE` and `GAP-USERS` use it, so `## Objective` and `## Users` sections with a body no longer open them. By owner ruling, `GAP-BUSINESS-RULES` still opens when the request lists `BR-nn` rows, because a client's list may be incomplete.
 
 ### Changed
 

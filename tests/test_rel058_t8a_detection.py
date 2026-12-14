@@ -39,6 +39,7 @@ The portal lists suppliers in a table.
 
 NO_SECTIONS = "The portal lists suppliers in a table and exports them to a spreadsheet.\n"
 IDS = ("GAP-USERS", "GAP-OBJECTIVE", "GAP-BUSINESS-RULES")
+HEADED = ("GAP-USERS", "GAP-OBJECTIVE")  # owner ruling (SC-05 = A): business rules are still asked for
 
 
 def _ids(text: str) -> set[str]:
@@ -46,11 +47,11 @@ def _ids(text: str) -> set[str]:
 
 
 class HeadingBodyEvidence(unittest.TestCase):
-    def test_sections_with_body_open_none_of_the_three_gaps(self) -> None:
-        self.assertFalse(set(IDS) & _ids(STRUCTURED))
+    def test_sections_with_body_open_neither_objective_nor_users(self) -> None:
+        self.assertFalse(set(HEADED) & _ids(STRUCTURED))
 
     def test_spanish_sections_with_body_open_none(self) -> None:
-        self.assertFalse(set(IDS) & _ids(STRUCTURED_ES))
+        self.assertFalse(set(HEADED) & _ids(STRUCTURED_ES))
 
     def test_bare_headings_do_not_count(self) -> None:
         self.assertTrue({"GAP-USERS", "GAP-OBJECTIVE"} <= _ids(BARE_HEADINGS))
@@ -62,9 +63,10 @@ class HeadingBodyEvidence(unittest.TestCase):
         text = "## Users\n\nNo users are defined yet for the supplier portal.\n"
         self.assertIn("GAP-USERS", _ids(text))
 
-    def test_br_lines_alone_count_as_rules(self) -> None:
-        text = "- BR-01. A supplier with an expired tax certificate cannot be approved.\n"
-        self.assertNotIn("GAP-BUSINESS-RULES", _ids(text))
+    def test_listed_br_rows_still_ask_for_the_business_rules(self) -> None:
+        """Owner ruling (SC-05 = A): a client's BR list may be incomplete, so GAP-BUSINESS-RULES still opens."""
+        self.assertIn("GAP-BUSINESS-RULES", _ids(STRUCTURED))
+        self.assertIn("GAP-BUSINESS-RULES", _ids("- BR-01. A supplier with an expired tax certificate cannot be approved.\n"))
 
 
 class OptionColon(unittest.TestCase):

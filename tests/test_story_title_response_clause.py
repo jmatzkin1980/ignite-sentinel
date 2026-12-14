@@ -13,7 +13,7 @@ class StoryTitleTests(unittest.TestCase):
 
     def test_when_condition_without_then(self):
         unit = {"id": "SPEC-U-002", "statement": "When a supervisor approves the supplier, the system shall register it in the ERP."}
-        self.assertEqual(title_for_spec_unit_story(unit), "SPEC-U-002 - Register it in the ERP")
+        self.assertEqual(title_for_spec_unit_story(unit), "SPEC-U-002 - Register the supplier in the ERP")  # D-09: names its object
 
     def test_spanish_response_clause(self):
         unit = {"id": "SPEC-U-003", "statement": "Cuando el CUIT no valida el digito verificador, entonces el sistema deberá bloquear el alta del proveedor."}
