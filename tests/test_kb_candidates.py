@@ -99,6 +99,18 @@ class CandidateTests(KBCandidatesCase):
         written = candidates.record_lookups(PID, [LEGAL])
         self.assertEqual(written["GAP-NOMBRE-LEGAL"]["evidence"], "none")
 
+    def test_a_failed_lookup_is_skipped_with_one_stderr_line_naming_the_gap(self):
+        import io
+        from contextlib import redirect_stderr
+
+        err = io.StringIO()
+        with mock.patch.object(candidates, "kb_candidates_for_gap", side_effect=RuntimeError("boom")), redirect_stderr(err):
+            self.assertEqual(candidates.record_lookups(PID, [LEGAL]), {})
+        lines = err.getvalue().strip().splitlines()
+        self.assertEqual(len(lines), 1)
+        self.assertIn("GAP-NOMBRE-LEGAL", lines[0])
+        self.assertIn("boom", lines[0])
+
     def test_existing_lookup_is_never_overwritten(self):
         candidates.record_lookups(PID, [LEGAL])
         before = self.lookups()["GAP-NOMBRE-LEGAL"]

@@ -299,9 +299,12 @@ def search(project_id: str, q: KBQuery, *, backend: str | None = None) -> dict[s
 # --- one piece ---------------------------------------------------------------------------------------
 
 
-def get_piece(project_id: str, piece_id: str, *, as_of: str = "", expand: int = 0) -> dict[str, Any] | None:
+def get_piece(project_id: str, piece_id: str, *, as_of: str = "", expand: int = 0,
+              skip_superseded: bool = False) -> dict[str, Any] | None:
     """The piece (as of a time when given) and its neighbours up to ``expand`` (<= 2) hops: the pieces its
-    ``links`` point to and the pieces that are ``part_of`` it (a screen's components)."""
+    ``links`` point to and the pieces that are ``part_of`` it (a screen's components). With ``skip_superseded`` the
+    walk never enters a superseded piece, so nothing is reached through one (a hop-2 piece behind it is not a
+    neighbour)."""
     ledger = pieces.load_ledger(project_id)
     rows = pieces.as_of(ledger, as_of) if as_of else list(ledger.get("pieces", []))
     by_id = {r["piece_id"]: r for r in rows}
@@ -323,7 +326,7 @@ def get_piece(project_id: str, piece_id: str, *, as_of: str = "", expand: int = 
                      if link.get("target") in by_id]
             edges += [(child, "part_of") for child in parts.get(current, [])]
             for target, rel in sorted(set(edges)):
-                if target in seen:
+                if target in seen or (skip_superseded and by_id[target].get("status") == "superseded"):
                     continue
                 seen.add(target)
                 following.append(target)

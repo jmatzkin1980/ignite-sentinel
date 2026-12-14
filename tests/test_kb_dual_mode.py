@@ -101,7 +101,7 @@ class LanceTests(DualModeCase):
         self.assertEqual((row["kind"], row["lens"], row["status"], row["certainty"], row["change_id"]),
                          ("decision", "interactions", "current", "confirmed", ""))
         self.assertIsInstance(row["entity_keys"], list)
-        self.assertEqual(len(row["vector"]), memory.detect_embedder().status.dimensions)
+        self.assertNotIn("vector", row)  # search never read it: no column, no embedding cost
 
     def test_the_prefilter_narrows_but_never_decides(self):
         found = store.candidates(PID, KBQuery("x", kinds=("term",), statuses=("current",)))

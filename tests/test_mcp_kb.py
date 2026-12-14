@@ -149,6 +149,24 @@ class ToolContract(KbToolCase):
         hist = self.ok("kb_history", sentinel_mcp.kb_history(PID, "term:razon_social"))
         self.assertEqual(hist["versions"][0]["piece_id"], "term:razon_social")
 
+    def test_walk_does_not_go_through_a_superseded_neighbour(self):
+        ledger = backfill.pieces.load_ledger(PID)
+        a, b, c, d = ledger["pieces"][:4]
+        for row in (a, b, c, d):
+            row["links"] = []
+        a["links"] = [{"rel": "relates_to", "target": b["piece_id"]}, {"rel": "relates_to", "target": c["piece_id"]}]
+        b["status"] = "superseded"
+        b["links"] = [{"rel": "relates_to", "target": d["piece_id"]}]
+        c["links"] = [{"rel": "relates_to", "target": d["piece_id"]}]
+        self.assertTrue(backfill.pieces.save_ledger(PID, ledger))
+        got = self.ok("kb_get", sentinel_mcp.kb_get(PID, a["piece_id"], expand=2))
+        self.assertEqual({n["piece_id"]: n["hops"] for n in got["neighbors"]}, {c["piece_id"]: 1, d["piece_id"]: 2})
+        b["links"] = []
+        c["links"] = []
+        self.assertTrue(backfill.pieces.save_ledger(PID, ledger))
+        got = self.ok("kb_get", sentinel_mcp.kb_get(PID, a["piece_id"], expand=2))
+        self.assertEqual([n["piece_id"] for n in got["neighbors"]], [c["piece_id"]])
+
     def test_missing_ledger_is_empty_search(self):
         out = self.ok("kb_search", sentinel_mcp.kb_search("NOLEDGER", "proveedor"))
         self.assertEqual((out["evidence"], out["hits"]), ("none", []))
@@ -169,6 +187,8 @@ class Resources(KbToolCase):
         small = sentinel_mcp.kb_core(PID, max_chars=300)
         self.assertLessEqual(len(small), 300)
         self.assertRegex(small.splitlines()[-1], r"^\.\.\. \d+ (more|más)$")
+        content = lambda text: sum(1 for l in text.splitlines() if l.startswith("- "))  # noqa: E731
+        self.assertEqual(int(small.splitlines()[-1].split()[1]), content(core) - content(small))  # no headers counted
 
     def test_spanish_core_headings_keep_their_accents(self):
         with mock.patch("sentinel.workspace.read_state", return_value={"project_language": "es"}):
