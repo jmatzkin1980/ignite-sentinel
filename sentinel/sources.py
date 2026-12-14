@@ -621,7 +621,7 @@ def link_source(project_id: str, library_id: str, change_id: str | None = None, 
                 and (r["link"] or {}).get("client_id") == client), None)
     reused = row is not None
     if row is None:
-        twin = row_for_hash(manifest, str(lrow["hash"]))
+        twin = row_for_hash(manifest, str(lrow["hash"]), scope=PROJECT_SCOPE)  # R29: never a change-scope twin
         if twin is not None and twin.get("validity", "current") != "current":  # open_row would reopen a dead row
             raise InputError(_text(language, f"el proyecto ya tiene este contenido como {twin['id']} ({twin.get('validity')}): no se vincula",
                                    f"the project already has this content as {twin['id']} ({twin.get('validity')}): it is not linked"),
