@@ -6,6 +6,41 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.58.0] — 2026-12-14
+
+Backlog release: the five owner rulings on libraries, binary sources and closed changes, `/gaps --accept-kb`, scoped source rows (R29), the remaining SC items, kind filters in retrieval plans and the parked Minors of 0.56 and 0.57.
+
+### Added
+
+- `/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME [--change CHG-NNN]` (owner ruling 5): the BA accepts a KB candidate as the answer to a gap. At accept time it re-reads the live `knowledge_pieces.json`: the piece must exist, be `current` and `confirmed`, keep a surviving citation, and be the candidate recorded for that gap. The gap closes with `closure_reason: kb_accept`, a resolution note naming who accepted which piece with its quote, a `gap_acceptance` event and a decision row; the BA page `gaps-interview-ba.md` is refreshed. `--by` is required. Gaps with a dedicated gate (brief profile, a change's scope, change and conflict questions, coverage questions, option questions, pre-decided questions) are refused with exit 3. The writes are all or nothing. A KB candidate still never closes a gap by itself. MCP `sentinel_gaps` gains `accept_kb`, `piece` and `by`.
+- Retrieval plans accept `filters.kind` (a source kind from the source routing registry, validated and normalized); a KB piece kind still goes under `kb.kinds`.
+- SC-05: a lens can opt in to heading-body evidence (`heading_evidence`, `evidence_patterns` in `lenses/business.json`): a heading whose body carries the evidence counts for that checklist item.
+
+### Changed
+
+- Owner ruling 1: stacked pending library versions. When a library document gets a newer version while an older candidate is still pending in a project, only the latest stays pending; the older candidate is marked `superseded` (its history says so) and the new candidate points at the confirmed row.
+- Owner ruling 2: promoting a binary source (`.docx`, `.pdf`, …) into the library extracts its text on promote. Every reader of library and linked sources (secrets scan, evidence scope, memory reindex, export bundles) goes through the redacted extraction under `.sentinel/state/extracted/`; the unredacted original under `.sentinel/cache/originals` stays local and never reaches memory, the KB or an export. Promote refuses a binary whose text carries a secret (exit 3). `/export` bundles a linked binary as its extraction, `linked/<kind>/<stem>.<L-NN>.md`.
+- Owner ruling 3: `/export --change` of a closed change hands out a byte-for-byte copy of the brief sealed at close (`3_deliverables/exports/CHG-NNN-project-brief.md`), never a re-render. The close now records the sealed file's sha256; a change closed before 0.58.0 gets its copy with `verified: false` and a note on stderr. Any other export of a closed change is refused, naming the sealed copy.
+- Owner ruling 4: a closed change's sources are read-only. Every mutation of a row the change froze (its own rows, and rows only closed changes list) is refused with exit 4 naming the change: `/sources --id` flags, `--load` reload, `--link` reuse (including into an open change), `--superseded-by`/`--replacement` naming a frozen row, `/library --promote`. `/sync` does not register new or edited files in a closed change's folder, and a new file with a frozen row's content does not join it; both are said as notes, never skipped in silence. `/library --version` skips frozen rows (and pending versions of a frozen row) with a note and offers the version to the rest. `/change --close` undoes itself on a second failure, and post-close warnings go to stderr. Rows in the project's own folders stay the project's and remain mutable.
+- R29: scope is part of the source-row dedupe key. The same bytes in the project and in a change folder are two rows (scope derived from the path; no migration). `ambiguity_message` lists the record-only candidates by id. Behaviour change: a workspace that had one row for both copies keeps it; new registrations follow the scope.
+- SC-09: a scope list in the brief splits into one §6.1 fact and one `C-NN` per item.
+- SC-13: an option answer may be written `Option: B` or `Opción: B`; the GAP-COV question says either form works.
+- SC-16: metrics with thousands separators are recognized (and need a left boundary); the GAP-COV evidence line reads "Rules in force: … New answer or row: …"; a story title comes from the response clause of its EARS statement ("Display open risk queues"); `/view` paths are POSIX on every OS.
+- KB LanceDB table schema version 2: the unused `vector` column is dropped (the table is rebuilt from the ledger).
+- `/migrate` to layout v3 no longer scans `extracted/` nor a closed change's `2_work`.
+
+### Fixed
+
+- 0.56/0.57 Minors: orphan `_media` cleanup on library rollback, `CLIENT.md` refreshed on rollback, a failed file repoint is an input error (exit 3); `record_lookups` reports on stderr; the KB core resource counts correctly; `get_piece` can skip superseded pieces.
+- The library link twin is scoped like the project row (R29).
+- Guide pages 10 and 13 quote the runtime message; the delivery journey diagram says "backlog and tests".
+- CodeQL alert #8: the router-line parser in `tests/test_h27_next_skill.py` runs in linear time.
+
+### Known limitations
+
+- A stale extraction is not re-indexed until the next rebuild, so the old redacted text can stay in memory until `/reindex --full`.
+- `--accept-kb` does not restore the derived files an opted-in brief v2 compile writes on the way; the next `/brief` regenerates them.
+
 ## [0.57.0] — 2026-12-13
 
 H29b R2 + R4: a typed knowledge base built deterministically from what Sentinel already governs, and agents that query it before asking the BA.

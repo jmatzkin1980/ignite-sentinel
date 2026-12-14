@@ -55,26 +55,34 @@ def _project_client(base: Path) -> str | None:
         return None
 
 
+def _library_source(client: str, link: dict) -> Path | None:
+    """The path the `link` names when it resolves inside `library/1_sources/` of `client` (a junction out of it does
+    not count), whether the file exists or not; None outside (a cached original included)."""
+    import os
+
+    key = str(link.get("path") or "")
+    if not key:
+        return None
+    found = Path(key) if Path(key).is_absolute() else Path.cwd() / key
+    try:
+        Path(os.path.realpath(found)).relative_to(Path(os.path.realpath(layout.library_sources_dir(client))))
+    except ValueError:
+        return None
+    return found
+
+
 def linked_file(base: Path, row: dict) -> Path | None:
     """The library file the `link` of `row` names, only when it lies in `library/1_sources/` of the project's own
     client (resolved: a junction out of it does not count). None for a row with no link, another client's link, or
     a path outside the library's sources (a cached original included)."""
-    import os
-
     link = row.get("link")
     if not isinstance(link, dict) or not link.get("path"):
         return None
     client = _project_client(base)
     if client is None or link.get("client_id") != client:
         return None
-    key = str(link["path"])
-    found = Path(key) if Path(key).is_absolute() else Path.cwd() / key
-    folder = layout.library_sources_dir(client)
-    try:
-        Path(os.path.realpath(found)).relative_to(Path(os.path.realpath(folder)))
-    except ValueError:
-        return None
-    return found if found.is_file() else None
+    found = _library_source(client, link)
+    return found if found is not None and found.is_file() else None
 
 
 def link_state(base: Path, row: dict) -> str | None:
@@ -94,17 +102,7 @@ def link_state(base: Path, row: dict) -> str | None:
 
 
 def _names_library_file(client: str | None, link: dict) -> bool:
-    import os
-
-    if client is None:
-        return False
-    key = str(link.get("path") or "")
-    found = Path(key) if Path(key).is_absolute() else Path.cwd() / key
-    try:
-        Path(os.path.realpath(found)).relative_to(Path(os.path.realpath(layout.library_sources_dir(client))))
-        return True
-    except ValueError:
-        return False
+    return client is not None and _library_source(client, link) is not None
 
 
 def stale_link_message(row: dict, language: str = "en") -> str:
@@ -138,3 +136,25 @@ def linked_evidence_files(base: Path) -> list[Path]:
             if path is not None and path not in found:
                 found.append(path)
     return found
+
+
+def linked_evidence_texts(base: Path, suffixes: tuple[str, ...] = (".md", ".txt", ".json")) -> list[str]:
+    """0.58.0 (A2): the texts an evidence walk adds to `1_sources/` from the project's pinned linked rows, read through
+    `library.linked_text`: a text file with one of `suffixes`, or a binary (`.docx`) through its library extraction
+    while it matches the binary's hash. A binary with no valid extraction, a stale, missing or foreign link: nothing."""
+    from .core.io import read_json
+    from .library import linked_text
+    from .secrets_scan import extraction_backed
+
+    manifest = read_json(layout.artifact_path(base, "source_manifest"), {})
+    texts: list[str] = []
+    seen: set[Path] = set()
+    for row in linked_rows(manifest if isinstance(manifest, dict) else {}):
+        path = linked_file(base, row)
+        if path is None or path in seen or not (extraction_backed(path) or path.suffix.lower() in suffixes):
+            continue
+        text = linked_text(base, row)
+        if text is not None:
+            seen.add(path)
+            texts.append(text)
+    return texts

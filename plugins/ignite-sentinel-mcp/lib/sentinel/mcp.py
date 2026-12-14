@@ -49,7 +49,7 @@ TOOL_SPECS: list[tuple[str, str, list[str]]] = [
     ("change", "Close a change (R-b, spec 5): /change --close CHG-NNN --by NAME. All gates are evaluated and a refusal lists every miss with the command that fixes it: the change quality audit is current (/quality --change), no blocking gap of the change is open unless it is deferred as operativo with a reason, every F-NN row of the change is closed, no impact cell of those rows is pending. It then seals the brief (the final export, called by the close; if the export refuses, that is the seal miss), writes the close record into CHANGE.md (date, who, what of the project it supersedes with ids, deferred questions), moves the epic and the stories into the project backlog tagged change: CHG-NNN, regenerates BACKLOG.md and marks the change closed: every later mutating command with --change CHG-NNN is refused (exit 4, read-only); /status, /next, /view and /trace keep working. Closing twice is refused. Spec units and the slice plan stay in the change folder.", ["project_id", "close", "by"]),
     ("init", "Create a new Sentinel project workspace. client puts it under workspaces/<client>/projects/ (default _own; project ids stay unique across clients).", ["project_id"]),
     ("ingest", "Ingest raw client/domain evidence and run inquisitive discovery. A file in 1_sources/request/ is registered in place; a file from outside the workspace is copied there once (H29a). With change=true (IMP-382) the source opens a CHG-nnn, a change or new feature on an existing system, with only its scope round (objective, users, scope, product as-is/to-be) in 4_changes/CHG-NNN/2_work/gaps.md; the project's requirement and gaps are not touched. With replace=true (IMP-450) the decided EARS rules and the open GAP-COV/GAP-SPLIT questions are kept; an element the new file no longer mentions, whose rules are decided, opens GAP-COV (replace or complement), unless the file retires the rule with a `Delta: REMOVED` line naming its id or quoting it (result: replaced.rules_carried, rules_retired, questions_opened, questions_carried, questions_retired, questions_released, gaps_reopened; answered_gaps_reopened counts only the answered gaps open again).", ["project_id", "source"]),
-    ("gaps", "Regenerate the discovery gap ledger (2_work/gaps.md; the client gets the interview export). With id and disposition (accepted, rejected or irrelevant; rejected and irrelevant need a reason), record the BA's disposition on a gap an agentic channel raised (IMP-271 / F7). On a GAP-CHG (IMP-337) accepted applies the change (reopens the gap or invalidates the assumption) and rejected closes it as a false alarm. With change=CHG-nnn (IMP-382) regenerates that change's gap file 4_changes/CHG-NNN/2_work/gaps.md instead of the project's. With change, id and impact (construccion or operativo) plus reason (IMP-406) it classes an open non-blocking question as a deferred item that holds back the build or one that is only operational; unclassed ones count as construccion and keep the change verdict NOT_READY. With change, id and accept_prior (IMP-410) it closes a question an earlier decision already answered (status PRE_DECIDED) with that decision; answering it differently in /resolve-gaps overrides it.", ["project_id"]),
+    ("gaps", "Regenerate the discovery gap ledger (2_work/gaps.md; the client gets the interview export). With id and disposition (accepted, rejected or irrelevant; rejected and irrelevant need a reason), record the BA's disposition on a gap an agentic channel raised (IMP-271 / F7). On a GAP-CHG (IMP-337) accepted applies the change (reopens the gap or invalidates the assumption) and rejected closes it as a false alarm. With change=CHG-nnn (IMP-382) regenerates that change's gap file 4_changes/CHG-NNN/2_work/gaps.md instead of the project's. With change, id and impact (construccion or operativo) plus reason (IMP-406) it classes an open non-blocking question as a deferred item that holds back the build or one that is only operational; unclassed ones count as construccion and keep the change verdict NOT_READY. With change, id and accept_prior (IMP-410) it closes a question an earlier decision already answered (status PRE_DECIDED) with that decision; answering it differently in /resolve-gaps overrides it. With accept_kb=GAP-ID, piece=PIECE_ID and by=NAME (0.58.0) the BA accepts one of the gap's KB candidates: the live pieces ledger is checked again (the piece exists, is current and confirmed, keeps an F-NN citation, and is one of the gap's recorded candidates; otherwise exit 3 naming the failed check) and the gap closes (closure kb_accept) with a decision row naming who and the citation; add change for a change's gap. A KB candidate never closes a gap any other way.", ["project_id"]),
     ("resolve_gaps", "Process structured gap answers; closes only substantive confirmed answers. With change=CHG-nnn (IMP-382) applies them to that change's gaps; when GAP-SCOPE closes with a valid Borde block (`Borde:` or `Border:`; one line per surface, zone | type | name, zone nuevo|adyacente|preservado or new|adjacent|preserved, type pantalla|proceso|endpoint|dato|rol|integracion|regla or screen|process|endpoint|data|role|integration|rule) the border is confirmed and the lens round opens scoped by the surface types (no pantalla means no design or frontend checks); one bad border line rejects the file and nothing is written. In a change, an answer with Motivo de cierre by_baseline closes the gap only when confirmed and citing a backticked path under 1_sources/ of the project or of a change (an old 0.5x path that resolves to a registered row by alias also works) plus a literal quote of 20+ characters from that file (never a change note); otherwise it stays ANSWERED with a finding. In a change, an answer phrased as EARS needs a `- Delta:` line (ADDED | MODIFIED | REMOVED | UNCHANGED, declared by the BA; GAP-SCOPE is exempt) or it stays ANSWERED with a proposal; closed EARS answers become REQ-EARS rows in 4_changes/CHG-NNN/3_deliverables/brief/requirements.md, and a re-answer updates the Delta in place or supersedes reworded rows (result: ears_rows, delta_updated, superseded_rows). A change answer to a question an earlier change or the project already decided with EARS rules in force, when it is not those exact statements (fewer, the same count, more or prose), opens GAP-COV (replace or complement) instead of overriding in silence (H29-05; EARS rows declared Delta: REMOVED that name the earlier rule by id or quote ask nothing about it; a REMOVED row naming no earlier rule, or a prose answer, still asks); a Delta: MODIFIED row whose question has no earlier rules is matched by text with the project's rules in force: one match asks the same way, none or several are listed in modified_unlinked. In a project the result carries event_id (EVT-nnn), not change_id; a re-answer of a gap with rules in force (fewer, the same count or more, before or after the first backlog; a word-for-word repeat changes nothing) opens GAP-COV (replace or complement, Option A|B) instead of pairing by position (result: coverage_questions); a re-answer with no EARS rule at all (prose) opens it too (IMP-450). H29-07: a gap-answer rule that looks like an extraction row in force opens an overlap GAP-COV question (Option A one rule with the gap answer's wording, B one rule with the extraction row's wording, C two different rules; both rules are held pending until it is answered; a clashing letter stays open and the earlier valid answer stays in force); answering it can write a twin back (result: coverage with replaced/kept or conflict). A rule word for word an extraction row in force is not written twice (result: rules_already_decided); an identical twin dropped earlier shares the fate of a rule an answer retired (result: twins_retired). An answer A that retires rules with nothing in their place marks their units and stories retired_by GAP-COV at the next specs and backlog (backlog result: retired_stories). With change=CHG-nnn the result carries change_id (the change) and event_id (EVT-nnn, the record of these answers); resolution_id was removed in 0.51.0. Every confirmed EARS answer of a change also needs a `- Superficie:` line (IMP-396) naming one or more surfaces of the confirmed border separated by `;` (in the scope round, the border GAP-SCOPE closes with in the same file); without it or with a name outside the border the answer stays ANSWERED and the result lists it in surface_findings (proposal and border). A border surface name cannot contain `;`.", ["project_id", "source"]),
     ("maturity", "Evaluate requirement maturity with quantified metrics and trend.", ["project_id"]),
     ("brief", "Materialize the mature project brief from discovery evidence. With profile (UI,API,BAT,INT,MIG,REG,MT), genesis (greenfield|brownfield-integration|brownfield-extension|brownfield-replacement) or validation_direction (to-build|built), first record what the BA confirmed; the output reports brief_settings with a proposal while they are unconfirmed. With change=CHG-nnn (IMP-386) it compiles that change's brief (4_changes/CHG-NNN/3_deliverables/brief/project-brief.md) and takes no project settings; a change-only workspace refuses it without.", ["project_id"]),
@@ -310,14 +310,21 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in str(value or "").split(",") if part.strip())
 
 
+def _piece_link(project_id: str, piece_id: object, title: object = "") -> dict[str, object]:
+    """The ``resource_link`` of a piece (one place builds it for search, get, history and the piece resource)."""
+    from .knowledge import mcp_schema
+
+    return mcp_schema.resource_link(project_id, str(piece_id), str(title or ""))
+
+
 def _piece_summary(project_id: str, row: dict[str, object], detailed: bool) -> dict[str, object]:
-    from .knowledge import mcp_schema, search as kb
+    from .knowledge import search as kb
 
     summary: dict[str, object] = {
         "piece_id": row["piece_id"], "kind": row["kind"], "lens": row.get("lens"), "status": row["status"],
         "certainty": row["certainty"], "title": row.get("title") or "", "snippet": kb.snippet(row),
         "version": row.get("version"),
-        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+        "resource_link": _piece_link(project_id, row["piece_id"], row.get("title")),
     }
     if detailed:
         defaults: dict[str, object] = {"narrative": "", "attrs": {}, "citations": [], "links": [], "scope": {}}
@@ -358,21 +365,20 @@ def kb_search(project_id: str, query: str, kind: str = "", lens: str = "", statu
 
 def kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
            response_format: str = "detailed") -> dict[str, object]:
-    from .knowledge import mcp_schema, pieces
+    from .knowledge import mcp_schema
     from .knowledge.search import get_piece
 
     if (bad := _kb_project(project_id)) is not None:
         return bad
     if response_format not in mcp_schema.RESPONSE_FORMATS:
         return _kb_error(f"response_format must be one of {list(mcp_schema.RESPONSE_FORMATS)}")
-    found = get_piece(project_id, piece_id, as_of=as_of, expand=min(max(int(expand or 0), 0), 2))
+    found = get_piece(project_id, piece_id, as_of=as_of, expand=min(max(int(expand or 0), 0), 2),
+                      skip_superseded=not as_of)
     if found is None:
         return _kb_error(f"unknown piece {piece_id!r} in project {project_id}"
                          + (f" as of {as_of}" if as_of else ""), "sentinel_kb_search to find the piece_id")
-    # Neighbours are the pieces in force: a superseded one is left out unless the read is as of a time.
-    state = {r["piece_id"]: r.get("status") for r in pieces.load_ledger(project_id).get("pieces", [])}
-    neighbors = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])} for n in found["neighbors"]
-                 if as_of or state.get(n["piece_id"]) != "superseded"]
+    # Neighbours are the pieces in force: the walk skips a superseded one unless the read is as of a time.
+    neighbors = [{**n, "resource_link": _piece_link(project_id, n["piece_id"])} for n in found["neighbors"]]
     piece = _piece_summary(project_id, found["piece"], response_format == "detailed")
     return {"exit_code": 0, "output": {"project_id": project_id, "piece": piece, "neighbors": neighbors}}
 
@@ -391,7 +397,7 @@ def kb_history(project_id: str, piece_id: str) -> dict[str, object]:
         "status_reason": row.get("status_reason"), "title": row.get("title") or "", "narrative": row.get("narrative") or "",
         "recorded_at": row.get("recorded_at"), "retracted_at": row.get("retracted_at"),
         "superseded_by": row.get("superseded_by"),
-        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+        "resource_link": _piece_link(project_id, row["piece_id"], row.get("title")),
     } for row in versions]
     return {"exit_code": 0, "output": {"project_id": project_id, "piece_id": piece_id, "versions": rows}}
 
@@ -438,13 +444,13 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
     for title, group in zip(titles, (decisions, gaps, terms)):
         if group:
             lines += [f"## {title}", *group]
-    total = len(lines)
     kept = lines
     cap = max_chars or mcp_schema.KB_CORE_MAX_CHARS
     if len("\n".join(lines)) > cap:
         kept = []
         for line in lines:
-            more = f"... {total - len(kept)} {'más' if spanish else 'more'}"
+            left = sum(1 for rest in lines[len(kept):] if rest.startswith("- "))  # content lines, not headers
+            more = f"... {left} {'más' if spanish else 'more'}"
             if len("\n".join([*kept, line, more])) > cap:
                 kept.append(more)
                 break
@@ -467,7 +473,7 @@ def piece_resource(project_id: str, piece_id: str) -> str:
     found = get_piece(project_id, _unescape(piece_id), expand=1)
     if found is None:
         raise ValueError(f"unknown piece {_unescape(piece_id)!r} in project {project_id}")
-    found["neighbors"] = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])}
+    found["neighbors"] = [{**n, "resource_link": _piece_link(project_id, n["piece_id"])}
                           for n in found["neighbors"]]
     return json.dumps(found, ensure_ascii=False, default=str, indent=2)
 
@@ -645,12 +651,13 @@ def build_server():
 
     @tool(name="sentinel_gaps", description=TOOL_DESCRIPTIONS["gaps"])
     def sentinel_gaps(project_id: str, id: str = "", disposition: str = "", reason: str = "", top: int = 0,
-                     change: str = "", impact: str = "", accept_prior: bool = False) -> dict:
+                     change: str = "", impact: str = "", accept_prior: bool = False, accept_kb: str = "",
+                     piece: str = "", by: str = "") -> dict:
         arguments = ["gaps", project_id]
         if accept_prior:
             arguments.append("--accept-prior")
         for flag, value in (("--id", id), ("--disposition", disposition), ("--reason", reason), ("--change", change),
-                            ("--impact", impact),
+                            ("--impact", impact), ("--accept-kb", accept_kb), ("--piece", piece), ("--by", by),
                             ("--top", str(top) if top else "")):
             if value:
                 arguments += [flag, value]

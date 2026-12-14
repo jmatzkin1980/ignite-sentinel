@@ -445,6 +445,11 @@ def _gaps(p: argparse.ArgumentParser) -> None:  # IMP-271 / F7: BA disposition o
     p.add_argument("--accept-prior", action="store_true",
                    help="close a pre-decided question of a change with its earlier decision (with --change and --id)")
     p.add_argument("--top", type=int, help="plan the next round of at most N questions; without it /gaps regenerates gaps.md")
+    # 0.58.0 (owner ruling 5): the BA accepts a KB candidate; the only way a KB answer closes a gap
+    p.add_argument("--accept-kb", metavar="GAP-ID",
+                   help="close this gap with one of its KB candidates (with --piece and --by; --change for a change's gap)")
+    p.add_argument("--piece", metavar="PIECE_ID", help="the KB candidate piece --accept-kb accepts")
+    p.add_argument("--by", default="", help="who accepts the KB answer (required with --accept-kb)")
 
 
 def _trace(p: argparse.ArgumentParser) -> None:

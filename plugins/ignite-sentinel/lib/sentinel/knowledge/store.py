@@ -11,7 +11,7 @@ fallback, so both backends return identical results. Every failure of Lance degr
 (``last_degraded``); it never raises into a command.
 
 Reused from ``memory``: ``memory_path`` (the broker's directory), ``lancedb_table_names`` / ``lancedb_literal`` (the
-broker's Lance helpers), ``detect_embedder`` (the broker's embedder, hash fallback) and ``_pyarrow``.
+broker's Lance helpers) and ``_pyarrow``.
 """
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ from .. import memory
 from . import pieces
 
 TABLE_NAME = "kb_pieces"
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2  # 2: the table no longer carries a vector column (search never read it)
 # Why the last Lance attempt fell back to JSON (process-wide, informational; "" when it did not).
 last_degraded = ""
 
@@ -54,9 +54,9 @@ def _meta_path(project_id: str) -> Path:
     return layout.artifact_path(workspace_path(project_id), "kb_pieces_table_json")
 
 
-def ledger_fingerprint(payload: dict[str, Any], embedder_version: str) -> str:
-    """Hash of the live rows (not the history) and of the embedder that vectorized them."""
-    blob = json.dumps([SCHEMA_VERSION, embedder_version, payload.get("pieces", [])], ensure_ascii=False,
+def ledger_fingerprint(payload: dict[str, Any]) -> str:
+    """Hash of the live rows (not the history) and of the table schema."""
+    blob = json.dumps([SCHEMA_VERSION, payload.get("pieces", [])], ensure_ascii=False,
                       sort_keys=True, default=str)
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()[:20]
 
@@ -65,7 +65,7 @@ def _quotes(row: dict[str, Any]) -> list[str]:
     return [str(c.get("quote")) for c in row.get("citations", []) if c.get("quote")]
 
 
-def table_rows(payload: dict[str, Any], project_id: str, embed: Any) -> list[dict[str, Any]]:
+def table_rows(payload: dict[str, Any], project_id: str) -> list[dict[str, Any]]:
     """One table row per live ledger row (current, contradicted, superseded, pending); history stays JSON-only."""
     from .search import document_text
 
@@ -85,19 +85,17 @@ def table_rows(payload: dict[str, Any], project_id: str, embed: Any) -> list[dic
             "title": row.get("title") or "", "narrative": row.get("narrative") or "",
             "quote_text": " ".join(_quotes(row)), "text": document_text(row),
             "attrs_json": json.dumps(row.get("attrs") or {}, ensure_ascii=False, sort_keys=True),
-            "vector": [float(v) for v in embed(document_text(row))],
         })
     return out
 
 
-def table_schema(dimensions: int) -> Any:
+def table_schema() -> Any:
     pa = memory._pyarrow()
     strings = ("piece_id", "kind", "lens", "status", "certainty", "origin", "project_id", "change_id", "client_id",
                "valid_from", "valid_to", "recorded_at", "retracted_at", "title", "narrative", "quote_text", "text",
                "attrs_json")
     fields = [pa.field(name, pa.string()) for name in strings]
     fields += [pa.field(name, pa.list_(pa.string())) for name in ("entity_keys", "source_ids", "link_targets")]
-    fields.append(pa.field("vector", pa.list_(pa.float32(), dimensions)))
     return pa.schema(fields)
 
 
@@ -123,8 +121,7 @@ def table_is_current(project_id: str) -> bool:
     if not lance_available():
         return False
     try:
-        embedder = memory.detect_embedder()
-        fingerprint = ledger_fingerprint(pieces.load_ledger(project_id), embedder.status.version)
+        fingerprint = ledger_fingerprint(pieces.load_ledger(project_id))
         meta = read_json(_meta_path(project_id), {}) or {}
         return meta.get("fingerprint") == fingerprint and TABLE_NAME in memory.lancedb_table_names(_connect(project_id))
     except Exception as exc:  # noqa: BLE001
@@ -142,20 +139,19 @@ def sync_table(project_id: str) -> str:
         return "json"  # not a degradation: Lance is absent or switched off
     try:
         payload = pieces.load_ledger(project_id)
-        embedder = memory.detect_embedder()
-        fingerprint = ledger_fingerprint(payload, embedder.status.version)
+        fingerprint = ledger_fingerprint(payload)
         db = _connect(project_id)
         meta = read_json(_meta_path(project_id), {}) or {}
         if meta.get("fingerprint") == fingerprint and TABLE_NAME in memory.lancedb_table_names(db):
             return "lancedb"
-        rows = table_rows(payload, project_id, embedder.embed)
-        schema = table_schema(embedder.status.dimensions)
+        rows = table_rows(payload, project_id)
+        schema = table_schema()
         if rows:
             db.create_table(TABLE_NAME, data=rows, schema=schema, mode="overwrite")
         else:
             db.create_table(TABLE_NAME, schema=schema, mode="overwrite")
         write_json(_meta_path(project_id), {"table": TABLE_NAME, "fingerprint": fingerprint, "rows": len(rows),
-                                            "embedder": embedder.status.version, "schema_version": SCHEMA_VERSION})
+                                            "schema_version": SCHEMA_VERSION})
         return "lancedb"
     except Exception as exc:  # noqa: BLE001 - the table is a rebuildable index; JSON is always there
         _degrade(f"{type(exc).__name__}: {exc}")

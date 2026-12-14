@@ -294,8 +294,25 @@ This table is kept for Sentinel traceability and automated processing.
 CROSS_GAP_PREFIXES = ("GAP-DIS-", "GAP-SRD-", "GAP-SED-", "GAP-CON-")
 
 
+# SC-16b: a coverage gap stores its evidence as `old ids // new ids`; it renders its own line, never "The input mentions ...".
+COVERAGE_GAP_PREFIX = "GAP-COV-"
+
+
+def coverage_evidence_note(gap: dict[str, str], language: str = "en") -> str:
+    parts = str(gap.get("evidence_mention", "")).split("//", 1)
+    old, new = (part.strip().strip("`") for part in (parts + [""])[:2])
+    if not old and not new:
+        return ""
+    none = "ninguna" if language == "es" else "none"
+    if language == "es":
+        return f"Reglas vigentes: {old or none}. Respuesta o fila nueva: {new or none}."
+    return f"Rules in force: {old or none}. New answer or row: {new or none}."
+
+
 def evidence_note_for_gap(gap: dict[str, str], language: str = "en") -> str:
     mention = str(gap.get("evidence_mention", "")).strip()
+    if str(gap.get("id", "")).startswith(COVERAGE_GAP_PREFIX):
+        return coverage_evidence_note(gap, language)
     if not mention or str(gap.get("id", "")).startswith(CROSS_GAP_PREFIXES):
         return ""
     if language == "es":
@@ -327,7 +344,7 @@ def evidence_note_for_gap(gap: dict[str, str], language: str = "en") -> str:
 
 def candidate_options_for_gap(gap: dict[str, str], language: str = "en") -> list[dict[str, str]]:
     """Return cited, non-selected answer candidates for gaps with local evidence."""
-    if gap.get("status", "OPEN") == "CLOSED" or str(gap.get("id", "")).startswith(CROSS_GAP_PREFIXES):
+    if gap.get("status", "OPEN") == "CLOSED" or str(gap.get("id", "")).startswith(CROSS_GAP_PREFIXES + (COVERAGE_GAP_PREFIX,)):
         return []
     mention = str(gap.get("evidence_mention", "")).strip()
     if not mention or mention.upper() == "N/A":
@@ -388,7 +405,8 @@ def candidate_options_markdown(gap: dict[str, str], language: str = "en") -> str
     return "\n".join(lines)
 
 
-OPTION_MARKER = re.compile(r"\(([A-Z])\)|\bOpci[oó]n\s+([A-Z])\b|\bOption\s+([A-Z])\b")
+# SC-13: "Option B" and "Option: B" (also "Opción B" / "Opción: B") name the same letter.
+OPTION_MARKER = re.compile(r"\(([A-Z])\)|\bOpci[oó]n:?\s+([A-Z])\b|\bOption:?\s+([A-Z])\b")
 
 
 def question_option_labels(question: str) -> list[str]:

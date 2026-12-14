@@ -27,6 +27,9 @@ from .source_registry import (
     harvest_role_message,
     is_harvested,
     open_row,
+    PROJECT_SCOPE,
+    in_scope,
+    key_scope,
     registry_summary,
     source_groups,
     SOURCE_ROLES,
@@ -128,6 +131,28 @@ def source_record(path: Path, status: str, event_id: str | None = None, source_i
     return record
 
 
+def refuse_frozen(project_id: str, key: str | None = None, row: dict[str, Any] | None = None) -> None:
+    """0.58.0 (owner ruling 4): a file under a closed change's folder is not registered, and a row a closed change froze
+    (`change_close.closed_change_of_row`) is not reopened, aliased or changed: GateRefusal, exit 4, nothing written."""
+    from .change_close import refuse_closed_path, refuse_frozen_row
+
+    if key is not None:
+        refuse_closed_path(project_id, key, str((row or {}).get("id", "")))
+    if row is not None:
+        refuse_frozen_row(project_id, row)
+
+
+def frozen_ids(project_id: str, manifest: dict[str, Any]) -> set[str]:
+    """The ids of the rows closed changes froze (read once per manifest; empty while no change is closed)."""
+    from .change_close import _closed_ids, closed_change_of_row
+    from .core.state import read_state
+
+    state = read_state(project_id, {})
+    if not _closed_ids(state):
+        return set()
+    return {str(row["id"]) for row in manifest.get("registry", []) if closed_change_of_row(project_id, row, state)}
+
+
 def open_source_row(
     project_id: str, path: Path, via: str, event_id: str | None = None, fallback_kind: str | None = None
 ) -> str:
@@ -137,7 +162,10 @@ def open_source_row(
     authority when its folder would leave it `unclassified`.
     """
     manifest = load_source_manifest(project_id)
-    row = open_row(manifest, source_key(path), file_hash(path), via, event_id)
+    key = source_key(path)
+    digest = file_hash(path)
+    refuse_frozen(project_id, key, row_for_hash(manifest, digest, key_scope(key)))  # 0.58.0: never reopens a frozen row
+    row = open_row(manifest, key, digest, via, event_id, scope=key_scope(key))  # R29: content + scope
     if fallback_kind and not row.get("authority") and row_authority(row) == "unclassified":
         row["authority"] = default_authority(fallback_kind, source_key(path))
     seed_impact(row)  # IMP-250b: authority + impact matrix on first sight
@@ -206,7 +234,7 @@ def _registered_file(project_id: str, source: Path, change: str | None = None) -
     A source headed for a change's own folder reuses only a file of that change, and one headed for the project only a
     project file: two changes may start from the same text, and each keeps its own request (review 10a, minor 6)."""
     base = workspace_path(project_id)
-    row = row_for_content(load_source_manifest(project_id), file_hash(source))
+    row = row_for_content(load_source_manifest(project_id), file_hash(source), change or PROJECT_SCOPE)  # R29
     for candidate in [*(row or {}).get("paths", []), *(row or {}).get("copies", [])]:
         found = Path(candidate) if Path(candidate).is_absolute() else Path.cwd() / candidate
         if found.is_file() and _inside(found, base) and in_sources(project_id, found):
@@ -249,10 +277,20 @@ def stage_source(project_id: str, source: Path, kind: str | None, change: str | 
             "extracted": extracted, "origin_hash": file_hash(source)}
 
 
-def planned_source_id(project_id: str, digest: str) -> str:
-    """The id `open_row` will give content with this hash: its row, or the next free F-NN."""
+def registration_scope(project_id: str, path: Path, change: str | None = None) -> str:
+    """R29: the scope `path` registers in, as `stage_source` places it. A file registered where it is (in `1_sources/`
+    of the project or a change, or a file Sentinel wrote): the scope of its path (`key_scope`); any other file: where
+    its copy goes, the folder of `change` when given (a change-role kind, spec §5) or the project."""
+    if in_sources(project_id, path) or is_own_artifact_key(source_key(path)):
+        return key_scope(path.resolve().relative_to(workspace_path(project_id).resolve()).as_posix()
+                         if _inside(path, workspace_path(project_id)) else source_key(path))
+    return change or PROJECT_SCOPE
+
+
+def planned_source_id(project_id: str, digest: str, scope: str | None = None) -> str:
+    """The id `open_row` will give content with this hash in `scope` (R29): its row, or the next free F-NN."""
     manifest = load_source_manifest(project_id)
-    row = row_for_hash(manifest, digest)
+    row = row_for_hash(manifest, digest, scope)
     return str(row["id"]) if row is not None else format_source_id(int(manifest["next_source_number"]))
 
 
@@ -263,7 +301,7 @@ def stage_in_place(project_id: str, source: Path, pii: bool = False) -> dict[str
     from .secrets_scan import in_place_digest, register_in_place
 
     base = workspace_path(project_id)
-    source_id = planned_source_id(project_id, in_place_digest(base, source))
+    source_id = planned_source_id(project_id, in_place_digest(base, source), registration_scope(project_id, source))
     sanitized = register_in_place(base, source, source_id, pii_report=pii)
     target = sanitized.path or source
     staged: dict[str, Any] = {"target": target, "in_place": True, "copied": False, "sanitized": sanitized,
@@ -359,7 +397,8 @@ def open_staged_row(project_id: str, staged: dict[str, Any], source: Path, via: 
             row["origin_hash"] = origin
         previous = find_row(manifest, str(previous_id)) if previous_id else None
         if (staged.get("copied") and previous is not None and str(previous["id"]) != source_id
-                and previous.get("validity", "current") == "current"):
+                and previous.get("validity", "current") == "current"
+                and in_scope(previous, key_scope(source_key(target)))):  # R29: never a version of another scope's row
             mark_pending_version(manifest, row, str(previous["id"]))
     if staged.get("copied") or origin_key not in records:
         # a dated answer snapshot's working file (spec §3.5) is not an outside original to let go of
@@ -445,8 +484,15 @@ def load_source(
     in_place = in_sources(project_id, source)
     if in_place:
         read_source(source)  # a file Sentinel cannot read is refused before any row exists (SourceFormatError)
+    kind = kind or layout.DEFAULT_KIND_BY_ROLE[role]
+    # Spec §5: a document that belongs only to the change (its request, its new design: the kinds with a change role,
+    # §3.6) goes to the change's folder; the as-is baseline and prior plans are project context, shared by every change.
+    home = change_id if change_id and layout.kinds()[kind].default_role else None
+    # R29: the row of this content in the scope it registers in (a file in place: its folder's; a copy: `home`'s)
     manifest = load_source_manifest(project_id)
-    existing = row_for_content(manifest, file_hash(source))
+    existing = row_for_content(manifest, file_hash(source), registration_scope(project_id, source, home))
+    # 0.58.0 (owner ruling 4): a frozen row is not reloaded (role, origin, reliability, authority, a change's list)
+    refuse_frozen(project_id, source_key(source) if in_place else None, existing)
     if existing is not None and is_harvested(existing):  # the same content as a harvest draft
         raise _harvest_refusal(source.name, language)
     if derived_from and existing is not None and str(existing["id"]) == derived_from:
@@ -470,10 +516,6 @@ def load_source(
         )
 
     reused = existing is not None
-    kind = kind or layout.DEFAULT_KIND_BY_ROLE[role]
-    # Spec §5: a document that belongs only to the change (its request, its new design: the kinds with a change role,
-    # §3.6) goes to the change's folder; the as-is baseline and prior plans are project context, shared by every change.
-    home = change_id if change_id and layout.kinds()[kind].default_role else None
     staged = stage_source(project_id, source, kind, home, language)
     target = Path(staged["target"])
     if staged["copied"]:
@@ -604,8 +646,12 @@ def link_source(project_id: str, library_id: str, change_id: str | None = None, 
     row = next((r for r in linked_rows(manifest) if (r["link"] or {}).get("library_id") == library_id
                 and (r["link"] or {}).get("client_id") == client), None)
     reused = row is not None
+    if row is not None and (role or change_id):
+        # 0.58.0: a closed change's linked row keeps its role, and an open change listing it would unfreeze it
+        refuse_frozen(project_id, None, row)
     if row is None:
-        twin = row_for_hash(manifest, str(lrow["hash"]))
+        twin = row_for_hash(manifest, str(lrow["hash"]), scope=PROJECT_SCOPE)  # R29: never a change-scope twin
+        refuse_frozen(project_id, None, twin)  # 0.58.0: open_row would reopen a frozen twin
         if twin is not None and twin.get("validity", "current") != "current":  # open_row would reopen a dead row
             raise InputError(_text(language, f"el proyecto ya tiene este contenido como {twin['id']} ({twin.get('validity')}): no se vincula",
                                    f"the project already has this content as {twin['id']} ({twin.get('validity')}): it is not linked"),
@@ -737,9 +783,14 @@ def mark_source_processed(
     key = source_key(path)
     digest = file_hash(path)
     row = find_row(manifest, source_id) if source_id else None
+    if status in REGISTERING_STATUSES:  # 0.58.0: a frozen row is neither reopened nor aliased, a closed change gets no row
+        reused = row if row is not None and row.get("hash") == digest else row_for_hash(manifest, digest, key_scope(key))
+        refuse_frozen(project_id, key, reused)
+    elif status in COPY_STATUSES and row is not None:
+        refuse_frozen(project_id, None, row)
     if status in REGISTERING_STATUSES:
         if row is None or row.get("hash") != digest:
-            row = open_row(manifest, key, digest, status, event_id)
+            row = open_row(manifest, key, digest, status, event_id, scope=key_scope(key))  # R29
             seed_impact(row)
         attach_alias(row, key)
         close_row(row, event_id, impacted)
@@ -770,6 +821,10 @@ def settle_rerun(project_id: str, source_id: str, via: str,
     row = find_row(manifest, source_id)
     previous_id = row.get("pending_version_of") if row else None
     if not row or not previous_id:
+        return None
+    from .change_close import closed_change_of_row
+
+    if closed_change_of_row(project_id, row):  # 0.58.0: a closed change's row is never rewritten by a re-run
         return None
     if previous_ids is not None and str(previous_id) not in {str(i) for i in previous_ids}:
         return None
@@ -802,35 +857,47 @@ def discover_source_novelty(project_id: str, paths: list[Path] | None = None) ->
     Novelty is decided by content hash or by a missing row, never by date (IMP-250a).
     H27: `paths` limits the scan to those files (the role folders of a change); None scans as always.
     """
+    from .change_close import _closed_ids
+    from .core.state import read_state
+
     manifest = load_source_manifest(project_id)
     known = manifest.get("sources", {})
+    state = read_state(project_id, {})
+    closed = set(_closed_ids(state))  # 0.58.0: a closed change's folder is sealed history, never news
+    frozen = frozen_ids(project_id, manifest) if closed else set()
     pending: list[dict[str, Any]] = []
     duplicates: list[dict[str, Any]] = []
-    first_new: dict[str, str] = {}  # hash -> key of the first unseen path with it in this scan
+    sealed: list[dict[str, str]] = []
+    first_new: dict[tuple[str, str], str] = {}  # (scope, hash) -> key of the first unseen path with it in this scan
     for path in (scan_candidate_sources(project_id) if paths is None else paths):
         key = source_key(path)
+        if closed and (key_scope(key) in closed or str((known.get(key) or {}).get("source_id")) in frozen):
+            if key_scope(key) in closed and (known.get(key) is None or not hash_matches(known[key].get("hash"), path.read_bytes())):
+                sealed.append({"key": key, "change_id": key_scope(key)})  # new or edited there: said, never registered
+            continue
         data = path.read_bytes()
         current_hash = content_sha256(data)
         previous = known.get(key)
         if previous is None:
-            row = row_for_hash(manifest, current_hash)
-            if row is not None or current_hash in first_new:
+            scope = key_scope(key)  # R29: the same text in another scope is new there, never that scope's duplicate
+            row = row_for_hash(manifest, current_hash, scope)
+            if row is not None or (scope, current_hash) in first_new:
                 duplicates.append({
                     "path": path,
                     "key": key,
                     "hash": current_hash,
                     "source_id": row["id"] if row is not None else None,
-                    "same_as": None if row is not None else first_new[current_hash],
+                    "same_as": None if row is not None else first_new[(scope, current_hash)],
                 })
                 continue
-            first_new[current_hash] = key
+            first_new[(scope, current_hash)] = key
             reason = "new"
         elif not hash_matches(previous.get("hash"), data):
             reason = "modified"
         else:
             continue
         pending.append({"path": path, "key": key, "hash": current_hash, "reason": reason})
-    return {"pending": pending, "duplicates": duplicates}
+    return {"pending": pending, "duplicates": duplicates, "sealed": sealed}
 
 
 def _record_file(key: str) -> Path:
@@ -928,10 +995,11 @@ def record_candidate_versions(project_id: str, items: list[dict[str, Any]]) -> l
         return []
     manifest = load_source_manifest(project_id)
     records = manifest.setdefault("sources", {})
+    frozen = frozen_ids(project_id, manifest)
     done: list[dict[str, Any]] = []
     for item in items:
         record = records.get(item["key"])
-        if not isinstance(record, dict):
+        if not isinstance(record, dict) or str(item["source_id"]) in frozen:  # 0.58.0: a closed change's row stays as sealed
             continue
         mark_pending_version(manifest, record, str(item["source_id"]))
         record["candidate_hash"] = item["hash"]
@@ -949,7 +1017,7 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
     """IMP-435 (A-10): the F-NN row and the /sync event a file with this very content was already synced as, or None.
 
     The same reconnection `/sync` without `--source` makes (`duplicate_content`), for `/sync --source FILE`."""
-    row = row_for_content(load_source_manifest(project_id), file_hash(path))
+    row = row_for_content(load_source_manifest(project_id), file_hash(path), registration_scope(project_id, path))  # R29
     if row is None:
         return None
     for event in reversed(row.get("events") or []):
@@ -958,11 +1026,11 @@ def already_loaded_source(project_id: str, path: Path) -> dict[str, str] | None:
     return None
 
 
-def record_duplicate_source(project_id: str, path: Path, source_id: str) -> None:
+def record_duplicate_source(project_id: str, path: Path, source_id: str, frozen: set[str] | None = None) -> None:
     """A second path for content already registered joins that row instead of opening one."""
     manifest = load_source_manifest(project_id)
     row = find_row(manifest, source_id)
-    if row is None:
+    if row is None or source_id in (frozen_ids(project_id, manifest) if frozen is None else frozen):  # 0.58.0: no alias
         return
     attach_alias(row, source_key(path))
     manifest.setdefault("sources", {})[source_key(path)] = source_record(path, "duplicate_content", None, source_id)
@@ -993,12 +1061,17 @@ def update_source(
     **changes: Any,
 ) -> dict[str, Any]:
     manifest = load_source_manifest(project_id)
+    refuse_frozen(project_id, None, find_row(manifest, source_id))  # 0.58.0 (owner ruling 4): every --id flag
+    for other in (changes.get("superseded_by"), changes.get("replacement")):  # the newer row is written too
+        if other:
+            refuse_frozen(project_id, None, find_row(manifest, str(other)))
     if (cell is None) != (mark is None):
         raise SourceRegistryError("--cell and --mark go together: --cell DOCUMENT/SECTION --mark updated|reviewed|pending.")
     if cell is not None:
         find_row_or_raise(manifest, source_id)
     was_candidate = bool((find_row(manifest, source_id) or {}).get("pending_version_of"))
-    row = update_row(manifest, source_id, **{**changes, "reason": None if cell else changes.get("reason")})
+    row = update_row(manifest, source_id, **{**changes, "reason": None if cell else changes.get("reason")},
+                     frozen=frozen_ids(project_id, manifest) if changes.get("retire") else None)
     if authority:
         set_authority(row, authority)
     if role:
@@ -1156,6 +1229,7 @@ def reclassify(project_id: str, source_id: str, kind: str) -> dict[str, Any]:
     check_kind(kind, language)
     manifest = load_source_manifest(project_id)
     row = find_row_or_raise(manifest, source_id)
+    refuse_frozen(project_id, None, row)  # 0.58.0 (owner ruling 4): a closed change's file is not moved
     base = workspace_path(project_id)
     current = next((Path(p) if Path(p).is_absolute() else Path.cwd() / p for p in reversed(row.get("paths") or [])
                     if (Path(p) if Path(p).is_absolute() else Path.cwd() / p).is_file()

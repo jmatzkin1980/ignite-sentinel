@@ -34,7 +34,9 @@ from .core.time import utc_now
 from .errors import InputError
 from .source_registry import (
     LIBRARY_ID_RE,
+    PROJECT_SCOPE,
     SOURCE_ID_RE,
+    _set_validity,
     attach_alias,
     close_row,
     ensure_registry,
@@ -273,8 +275,10 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
             write_bytes(target, sanitized.text.encode("utf-8"), root=root)
         else:
             copy_file(source, target, root=root)
+        media_folder = target.parent / media_dir_name(target.stem)
+        media_existed = media_folder.exists()
         for name, data in extracted.images:
-            write_bytes(target.parent / media_dir_name(target.stem) / name, data, root=root)
+            write_bytes(media_folder / name, data, root=root)
         if sanitized.redactions:
             original_copy = (source, source.name)
             info["redaction"] = {"redactions": sanitized.redactions}
@@ -282,6 +286,8 @@ def _register(client: str, manifest: dict[str, Any], source: Path, kind: str, vi
     twin = row_for_hash(manifest, digest)
     if twin is not None and not in_place:  # the redacted copy equals a row already there: the copy just written is not needed
         remove(target, root=root)
+        if not media_existed and media_folder.is_dir():  # the images written for the copy that was not needed
+            _remove_tree(media_folder)
         if not reuse:
             raise InputError(f"that content is already {twin['id']}: it is not a new version")
         _current_or_refuse(manifest, twin)
@@ -394,6 +400,9 @@ def _check_promotable(client: str, project_id: str, source_id: str, lm: dict[str
     row = find_row(pm, source_id)
     if row is None:
         raise InputError(_t(language, f"{project_id} no tiene la fuente {source_id}", f"{project_id} has no source {source_id}"))
+    from .change_close import refuse_frozen_row
+
+    refuse_frozen_row(project_id, row)  # 0.58.0 (owner ruling 4): a closed change's source is read-only (exit 4)
     validity = row.get("validity", "current")
     if validity != "current":
         raise InputError(_t(language, f"{source_id} no está vigente ({validity}): solo se promueve una fuente vigente",
@@ -457,6 +466,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         pm = load_source_manifest(project_id)
         row = find_row(pm, source_id)
         created: list[Path] = []
+        overwritten: list[tuple[Path, bytes]] = []  # files a step replaced: a rollback writes their old bytes back
         old_key = source_key(source)
         try:
             if plan["twin_file"] is None:
@@ -480,7 +490,7 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
             lm["sources"][library_key(destination)] = {"path": library_key(destination), "hash": digest, "status": "library",
                                                        "source_id": lrow["id"], "last_processed_at": utc_now()}
             if source.suffix.lower() not in (".md", ".txt", ".html", ".htm"):
-                _extract_into_library(client, lrow["id"], destination, project_id)
+                created += _extract_into_library(client, lrow["id"], destination, project_id, overwritten)
             link_row(row, client, lrow, library_key(destination))
             records = pm.setdefault("sources", {})
             if old_key in records:  # the registered file is now the library's: the record follows it, like a reclassify
@@ -490,8 +500,16 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
         except BaseException:
             for path in reversed(created):
                 _discard(path, root)
+            for path, data in overwritten:
+                try:
+                    write_bytes(path, data, root=root)
+                except OSError:
+                    pass
+            if plan["media"] is not None and plan["twin_file"] is None and plan["media_target"].is_dir():
+                _discard_tree(plan["media_target"], root)  # the folder this call created (a pre-existing one is refused earlier)
             write_json(layout.library_manifest_path(client), snapshots[0], root=root)
             save_source_manifest(project_id, snapshots[1])
+            _refresh(project_id, client)  # CLIENT.md was written with the link: it follows the restored manifest
             raise
         leftover: list[str] = []
         try:  # the project's file goes last, once both manifests hold the link: until here nothing was lost
@@ -500,7 +518,12 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
                 _remove_tree(plan["media"])
         except OSError as exc:  # held open by another program: the library copy and the link are valid, the file is a duplicate
             leftover.append(f"{source_key(source)}: {exc}")
-        _repoint_moved_file(project_id, source, destination)
+        try:
+            _repoint_moved_file(project_id, source, destination)
+        except Exception as exc:  # noqa: BLE001 - the move is committed: say so, never leave a traceback
+            _refresh(project_id, client)
+            raise InputError(f"{source_id} is promoted to {lrow['id']} and linked, but the references to the old file could not be "
+                             f"updated: {exc}", next_step=f"/health {project_id}") from exc
         _refresh(project_id, client)
     result = {"library_row": lrow, "project_row": row}
     if leftover:
@@ -508,17 +531,40 @@ def promote(client: str, project_id: str, source_id: str) -> dict[str, Any]:
     return result
 
 
-def _extract_into_library(client: str, library_id: str, path: Path, project_id: str) -> None:
-    """A binary promoted (a `.docx`) carries its extraction as library state, redacted like the project's."""
-    from .core.paths import workspace_path
-    from .secrets_scan import load_allowlist
-    from .secrets_scan import detect_secrets, redact
+def _extract_into_library(client: str, library_id: str, path: Path, project_id: str,
+                          saved: list[tuple[Path, bytes]]) -> list[Path]:
+    """A binary promoted (a `.docx`) carries its extraction as library state; every library reader takes its text from
+    there (`linked_text`). Returns the files it created (the extraction and its images) and adds to `saved` the bytes
+    of each file it overwrote, so a failed promote takes the new ones back and restores the old ones.
+
+    The library serves every project of the client, so no project's allowlist applies to it: a document with a secret
+    (one the project let through) is refused, exit 3, nothing kept - the same as a binary with secrets added in place.
+    A twin row whose extraction is already valid for these bytes keeps it as it is (it is shared, never rewritten)."""
+    from .secrets_scan import detect_secrets, extraction_path, read_extraction, redact
     from .source_formats import read_source
 
+    root = layout.library_root(client)
+    target = extraction_path(root, library_id)
+    media = layout.artifact_path(root, "extracted_media", name=library_id)
+    extracted = read_source(path)  # no images written yet: the checks come first
+    if detect_secrets(extracted.text):
+        raise InputError(f"{path.name} is a document with a secret (the project's allowlist let it through): the client "
+                         "library is shared by every project of the client, so it cannot be promoted as a binary",
+                         next_step=f"/library {client} --add FILE --kind KIND with a copy of the document from outside the "
+                                   "library: its redacted text is what is registered; then /sources PROJECT --link L-NN")
+    if read_extraction(root, library_id, path) is not None:
+        return []
+    before = {found for found in [target, *(media.rglob("*") if media.is_dir() else [])] if found.is_file()}
+    saved += [(found, found.read_bytes()) for found in sorted(before)]
+    if media.is_dir():
+        before.add(media)
     extracted = read_source(path, media_stem=library_id)
-    allowed = load_allowlist(workspace_path(project_id))  # what the project let through stays let through
-    text = redact(extracted.text, detect_secrets(extracted.text, allowed))
-    _store_extraction(layout.library_root(client), library_id, path, extracted, text)
+    text = redact(extracted.text, detect_secrets(extracted.text))  # no allowlist: the library is client-wide
+    _store_extraction(root, library_id, path, extracted, text)
+    written = [target] if target.exists() else []
+    if media.is_dir():
+        written += [media, *sorted(media.rglob("*"), key=lambda p: len(p.parts))]  # a rollback walks it backwards
+    return [found for found in written if found not in before]
 
 
 def _copy_tree(folder: Path, target: Path, root: Path, created: list[Path]) -> None:
@@ -534,6 +580,12 @@ def _remove_tree(folder: Path) -> None:
     for child in sorted(folder.rglob("*"), key=lambda p: len(p.parts), reverse=True):
         remove(child)
     remove(folder)
+
+
+def _discard_tree(folder: Path, root: Path) -> None:
+    for child in sorted(folder.rglob("*"), key=lambda p: len(p.parts), reverse=True):
+        _discard(child, root)
+    _discard(folder, root)
 
 
 def _discard(path: Path, root: Path) -> None:
@@ -579,7 +631,7 @@ def open_link_row(pm: dict[str, Any], client: str, library_row: dict[str, Any], 
 
     value = link_value(client, library_row)
     key, digest = value["path"], value["sha256"]
-    row = open_row(pm, key, digest, via)
+    row = open_row(pm, key, digest, via, scope=PROJECT_SCOPE)  # R29: a link is project scope, never a change's twin
     row["kind"] = str(library_row.get("kind") or row.get("kind"))
     row["link"] = value
     if not row.get("authority") and row_authority(row) == "unclassified":
@@ -591,6 +643,27 @@ def open_link_row(pm: dict[str, Any], client: str, library_row: dict[str, Any], 
     pm.setdefault("sources", {})[key] = {"path": key, "hash": digest, "status": "linked", "source_id": row["id"],
                                          "last_seen_at": utc_now()}
     return row
+
+
+def linked_text(base: Path, row: dict[str, Any]) -> str | None:
+    """0.58.0 (A2): the one text a project reads from its linked row's library file, for every consumer (memory, PRD
+    composition, backlog refinement, assumptions, by_baseline, the export bundle).
+
+    Only while the link is pinned (`evidence_scope.link_state`): a text file its own UTF-8 text; a binary (`.docx`) the
+    library's stored extraction of the linked L-NN (`<library>/.sentinel/state/extracted/<L-NN>.md`, written by
+    `--add` in place and by `--promote`), only while its `from_hash` is the binary's hash. None otherwise: a stale,
+    missing or foreign link, a binary with no valid extraction, a non-UTF-8 file. The extraction is the redacted text;
+    the unredacted original in the library cache is never read."""
+    from .evidence_scope import LINK_PINNED, link_state, linked_file
+    from .secrets_scan import stored_text
+
+    if link_state(base, row) != LINK_PINNED:
+        return None
+    path = linked_file(base, row)
+    if path is None:
+        return None
+    link = row["link"]
+    return stored_text(layout.library_root(str(link["client_id"])), str(link.get("library_id") or ""), path)
 
 
 def linked_projects(client: str, library_id: str) -> list[tuple[str, str]]:
@@ -620,11 +693,17 @@ def _linked_rows(client: str, library_id: str) -> list[tuple[str, dict[str, Any]
 # --- --version -------------------------------------------------------------------------------------------------------
 
 
-def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
+def propagate_version(client: str, old_id: str, new_id: str,
+                      skipped: list[dict[str, str]] | None = None) -> dict[str, str]:
     """For each project of `client` with a current row linked to `old_id`, open a candidate F-NN row linked to
-    `new_id` (`pending_version_of` = the old F-NN; each project under its own lock). Nothing is superseded: the project's
-    BA confirms. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it."""
+    `new_id` (`pending_version_of` = the confirmed F-NN; each project under its own lock). The current row is never
+    superseded (the project's BA confirms), but an older candidate still pending is: only the latest stays pending. Returns {project id: candidate F-NN}; a project that already has the candidate keeps it.
+
+    0.58.0 (Q1 = C): a row a closed change froze (`change_close.closed_change_of_row`) is skipped, never refused: each
+    one is appended to `skipped` as {project_id, source_id, change_id, note}, and the rest of the client goes on."""
+    from .change_close import closed_change_of_row
     from .core.lock import exclusive
+    from .core.state import read_state
     from .core.paths import workspace_path
     from .sources import load_source_manifest, save_source_manifest
 
@@ -637,12 +716,30 @@ def propagate_version(client: str, old_id: str, new_id: str) -> dict[str, str]:
             pm = load_source_manifest(project_id)
             ensure_registry(pm)
             changed = False
+            project_state = read_state(project_id, {})
             for old in [r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == old_id
                         and (r.get("link") or {}).get("client_id") == client and r.get("validity", "current") == "current"]:
+                frozen_by = closed_change_of_row(project_id, old, project_state)
+                confirmed_row = next((r for r in pm["registry"] if str(r.get("id")) == str(old.get("pending_version_of") or "")), None)
+                if not frozen_by and confirmed_row is not None:  # a pending version of a sealed row: no candidate on it either
+                    frozen_by = closed_change_of_row(project_id, confirmed_row, project_state)
+                if frozen_by:
+                    if skipped is not None:
+                        skipped.append({"project_id": project_id, "source_id": str(old["id"]), "change_id": frozen_by,
+                                        "note": _t(_language(client),
+                                                   f"{frozen_by} está cerrado: a {old['id']} de {project_id} no se le ofrece la versión nueva {new_id}",
+                                                   f"{frozen_by} is closed: {old['id']} of {project_id} is not offered the new version {new_id}")})
+                    continue
+                # stacked versions: an older candidate still pending is replaced; the new one follows the confirmed row
+                confirmed = str(old.get("pending_version_of") or old["id"])
                 known = next((r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == new_id
-                              and r.get("pending_version_of") == old["id"]), None)
+                              and r.get("pending_version_of") == confirmed and r.get("validity", "current") == "current"), None)
                 if known is None:
-                    known = open_link_row(pm, client, new_row, LIBRARY_VIA["version"], pending_of=str(old["id"]))
+                    known = open_link_row(pm, client, new_row, LIBRARY_VIA["version"], pending_of=confirmed)
+                    changed = True
+                if confirmed != str(old["id"]):
+                    _set_validity(old, "superseded", superseded_by=str(known["id"]), reason=f"superseded by the newer library version {new_id}")
+                    old["pending_version_of"] = None
                     changed = True
                 candidates[project_id] = str(known["id"])
             if changed:
@@ -675,12 +772,17 @@ def version(client: str, library_id: str, path: str | Path) -> dict[str, Any]:
         update_row(lm, str(old["id"]), superseded_by=str(row["id"]))
         save_library(client, lm)
         try:
-            candidates = propagate_version(client, str(old["id"]), str(row["id"]))
+            skipped: list[dict[str, str]] = []
+            candidates = propagate_version(client, str(old["id"]), str(row["id"]), skipped)
         except Exception as exc:  # the library is consistent (new row, old superseded); a project that was missed can --link it
             raise InputError(f"{row['id']} is registered in the library but a project could not get its candidate: {exc}",
                              next_step=f"/sources PROJECT --link {row['id']}") from exc
         refresh_client_index(client)
-    return {"library_row": row, "candidates": candidates, "superseded": old["id"], "redaction": info.get("redaction")}
+    result = {"library_row": row, "candidates": candidates, "superseded": old["id"], "redaction": info.get("redaction")}
+    if skipped:  # 0.58.0 (Q1 = C): a closed change's linked row keeps the version it was sealed with
+        result["skipped"] = skipped
+        result["notes"] = [item["note"] for item in skipped]
+    return result
 
 
 # --- the report CLIENT.md and the commands print ---------------------------------------------------------------------

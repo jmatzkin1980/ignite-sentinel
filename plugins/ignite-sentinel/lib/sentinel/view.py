@@ -836,7 +836,7 @@ def generate_artifact_view(project_id: str, artifact: str, open_browser: bool = 
     if open_browser:
         open_local_file(out)
     return {
-        "path": str(out),
+        "path": out.as_posix(),
         "artifact": artifact,
         "source_path": model["source_path"],
         "sections": model["summary"]["sections"],

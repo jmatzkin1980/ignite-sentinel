@@ -126,6 +126,7 @@ EVENT_PREFIX = "EVT"
 CHANGE_PREFIX = "CHG"
 EVENT_NODE_TYPES = frozenset({
     "backlog_refinement", "story_status_change", "story_staleness", "acceptance_criteria_delta", "implementation_feedback",
+    "gap_acceptance",  # 0.58.0: the BA accepted a KB candidate (`/gaps --accept-kb`)
 })
 
 
@@ -173,6 +174,7 @@ def prefix_for_node_type(node_type: str) -> str:
         "story_status_change": EVENT_PREFIX,
         "story_staleness": EVENT_PREFIX,
         "acceptance_criteria_delta": EVENT_PREFIX,
+        "gap_acceptance": EVENT_PREFIX,
         "story_acceptance_evidence": "EV",
         "spec": "SPEC",
         "spec_unit": "SPEC",

@@ -213,14 +213,21 @@ _SKIP_STATE = (v2.layout.rel("migration_report_json").casefold(), v2.layout.rel(
 _STATE_SUFFIXES = (".json", ".jsonl", ".md")
 
 
-def _scan_rels(base: Path) -> list[str]:
+def _scan_rels(base: Path, state: dict[str, Any] | None = None) -> list[str]:
     """The files whose strings may cite a moved story: the state, the working and deliverable folders, and the working
-    folder of each change. Sealed or exported files of a change are never scanned (their hashes are the seal)."""
+    folder of each open change. Sealed or exported files of a change are never scanned (their hashes are the seal), nor
+    is the working folder of a closed change (read-only) nor the extracted text of the sources (a copy of the source)."""
+    from .change_close import is_closed
+
+    if state is None:
+        state = read_json(layout.artifact_path(base, "state"), {}) or {}
     found: list[str] = []
     roots = [layout.STATE, _WORK, _DELIVERABLES]
     changes = base / _CHANGES
     if changes.is_dir():
-        roots += [f"{_CHANGES}/{folder.name}/{_WORK}" for folder in sorted(changes.iterdir()) if folder.is_dir()]
+        roots += [f"{_CHANGES}/{folder.name}/{_WORK}" for folder in sorted(changes.iterdir())
+                  if folder.is_dir() and not is_closed(state, folder.name)]
+    extracted = layout.rel("extracted_dir").casefold() + "/"
     report_md = layout.rel("migration_report_md").casefold()
     for root in roots:
         folder = base / root
@@ -232,6 +239,8 @@ def _scan_rels(base: Path) -> list[str]:
             rel = path.relative_to(base).as_posix()
             folded = rel.casefold()
             if folded == report_md or folded in _SKIP_STATE or folded.startswith(layout.UNMAPPED_DIR.casefold() + "/"):
+                continue
+            if folded.startswith(extracted):
                 continue
             if folded.endswith(_STATE_SUFFIXES if root == layout.STATE else (".md",)):
                 found.append(rel)

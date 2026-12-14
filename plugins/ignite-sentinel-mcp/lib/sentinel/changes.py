@@ -892,6 +892,24 @@ def _baseline_target(project_id: str, base: Path, rel: str) -> Path | None:
     return None
 
 
+def _baseline_text(project_id: str, base: Path, rel: str, target: Path) -> str | None:
+    """The text a by_baseline quote is checked against: the file's UTF-8 text; a linked library `.docx` its library
+    extraction (`library.linked_text`, 0.58.0 A2: only while it matches the binary). None when it cannot be read."""
+    from .secrets_scan import extraction_backed
+
+    if extraction_backed(target):
+        from .library import linked_text
+        from .source_registry import row_for_path
+        from .sources import load_source_manifest
+
+        row = row_for_path(load_source_manifest(project_id), rel, records=False)
+        return linked_text(base, row) if row is not None and row.get("link") else None
+    try:
+        return target.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
 def validate_baseline_citation(base: Path, project_id: str, change_id: str, evidence: str) -> str | None:
     """None when the evidence cites a baseline file and quotes it literally; else the finding, in the change's language.
 
@@ -946,9 +964,8 @@ def validate_baseline_citation(base: Path, project_id: str, change_id: str, evid
             f"by_baseline: la frase citada tiene menos de {MIN_BASELINE_QUOTE} caracteres.",
             f"by_baseline: the quoted text is shorter than {MIN_BASELINE_QUOTE} characters.",
         )
-    try:
-        content = target.read_text(encoding="utf-8")
-    except (OSError, UnicodeDecodeError):
+    content = _baseline_text(project_id, base, rel, target)
+    if content is None:
         return msg(
             f"by_baseline: {rel!r} no se puede leer como texto UTF-8.",
             f"by_baseline: {rel!r} cannot be read as UTF-8 text.",
