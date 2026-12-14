@@ -458,6 +458,13 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **Type.** Mutating. After the close every mutating command with `--change CHG-NNN` is refused (exit 4, `CHG-NNN is closed (DATE): read-only`); `/status`, `/next`, `/view` and `/trace` keep working. `/next --change CHG-NNN` proposes the close when the change is complete, and says `closed` afterwards.
 
+**After the close (0.58.0).**
+
+- The sources of a closed change are read-only too. Any change to one of its rows is refused with exit 4 (`F-NN is a source of CHG-NNN, which is closed (DATE): read-only`, next step `/status PROJECT_ID --change CHG-NNN`). That covers every `/sources --id F-NN` flag, `/sources --link` with `--role` on its linked row, `/library --promote` and `/sync --source` of a file in its folder. A frozen row is one whose file lives in `4_changes/CHG-NNN/`, or one that only closed changes list. A row the project also uses (it has a path in the project's own folders), or one an open change uses, stays mutable.
+- `/sync` without `--source` no longer looks in a closed change's folder. `/library --version` does not offer the new version to a frozen linked row: it skips that row and gives a note (`CHG-NNN is closed: F-NN of PROJECT is not offered the new version L-NN`). The other projects get their candidate as usual.
+- `/export PROJECT_ID --artifact brief --change CHG-NNN` hands out a byte-identical copy of the sealed brief. Nothing is re-rendered (see [`export`](#export)).
+- If a step of the close fails, the close is undone: the moved files go back and the graph and `state.json` are restored. If even that cannot be done, the refusal (exit 6) names both failures and every file left out of place, with the path it belongs at. A failure after the close is made (memory, `BACKLOG.md`, `CHANGE.md`) does not undo it. It is listed under `warnings` in the result, with the command that rebuilds it.
+
 **Syntax.**
 
 ```text
@@ -569,6 +576,7 @@ A second run on a workspace already migrated is a no-op (`already_v3`).
 
 - `--promote`: the project belongs to another client; the row is not `current`; it is already linked; it belongs to a change only (`4_changes/*/1_sources`); the file on disk is not the registered one (hand-edited or missing); the library already holds a file of that name with other content.
 - `--version`: `L-NN` is unknown or already superseded; the new file has the content of a row already registered.
+- `--promote` of a row of a closed change: refused with exit 4 (the change is read-only, see [`change`](#change)). `--version` refuses nothing for that: a linked row of a closed change is skipped and listed under `skipped` and `notes`, and the other rows get their candidate.
 - `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
 - The CLIENT is unknown (it has no `.sentinel/state/client.json`) or its library resolves outside the client folder.
 
@@ -2017,6 +2025,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 - `decisiones` is the closed decisions by domain with the chosen option and who decided (a delegated one says `confirmado por delegación del BA`), plus the assumptions in a separate section "to validate".
 - Both take no `--format`.
 - `gaps` with `--format faq` or `interview` also works for a change.
+- **A closed change (0.58.0).** `/export PROJECT_ID --artifact brief --change CHG-NNN` (md, with or without `--final`) re-renders nothing. It copies the sealed brief the close recorded, byte for byte, to the project's `3_deliverables/exports/CHG-NNN-project-brief.md`, outside the closed change's folders. The result says `"sealed_copy": true`, with the sealed file as `source`. It is refused with exit 4, and nothing is written, when the sealed file is missing or its bytes are not the ones the close recorded (an edit by hand). Any other artifact or format of a closed change is refused with exit 4, and the message names that copy command. A change closed before 0.58.0 recorded no hash of the file, so its copy says `"verified": false`.
 
 | Format | Writes | Notes |
 |---|---|---|

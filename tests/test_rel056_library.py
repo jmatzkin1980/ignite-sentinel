@@ -543,5 +543,82 @@ class TestPrefixes(unittest.TestCase):
             self.assertEqual([r["id"] for r in _manifest()["registry"]], ["L-01"])
 
 
+def _close_change_in_state(project: str, change_id: str = "CHG-001", sources: tuple[str, ...] = ()) -> None:
+    """A closed change of `project` listing `sources`. Injected: walking a change to its close costs a minute; the rows the
+    close freezes are decided by state.json (status, sources) and the row's paths alone (0.58.0, owner ruling 4)."""
+    from sentinel.workspace import read_state, update_state
+
+    changes = dict(read_state(project, {}).get("changes") or {})
+    changes[change_id] = {"status": "closed", "closed_at": "2026-12-01T10:00:00+00:00", "closed_by": "Ana", "sources": list(sources)}
+    update_state(project, changes=changes)  # injects: a closed change without the minute-long walk to its close
+
+
+class TestClosedChangeRows(unittest.TestCase):
+    """0.58.0 (owner ruling 4, Q1 = A + C): a closed change's sources are read-only; `/library --version` skips them."""
+
+    def _portal_follows(self, alta_row: dict) -> None:
+        path = project_dir(PORTAL, CLIENT) / ".sentinel" / "state" / "source_manifest.json"
+        portal_row = {**alta_row, "id": "F-01", "events": [], "paths": [alta_row["link"]["path"]]}
+        path.write_text(json.dumps({"sources": {}, "registry": [portal_row], "next_source_number": 2}), encoding="utf-8")
+
+    def test_version_skips_a_frozen_linked_row_with_a_note_and_offers_the_open_one(self) -> None:
+        with workdir():
+            _setup(PORTAL)
+            row = _project_source(PA, "sad.md", SAD)
+            ok("library", CLIENT, "--promote", PA, row["id"])
+            alta_row = next(r for r in _project_manifest(PA)["registry"] if r["id"] == row["id"])
+            self._portal_follows(alta_row)  # PROV_PORTAL linked L-01 only for its change CHG-001, now closed
+            _close_change_in_state(PORTAL, sources=("F-01",))
+            portal_before = _project_manifest(PORTAL)
+            # a role on the frozen linked row is refused too (re-linking would modify it)
+            refused = cli("sources", PORTAL, "--link", "L-01", "--role", "linea_de_base")
+            self.assertEqual(refused.code, 4, refused.err)
+            self.assertIn("CHG-001", refused.err)
+            self.assertEqual(_project_manifest(PORTAL), portal_before)
+            new_file = _write("sad.md", SAD + "\nVersion 2: el alta tambien valida el rubro.\n")
+            res = cli("library", CLIENT, "--version", "L-01", str(new_file))
+            self.assertEqual(res.code, 0, res.err)
+            self.assertEqual(res.json["candidates"], {PA: "F-03"})  # the open project row gets its candidate
+            self.assertEqual([(s["project_id"], s["source_id"], s["change_id"]) for s in res.json["skipped"]], [(PORTAL, "F-01", "CHG-001")])
+            self.assertIn("CHG-001 is closed: F-01 of PROV_PORTAL is not offered the new version L-02", res.json["notes"][0])
+            self.assertIn("CHG-001 is closed", res.err)
+            self.assertEqual(_project_manifest(PORTAL), portal_before, "the frozen row and its manifest are untouched")
+            self.assertEqual(next(r for r in _project_manifest(PA)["registry"] if r["id"] == "F-03")["pending_version_of"], row["id"])
+
+    def test_promote_and_every_id_flag_refuse_a_closed_change_row_and_a_shared_project_row_stays_mutable(self) -> None:
+        with workdir():
+            base = _setup()
+            drop(base, "4_changes/CHG-001/1_sources/technology/sad-cambio.md", SAD)
+            ok("sync", PA)
+            frozen = next(r for r in registry(PA) if any(p.endswith("4_changes/CHG-001/1_sources/technology/sad-cambio.md") for p in r["paths"]))
+            shared = _project_source(PA, "catalogo.md", CATALOG)
+            _close_change_in_state(PA, sources=(frozen["id"], shared["id"]))
+            before = _snapshot()
+            res = cli("library", CLIENT, "--promote", PA, frozen["id"])
+            self.assertEqual(res.code, 4, res.err)
+            self.assertIn(f"{frozen['id']} is a source of CHG-001, which is closed (2026-12-01): read-only", res.err)
+            self.assertIn(f"/status {PA} --change CHG-001", res.err)
+            for flags in (["--superseded-by", shared["id"]], ["--retire", "--reason", "x"], ["--role", "linea_de_base"],
+                          ["--authority", "tech_lead"], ["--kind", "product"], ["--close"], ["--current"],
+                          ["--expire", "2027-01-01"], ["--cell", "brief/scope", "--mark", "reviewed", "--reason", "x"]):
+                with self.subTest(flags=flags[0]):
+                    res = cli("sources", PA, "--id", frozen["id"], *flags)
+                    self.assertEqual(res.code, 4, res.err)
+                    self.assertIn("CHG-001", res.err)
+                    self.assertEqual(_snapshot(), before)
+            # /sync neither reopens the frozen row nor registers a new file in the closed change's folder
+            drop(base, "4_changes/CHG-001/1_sources/technology/otro.md", "# Otro\n\nNota nueva del cambio cerrado.\n")
+            (base / "4_changes/CHG-001/1_sources/technology/sad-cambio.md").write_text(SAD + "\nEditado a mano.\n", encoding="utf-8")
+            manifest_before = _project_manifest(PA)
+            ok("sync", PA)
+            self.assertEqual(_project_manifest(PA)["registry"], manifest_before["registry"])
+            explicit = cli("sync", PA, "--source", str(base / "4_changes/CHG-001/1_sources/technology/otro.md"))
+            self.assertEqual(explicit.code, 4, explicit.err)
+            self.assertEqual(_project_manifest(PA)["registry"], manifest_before["registry"])
+            # the project row the closed change also listed has a project-folder path: still mutable
+            ok("sources", PA, "--id", shared["id"], "--authority", "tech_lead")
+            self.assertEqual(next(r for r in registry(PA) if r["id"] == shared["id"])["authority"], "tech_lead")
+
+
 if __name__ == "__main__":
     unittest.main()

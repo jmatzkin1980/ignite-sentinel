@@ -34,6 +34,13 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
     fmt = fmt.lower()
     base = workspace_path(project_id)
     if change_id:
+        from .change_close import is_closed, is_sealed_copy_request, refuse_closed_export, sealed_copy
+        from .core.state import read_state
+
+        if is_closed(read_state(project_id, {}), change_id):  # 0.58.0 (owner ruling 3): the sealed brief, copied, never re-rendered
+            if not is_sealed_copy_request(artifact, fmt):
+                refuse_closed_export(project_id, change_id)
+            return sealed_copy(project_id, change_id)
         from .changes import check_change_deliverable
 
         check_change_deliverable(project_id, "export", artifact, change_id, fmt)
@@ -280,8 +287,11 @@ def _record_final_export(project_id: str, change_id: str, path: str) -> dict[str
     from .consolidation_control import consolidation_sha
 
     seal = build_seal(project_id, change_id, True, _language(project_id, change_id))
+    from .change_close import file_sha256
+
     recorded = {
         "path": workspace_relative(project_id, Path(path)),
+        "file_sha256": file_sha256(Path(path)),  # 0.58.0: the bytes a closed change's sealed copy must still have
         "at": utc_now(),
         "brief_sha": brief_sha(workspace_path(project_id), change_id),
         "verdict": seal["verdict"],

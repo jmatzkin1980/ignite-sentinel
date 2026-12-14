@@ -347,7 +347,8 @@ def _run_project_command(args) -> int:
 
             validate_project_id(project_id)
         check_source_exists(args)
-        preflight_command(args.command, project_id, getattr(args, "change", None))
+        preflight_command(args.command, project_id, getattr(args, "change", None),
+                          artifact=getattr(args, "artifact", None), fmt=getattr(args, "format", None))
         result = None
         if args.command == "init":
             from .workspace import ensure_workspace, init_client
@@ -409,6 +410,8 @@ def _run_project_command(args) -> int:
             # R-b: client-level like /dashboard (no PROJECT_ID); a refusal is an InputError, exit 3, with nothing moved
             result = run_library(args.client, add_path=args.add, kind=args.kind, promote_args=args.promote,
                                  version_args=args.version)
+            for note in result.get("notes") or []:  # 0.58.0: a closed change's linked row was not offered the version
+                print(f"sentinel note: {note}", file=sys.stderr)
             print_json(result)
         elif args.command == "view":
             from .view import generate_artifact_view
