@@ -2009,6 +2009,8 @@ def _reindex_nodes(
 ) -> tuple[list[str], list[str], list[str]]:
     indexed: list[str] = []
     skipped: list[str] = []
+    rows: dict[str, dict[str, Any]] | None = None
+    base = workspace_path(project_id)
     for node in graph.get("nodes", []):
         path_value = node.get("path")
         if not path_value:
@@ -2020,13 +2022,24 @@ def _reindex_nodes(
         if node.get("type") == "source_synthesis":
             continue
         path = Path(path_value)
-        if not path.exists() or path.suffix.lower() not in INDEXABLE_SUFFIXES:
+        if not path.exists():
             continue
+        if path.suffix.lower() in INDEXABLE_SUFFIXES:
+            text = path.read_text(encoding="utf-8")
+        else:
+            # 0.58.0 (A2): a `.docx` source node (/sync's EVT) is read through its current row's valid extraction, so
+            # it carries the row's provenance; with none it is left as it is
+            if rows is None:
+                rows = source_rows_by_file(project_id)
+            extracted = _row_extraction(project_id, base, path, rows)
+            if extracted is None:
+                continue
+            text = extracted
         changed = broker.index_artifact(
             node["id"],
             node.get("type", "artifact"),
             path,
-            path.read_text(encoding="utf-8"),
+            text,
             domain=node.get("domain", "product"),
             trace_ids=[node["id"]],
             skip_unchanged=not full,
@@ -2211,7 +2224,8 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
     and domain of its source row's kind (`context_kind_spec`), never of its folder, and carries the row's
     `PROVENANCE_KEYS`. Change material has no domain of its own any more: its `change_id` is the filter. What is no
     row (Sentinel's outputs) is indexed through the graph, as before; `.sentinel/cache/` (unredacted originals) is
-    never read.
+    never read. A non-text file (a `.docx`, project or linked) is indexed through its stored, redacted extraction,
+    reached from its current row (0.58.0, A2: `_row_extraction`, `library.linked_text`), under the file's own path.
 
     A file that is a graph node already in memory is left to the node pass. A file whose stored (redacted, shielded)
     content equals an artifact a command indexed with its own id (a node, /sync's METABOLISM-LOG) or an earlier file
@@ -2249,7 +2263,12 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             continue
         by_hash.setdefault(str(artifact["source_hash"]), artifact_id)
     rows = source_rows_by_file(project_id)
-    linked = dict(_linked_context_files(project_id, base))
+    linked: dict[Path, dict[str, Any]] = {}
+    texts: dict[Path, str] = {}  # 0.58.0 (A2): a non-text source is indexed through its stored extraction, keyed to its file
+    for path, provenance, extracted in _linked_context_files(project_id, base):
+        linked[path] = provenance
+        if extracted is not None:
+            texts[path] = extracted
 
     def context_files() -> Iterator[Path]:
         for tree in _source_trees(base):
@@ -2257,6 +2276,11 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
                 for found in sorted(tree.rglob("*")):
                     if found.suffix.lower() in INDEXABLE_SUFFIXES and found.is_file():
                         yield found
+                    elif found.is_file():
+                        extracted = _row_extraction(project_id, base, found, rows)
+                        if extracted is not None:
+                            texts[found] = extracted
+                            yield found
         yield from linked  # R-b (spec §6): the library files of the current linked rows, as their own sources
 
     for path in context_files():
@@ -2274,10 +2298,13 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
             duplicates.append(artifact_id)
             continue
         client_source = str(path.resolve()) not in own_outputs
-        try:
-            text = path.read_text(encoding="utf-8")
-        except UnicodeDecodeError:
-            continue  # not UTF-8 text: never indexed (any file a person drops in `1_sources/` is read here)
+        if path in texts:
+            text = texts[path]
+        else:
+            try:
+                text = path.read_text(encoding="utf-8")
+            except UnicodeDecodeError:
+                continue  # not UTF-8 text: never indexed (any file a person drops in `1_sources/` is read here)
         stored = memory_text(project_id, text, client_source)
         digest = content_hash(stored)
         first = by_hash.get(digest) if stored.strip() else None
@@ -2306,21 +2333,50 @@ def _index_context_folders(project_id: str, broker: ContextBroker, full: bool) -
     return {"indexed": indexed, "skipped": skipped, "duplicates": duplicates}
 
 
-def _linked_context_files(project_id: str, base: Path) -> list[tuple[Path, dict[str, Any]]]:
+def _row_extraction(project_id: str, base: Path, path: Path, rows: dict[str, dict[str, Any]]) -> str | None:
+    """0.58.0 (A2): the text memory indexes for a non-text file of `1_sources/` (a `.docx`): the stored extraction of
+    its CURRENT registry row (`secrets_scan.extraction_path(base, F-NN)`, reached from the row, never by walking
+    `.sentinel/`), only while its `from_hash` is the file's hash. The artifact stays keyed to the file itself, so the
+    row's retire/supersede marks and a deleted file (ghost) follow it. None: not such a file, no current row, no
+    valid extraction (a hand edit, never registered), or an empty one. The extraction is the redacted text: the
+    unredacted original (`.sentinel/cache/originals/`) is never read."""
+    from .secrets_scan import extraction_backed, read_extraction
+
+    if not extraction_backed(path):
+        return None
+    row = rows.get(memory_key(project_id, path))
+    if row is None or str(row.get("validity") or "current") != "current" or not row.get("id"):
+        return None
+    text = read_extraction(base, str(row["id"]), path)
+    return text if text and text.strip() else None
+
+
+def _linked_context_files(project_id: str, base: Path) -> list[tuple[Path, dict[str, Any], str | None]]:
     """R-b (spec §6): the library files of the project's current linked rows that are still the pinned ones, each with
-    its provenance (`linked: True`, the client of the link, the row's kind and role) and its key (`link_path`). A file
-    edited by hand is a candidate version, not indexed; a link to a file of another client never is."""
+    its provenance (`linked: True`, the client of the link, the row's kind and role), its key (`link_path`) and, for a
+    binary (`.docx`, 0.58.0 A2), the library extraction it is indexed through (`library.linked_text`; None for a text
+    file, read by the caller). A file edited by hand is a candidate version, not indexed; a binary with no valid
+    extraction is not indexed; a link to a file of another client never is."""
     from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+    from .library import linked_text
+    from .secrets_scan import extraction_backed
 
     manifest = read_json(source_manifest_path(project_id), {})
-    found: list[tuple[Path, dict[str, Any]]] = []
+    found: list[tuple[Path, dict[str, Any], str | None]] = []
     for row in linked_rows(manifest if isinstance(manifest, dict) else {}):
         path = linked_file(base, row)
-        if path is None or link_state(base, row) != LINK_PINNED or path.suffix.lower() not in INDEXABLE_SUFFIXES:
+        if path is None or link_state(base, row) != LINK_PINNED:
+            continue
+        extracted = None
+        if extraction_backed(path):
+            extracted = linked_text(base, row)
+            if not extracted or not extracted.strip():
+                continue
+        elif path.suffix.lower() not in INDEXABLE_SUFFIXES:
             continue
         provenance = source_provenance(project_id, str(row["link"]["path"]), row)
         provenance.update(client_id=str(row["link"].get("client_id")), linked=True, link_path=str(row["link"]["path"]))
-        found.append((path, provenance))
+        found.append((path, provenance, extracted))
     return found
 
 

@@ -458,6 +458,13 @@ python -m sentinel /dashboard --theme my-theme.json
 
 **Type.** Mutating. After the close every mutating command with `--change CHG-NNN` is refused (exit 4, `CHG-NNN is closed (DATE): read-only`); `/status`, `/next`, `/view` and `/trace` keep working. `/next --change CHG-NNN` proposes the close when the change is complete, and says `closed` afterwards.
 
+**After the close (0.58.0).**
+
+- The sources of a closed change are read-only too. Any change to one of its rows is refused with exit 4 (`F-NN is a source of CHG-NNN, which is closed (DATE): read-only`, next step `/status PROJECT_ID --change CHG-NNN`). That covers every `/sources --id F-NN` flag, `/sources --link` with `--role` or `--change` on its linked row (an open change listing it would make it mutable again), `--superseded-by` or `--replacement` naming one of its rows, `/library --promote` and `/sync --source` of a file in its folder. A frozen row is one whose file lives in `4_changes/CHG-NNN/`, or one that only closed changes list. A row the project also uses (it has a path in the project's own folders), or one an open change uses, stays mutable.
+- `/sync` without `--source` no longer looks in a closed change's folder: a file new or edited there is not registered, and the result says so under `notes` (also on stderr as `sentinel note:`). `/library --version` does not offer the new version to a frozen linked row: it skips that row and gives a note (`CHG-NNN is closed: F-NN of PROJECT is not offered the new version L-NN`). The other projects get their candidate as usual.
+- `/export PROJECT_ID --artifact brief --change CHG-NNN` hands out a byte-identical copy of the sealed brief. Nothing is re-rendered (see [`export`](#export)).
+- If a step of the close fails, the close is undone: the moved files go back and the graph and `state.json` are restored. If even that cannot be done, the refusal (exit 6) names both failures and every file left out of place, with the path it belongs at. A failure after the close is made (memory, `BACKLOG.md`, `CHANGE.md`) does not undo it. It is listed under `warnings` in the result, with the command that rebuilds it, and each one is also printed on stderr as `sentinel note:`.
+
 **Syntax.**
 
 ```text
@@ -563,12 +570,13 @@ A second run on a workspace already migrated is a no-op (`already_v3`).
 
 **Reads.** The library manifest, the project's source manifest and the file to move or add; `--version` also reads the source manifest of each project of the client.
 
-**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays); for `--version`, a candidate row in each linked project; `CLIENT.md`.
+**Writes.** `library/1_sources/<kind>/`, `library/.sentinel/state/library_manifest.json`, the redacted copy and, for a secret, the original under `library/.sentinel/cache/originals/L-NN/`; for `--promote`, the project's source manifest and log (its file leaves `1_sources/`, its `.sentinel/cache/originals/` stays) and, for a `.docx`, its redacted text extraction at `library/.sentinel/state/extracted/L-NN.md`, which is what linked projects read, index and export (valid only while it matches the document's hash; without it the document is no evidence); for `--version`, a candidate row in each linked project; `CLIENT.md`.
 
 **Refuses when.** Always exit 3 and nothing moved:
 
 - `--promote`: the project belongs to another client; the row is not `current`; it is already linked; it belongs to a change only (`4_changes/*/1_sources`); the file on disk is not the registered one (hand-edited or missing); the library already holds a file of that name with other content.
 - `--version`: `L-NN` is unknown or already superseded; the new file has the content of a row already registered.
+- `--promote` of a row of a closed change: refused with exit 4 (the change is read-only, see [`change`](#change)). `--version` refuses nothing for that: a linked row of a closed change is skipped and listed under `skipped` and `notes`, and the other rows get their candidate.
 - `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
 - The CLIENT is unknown (it has no `.sentinel/state/client.json`) or its library resolves outside the client folder.
 
@@ -739,11 +747,11 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 
 **Ask it like this.** Tell the assistant: "What is still missing? Which questions should I ask first?"
 
-**What it does.** Three jobs, chosen by the options: regenerate `gaps.md`, the gap ledger (the client gets the interview export, not this file); plan the next round of at most N questions; or record the BA's disposition on a gap an agent raised.
+**What it does.** Four jobs, chosen by the options: regenerate `gaps.md`, the gap ledger (the client gets the interview export, not this file); plan the next round of at most N questions; record the BA's disposition on a gap an agent raised; or accept a knowledge-base answer for a gap (`--accept-kb`).
 
 **Type.** Mutating.
 
-**Use it when.** Before sharing gaps with a client or domain owner; before a meeting (`--top`); after reviewing agent-raised gaps (`--disposition`); to class an open question of a change as operational (`--impact`). In chat: "The Purchasing area resolves GAP-SED-1A2B, it does not stop the build."
+**Use it when.** Before sharing gaps with a client or domain owner; before a meeting (`--top`); after reviewing agent-raised gaps (`--disposition`); to class an open question of a change as operational (`--impact`); after reviewing `gaps-interview-ba.md`, to accept the knowledge base's answer (`--accept-kb`). In chat: "The Purchasing area resolves GAP-SED-1A2B, it does not stop the build." or "The KB answer for GAP-NOMBRE-LEGAL holds, I accept it."
 
 **Syntax.**
 
@@ -754,6 +762,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 /gaps ALTA_PROV --id GAP-DATA-RETENTION --disposition rejected --reason "covered by the SLA clause"
 /gaps ALTA_PROV --id GAP-CHG-3F9A1C --disposition accepted
 /gaps ALTA_PROV --change CHG-001 --id GAP-SED-1A2B --impact operativo --reason "the Purchasing area defines it"
+/gaps ALTA_PROV --accept-kb GAP-NOMBRE-LEGAL --piece term:razon_social --by "Ana Compras"
 ```
 
 **Options.**
@@ -768,6 +777,9 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`4_changes/CHG-nnn/2_work/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` (also `construction`, `operational`; the stored key is Spanish) | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
+| `--accept-kb` | a `GAP-*` id | none | Close this open gap with one of its knowledge-base candidates. Goes with `--piece` and `--by`; add `--change` for a change's gap. Details below. |
+| `--piece` | a piece id (for example `term:razon_social`) | none | The candidate piece `--accept-kb` accepts. |
+| `--by` | a person's name | none | Who accepts the answer. Required with `--accept-kb` (exit 3 without it); an agent name (`Claude`, `Codex`, `assistant`...) is refused. |
 
 **`--accept-prior` in detail.**
 
@@ -776,6 +788,16 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 - Works only on a direct link (the same quoted statement, or the same rule, criterion or story of the request); a memory suggestion or a request already made to Design (`PD-nn`) needs a normal answer and is refused.
 - It closes with the earlier decision as it stands now and keeps its option; the result carries `match`, `basis`, `option` and `warnings`.
 - Refused when there is no earlier decision, the earlier decision was reopened or withdrawn, or the question is closed.
+
+**`--accept-kb` in detail.**
+
+- A knowledge-base candidate never closes a gap by itself; this command is the only way a KB answer closes one. The candidates are the pieces listed for the gap in `gaps-interview-ba.md` (and in the `kb_candidates` of the `/annotate`, `/challenge`... result).
+- At accept time Sentinel reads the live pieces ledger (`knowledge_pieces.json`) again. The piece must exist, be `current` and `confirmed`, keep at least one `F-NN` citation with its quote from a source still in force, and match the gap's candidate, that is one of the pieces recorded when the gap was looked up (once, when it opened; the knowledge base is not searched again). Any failed check refuses the command (exit 3); the message names the check and the next step (another candidate, or `/resolve-gaps`). Nothing is written.
+- On success the gap closes with closure reason `kb_accept` and a note naming who accepted it, the piece and its citation `F-NN:line «quote»`. In the project, `decisions.md` gets the decision row (`[kb_accept]`, the piece, the citation, and `Decided by` = `--by`); a change keeps the decision in its gap row. The acceptance is also stored next to the lookup in `kb_candidates.json`.
+- If `gaps-interview-ba.md` exists, it is rewritten without the gap, and removed when nothing is left to confirm.
+- A closed gap, an unknown gap or a closed change (read-only, exit 4) is refused.
+- A gap with its own closure path is refused (exit 3) with that path as the next step, and never gets a candidate: `GAP-BRIEF-PROFILE` (`/brief`), a change's `GAP-SCOPE` (the Border block in `/resolve-gaps`), a late change `GAP-CHG-*` (`--disposition`), a conflict `GAP-CHQ-*`, a coverage `GAP-COV-*` or any question that offers options `(A)`/`(B)` (the letter in `/resolve-gaps`), and a `PRE_DECIDED` question (`--accept-prior`).
+- All or nothing: if a step fails after the first write, every file it touched is put back as it was, so running it again works.
 
 **On any other gap the disposition only records your call.** It goes to `.sentinel/state/discovery/agent_dispositions.json` and feeds the per-channel false-alarm metrics that `/maturity` reports. The gap row in `gaps.md` does not change: a critical or high gap marked `irrelevant` stays open and keeps `/maturity` `BLOCKED`. To take it out of the way, close it through `/resolve-gaps` (for example with `Decision status: not applicable` and the reason).
 
@@ -1151,7 +1173,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 | `--precedence` | a scope: `business`, `scope`, `stack_to_be`, `behavior`, `api`, `compliance`, `legacy`, `design`, `rule` | none | Ask which row governs in this scope. Goes with `--between`. |
 | `--between` | `F-NN,F-NN` | none | The rows to compare. |
 | `--report` | flag | off | Write the closing report. Takes no other option. |
-| `--load` | path | none | Register a document with the role it plays (`--role`), or with only its kind (`--kind`, no change role: the same as `/sync --source PATH --kind KIND`). Takes only `--role`, `--change`, `--kind` and, by role, `--derived-from` or `--reliability`. A file already inside `1_sources/` (of the project or a change) is registered in place, whatever its folder; a file from outside the workspace is copied once into the folder of `--kind`, or else of the role's default kind: `pedido` → `4_changes/CHG-nnn/1_sources/request/`, `diseno_nuevo` → `4_changes/CHG-nnn/1_sources/design/`, `linea_de_base` → `1_sources/technology/`, `plan_previo` → `1_sources/product/` (the last two are the project's, shared by its changes). The same content reuses its `F-NN`. The harvest and Sentinel's own outputs are refused. |
+| `--load` | path | none | Register a document with the role it plays (`--role`), or with only its kind (`--kind`, no change role: the same as `/sync --source PATH --kind KIND`). Takes only `--role`, `--change`, `--kind` and, by role, `--derived-from` or `--reliability`. A file already inside `1_sources/` (of the project or a change) is registered in place, whatever its folder; a file from outside the workspace is copied once into the folder of `--kind`, or else of the role's default kind: `pedido` → `4_changes/CHG-nnn/1_sources/request/`, `diseno_nuevo` → `4_changes/CHG-nnn/1_sources/design/`, `linea_de_base` → `1_sources/technology/`, `plan_previo` → `1_sources/product/` (the last two are the project's, shared by its changes). The same content reuses its `F-NN` within its scope, read from where the file is registered: a file under `4_changes/CHG-nnn/` belongs to that change, any other to the project (since 0.58.0; a row an earlier version shared between the project and a change keeps serving both). The harvest and Sentinel's own outputs are refused. |
 | `--role` | `request`, `baseline`, `prior_plan`, `new_design` (Spanish `pedido`, `linea_de_base`, `plan_previo`, `diseno_nuevo` also accepted; the stored key is the Spanish one) | none | What the document is: the request, the system as it stands (SAD, survey of what is built), the plan of an earlier release, or the design of what is new. Goes with `--load PATH` or `--id F-NN` (to correct a role). A role is not a folder: it is stored on the row, for one change. The harvest has no role. |
 | `--link` | `L-NN` | none | Give the project its own `F-NN` row for a document of the client library (`/library`), pinned by hash. See "Linking a library document" below. Takes only `--change` and `--role`. |
 | `--derived-from` | `F-NN` | none | With `--load` and `--role new_design` (and `--change`). Details below. |
@@ -2003,17 +2025,18 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 - `decisiones` is the closed decisions by domain with the chosen option and who decided (a delegated one says `confirmado por delegación del BA`), plus the assumptions in a separate section "to validate".
 - Both take no `--format`.
 - `gaps` with `--format faq` or `interview` also works for a change.
+- **A closed change (0.58.0).** `/export PROJECT_ID --artifact brief --change CHG-NNN` (md, with or without `--final`) re-renders nothing. It copies the sealed brief the close recorded, byte for byte, to the project's `3_deliverables/exports/CHG-NNN-project-brief.md`, outside the closed change's folders. The result says `"sealed_copy": true`, with the sealed file as `source`. It is refused with exit 4, and nothing is written, when the sealed file is missing or its bytes are not the ones the close recorded (an edit by hand). Any other artifact or format of a closed change is refused with exit 4, and the message names that copy command. A change closed before 0.58.0 recorded no hash of the file, so its copy says `"verified": false` and a `sentinel note:` on stderr says it could not be checked.
 
 | Format | Writes | Notes |
 |---|---|---|
 | `md` | `3_deliverables/exports<file>.md` | A copy; with pending marks, a draft banner under the title. |
 | `mdx` | `3_deliverables/exports/prd-mdx` (`index.mdx`, `blocks.json`, `README.md`) | For an offline renderer you already control. |
-| `interview` | `3_deliverables/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers, and the questions the knowledge base already answers: those go to `3_deliverables/exports/gaps-interview-ba.md`, a BA-only page with the confirmed piece and its quote, written by the same export when there is any (never send it to the client; the BA confirms with `/resolve-gaps`). Never gated. |
+| `interview` | `3_deliverables/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers, and the questions the knowledge base already answers: those go to `3_deliverables/exports/gaps-interview-ba.md`, a BA-only page with the confirmed piece and its quote, written by the same export when there is any (never send it to the client; the BA accepts an answer with `/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME`, or answers the question with `/resolve-gaps`). Never gated. |
 | `faq` | `3_deliverables/exports/gaps-faq.md` | Confirmed closures as questions and answers. Never gated by `--final`. |
 
 **Reads.** The artifact.
 
-**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked file edited by hand after it was pinned is listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
+**Writes.** See the table; `last_export` in `state.json`. When the project has current linked sources (`/sources --link`), every export (project or change) also copies each linked library file, the redacted one, never an unredacted original, to `<export folder>/linked/<kind>/<name>` and writes `<export folder>/linked/LINKED.md` (F-NN, L-NN, sha256, library path); a linked `.docx` travels as its redacted text extraction, `<export folder>/linked/<kind>/<stem>.<L-NN>.md`, never as the binary; a linked file edited by hand after it was pinned, a `.docx` with no matching extraction and a file that is not UTF-8 text are listed there as not bundled. The result JSON lists them under `linked`. A project with no linked source gets no `linked/` folder.
 
 **Refuses when.**
 

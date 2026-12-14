@@ -89,13 +89,20 @@ def collect_change_brief_inputs(project_id: str, change_id: str, extraction: boo
     rows = parse_gap_rows(gaps_path.read_text(encoding="utf-8")) if gaps_path.exists() else []
     answers = _answers(base, change)
     priors = load_priors(base, change_id)  # IMP-410: a question the BA confirmed with the earlier decision has that answer
+    from ..knowledge.candidates import load_lookups
+
+    # 0.58.0: a question the BA closed with `/gaps --accept-kb` has the accepted piece's quote, its citation and who
+    accepted = {gid: e["accepted"] for gid, e in load_lookups(base, change_id).items() if isinstance(e.get("accepted"), dict)}
     severities = blocking_severities(load_config(project_id))
     gaps = []
     for row in rows:
         gap = dict(row)
         entry = priors.get(gap["id"])
+        kb = accepted.get(gap["id"]) if str(gap.get("closure_reason") or "").strip("`") == "kb_accept" else None
         response = answers.get(gap["id"]) or (
-            {"answer": entry["answer"], "option": entry.get("option", "")} if entry and entry.get("accepted_at") else {})
+            {"answer": entry["answer"], "option": entry.get("option", "")} if entry and entry.get("accepted_at") else {}) or (
+            {"answer": str(kb.get("answer") or ""), "evidence": str(kb.get("citation_text") or ""), "owner": str(kb.get("by") or "")}
+            if kb else {})
         gap["answer"] = response.get("answer", "").strip()
         gap["evidence"] = response.get("evidence", "").strip()
         gap["owner"] = response.get("owner", "").strip()

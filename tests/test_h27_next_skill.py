@@ -20,7 +20,28 @@ from sentinel.mcp import run_cli  # noqa: E402
 REPO = Path(__file__).resolve().parents[1]
 SKILLS = REPO / ".codex" / "skills"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
-ROUTING_LINE = re.compile(r"^- ((?:`/[a-z-]+[^`]*`(?:, | and )?)+)[^:]*: use `(sentinel-[a-z-]+)`", re.M)
+ROUTING_VERB = re.compile(r"`/([a-z-]+)[^`]*`(?:, | and )?")
+ROUTING_SKILL = re.compile(r"(sentinel-[a-z-]+)`")
+
+
+def routing_pairs(routing: str) -> list[tuple[list[str], str]]:
+    """Each router line `- `/verb ...`, `/other` ...: use `sentinel-x``, parsed in linear time.
+
+    Replaces one backtracking regex (CodeQL polynomial ReDoS): the leading backticked verbs are
+    consumed one bounded match at a time, and the skill is read after the first ": use `"."""
+    pairs = []
+    for line in routing.splitlines():
+        if not line.startswith("- `/"):
+            continue
+        verbs, pos = [], 2
+        while (found := ROUTING_VERB.match(line, pos)):
+            verbs.append(found.group(1))
+            pos = found.end()
+        head, sep, tail = line[pos:].partition(": use `")
+        skill = ROUTING_SKILL.match(tail) if sep and ":" not in head else None
+        if verbs and skill:
+            pairs.append((verbs, skill.group(1)))
+    return pairs
 
 
 def check_skill(test: unittest.TestCase, value: str, owner: str) -> None:
@@ -44,9 +65,9 @@ class RegistrySkills(unittest.TestCase):
         text = (SKILLS / "sentinel-command-router" / "SKILL.md").read_text(encoding="utf-8-sig")
         routing = text.split("## Routing", 1)[1].split("\n## ", 1)[0]
         pairs: dict[str, set[str]] = {}
-        for found in ROUTING_LINE.finditer(routing):
-            for verb in re.findall(r"`/([a-z-]+)", found.group(1)):
-                pairs.setdefault(verb, set()).add(found.group(2))
+        for verbs, skill in routing_pairs(routing):
+            for verb in verbs:
+                pairs.setdefault(verb, set()).add(skill)
         self.assertTrue(pairs)
         for verb, routed in pairs.items():
             command = BY_NAME[verb]

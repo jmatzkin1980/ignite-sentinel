@@ -4,6 +4,7 @@
   "checks": [
     {
       "id": "GAP-OBJECTIVE",
+      "heading_evidence": true,
       "severity": "high",
       "rule": "absent_tokens",
       "evidence_scope": "source",
@@ -23,6 +24,7 @@
     },
     {
       "id": "GAP-USERS",
+      "heading_evidence": true,
       "severity": "high",
       "rule": "absent_tokens",
       "evidence_scope": "source",

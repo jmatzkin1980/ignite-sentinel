@@ -12,6 +12,7 @@ from typing import Any
 
 from .brief_model import excerpt as brief_excerpt
 from .citations import is_v2_artifact
+from .core import layout
 from .core.io import read_json
 from .lens_registry import lens_checks_for_lens
 from .resources import read_package_json
@@ -71,6 +72,19 @@ def normalize_plan(workflow: str, data: dict[str, Any]) -> dict[str, Any]:
         filters = raw.get("filters", {})
         if not isinstance(filters, dict):
             raise ValueError(f"Retrieval plan section {name} filters must be an object.")
+        filters = dict(filters)
+        if filters.get("kind") is not None:
+            # REL-058: `filters.kind` is a SOURCE kind (source_routing registry), not a KB piece kind (`kb.kinds`).
+            source_kinds = layout.kinds()
+            kind = str(filters["kind"]).strip().casefold()
+            if kind not in source_kinds:
+                raise ValueError(
+                    f"Retrieval plan section {name} filters.kind {filters['kind']!r} is not a source kind; "
+                    f"source kinds: {', '.join(source_kinds)} (KB piece kinds belong under kb.kinds)."
+                )
+            filters["kind"] = kind
+        elif "kind" in filters:
+            del filters["kind"]
         kb = raw.get("kb")
         if kb is not None and not isinstance(kb, dict):
             raise ValueError(f"Retrieval plan section {name} kb must be an object.")

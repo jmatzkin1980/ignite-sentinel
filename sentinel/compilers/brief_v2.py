@@ -231,6 +231,58 @@ def _first_with(sentences: list[str], cues: tuple[str, ...]) -> str:
     return next((s for s in sentences if any(cue in s.lower() for cue in cues)), "")
 
 
+_SCOPE_HEADING = re.compile(r"^#{1,6}\s*(?:in[- ]scope|scope|en alcance|dentro del alcance|alcance)\s*:?\s*$", re.I)
+_HEADING = re.compile(r"^#{1,6}\s")
+_BULLET = re.compile(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<item>\S.*)$")
+# a piece that opens with one of these is a qualifier of the item before it (`A, from a queue, with a decision`), not an item
+_QUALIFIER_LEAD = re.compile(
+    r"^(?:from|with|without|by|for|to|in|on|at|of|when|if|while|where|which|that|so|such|as|using|via|including|"
+    r"de|desde|con|sin|por|para|en|cuando|si|donde|que|como|mediante|incluyendo)\b", re.I)
+_LIST_AND = re.compile(r"\s+(?:and|y|e)\s+", re.I)
+
+
+def _scope_items(sentence: str) -> list[str]:
+    """REL-058 (SC-09): the items of an in-scope statement (`In scope: A, B and C.`), each a verbatim piece of the
+    sentence; a statement without a `cue: a, b and c` shape (a bare `A and B` is one item), or whose pieces are not plain items, stays one item."""
+    lowered = sentence.lower()
+    cue_ends = [lowered.find(c) + len(c) for c in _IN_SCOPE_CUES if c in lowered]
+    colon = sentence.find(":", min(cue_ends)) if cue_ends else -1
+    if colon < 0:
+        return [sentence]
+    body = sentence[colon + 1:].strip().rstrip(".;").strip()
+    parts = [p.strip() for p in body.split(";")] if ";" in body else [p.strip() for p in body.split(",")]
+    expanded: list[str] = []
+    for index, part in enumerate(parts):
+        last = index == len(parts) - 1
+        pieces = _LIST_AND.split(part, maxsplit=1) if last and len(parts) > 1 else [part]
+        expanded += [p.strip() for p in pieces]
+    if len(expanded) < 2 or any(len(item) < 3 or len(item.split()) > 12 or _QUALIFIER_LEAD.match(item) for item in expanded[1:]):
+        return [sentence]
+    return expanded
+
+
+def _scope_section_bullets(text: str) -> tuple[list[str], str]:
+    """REL-058 (SC-09): the bullets under an `## In scope` / `## Alcance` heading (one scope item each) and the text
+    without that section, so its lines do not also run into one blob sentence."""
+    items: list[str] = []
+    kept: list[str] = []
+    inside = False
+    for line in text.splitlines():
+        if _SCOPE_HEADING.match(line.strip()):
+            inside = True
+            continue
+        if inside and _HEADING.match(line.strip()):
+            inside = False
+        bullet = _BULLET.match(line) if inside else None
+        if bullet:
+            item = bullet.group("item").strip().rstrip(".;,").strip()
+            if item:
+                items.append(item)
+            continue
+        kept.append(line)
+    return items, "\n".join(kept)
+
+
 def raw_facts(raw_sources: list[tuple[str, str, str]]) -> dict[str, list[_Fact]]:
     """Facts quoted from raw sources, by the v2 subsection that owns them."""
     from ..discovery import extract_functional_signals, extract_metric_signals, extract_personas, split_evidence_sentences
@@ -253,10 +305,16 @@ def raw_facts(raw_sources: list[tuple[str, str, str]]) -> dict[str, list[_Fact]]
         for signal in extract_functional_signals(text)[:3]:
             add("3.2", signal["statement"], source_id)
         # IMP-296: every scope sentence of the source, not only the first (9.1 grows one item per 6.1 item)
-        out_scope = [s for s in sentences if any(c in s.lower() for c in _OUT_SCOPE_CUES)]
-        in_scope = [s for s in sentences if s not in out_scope and any(c in s.lower() for c in _IN_SCOPE_CUES)]
+        bullets, without_section = _scope_section_bullets(text)
+        scope_sentences = split_evidence_sentences(without_section) if bullets else sentences
+        out_scope = [s for s in scope_sentences if any(c in s.lower() for c in _OUT_SCOPE_CUES)]
+        in_scope = [s for s in scope_sentences if s not in out_scope and any(c in s.lower() for c in _IN_SCOPE_CUES)]
+        # REL-058 (SC-09): one 6.1 fact per listed item, so 9.1 gets one C-NN per item (a single-item statement is unchanged)
         for sentence in in_scope:
-            add("6.1", sentence, source_id)
+            for item in _scope_items(sentence):
+                add("6.1", item, source_id)
+        for item in bullets:
+            add("6.1", item, source_id)
         for sentence in out_scope:
             add("6.2", sentence, source_id)
     return facts

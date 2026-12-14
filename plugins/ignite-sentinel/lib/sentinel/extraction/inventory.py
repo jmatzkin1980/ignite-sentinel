@@ -671,8 +671,18 @@ def row_text(base: Path, row: dict) -> str | None:
     candidate version, not evidence)."""
     from ..evidence_scope import LINK_PINNED, link_state
 
-    if link_state(base, row) not in (None, LINK_PINNED):
+    state = link_state(base, row)
+    if state not in (None, LINK_PINNED):
         return None
+    if state == LINK_PINNED:
+        from ..evidence_scope import linked_file
+        from ..secrets_scan import extraction_backed
+
+        found = linked_file(base, row)
+        if found is not None and extraction_backed(found):  # 0.58.0 (A2): a linked .docx is its library extraction
+            from ..library import linked_text
+
+            return linked_text(base, row)
     return _read_text(base, _row_path(row))
 
 

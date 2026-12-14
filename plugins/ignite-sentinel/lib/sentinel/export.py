@@ -34,6 +34,13 @@ def export_artifact(project_id: str, artifact: str, fmt: str = "md", domain: str
     fmt = fmt.lower()
     base = workspace_path(project_id)
     if change_id:
+        from .change_close import is_closed, is_sealed_copy_request, refuse_closed_export, sealed_copy
+        from .core.state import read_state
+
+        if is_closed(read_state(project_id, {}), change_id):  # 0.58.0 (owner ruling 3): the sealed brief, copied, never re-rendered
+            if not is_sealed_copy_request(artifact, fmt):
+                refuse_closed_export(project_id, change_id)
+            return sealed_copy(project_id, change_id)
         from .changes import check_change_deliverable
 
         check_change_deliverable(project_id, "export", artifact, change_id, fmt)
@@ -82,30 +89,32 @@ def _bundle_dir(base: Path, result: dict[str, str], change_id: str | None) -> Pa
 
 def precheck_linked(project_id: str) -> None:
     """Refuse (`assert_no_leaks`) when a pinned linked library file holds a secret: the check `bundle_linked` runs
-    before it writes, made first so a refused export leaves no main file behind either."""
-    from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+    before it writes, made first so a refused export leaves no main file behind either. The text checked is what the
+    bundle would carry (`library.linked_text`: a `.docx` its redacted extraction); what has none is never bundled."""
+    from .evidence_scope import linked_rows
+    from .library import linked_text
     from .sources import load_source_manifest
 
     base = workspace_path(project_id)
     for row in linked_rows(load_source_manifest(project_id)):
-        path = linked_file(base, row) if link_state(base, row) == LINK_PINNED else None
-        if path is None:
-            continue
-        try:
-            text = path.read_text(encoding="utf-8")
-        except (OSError, UnicodeDecodeError):
-            continue
-        assert_no_leaks(project_id, text, base, f"export bundle of {path.name}")
+        text = linked_text(base, row)
+        if text is not None:
+            assert_no_leaks(project_id, text, base, f"export bundle of {Path(str(row['link'].get('path'))).name}")
 
 
 def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
     """R-b (spec §6, §8): copy the library files of the project's current linked rows into `<export_dir>/linked/<kind>/`
     and list them in `linked/LINKED.md` (F-NN, L-NN, sha256, library path). Only the registered, redacted library file
     is copied (never a `.sentinel/cache/originals/` file: a link names a file of `library/1_sources/` or none), and
-    only while it is still the file the link pinned: an edited, missing or foreign one is listed as not bundled. Every
-    text is checked for secrets before anything is written. No linked rows: no `linked/` folder. Returns what it wrote."""
+    only while it is still the file the link pinned: an edited, missing or foreign one is listed as not bundled. A
+    linked binary (`.docx`) travels as its redacted extraction, `<stem>.<L-NN>.md` (0.58.0, A2), never as the binary; one
+    with no valid extraction, or a file that is not UTF-8 text, cannot be checked for secrets and is listed as not
+    bundled. Every text is checked for secrets before anything is written. No linked rows: no `linked/` folder.
+    Returns what it wrote."""
     from .core.paths import project_client
     from .evidence_scope import LINK_PINNED, link_state, linked_file, linked_rows
+    from .library import linked_text
+    from .secrets_scan import extraction_backed
     from .sources import load_source_manifest
 
     base = workspace_path(project_id)
@@ -113,31 +122,34 @@ def bundle_linked(project_id: str, export_dir: Path) -> list[Path]:
     if not rows:
         return []
     folder = export_dir / "linked"
-    entries: list[tuple[dict, str, Path | None]] = []
+    entries: list[tuple[dict, str, Path | None, str | None]] = []
     for row in rows:
         state = link_state(base, row)
-        entries.append((row, str(state), linked_file(base, row) if state == LINK_PINNED else None))
-    unchecked: set[Path] = set()
-    for _row, _state, path in entries:  # refuse before writing: a secret in a library file never travels
-        if path is not None:
-            try:
-                text = path.read_text(encoding="utf-8")
-            except (OSError, UnicodeDecodeError):
-                unchecked.add(path)  # what cannot be read as text cannot be checked for secrets: it is not bundled
-                continue
+        path = linked_file(base, row) if state == LINK_PINNED else None
+        entries.append((row, str(state), path, linked_text(base, row) if path is not None else None))
+    for _row, _state, path, text in entries:  # refuse before writing: a secret in a library file never travels
+        if text is not None:
             assert_no_leaks(project_id, text, base, f"export bundle of {path.name}")
     written: list[Path] = []
     lines = [f"# Linked library files - {project_id}", "",
              f"Client: `{project_client(project_id)}`. The documents of the client library this project links, pinned by hash. "
-             "Only the registered (redacted) file is bundled.", "",
+             "Only the registered (redacted) file is bundled; a binary document (.docx) travels as its redacted text "
+             "extraction (`.md`), never as the binary.", "",
              "| F-NN | L-NN | Kind | sha256 | Library path | Bundled |", "|---|---|---|---|---|---|"]
-    for row, state, path in sorted(entries, key=lambda e: str(e[0]["id"])):
+    for row, state, path, text in sorted(entries, key=lambda e: str(e[0]["id"])):
         link = row["link"]
         kind = str(row.get("kind") or "")
         kind = kind if kind in layout.kinds() else layout.UNSORTED
-        bundled = "-"
-        if path is not None and path in unchecked:
-            bundled = "not bundled (not text: it cannot be checked for secrets)"
+        if path is not None and text is None:
+            bundled = ("not bundled (no text extraction matches this document: it cannot be checked for secrets)"
+                       if extraction_backed(path) else "not bundled (not UTF-8 text: it cannot be checked for secrets)")
+        elif path is not None and extraction_backed(path):
+            # the L-NN in the name: never the name of a linked text file (`<stem>.md`) nor of another extraction; a
+            # re-export rewrites it, like a copied file
+            target = folder / kind / f"{path.stem}.{link.get('library_id')}.md"
+            write_text(target, text, root=export_dir)
+            written.append(target)
+            bundled = f"linked/{kind}/{target.name} (redacted text extraction of {path.name})"
         elif path is not None:
             target = folder / kind / path.name
             written.append(copy_file(path, target, root=export_dir))
@@ -275,8 +287,11 @@ def _record_final_export(project_id: str, change_id: str, path: str) -> dict[str
     from .consolidation_control import consolidation_sha
 
     seal = build_seal(project_id, change_id, True, _language(project_id, change_id))
+    from .change_close import file_sha256
+
     recorded = {
         "path": workspace_relative(project_id, Path(path)),
+        "file_sha256": file_sha256(Path(path)),  # 0.58.0: the bytes a closed change's sealed copy must still have
         "at": utc_now(),
         "brief_sha": brief_sha(workspace_path(project_id), change_id),
         "verdict": seal["verdict"],
@@ -370,14 +385,10 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
     assert_no_leaks(project_id, script, workspace_path(project_id), "interview export")
     # 0.57.0 (BA ruling): questions the KB already answers go to a BA-only page, never to the client's script
     confirmation = build_kb_confirmation(project_id, change_id=change_id)
-    ba_target = _export_file(workspace_path(project_id), "gaps-interview-ba.md", change_id)
     if confirmation:
         assert_no_leaks(project_id, confirmation, workspace_path(project_id), "interview BA export")
     write_text(target, script)
-    if confirmation:
-        write_text(ba_target, confirmation)
-    else:
-        remove(ba_target)  # nothing left to confirm: a stale page would list questions that are back in the script
+    ba_target = write_kb_confirmation(project_id, change_id, confirmation)
     update_state(project_id, last_export=workspace_relative(project_id, target))
     result = {
         "project_id": project_id,
@@ -387,9 +398,27 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
                        else layout.artifact_path(workspace_path(project_id), "gaps")).as_posix()),
         "path": str(target.as_posix()),
     }
-    if confirmation:
+    if ba_target is not None:
         result["ba_path"] = str(ba_target.as_posix())
     return result
+
+
+def write_kb_confirmation(project_id: str, change_id: str | None = None, confirmation: str | None = None) -> Path | None:
+    """The BA-only page `gaps-interview-ba.md` (0.57.0): written when some open question has a KB answer, removed when
+    none is left (a stale page would list questions that are back in the script or already accepted with
+    `/gaps --accept-kb`). Returns the page written, or None when it was removed."""
+    from .discovery import build_kb_confirmation
+
+    if confirmation is None:
+        confirmation = build_kb_confirmation(project_id, change_id=change_id)
+        if confirmation:
+            assert_no_leaks(project_id, confirmation, workspace_path(project_id), "interview BA export")
+    ba_target = _export_file(workspace_path(project_id), "gaps-interview-ba.md", change_id)
+    if confirmation:
+        write_text(ba_target, confirmation)
+        return ba_target
+    remove(ba_target)
+    return None
 
 
 def export_faq(project_id: str, artifact: str, change_id: str | None = None) -> dict[str, str]:

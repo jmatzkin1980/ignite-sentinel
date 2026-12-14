@@ -892,7 +892,7 @@ def generate_diagrams_view(project_id: str, open_browser: bool = False, theme: s
     if open_browser:
         open_local_file(out)
     return {
-        "path": str(out),
+        "path": out.as_posix(),
         "artifact": "diagrams",
         "cards": model["summary"]["cards"],
         "drawn": model["summary"]["drawn"],

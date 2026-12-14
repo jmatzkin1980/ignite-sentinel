@@ -347,7 +347,8 @@ def _run_project_command(args) -> int:
 
             validate_project_id(project_id)
         check_source_exists(args)
-        preflight_command(args.command, project_id, getattr(args, "change", None))
+        preflight_command(args.command, project_id, getattr(args, "change", None),
+                          artifact=getattr(args, "artifact", None), fmt=getattr(args, "format", None))
         result = None
         if args.command == "init":
             from .workspace import ensure_workspace, init_client
@@ -367,6 +368,9 @@ def _run_project_command(args) -> int:
             from .change_close import close_change
 
             result = close_change(args.project_id, args.close, args.by)
+            for warning in result.get("warnings") or []:  # 0.58.0: a derived step failed after the close; never silent
+                print(f"sentinel note: {warning['step']} failed after the close ({warning['error']}); run {warning['command']}",
+                      file=sys.stderr)
             print_json(result)
         elif args.command == "doctor":
             from .doctor import run_doctor
@@ -409,6 +413,8 @@ def _run_project_command(args) -> int:
             # R-b: client-level like /dashboard (no PROJECT_ID); a refusal is an InputError, exit 3, with nothing moved
             result = run_library(args.client, add_path=args.add, kind=args.kind, promote_args=args.promote,
                                  version_args=args.version)
+            for note in result.get("notes") or []:  # 0.58.0: a closed change's linked row was not offered the version
+                print(f"sentinel note: {note}", file=sys.stderr)
             print_json(result)
         elif args.command == "view":
             from .view import generate_artifact_view
@@ -513,6 +519,8 @@ def _run_project_command(args) -> int:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
             if result.get("kind_notice"):  # H29a: --kind on a file already in 1_sources/ is not applied
                 print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
+            for note in result.get("notes") or []:  # 0.58.0: a file in a closed change's folder is not registered
+                print(f"sentinel note: {note}", file=sys.stderr)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors
                 for synced in result.get("changes", [result]):
                     notice = (synced.get("prose_review") or {}).get("notice")
@@ -520,7 +528,23 @@ def _run_project_command(args) -> int:
                         print(f"sentinel warning: {notice}", file=sys.stderr)
             print_json(result)
         elif args.command == "gaps":
-            if args.accept_prior:
+            if args.accept_kb or args.piece or args.by:
+                from .errors import InputError
+
+                if not args.accept_kb:
+                    raise InputError("/gaps --piece and --by go with --accept-kb GAP-ID",
+                                     next_step=f"/gaps {args.project_id} --accept-kb GAP-ID --piece PIECE_ID --by NAME")
+                clash = [flag for flag, on in (("--id", args.gap_id), ("--disposition", args.disposition), ("--impact", args.impact),
+                                               ("--accept-prior", args.accept_prior), ("--top", args.top is not None)) if on]
+                if clash:
+                    raise InputError(f"/gaps --accept-kb does not combine with {', '.join(clash)}")
+                if not args.piece:
+                    raise InputError("/gaps --accept-kb needs --piece PIECE_ID: which KB candidate is accepted",
+                                     next_step=f"/gaps {args.project_id} --accept-kb {args.accept_kb} --piece PIECE_ID --by NAME")
+                from .knowledge.accept import accept_kb_candidate
+
+                print_json(accept_kb_candidate(args.project_id, args.accept_kb, args.piece, args.by, change_id=args.change))
+            elif args.accept_prior:
                 if not (args.change and args.gap_id):
                     raise ValueError("/gaps --accept-prior goes with --change and --id")
                 from .changes import accept_prior_decision
@@ -1006,6 +1030,9 @@ def _run_project_command(args) -> int:
 
             result = export_artifact(args.project_id, args.artifact, args.format, args.domain, final=args.final,
                                      change_id=args.change)
+            if result.get("sealed_copy") and not result.get("verified"):  # 0.58.0: a close before 0.58 recorded no file hash
+                print(f"sentinel note: {result['change_id']} was closed before 0.58.0 and recorded no hash of its sealed brief: "
+                      "the copy could not be checked against the close", file=sys.stderr)
             print_json(result)
         elif args.command == "specs":
             if args.change:

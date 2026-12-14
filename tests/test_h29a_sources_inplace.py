@@ -222,6 +222,73 @@ class TestInPlace(unittest.TestCase):
             self.assertEqual(res.json["redaction"]["source_id"], res.json["source_id"])
 
 
+
+class TestScopedRows(unittest.TestCase):
+    """R29 (0.58.0): the same text registered in the project and in a change is two rows, each with its own role and
+    first event; the scope comes from the path (`4_changes/CHG-NNN/...` is that change, the rest is the project)."""
+
+    def test_same_text_in_project_and_change_is_two_rows(self) -> None:
+        from tests.h29a_support import FX, REQUEST
+
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            outside = Path.cwd() / "pedido-cambio.md"
+            shutil.copy(FX / REQUEST, outside)
+            res = ok("ingest", PA, "--source", str(outside), "--change")
+            change_id = res.json["change_id"]
+            rows = registry()
+            self.assertEqual(len(rows), 2, [r["id"] for r in rows])
+            project_row = row_with_path(rows, f"1_sources/request/{REQUEST}")
+            change_row = row_with_path(rows, f"4_changes/{change_id}/1_sources/request/pedido-cambio.md")
+            self.assertNotEqual(project_row["id"], change_row["id"])
+            self.assertEqual(project_row["hash"], change_row["hash"])
+            self.assertTrue(all("4_changes/" not in p for p in row_paths(project_row)), row_paths(project_row))
+            self.assertTrue(all(f"4_changes/{change_id}/" in p for p in row_paths(change_row) if "workspaces/" in p))
+            self.assertEqual(project_row["events"][0]["via"], "initial_ingested")
+            self.assertEqual(change_row["events"][0]["via"], "change_ingested")
+            self.assertTrue(all(e["via"] != "change_ingested" for e in project_row["events"]))
+            self.assertEqual(change_row["role"], "pedido")
+            self.assertIsNone(change_row.get("pending_version_of"))  # one scope's row is never a version of the other's
+            self.assertIsNone(project_row.get("pending_version_of"))
+            from sentinel.changes import list_changes
+            self.assertEqual(list_changes(PA)[change_id]["sources"], [change_row["id"]])
+
+            # a re-sync in the same scope stays one row
+            ok("sync", PA)
+            ok("sync", PA, "--source", str(base / "1_sources" / "request" / REQUEST))
+            self.assertEqual(len(registry()), 2)
+            # the same text dropped again in the project joins the project row; in the change, the change row
+            drop(base, "1_sources/meetings/pedido-copia.md", FX / REQUEST)
+            drop(base, f"4_changes/{change_id}/1_sources/design/pedido-copia.md", FX / REQUEST)
+            ok("sync", PA)
+            rows = registry()
+            self.assertEqual(len(rows), 2, [(r["id"], row_paths(r)) for r in rows])
+            self.assertEqual(row_with_path(rows, "1_sources/meetings/pedido-copia.md")["id"], project_row["id"])
+            self.assertEqual(row_with_path(rows, f"4_changes/{change_id}/1_sources/design/pedido-copia.md")["id"],
+                             change_row["id"])
+
+    def test_project_kind_loaded_with_change_dedupes_with_the_project_row(self) -> None:
+        sad = "# SAD del alta de proveedores\n\nEl padron de proveedores se valida contra el CUIT antes del alta.\n"
+        with workdir():
+            base = init_project()
+            ingest_request(base)
+            drop(base, "1_sources/technology/sad.md", sad)
+            ok("sync", PA)
+            project_row = row_with_path(registry(), "1_sources/technology/sad.md")
+            outside = Path.cwd() / "pedido-cambio.md"
+            outside.write_text("# Cambio\n\nAgregar la validacion del padron de proveedores en el alta.\n", encoding="utf-8")
+            change_id = ok("ingest", PA, "--source", str(outside), "--change").json["change_id"]
+            before = len(registry())
+            copy = Path.cwd() / "sad-afuera.md"
+            copy.write_text(sad, encoding="utf-8")
+            res = ok("sources", PA, "--load", str(copy), "--role", "linea_de_base", "--change", change_id)
+            # R28: a baseline is project context, copied (here: found) in the project folder, so project scope
+            self.assertEqual(res.json["source_id"], project_row["id"])
+            self.assertTrue(res.json["reused"])
+            self.assertEqual(len(registry()), before)
+
+
 class TestOriginalsSafety(unittest.TestCase):
     """The unredacted original kept in the cache never leaves the machine and never reaches memory."""
 
@@ -261,7 +328,9 @@ class TestOriginalsSafety(unittest.TestCase):
         def leaks(base: Path, original: Path) -> list[str]:
             found: list[str] = []
             digest = content_hash_of(original)
-            for path in (base / ".sentinel" / "cache" / "memory").rglob("*"):
+            # memory (JSON and LanceDB metadata) and, since 0.58.0, the KB pieces ledger derived from it
+            ledger = base / ".sentinel" / "state" / "discovery" / "knowledge_pieces.json"
+            for path in [*(base / ".sentinel" / "cache" / "memory").rglob("*"), ledger]:
                 if path.is_file() and path.suffix in (".json", ".jsonl"):
                     text = path.read_text(encoding="utf-8", errors="replace")
                     flat = text.replace("\\\\", "/").replace("\\", "/")

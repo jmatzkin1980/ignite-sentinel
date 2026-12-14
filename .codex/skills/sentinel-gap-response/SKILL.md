@@ -54,6 +54,15 @@ For the gaps of a change, a question that an earlier decision of the same change
 
 A question is `PRE_DECIDED` only when the earlier decision covers it (the same quoted statement, or the same rule, criterion or story of the request); a `critical` one keeps blocking with the earlier answer only prefilled. `--accept-prior` works only on those. A memory suggestion (the answer only looks like an earlier one) or a request already made to Design (`PD-nn`) is never confirmed on its own, and `--accept-prior` refuses it: it is shown as a suggestion on the question, and the BA still answers in a response file. If the earlier decision is reopened, its `PRE_DECIDED` questions go back to `OPEN`; if it is answered differently they are refreshed (`prior_changed`). A `PRE_DECIDED` section sent back untouched stays pending: it asks for `Estado de decisión: confirmado` or `--accept-prior`. Do not copy an earlier answer into a response yourself; transcribe what the BA confirms.
 
+## Answered by the knowledge base (0.58.0)
+
+A gap whose question the knowledge base already answers keeps its KB candidates (confirmed, current pieces with a citation) and is listed on the BA-only page `gaps-interview-ba.md`, never in the client script. A candidate never closes the gap on its own. When the BA reviews it and says the answer holds:
+
+- **Accept it**: `python -m sentinel /gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME` (add `--change CHG-NNN` for a change's gap). `--by` is the BA's name and is required; an agent name is refused. Never run it without the BA's word, and never pick the piece for them.
+- Sentinel re-reads the live pieces ledger: the piece must exist, be `current` and `confirmed`, keep an `F-NN` citation with its quote from a source in force, and match the gap's candidate: one of the pieces recorded when the gap was looked up (when it opened), never a new search. A gap with its own closure path (brief settings, a change's `GAP-SCOPE`, `GAP-CHG-*`, `GAP-CHQ-*`, `GAP-COV-*`, a question with options, a `PRE_DECIDED` one) is refused with its own command: use that one. A refusal (exit 3) names the failed check and the next step: offer another listed candidate or a normal answer with `/resolve-gaps`.
+- On success the gap closes with closure reason `kb_accept` and a note with who, the piece and `F-NN:line «quote»`; the project's `decisions.md` gets the decision row. The BA page drops the gap (removed when empty). Report the citation and the new gap counts, then `/maturity`.
+- **Correct it**: if the KB answer does not hold, answer the question in a response file with `/resolve-gaps` as usual.
+
 ## Assumptions and delegation in a change (IMP-412)
 
 In a change, the BA can answer a question with a decision or with an assumption to validate later. Both are written in the BA's words; you only transcribe them.

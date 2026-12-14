@@ -71,13 +71,13 @@ class _ChangeMore(_ChangeCoverage):
             self.answer_question_again(cid, "A")
             self.assertEqual(self.superseded_ids(cid), ["REQ-EARS-001"])
 
-    def no_blocking_left(self, cid: str) -> None:
-        """The lens round is not what this test is about: its blocking questions count as closed."""
+    def no_blocking_left(self, cid: str, blocking: int = 0) -> None:
+        """The lens round is not what this test is about: its blocking questions count as closed (or as `blocking`)."""
         from sentinel.changes import list_changes
         from sentinel.workspace import update_state
 
         changes = {k: dict(v) for k, v in list_changes(P).items()}
-        changes[cid]["gap_counts"] = {**changes[cid].get("gap_counts", {}), "blocking_open": 0}
+        changes[cid]["gap_counts"] = {**changes[cid].get("gap_counts", {}), "blocking_open": blocking}
         update_state(P, changes=changes)
 
     def answer_question_again(self, cid: str, option: str) -> None:
@@ -242,6 +242,9 @@ class _ChangeMore(_ChangeCoverage):
             before = ok("next", P, "--change", cid).json
             self.assertNotEqual(before["key"], "coverage_question")
             self.answer(cid, self.one)
+            # 0.58.0 (SC-05): the fixture's `## Objective`/`## Users` sections now count, so no lens gap of the change
+            # blocks; one blocking question is injected to pin the order.
+            self.no_blocking_left(cid, blocking=1)
             self.assertEqual(ok("next", P, "--change", cid).json["key"], "lenses", "a blocking question still comes first")
             self.no_blocking_left(cid)
             step = ok("next", P, "--change", cid).json

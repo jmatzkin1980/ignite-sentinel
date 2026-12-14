@@ -317,7 +317,7 @@ def generate_readiness_view(project_id: str, open_browser: bool = False, theme: 
     if open_browser:
         open_local_file(out)
     return {
-        "path": str(out),
+        "path": out.as_posix(),
         "artifact": "readiness",
         "verdict": model["verdict"]["verdict"],
         "items": model["summary"]["items"],

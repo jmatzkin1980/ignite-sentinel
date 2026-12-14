@@ -111,10 +111,10 @@ After an acceptance, answer the reopened question with `/resolve-gaps` (here `te
 
 ```text
 sentinel error: --source must be a file, not a folder: ../compras
-next step: Pass one file at a time, or run /sync without --source to scan the input and context folders for new or modified files.
+next step: Pass one file at a time (a file from outside the workspace with --kind KIND), or drop the files in 1_sources/<kind>/ and run /sync without --source: it registers the new or modified ones.
 ```
 
-To pick up several files at once, save them in their kind folders under `1_sources/` and ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`): every new or changed file there is picked up. (The "input and context folders" of the message are the project's `1_sources/`.)
+To pick up several files at once, save them in their kind folders under `1_sources/` and ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`): every new or changed file there is picked up.
 
 ### When the kind of the source is not clear
 

@@ -152,6 +152,22 @@ class TestLink(unittest.TestCase):
             self.assertEqual(cli("sources", PA, "--link", "L-01", "--role", "request").code, 3)  # a request needs a change
             self.assertNotEqual(cli("sources", PA, "--link", "L-01", "--kind", "product").code, 0)  # --link takes only --change and --role
 
+    def test_link_never_reuses_a_change_row_with_the_same_bytes(self) -> None:
+        """R29: a library link is project scope; a change's row with identical text keeps its role and is not linked."""
+        with workdir():
+            _setup()
+            Path("outside").mkdir(exist_ok=True)
+            shutil.copy(FX / CHANGE_REQUEST, Path("outside") / CHANGE_REQUEST)
+            change = ok("ingest", PA, "--source", str(Path("outside").resolve() / CHANGE_REQUEST), "--change").json["change_id"]
+            change_row = next(r for r in registry(PA) if any(f"4_changes/{change}/" in p for p in r.get("paths") or []))
+            _add("same.md", (FX / CHANGE_REQUEST).read_text(encoding="utf-8"), kind="product")
+            res = ok("sources", PA, "--link", "L-01")
+            self.assertNotEqual(res.json["source_id"], change_row["id"])
+            after = next(r for r in registry(PA) if r["id"] == change_row["id"])
+            self.assertFalse(after.get("link"))
+            self.assertEqual(after.get("role"), change_row.get("role"))
+            self.assertEqual(after.get("paths"), change_row.get("paths"))
+
 
 class TestEvidence(unittest.TestCase):
     def test_linked_file_citation_resolves_and_unlinked_library_file_does_not(self) -> None:

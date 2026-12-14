@@ -83,6 +83,13 @@ def match_by_text(old: list[dict[str, str]], new: list[dict[str, str]]) -> tuple
     return replaces, [o for index, o in enumerate(old) if index not in used_old]
 
 
+def either_form(language: str) -> str:
+    """SC-13: closing sentence of a coverage question; the letter is read with or without the colon."""
+    if language == "es":
+        return " Respondé con la letra: «Opción B» y «Opción: B» valen igual."
+    return ' Answer with the letter: "Option B" and "Option: B" both work.'
+
+
 def _cite(item: dict[str, str]) -> str:
     return f"{item['id']} «{item['statement'][:160]}»"
 
@@ -136,7 +143,7 @@ def coverage_gap(kind: str, key: str, old: list[dict[str, str]], new: list[dict[
             question += f" The earlier pending answers ({pending}) stay in force too."
     return {
         "id": coverage_gap_id(kind, key, old, new), "lens": lens or "product", "severity": "medium", "status": "OPEN",
-        "description": description, "question": question, "evidence_mention": f"{old_ids} // {new_ids}",
+        "description": description, "question": question + either_form(language), "evidence_mention": f"{old_ids} // {new_ids}",
         "origin": "coverage", "resolution_note": "",
     }
 
@@ -166,7 +173,7 @@ def overlap_gap(key: str, old: dict[str, str], new: dict[str, str], element: str
                     f"replaced); (C) two different rules, keep both.")
     return {
         "id": coverage_gap_id(KIND_OVERLAP, key, [old], [new]), "lens": lens or "product", "severity": "high", "status": "OPEN",
-        "description": description, "question": question, "evidence_mention": f"{old_id} // {new_id}",
+        "description": description, "question": question + either_form(language), "evidence_mention": f"{old_id} // {new_id}",
         "origin": "coverage", "resolution_note": "",
     }
 
@@ -189,7 +196,7 @@ def _restored_gap(key: str, old: dict[str, str], new: dict[str, str], language: 
                     f"(C) two different rules, keep both.")
     return {
         "id": coverage_gap_id(KIND_OVERLAP, key, [old], [new]), "lens": lens or "product", "severity": "high", "status": "OPEN",
-        "description": description, "question": question, "evidence_mention": f"{old_id} // {new_id}",
+        "description": description, "question": question + either_form(language), "evidence_mention": f"{old_id} // {new_id}",
         "origin": "coverage", "resolution_note": "",
     }
 
@@ -357,7 +364,7 @@ def omission_gap(key: str, old: list[dict[str, str]], cause: str, cause_ref: str
                     f"mentions are retired ({old_ids}); (B) it complements: they stay in force.")
     return {
         "id": coverage_gap_id(KIND_DOCUMENT, key, old, []), "lens": lens or "product", "severity": "medium", "status": "OPEN",
-        "description": description, "question": question, "evidence_mention": f"{old_ids} // ",
+        "description": description, "question": question + either_form(language), "evidence_mention": f"{old_ids} // ",
         "origin": "coverage", "resolution_note": "",
     }
 

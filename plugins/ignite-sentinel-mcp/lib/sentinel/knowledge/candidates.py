@@ -8,6 +8,8 @@ pre-decides or re-ranks a gap (R-9): the gap stays OPEN and the interview lists 
 """
 from __future__ import annotations
 
+import sys
+
 from pathlib import Path
 from typing import Any
 
@@ -89,13 +91,20 @@ def record_lookups(project_id: str, gaps: list[dict], change_id: str | None = No
         return {}
     stored = load_lookups(base, change_id)
     fresh: dict[str, dict[str, Any]] = {}
+    from .accept import dedicated_closure
+
     for gap in gaps:
         gap_id = str(gap.get("id") or "").strip("`")
         if not gap_id or gap_id in stored or gap_id in fresh:
             continue
         try:
+            if dedicated_closure(gap, change_id):  # 0.58.0: a gap with its own closure path never gets a candidate
+                fresh[gap_id] = {"gap_id": gap_id, "query": _query_text(gap), "evidence": "none", "pieces": [],
+                                 "snippets": {}, "at": utc_now(), "dedicated": True}
+                continue
             fresh[gap_id] = kb_candidates_for_gap(project_id, gap, change_id)
-        except Exception:  # derived help, never authority: the gap is opened either way
+        except Exception as exc:  # derived help, never authority: the gap is opened either way
+            print(f"sentinel: KB lookup skipped for {gap_id}: {type(exc).__name__}: {exc}", file=sys.stderr)
             continue
     if fresh:
         write_json(path, {**stored, **fresh})

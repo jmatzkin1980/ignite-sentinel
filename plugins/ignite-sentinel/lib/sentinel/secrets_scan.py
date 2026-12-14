@@ -319,9 +319,16 @@ def originals_path(workspace: Path, source_id: str) -> Path:
     return layout.artifact_path(workspace, "originals_dir", name=source_id)
 
 
+_EXTRACTION_ID_RE = re.compile(r"[FL]-\d{2,}")
+
+
 def extraction_path(base: Path, source_id: str) -> Path:
     """`.sentinel/state/extracted/<F-NN>.md`: the versioned text of a non-text source, so its citations verify on a
-    fresh clone. Its header records the hash of the file it came from (`from_hash`)."""
+    fresh clone. Its header records the hash of the file it came from (`from_hash`). The name is a row id, `F-NN` of
+    a project or `L-NN` of the library, and nothing else: any other value is refused (ValueError), so no id read from
+    a manifest can name a file outside the folder."""
+    if not isinstance(source_id, str) or not _EXTRACTION_ID_RE.fullmatch(source_id):
+        raise ValueError(f"not a source row id for an extraction: {source_id!r}")
     return layout.artifact_path(base, "extracted", name=source_id)
 
 
@@ -337,19 +344,42 @@ def write_extraction(base: Path, source_id: str, source: Path, extracted: Source
 
 def read_extraction(base: Path, source_id: str, source: Path) -> str | None:
     """The stored extraction of `source`, or None when there is none or it came from other bytes (it is rebuilt when
-    the file is registered again)."""
-    path = extraction_path(base, source_id)
+    the file is registered again). An id that is not a row id reads nothing (fail closed)."""
+    try:
+        path = extraction_path(base, source_id)
+    except ValueError:
+        return None
     if not path.is_file() or not source.is_file():
         return None
     text = path.read_text(encoding="utf-8")
     match = _EXTRACTION_HEADER_RE.match(text)
     try:
         recorded = parse_json(match.group(1)).get("from_hash") if match else None
-    except (ValueError, AttributeError):
+    except (ValueError, AttributeError):  # a malformed header proves nothing: stale, so it fails closed (None)
         recorded = None
     if recorded != file_content_hash(source):
         return None
     return text[match.end():]
+
+
+def stored_text(base: Path, source_id: str, path: Path) -> str | None:
+    """The text a registered file stands for, never read live (0.58.0, A2): a text file its own UTF-8 text; a binary
+    (`.docx`) the stored extraction of its row (`base`'s `extraction_path(source_id)`) only while its `from_hash` is the
+    binary's hash. None when there is none, it is stale, or the file is not UTF-8: the caller fails closed. The
+    extraction is the redacted text; the unredacted original (`originals_path`) is never what this reads."""
+    if extraction_backed(path):
+        return read_extraction(base, source_id, path)
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeDecodeError):
+        return None
+
+
+def extraction_backed(path: Path) -> bool:
+    """A supported non-text source (`.docx`): what Sentinel reads of it is its stored extraction, never its bytes."""
+    from .source_formats import SUPPORTED_SUFFIXES
+
+    return _binary(path) and path.suffix.lower() in SUPPORTED_SUFFIXES
 
 
 def registered_text(base: Path, path: Path) -> str:
@@ -357,7 +387,7 @@ def registered_text(base: Path, path: Path) -> str:
     extraction (`extraction_path` of its row), read again from the binary only when none matches its bytes."""
     if not _binary(path):
         return path.read_text(encoding="utf-8")
-    from .source_registry import row_for_hash, row_for_path
+    from .source_registry import key_scope, row_for_hash, row_for_path
 
     manifest = read_json(layout.artifact_path(base, "source_manifest"), {})
     try:
@@ -365,7 +395,8 @@ def registered_text(base: Path, path: Path) -> str:
     except ValueError:
         relative = path.as_posix()
     # the row of these very bytes first (after a new version the path names the old row too), then the row of the path
-    for row in (row_for_hash(manifest, file_content_hash(path)), row_for_path(manifest, relative)):
+    # (R29: the row of those bytes in the path's own scope, project or change)
+    for row in (row_for_hash(manifest, file_content_hash(path), key_scope(relative)), row_for_path(manifest, relative)):
         stored = read_extraction(base, str(row["id"]), path) if row else None
         if stored is not None:
             return stored

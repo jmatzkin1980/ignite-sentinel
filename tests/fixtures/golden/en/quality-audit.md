@@ -10,12 +10,12 @@ This audit checks whether backlog items are ready for downstream execution using
 
 | Story ID | Title | INVEST/SPIDR Score | Status | Review Notes |
 | --- | --- | ---: | --- | --- |
-| `US-001` | SPEC-U-001 - queue metrics are available, the system shall display open risk queues | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-002` | SPEC-U-002 - a case breaches SLA, the system shall flag the queue as high risk | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-003` | SPEC-U-003 - a queue has no open cases, the system shall hide risk indicators | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-004` | SPEC-U-004 - risk data is stale, the system shall show a stale data warning | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-005` | SPEC-U-005 - the metrics service is unavailable, then the system shall show risk status unknown | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
-| `US-006` | SPEC-U-006 - audit logging is enabled, the system shall record dashboard access | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-001` | SPEC-U-001 - Display open risk queues | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-002` | SPEC-U-002 - Flag the queue as high risk | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-003` | SPEC-U-003 - Hide risk indicators | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-004` | SPEC-U-004 - Show a stale data warning | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-005` | SPEC-U-005 - Show risk status unknown | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
+| `US-006` | SPEC-U-006 - Record dashboard access | 0.83 | WARN | Story must be small but still independently meaningful, testable and useful. |
 
 ## Story Quality Checks
 

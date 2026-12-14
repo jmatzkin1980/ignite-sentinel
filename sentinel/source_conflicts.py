@@ -420,7 +420,10 @@ def scan_source_conflicts(project_id: str, source_id: str, text: str, language: 
     row = find_row(manifest, source_id) or {"id": source_id}
     authority = row_authority(row)
     unvalidated = declares_unvalidated(text)
-    if unvalidated and not row.get("declared_unvalidated") and row.get("id") in {r.get("id") for r in rows}:
+    from .change_close import closed_change_of_row
+
+    if (unvalidated and not row.get("declared_unvalidated") and row.get("id") in {r.get("id") for r in rows}
+            and not closed_change_of_row(project_id, row)):  # 0.58.0: a closed change's row is not marked after the close
         row["declared_unvalidated"] = True
         save_source_manifest(project_id, manifest)
     result: dict[str, Any] = {"source_id": source_id, "echo": authority == "own_artifact", "unvalidated": unvalidated,
