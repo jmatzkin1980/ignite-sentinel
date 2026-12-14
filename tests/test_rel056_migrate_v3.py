@@ -316,6 +316,25 @@ class TestApply(_V2):
             self.assertFalse((self.base / new).exists(), new)
         self.assertEqual(load_json(self.base / STATE)["layout_version"], 3)
 
+    def test_scan_skips_extracted_text_and_the_work_of_closed_changes(self) -> None:
+        cite = "See 3_deliverables/backlog/US-004.md.\n"
+        state = load_json(self.base / STATE)
+        state["changes"]["CHG-009"] = {"status": "closed"}
+        self.set_state(changes=state["changes"])
+        closed_work = self.base / "4_changes/CHG-009/2_work/note.md"
+        extracted = self.base / ".sentinel/state/extracted/F-01.md"
+        control = self.base / "2_work/control.md"
+        for path in (closed_work, extracted, control):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(cite, encoding="utf-8")
+        dry = ok("migrate", PID).json
+        self.assertIn("2_work/control.md", dry["rewrites"])
+        for skipped in (closed_work, extracted):
+            self.assertNotIn(skipped.relative_to(self.base).as_posix(), dry["rewrites"])
+        ok("migrate", PID, "--apply")
+        self.assertEqual(closed_work.read_text(encoding="utf-8"), cite)
+        self.assertEqual(extracted.read_text(encoding="utf-8"), cite)
+
     def test_story_of_an_unknown_change_stays_and_is_named(self) -> None:
         story = self.base / "3_deliverables/backlog/US-004.md"
         story.write_text(story.read_text(encoding="utf-8").replace("change: CHG-002", "change: CHG-077"), encoding="utf-8")

@@ -310,14 +310,21 @@ def _csv(value: str) -> tuple[str, ...]:
     return tuple(part.strip() for part in str(value or "").split(",") if part.strip())
 
 
+def _piece_link(project_id: str, piece_id: object, title: object = "") -> dict[str, object]:
+    """The ``resource_link`` of a piece (one place builds it for search, get, history and the piece resource)."""
+    from .knowledge import mcp_schema
+
+    return mcp_schema.resource_link(project_id, str(piece_id), str(title or ""))
+
+
 def _piece_summary(project_id: str, row: dict[str, object], detailed: bool) -> dict[str, object]:
-    from .knowledge import mcp_schema, search as kb
+    from .knowledge import search as kb
 
     summary: dict[str, object] = {
         "piece_id": row["piece_id"], "kind": row["kind"], "lens": row.get("lens"), "status": row["status"],
         "certainty": row["certainty"], "title": row.get("title") or "", "snippet": kb.snippet(row),
         "version": row.get("version"),
-        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+        "resource_link": _piece_link(project_id, row["piece_id"], row.get("title")),
     }
     if detailed:
         defaults: dict[str, object] = {"narrative": "", "attrs": {}, "citations": [], "links": [], "scope": {}}
@@ -358,21 +365,20 @@ def kb_search(project_id: str, query: str, kind: str = "", lens: str = "", statu
 
 def kb_get(project_id: str, piece_id: str, as_of: str = "", expand: int = 0,
            response_format: str = "detailed") -> dict[str, object]:
-    from .knowledge import mcp_schema, pieces
+    from .knowledge import mcp_schema
     from .knowledge.search import get_piece
 
     if (bad := _kb_project(project_id)) is not None:
         return bad
     if response_format not in mcp_schema.RESPONSE_FORMATS:
         return _kb_error(f"response_format must be one of {list(mcp_schema.RESPONSE_FORMATS)}")
-    found = get_piece(project_id, piece_id, as_of=as_of, expand=min(max(int(expand or 0), 0), 2))
+    found = get_piece(project_id, piece_id, as_of=as_of, expand=min(max(int(expand or 0), 0), 2),
+                      skip_superseded=not as_of)
     if found is None:
         return _kb_error(f"unknown piece {piece_id!r} in project {project_id}"
                          + (f" as of {as_of}" if as_of else ""), "sentinel_kb_search to find the piece_id")
-    # Neighbours are the pieces in force: a superseded one is left out unless the read is as of a time.
-    state = {r["piece_id"]: r.get("status") for r in pieces.load_ledger(project_id).get("pieces", [])}
-    neighbors = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])} for n in found["neighbors"]
-                 if as_of or state.get(n["piece_id"]) != "superseded"]
+    # Neighbours are the pieces in force: the walk skips a superseded one unless the read is as of a time.
+    neighbors = [{**n, "resource_link": _piece_link(project_id, n["piece_id"])} for n in found["neighbors"]]
     piece = _piece_summary(project_id, found["piece"], response_format == "detailed")
     return {"exit_code": 0, "output": {"project_id": project_id, "piece": piece, "neighbors": neighbors}}
 
@@ -391,7 +397,7 @@ def kb_history(project_id: str, piece_id: str) -> dict[str, object]:
         "status_reason": row.get("status_reason"), "title": row.get("title") or "", "narrative": row.get("narrative") or "",
         "recorded_at": row.get("recorded_at"), "retracted_at": row.get("retracted_at"),
         "superseded_by": row.get("superseded_by"),
-        "resource_link": mcp_schema.resource_link(project_id, str(row["piece_id"]), str(row.get("title") or "")),
+        "resource_link": _piece_link(project_id, row["piece_id"], row.get("title")),
     } for row in versions]
     return {"exit_code": 0, "output": {"project_id": project_id, "piece_id": piece_id, "versions": rows}}
 
@@ -438,13 +444,13 @@ def kb_core(project_id: str, max_chars: int = 0) -> str:
     for title, group in zip(titles, (decisions, gaps, terms)):
         if group:
             lines += [f"## {title}", *group]
-    total = len(lines)
     kept = lines
     cap = max_chars or mcp_schema.KB_CORE_MAX_CHARS
     if len("\n".join(lines)) > cap:
         kept = []
         for line in lines:
-            more = f"... {total - len(kept)} {'más' if spanish else 'more'}"
+            left = sum(1 for rest in lines[len(kept):] if rest.startswith("- "))  # content lines, not headers
+            more = f"... {left} {'más' if spanish else 'more'}"
             if len("\n".join([*kept, line, more])) > cap:
                 kept.append(more)
                 break
@@ -467,7 +473,7 @@ def piece_resource(project_id: str, piece_id: str) -> str:
     found = get_piece(project_id, _unescape(piece_id), expand=1)
     if found is None:
         raise ValueError(f"unknown piece {_unescape(piece_id)!r} in project {project_id}")
-    found["neighbors"] = [{**n, "resource_link": mcp_schema.resource_link(project_id, n["piece_id"])}
+    found["neighbors"] = [{**n, "resource_link": _piece_link(project_id, n["piece_id"])}
                           for n in found["neighbors"]]
     return json.dumps(found, ensure_ascii=False, default=str, indent=2)
 
