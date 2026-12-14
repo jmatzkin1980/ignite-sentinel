@@ -601,6 +601,41 @@ class TestClosedChangeRows(unittest.TestCase):
             self.assertEqual(_project_manifest(PORTAL), portal_before, "the frozen row and its manifest are untouched")
             self.assertEqual(next(r for r in _project_manifest(PA)["registry"] if r["id"] == "F-03")["pending_version_of"], row["id"])
 
+    def test_a_pending_version_of_a_row_frozen_later_gets_no_newer_candidate(self) -> None:
+        """Final review M2: the frozen check covers the confirmed row a pending version points at, not only the pending one."""
+        with workdir():
+            _setup(PORTAL)
+            row = _project_source(PA, "sad.md", SAD)
+            ok("library", CLIENT, "--promote", PA, row["id"])
+            self._portal_follows(next(r for r in _project_manifest(PA)["registry"] if r["id"] == row["id"]))
+            first = ok("library", CLIENT, "--version", "L-01", str(_write("sad.md", SAD + "\nVersion 2.\n")))
+            pending = first.json["candidates"][PORTAL]
+            _close_change_in_state(PORTAL, sources=("F-01",))  # F-01 sealed after its candidate was offered
+            portal_before = _project_manifest(PORTAL)
+            second = ok("library", CLIENT, "--version", "L-02", str(_write("sad.md", SAD + "\nVersion 3.\n")))
+            self.assertNotIn(PORTAL, second.json["candidates"])
+            self.assertEqual([(s["project_id"], s["source_id"], s["change_id"]) for s in second.json["skipped"]],
+                             [(PORTAL, pending, "CHG-001")])
+            self.assertEqual(_project_manifest(PORTAL), portal_before)
+
+    def test_sync_says_a_new_file_with_a_frozen_rows_content_does_not_join_it(self) -> None:
+        """Final review M1: no alias on a sealed row, and no silent 'joined' report either."""
+        with workdir():
+            _setup(PORTAL)
+            row = _project_source(PA, "sad.md", SAD)
+            ok("library", CLIENT, "--promote", PA, row["id"])
+            self._portal_follows(next(r for r in _project_manifest(PA)["registry"] if r["id"] == row["id"]))
+            _close_change_in_state(PORTAL, sources=("F-01",))
+            drop(project_dir(PORTAL, CLIENT), "1_sources/technology/sad-copia.md", SAD)
+            frozen_before = next(r for r in _project_manifest(PORTAL)["registry"] if r["id"] == "F-01")
+            synced = ok("sync", PORTAL)  # (the request row the fixture overwrote is re-registered; not under test)
+            self.assertEqual(synced.json["duplicate_content"], [])
+            self.assertTrue(any("sad-copia.md has the same content as F-01, which a closed change froze" in n
+                                for n in synced.json["notes"]), synced.json.get("notes"))
+            after = _project_manifest(PORTAL)
+            self.assertEqual(next(r for r in after["registry"] if r["id"] == "F-01"), frozen_before)
+            self.assertFalse(any("sad-copia.md" in k for k in after["sources"]), "no duplicate record on a sealed row")
+
     def test_promote_and_every_id_flag_refuse_a_closed_change_row_and_a_shared_project_row_stays_mutable(self) -> None:
         with workdir():
             base = _setup()

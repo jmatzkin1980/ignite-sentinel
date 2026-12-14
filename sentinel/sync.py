@@ -330,12 +330,15 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     # IMP-250a: an unseen path whose content is already a row (or another path in
     # this scan) is that source again: it joins the row and is not crossed twice.
     duplicates = []
+    frozen_dupes: list[str] = []
     from .sources import frozen_ids, load_source_manifest
 
     frozen = frozen_ids(project_id, load_source_manifest(project_id)) if novelty["duplicates"] else set()  # once per sync
     for item in novelty["duplicates"]:
         source_id = item["source_id"] or source_ids.get(str(item["same_as"]))
-        if source_id:
+        if source_id in frozen:  # 0.58.0: a sealed row takes no alias; say so instead of reporting a join
+            frozen_dupes.append(frozen_duplicate_note(project_id, item["key"], source_id))
+        elif source_id:
             record_duplicate_source(project_id, item["path"], source_id, frozen)
             duplicates.append({"path": item["key"], "source_id": source_id})
 
@@ -356,7 +359,7 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         "processed": len(results),
         "duplicate_content": duplicates,
         **({"candidate_versions": candidates} if candidates else {}),
-        **({"notes": [sealed_note(project_id, item) for item in novelty.get("sealed") or []]} if novelty.get("sealed") else {}),
+        **({"notes": notes} if (notes := [sealed_note(project_id, item) for item in novelty.get("sealed") or []] + frozen_dupes) else {}),
         "changes": results,
     }
 
@@ -366,6 +369,13 @@ def sealed_note(project_id: str, item: dict[str, str]) -> str:
     if project_language(project_id) == "es":
         return f"{item['key']} está en la carpeta de {item['change_id']}, que está cerrado: no se registra (es de solo lectura)"
     return f"{item['key']} is in the folder of {item['change_id']}, which is closed: it is not registered (read-only)"
+
+
+def frozen_duplicate_note(project_id: str, key: str, source_id: str) -> str:
+    """0.58.0: a new file with the content of a row a closed change froze does not join that row: say so."""
+    if project_language(project_id) == "es":
+        return f"{key} tiene el mismo contenido que {source_id}, que congeló un change cerrado: no se le suma (es de solo lectura)"
+    return f"{key} has the same content as {source_id}, which a closed change froze: it does not join that row (read-only)"
 
 
 def impacted_nodes(project_id: str) -> list[str]:

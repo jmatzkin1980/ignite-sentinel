@@ -20,7 +20,9 @@ the brief settings (``/brief``), a change's ``GAP-SCOPE`` (the border block), a 
 records no candidate for those gaps either.
 
 The writes are all or nothing: every file the command touches is read first and, if any step after the first write
-fails, written back as it was (removed if it did not exist), so a retry starts from the same state.
+fails, written back as it was (removed if it did not exist), so a retry starts from the same state. Derived files an
+opted-in brief v2 compile writes on the way (its compile report and inference ledger) are not restored: the next
+``/brief`` regenerates them.
 """
 from __future__ import annotations
 

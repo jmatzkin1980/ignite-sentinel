@@ -720,6 +720,9 @@ def propagate_version(client: str, old_id: str, new_id: str,
             for old in [r for r in pm["registry"] if (r.get("link") or {}).get("library_id") == old_id
                         and (r.get("link") or {}).get("client_id") == client and r.get("validity", "current") == "current"]:
                 frozen_by = closed_change_of_row(project_id, old, project_state)
+                confirmed_row = next((r for r in pm["registry"] if str(r.get("id")) == str(old.get("pending_version_of") or "")), None)
+                if not frozen_by and confirmed_row is not None:  # a pending version of a sealed row: no candidate on it either
+                    frozen_by = closed_change_of_row(project_id, confirmed_row, project_state)
                 if frozen_by:
                     if skipped is not None:
                         skipped.append({"project_id": project_id, "source_id": str(old["id"]), "change_id": frozen_by,
