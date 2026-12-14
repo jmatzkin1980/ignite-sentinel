@@ -520,7 +520,23 @@ def _run_project_command(args) -> int:
                         print(f"sentinel warning: {notice}", file=sys.stderr)
             print_json(result)
         elif args.command == "gaps":
-            if args.accept_prior:
+            if args.accept_kb or args.piece or args.by:
+                from .errors import InputError
+
+                if not args.accept_kb:
+                    raise InputError("/gaps --piece and --by go with --accept-kb GAP-ID",
+                                     next_step=f"/gaps {args.project_id} --accept-kb GAP-ID --piece PIECE_ID --by NAME")
+                clash = [flag for flag, on in (("--id", args.gap_id), ("--disposition", args.disposition), ("--impact", args.impact),
+                                               ("--accept-prior", args.accept_prior), ("--top", args.top is not None)) if on]
+                if clash:
+                    raise InputError(f"/gaps --accept-kb does not combine with {', '.join(clash)}")
+                if not args.piece:
+                    raise InputError("/gaps --accept-kb needs --piece PIECE_ID: which KB candidate is accepted",
+                                     next_step=f"/gaps {args.project_id} --accept-kb {args.accept_kb} --piece PIECE_ID --by NAME")
+                from .knowledge.accept import accept_kb_candidate
+
+                print_json(accept_kb_candidate(args.project_id, args.accept_kb, args.piece, args.by, change_id=args.change))
+            elif args.accept_prior:
                 if not (args.change and args.gap_id):
                     raise ValueError("/gaps --accept-prior goes with --change and --id")
                 from .changes import accept_prior_decision

@@ -19,6 +19,7 @@ Translate short chat commands into Sentinel CLI executions.
 - `/ingest PROJECT_ID --source PATH [--replace] [--change]` (once per project; every later file goes through `/sync PROJECT_ID --source PATH` (with `--kind KIND` when the file comes from outside the workspace), or is dropped in `1_sources/<kind>/` and registered by `/sync PROJECT_ID`; a second `/ingest` is refused with exit 4 unless `--replace` is given on purpose. This note does not apply with `--change`: each `/ingest --change` opens a new change and returns its id, so it can be run as many times as there are changes)
 - `/maturity PROJECT_ID`
 - `/gaps PROJECT_ID [--change CHG-NNN [--id GAP-X (--impact construccion|operativo --reason TEXT | --accept-prior)]]`
+- `/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME [--change CHG-NNN]`
 - `/annotate PROJECT_ID --source ANALYSIS.json [--change CHG-NNN]`
 - `/challenge PROJECT_ID --source ANALYSIS.json [--change CHG-NNN]`
 - `/scrutinize PROJECT_ID --source ANALYSIS.json [--lens LENS] [--mode implementability-probe|anchors] [--change CHG-NNN]` (with `--change` only the scrutiny mode)
@@ -125,6 +126,7 @@ When a command leaves the user a decision or a next step, end with one short que
 - `/change --close`: run it only when `/next --change` proposes `close` and the BA gives their name for `--by`. A refusal (exit 4) lists every unmet gate (`quality`, `gaps`, `sources`, `impact`, `seal`) with the command that fixes it: offer the first as the next step and never close sources, mark impact cells or defer gaps for the BA. After the close the change is read-only: every mutating command with `--change CHG-NNN` is refused, `/status`, `/next`, `/view` and `/trace` keep working. Report `supersedes`, `moved` and `deferred` from the close record.
 - `/init` for a project of a client: ask which client it belongs to and pass `--client CLIENT`; without it the project lands in `_own`.
 - `/gaps --change --id --accept-prior`: use `sentinel-gap-response` (Already decided): it confirms a `PRE_DECIDED` question only when the BA says so; a memory suggestion or a request to Design is never confirmed on its own.
+- `/gaps --accept-kb GAP-ID --piece PIECE_ID --by NAME`: use `sentinel-gap-response` (Answered by the knowledge base): run it only when the BA says the KB answer holds and gives their name for `--by`; never accept a candidate on your own. A refusal (exit 3) names the check that failed (unknown piece, not a candidate of that gap, not current, not confirmed, citation lost, gap closed): report it and offer its next step.
 - `/annotate`: use `sentinel-annotate` to author the analysis JSON before executing.
 - `/challenge`: use `sentinel-challenge` to author the findings JSON before executing.
 - `/scrutinize` (every mode): use `sentinel-scrutiny` to author the findings JSON before executing.
