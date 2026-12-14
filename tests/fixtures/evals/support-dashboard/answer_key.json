@@ -117,6 +117,7 @@
   },
   "metabolism": {
     "sync_source": "assumption_invalidation.md",
+    "sync_kind": "technology",
     "expected_invalidated_assumptions": [
       "ASM-TECH-SUPPORT-METRICS"
     ],

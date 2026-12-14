@@ -544,7 +544,7 @@ A second run on a workspace already migrated is a no-op (`already_v3`).
 
 **Ask it like this.** Tell the assistant: "Put the supplier catalogue in the COMPRAS library", or "Share the SAD of PROV_ALTA with every COMPRAS project."
 
-**What it does.** Manages the client library, the documents shared by the projects of one client: `workspaces/<CLIENT>/library/1_sources/<kind>/`, the same nine kind folders as a project, with its own registry whose rows are `L-NN` (same rows as a project's `F-NN`, different prefix). Projects never write to it; it changes only through the three actions below. `--add` registers a shared document: a file from outside is copied once into its kind folder, a secret is redacted like in any source and the unredacted original stays in `library/.sentinel/cache/originals/` (git-ignored, it never leaves the machine); the same content is the same row. `--promote` moves a project source into the library: the project row keeps its `F-NN`, gains a `link` (`client_id`, `library_id`, `path`, `sha256`) and keeps its old path as an alias. `--version` registers a new version of a shared document: the old `L-NN` row is `superseded`, and each project with a current row linked to it gets a candidate new version of that row (`pending_version_of`), the existing flow; its BA confirms with `/sources PROJECT --id OLD --superseded-by NEW`. No project changes silently. Every action refreshes the library section of `CLIENT.md`.
+**What it does.** Manages the client library, the documents shared by the projects of one client: `workspaces/<CLIENT>/library/1_sources/<kind>/`, the same nine kind folders as a project, with its own registry whose rows are `L-NN` (same rows as a project's `F-NN`, different prefix). Projects never write to it; it changes only through the three actions below. `--add` registers a shared document: a file from outside is copied once into its kind folder, a secret is redacted like in any source and the unredacted original stays in `library/.sentinel/cache/originals/` (git-ignored, it never leaves the machine); the same content is the same row. `--promote` moves a project source into the library: the project row keeps its `F-NN`, gains a `link` (`client_id`, `library_id`, `path`, `sha256`) and keeps its old path as an alias. `--version` registers a new version of a shared document: the old `L-NN` row is `superseded`, and each project with a current row linked to it gets a candidate new version of that row (`pending_version_of`), the existing flow; its BA confirms with `/sources PROJECT --id OLD --superseded-by NEW`. No project changes silently. Versions do not stack: when a project still has an older candidate pending, only the newest stays pending, the older one is marked `superseded` (its history says so) and the new candidate points at the confirmed row. Every action refreshes the library section of `CLIENT.md`.
 
 **Type.** Exempt (client-level: no single project workspace to log into). It takes the CLIENT, not a PROJECT_ID (`_own` for projects with no client).
 
@@ -575,6 +575,7 @@ A second run on a workspace already migrated is a no-op (`already_v3`).
 **Refuses when.** Always exit 3 and nothing moved:
 
 - `--promote`: the project belongs to another client; the row is not `current`; it is already linked; it belongs to a change only (`4_changes/*/1_sources`); the file on disk is not the registered one (hand-edited or missing); the library already holds a file of that name with other content.
+- `--promote` of a binary (a `.docx`) whose extracted text holds a secret, even one the project's allowlist let through: the library serves every project of the client, so no project allowlist applies.
 - `--version`: `L-NN` is unknown or already superseded; the new file has the content of a row already registered.
 - `--promote` of a row of a closed change: refused with exit 4 (the change is read-only, see [`change`](#change)). `--version` refuses nothing for that: a linked row of a closed change is skipped and listed under `skipped` and `notes`, and the other rows get their candidate.
 - `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
@@ -777,9 +778,9 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`4_changes/CHG-nnn/2_work/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` (also `construction`, `operational`; the stored key is Spanish) | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
-| `--accept-kb` | a `GAP-*` id | none | Close this open gap with one of its knowledge-base candidates. Goes with `--piece` and `--by`; add `--change` for a change's gap. Details below. |
-| `--piece` | a piece id (for example `term:razon_social`) | none | The candidate piece `--accept-kb` accepts. |
-| `--by` | a person's name | none | Who accepts the answer. Required with `--accept-kb` (exit 3 without it); an agent name (`Claude`, `Codex`, `assistant`...) is refused. |
+| `--accept-kb` | a `GAP-*` id | none | Close this open gap with one of its knowledge-base candidates. Goes with `--piece` and `--by`; add `--change` for a change's gap. Details below. MCP: `accept_kb`. |
+| `--piece` | a piece id (for example `term:razon_social`) | none | The candidate piece `--accept-kb` accepts. MCP: `piece`. |
+| `--by` | a person's name | none | Who accepts the answer. Required with `--accept-kb` (exit 3 without it); an agent name (`Claude`, `Codex`, `assistant`...) is refused. MCP: `by`. |
 
 **`--accept-prior` in detail.**
 
@@ -798,6 +799,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 - A closed gap, an unknown gap or a closed change (read-only, exit 4) is refused.
 - A gap with its own closure path is refused (exit 3) with that path as the next step, and never gets a candidate: `GAP-BRIEF-PROFILE` (`/brief`), a change's `GAP-SCOPE` (the Border block in `/resolve-gaps`), a late change `GAP-CHG-*` (`--disposition`), a conflict `GAP-CHQ-*`, a coverage `GAP-COV-*` or any question that offers options `(A)`/`(B)` (the letter in `/resolve-gaps`), and a `PRE_DECIDED` question (`--accept-prior`).
 - All or nothing: if a step fails after the first write, every file it touched is put back as it was, so running it again works.
+- The derived files an opted-in brief v2 compile writes on the way are not restored; the next `/brief` regenerates them.
 
 **On any other gap the disposition only records your call.** It goes to `.sentinel/state/discovery/agent_dispositions.json` and feeds the per-channel false-alarm metrics that `/maturity` reports. The gap row in `gaps.md` does not change: a critical or high gap marked `irrelevant` stays open and keeps `/maturity` `BLOCKED`. To take it out of the way, close it through `/resolve-gaps` (for example with `Decision status: not applicable` and the reason).
 
@@ -1121,7 +1123,7 @@ When the answers change what the project knows (a knowledge unit moves) or chang
 
 **Ask it like this.** Tell the assistant: "The new contract replaces the old one. Which source governs?"
 
-**What it does.** Lists and governs the source registry: every input gets one `F-NN` row with its kind, who delivered it, its hash and what it may impact. Here you confirm which version governs, retire or expire a source, set its authority, give an unsorted or misfiled source its kind, close impact cells, settle precedence between two sources and write the closing report. Cross-reads (`2_work/crosses/`) and the harvest (`2_work/harvest/`) keep their rows but are listed apart, as "Sentinel readings", never next to client evidence; the analyses agents submit to `/annotate`, `/challenge`, `/scrutinize`, `/extract`, `/compose` and `/refine-backlog` never get a row.
+**What it does.** Lists and governs the source registry: every input gets one `F-NN` row with its kind, who delivered it, its hash and what it may impact. Here you confirm which version governs, retire or expire a source, set its authority, give an unsorted or misfiled source its kind, close impact cells, settle precedence between two sources and write the closing report. Cross-reads (`2_work/crosses/`) and the harvest (`2_work/harvest/`) keep their rows but are listed apart, as "Sentinel readings", never next to client evidence; the analyses agents submit to `/annotate`, `/challenge`, `/scrutinize`, `/extract`, `/compose` and `/refine-backlog` never get a row. The same file in the project's folders and in a change folder is two rows, one per scope; a workspace that already had one row for both keeps it.
 
 **Type.** Mutating.
 
@@ -1311,7 +1313,7 @@ Pass one validity change at a time. The newest source never wins by default: an 
 
 **Ask it like this.** Tell the assistant: "Find everything we know about supplier tax ids."
 
-**What it does.** Returns focused excerpts from the local memory index for a question, so an agent reads what matters instead of whole artifacts. With `--timeline`, returns what changed and when.
+**What it does.** Returns focused excerpts from the local memory index for a question, so an agent reads what matters instead of whole artifacts. With `--timeline`, returns what changed and when. Knowledge-base pieces (rows of type `kb_<kind>`) are returned only for `--workflow specs`, `backlog` or `implementation`, or when `--artifact-type kb_<kind>` or `--trace-id` asks for them; to query the pieces themselves, use [`knowledge`](#knowledge).
 
 **Type.** Read-only. `--write-pack` also writes a context pack.
 

@@ -500,7 +500,7 @@ To enable the vector layer later: install the `memory` extra, then run `/reindex
 
 ## Declarative retrieval plans
 
-`/specs` and `/backlog` read section plans from `sentinel/retrieval_plans/specs_generation.json` and `backlog_generation.json`. Each section declares a query, filters, limit, budgets, preferred source sections and lenses. To tune retrieval for a section, edit the plan JSON in your clone and re-run the command; no Python change is needed. Story execution contracts carry the cited anchors as `execution_contract.<signal>.anchor`.
+`/specs` and `/backlog` read section plans from `sentinel/retrieval_plans/specs_generation.json` and `backlog_generation.json`. Each section declares a query, filters, limit, budgets, preferred source sections and lenses. `filters.kind` narrows a section to one source kind (`technology`, `design`...; an unknown kind is refused); knowledge-base piece kinds go under the section's `kb.kinds` instead. To tune retrieval for a section, edit the plan JSON in your clone and re-run the command; no Python change is needed. Story execution contracts carry the cited anchors as `execution_contract.<signal>.anchor`.
 
 ## Privacy
 

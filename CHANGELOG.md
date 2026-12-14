@@ -6,6 +6,29 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.59.0] — 2026-12-14
+
+Docs release: the README and the user guide describe the behaviour shipped in 0.55.0–0.58.0, ahead of a guided end-to-end trial.
+
+### Changed
+
+- README: the client library and closed changes under "Good to know"; `/migrate --apply` also covers a 0.55.0 workspace with open changes; the local check (`verify.ps1`, fast tier with `--jobs safe`; the full tier runs in CI).
+- Guide page 01: glossary entries for the client library, a closed change and the knowledge base.
+- Guide page 04: what counts as already said (an objective or users heading with a body answers its gap; a `BR-nn` list still opens `GAP-BUSINESS-RULES`), and a chat-first step for confirming a KB answer with `/gaps --accept-kb`.
+- Guide page 08: a closed change's rows cannot be linked into an open change; `/sync` skips its folder with a note; rows in the project's own folders stay editable.
+- Guide page 10: a new section on a new version of a shared library document (candidates, only the newest stays pending, closed changes skipped).
+- Guide page 13: a new refusal, "The change is closed (exit 4)", with the sealed export and its `verified: false` case.
+- Guide page 14: the client library's versions, binary extraction on promote and the export of a linked binary as `<stem>.<L-NN>.md`; a stale extraction stays in memory until `/reindex --full`.
+- Guide page 16: `/library` versions do not stack, and promote refuses a binary whose text holds a secret; `/retrieve` returns KB pieces only for `--workflow specs|backlog|implementation`; the MCP names of `--accept-kb`, `--piece` and `--by`, and the compile files `--accept-kb` leaves for the next `/brief`; `/sources` says the same file in the project and in a change folder is two rows (R29).
+- Guide page 17: `filters.kind` in retrieval plans (a source kind; KB piece kinds go under `kb.kinds`).
+- `CLAUDE.md`: the verification block runs the fast tier with `--jobs safe`.
+- Pinned release ref (guide page 19, `managed-settings.json`) bumped to v0.59.0.
+
+### Fixed
+
+- Docs that disagreed with the code: page 04 said a mature brief's headings are never read as answers and gave the count after `/brief` (24 gaps) as the count after `/ingest`; since 0.58.0 an objective or users heading with a non-negated body is read, `/ingest` gives 17 gaps (3 blocking; `GAP-OBJECTIVE` still opens because its body says "sin") and `/next` first asks for the brief settings.
+- Discovery eval harness: the knowledge-metabolism step passes `--kind` to `/sync` (a file from outside the workspace needs one since layout v2) and reads the impact report from the sync reports folder, so `metabolism_ok` is true again. This predates 0.58.0.
+
 ## [0.58.0] — 2026-12-14
 
 Backlog release: the five owner rulings on libraries, binary sources and closed changes, `/gaps --accept-kb`, scoped source rows (R29), the remaining SC items, kind filters in retrieval plans and the parked Minors of 0.56 and 0.57.

@@ -1423,7 +1423,9 @@ def metabolism_status(ws: Path, key: dict, project_id: str, fixture_dir: Path) -
     if not source.exists():
         return {"ok": False, "mismatches": [f"metabolism sync source missing: {source.name}"]}
     with contextlib.redirect_stdout(io.StringIO()):
-        if main(["sync", project_id, "--source", str(source), "--note", "eval knowledge metabolism"]) != 0:
+        # A file from outside the workspace needs its kind (layout v2): the folder it is copied into.
+        kind = str(metabolism_key.get("sync_kind", "technology"))
+        if main(["sync", project_id, "--source", str(source), "--kind", kind, "--note", "eval knowledge metabolism"]) != 0:
             return {"ok": False, "mismatches": [f"sync failed for metabolism source {source.name}"]}
     state = read_workspace_state(ws)
     payload = state.get("last_knowledge_metabolism", {})
@@ -1455,7 +1457,8 @@ def metabolism_status(ws: Path, key: dict, project_id: str, fixture_dir: Path) -
         elif matched[0].get("status") != expected_status:
             mismatches.append(f"{assumption_id} expected {expected_status}, got {matched[0].get('status')}")
 
-    reports = sorted((layout.artifact_path(ws, "changes_root")).rglob("*impact_report.md"))
+    # Layout v2: /sync writes its impact report under the sync reports folder, not under 1_sources/.
+    reports = sorted((layout.artifact_path(ws, "sync_reports_dir")).rglob("*impact_report.md"))
     report_text = "\n".join(path.read_text(encoding="utf-8") for path in reports)
     for term in metabolism_key.get("expected_impact_terms", []):
         if str(term) not in report_text:
