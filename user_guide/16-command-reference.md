@@ -739,11 +739,11 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 
 **Ask it like this.** Tell the assistant: "What is still missing? Which questions should I ask first?"
 
-**What it does.** Three jobs, chosen by the options: regenerate `gaps.md`, the gap ledger (the client gets the interview export, not this file); plan the next round of at most N questions; or record the BA's disposition on a gap an agent raised.
+**What it does.** Four jobs, chosen by the options: regenerate `gaps.md`, the gap ledger (the client gets the interview export, not this file); plan the next round of at most N questions; record the BA's disposition on a gap an agent raised; or accept a knowledge-base answer for a gap (`--accept-kb`).
 
 **Type.** Mutating.
 
-**Use it when.** Before sharing gaps with a client or domain owner; before a meeting (`--top`); after reviewing agent-raised gaps (`--disposition`); to class an open question of a change as operational (`--impact`). In chat: "The Purchasing area resolves GAP-SED-1A2B, it does not stop the build."
+**Use it when.** Before sharing gaps with a client or domain owner; before a meeting (`--top`); after reviewing agent-raised gaps (`--disposition`); to class an open question of a change as operational (`--impact`); after reviewing `gaps-interview-ba.md`, to accept the knowledge base's answer (`--accept-kb`). In chat: "The Purchasing area resolves GAP-SED-1A2B, it does not stop the build." or "The KB answer for GAP-NOMBRE-LEGAL holds, I accept it."
 
 **Syntax.**
 
@@ -754,6 +754,7 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 /gaps ALTA_PROV --id GAP-DATA-RETENTION --disposition rejected --reason "covered by the SLA clause"
 /gaps ALTA_PROV --id GAP-CHG-3F9A1C --disposition accepted
 /gaps ALTA_PROV --change CHG-001 --id GAP-SED-1A2B --impact operativo --reason "the Purchasing area defines it"
+/gaps ALTA_PROV --accept-kb GAP-NOMBRE-LEGAL --piece term:razon_social --by "Ana Compras"
 ```
 
 **Options.**
@@ -768,6 +769,9 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 | `--change` | `CHG-nnn` | none | Regenerate the gap file of that change (`4_changes/CHG-nnn/2_work/gaps.md`) instead of the project's. |
 | `--impact` | `construccion`, `operativo` (also `construction`, `operational`; the stored key is Spanish) | none | With `--change`, `--id` and `--reason`: classes an open question that does not block as a deferred item. `construccion` (the default for every such question) holds back the change verdict (`/status --change`, `verdict`); `operativo` only warns. A blocking or closed question is refused. |
 | `--accept-prior` | flag | off | With `--change` and `--id`: closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. Details below. |
+| `--accept-kb` | a `GAP-*` id | none | Close this open gap with one of its knowledge-base candidates. Goes with `--piece` and `--by`; add `--change` for a change's gap. Details below. |
+| `--piece` | a piece id (for example `term:razon_social`) | none | The candidate piece `--accept-kb` accepts. |
+| `--by` | a person's name | none | Who accepts the answer. Required with `--accept-kb` (exit 3 without it); an agent name (`Claude`, `Codex`, `assistant`...) is refused. |
 
 **`--accept-prior` in detail.**
 
@@ -776,6 +780,14 @@ You can deliver the harvest one block at a time: each run adds its blocks to `ha
 - Works only on a direct link (the same quoted statement, or the same rule, criterion or story of the request); a memory suggestion or a request already made to Design (`PD-nn`) needs a normal answer and is refused.
 - It closes with the earlier decision as it stands now and keeps its option; the result carries `match`, `basis`, `option` and `warnings`.
 - Refused when there is no earlier decision, the earlier decision was reopened or withdrawn, or the question is closed.
+
+**`--accept-kb` in detail.**
+
+- A knowledge-base candidate never closes a gap by itself; this command is the only way a KB answer closes one. The candidates are the pieces listed for the gap in `gaps-interview-ba.md` (and in the `kb_candidates` of the `/annotate`, `/challenge`... result).
+- At accept time Sentinel reads the live pieces ledger (`knowledge_pieces.json`) again. The piece must exist, be `current` and `confirmed`, keep at least one `F-NN` citation with its quote from a source still in force, and be one of the candidates recorded for the gap when it opened. Any failed check refuses the command (exit 3); the message names the check and the next step (another candidate, or `/resolve-gaps`). Nothing is written.
+- On success the gap closes with closure reason `kb_accept` and a note naming who accepted it, the piece and its citation `F-NN:line «quote»`. In the project, `decisions.md` gets the decision row (`[kb_accept]`, the piece, the citation, and `Decided by` = `--by`); a change keeps the decision in its gap row. The acceptance is also stored next to the lookup in `kb_candidates.json`.
+- If `gaps-interview-ba.md` exists, it is rewritten without the gap, and removed when nothing is left to confirm.
+- A closed gap, an unknown gap or a closed change (read-only, exit 4) is refused.
 
 **On any other gap the disposition only records your call.** It goes to `.sentinel/state/discovery/agent_dispositions.json` and feeds the per-channel false-alarm metrics that `/maturity` reports. The gap row in `gaps.md` does not change: a critical or high gap marked `irrelevant` stays open and keeps `/maturity` `BLOCKED`. To take it out of the way, close it through `/resolve-gaps` (for example with `Decision status: not applicable` and the reason).
 
@@ -2008,7 +2020,7 @@ Every element gets a `Tratamiento`, a `Líneas` and a `Cita` copied word for wor
 |---|---|---|
 | `md` | `3_deliverables/exports<file>.md` | A copy; with pending marks, a draft banner under the title. |
 | `mdx` | `3_deliverables/exports/prd-mdx` (`index.mdx`, `blocks.json`, `README.md`) | For an offline renderer you already control. |
-| `interview` | `3_deliverables/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers, and the questions the knowledge base already answers: those go to `3_deliverables/exports/gaps-interview-ba.md`, a BA-only page with the confirmed piece and its quote, written by the same export when there is any (never send it to the client; the BA confirms with `/resolve-gaps`). Never gated. |
+| `interview` | `3_deliverables/exports/gaps-interview.md` | Open gaps as plain questions, blocking first, grouped by topic or by owner. This is the file to send the client. It shows no lens or severity. Each question sits under its gap id (`### GAP-...`) with empty answer fields, so the client's answered copy goes straight to `/resolve-gaps`. When the source names something specific (a screen, a figure, a sentence), one extra question quotes it. Leaves out `GAP-BRIEF-PROFILE`, which only the BA answers, and the questions the knowledge base already answers: those go to `3_deliverables/exports/gaps-interview-ba.md`, a BA-only page with the confirmed piece and its quote, written by the same export when there is any (never send it to the client; the BA accepts an answer with `/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME`, or answers the question with `/resolve-gaps`). Never gated. |
 | `faq` | `3_deliverables/exports/gaps-faq.md` | Confirmed closures as questions and answers. Never gated by `--final`. |
 
 **Reads.** The artifact.
