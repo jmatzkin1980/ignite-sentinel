@@ -26,6 +26,7 @@ Backlog release: the five owner rulings on libraries, binary sources and closed 
 - SC-09: a scope list in the brief splits into one §6.1 fact and one `C-NN` per item.
 - SC-13: an option answer may be written `Option: B` or `Opción: B`; the GAP-COV question says either form works.
 - SC-16: metrics with thousands separators are recognized (and need a left boundary); the GAP-COV evidence line reads "Rules in force: … New answer or row: …"; a story title comes from the response clause of its EARS statement ("Display open risk queues"); `/view` paths are POSIX on every OS.
+- Local verification is lighter: `verify.ps1`/`verify.sh` step 1 runs the fast tier with `--jobs safe` (new: one worker per 1.5 GB of free RAM, 1 to 4, never more than the CPUs) instead of the full tier with one worker per CPU. The full tier runs in CI (`ci-full`, unchanged); `--refresh-slow` is optional and manual, on a quiet machine. `--jobs auto` stays for explicit use.
 - KB LanceDB table schema version 2: the unused `vector` column is dropped (the table is rebuilt from the ledger).
 - `/migrate` to layout v3 no longer scans `extracted/` nor a closed change's `2_work`.
 

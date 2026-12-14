@@ -3,12 +3,13 @@
     python tools/run_tests.py --tier fast   # every module except tests/slow_modules.txt
     python tools/run_tests.py --tier full   # the whole suite (same as unittest discover -s tests)
     python tools/run_tests.py --tier full --slowest 10   # ...then the 10 slowest modules
-    python tools/run_tests.py --tier full --jobs auto --slowest 10   # verify.ps1 / verify.sh
+    python tools/run_tests.py --tier fast --jobs safe --slowest 10   # verify.ps1 / verify.sh (0.58.0)
+    python tools/run_tests.py --tier full --jobs auto --slowest 10   # ci-full (the full tier runs in CI)
 
 The slow set is an explicit list (``tests/slow_modules.txt``), generated from measured
 durations (see below), so the fast tier is reproducible and reviewable.
 
-    python tools/run_tests.py --tier full --jobs auto --refresh-slow   # re-measure, rewrite the slow list (IMP-444)
+    python tools/run_tests.py --tier full --jobs auto --refresh-slow   # re-measure, rewrite the slow list (IMP-444; manual)
 
 ``tests/slow_modules.txt`` is GENERATED from ``tests/module_timings.json`` (the per-module
 seconds of a full parallel run); do not edit it by hand. ``--refresh-slow`` runs the whole
@@ -25,6 +26,12 @@ by the fast tier with a one-line note; to drop it from the list, delete its key 
 ``tests/module_timings.json`` and run ``--slow-from tests/module_timings.json``. The
 Windows + LanceDB step of ci-full names ``test_evals_retrieval`` and ``test_core_flow``
 by hand: keep it in step if the LanceDB-itself modules change tier.
+
+``--jobs safe`` (0.58.0, what verify uses) sizes the pool by free memory: one worker per
+1.5 GB of available RAM, at least 1 and at most 4 (and never more than the CPUs), so a local
+run leaves the machine usable. ``--jobs auto`` (one per CPU) stays for an explicit run on a
+quiet machine and for CI. The full tier runs in CI (ci-full); locally it is optional, and
+``--refresh-slow`` is a manual step on a quiet machine.
 
 ``--jobs N`` runs whole modules in N worker processes. Modules are the unit because
 a module's fixtures (setUpModule, setUpClass) and its working-directory changes are
@@ -257,12 +264,55 @@ class MergedResult:
         return "\n".join(lines)
 
 
+SAFE_GB_PER_WORKER = 1.5  # a worker running the heaviest modules peaks around this
+SAFE_MAX_WORKERS = 4
+
+
+def available_memory_bytes() -> int | None:
+    """Free RAM the OS reports as available now (stdlib only); None when it cannot be read."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+
+            class _Status(ctypes.Structure):
+                _fields_ = [("dwLength", ctypes.c_ulong), ("dwMemoryLoad", ctypes.c_ulong),
+                            ("ullTotalPhys", ctypes.c_ulonglong), ("ullAvailPhys", ctypes.c_ulonglong),
+                            ("ullTotalPageFile", ctypes.c_ulonglong), ("ullAvailPageFile", ctypes.c_ulonglong),
+                            ("ullTotalVirtual", ctypes.c_ulonglong), ("ullAvailVirtual", ctypes.c_ulonglong),
+                            ("ullAvailExtendedVirtual", ctypes.c_ulonglong)]
+
+            status = _Status()
+            status.dwLength = ctypes.sizeof(_Status)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(status)):
+                return int(status.ullAvailPhys)
+            return None
+        meminfo = Path("/proc/meminfo")
+        if meminfo.exists():
+            for line in meminfo.read_text(encoding="utf-8").splitlines():
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+        return int(os.sysconf("SC_AVPHYS_PAGES")) * int(os.sysconf("SC_PAGE_SIZE"))
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def safe_jobs(free_bytes: int | None, cpus: int | None = None) -> int:
+    """``--jobs safe``: one worker per 1.5 GB of free RAM, from 1 to 4, never more than the CPUs.
+    Unknown free memory means 1 worker."""
+    if not free_bytes or free_bytes <= 0:
+        return 1
+    by_memory = int(free_bytes / (SAFE_GB_PER_WORKER * 1024 ** 3))
+    return max(1, min(by_memory, SAFE_MAX_WORKERS, max(1, cpus or os.cpu_count() or 1)))
+
+
 def resolve_jobs(value: str) -> int:
     if value == "auto":
         return max(1, os.cpu_count() or 1)
+    if value == "safe":
+        return safe_jobs(available_memory_bytes())
     jobs = int(value)
     if jobs < 1:
-        raise SystemExit("--jobs must be a positive number or 'auto'")
+        raise SystemExit("--jobs must be a positive number, 'safe' or 'auto'")
     return jobs
 
 
@@ -294,7 +344,8 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tier", choices=("fast", "full"), default="fast")
     parser.add_argument("--slowest", type=int, default=0, metavar="N", help="list the N slowest test modules at the end")
-    parser.add_argument("--jobs", default="1", metavar="N", help="worker processes, or 'auto' for one per CPU (default 1)")
+    parser.add_argument("--jobs", default="1", metavar="N", help="worker processes; 'safe' sizes them by free RAM (1 per 1.5 GB, 1 to 4: what verify uses), "
+                             "'auto' one per CPU (default 1)")
     parser.add_argument("--timings-out", default="", metavar="FILE",
                         help="write the per-module timings of this parallel run to FILE, even when a test failed")
     parser.add_argument("--slow-from", default="", metavar="FILE",

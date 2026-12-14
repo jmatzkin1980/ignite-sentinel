@@ -7,6 +7,7 @@ import os
 import sys
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -101,6 +102,36 @@ class ParallelRunTests(unittest.TestCase):
         self.assertEqual(tool.resolve_jobs("3"), 3)
         with self.assertRaises(SystemExit):
             tool.resolve_jobs("0")
+
+    def test_jobs_safe_sizes_the_pool_by_free_memory_from_one_to_four(self) -> None:
+        """0.58.0: verify runs `--jobs safe`; injected free RAM, never the machine's."""
+        tool = _tool()
+        gb = 1024 ** 3
+        self.assertEqual(tool.safe_jobs(None, cpus=16), 1)  # unknown memory: one worker
+        self.assertEqual(tool.safe_jobs(0, cpus=16), 1)
+        self.assertEqual(tool.safe_jobs(int(1 * gb), cpus=16), 1)  # below 1.5 GB: still one
+        self.assertEqual(tool.safe_jobs(int(3.1 * gb), cpus=16), 2)
+        self.assertEqual(tool.safe_jobs(int(4.6 * gb), cpus=16), 3)
+        self.assertEqual(tool.safe_jobs(int(64 * gb), cpus=16), 4)  # never more than 4
+        self.assertEqual(tool.safe_jobs(int(64 * gb), cpus=2), 2)  # nor more than the CPUs
+        for free in (None, 0, 1, 2 * gb, 5 * gb, 10 * gb, 128 * gb):
+            jobs = tool.safe_jobs(free, cpus=8)
+            self.assertIsInstance(jobs, int)
+            self.assertTrue(1 <= jobs <= 4, (free, jobs))
+        with patch.object(tool, "available_memory_bytes", return_value=int(6.2 * gb)), \
+                patch.object(tool.os, "cpu_count", return_value=16):
+            self.assertEqual(tool.resolve_jobs("safe"), 4)
+
+    def test_verify_runs_the_fast_tier_with_safe_jobs_and_ci_keeps_the_full_tier(self) -> None:
+        """0.58.0 (owner ruling): local verify is light; the full tier stays in ci-full."""
+        root = Path(__file__).resolve().parents[1]
+        for script in ("verify.ps1", "verify.sh"):
+            text = (root / script).read_text(encoding="utf-8")
+            self.assertIn("tools/run_tests.py --tier fast --jobs safe", text, script)
+            self.assertNotIn("--tier full --jobs auto", text, script)
+        ci = (root / ".github" / "workflows" / "ci-full.yml").read_text(encoding="utf-8")
+        self.assertIn('os: windows-latest, python: "3.13", label: "base",              extras: "",       mcp: "",              wheel: "",  tier: "full"', ci)
+        self.assertIn("run: python tools/run_tests.py --tier ${{ matrix.tier }} --jobs auto", ci)
 
     def test_a_real_parallel_run_counts_every_test(self) -> None:
         import multiprocessing
