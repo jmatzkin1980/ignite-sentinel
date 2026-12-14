@@ -570,7 +570,7 @@ and the matrix summary was 7 cells confirmed, 0 assumed, 17 open. Before the ans
 - The same question appears twice in the file: Sentinel merges the answers and says so. If the two have different decision statuses the question does not close. Real: `GAP-QUALITY: answered in 2 sections with different decision statuses (confirmed; pending); the answers were merged and the gap does not close. Give one decision status for the whole answer.` Send it again with one decision status.
 - The answers came as a meeting note or an email: give them as a source instead (see [Preparing a meeting](#preparing-a-meeting-and-processing-the-minutes)).
 - A question is irrelevant: answer it as "not applicable" and say why.
-- `/gaps --disposition` is only for questions an agent raised (see [You want the agent to find what you missed](#you-want-the-agent-to-find-what-you-missed)). `/gaps` takes `--id` only together with `--disposition`, `--impact` or `--accept-prior`; alone it refuses (`/gaps --disposition goes with --id GAP-X`, exit 3).
+- `/gaps --disposition` is only for questions an agent raised (see [You want the agent to find what you missed](#you-want-the-agent-to-find-what-you-missed)). `/gaps` takes `--id` only together with `--disposition`, `--impact` or `--accept-prior` (`--accept-kb` takes the gap id itself, with `--piece` and `--by`); alone it refuses (`/gaps --disposition goes with --id GAP-X`, exit 3).
 
 ## The client does not answer and you need to move on
 

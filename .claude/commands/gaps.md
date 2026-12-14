@@ -1,6 +1,6 @@
 ---
 description: Regenerate the shareable Ignite Sentinel discovery gaps document, or record the BA's disposition on a gap an agentic channel raised.
-argument-hint: PROJECT_ID [--id GAP-X --disposition accepted|rejected|irrelevant [--reason TEXT]] [--change CHG-NNN [--id GAP-X --impact construccion|operativo --reason TEXT | --accept-prior]] [--top N]
+argument-hint: PROJECT_ID [--id GAP-X --disposition accepted|rejected|irrelevant [--reason TEXT]] [--change CHG-NNN [--id GAP-X --impact construccion|operativo --reason TEXT | --accept-prior]] [--accept-kb GAP-ID --piece PIECE_ID --by NAME [--change CHG-NNN]] [--top N]
 ---
 
 # Ignite Gaps
@@ -15,6 +15,7 @@ Parse `PROJECT_ID` from:
 /gaps PROJECT_ID --change CHG-NNN
 /gaps PROJECT_ID --change CHG-NNN --id GAP-X --impact construccion|operativo --reason TEXT
 /gaps PROJECT_ID --change CHG-NNN --id GAP-X --accept-prior
+/gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME [--change CHG-NNN]
 ```
 
 Run from the repository root:
@@ -25,6 +26,7 @@ python -m sentinel /gaps PROJECT_ID --id GAP-X --disposition rejected --reason T
 python -m sentinel /gaps PROJECT_ID --change CHG-NNN
 python -m sentinel /gaps PROJECT_ID --change CHG-NNN --id GAP-X --impact operativo --reason TEXT
 python -m sentinel /gaps PROJECT_ID --change CHG-NNN --id GAP-X --accept-prior
+python -m sentinel /gaps PROJECT_ID --accept-kb GAP-ID --piece PIECE_ID --by NAME
 ```
 
 Return the generated `2_work/gaps.md` path and current gap counts.
@@ -40,3 +42,5 @@ Each gap now carries its kind (`client`, `domain` deferrable, `synthesis`, `temp
 `--change CHG-NNN --id GAP-X --impact construccion|operativo --reason TEXT` (IMP-406) classes an open, non-blocking question of the change as a deferred item: `construccion` holds back the change's build verdict (the default), `operativo` only warns. A blocking or closed question is refused; the reason is required. `/status --change` shows the change verdict with these counts.
 
 `--change CHG-NNN --id GAP-X --accept-prior` (IMP-410) closes a `PRE_DECIDED` question of the change, one an earlier decision of the same change already answers, with that decision. A `PRE_DECIDED` question does not block; its section in the change's `gaps.md` shows the earlier decision, prefilled, and `/status --change` and `/next --change` list it under `pre_decided`. To override it, answer it differently in the file you pass to `/resolve-gaps`; the side file `.sentinel/state/changes/CHG-NNN/discovery/prior_decisions.json` then marks it `overridden`. Only a direct link counts (the same quoted statement or the same rule, criterion or story of the request); a memory suggestion or a request already made to Design needs a normal answer and is refused here. It closes with the earlier decision as it stands now and keeps its option; if that decision was reopened the question goes back to OPEN. Without an earlier decision, or on a closed question, it is refused.
+
+`--accept-kb GAP-ID --piece PIECE_ID --by NAME` (0.58.0) is the only way a KB answer closes a gap: the BA accepts one of the gap's KB candidates (the pieces listed in `gaps-interview-ba.md`). `--by` is required and names a person, never an agent. At accept time the live pieces ledger is read again: the piece must exist, be `current` and `confirmed`, keep an `F-NN` citation with its quote from a source in force, and be one of the candidates recorded when the gap opened; otherwise it is refused (exit 3) with the check that failed and what to do. The gap closes with closure reason `kb_accept` and a note naming who, the piece and its citation `F-NN:line «quote»`; the project writes the decision row in `decisions.md` (a change keeps it in its gap row). The BA page drops the gap (removed when nothing is left). Add `--change CHG-NNN` for a change's gap; a closed change is read-only.

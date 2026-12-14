@@ -373,14 +373,10 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
     assert_no_leaks(project_id, script, workspace_path(project_id), "interview export")
     # 0.57.0 (BA ruling): questions the KB already answers go to a BA-only page, never to the client's script
     confirmation = build_kb_confirmation(project_id, change_id=change_id)
-    ba_target = _export_file(workspace_path(project_id), "gaps-interview-ba.md", change_id)
     if confirmation:
         assert_no_leaks(project_id, confirmation, workspace_path(project_id), "interview BA export")
     write_text(target, script)
-    if confirmation:
-        write_text(ba_target, confirmation)
-    else:
-        remove(ba_target)  # nothing left to confirm: a stale page would list questions that are back in the script
+    ba_target = write_kb_confirmation(project_id, change_id, confirmation)
     update_state(project_id, last_export=workspace_relative(project_id, target))
     result = {
         "project_id": project_id,
@@ -390,9 +386,27 @@ def export_interview(project_id: str, artifact: str, change_id: str | None = Non
                        else layout.artifact_path(workspace_path(project_id), "gaps")).as_posix()),
         "path": str(target.as_posix()),
     }
-    if confirmation:
+    if ba_target is not None:
         result["ba_path"] = str(ba_target.as_posix())
     return result
+
+
+def write_kb_confirmation(project_id: str, change_id: str | None = None, confirmation: str | None = None) -> Path | None:
+    """The BA-only page `gaps-interview-ba.md` (0.57.0): written when some open question has a KB answer, removed when
+    none is left (a stale page would list questions that are back in the script or already accepted with
+    `/gaps --accept-kb`). Returns the page written, or None when it was removed."""
+    from .discovery import build_kb_confirmation
+
+    if confirmation is None:
+        confirmation = build_kb_confirmation(project_id, change_id=change_id)
+        if confirmation:
+            assert_no_leaks(project_id, confirmation, workspace_path(project_id), "interview BA export")
+    ba_target = _export_file(workspace_path(project_id), "gaps-interview-ba.md", change_id)
+    if confirmation:
+        write_text(ba_target, confirmation)
+        return ba_target
+    remove(ba_target)
+    return None
 
 
 def export_faq(project_id: str, artifact: str, change_id: str | None = None) -> dict[str, str]:

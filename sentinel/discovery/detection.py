@@ -9,8 +9,10 @@ from ..lens_registry import check_applies, load_lens_checks, load_smell_catalog
 from .momtest import scan_questions
 
 
+# SC-16a: a number keeps its thousands separators ("50,000", "50.000") and never starts inside a longer number.
+_METRIC_NUMBER = r"(?<![\d.,])(?:\d{1,3}(?:[.,]\d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)"
 METRIC_RE = re.compile(
-    r"(\d+(?:[.,]\d+)?\s?(?:%|percent|por ciento|porcentaje)|\$\s?\d+|\d+\s?(?:usd|ars|eur|hours|horas|days|dias))",
+    rf"({_METRIC_NUMBER}\s?(?:%|percent\b|por ciento\b|porcentaje\b)|\$\s?{_METRIC_NUMBER}|{_METRIC_NUMBER}\s?(?:usd|ars|eur|hours|horas|days|dias)\b)",
     re.I,
 )
 
@@ -140,8 +142,45 @@ def extract_metric_signals(text: str, limit: int = 5) -> list[dict[str, str]]:
     return results
 
 
-def has_positive_token_evidence(evidence: str, tokens: tuple[str, ...] | list[str]) -> bool:
-    """Return true when a token appears outside a missing/negated context."""
+def heading_body_evidence(evidence: str, tokens: tuple[str, ...] | list[str]) -> bool:
+    """SC-05: a markdown heading naming a token (`## Users`) with a non-empty, non-negated body is positive evidence.
+
+    A bare heading (no body before the next heading) is not. The body is the lines up to the next heading."""
+    lines = evidence.splitlines()
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped.startswith("#"):
+            continue
+        title = stripped.lstrip("# \t").lower()
+        if not any(str(token).lower() in title for token in tokens):
+            continue
+        if any(hint in f"{title} " for hint in MISSING_CONTEXT_HINTS):
+            continue
+        for body_line in lines[index + 1:]:
+            body = body_line.strip()
+            if body.startswith("#"):
+                break
+            body = body.lstrip("-*>0123456789. \t")
+            if body and not any(hint in f"{body.lower()} " for hint in MISSING_CONTEXT_HINTS):
+                return True
+    return False
+
+
+def has_positive_token_evidence(
+    evidence: str,
+    tokens: tuple[str, ...] | list[str],
+    *,
+    heading_evidence: bool = False,
+    patterns: tuple[str, ...] | list[str] = (),
+) -> bool:
+    """Return true when a token appears outside a missing/negated context.
+
+    ``heading_evidence`` (SC-05) also accepts a heading naming a token when it has a body; ``patterns`` are regexes
+    (e.g. ``BR-01`` rule ids) that count as evidence on their own."""
+    if heading_evidence and heading_body_evidence(evidence, tokens):
+        return True
+    if any(re.search(pattern, evidence, re.I) for pattern in patterns):
+        return True
     sentences = split_evidence_sentences(evidence)
     if not sentences:
         sentences = [evidence]
@@ -280,7 +319,12 @@ def detect_gaps(
             "description": check["description"],
         }
         if rule == "absent_tokens":
-            if not has_positive_token_evidence(evidence, check.get("tokens", ())):
+            if not has_positive_token_evidence(
+                evidence,
+                check.get("tokens", ()),
+                heading_evidence=bool(check.get("heading_evidence")),
+                patterns=check.get("evidence_patterns", ()),
+            ):
                 gaps.append(gap)
         elif rule == "mention_without_counterpart":
             # Inquisitive tier (IMP-015): a surface is mentioned but its

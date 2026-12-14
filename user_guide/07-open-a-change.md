@@ -179,7 +179,7 @@ Other roles you can name: "this is the prototype of the new design" (`diseno_nue
 }
 ```
 
-The same content loaded twice reuses its `F-NN`. The manual becomes `F-04`.
+The same content loaded twice reuses its `F-NN`, within one scope: the project (where the baseline lives, even when it is loaded with `--change`) or the folder of one change. The same text as the project's request ingested as a change's request is a row of its own, with its own role. The manual becomes `F-04`.
 
 **Close questions with the baseline.** Some review questions are answered by the documents of the system already in production. The assistant shows each quote before processing, and the answer cites the exact sentence:
 
@@ -448,6 +448,8 @@ To confirm it, tell the assistant "Yes, the earlier answer holds for GAP-CON-5F5
 **The letter follows the statement.** A letter means "the first quote" or "the second quote" of the question it is in. `--accept-prior` carries your earlier choice to the statement it chose: if the second reading quotes the same statements in the other order, the letter changes with them (an earlier `Option: A` on the first quote becomes `B` when that statement is now the second quote), so the closed question never shows an answer text next to a letter that says the opposite. If the letter cannot be pointed at a quote of the new question, `--accept-prior` refuses and its next step is `/resolve-gaps`: answer the new question in your answers file with the letter you mean.
 
 A suggestion that only looks like an earlier answer, or something the request already asked Design for (`PD-nn`), is shown on the question but never confirmed for you: `--accept-prior` refuses it and you answer it in the file. A question counts as already decided only when the earlier decision covers it (the same quoted statement or the same rule of the request); a critical one stays open. If you send the file back with that section untouched, it stays pending and Sentinel reminds you how to confirm it. If you later reopen or change the earlier decision, the questions that took it are updated: reopened ones go back to open, changed ones show the new answer marked as changed. If you answer such a question with an answer that differs from the EARS rules of the earlier decision (fewer, the same number reworded, more, or prose), the change asks "replace or complement?" instead of overriding it in silence; the same holds when the earlier decision is the project's or an earlier change's ([page 12](12-scenarios-change.md#variant-an-earlier-decision-is-answered-differently)).
+
+**A question the knowledge base already answers.** A question of the change whose answer is a confirmed, cited piece of the knowledge base is left out of the client script and listed on the BA-only page `gaps-interview-ba.md` in the change's `3_deliverables/exports/`. It never closes by itself. If the answer holds, tell the assistant "the KB answer for GAP-X holds, accept it in my name": it runs `/gaps ALTA_PROV --change CHG-001 --accept-kb GAP-X --piece PIECE_ID --by "your name"`. Sentinel checks the piece again (still current, confirmed, cited with an `F-NN` quote, and one of that question's candidates) and closes the question with your name and the citation; otherwise it refuses and says why ([page 16](16-command-reference.md#gaps)).
 
 ### Do the lenses agree?
 

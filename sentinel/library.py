@@ -34,6 +34,7 @@ from .core.time import utc_now
 from .errors import InputError
 from .source_registry import (
     LIBRARY_ID_RE,
+    PROJECT_SCOPE,
     SOURCE_ID_RE,
     _set_validity,
     attach_alias,
@@ -609,7 +610,7 @@ def open_link_row(pm: dict[str, Any], client: str, library_row: dict[str, Any], 
 
     value = link_value(client, library_row)
     key, digest = value["path"], value["sha256"]
-    row = open_row(pm, key, digest, via)
+    row = open_row(pm, key, digest, via, scope=PROJECT_SCOPE)  # R29: a link is project scope, never a change's twin
     row["kind"] = str(library_row.get("kind") or row.get("kind"))
     row["link"] = value
     if not row.get("authority") and row_authority(row) == "unclassified":
