@@ -96,7 +96,7 @@ class SetupCommandTests(unittest.TestCase):
         target = next((self.home / "models").rglob("model.safetensors"))
         target.write_bytes(b"tampered")
         code, out, _ = run_cli_err(["/setup", "--semantic-memory", "--status"])
-        self.assertEqual((code, json.loads(out)["status"]), (1, "mismatch"))
+        self.assertEqual((code, json.loads(out)["status"]), (4, "mismatch"))  # 0.61: a mismatch is a gate the user can fix (exit 4)
 
     def test_cli_requires_flag(self) -> None:
         self.assertEqual(run_cli_err(["/setup"])[0], 3)  # IMP-441 (D-18): bare /setup is an InputError with a next step, not a usage error

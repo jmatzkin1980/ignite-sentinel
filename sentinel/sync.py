@@ -22,7 +22,7 @@ from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
 from .source_formats import read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import (already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
+from .sources import (check_kind, already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
                       open_source_row, open_staged_row, record_candidate_versions, record_duplicate_source, source_row, stage_source)
 from .core import layout
 from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
@@ -38,11 +38,23 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     base = workspace_path(project_id)
     if not base.exists():
         raise GateRefusal(f"Workspace not found: {project_id}")
+    if not reload:
+        # H29a-A2: before the already-loaded shortcut and before anything is registered (no half-registered row)
+        require_request_loaded(project_id, project_relative(project_id, source))
     if not reload and source.is_file() and (loaded := already_loaded_source(project_id, source)):
         # IMP-435 (A-10): the same content again is the change it already was, not a second CHG that dirties the project again
         # `source_id` as in any sync result; no `change_id`, since no change was opened (the event is `already_loaded.event_id`).
+        # H29a-A4: the shortcut returns before kind/note/digest are read; a bad --kind still fails (check_kind, as stage_source
+        # does) and a --note/--digest that was not applied is said, with the id of the row that already holds the content.
+        if kind is not None:
+            check_kind(kind, project_language(project_id))
+        ignored = [flag for flag, given in (("--note", note), ("--digest", digest)) if given]
+        notice = ((f"{' y '.join(ignored)} no se aplicó: el contenido ya está cargado como {loaded['source_id']}."
+                   if project_language(project_id) == "es" else
+                   f"{' and '.join(ignored)} not applied: the content is already loaded as {loaded['source_id']}.")
+                  if ignored else "")
         return {"project_id": project_id, "already_loaded": loaded, "source_id": loaded["source_id"],
-                "source": str(source.as_posix()),
+                "source": str(source.as_posix()), **({"ignored_options_notice": notice} if notice else {}),
                 "message": (f"{source.name} ya está cargado como {loaded['source_id']} ({loaded['event_id']}); no se escribió nada."
                             if project_language(project_id) == "es" else
                             f"{source.name} is already loaded as {loaded['source_id']} ({loaded['event_id']}); nothing was written.")}
@@ -251,11 +263,19 @@ def sync_change_with_analysis(
     return result
 
 
-PROSE_NOTICE = (
-    "Prose is stored and indexed, not interpreted: {n} line(s) changed nothing. "
-    "Rewrite them as gap answers (### GAP-...) or pass a cited analysis with "
-    "/sync --source NOTE --analysis FILE."
-)
+PROSE_NOTICE = {
+    "en": (
+        "Prose is stored and indexed, not interpreted: {n} line(s) changed nothing. "
+        "Rewrite them as gap answers (### GAP-...) or pass a cited analysis with "
+        "/sync --source NOTE --analysis FILE."
+    ),
+    # H29a-A9: the notice speaks the workspace language (it is appended to the `/next` text of the project)
+    "es": (
+        "La prosa se guarda e indexa, no se interpreta: {n} línea(s) no cambiaron nada. "
+        "Reescribilas como respuestas a gaps (### GAP-...) o pasá un análisis citado con "
+        "/sync --source NOTA --analysis ARCHIVO."
+    ),
+}
 _GAP_BLOCK_RE = re.compile(r"^#{2,4}\s+GAP-[A-Z0-9-]+")
 
 
@@ -295,8 +315,28 @@ def prose_review(project_id: str, text: str) -> dict[str, object]:
         "uninterpreted_lines": uninterpreted,
         "decision_candidates": len(decisions),
         "hints": change_hints(project_id, text) if decisions else [],
-        "notice": PROSE_NOTICE.format(n=uninterpreted) if uninterpreted else "",
+        "notice": PROSE_NOTICE[project_language(project_id)].format(n=uninterpreted) if uninterpreted else "",
     }
+
+
+def project_relative(project_id: str, path: Path) -> str:
+    """The path as `/ingest` and `/sync` read it from the project (`1_sources/...`); a file from outside stays as given."""
+    try:
+        return path.resolve().relative_to(workspace_path(project_id).resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+def require_request_loaded(project_id: str, source_hint: str = "1_sources/request/<file>") -> None:
+    """M1 (R47), H29a-A1/A2: the knowledge ledger needs gaps.md, so /sync and /harvest refuse before any row is
+    opened (a gate, exit 4, with `/ingest` as the next step) instead of halfway through or in silence."""
+    if layout.artifact_path(workspace_path(project_id), "gaps").exists():
+        return
+    raise GateRefusal(
+        "Todavía no hay pedido cargado: /sync y /harvest no registran archivos antes de /ingest. Cargá el pedido primero."
+        if project_language(project_id) == "es" else
+        "No request is loaded yet: /sync and /harvest register nothing before /ingest. Load the request first.",
+        next_step=f"/ingest {project_id} --source {source_hint}")
 
 
 def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest: bool = False) -> dict[str, object]:
@@ -305,15 +345,8 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         raise GateRefusal(f"Workspace not found: {project_id}")
 
     novelty = discover_source_novelty(project_id)
-    if novelty["pending"] and not layout.artifact_path(base, "gaps").exists():
-        # M1 (R47): the knowledge ledger needs gaps.md; refuse before any row is opened, not halfway through
-        from .errors import InputError
-
-        raise InputError(
-            "Todavía no hay pedido cargado: /sync no registra archivos antes de /ingest. Cargá el pedido primero."
-            if project_language(project_id) == "es" else
-            "No request is loaded yet: /sync registers nothing before /ingest. Load the request first.",
-            next_step=f"/ingest {project_id} --source 1_sources/request/<file>")
+    if novelty["pending"]:
+        require_request_loaded(project_id, project_relative(project_id, Path(novelty["pending"][0]["path"])))
     # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
     edited = {item["key"]: item for item in hand_edited_sources(project_id)}
     candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]

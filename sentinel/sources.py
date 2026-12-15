@@ -700,6 +700,22 @@ def in_place_kind_notice(project_id: str, source: Path, kind: str | None, source
                  f"To change it: /sources {project_id} --id {source_id} --kind {kind}")
 
 
+def request_kind_notice(project_id: str, source: Path, source_id: str) -> str | None:
+    """H29a (extra): `/ingest` of a file that sits in another kind's folder keeps that folder's kind and authority
+    (spec §3.2.1); the BA never asked for it, so say it and name the command that makes it a request. Shares the
+    folder reading and the fix command with `in_place_kind_notice`; None when the file is in `request/` or outside."""
+    if not in_sources(project_id, source):
+        return None
+    folder = layout.kind_for_path(source.resolve().relative_to(workspace_path(project_id).resolve()).as_posix())
+    if folder == "request":
+        return None
+    return _text(_language(project_id),
+                 f"{source.name} se cargó como pedido pero está en 1_sources/ con el kind de su carpeta ({folder}) y lo conserva, "
+                 f"con su autoridad. Para que sea un pedido: /sources {project_id} --id {source_id} --kind request",
+                 f"{source.name} was loaded as the request but sits in 1_sources/ with its folder's kind ({folder}) and keeps it, "
+                 f"with its authority. To make it a request: /sources {project_id} --id {source_id} --kind request")
+
+
 def _check_reliability(role: str, reliability: str, language: str) -> None:
     """`--reliability documental|codigo|mixta` goes with `--role linea_de_base`; nothing is written."""
     from .errors import InputError

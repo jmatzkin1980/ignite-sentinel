@@ -220,7 +220,7 @@ def check_source_exists(args) -> None:
 
     path = Path(source)
     text = _project_text(getattr(args, "project_id", None))  # IMP-439 (D-11): the refusal speaks the workspace language
-    if not path.exists() and args.command == "sync" and not path.is_absolute() and getattr(args, "project_id", None):
+    if not path.exists() and args.command in {"sync", "ingest"} and not path.is_absolute() and getattr(args, "project_id", None):
         # R45 (I1): a project-relative path (as the README writes it) also works
         try:
             from .core.paths import workspace_path
@@ -391,8 +391,15 @@ def _run_project_command(args) -> int:
                 if args.status:
                     result = semantic_setup.semantic_status()
                     print_json(result)
-                    # 0 when installed or not installed yet; 1 when an installed file does not match the manifest
-                    return EXIT_BUG if result["status"] == "mismatch" else EXIT_OK
+                    # 0 when installed or not installed yet; 4 (a gate the user can fix) when an installed file does not match
+                    # the manifest: H29a-A5, it was 1 (a bug). The next step is the install that repairs it.
+                    if result["status"] == "mismatch":
+                        from .errors import GateRefusal
+
+                        bad = ", ".join(item["name"] for item in result["files"] if not item["ok"])
+                        raise GateRefusal(f"the installed semantic model does not match the manifest ({bad})",
+                                          next_step="/setup --semantic-memory")
+                    return EXIT_OK
                 else:
                     offline = Path(args.offline_from) if args.offline_from else None
                     result = semantic_setup.install_semantic_memory(offline_from=offline, root=Path(args.root))
@@ -426,6 +433,8 @@ def _run_project_command(args) -> int:
             from .discovery import ingest
 
             result = ingest(args.project_id, Path(args.source), replace=bool(args.replace), change=bool(args.change))
+            if result.get("kind_notice"):  # H29a: the request sits in another kind's folder and keeps that kind
+                print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
             print_json(result)
         elif args.command == "knowledge":
             from .knowledge.cli import run_knowledge
@@ -519,6 +528,8 @@ def _run_project_command(args) -> int:
                 result = sync_pending_sources(args.project_id, args.note or "autonomous sync", digest=args.digest)
             if result.get("kind_notice"):  # H29a: --kind on a file already in 1_sources/ is not applied
                 print(f"sentinel warning: {result['kind_notice']}", file=sys.stderr)
+            if result.get("ignored_options_notice"):  # H29a-A4: --note/--digest on content that is already loaded
+                print(f"sentinel note: {result['ignored_options_notice']}", file=sys.stderr)
             for note in result.get("notes") or []:  # 0.58.0: a file in a closed change's folder is not registered
                 print(f"sentinel note: {note}", file=sys.stderr)
             if not args.change:  # IMP-435 (A-01): the note was stored, not interpreted: say it where the assistant reads errors

@@ -489,7 +489,10 @@ def close_change(project_id: str, change_id: str, by: str) -> dict[str, Any]:
 
     change_id = str(change_id).strip().upper()
     if not _CHANGE_ID.match(change_id):
-        raise InputError(f"--close takes a change id (CHG-NNN), not {change_id!r}")
+        from .core.text import project_language
+
+        raise InputError(f"--close recibe un id de cambio (CHG-NNN), no {change_id!r}" if project_language(project_id) == "es"
+                         else f"--close takes a change id (CHG-NNN), not {change_id!r}")  # H29a-A9: workspace language
     es = _language(project_id, change_id) == "es"
     text = TEXT["es" if es else "en"]
     if not str(by or "").strip():

@@ -364,9 +364,14 @@ def ingest_change(project_id: str, source: Path) -> dict:
     for open_id, entry in list_changes(project_id).items():
         if (entry.get("origin") == source.name
                 or (in_place_key and entry.get("source") == source.resolve().relative_to(base.resolve()).as_posix())):
+            from .core.text import project_language
+
+            es = project_language(project_id) == "es"  # H29a-A9: the refusal speaks the workspace language
             raise GateRefusal(
-                f"{source.name} ya está abierto como {open_id} en {project_id}",
-                next_step=f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo.",
+                f"{source.name} ya está abierto como {open_id} en {project_id}" if es
+                else f"{source.name} is already open as {open_id} in {project_id}",
+                next_step=(f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo." if es
+                           else f"Follow that change with /gaps {project_id} --change {open_id}; for a new change use another file."),
             )
     if in_place_key is not None:
         # review 10a (minor 7): a request dropped in a change's folder belongs to that change (spec §5); a folder that is
