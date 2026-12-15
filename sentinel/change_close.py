@@ -33,6 +33,7 @@ TEXT = {
         "sources": "fuentes sin cerrar: {ids}",
         "impact": "celdas de impacto pendientes: {ids}",
         "seal": "el brief sellado no está al día y el export final lo rechaza: {why}",
+        "hand_edit": "archivos del cambio editados fuera del CLI (sus bytes difieren de lo que produjo el último comando): {ids}; revertí la edición o llevá el cambio por el comando dueño",
         "closed": "{cid} ya está cerrado ({date}): es de solo lectura",
         "read_only": "{cid} está cerrado ({date}): es de solo lectura",
         "move_failed": "{cid} no se cerró: no se pudo mover un archivo ({error}); lo movido volvió a su lugar. Cerrá el programa que lo tiene abierto y corré el cierre de nuevo",
@@ -57,6 +58,7 @@ TEXT = {
         "sources": "sources not closed: {ids}",
         "impact": "impact cells still pending: {ids}",
         "seal": "the sealed brief is not current and the final export refuses it: {why}",
+        "hand_edit": "change files edited outside the CLI (their bytes differ from what the last command produced): {ids}; revert the edit or carry the change through the owning command",
         "closed": "{cid} is already closed ({date}): it is read-only",
         "read_only": "{cid} is closed ({date}): read-only",
         "move_failed": "{cid} was not closed: a file could not be moved ({error}); what had moved is back in place. Close the program that holds it open and run the close again",
@@ -347,6 +349,16 @@ def _seal_miss(project_id: str, change_id: str) -> str:
     return ""
 
 
+def _owning_command(project_id: str, change_id: str, rel: str) -> str:
+    """The Sentinel command that owns a governed file of the change (the same owners as `sentinel.governed_artifacts`)."""
+    flag = f"{project_id} --change {change_id}"
+    if rel.endswith("/brief/project-brief.md"):
+        return f"/brief {flag}"
+    if "/prd/" in rel or "/specs/" in rel:
+        return f"/specs {flag}"
+    return f"/gaps {flag}"
+
+
 def close_gates(project_id: str, change_id: str) -> list[GateMiss]:
     """Every gate of the close, all evaluated; each miss names what is missing and the command that fixes it."""
     from .changes import get_change
@@ -371,6 +383,11 @@ def close_gates(project_id: str, change_id: str) -> list[GateMiss]:
         misses.append({"gate": "impact", "missing": cells,
                        "command": f"/sources {project_id} --id {first_id} --cell {first_cell} --mark reviewed "
                                   f"--reason \"{text['reason']}\""})
+    from .protocols import hand_edited_artifacts
+
+    edited = [rel for rel in hand_edited_artifacts(project_id) if rel.startswith(f"4_changes/{change_id}/") and "/backlog/" not in rel]  # rel-061 D-6
+    if edited:
+        misses.append({"gate": "hand_edit", "missing": edited, "command": _owning_command(project_id, change_id, edited[0])})
     why = _seal_miss(project_id, change_id)
     if why:
         misses.append({"gate": "seal", "missing": [why],
