@@ -452,11 +452,12 @@ sentinel error: CHG-001 cannot be closed: 2 unmet condition(s). quality: there i
 | `--close takes a change id (CHG-NNN), not 'CHG-1'` (in the workspace language) | 3 | Use the id `/status ALTA_PROV` lists |
 | `/change --close needs --by NAME: who closes the change` (an empty `--by`, or a placeholder such as `...`) | 3 | Give the real name of the person who closes it; nothing is written before the refusal |
 | `CHG-009 is not an open change of ALTA_PROV`, with the known changes as next step | 4 | Use one of the ids it lists |
+| A governed file of the change was edited by hand (named in the refusal) | 4 | Run the command the refusal names (`/gaps`, `/brief` or `/specs` with `--change CHG-001`), carry the edit through `/resolve-gaps --change` if you still need it, then close again |
 | `CHG-001 is not closed: the project backlog already has US-003.md; nothing moved` | 4 | A story file with the same name is already in `3_deliverables/backlog/`; settle that file, then close again |
 
 `/next --change` proposes `/change ALTA_PROV --close CHG-001 --by "..."`: replace `"..."` with the real name, because the command with the placeholder is refused.
 
-**Known limit: a hand edit inside a change is not flagged.** `/health` flags hand edits of the project's governed files and of the change's stories, not of the change's own brief, specs or questions (`4_changes/CHG-nnn/3_deliverables/brief`, `.../specs`, `4_changes/CHG-nnn/2_work/gaps.md`). After such an edit, `/next --change` goes back to `export_final`, and the final export or the close re-seals the brief from the governed state: the edit is lost. Carry the change through the owning command (`/resolve-gaps --change`, `/extract --change`) instead.
+**A hand edit inside the change blocks the close.** The change's own questions, brief, PRD and specs (`4_changes/CHG-nnn/2_work/gaps.md`, `.../3_deliverables/brief/project-brief.md`, `.../prd/`, `.../specs/`) are governed like the project's. After a hand edit, `/health` warns about the file, and `/change --close` is refused (exit 4) naming it, with the command that owns it as the next step (`/gaps`, `/brief` or `/specs` with `--change CHG-001`). That command rewrites the file from the governed state and keeps the edited text in `.sentinel/cache/hand_edits/`; carry anything you still need through `/resolve-gaps --change`, then close again.
 
 ### A release command is refused, or a closed release is not stopped (exit 3 or 4)
 
@@ -867,7 +868,7 @@ Running `/context-request ALTA_PROV --domain technology` again for a domain whos
 
 <a id="you-edited-a-file-by-hand"></a>
 
-**When this happens.** You (or a colleague, or a script) changed a file that Sentinel writes, such as the open-questions list, the brief, the specs or a story. These are *governed artifacts*: only the command that owns each one should change it. The [artifact reference](14-what-each-step-produces.md) says which command writes each file.
+**When this happens.** You (or a colleague, or a script) changed a file that Sentinel writes, such as the open-questions list, the brief, the specs or a story, in the project or inside a change. These are *governed artifacts*: only the command that owns each one should change it. The [artifact reference](14-what-each-step-produces.md) says which command writes each file.
 
 **Tell the assistant:** "Check the health of ALTA_PROV."
 
@@ -875,7 +876,7 @@ Running `/context-request ALTA_PROV --domain technology` again for a domain whos
 /health ALTA_PROV
 ```
 
-**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN`, no command refuses because of it, and nothing is reverted. Real result after one line was added by hand to `3_deliverables/brief/project-brief.md` and to `3_deliverables/backlog/US-001.md` (abridged):
+**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN` and nothing is reverted. The one command that refuses because of it is `/change --close`, for a hand edit inside that change ([closing a change is refused](#closing-a-change-is-refused-exit-3-or-4)). Real result after one line was added by hand to `3_deliverables/brief/project-brief.md` and to `3_deliverables/backlog/US-001.md` (abridged):
 
 ```json
 {

@@ -149,7 +149,7 @@ A change keeps all its material in `4_changes/CHG-nnn/`, with its own `1_sources
 A change keeps its files in `4_changes/CHG-nnn/`. The tables below list what a full change wrote in a real run (a workspace that only holds changes, so the change was `CHG-001`), folder by folder. The last-but-one column tells you what to do with each file: **Read** it, **Answer** through it (never type into the file; answer in a response file and run the command), or **Ignore** it (internal records Sentinel reads, not you). The JSON records of a change are in `.sentinel/state/changes/CHG-nnn/`, and the analyses you submitted are kept in `.sentinel/cache/changes/CHG-nnn/`. Inside these folders an `EVT-nnn` names an event of the change (a round of answers, a refinement), never another change.
 
 > [!NOTE]
-> No editor guard covers the files of a change (see the note on governed artifacts below). `4_changes/CHG-nnn/2_work/gaps.md` and `4_changes/CHG-nnn/3_deliverables/brief/project-brief.md` are generated all the same: answer through `/resolve-gaps --change CHG-nnn` and fix the brief through its evidence, not by hand.
+> The change's questions, brief, PRD and specs are governed artifacts too (see the note on governed artifacts below): answer through `/resolve-gaps --change CHG-nnn` and fix the brief through its evidence, not by hand. A hand edit is flagged by `/health` and blocks `/change --close` until the owning command runs again.
 
 **`4_changes/CHG-nnn/1_sources`**
 
@@ -755,6 +755,7 @@ Some files may only change through a Sentinel command, because other files are b
 | The brief (`3_deliverables/brief/project-brief.md`) | `/brief`, `/resolve-gaps`, `/maturity` |
 | The PRD and specs (`3_deliverables/prd/` and `3_deliverables/specs/`, top level) | `/specs` (and `/compose` for the PRD) |
 | The backlog (`3_deliverables/backlog/`, top level) | `/backlog`, `/story-status` |
+| A change's gaps list, brief, PRD and specs (`4_changes/CHG-nnn/2_work/gaps.md`, `.../3_deliverables/brief/project-brief.md`, `.../prd/`, `.../specs/`) and stories (`.../3_deliverables/backlog/`) | the same commands with `--change CHG-nnn` |
 
 In Claude Code, an AI assistant that tries to edit one of these files by hand is stopped and told which command owns it. Kilo Code stops it with permission rules; on Codex nothing stops it. If someone edits one another way, `/health` reports it.
 
