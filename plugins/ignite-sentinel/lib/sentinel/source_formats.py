@@ -31,7 +31,10 @@ from xml.etree import ElementTree as ET
 
 TEXT_SUFFIXES = (".md", ".txt", ".html", ".htm")
 DOCX_SUFFIX = ".docx"
-SUPPORTED_SUFFIXES = TEXT_SUFFIXES + (DOCX_SUFFIX,)
+XLSX_SUFFIX = ".xlsx"
+PPTX_SUFFIX = ".pptx"
+OFFICE_SUFFIXES = (DOCX_SUFFIX, XLSX_SUFFIX, PPTX_SUFFIX)  # REL-061 (D-1 = B): read with the stdlib zip/XML reader
+SUPPORTED_SUFFIXES = TEXT_SUFFIXES + OFFICE_SUFFIXES
 MEDIA_PREFIXES = ("word/media/", "media/")
 MAX_UNCOMPRESSED_BYTES = 200 * 1024 * 1024  # a .docx bigger than this once unzipped is refused
 MAX_ENTRIES = 5000
@@ -52,10 +55,18 @@ class DocxError(SourceFormatError):
     """A `.docx` that is corrupt, truncated or not a Word document."""
 
 
+class XlsxError(SourceFormatError):
+    """A `.xlsx` that is corrupt, truncated or not an Excel workbook."""
+
+
+class PptxError(SourceFormatError):
+    """A `.pptx` that is corrupt, truncated or not a PowerPoint presentation."""
+
+
 @dataclass
 class SourceText:
     text: str
-    kind: str  # "text" or "docx"
+    kind: str  # "text", "docx", "xlsx" or "pptx" (anything but "text" is a binary read through its extraction)
     warning: str | None = None
     images: list[tuple[str, bytes]] = field(default_factory=list)  # (file name in <stem>_media/, bytes)
     comments: int = 0
@@ -73,8 +84,13 @@ def media_dir_name(stem: str) -> str:
 
 def read_source(source: Path, *, extracted_at: str | None = None, media_stem: str | None = None) -> SourceText:
     """Read a source as text. `.docx` goes through the three-layer reader."""
-    if source.suffix.lower() == DOCX_SUFFIX:
+    suffix = source.suffix.lower()
+    if suffix == DOCX_SUFFIX:
         return read_docx(source, extracted_at=extracted_at, media_stem=media_stem)
+    if suffix == XLSX_SUFFIX:
+        return read_xlsx(source, extracted_at=extracted_at)
+    if suffix == PPTX_SUFFIX:
+        return read_pptx(source, extracted_at=extracted_at)
     data = source.read_bytes()
     refusal = (f"{source.name}: not UTF-8 text and not a supported document "
                f"(supported: {', '.join(SUPPORTED_SUFFIXES)}). Convert it to Markdown first.")
@@ -93,17 +109,31 @@ def read_source(source: Path, *, extracted_at: str | None = None, media_stem: st
 # --- .docx ---------------------------------------------------------------------
 
 
-def _parse(archive: zipfile.ZipFile, name: str, source: Path, required: bool = False) -> ET.Element | None:
+def _open_zip(source: Path, error: type[SourceFormatError], label: str) -> zipfile.ZipFile:
+    """Open an Office package with the zip-bomb and entry-count limits shared by .docx, .xlsx and .pptx."""
+    try:
+        archive = zipfile.ZipFile(source)
+    except (zipfile.BadZipFile, OSError) as exc:
+        raise error(f"{source.name}: not a valid {label} (not a readable zip archive).") from exc
+    infos = archive.infolist()
+    if len(infos) > MAX_ENTRIES or sum(info.file_size for info in infos) > MAX_UNCOMPRESSED_BYTES:
+        archive.close()
+        raise error(f"{source.name}: refused, too large once unzipped.")
+    return archive
+
+
+def _parse(archive: zipfile.ZipFile, name: str, source: Path, required: bool = False,
+           error: type[SourceFormatError] = DocxError, what: str = "a Word document") -> ET.Element | None:
     try:
         data = archive.read(name)
     except KeyError:
         if required:
-            raise DocxError(f"{source.name}: not a Word document ({name} is missing).") from None
+            raise error(f"{source.name}: not {what} ({name} is missing).") from None
         return None
     try:
         return ET.fromstring(data)
     except ET.ParseError as exc:
-        raise DocxError(f"{source.name}: {name} is not valid XML ({exc}).") from exc
+        raise error(f"{source.name}: {name} is not valid XML ({exc}).") from exc
 
 
 def _heading_levels(styles: ET.Element | None) -> dict[str, int]:
@@ -234,14 +264,9 @@ def _join_list_runs(blocks: list[str]) -> str:
 def read_docx(source: Path, *, extracted_at: str | None = None, media_stem: str | None = None) -> SourceText:
     data = source.read_bytes()
     digest = sha256(data).hexdigest()
-    try:
-        archive = zipfile.ZipFile(source)
-    except (zipfile.BadZipFile, OSError) as exc:
-        raise DocxError(f"{source.name}: not a valid .docx (not a readable zip archive).") from exc
+    archive = _open_zip(source, DocxError, ".docx")
     with archive:
         infos = archive.infolist()
-        if len(infos) > MAX_ENTRIES or sum(info.file_size for info in infos) > MAX_UNCOMPRESSED_BYTES:
-            raise DocxError(f"{source.name}: refused, too large once unzipped.")
         try:
             document = _parse(archive, "word/document.xml", source, required=True)
             levels = _heading_levels(_parse(archive, "word/styles.xml", source))
@@ -299,3 +324,158 @@ def read_docx(source: Path, *, extracted_at: str | None = None, media_stem: str 
         "",
     ]
     return SourceText(text="\n".join(lines), kind="docx", images=images, comments=len(comments))
+
+
+# --- .xlsx and .pptx (REL-061, D-1 = B) --------------------------------------------
+
+_S = "{http://schemas.openxmlformats.org/spreadsheetml/2006/main}"
+_P = "{http://schemas.openxmlformats.org/presentationml/2006/main}"
+_NOTE_SKIP = {"sldNum", "hdr", "ftr", "dt", "sldImg"}
+
+
+def _rel_targets(archive: zipfile.ZipFile, rels_name: str, base_dir: str, source: Path,
+                 error: type[SourceFormatError], what: str) -> dict[str, tuple[str, str]]:
+    """Relationship id -> (resolved part name, type suffix) from a `.rels` part ({} if the part is absent)."""
+    rels = _parse(archive, rels_name, source, error=error, what=what)
+    out: dict[str, tuple[str, str]] = {}
+    if rels is None:
+        return out
+    for rel in rels.iter(f"{_REL}Relationship"):
+        target = rel.get("Target", "")
+        name = target.lstrip("/") if target.startswith("/") else posixpath.normpath(posixpath.join(base_dir, target))
+        out[rel.get("Id", "")] = (name, rel.get("Type", "").rsplit("/", 1)[-1])
+    return out
+
+
+def _banner(source: Path, digest: str, when: str) -> list[str]:
+    return [f"> Extracted from `{source.name}` (sha256 `{digest}`) on {when} by Ignite Sentinel (REL-061). "
+            "The original is only read.", ""]
+
+
+def _column(ref: str) -> int:
+    index = 0
+    for char in ref:
+        if not char.isalpha():
+            break
+        index = index * 26 + (ord(char.upper()) - 64)
+    return max(index - 1, 0)
+
+
+def _si_text(item: ET.Element) -> str:
+    """Text of a shared/inline string: its plain `t` or its rich runs, never the phonetic guide."""
+    plain = item.find(f"{_S}t")
+    if plain is not None:
+        return plain.text or ""
+    return "".join(t.text or "" for run in item.findall(f"{_S}r") for t in run.findall(f"{_S}t"))
+
+
+def _sheet_rows(sheet: ET.Element, shared: list[str]) -> list[list[str]]:
+    rows: list[list[str]] = []
+    for row in sheet.iter(f"{_S}row"):
+        cells: list[str] = []
+        for cell in row.findall(f"{_S}c"):
+            kind = cell.get("t", "n")
+            value = cell.find(f"{_S}v")
+            raw = (value.text or "") if value is not None else ""
+            if kind == "inlineStr":
+                inline = cell.find(f"{_S}is")
+                text = _si_text(inline) if inline is not None else ""
+            elif kind == "s":
+                text = shared[int(raw)] if raw.strip().isdigit() and int(raw) < len(shared) else ""
+            elif kind == "b":
+                text = "TRUE" if raw.strip() == "1" else "FALSE"
+            else:  # n, str, e, d: the stored value as written
+                text = raw
+            index = _column(cell.get("r", "")) if cell.get("r") else len(cells)
+            if index >= len(cells):
+                cells.extend([""] * (index - len(cells) + 1))
+            cells[index] = _cell(text)
+        while cells and not cells[-1]:
+            cells.pop()
+        if any(cells):
+            rows.append(cells)
+    return rows
+
+
+def _table(rows: list[list[str]]) -> str:
+    width = max(len(row) for row in rows)
+    rows = [row + [""] * (width - len(row)) for row in rows]
+    lines = ["| " + " | ".join(rows[0]) + " |", "| " + " | ".join(["---"] * width) + " |"]
+    return "\n".join(lines + ["| " + " | ".join(row) + " |" for row in rows[1:]])
+
+
+def read_xlsx(source: Path, *, extracted_at: str | None = None) -> SourceText:
+    """Sheet by sheet: `## <sheet name>` and its non-empty rows as a Markdown table (cell text and values only)."""
+    what = "an Excel workbook"
+    digest = sha256(source.read_bytes()).hexdigest()
+    with _open_zip(source, XlsxError, ".xlsx") as archive:
+        try:
+            workbook = _parse(archive, "xl/workbook.xml", source, required=True, error=XlsxError, what=what)
+            rels = _rel_targets(archive, "xl/_rels/workbook.xml.rels", "xl", source, XlsxError, what)
+            shared_xml = _parse(archive, "xl/sharedStrings.xml", source, error=XlsxError, what=what)
+            shared = [_si_text(si) for si in shared_xml.iter(f"{_S}si")] if shared_xml is not None else []
+            sections: list[str] = []
+            for sheet in workbook.iter(f"{_S}sheet"):
+                part = rels.get(sheet.get(f"{_R}id", ""), ("", ""))[0]
+                xml = _parse(archive, part, source, error=XlsxError, what=what) if part else None
+                rows = _sheet_rows(xml, shared) if xml is not None else []
+                name = (sheet.get("name") or "Sheet").replace("\n", " ")
+                sections.append(f"## {name}\n\n" + (_table(rows) if rows else "_No data in the sheet._"))
+        except (zipfile.BadZipFile, EOFError, OSError, ValueError) as exc:
+            raise XlsxError(f"{source.name}: damaged .xlsx ({exc}).") from exc
+    when = extracted_at or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    body = "\n\n".join(sections) if sections else "_No sheets in the workbook._"
+    return SourceText(text="\n".join(_banner(source, digest, when) + [body, ""]), kind="xlsx")
+
+
+def _paragraphs(root: ET.Element, skip_placeholders: set[str] = frozenset()) -> list[str]:
+    out: list[str] = []
+    for shape in root.iter():
+        if shape.tag != f"{_P}sp" and shape.tag != f"{_P}graphicFrame" and shape.tag != f"{_P}cxnSp":
+            continue
+        ph = shape.find(f".//{_P}ph")
+        if ph is not None and ph.get("type", "") in skip_placeholders:
+            continue
+        for paragraph in shape.iter(f"{_A}p"):
+            parts = []
+            for node in paragraph.iter():
+                if node.tag == f"{_A}t" and node.text:
+                    parts.append(node.text)
+                elif node.tag == f"{_A}br":
+                    parts.append(" ")
+            text = "".join(parts).strip()
+            if text:
+                out.append(text)
+    return out
+
+
+def read_pptx(source: Path, *, extracted_at: str | None = None) -> SourceText:
+    """Slide by slide in presentation order: `## Slide N`, its paragraphs, then `Notes:` with the speaker notes."""
+    what = "a PowerPoint presentation"
+    digest = sha256(source.read_bytes()).hexdigest()
+    with _open_zip(source, PptxError, ".pptx") as archive:
+        try:
+            presentation = _parse(archive, "ppt/presentation.xml", source, required=True, error=PptxError, what=what)
+            rels = _rel_targets(archive, "ppt/_rels/presentation.xml.rels", "ppt", source, PptxError, what)
+            sections: list[str] = []
+            for number, slide_id in enumerate(presentation.iter(f"{_P}sldId"), start=1):
+                part = rels.get(slide_id.get(f"{_R}id", ""), ("", ""))[0]
+                slide = _parse(archive, part, source, error=PptxError, what=what) if part else None
+                lines = [f"## Slide {number}", ""]
+                paragraphs = _paragraphs(slide) if slide is not None else []
+                lines += [f"- {text}" for text in paragraphs] if paragraphs else ["_No text on the slide._"]
+                if slide is not None:
+                    slide_dir, slide_file = posixpath.split(part)
+                    slide_rels = _rel_targets(archive, f"{slide_dir}/_rels/{slide_file}.rels", slide_dir,
+                                              source, PptxError, what)
+                    notes_part = next((name for name, kind in slide_rels.values() if kind == "notesSlide"), "")
+                    notes = _parse(archive, notes_part, source, error=PptxError, what=what) if notes_part else None
+                    notes_text = _paragraphs(notes, _NOTE_SKIP) if notes is not None else []
+                    if notes_text:
+                        lines += ["", "Notes: " + " ".join(notes_text)]
+                sections.append("\n".join(lines))
+        except (zipfile.BadZipFile, EOFError, OSError, ValueError) as exc:
+            raise PptxError(f"{source.name}: damaged .pptx ({exc}).") from exc
+    when = extracted_at or datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    body = "\n\n".join(sections) if sections else "_No slides in the presentation._"
+    return SourceText(text="\n".join(_banner(source, digest, when) + [body, ""]), kind="pptx")

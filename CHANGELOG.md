@@ -6,6 +6,40 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.61.0] — 2026-12-15
+
+Fixes the defects that the 0.60.0 docs audit found, before the guided end-to-end user trial. The guide and README now describe the fixed behaviour; the workarounds are gone.
+
+### Added
+
+- `.xlsx` and `.pptx` sources are read: text is extracted with the same stdlib zip reader as `.docx` (one section per sheet or slide, speaker notes included). No new dependency.
+- A closed project release is read-only: `/specs`, `/backlog`, `/story-status`, `/quality`, `/trace` and `/implementation-feedback` with `--release rN` are refused (exit 4); `/status`, `/view`, `/health`, `/validate` and `/next` keep working, and `/next --release rN` says the release is closed (`release_closed`).
+- A change's gaps list, brief, PRD and specs are governed artifacts: a hand edit is flagged by `/health` and `/change --close` refuses (exit 4) until the owning command runs again. The editor deny lists cover them too.
+- `/next` asks to confirm a candidate new version of a registered source (`/sources P --id OLD --superseded-by NEW`), and the verdict warns about files in `1_sources/` that were not loaded.
+
+### Changed
+
+- The `/sync` scan no longer stops at the first unreadable file: it loads every good file, lists each refused one (unreadable, PDF, image) with its reason and next step under `refused`, and exits 3 at the end if anything was refused. `/doctor` warns about unsupported files in `1_sources/`.
+- Before `/ingest`, the scan, `/sync --source` and `/harvest` are refused with exit 4 and the `/ingest` command as next step; nothing is registered. `/ingest` accepts the project-relative path that the next step suggests.
+- An unknown closure reason, or `by_decision` without a `DEC-*` id, leaves the gap `PARTIALLY_CLOSED` (the rest of the answers file still applies). An agent-drafted answer that nobody signed stays `ANSWERED` until `Owner / source:` names who decides.
+- `/story-status --evidence` records the evidence only when the DoR/DoD gate accepts the move.
+- A deleted story file no longer dead-ends the project: `/backlog` regenerates it past the DIRTY gate (when missing story files are the only blocking findings), keeping its status, and `/next` points to `/backlog`.
+- Exit codes: `/setup --status` mismatch 4 (was 1); `/migrate --client OTHER` on a project already migrated under another client 3; `/dashboard --root` on a missing folder 3 (the folder is no longer created); `/retrieve --change` with an unknown change 4, like every other `--change` command; the MCP knowledge-base tools return the CLI's code.
+
+### Fixed
+
+- `--kind` is validated even when the content is already loaded (`--kind bogus` exits 3), and a note says `--note`/`--digest` were not applied.
+- `/ingest --replace` over a hand-edited primary request supersedes the old row.
+- Messages that ignored the workspace language (`--change` with `--replace`, a file already open as a change, the `--close` id format, the `/next` texts) follow it.
+- A format refusal carries a `next step:`; `/library _own` no longer suggests the reserved `--client _own`; a request ingested from another kind's folder is warned about.
+- `/assume` on a closed question suggests reopening it with `/resolve-gaps` and `Closure reason: reopened_false_premise` (the `/gaps --disposition` it suggested was refused).
+- `/context-request` leaves a closed or obsolete request alone and reports it as skipped.
+- `/extract --confirm all` with nothing proposed says so.
+- `/change --close --by "..."` is refused like the other placeholders.
+- In a workspace that only holds changes, all closed, `/specs` and `/next` point to opening a new change, not to the closed one.
+- `/next --release rN`: the text and the command both carry `--release rN`.
+- `/backlog-status` with no stories writes nothing (so a later `/resolve-gaps` no longer reports a backlog that never existed).
+
 ## [0.60.0] — 2026-12-15
 
 Docs release: the README and the user guide were audited against the code, command by command, and now cover every situation a BA or product manager can meet from the first document to the backlog, the unhappy paths included. No runtime change.

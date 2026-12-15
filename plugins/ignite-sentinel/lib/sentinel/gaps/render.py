@@ -146,7 +146,7 @@ Si la respuesta está en EARS ("Cuando …, el sistema debe …"), declarar qué
     - Afecta: US-003, US-007 | ninguna (sólo si el Delta es MODIFIED o REMOVED y el proyecto ya tiene historias)
     - Superficie: Listado "Mis borradores"; Botón "Guardar borrador" en el alta de proveedores (una o más del borde, separadas por `;`; obligatoria en toda respuesta EARS de un cambio)
 Si la pregunta da opciones (A), (B), (C), escribí la elegida en su propio campo y no copies las demás en la respuesta: `- Opción: B`. Una respuesta confirmada que nombra varias opciones no se cierra.
-Si la respuesta la preparó un agente, decilo en `- Redactado por: agente` y dejá en `Owner / fuente` a quien decide; sin nombre, se cierra como decidida por «BA (sin nombre)».
+Si la respuesta la preparó un agente, decilo en `- Redactado por: agente` y dejá en `Owner / fuente` a quien decide; sin nombre, la respuesta queda en ANSWERED hasta que un responsable con nombre la firme.
 Si nadie puede decidir ahora y el BA acepta avanzar con un supuesto: `- Estado de decisión: supuesto`, `- Valida: <dominio o persona>` y en `Evidencia o referencia` una cita literal entre comillas de una fuente local. La pregunta se cierra como supuesto a validar; no se usa «confirmado» con «a validar» en el texto.
 """.replace("@SOURCES@", layout.rel("sources_root")).replace("@BASELINE@", layout.rel("raw_baseline"))
     return """
@@ -175,7 +175,7 @@ If the answer is in EARS ("When ..., the system shall ..."), declare what it doe
     - Affects: US-003, US-007 | none (only if the Delta is MODIFIED or REMOVED and the project already has stories)
     - Surface: "Save draft" button in the supplier registration; Current submission of the supplier registration (one or more of the border, separated by `;`; required on every EARS answer of a change)
 If the question gives options (A), (B), (C), write the chosen one in its own field and do not copy the others into the answer: `- Option: B`. A confirmed answer that names several options does not close.
-If an agent prepared the answer, say so in `- Drafted by: agent` and leave whoever decides in `Owner / source`; unnamed, it closes as decided by «BA (unnamed)».
+If an agent prepared the answer, say so in `- Drafted by: agent` and leave whoever decides in `Owner / source`; unnamed, the answer stays ANSWERED until a named owner signs it.
 If nobody can decide now and the BA accepts to go on with an assumption: `- Decision status: assumption`, `- Validates with: <domain or person>` and, in `Evidence or reference`, a literal quote in quotation marks from a local source. The question closes as an assumption to validate; do not use «confirmed» together with «to validate» in the text.
 """.replace("@SOURCES@", layout.rel("sources_root")).replace("@BASELINE@", layout.rel("raw_baseline"))
 

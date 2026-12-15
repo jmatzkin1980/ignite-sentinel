@@ -34,6 +34,11 @@ GOVERNED_ARTIFACTS: tuple[tuple[str, str], ...] = (
     ("3_deliverables/backlog/*.md", "`/backlog`, `/refine-backlog` and `/story-status`"),
     # R-b: the stories and the epic of an open change live in its folder until it closes
     ("4_changes/CHG-*/3_deliverables/backlog/*.md", "`/backlog --change`, `/refine-backlog --change` and `/story-status`"),
+    # rel-061 D-6: the gaps, brief, PRD and specs of a change are governed like the project's own
+    ("4_changes/CHG-*/2_work/gaps.md", "`/ingest --change`, `/gaps --change` and `/resolve-gaps --change` (and the commands that add gaps to the change)"),
+    ("4_changes/CHG-*/3_deliverables/brief/project-brief.md", "`/brief --change`"),
+    ("4_changes/CHG-*/3_deliverables/prd/*.md", "`/specs --change`"),
+    ("4_changes/CHG-*/3_deliverables/specs/*.md", "`/specs --change`"),
 )
 
 # The same artifacts in a 0.5x workspace (`workspaces/<pid>/`, flat): until the user runs `/migrate`, the deny

@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any
 
 from .core.words import localize_words
+from .source_formats import SUPPORTED_SUFFIXES
 from .core.hashing import content_sha256, file_content_hash, hash_matches
 from .source_registry import (
     COPY_STATUSES,
@@ -60,7 +61,7 @@ from .source_routing import (
 from .workspace import load_config, read_json, state_path, utc_now, workspace_path, write_json
 
 
-TRACKED_SUFFIXES = {".md", ".txt", ".html", ".htm", ".docx"}  # IMP-270: .docx too
+TRACKED_SUFFIXES = set(SUPPORTED_SUFFIXES)  # REL-061: one list, `source_formats` (text + .docx/.xlsx/.pptx)
 # IMP-293: files Sentinel writes into the scanned change-input buckets. They are
 # never client input, even after a person edits them: a PROPOSED gap response
 # is applied only through an explicit `/resolve-gaps --source`.
@@ -700,6 +701,22 @@ def in_place_kind_notice(project_id: str, source: Path, kind: str | None, source
                  f"To change it: /sources {project_id} --id {source_id} --kind {kind}")
 
 
+def request_kind_notice(project_id: str, source: Path, source_id: str) -> str | None:
+    """H29a (extra): `/ingest` of a file that sits in another kind's folder keeps that folder's kind and authority
+    (spec §3.2.1); the BA never asked for it, so say it and name the command that makes it a request. Shares the
+    folder reading and the fix command with `in_place_kind_notice`; None when the file is in `request/` or outside."""
+    if not in_sources(project_id, source):
+        return None
+    folder = layout.kind_for_path(source.resolve().relative_to(workspace_path(project_id).resolve()).as_posix())
+    if folder == "request":
+        return None
+    return _text(_language(project_id),
+                 f"{source.name} se cargó como pedido pero está en 1_sources/ con el kind de su carpeta ({folder}) y lo conserva, "
+                 f"con su autoridad. Para que sea un pedido: /sources {project_id} --id {source_id} --kind request",
+                 f"{source.name} was loaded as the request but sits in 1_sources/ with its folder's kind ({folder}) and keeps it, "
+                 f"with its authority. To make it a request: /sources {project_id} --id {source_id} --kind request")
+
+
 def _check_reliability(role: str, reliability: str, language: str) -> None:
     """`--reliability documental|codigo|mixta` goes with `--role linea_de_base`; nothing is written."""
     from .errors import InputError
@@ -1298,17 +1315,47 @@ def _linked_scan_files(project_id: str) -> list[Path]:
     return found
 
 
+def _ignored_in_sources(path: Path, root: Path) -> bool:
+    """REL-061: what Sentinel or the OS put in `1_sources/` and is never client input: hidden files and folders, Office
+    lock files (`~$...`), the `<stem>_media/` folders a binary's extraction fills, Sentinel's own outputs."""
+    parts = path.relative_to(root).parts if path.is_relative_to(root) else path.parts[-1:]
+    return (any(part.startswith(".") or part.startswith("~$") for part in parts)
+            or any(part.endswith("_media") for part in parts[:-1])
+            or path.name.endswith(SENTINEL_OUTPUT_SUFFIXES))
+
+
 def iter_source_files(folder: Path) -> list[Path]:
     if not folder.exists():
         return []
-    files = []
-    for path in folder.rglob("*"):
-        if not path.is_file() or path.suffix.lower() not in TRACKED_SUFFIXES:
+    return [path for path in folder.rglob("*")
+            if path.is_file() and path.suffix.lower() in TRACKED_SUFFIXES and not _ignored_in_sources(path, folder)]
+
+
+UNSUPPORTED_REASON = {
+    "es": "{name}: formato no soportado ({suffix}); Sentinel no lo leyó.",
+    "en": "{name}: unsupported format ({suffix}); Sentinel did not read it.",
+}
+UNSUPPORTED_NEXT = {
+    "es": "convertilo a .md (o .docx/.xlsx/.pptx) y ponelo en 1_sources/<tipo>/",
+    "en": "convert it to .md (or .docx/.xlsx/.pptx) and place it in 1_sources/<kind>/",
+}
+
+
+def unsupported_sources(base: Path, language: str = "en") -> list[dict[str, str]]:
+    """REL-061 (D3): the files in `1_sources/` Sentinel cannot read (PDF, images, anything outside `SUPPORTED_SUFFIXES`),
+    each with path (workspace-relative), reason and next step. Read-only; shared by /sync, /doctor and /next."""
+    root = base / "1_sources"
+    if not root.is_dir():
+        return []
+    lang = language if language in UNSUPPORTED_REASON else "en"
+    found = []
+    for path in sorted(root.rglob("*")):
+        if not path.is_file() or path.suffix.lower() in TRACKED_SUFFIXES or _ignored_in_sources(path, root):
             continue
-        if path.name.startswith(".") or path.name.endswith(SENTINEL_OUTPUT_SUFFIXES):
-            continue
-        files.append(path)
-    return files
+        found.append({"path": path.relative_to(base).as_posix(), "status": "unsupported",
+                      "reason": UNSUPPORTED_REASON[lang].format(name=path.name, suffix=path.suffix.lower() or "no extension"),
+                      "next_step": UNSUPPORTED_NEXT[lang]})
+    return found
 
 
 def waive_baseline(project_id: str, change_id: str, reason: str) -> dict[str, Any]:
