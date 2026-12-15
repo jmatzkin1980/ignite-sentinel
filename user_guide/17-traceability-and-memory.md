@@ -306,7 +306,7 @@ Every item Sentinel writes has an id and a link to what it came from: a source (
 /trace ALTA_PROV
 ```
 
-`/trace` is a mutating command: it rewrites the matrix and the graph view. The graph is also refreshed automatically after any other mutating command, so you rarely need to run `/trace` by hand. With `--release rN` it writes under `3_deliverables/releases/R<n>/traceability/`, and the release graph is merged into the project graph. With `--reviewed CHG-NNN` (and optionally `--reason`) it records that you reviewed the links a semantic change flagged; see [A new source midway](10-new-source-midway.md). A note in plain prose does not clear that review.
+`/trace` is a mutating command: it rewrites the matrix and the graph view. The graph is also refreshed automatically after any other mutating command, so you rarely need to run `/trace` by hand. With `--release rN` it writes under `3_deliverables/releases/R<n>/traceability/`, and the release graph is merged into the project graph. With `--reviewed EVT-NNN` (and optionally `--reason`) it records that you reviewed the links a semantic change flagged; see [A new source midway](10-new-source-midway.md). A note in plain prose does not clear that review.
 
 | Goes in | Comes out |
 |---|---|
@@ -378,7 +378,7 @@ Each piece carries four times:
 
 ### Where it lives and what feeds it
 
-The ledger is `.sentinel/state/discovery/knowledge_pieces.json`, one per project. It is rebuilt from the governed artifacts: closed decisions (a deterministic backfill, so a workspace from before 0.57 gets its pieces on the first `/reindex`), the prototype inventory, `/harvest`, the glossary, the `KLU-*` units of the knowledge ledger and a confirmed `/extract`. `/reindex` and the mutating commands refresh it; `/knowledge` never builds it. A project without a ledger answers `pieces: []` and `/reindex PROJECT_ID` as the next step.
+The ledger is `.sentinel/state/discovery/knowledge_pieces.json`, one per project. It is rebuilt from the governed artifacts: closed decisions (a deterministic backfill, so a workspace whose ledger was never built gets its pieces on the first `/reindex`), the prototype inventory, `/harvest`, the glossary, the `KLU-*` units of the knowledge ledger and a confirmed `/extract`. `/reindex` and the mutating commands refresh it; `/knowledge` never builds it. A project without a ledger answers `pieces: []` and `/reindex PROJECT_ID` as the next step.
 
 The ledger is the authority; the memory rows derived from it are an aid. A piece id never changes across `/reindex --full`, and LanceDB and the JSON fallback return the same hits.
 
@@ -517,7 +517,7 @@ See [secure environments](19-appendix-security-admin.md).
 
 If `/ingest`, `/brief`, `/sync` or `/reindex` has run for minutes with no output on a machine with little free memory, stop it and repeat it with `SENTINEL_MEMORY_BACKEND=json` (PowerShell: `$env:SENTINEL_MEMORY_BACKEND = "json"`). Nothing is lost in what the commands write; you give up the vector candidates of `/retrieve` (semantic retrieval), which falls back to the lexical full scan of the JSON index described [above](#when-memory-runs-in-degraded-mode), and it is slower on a big workspace. Once memory is available again, remove the variable and run `/reindex PROJECT_ID`. A stopped command can leave a `.sentinel/cache/lock` file; the lock itself is released by the operating system, so nothing has to be cleared (if exit 6 persists, end the old process: [the full steps](13-when-something-went-wrong.md#a-command-takes-too-long)). A hang was not reproduced in testing, so this is a precaution.
 
-The first time LanceDB creates its table it used to print a `WARN lance::dataset::write::insert ... it will be created` line on stderr. Since 0.43.0 Sentinel sets `LANCEDB_LOG=error` for its own process (a value you set yourself wins), so that line no longer appears; it was information, not a failure.
+Sentinel sets `LANCEDB_LOG=error` for its own process (a value you set yourself wins), so the `WARN lance::dataset::write::insert ... it will be created` line LanceDB writes when it first creates its table does not appear. If you see it with your own setting, it is information, not a failure.
 
 ## If something goes wrong
 
@@ -526,6 +526,10 @@ Start with [When something went wrong](13-when-something-went-wrong.md). The one
 | What you see | What it means and what to do |
 |---|---|
 | `sentinel error: /retrieve requires --workflow unless --timeline is used` (exit 3) | A search needs to know what the context is for. Add `--workflow discovery` (or another), or use `--timeline`. |
+| `sentinel error: /retrieve requires --query unless --timeline is used` (exit 3) | Say what to look for with `--query "..."`, or ask for `--timeline`. |
+| `/retrieve ... --change CHG-009` returns `[]` | Nothing is refused: no change has that id, so nothing matches. Check the id with `/status ALTA_PROV`. |
+| `/knowledge --search` answers `"evidence": "none"` | The project does not state it. Register a gap or leave `[PENDING INPUT]`; never answer from memory. If the ledger is empty (`pieces: []`), run `/reindex PROJECT_ID` first. |
+| `sentinel error: unknown piece 'X' in project ALTA_PROV` (exit 3) | The piece id is wrong. List the pieces with `/knowledge ALTA_PROV --list` (filter with `--kind`). |
 | Search looks empty or out of date after a clone, or many changes | Rebuild with `/reindex PROJECT_ID`. |
 | `/retrieve` never returns a passage you expect | The source may be retired or superseded (`/sources ... --retire` or `--superseded-by`). Add `--include-history` to see it with its status, or bring the source back with `--current`. |
 | `/setup` refused (exit 2, 3 or 4) | See [Search by meaning](#search-by-meaning-semantic-memory). Nothing was installed. |

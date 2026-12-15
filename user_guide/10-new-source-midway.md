@@ -117,9 +117,20 @@ next step: Pass one file at a time (a file from outside the workspace with --kin
 
 To pick up several files at once, save them in their kind folders under `1_sources/` and ask the assistant to scan them (`/sync ALTA_PROV`, no `--source`): every new or changed file there is picked up.
 
+What the scan does not do:
+
+- **It reads only `.md`, `.txt`, `.html`, `.htm` and `.docx`.** A PDF, a spreadsheet, slides or an image in a kind folder is skipped without a word: the result does not list it and nothing warns. Convert it first, and after the scan check that each file has its row (`/sources ALTA_PROV`).
+- **One unreadable file stops the whole scan.** A file the scan cannot decode (a `.md` saved as UTF-16, for example) ends it with exit 3 and a message that names the file. The files before it are registered; the files after it are not read. Fix or remove the file and scan again. The details are on [page 13](13-when-something-went-wrong.md#a-scan-stopped-on-one-file).
+- **It does not register an edited file.** A registered file you changed is a candidate new version (`candidate_versions`); `/next` asks you to confirm or revert it.
+- **It does not run before the request.** Before the first `/ingest`, a scan that finds files is refused (exit 3) and names `/ingest`; an empty scan reports nothing to do.
+
 ### When the kind of the source is not clear
 
-The folder declares the kind and the source row stores it: a file in `1_sources/meetings/` is minutes, one in `1_sources/design/` is design material, and so on; nothing guesses from the file name or the type of file. A file from outside the project needs `--kind KIND`; without it `/sync` refuses and lists the kinds (`request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`). Each kind gives a default authority (`meetings` gives `minutes`, `design` gives `prototype`, `technology` gives `tech_lead`, and so on).
+The folder declares the kind and the source row stores it: a file in `1_sources/meetings/` is minutes, one in `1_sources/design/` is design material, and so on; nothing guesses from the file name or the type of file. A file from outside the project needs `--kind KIND`; without it `/sync` refuses (exit 3) and lists the kinds (`request`, `answers`, `meetings`, `conversations`, `design`, `technology`, `regulations`, `product`, `quality`). Each kind gives a default authority (`meetings` gives `minutes`, `design` gives `prototype`, `technology` gives `tech_lead`, and so on). For a file already inside `1_sources/`, the folder wins: a different `--kind` is not applied, and a warning names the command that moves it:
+
+```text
+sentinel warning: --kind technology was not applied: notes.md already sits in 1_sources/ with its folder's kind (meetings). To change it: /sources ALTA_PROV --id F-04 --kind technology
+```
 
 A file saved at the root of `1_sources/`, or in a folder that is not a kind, is *unsorted*: it is registered and indexed, but no cross-read and no precedence rule uses it, and `/status` and `/next` ask you to say what it is. `/sources ALTA_PROV --id F-NN --kind KIND` moves the file into that kind folder and keeps the old path as an alias:
 
@@ -135,7 +146,7 @@ F-04 has no source kind (authority `unclassified`), so no precedence rule can se
 
 Tell the assistant the kind ("F-04 is a board decision record") and it sets it.
 
-If something goes wrong with a note, see [When something went wrong](13-when-something-went-wrong.md). Do not fix the brief, specs or backlog by hand: see [You edited a file by hand](13-when-something-went-wrong.md#you-edited-a-file-by-hand).
+If something goes wrong with a note, see [When something went wrong](13-when-something-went-wrong.md). Do not fix the brief, specs or backlog by hand: see [You edited a file by hand](13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand).
 
 ## A new version of a document for a change
 
@@ -397,7 +408,7 @@ You read the change against those documents. If they have to change, apply it as
 }
 ```
 
-**A note in prose does not clear it.** Only two things clear a change-of-meaning review: `/trace --reviewed` (with your reason) or an answer that is applied. A later note without those words changes nothing: in the run, a Purchasing note ("From now on the approval threshold is reviewed every quarter instead of once a year...") made health dirty with `CHG-005`, a follow-up note with no such words was synced, and the same finding stayed:
+**A note in prose does not clear it.** Only two things clear a change-of-meaning review: `/trace --reviewed` (with your reason) or an answer that is applied. A later note without those words changes nothing: in the run, a Purchasing note ("From now on the approval threshold is reviewed every quarter instead of once a year...") made health dirty with `EVT-005`, a follow-up note with no such words was synced, and the same finding stayed:
 
 ```text
 Semantic change may invalidate downstream trace links for EVT-005; BA review required before implementation handoff. Targets: GAP-001, DEC-001, REQ-002, PRD-001, DISC-003, SPEC-001, SPEC-U-001, SPEC-U-002. Review the targets, then run /brief, then /specs, then /backlog; or, if nothing downstream has to change, record the review with /trace ALTA_PROV --reviewed EVT-005.

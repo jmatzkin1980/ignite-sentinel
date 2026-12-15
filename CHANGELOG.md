@@ -6,6 +6,34 @@ All notable changes to Ignite Sentinel vNext are documented here. The format is 
 
 ## [Unreleased]
 
+## [0.60.0] — 2026-12-15
+
+Docs release: the README and the user guide were audited against the code, command by command, and now cover every situation a BA or product manager can meet from the first document to the backlog, the unhappy paths included. No runtime change.
+
+### Added
+
+- Guide page 00: "Find your situation, stage by stage", one table per lifecycle stage (setup and first documents, questions and answers, the brief, PRD/specs/backlog, changes and releases, delivery). Each row gives the situation, what to ask the assistant and the page with the detail.
+- Guide page 13: new sections on loading files ("Loading files went wrong": a refused format, a file the scan skips, a scan that stops on one file, files loaded before the request, a missing `--kind`, the same file twice, a wrong kind folder, `/migrate`, `/library` refusals); on answers that did not close or closed wrongly, two answers that disagree, a refused assumption, an agent question that still blocks; on the brief, the final export and the knowledge base; on closing a change, release commands and a deleted story file.
+- Guide page 16: refusals and exit codes added to `init`, `ingest`, `sync`, `sources`, `harvest`, `migrate`, `library`, `resolve-gaps` (a table of closure reasons and outcomes), `brief`, `retrieve`, `knowledge` (and the MCP knowledge tools), `change`, `story-status`, `backlog-status`, `next` (the full `--change` step sequence) and `dashboard`.
+- Guide pages 01, 02, 03, 04, 08–11, 14, 15 and 17: short walk-through additions and corrections for the same cases.
+- README: the formats Sentinel reads and a pointer to the per-stage situation index.
+
+### Fixed
+
+- Docs that disagreed with the code:
+  - a missing or invalid `--kind` exits 3, not 2;
+  - a PDF is refused, not extracted (only `.docx` is);
+  - `/trace --reviewed` takes the `EVT-nnn` id of a project `/sync` note;
+  - eleven commands take `--release` (`/health` and `/implementation-feedback` were missing), and `/next`, `/status`, `/validate` and `/quality` refuse `--release` together with `--change` (exit 3);
+  - `/trace` has no `--change`;
+  - a story an open change marks `Stale` blocks `/backlog` at once;
+  - an unknown story id is exit 3 once a backlog exists;
+  - the number of blocking health findings is 19;
+  - `/assume` on a closed question is refused (exit 3);
+  - the `/retrieve` refusals and options.
+- History wording removed from the pages this pass touched.
+- Pinned release ref (guide page 19, `managed-settings.json`) bumped to v0.60.0.
+
 ## [0.59.0] — 2026-12-14
 
 Docs release: the README and the user guide describe the behaviour shipped in 0.55.0–0.58.0, ahead of a guided end-to-end trial.

@@ -174,6 +174,8 @@ To check an installed model, ask "Is semantic memory installed?" (`/setup --stat
 }
 ```
 
+`"status": "installed"` means every file matches; `"missing"` means it was never installed (both exit 0). `"status": "mismatch"` means an installed file no longer matches its size or sha256: the JSON lists each file, and the command exits 1, with no traceback. Ask the assistant to turn semantic memory on again (`/setup --semantic-memory`, or `--offline-from DIR` on an offline machine): the files are verified and replaced, and the previous install stays until the new one passes.
+
 ## Path A: Claude Code plugin from the marketplace
 
 1. Install Python 3.10+ (see prerequisites).
@@ -392,6 +394,9 @@ Set `SENTINEL_PYTHON` to the full path of an approved interpreter to pin one. Th
 | Kilo asks permission for every command | The invocation differs from the pre-approved `python -m sentinel *`, for example `py -m sentinel`. Approve once or use the documented form. |
 | Claude Code's clone hook does nothing | The hook starts Python through `.claude/hooks/python.sh`, which tries `SENTINEL_PYTHON`, then `python3`/`python`/`py -3` on `PATH` (skipping the Microsoft Store alias), then the usual Windows install folders. If none is found, set `SENTINEL_PYTHON` to the full path of `python.exe`. |
 | A command exits with 6 | Another command holds the workspace. See the [admin guide](19-appendix-security-admin.md#the-workspace-lock). |
+| `/doctor` exits with 5 | At least one check is `FAIL`; `WARN` lines never fail it. Read the `FAIL` line: it names the path or condition (Python older than 3.10, a folder Sentinel cannot write to, an unredacted original tracked by git). See [Reading a `/doctor` result](#reading-a-doctor-result). |
+| `/doctor` warns `legacy workspaces` | A workspace from Sentinel 0.5x (or layout 2) runs only `/migrate`, `/doctor`, `/dashboard`, `/status` and `/next` until it is moved. Ask: "Show me what migrating ALTA_PROV would do", then "Move it". See [An old workspace must be migrated](13-when-something-went-wrong.md#an-old-workspace-must-be-migrated). |
+| `/doctor` warns `leftover input folder` | Files in an `input/` folder are not read. Drop each one in its project's `1_sources/<kind>/` and ask the assistant to pick up new files (`/sync PROJECT_ID`). |
 
 ## Next
 
