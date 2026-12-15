@@ -260,7 +260,7 @@ Real result of the first one (the change of the example): it derives only the un
 }
 ```
 
-`--change` and `--release` do go together on `/specs` and `/backlog`. Without a confirmed series they refuse with exit 4: `this needs a confirmed release series; run /split --confirm first` (for a project: `--release needs a confirmed release series; run /split --confirm first`). `/next`, `/status`, `/validate` and `/quality` also take both.
+`--change` and `--release` do go together on `/specs` and `/backlog`. Without a confirmed series they refuse with exit 4: `this needs a confirmed release series; run /split --confirm first` (for a project: `--release needs a confirmed release series; run /split --confirm first`). `/next`, `/status`, `/validate` and `/quality` take one or the other, never both: with both they refuse (exit 3) and name the form with `--change` alone, which already covers the releases of the change.
 
 ### Deliver when the health of the release is CLEAN
 
@@ -358,7 +358,7 @@ Without the two names it refuses too: `/split --close records who closes: --ba N
 }
 ```
 
-After that `/next ALTA_PROV --release r2` says "Prepare PRD and specs" for r2. In a change, what a closed release delivered becomes **preserved behavior** for the next ones: the specs of r2 list the units of r1 under "Preserved behavior", each marked "(delivered in r1)", and the close also lists those units. A closed release is never derived again: `/specs ... --release r3` after r3 closed answers `r3 is already closed in the series of CHG-001: it is not derived again.`.
+After that `/next ALTA_PROV --release r2` says "Prepare PRD and specs" for r2. In a change, what a closed release delivered becomes **preserved behavior** for the next ones: the specs of r2 list the units of r1 under "Preserved behavior", each marked "(delivered in r1)", and the close also lists those units. A closed release of a change is never derived again: `/specs ... --release r3` after r3 closed answers `r3 is already closed in the series of CHG-001: it is not derived again.`. A closed release of a project is not frozen the same way: `/specs ALTA_PROV --release r1` and `/story-status ALTA_PROV --release r1 ...` still run after the close, and `/next ALTA_PROV --release r1` keeps naming the hand-off. Do not run them on a closed release; new work goes to an open release ([step 7](#7-move-scope-between-releases)) or into a change ([known limit](13-when-something-went-wrong.md#a-release-command-is-refused-or-a-closed-release-is-not-stopped-exit-3-or-4)).
 
 ## 7. Move scope between releases
 
@@ -477,6 +477,7 @@ Every refusal here names the next step. The ones you are most likely to meet:
 - **`/split --confirm` without a stored proposal** (`/split --confirm needs a stored proposal; run /split --propose first`, exit 4), or **after the brief changed** (`the brief changed since the series was confirmed; run /split --propose again`). Answering `GAP-SPLIT-CLIENT` does not change the brief, so it never causes this; an answer that does change the brief (a business rule, say) does, and then you propose and confirm again.
 - **A proposal, a cut or a move lists every finding.** Fix them and run again; nothing is written.
 - **`--release` without a confirmed series** (exit 4): run `/split --confirm` first.
+- **`--release` together with `--change` on `/next`, `/status`, `/validate` or `/quality`** (exit 3): drop `--release`; only `/specs` and `/backlog` take both.
 - **`--close` while a story is not Done** (exit 4) or without names or evidence (exit 3): see [step 6](#6-close-a-release).
 - **A round trip** opens `GAP-SPLIT-CRITERION` until you pass `--criterion` ([step 7](#7-move-scope-between-releases)).
 - **`--keep-single` says there are no warnings to decide on** (exit 3): the change has no escalation warning ([step 1](#1-ask-whether-to-split)).
