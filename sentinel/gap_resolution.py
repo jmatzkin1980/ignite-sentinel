@@ -836,6 +836,15 @@ def closure_for(gap_id: str, response: dict[str, str], decision: str) -> tuple[s
     return reason, findings
 
 
+def closure_blocker(response: dict[str, str], reason: str) -> bool:
+    """REL-061 D-3: an unknown closure reason, or by_decision without a DEC-* id, never closes the gap."""
+
+    raw = str(response.get("closure", "")).strip().strip("`").lower().replace(" ", "_")
+    if raw and raw not in CLOSURE_REASONS and raw not in CHANGE_CLOSURE_REASONS and raw != REOPEN_FALSE_PREMISE:
+        return True
+    return reason == "by_decision" and "DEC-" not in str(response.get("evidence", "")).upper()
+
+
 def apply_gap_responses(
     gaps: list[dict[str, str]],
     responses: dict[str, dict[str, str]],
@@ -961,6 +970,17 @@ def apply_gap_responses(
             partially_closed.append(gap)
             updated.append(gap)
             continue
+        if confirmed and can_close and closure_blocker(response, reason):
+            # REL-061 D-3: same path as an ambiguous decision status: partial, with the finding; the rest of the file applies
+            findings.extend(closure_findings)
+            gap["status"] = "PARTIALLY_CLOSED"
+            if reason == "by_decision":
+                gap["closure_reason"] = reason
+            gap["resolution_note"] = ("el motivo de cierre no es válido: usá uno del vocabulario, o `by_decision` citando un DEC-*" if language == "es"
+                                      else "closure reason not valid: use one from the vocabulary, or `by_decision` citing a DEC-* id")
+            partially_closed.append(gap)
+            updated.append(gap)
+            continue
         if confirmed and response.get("delta_error"):
             # IMP-388: an EARS answer of a change without a declared Delta is not confirmed yet
             note = str(response["delta_error"])
@@ -984,20 +1004,24 @@ def apply_gap_responses(
                 answered.append(gap)
                 updated.append(gap)
                 continue
-        if confirmed and can_close:
+        if confirmed and can_close and not (drafted_by and gap["decided_by"] == unnamed):
             findings.extend(closure_findings)
             gap["closure_reason"] = reason
         if answer and decision in CONFIRMED_STATUSES and substantive and not can_close:
             gap["status"] = "ANSWERED"
             gap["resolution_note"] = block_note or EXAMPLE_SOURCE_NOTE
             answered.append(gap)
+        elif answer and decision in CONFIRMED_STATUSES and substantive and drafted_by and gap["decided_by"] == unnamed:
+            # REL-061 D-4: an agent draft nobody signed is not a decision yet: it stays ANSWERED until a named owner
+            note = (f"lo redactó {drafted_by} y nadie lo firmó como decisión: nombrá a quien decide en `Owner / fuente:` y volvé a correr /resolve-gaps"
+                    if language == "es" else
+                    f"drafted by {drafted_by} and nobody signed it as a decision: name who decides in `Owner / source:` and run /resolve-gaps again")
+            findings.append(f"{gap['id']}: {note}")
+            gap["status"] = "ANSWERED"
+            gap["resolution_note"] = note
+            answered.append(gap)
         elif answer and decision in CONFIRMED_STATUSES and substantive:
             gap["status"] = "CLOSED"
-            if drafted_by and gap["decided_by"] == unnamed:
-                findings.append(
-                    f"{gap['id']}: lo redactó {drafted_by} y nadie lo firmó como decisión: se cierra como decidido por «{unnamed}»; nombrá al BA en `Owner / fuente:`"
-                    if language == "es" else
-                    f"{gap['id']}: drafted by {drafted_by} and nobody signed it as a decision: it closes as decided by «{unnamed}»; name the BA in `Owner / source:`")
             if is_ears_eligible_gap(gap["id"]) and not classify_ears(answer):
                 gap["resolution_note"] = EARS_ELIGIBLE_NOTE
             closed.append(gap)

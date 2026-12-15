@@ -77,7 +77,7 @@ class Drafted(unittest.TestCase):
     def test_drafted_by_agent_without_owner(self):
         result = apply(self.block())
         gap = result["gaps"][0]
-        self.assertEqual(gap["status"], "CLOSED")
+        self.assertEqual(gap["status"], "ANSWERED")  # REL-061 D-4: pending a named owner
         self.assertEqual(gap["decided_by"], "BA (sin nombre)")
         self.assertEqual(gap["drafted_by"], "Agente Sentinel")
         self.assertTrue(any("lo redactó Agente Sentinel y nadie lo firmó como decisión" in f for f in result["findings"]))
@@ -127,7 +127,7 @@ class ChangeFlow(SnapshotWorkspaceCase):
         text = IDS_SCOPE_ANSWER.replace("- Owner / fuente: Jefa de Compras", "- Redactado por: agente")
         out = self.resolve(text)
         self.assertEqual(out["owners"], {"GAP-SCOPE": {"decided_by": "BA (sin nombre)", "drafted_by": "agente"}})
-        self.assertIn("GAP-SCOPE", out["closed"])
+        self.assertIn("GAP-SCOPE", out["answered"])  # REL-061 D-4: not closed until a named owner signs
 
 
 if __name__ == "__main__":
