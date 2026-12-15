@@ -26,10 +26,11 @@ def backlog_status(project_id: str, write: bool = True, override_source: Path | 
     summary = rollup_summary(stories, epics)
     gate = backlog_status_gate(stories)
     path = layout.artifact_path(base, "backlog_board")
-    # C5: no stories, no board; writing one made /health DIRTY for a backlog that never existed
-    write = write and bool(stories)
+    # C5: no stories (project or open change), no board; writing one made /health DIRTY for a backlog that never existed
+    change_lines = open_change_lines(project_id)
+    write = write and bool(stories or change_lines)
     if write:
-        write_text(path, render_backlog_board(project_id, summary, epics, stories, open_change_lines(project_id)))
+        write_text(path, render_backlog_board(project_id, summary, epics, stories, change_lines))
         update_state(project_id, backlog_rollup=summary, backlog_board_path=path.relative_to(base).as_posix())
     result: dict[str, Any] = {
         "project_id": project_id,
@@ -39,7 +40,7 @@ def backlog_status(project_id: str, write: bool = True, override_source: Path | 
         "epics": epics,
         "stories": stories,
     }
-    if not stories:
+    if not stories and not change_lines:
         result["path"] = None
         result["note"] = _NO_STORIES.get(project_language(project_id), _NO_STORIES["en"]).format(pid=project_id)
         result["next_step"] = f"/backlog {project_id}"

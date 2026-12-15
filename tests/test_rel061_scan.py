@@ -130,21 +130,19 @@ class ScanDefects(ScanCase):
         _, out, _ = run_all(["health", P])
         self.assertNotIn("hand edit", out.lower())
 
-    def test_folder_ending_in_media_is_input_unless_beside_its_office_file(self):
+    def test_a_media_folder_hides_only_its_images(self):
         social = sources("social_media")
         social.mkdir(parents=True, exist_ok=True)
         (social / "acta9.md").write_text(MINUTES.format(n=9), encoding="utf-8")
-        folder = sources("minutes")
+        folder = sources("technology")
         folder.mkdir(parents=True, exist_ok=True)
-        make_xlsx(folder / "plan.xlsx")
-        (folder / "plan_media").mkdir()
-        (folder / "plan_media" / "note.md").write_text("extracted", encoding="utf-8")
-        from sentinel.sources import iter_source_files
+        (folder / "sad_media").mkdir()  # left behind by a promote: its document is in the library now
+        (folder / "sad_media" / "image1.png").write_bytes(b"\x89PNG")
+        from sentinel.sources import iter_source_files, unsupported_sources
 
         names = {p.name for p in iter_source_files(sources())}
-        self.assertIn("acta9.md", names)
-        self.assertIn("plan.xlsx", names)
-        self.assertNotIn("note.md", names)
+        self.assertIn("acta9.md", names)  # a client folder that ends in _media is still read
+        self.assertFalse([i for i in unsupported_sources(workspace_path(P)) if i["path"].endswith("image1.png")])
 
     def test_pdf_in_an_open_changes_sources_is_listed_and_the_scan_exits_3(self):
         from sentinel.sources import unsupported_sources

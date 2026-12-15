@@ -327,11 +327,18 @@ def project_relative(project_id: str, path: Path) -> str:
         return str(path)
 
 
-def require_request_loaded(project_id: str, source_hint: str = "1_sources/request/<file>") -> None:
+REQUEST_FOLDER = "1_sources/request/"
+
+
+def require_request_loaded(project_id: str, source_hint: str = f"{REQUEST_FOLDER}<file>") -> None:
     """M1 (R47), H29a-A1/A2: the knowledge ledger needs gaps.md, so /sync and /harvest refuse before any row is
-    opened (a gate, exit 4, with `/ingest` as the next step) instead of halfway through or in silence."""
+    opened (a gate, exit 4, with `/ingest` as the next step) instead of halfway through or in silence.
+
+    The next step names a real file only when it sits in the request folder: a minute or a note is never the request."""
     if layout.artifact_path(workspace_path(project_id), "gaps").exists():
         return
+    if not source_hint.startswith(REQUEST_FOLDER):
+        source_hint = f"{REQUEST_FOLDER}<file>"
     raise GateRefusal(
         "Todavía no hay pedido cargado: /sync y /harvest no registran archivos antes de /ingest. Cargá el pedido primero."
         if project_language(project_id) == "es" else
@@ -346,7 +353,9 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
 
     novelty = discover_source_novelty(project_id)
     if novelty["pending"]:
-        require_request_loaded(project_id, project_relative(project_id, Path(novelty["pending"][0]["path"])))
+        requests = [hint for hint in (project_relative(project_id, Path(item["path"])) for item in novelty["pending"])
+                    if hint.startswith(REQUEST_FOLDER)]
+        require_request_loaded(project_id, *requests[:1])
     # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
     edited = {item["key"]: item for item in hand_edited_sources(project_id)}
     candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]

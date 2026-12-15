@@ -1317,22 +1317,15 @@ def _linked_scan_files(project_id: str) -> list[Path]:
 
 def _ignored_in_sources(path: Path, root: Path) -> bool:
     """REL-061: what Sentinel or the OS put in `1_sources/` and is never client input: hidden files and folders, Office
-    lock files (`~$...`), the `<stem>_media/` folders a binary's extraction fills, Sentinel's own outputs."""
+    lock files (`~$...`), the images a `.docx` extraction puts in `<stem>_media/`, Sentinel's own outputs.
+
+    A `*_media/` folder hides only files Sentinel cannot read (its images): the folder outlives its document (a promote
+    moves the document to the library and keeps the media), and a client folder that merely ends in `_media`
+    (`social_media/`) still has its readable files scanned."""
     parts = path.relative_to(root).parts if path.is_relative_to(root) else path.parts[-1:]
     return (any(part.startswith(".") or part.startswith("~$") for part in parts)
-            or any(_is_media_dir(root.joinpath(*parts[:index]), part) for index, part in enumerate(parts[:-1]))
+            or (path.suffix.lower() not in TRACKED_SUFFIXES and any(part.endswith("_media") for part in parts[:-1]))
             or path.name.endswith(SENTINEL_OUTPUT_SUFFIXES))
-
-
-def _is_media_dir(parent: Path, name: str) -> bool:
-    """`<stem>_media/` is an extraction folder only beside the Office file it came from (`<stem>.docx|.xlsx|.pptx`);
-    a client folder that merely ends in `_media` (`social_media/`) is input."""
-    from .source_formats import OFFICE_SUFFIXES, media_dir_name
-
-    if not name.endswith("_media"):
-        return False
-    stem = name[: -len("_media")]
-    return media_dir_name(stem) == name and any((parent / f"{stem}{suffix}").exists() for suffix in OFFICE_SUFFIXES)
 
 
 def iter_source_files(folder: Path) -> list[Path]:

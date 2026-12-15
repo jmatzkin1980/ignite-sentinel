@@ -85,7 +85,7 @@ class TestSyncBeforeIngest(unittest.TestCase):
             base = init_project()
             drop(base, "1_sources/meetings/kickoff.md", "# Kickoff\n\nCompras revisa el alta de proveedores.\n")
             res = cli("sync", PA)
-            self.assertEqual(res.code, 3, res.err[-300:])
+            self.assertEqual(res.code, 4, res.err[-300:])  # rel-061 A1: a missing prerequisite is a gate (4), like /harvest and /sync --source
             self.assertIn("/ingest PROV_ALTA --source 1_sources/request/", res.err + res.out)
             self.assertEqual(registry(), [])
 
