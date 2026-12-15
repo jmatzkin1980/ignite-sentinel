@@ -9,6 +9,7 @@ from typing import Any
 
 from .gates import (
     evaluate_story_gates,
+    read_evidence_file,
     register_acceptance_evidence,
     update_story_gate_state,
 )
@@ -176,8 +177,10 @@ def update_story_status(
                                next_step=" or ".join(moves) if len(moves) > 1 else moves[0])
 
     next_owner = current["owner"] if owner is None else str(owner).strip()
-    evidence_record = register_acceptance_evidence(project_id, story_id, evidence) if evidence else None
-    gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner))
+    # C3: the gate decides first, counting the evidence offered; only an accepted move records it
+    evidence_path = read_evidence_file(evidence)[0] if evidence else None
+    pending = [{"path": evidence_path.name, "trace_id": ""}] if evidence_path else None
+    gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner), pending_evidence=pending)
     if next_status == "Ready" and gate_result["strict"] and not gate_result["dor"]["passed"]:
         raise StoryGateRefusal(text["dor"] + "; ".join(gate_result["dor"]["missing"]),
                                next_step=f"/quality {project_id}")
@@ -185,6 +188,9 @@ def update_story_status(
         raise StoryGateRefusal(text["dod"] + "; ".join(gate_result["dod"]["missing"]),
                                next_step=f"/quality {project_id}")
 
+    evidence_record = register_acceptance_evidence(project_id, story_id, evidence_path) if evidence_path else None
+    if evidence_record:
+        gate_result = evaluate_story_gates(project_id, story_for_gate(project_id, story_id, next_owner))
     freeze_record = None
     if next_status == "Ready":
         freeze_record = register_acceptance_criteria_freeze(project_id, story_id, story_path)
