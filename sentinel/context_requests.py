@@ -45,6 +45,14 @@ def lens_checks_section(domain: str, language: str) -> str:
     return "\n".join(lines)
 
 
+_FINAL_SKIP_TEXT = {
+    "es": "{ctx} está {state} (estado final): no se reabre ni se regenera. Para pedir contexto de nuevo sobre {domain}, "
+          "usá otro dominio o pedí el contexto en una fuente nueva.",
+    "en": "{ctx} is {state} (a final state): it is not reopened or regenerated. To ask for {domain} context again, "
+          "use another domain or ask for it in a new source.",
+}
+
+
 def generate_context_request(project_id: str, domain: str) -> dict[str, str]:
     domain = domain.lower()
     if domain not in DOMAINS:
@@ -53,14 +61,20 @@ def generate_context_request(project_id: str, domain: str) -> dict[str, str]:
     brief_path = layout.artifact_path(base, "brief")
     gaps_path = layout.artifact_path(base, "gaps")
     request_dir = layout.artifact_path(base, "requests_dir")
-    request_dir.mkdir(parents=True, exist_ok=True)
     path = request_dir / f"{domain}_context_request.md"
     language = project_language(project_id)
+    final = next((node for node in nodes_by_type(project_id, "context_request")
+                  if node.get("path") == path.as_posix() and not CTX_TRANSITIONS.get(str(node.get("status") or "active"), True)), None)
+    if final is not None:  # B2: closed and obsolete are final in CTX_TRANSITIONS; regenerating never reopens them
+        state = str(final["status"])
+        return {"project_id": project_id, "domain": domain, "context_request_id": str(final["id"]), "path": str(path),
+                "status": state, "skipped": _FINAL_SKIP_TEXT[language].format(ctx=final["id"], state=state, domain=domain)}
+    request_dir.mkdir(parents=True, exist_ok=True)
     write_text(path, render_context_request(project_id, domain, language, brief_path, gaps_path))
     previous = next((node for node in nodes_by_type(project_id, "context_request") if node.get("path") == path.as_posix()), None)
     request_id = add_node(project_id, "CTX", "context_request", path, f"{domain.title()} context request", domain=domain_for_node(domain))
     if previous is not None and str(previous.get("status") or "active") != "active":
-        # IMP-294: regenerating a request reopens it, and the lifecycle says so.
+        # IMP-294: regenerating an answered request reopens it, and the lifecycle says so.
         _record_transition(project_id, request_id, str(previous.get("status")), "active", "context-request (regenerated)")
     for brief in nodes_by_type(project_id, "project_brief"):
         add_edge(project_id, brief["id"], request_id, "requests_domain_context")
