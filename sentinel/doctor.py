@@ -119,6 +119,7 @@ def _runtime_checks(root: Path) -> list[dict[str, str]]:
         workspace_portability_check(root),
         leftover_input_check(root),
         sentinel_files_in_sources_check(root),
+        unsupported_sources_check(root),
         cache_tracked_check(root),
         tracked_workspaces_ignored_check(root),
         write_check(root),
@@ -174,6 +175,7 @@ def run_doctor(root: Path | None = None) -> dict[str, Any]:
         path_check(root, "installers/sentinel.sh", "Unix portable Sentinel launcher"),
         leftover_input_check(root),
         sentinel_files_in_sources_check(root),
+        unsupported_sources_check(root),
         workspace_template_check(root),
         write_check(root),
         *codex_skill_checks(root),
@@ -272,6 +274,26 @@ def sentinel_files_in_sources_check(root: Path) -> dict[str, str]:
     strict = os.environ.get("SENTINEL_STRICT_LAYOUT") == "1"
     return {"name": name, "status": "FAIL" if strict else "WARN",
             "detail": f"Sentinel wrote {len(found)} file(s) where only yours belong: {', '.join(found)}; reports go to 2_work/"}
+
+
+def unsupported_sources_check(root: Path) -> dict[str, str]:
+    """REL-061 (D3): a PDF, an image or any other format Sentinel cannot read in `1_sources/` is a WARN naming each file
+    (never a FAIL: the project still works without it), with the way out. Helper: `sources.unsupported_sources`."""
+    from .core.text import project_language
+    from .sources import UNSUPPORTED_NEXT, unsupported_sources
+
+    name = "unsupported files in 1_sources"
+    found: list[str] = []
+    language = "en"
+    for project in _workspace_folders(root):
+        if layout.is_legacy_workspace(project):
+            continue
+        language = project_language(project.name)
+        found += [f"{project.name}/{item['path']}" for item in unsupported_sources(project, language)]
+    if not found:
+        return {"name": name, "status": "PASS", "detail": "every file in 1_sources/ is a format Sentinel reads"}
+    return {"name": name, "status": "WARN",
+            "detail": f"{len(found)} file(s) Sentinel does not read: {', '.join(found)}; {UNSUPPORTED_NEXT[language]}"}
 
 
 def path_check(root: Path, relative: str, label: str) -> dict[str, str]:

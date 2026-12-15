@@ -15,6 +15,7 @@ from ..injection import shield_source
 from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
 from ..secrets_scan import registered_text
+from ..source_formats import OFFICE_SUFFIXES
 from ..source_registry import write_source_log
 from ..sources import (in_sources, load_source_manifest, mark_source_processed, open_source_row, open_staged_row, request_kind_notice,
                        source_log_path, stage_source)
@@ -1155,8 +1156,9 @@ def load_domain_context(base: Path) -> dict[str, str]:
             for pattern in ("*.md", "*.txt", "*.html", "*.htm"):
                 for path in sorted(folder.rglob(pattern)):
                     chunks.append(path.read_text(encoding="utf-8"))
-            # H29a (spec §3.3): a .docx dropped there is read through its versioned extraction
-            chunks.extend(registered_text(base, path) for path in sorted(folder.rglob("*.docx")))
+            # H29a (spec §3.3): an Office file (.docx/.xlsx/.pptx, REL-061) dropped there is read through its versioned extraction
+            chunks.extend(registered_text(base, path) for path in sorted(folder.rglob("*"))
+                          if path.is_file() and path.suffix.lower() in OFFICE_SUFFIXES and not path.name.startswith(("~$", ".")))
         context[domain] = "\n\n".join(chunks)
     return context
 

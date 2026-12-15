@@ -20,7 +20,7 @@ from .gap_resolution import (
 from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
-from .source_formats import read_source
+from .source_formats import SourceFormatError, read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
 from .sources import (check_kind, already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
                       open_source_row, open_staged_row, record_candidate_versions, record_duplicate_source, source_row, stage_source)
@@ -354,9 +354,16 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     pending = [item for item in novelty["pending"] if not (item["reason"] == "modified" and item["key"] in edited)]
     results = []
     source_ids: dict[str, str] = {}
+    refused: list[dict[str, str]] = []
     for item in pending:
         source = item["path"]
-        result = sync_change(project_id, source, f"{note}; detected={item['reason']}", digest=digest, reload=True)
+        try:
+            result = sync_change(project_id, source, f"{note}; detected={item['reason']}", digest=digest, reload=True)
+        except (SourceFormatError, UnicodeDecodeError) as exc:
+            # REL-061 (D1/D2), "follow and report": a file Sentinel cannot read is listed with its named reason and the scan
+            # goes on; `stage_source` reads before it writes, so a refused file leaves no row behind.
+            refused.append(refused_source(project_id, source, exc))
+            continue
         result["detected_reason"] = item["reason"]
         results.append(result)
         source_ids[item["key"]] = str(result["source_id"])
@@ -375,6 +382,10 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
             record_duplicate_source(project_id, item["path"], source_id, frozen)
             duplicates.append({"path": item["key"], "source_id": source_id})
 
+    from .sources import unsupported_sources
+
+    # REL-061 (D3): what was refused (unreadable) or never read (PDF, images) is listed; the CLI exits 3 on a non-empty list
+    refused += unsupported_sources(base, project_language(project_id))
     if not results:
         reindex_workspace(project_id)
         update_state(project_id, phase="change_scan_completed")
@@ -391,10 +402,27 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         "detected": len(pending),
         "processed": len(results),
         "duplicate_content": duplicates,
+        **({"refused": refused} if refused else {}),
         **({"candidate_versions": candidates} if candidates else {}),
         **({"notes": notes} if (notes := [sealed_note(project_id, item) for item in novelty.get("sealed") or []] + frozen_dupes) else {}),
         "changes": results,
     }
+
+
+REFUSED_NEXT = {
+    "es": "corregilo o convertilo a .md (UTF-8, o .docx/.xlsx/.pptx válido) en 1_sources/<tipo>/ y corré /sync de nuevo",
+    "en": "fix it or convert it to .md (UTF-8, or a valid .docx/.xlsx/.pptx) in 1_sources/<kind>/ and run /sync again",
+}
+
+
+def refused_source(project_id: str, source: Path, error: Exception) -> dict[str, str]:
+    """REL-061 (D2): one scanned file Sentinel could not read, named. A bare codec error never reaches the user."""
+    language = project_language(project_id)
+    name = source.name
+    reason = (str(error) if isinstance(error, SourceFormatError) else
+              (f"{name}: no es texto UTF-8; guardalo como UTF-8 o convertilo a Markdown." if language == "es" else
+               f"{name}: not UTF-8 text; save it as UTF-8 or convert it to Markdown."))
+    return {"path": project_relative(project_id, source), "status": "unreadable", "reason": reason, "next_step": REFUSED_NEXT[language]}
 
 
 def sealed_note(project_id: str, item: dict[str, str]) -> str:
