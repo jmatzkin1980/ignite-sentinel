@@ -131,7 +131,7 @@ class ReviewFixTests(_TempRoot):
         for bad in ("../../x", "C:/other/repo/workspaces/P"):
             with self.subTest(project_id=bad):
                 result = gap_elicitation(bad, "GAP-1", {"elicitation": {}})
-                self.assertEqual(result["exit_code"], 1)
+                self.assertEqual(result["exit_code"], 3)  # rel-061 B3: the CLI code for an invalid id
                 self.assertIn("PROJECT_ID", result["error"])
 
     def test_case_insensitive_collision_is_rejected(self) -> None:

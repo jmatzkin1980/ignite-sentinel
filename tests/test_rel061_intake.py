@@ -143,7 +143,7 @@ class Ingested(SnapshotWorkspaceCase):
             path = workspace_path(P) / layout.rel("state")
         state = json.loads(path.read_text(encoding="utf-8"))
         state["project_language"] = language
-        path.write_text(json.dumps(state, indent=2), encoding="utf-8")
+        path.write_text(json.dumps(state, indent=2), encoding="utf-8")  # injects: the workspace language, to test both languages on one built workspace
 
     def test_a9_intake_texts_follow_the_workspace_language(self):
         import json

@@ -108,7 +108,7 @@ class ChangeGovernance(SnapshotWorkspaceCase):
     def test_the_refusal_reads_in_both_languages(self):
         hand_edit(SPECS)
         for language, word in (("es", "editados fuera del CLI"), ("en", "edited outside the CLI")):
-            with mock.patch.object(change_close, "_language", return_value=language):
+            with mock.patch.object(change_close, "_language", return_value=language):  # injects: both languages of one refusal without a second change walk
                 text = str(change_close._refusal(PROJECT, CID, change_close.close_gates(PROJECT, CID)))
             self.assertIn(word, text)
             self.assertIn(SPECS, text)

@@ -44,7 +44,7 @@ class ChangeOnlyClosed(SnapshotWorkspaceCase):
         changes = list_changes("BORR")
         for record in changes.values():
             record.update(status="closed", closed_at="2026-12-01T00:00:00")
-        update_state("BORR", changes=changes)
+        update_state("BORR", changes=changes)  # injects: every change closed without walking each close gate
 
     def test_c1_close_refuses_a_placeholder_closer_and_records_nothing(self) -> None:
         from sentinel.changes import list_changes

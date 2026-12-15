@@ -1466,7 +1466,7 @@ Real result of the close: `"status": "closed"`, the date, the story `US-001`, th
 
 The files of r1 handed over, a release guide the sponsor can open, r1 closed with its evidence, and r2 unblocked. Moving scope between releases, a unit that lands on a closed release and splitting a change are on [page 09](09-big-changes-in-releases.md).
 
-**Decision points.** Close a release only with real evidence; the next one starts from what it froze. If the client asks for more in a closed release, it is a change: [page 09, step 9](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release). Sentinel does not stop `/specs` or `/story-status` with `--release r1` after r1 is closed, so do not run them on it.
+**Decision points.** Close a release only with real evidence; the next one starts from what it froze. If the client asks for more in a closed release, it is a change: [page 09, step 9](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release). A closed release is read-only: `/specs`, `/backlog`, `/story-status`, `/quality`, `/trace` and `/implementation-feedback` with `--release r1` are refused (exit 4); `/status`, `/view`, `/health`, `/validate` and `/next` still work (`/next` says "Release r1 is closed" and names `/status ALTA_PROV --release r1`).
 
 ---
 

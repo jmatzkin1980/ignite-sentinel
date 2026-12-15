@@ -186,7 +186,9 @@ def register_acceptance_evidence(project_id: str, story_id: str, source: Path) -
     source, evidence_text = read_evidence_file(source)
     target_dir = layout.artifact_path(base, "acceptance_evidence_dir")
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / f"{story_id}-{source.name}"
+    from ..source_formats import target_suffix
+
+    target = target_dir / f"{story_id}-{source.stem}{target_suffix(source)}"  # extracted Office text is Markdown, not a fake .docx
     write_text(target, evidence_text)
     trace_id = add_node(
         project_id,

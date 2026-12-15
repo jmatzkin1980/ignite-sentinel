@@ -1320,8 +1320,19 @@ def _ignored_in_sources(path: Path, root: Path) -> bool:
     lock files (`~$...`), the `<stem>_media/` folders a binary's extraction fills, Sentinel's own outputs."""
     parts = path.relative_to(root).parts if path.is_relative_to(root) else path.parts[-1:]
     return (any(part.startswith(".") or part.startswith("~$") for part in parts)
-            or any(part.endswith("_media") for part in parts[:-1])
+            or any(_is_media_dir(root.joinpath(*parts[:index]), part) for index, part in enumerate(parts[:-1]))
             or path.name.endswith(SENTINEL_OUTPUT_SUFFIXES))
+
+
+def _is_media_dir(parent: Path, name: str) -> bool:
+    """`<stem>_media/` is an extraction folder only beside the Office file it came from (`<stem>.docx|.xlsx|.pptx`);
+    a client folder that merely ends in `_media` (`social_media/`) is input."""
+    from .source_formats import OFFICE_SUFFIXES, media_dir_name
+
+    if not name.endswith("_media"):
+        return False
+    stem = name[: -len("_media")]
+    return media_dir_name(stem) == name and any((parent / f"{stem}{suffix}").exists() for suffix in OFFICE_SUFFIXES)
 
 
 def iter_source_files(folder: Path) -> list[Path]:
@@ -1344,17 +1355,24 @@ UNSUPPORTED_NEXT = {
 def unsupported_sources(base: Path, language: str = "en") -> list[dict[str, str]]:
     """REL-061 (D3): the files in `1_sources/` Sentinel cannot read (PDF, images, anything outside `SUPPORTED_SUFFIXES`),
     each with path (workspace-relative), reason and next step. Read-only; shared by /sync, /doctor and /next."""
-    root = base / "1_sources"
-    if not root.is_dir():
-        return []
+    from .change_close import _closed_ids
+    from .core.state import read_state
+
+    project_id = base.name
+    closed = set(_closed_ids(read_state(project_id, {})))  # a closed change's folder is sealed history, as in the scan
     lang = language if language in UNSUPPORTED_REASON else "en"
+    roots = [root for root in source_roots(project_id) if root.is_dir()] if workspace_path(project_id) == base else \
+        [root for root in [base / "1_sources"] if root.is_dir()]
     found = []
-    for path in sorted(root.rglob("*")):
-        if not path.is_file() or path.suffix.lower() in TRACKED_SUFFIXES or _ignored_in_sources(path, root):
-            continue
-        found.append({"path": path.relative_to(base).as_posix(), "status": "unsupported",
-                      "reason": UNSUPPORTED_REASON[lang].format(name=path.name, suffix=path.suffix.lower() or "no extension"),
-                      "next_step": UNSUPPORTED_NEXT[lang]})
+    for root in roots:
+        for path in sorted(root.rglob("*")):
+            if not path.is_file() or path.suffix.lower() in TRACKED_SUFFIXES or _ignored_in_sources(path, root):
+                continue
+            if closed and key_scope(source_key(path)) in closed:
+                continue
+            found.append({"path": path.relative_to(base).as_posix(), "status": "unsupported",
+                          "reason": UNSUPPORTED_REASON[lang].format(name=path.name, suffix=path.suffix.lower() or "no extension"),
+                          "next_step": UNSUPPORTED_NEXT[lang]})
     return found
 
 

@@ -602,7 +602,7 @@ An interrupted `--apply` (a file another program holds open, such as an antiviru
 - `--promote` of a row of a closed change: refused with exit 4 (the change is read-only, see [`change`](#change)). `--version` refuses nothing for that: a linked row of a closed change is skipped and listed under `skipped` and `notes`, and the other rows get their candidate.
 - `--add`: the kind is missing or unknown; the file is not a file; a library file is added under a kind other than the folder it sits in.
 - The CLIENT is unknown (it has no `.sentinel/state/client.json`) or its library resolves outside the client folder. The next step names `/init PROJECT_ID --client CLIENT`, which creates the client. For `_own` (reserved, never passed as `--client`) the next step is `/init PROJECT_ID` with no `--client`, which creates `workspaces/_own/`.
-- The file is not UTF-8 text and not a `.docx` (a PDF, a spreadsheet, an image) → exit 3, as in `/ingest`.
+- The file is not UTF-8 text and not a valid `.docx`, `.xlsx` or `.pptx` (a PDF or an image is refused) → exit 3, as in `/ingest`.
 
 **You get.** `library_row`; for `--promote` also `project_row`; for `--version` the `candidates` per project and `confirm_with`, the commands that confirm each; `redaction` when a secret was redacted.
 

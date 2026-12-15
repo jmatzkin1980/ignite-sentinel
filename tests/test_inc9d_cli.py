@@ -119,7 +119,8 @@ class TestBacklogRefusalsInc9d(SnapshotWorkspaceCase):
     def test_d34_closed_gap_refusal_leaves_the_register_untouched(self) -> None:
         res = cli("assume", P, "--source", "input/assumptions_alta_en.json")
         self.assertEqual(res.code, 3, res.err)
-        self.assertIn(f"/gaps {P} --id GAP-USERS --disposition accepted", next_step(res.err))
+        self.assertIn(f"/resolve-gaps {P} --source ANSWERS", next_step(res.err))  # rel-061 B1: the /gaps disposition was refused
+        self.assertIn("reopened_false_premise", next_step(res.err))
         register = layout.artifact_path(workspace_path(P), "assumptions")
         self.assertFalse(register.exists() and "ASM-USERS-SCOPE" in register.read_text(encoding="utf-8"))
 

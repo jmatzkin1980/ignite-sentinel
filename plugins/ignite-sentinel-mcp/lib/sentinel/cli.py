@@ -541,6 +541,7 @@ def _run_project_command(args) -> int:
             if result.get("refused"):  # REL-061: a file the scan could not load is not a clean exit
                 from .errors import EXIT_INPUT
 
+                postflight_command(args.command, project_id, result)  # the scan's own writes are settled, not a hand edit
                 return EXIT_INPUT
         elif args.command == "gaps":
             if args.accept_kb or args.piece or args.by:

@@ -227,7 +227,7 @@ def complete_extraction(project_id: str, change_id: str = "CHG-001", skip: tuple
     from sentinel.protocols import snapshot_governed_artifact_hashes
     from sentinel.workspace import update_state
 
-    update_state(project_id, artifact_hashes=snapshot_governed_artifact_hashes(project_id))
+    update_state(project_id, artifact_hashes=snapshot_governed_artifact_hashes(project_id))  # injects: the hashes /extract's postflight records; this helper bypasses /extract
 
 
 def waive_crosses(project_id: str, change_id: str = "CHG-001", reason: str = "fuera del alcance de esta prueba",

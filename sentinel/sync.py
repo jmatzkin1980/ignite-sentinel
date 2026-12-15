@@ -355,6 +355,7 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     results = []
     source_ids: dict[str, str] = {}
     refused: list[dict[str, str]] = []
+    refused_keys: dict[str, dict[str, str]] = {}
     for item in pending:
         source = item["path"]
         try:
@@ -363,6 +364,7 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
             # REL-061 (D1/D2), "follow and report": a file Sentinel cannot read is listed with its named reason and the scan
             # goes on; `stage_source` reads before it writes, so a refused file leaves no row behind.
             refused.append(refused_source(project_id, source, exc))
+            refused_keys[str(item["key"])] = refused[-1]
             continue
         result["detected_reason"] = item["reason"]
         results.append(result)
@@ -376,6 +378,11 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     frozen = frozen_ids(project_id, load_source_manifest(project_id)) if novelty["duplicates"] else set()  # once per sync
     for item in novelty["duplicates"]:
         source_id = item["source_id"] or source_ids.get(str(item["same_as"]))
+        if not source_id and str(item["same_as"]) in refused_keys:  # a copy of a refused file is refused too, not dropped
+            first = refused_keys[str(item["same_as"])]
+            refused.append({**first, "path": item["key"], "reason": first["reason"].replace(
+                Path(first["path"]).name, Path(str(item["key"])).name)})
+            continue
         if source_id in frozen:  # 0.58.0: a sealed row takes no alias; say so instead of reporting a join
             frozen_dupes.append(frozen_duplicate_note(project_id, item["key"], source_id))
         elif source_id:
@@ -419,9 +426,12 @@ def refused_source(project_id: str, source: Path, error: Exception) -> dict[str,
     """REL-061 (D2): one scanned file Sentinel could not read, named. A bare codec error never reaches the user."""
     language = project_language(project_id)
     name = source.name
-    reason = (str(error) if isinstance(error, SourceFormatError) else
-              (f"{name}: no es texto UTF-8; guardalo como UTF-8 o convertilo a Markdown." if language == "es" else
-               f"{name}: not UTF-8 text; save it as UTF-8 or convert it to Markdown."))
+    if isinstance(error, SourceFormatError):
+        reason = (f"{name}: no se pudo leer; el archivo está dañado, vacío o no es un documento válido."
+                  if language == "es" else str(error))
+    else:
+        reason = (f"{name}: no es texto UTF-8; guardalo como UTF-8 o convertilo a Markdown." if language == "es" else
+                  f"{name}: not UTF-8 text; save it as UTF-8 or convert it to Markdown.")
     return {"path": project_relative(project_id, source), "status": "unreadable", "reason": reason, "next_step": REFUSED_NEXT[language]}
 
 
@@ -652,7 +662,8 @@ def apply_structured_gap_responses(
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     req_id = existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001"
-    result = apply_gap_responses(existing, responses, can_close=block_note is None, block_note=block_note)
+    result = apply_gap_responses(existing, responses, can_close=block_note is None, block_note=block_note,
+                                    language=project_language(project_id))
     annotate_resolution_source_types(result, source)
     language = project_language(project_id)
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))

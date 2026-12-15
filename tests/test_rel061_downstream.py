@@ -65,6 +65,19 @@ class EvidenceGateOrderTests(SnapshotWorkspaceCase):
         state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
         self.assertTrue(state["story_acceptance_evidence"]["US-001"])
 
+    def test_office_evidence_is_stored_as_markdown_and_row_points_to_it(self):
+        from h29a_support import make_docx
+
+        self._to_review()
+        evidence = make_docx(self.temp / "check.docx", ["Acceptance: the supplier is created with CUIT."])
+        code, _ = run_cli(["story-status", PID, "--story", "US-001", "--set", "Done", "--evidence", str(evidence)])
+        self.assertEqual(code, 0)
+        state = json.loads((self.ws / layout.rel("state")).read_text(encoding="utf-8"))
+        stored = state["story_acceptance_evidence"]["US-001"][-1]["path"]
+        self.assertTrue(stored.endswith("US-001-check.md"), stored)
+        self.assertTrue((self.ws / stored).is_file())
+        self.assertFalse(list((self.ws / stored).parent.glob("*.docx")))
+
     def test_non_utf8_evidence_is_input_error(self):
         self._to_review()
         evidence = self.temp / "acceptance.md"

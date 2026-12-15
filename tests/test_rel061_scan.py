@@ -86,6 +86,9 @@ class ScanDefects(ScanCase):
         folder.mkdir(parents=True, exist_ok=True)
         (folder / "acta1.md").write_text(MINUTES.format(n=1), encoding="utf-8")
         (folder / "~$lock.docx").write_bytes(b"lock")
+        from h29a_support import make_docx
+
+        make_docx(folder / "doc.docx", ["Acta: el alta exige CUIT."])
         (folder / "doc_media").mkdir()
         (folder / "doc_media" / "image1.png").write_bytes(b"\x89PNG")
         code, out, err = run_all(["sync", P])
@@ -111,6 +114,68 @@ class ScanDefects(ScanCase):
         self.assertIn("norma.pdf", check["detail"])
         self.assertIn("foto.png", check["detail"])
         self.assertNotIn("acta2.md", check["detail"])  # unreadable text is a /sync matter, not an unsupported format
+
+    def test_refused_scan_settles_its_own_writes(self):
+        folder = sources("minutes")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "acta1.md").write_text(MINUTES.format(n=1) + "Ahora el plazo es 5 dias.\n", encoding="utf-8")
+        (folder / "norma.pdf").write_bytes(b"%PDF-1.4 synthetic")
+        code, _, err = run_all(["sync", P])
+        self.assertEqual(code, 3, err)
+        from sentinel.core.state import read_state
+        from sentinel.protocols import hand_edited_artifacts
+
+        self.assertEqual(read_state(P).get("last_command"), "sync")
+        self.assertEqual(hand_edited_artifacts(P), [])
+        _, out, _ = run_all(["health", P])
+        self.assertNotIn("hand edit", out.lower())
+
+    def test_folder_ending_in_media_is_input_unless_beside_its_office_file(self):
+        social = sources("social_media")
+        social.mkdir(parents=True, exist_ok=True)
+        (social / "acta9.md").write_text(MINUTES.format(n=9), encoding="utf-8")
+        folder = sources("minutes")
+        folder.mkdir(parents=True, exist_ok=True)
+        make_xlsx(folder / "plan.xlsx")
+        (folder / "plan_media").mkdir()
+        (folder / "plan_media" / "note.md").write_text("extracted", encoding="utf-8")
+        from sentinel.sources import iter_source_files
+
+        names = {p.name for p in iter_source_files(sources())}
+        self.assertIn("acta9.md", names)
+        self.assertIn("plan.xlsx", names)
+        self.assertNotIn("note.md", names)
+
+    def test_pdf_in_an_open_changes_sources_is_listed_and_the_scan_exits_3(self):
+        from sentinel.sources import unsupported_sources
+
+        change = workspace_path(P) / "4_changes" / "CHG-001" / "1_sources" / "minutes"
+        change.mkdir(parents=True, exist_ok=True)
+        (change / "norma.pdf").write_bytes(b"%PDF-1.4 synthetic")
+        run_ok(["ingest", P, "--source", str(INC9B / "request_alta_en.md"), "--change"])  # opens CHG-001 through the command
+        found = [i["path"] for i in unsupported_sources(workspace_path(P))]
+        self.assertTrue(any(f.endswith("CHG-001/1_sources/minutes/norma.pdf") for f in found), found)
+        code, _, err = run_all(["sync", P])
+        self.assertEqual(code, 3, err)
+
+    def test_duplicate_of_a_refused_file_is_refused_too(self):
+        folder = sources("minutes")
+        folder.mkdir(parents=True, exist_ok=True)
+        (folder / "a.md").write_bytes(b"Acta: proveedor \xff\xfe\x80 invalido\n")
+        (folder / "b.md").write_bytes(b"Acta: proveedor \xff\xfe\x80 invalido\n")
+        _, out, _ = run_all(["sync", P])
+        names = {Path(r["path"]).name for r in json.loads(out)["refused"]}
+        self.assertEqual(names, {"a.md", "b.md"})
+
+    def test_refused_reason_is_spanish_in_an_es_project(self):
+        from sentinel.sync import refused_source
+        from sentinel.source_formats import SourceFormatError
+        from unittest import mock
+
+        with mock.patch("sentinel.sync.project_language", return_value="es"):
+            item = refused_source(P, sources("minutes", "x.docx"), SourceFormatError("x.docx: not a valid Word document"))
+        self.assertIn("x.docx", item["reason"])
+        self.assertNotIn("valid Word", item["reason"])
 
     def test_office_suffixes_are_tracked_and_read_by_the_triage_folder_scan(self):
         from sentinel.source_formats import SUPPORTED_SUFFIXES
