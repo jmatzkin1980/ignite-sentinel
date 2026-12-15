@@ -277,7 +277,7 @@ def _placeholder_refusal(args):
     """H29-09: a free-text flag holding only a placeholder (`"..."`, `<reason>`) is never the BA's words."""
     from .core.text import is_placeholder
 
-    for name in ("reason", "ba", "tech", "evidence"):
+    for name in ("reason", "ba", "tech", "evidence", "by"):  # C1: the closer of `/change --close` is a name too
         value = getattr(args, name, None)
         if isinstance(value, str) and value.strip() and is_placeholder(value):  # empty = flag absent (some defaults are "")
             from .errors import InputError
@@ -538,6 +538,10 @@ def _run_project_command(args) -> int:
                     if notice:
                         print(f"sentinel warning: {notice}", file=sys.stderr)
             print_json(result)
+            if result.get("refused"):  # REL-061: a file the scan could not load is not a clean exit
+                from .errors import EXIT_INPUT
+
+                return EXIT_INPUT
         elif args.command == "gaps":
             if args.accept_kb or args.piece or args.by:
                 from .errors import InputError

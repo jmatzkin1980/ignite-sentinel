@@ -257,6 +257,11 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     source_findings = registry_warnings(sources)
     gate_matrix.append({"gate": "sources", "state": "OPEN" if source_findings else "CLEAN", "blocks": False})
     warnings.extend(source_findings)
+    from .sources import unsupported_sources  # REL-061 (D3): files in 1_sources/ Sentinel cannot read: needs attention, never blocking
+
+    prefix = "No se cargó" if project_language(project_id) == "es" else "Not loaded"
+    warnings.extend(f"{prefix}: {item['path']}. {item['reason']} {item['next_step']}"
+                    for item in unsupported_sources(base, project_language(project_id)))
 
     projection = assumptions_projection(project_id)
     risky = list((projection.get("summary") or {}).get("test_before_advancing_ids", []))
@@ -319,7 +324,51 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
         if result["changes"] and not layout.artifact_path(base, "requirements").exists():
             # a change-only workspace has no project to ingest or write a PRD for: the next step is the change's
             result["next_step"] = _first_change_step(result["changes"])
+        elif not result["changes"] and state.get("changes") and not layout.artifact_path(base, "requirements").exists():
+            result["next_step"] = _all_changes_closed_step(project_id)  # C2: no open change and no project: open a new change
+    if (closed := _closed_release_step(project_id, release)) is not None:
+        result["next_step"] = closed  # D-2 tail: a closed release has nothing left to derive
     return result
+
+
+ALL_CLOSED_TEXT = {
+    "en": ("Open a new change", "Every change of {pid} is closed (read-only) and the workspace has no project requirement. "
+           "Open a new change with /ingest {pid} --source PATH --change."),
+    "es": ("Abrir un cambio nuevo", "Todos los cambios de {pid} están cerrados (de solo lectura) y el workspace no tiene requerimiento de proyecto. "
+           "Abrí un cambio nuevo con /ingest {pid} --source PATH --change."),
+}
+RELEASE_CLOSED_TEXT = {
+    "en": ("Release {rid} is closed", "{rid} is closed ({date}): it is read-only; nothing to derive. Check the next release or open a change."),
+    "es": ("{rid} está cerrada", "{rid} está cerrada ({date}): es de solo lectura; no hay nada que derivar. Mirá la release siguiente o abrí un cambio."),
+}
+
+
+def _all_changes_closed_step(project_id: str) -> dict[str, Any]:
+    """C2: reuses the `ingest` key (the step is loading a new request); the command opens a change, never the closed one."""
+    title, text = ALL_CLOSED_TEXT[project_language(project_id)]
+    command = f"/ingest {project_id} --source PATH --change"
+    return {"key": "ingest", "title": title, "text": text.format(pid=project_id), "command": command,
+            "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
+
+
+def _closed_release_step(project_id: str, release: str | None) -> dict[str, Any] | None:
+    """D-2 tail: the scoped release is closed (the series partition's `closed` map, as `release_scope._refuse_closed_release`
+    reads it): a terminal step pointing at `/status`, never `handoff`."""
+    from .core.io import read_json
+    from .release_scope import active_main
+    from .series_scope import series_file
+
+    if not release or active_main() is None:
+        return None
+    partition = read_json(series_file(Path(active_main()), "series_partition", None), None)
+    closed = ((partition or {}).get("closed") or {}) if isinstance(partition, dict) else {}
+    if release not in closed:
+        return None
+    title, text = RELEASE_CLOSED_TEXT[project_language(project_id)]
+    command = f"/status {project_id} --release {release}"
+    return {"key": "release_closed", "title": title.format(rid=release),
+            "text": text.format(rid=release, date=str((closed[release] or {}).get("date", ""))), "command": command,
+            "needs_input": [], "skill": skill_for_command(command)}
 
 
 def _active_release() -> str | None:
@@ -832,6 +881,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
                              first_orphan=scope.get("first_orphan", "ID"))
     command = release_scoped_command(command)
     text = text.replace("PROJECT_ID", project_id)  # IMP-435 (A-36): the real id, never the placeholder
+    text = release_scoped_text(text, project_id)  # C4: the sentence names the same `--release rN` as the command
     if (notice := (state.get("prose_notice") or {}).get("notice")) and key != "ingest":
         text += " " + str(notice)  # IMP-435 (A-01): what the last note changed nothing of, said again where the BA looks
     language = project_language(project_id)
@@ -1680,6 +1730,20 @@ def release_scoped_command(command: str) -> str:
     return f"{command} --release {release}" if verb in RELEASE_COMMANDS else command
 
 
+def release_scoped_text(text: str, project_id: str) -> str:
+    """C4: inside a release scope, every `/verb PROJECT` of a sentence that `release_scoped_command` scopes keeps `--release rN`."""
+    import re
+
+    from .commands import RELEASE_COMMANDS
+    from .release_scope import active_release
+
+    release = active_release()
+    if not release:
+        return text
+    verbs = "|".join(re.escape(verb) for verb in sorted(RELEASE_COMMANDS))
+    return re.sub(rf"(?<![\w/])/({verbs}) {re.escape(project_id)}(?! --release)(?! --change)(?!\w)", rf"\g<0> --release {release}", text)
+
+
 HEALTH_FIX_TITLES = {
     "en": {
         "reindex": "Index what the last commands recorded",
@@ -1741,7 +1805,10 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
         findings = collected["findings"]
         only_backlog = bool(findings) and all(finding in collected["remediated_by_backlog"] for finding in findings)
     frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
-    text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
+    if only_backlog and not command.startswith("/backlog"):  # D-5 tail: only /backlog remains: it regenerates past the DIRTY gate
+        command = f"/backlog {project_id}"
+    command = release_scoped_command(command)  # C4: the health fix keeps `--release rN` as every other step
+    text = release_scoped_text(frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}"), project_id)
     titles = HEALTH_FIX_TITLES[language]
     text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     return {"key": "health", "title": titles.get(first["kind"], titles["other"]),

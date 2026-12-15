@@ -77,7 +77,6 @@ class ScanDefects(ScanCase):
         self.assertIn(".docx/.xlsx/.pptx", refused["norma.pdf"]["next_step"])
         self.assertIn("1_sources/", refused["norma.pdf"]["next_step"])
 
-    @unittest.expectedFailure  # needs `if result.get("refused"): return EXIT_INPUT` after print_json in cli.py (sync branch)
     def test_scan_exits_3_when_something_was_refused(self):
         code, _, err = self.scan()
         self.assertEqual(code, 3, err)
