@@ -272,7 +272,7 @@ workspaces/<CLIENT>/projects/<PROJECT_ID>/
 | `.sentinel/cache/series/r<n>/` | The mirror a command runs in when you pass `--release rN`. | Sentinel | Never edit by hand | Release commands |
 | `.sentinel/cache/memory/` | The retrieval index. See [below](#sentinelcachememory) and [Traceability and memory](17-traceability-and-memory.md). | `/retrieve` | Disposable | `/ingest`, `/sync`, `/resolve-gaps`, `/self-review`, `/reindex`, and most commands that write an artifact (they index it as they write it) |
 | `.sentinel/cache/originals/<F-NN>/` | The original of a file in `1_sources/` that Sentinel redacted in place because it held a secret. It never leaves your machine. | You, if you must see the original | Never commit, never share | Every command that registers a source |
-| `.sentinel/state/extracted/<F-NN>.md` | The text extraction of a `.docx` you dropped into `1_sources/` (the only binary format Sentinel reads; a PDF is not read), with its images in `<F-NN>_media/`. Citations are checked against it, so it is versioned. | Sentinel, citations | Never edit | Every command that registers such a source |
+| `.sentinel/state/extracted/<F-NN>.md` | The text extraction of a `.docx`, `.xlsx` or `.pptx` you dropped into `1_sources/` (the binary formats Sentinel reads; a PDF is not read), with the images of a `.docx` in `<F-NN>_media/`. Citations are checked against it, so it is versioned. | Sentinel, citations | Never edit | Every command that registers such a source |
 
 ### What the workspace `.gitignore` ignores
 

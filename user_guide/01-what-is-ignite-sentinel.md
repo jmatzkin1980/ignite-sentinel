@@ -170,7 +170,7 @@ What to know before you do it:
 - **The old documents do not close questions.** The questions of the project stay open until someone answers them, with the source cited. The interview script still holds them; an answer can be one line and a citation.
 - **A mature brief is not rewritten.** If the request is a long brief whose rules, criteria, stories or decisions already carry numbered ids, the assistant offers to go through it element by element after the first answers; see [New source midway](10-new-source-midway.md).
 - **The existing system.** If its code is on your machine, ask the assistant to read it (`/harvest`); see [Open a change](07-open-a-change.md).
-- **The request goes in first.** A scan (`/sync ALTA_PROV`), a `/sync --source` or a `/harvest` before the first `/ingest` does not do its work; load the request, then the rest. **Text only:** Sentinel reads `.md`, `.txt`, `.html`, `.htm` and `.docx`; a PDF, a spreadsheet, slides or an image is refused and must be converted first. See [Loading files went wrong](13-when-something-went-wrong.md#loading-files-went-wrong).
+- **The request goes in first.** A scan (`/sync ALTA_PROV`), a `/sync --source` or a `/harvest` before the first `/ingest` is refused (exit 4) and names the `/ingest` to run; load the request, then the rest. **Text and Office files:** Sentinel reads `.md`, `.txt`, `.html`, `.htm`, `.docx`, `.xlsx` and `.pptx`; a PDF or an image is refused and must be converted first. See [Loading files went wrong](13-when-something-went-wrong.md#loading-files-went-wrong).
 
 ## Good to know
 
