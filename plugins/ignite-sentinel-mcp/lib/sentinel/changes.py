@@ -78,6 +78,29 @@ def is_change_only(project_id: str) -> bool:
     return bool(list_changes(project_id))
 
 
+def open_change_ids(project_id: str) -> list[str]:
+    """C2: the changes still open (a closed change is read-only and never the target a refusal or `/next` names)."""
+    from .change_close import is_closed
+
+    state = read_state(project_id)
+    return sorted(cid for cid in list_changes(project_id) if not is_closed(state, cid))
+
+
+def refuse_all_changes_closed(project_id: str, command: str, artifact: str | None = None) -> None:
+    """C2: a change-only workspace whose every change is closed: say so and point to opening a new one (`/ingest --change`)."""
+    if not list_changes(project_id) or open_change_ids(project_id):
+        return
+    what = artifact or "requirements"
+    target = f"{project_id} sólo tiene cambios y todos están cerrados" if refusal_language(project_id) == "es" else \
+        f"{project_id} only has changes and every one is closed"
+    es = refusal_language(project_id) == "es"
+    raise GateRefusal(
+        f"{target} (de solo lectura): no hay {what} del proyecto para /{command}; abrí un cambio nuevo" if es
+        else f"{target} (read-only): there is no project {what} for /{command}; open a new change",
+        next_step=f"/ingest {project_id} --source PATH --change",
+    )
+
+
 def refuse_change_only_deliverable(project_id: str, command: str, artifact: str) -> None:
     """IMP-386: a workspace that only holds changes has no project brief or gaps to view or export."""
     if artifact.lower() in REVIEW_DELIVERABLES:  # IMP-412: a review view is always of one change
@@ -87,7 +110,8 @@ def refuse_change_only_deliverable(project_id: str, command: str, artifact: str)
         return
     if not is_change_only(project_id):
         return
-    open_changes = sorted(list_changes(project_id))
+    refuse_all_changes_closed(project_id, command, artifact)
+    open_changes = open_change_ids(project_id)
     if open_changes:
         es = refusal_language(project_id, open_changes[0]) == "es"
         raise GateRefusal(
@@ -101,7 +125,8 @@ def refuse_change_only_specs(project_id: str, command: str = "specs") -> None:
     """IMP-388/393: a workspace that only holds changes has no project requirements to derive specs or a backlog from."""
     if layout.artifact_path(workspace_path(project_id), "requirements").exists():
         return
-    open_changes = sorted(list_changes(project_id))
+    refuse_all_changes_closed(project_id, command, layout.rel("requirements"))
+    open_changes = open_change_ids(project_id)
     if open_changes:
         es = refusal_language(project_id, open_changes[0]) == "es"
         raise GateRefusal(
@@ -364,9 +389,14 @@ def ingest_change(project_id: str, source: Path) -> dict:
     for open_id, entry in list_changes(project_id).items():
         if (entry.get("origin") == source.name
                 or (in_place_key and entry.get("source") == source.resolve().relative_to(base.resolve()).as_posix())):
+            from .core.text import project_language
+
+            es = project_language(project_id) == "es"  # H29a-A9: the refusal speaks the workspace language
             raise GateRefusal(
-                f"{source.name} ya está abierto como {open_id} en {project_id}",
-                next_step=f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo.",
+                f"{source.name} ya está abierto como {open_id} en {project_id}" if es
+                else f"{source.name} is already open as {open_id} in {project_id}",
+                next_step=(f"Seguí ese cambio con /gaps {project_id} --change {open_id}; para un cambio nuevo usá otro archivo." if es
+                           else f"Follow that change with /gaps {project_id} --change {open_id}; for a new change use another file."),
             )
     if in_place_key is not None:
         # review 10a (minor 7): a request dropped in a change's folder belongs to that change (spec §5); a folder that is

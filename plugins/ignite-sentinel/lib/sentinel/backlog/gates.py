@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from ..errors import InputError  # IMP-302: typed errors
+from ..source_formats import SourceFormatError, read_source
 
 from pathlib import Path
 from typing import Any
@@ -30,6 +31,7 @@ def evaluate_story_gates(
     project_id: str,
     story: dict[str, Any],
     readiness_item: dict[str, Any] | None = None,
+    pending_evidence: list[dict[str, str]] | None = None,
 ) -> dict[str, Any]:
     story_id = str(story.get("id") or story.get("story_id") or "")
     readiness = readiness_item or {}
@@ -43,7 +45,7 @@ def evaluate_story_gates(
     readiness_label = str(readiness.get("readiness", story.get("readiness", "")))
     ac_classes = {str(item.get("classification", "")).strip() for item in acceptance if isinstance(item, dict)}
     blocking_gaps = blocking_gaps_for_trace(project_id, trace)
-    evidence = acceptance_evidence_for_story(project_id, story_id)
+    evidence = acceptance_evidence_for_story(project_id, story_id) + list(pending_evidence or [])  # C3: evidence not recorded yet
     story_quality = story_quality_for_story(project_id, story_id)
     implementation_feedback = open_feedback_for_story(project_id, story_id)
 
@@ -168,15 +170,26 @@ def story_quality_for_story(project_id: str, story_id: str) -> dict[str, Any]:
     return {}
 
 
-def register_acceptance_evidence(project_id: str, story_id: str, source: Path) -> dict[str, str]:
-    base = workspace_path(project_id)
+def read_evidence_file(source: Path) -> tuple[Path, str]:
+    """C3: the evidence file, checked before anything is recorded; a missing or non-UTF-8 file is an InputError (exit 3)."""
     source = source.resolve()
     if not source.exists() or not source.is_file():
         raise InputError(f"Acceptance evidence file does not exist: {source}")
+    try:
+        return source, read_source(source).text  # the same reader and refusal /ingest uses
+    except SourceFormatError as exc:
+        raise InputError(str(exc)) from exc
+
+
+def register_acceptance_evidence(project_id: str, story_id: str, source: Path) -> dict[str, str]:
+    base = workspace_path(project_id)
+    source, evidence_text = read_evidence_file(source)
     target_dir = layout.artifact_path(base, "acceptance_evidence_dir")
     target_dir.mkdir(parents=True, exist_ok=True)
-    target = target_dir / f"{story_id}-{source.name}"
-    write_text(target, source.read_text(encoding="utf-8"))
+    from ..source_formats import target_suffix
+
+    target = target_dir / f"{story_id}-{source.stem}{target_suffix(source)}"  # extracted Office text is Markdown, not a fake .docx
+    write_text(target, evidence_text)
     trace_id = add_node(
         project_id,
         "EV",

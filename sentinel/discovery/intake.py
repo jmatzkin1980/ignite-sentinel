@@ -15,8 +15,10 @@ from ..injection import shield_source
 from ..knowledge.ledger import materialize_knowledge_ledger
 from ..memory import ContextBroker, index_context_folders
 from ..secrets_scan import registered_text
+from ..source_formats import OFFICE_SUFFIXES
 from ..source_registry import write_source_log
-from ..sources import in_sources, load_source_manifest, mark_source_processed, open_source_row, open_staged_row, source_log_path, stage_source
+from ..sources import (in_sources, load_source_manifest, mark_source_processed, open_source_row, open_staged_row, request_kind_notice,
+                       source_log_path, stage_source)
 from ..workspace import ensure_workspace, load_config, read_state, update_state, workspace_path
 
 from .detection import METRIC_RE, detect_unit_anchored_gaps, gap_question_warnings, requirement_sentences, split_evidence_sentences
@@ -73,12 +75,16 @@ def _supersede_previous_request(project_id: str, previous_raw: str, source_id: s
     `pending_version_of`) keeps the previous copy (a free name, never overwritten), so the previous row is superseded;
     0.5x overwrote that copy in place. A replace by another file (a series of requests) supersedes nothing, as before.
     The decided rules are reconciled by the replace itself (`reconcile_replace`), not by `/sources --superseded-by`."""
-    from ..source_registry import find_row, row_for_path, update_row
+    from ..source_registry import find_row, row_for_path, rows_for_path, update_row
     from ..sources import save_source_manifest
 
     manifest = load_source_manifest(project_id)
     previous = row_for_path(manifest, previous_raw)
     new = find_row(manifest, source_id)
+    if previous is None and new is not None:
+        # H29a-A8: a primary hand-edited in place leaves two rows on the path, so the short path of the state is ambiguous
+        # (R47); the row the new one is a candidate version of, when that is one of the rows the path names, is the previous
+        previous = next((r for r in rows_for_path(manifest, previous_raw) if str(r.get("id")) == str(new.get("pending_version_of"))), None)
     if (previous is None or new is None or str(new.get("pending_version_of") or "") != str(previous.get("id"))
             or previous.get("validity", "current") != "current"):
         return
@@ -94,9 +100,14 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
     if change:
         # IMP-382: a change opens beside the project; replacing the primary requirement is another act.
         if replace:
+            from ..core.text import project_language
+
+            es = project_language(project_id) == "es"  # H29a-A9: the refusal speaks the workspace language
             raise InputError(
-                "--change y --replace no van juntos: un cambio no reemplaza el requerimiento principal.",
-                next_step=f"Quitá uno: /ingest {project_id} --source {source.as_posix()} --change, o sin --change para reemplazar.",
+                "--change y --replace no van juntos: un cambio no reemplaza el requerimiento principal." if es
+                else "--change and --replace do not go together: a change does not replace the primary requirement.",
+                next_step=(f"Quitá uno: /ingest {project_id} --source {source.as_posix()} --change, o sin --change para reemplazar." if es
+                           else f"Drop one: /ingest {project_id} --source {source.as_posix()} --change, or without --change to replace."),
             )
         from ..changes import ingest_change
 
@@ -390,6 +401,7 @@ def ingest(project_id: str, source: Path, replace: bool = False, change: bool = 
         ),
         "context_pack": focus_pack.get("path"),
         "replaced": replaced,
+        **({"kind_notice": notice} if (notice := request_kind_notice(project_id, source, source_id)) else {}),
     }
 
 
@@ -1144,8 +1156,9 @@ def load_domain_context(base: Path) -> dict[str, str]:
             for pattern in ("*.md", "*.txt", "*.html", "*.htm"):
                 for path in sorted(folder.rglob(pattern)):
                     chunks.append(path.read_text(encoding="utf-8"))
-            # H29a (spec §3.3): a .docx dropped there is read through its versioned extraction
-            chunks.extend(registered_text(base, path) for path in sorted(folder.rglob("*.docx")))
+            # H29a (spec §3.3): an Office file (.docx/.xlsx/.pptx, REL-061) dropped there is read through its versioned extraction
+            chunks.extend(registered_text(base, path) for path in sorted(folder.rglob("*"))
+                          if path.is_file() and path.suffix.lower() in OFFICE_SUFFIXES and not path.name.startswith(("~$", ".")))
         context[domain] = "\n\n".join(chunks)
     return context
 

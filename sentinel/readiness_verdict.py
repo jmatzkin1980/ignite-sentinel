@@ -257,6 +257,11 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
     source_findings = registry_warnings(sources)
     gate_matrix.append({"gate": "sources", "state": "OPEN" if source_findings else "CLEAN", "blocks": False})
     warnings.extend(source_findings)
+    from .sources import unsupported_sources  # REL-061 (D3): files in 1_sources/ Sentinel cannot read: needs attention, never blocking
+
+    prefix = "No se cargó" if project_language(project_id) == "es" else "Not loaded"
+    warnings.extend(f"{prefix}: {item['path']}. {item['reason']} {item['next_step']}"
+                    for item in unsupported_sources(base, project_language(project_id)))
 
     projection = assumptions_projection(project_id)
     risky = list((projection.get("summary") or {}).get("test_before_advancing_ids", []))
@@ -319,7 +324,51 @@ def build_readiness_verdict(project_id: str, release: str | None = None, *, heal
         if result["changes"] and not layout.artifact_path(base, "requirements").exists():
             # a change-only workspace has no project to ingest or write a PRD for: the next step is the change's
             result["next_step"] = _first_change_step(result["changes"])
+        elif not result["changes"] and state.get("changes") and not layout.artifact_path(base, "requirements").exists():
+            result["next_step"] = _all_changes_closed_step(project_id)  # C2: no open change and no project: open a new change
+    if (closed := _closed_release_step(project_id, release)) is not None:
+        result["next_step"] = closed  # D-2 tail: a closed release has nothing left to derive
     return result
+
+
+ALL_CLOSED_TEXT = {
+    "en": ("Open a new change", "Every change of {pid} is closed (read-only) and the workspace has no project requirement. "
+           "Open a new change with /ingest {pid} --source PATH --change."),
+    "es": ("Abrir un cambio nuevo", "Todos los cambios de {pid} están cerrados (de solo lectura) y el workspace no tiene requerimiento de proyecto. "
+           "Abrí un cambio nuevo con /ingest {pid} --source PATH --change."),
+}
+RELEASE_CLOSED_TEXT = {
+    "en": ("Release {rid} is closed", "{rid} is closed ({date}): it is read-only; nothing to derive. Check the next release or open a change."),
+    "es": ("{rid} está cerrada", "{rid} está cerrada ({date}): es de solo lectura; no hay nada que derivar. Mirá la release siguiente o abrí un cambio."),
+}
+
+
+def _all_changes_closed_step(project_id: str) -> dict[str, Any]:
+    """C2: reuses the `ingest` key (the step is loading a new request); the command opens a change, never the closed one."""
+    title, text = ALL_CLOSED_TEXT[project_language(project_id)]
+    command = f"/ingest {project_id} --source PATH --change"
+    return {"key": "ingest", "title": title, "text": text.format(pid=project_id), "command": command,
+            "needs_input": placeholder_flags(command), "skill": skill_for_command(command)}
+
+
+def _closed_release_step(project_id: str, release: str | None) -> dict[str, Any] | None:
+    """D-2 tail: the scoped release is closed (the series partition's `closed` map, as `release_scope._refuse_closed_release`
+    reads it): a terminal step pointing at `/status`, never `handoff`."""
+    from .core.io import read_json
+    from .release_scope import active_main
+    from .series_scope import series_file
+
+    if not release or active_main() is None:
+        return None
+    partition = read_json(series_file(Path(active_main()), "series_partition", None), None)
+    closed = ((partition or {}).get("closed") or {}) if isinstance(partition, dict) else {}
+    if release not in closed:
+        return None
+    title, text = RELEASE_CLOSED_TEXT[project_language(project_id)]
+    command = f"/status {project_id} --release {release}"
+    return {"key": "release_closed", "title": title.format(rid=release),
+            "text": text.format(rid=release, date=str((closed[release] or {}).get("date", ""))), "command": command,
+            "needs_input": [], "skill": skill_for_command(command)}
 
 
 def _active_release() -> str | None:
@@ -448,6 +497,60 @@ NEXT_STEPS: dict[str, tuple[str, str, str]] = {
                 "/validate {pid}"),
 }
 
+# H29a-A9: the steps below were English-only in a Spanish project; `(title, text)` per key, same placeholders as `NEXT_STEPS`
+NEXT_STEPS_ES: dict[str, tuple[str, str]] = {
+    "ingest": ("Cargar el requerimiento inicial", "Corré /ingest PROJECT_ID --source PATH."),
+    "brief_settings": ("Confirmar los ajustes del brief",
+                       "Este proyecto compila el brief v2. Confirmá una vez su perfil y su génesis con /brief; los valores "
+                       "sugeridos salen del pedido, así que revisalos primero."),
+    "resolve_blocking": ("Esperando las respuestas del cliente",
+                         "Mandale al cliente el guion de entrevista (/export --artifact gaps --format interview) y corré "
+                         "/resolve-gaps cuando vuelvan las respuestas."),
+    "crosses": ("Registrar los cruces del pedido",
+                "Cruzá el pedido consigo mismo y con el prototipo, citando cada lado textualmente, y registralo. Falta: {missing}."),
+    "extract_inventory": ("Inventariar el pedido",
+                          "El pedido tiene reglas, criterios e historias con id: inventarialo elemento por elemento."),
+    "extract_proposals": ("Proponer la extracción",
+                          "Escribí una propuesta citada por cada elemento pendiente de la hoja de trabajo y registrala."),
+    "extract_confirm": ("Confirmar la extracción",
+                        "Confirmá las propuestas; una marcada se confirma de a una."),
+    "extract_orphans": ("Sacar lo que salió del pedido",
+                        "Algunas filas EARS citan un elemento que ya no está en el pedido: sacá cada una con su motivo."),
+    "extract_verify": ("Verificar una muestra de la extracción",
+                       "Volvé a leer una muestra de los elementos confirmados contra el pedido."),
+    "fix_brief": ("Arreglar lo que frenó el brief",
+                  "Resolvé lo que reportó /brief (umbral, autocorrección o implementabilidad) y corré /brief de nuevo."),
+    "specs": ("Preparar el PRD y las specs", "Corré /specs PROJECT_ID."),
+    "fix_specs": ("Subir las specs por encima del umbral",
+                  "Cerrá los gaps que reportó la preparación de las specs y corré /specs de nuevo."),
+    "backlog": ("Preparar el backlog", "Corré /backlog PROJECT_ID."),
+    "quality": ("Revisar el backlog",
+                "Corré /quality PROJECT_ID y arreglá las historias que no pasan la Definition of Ready."),
+    "resolve_gaps": ("Resolver los gaps pendientes",
+                     "No hay ningún gap bloqueante abierto. Cerrá los que queden si podés, o seguí: corré /brief y después /specs."),
+    "brief": ("Generar el Project Brief", "Corré /brief PROJECT_ID."),
+    "brief_missing": ("Regenerar el project brief",
+                      "Falta el project brief aunque el proyecto ya pasó por él; regeneralo antes de seguir."),
+    "handoff": ("Validar y entregar",
+                "El backlog y su chequeo de calidad están hechos. Corré /validate, exportá lo que entregás con /export "
+                "y seguí cada historia con /story-status."),
+}
+SPECS_WITH_OPEN_GAPS_ES = (
+    " No hay ningún gap bloqueante abierto: /specs no espera a los demás gaps. Cerralos con /resolve-gaps cuando lleguen "
+    "las respuestas, o dejalos marcados como pendientes."
+)
+ASSUMED_BLOCKING_NOTE_ES = (
+    " Hay un supuesto registrado para {ids}: mantiene el trabajo visible pero nunca desbloquea. Para seguir sin el "
+    "cliente, confirmá la respuesta a tu nombre con /resolve-gaps (Decision status: confirmed, Owner / source: vos)."
+)
+CHANGE_CONFIRMATION_STEP_ES = (
+    "Confirmar un cambio tardío",
+    "Un cambio tardío espera tu decisión: {ids}. Leé cada uno en gaps.md (se citan la nota y el ítem que cambia), "
+    "después aceptalo para aplicar el cambio o rechazalo si fue una falsa alarma.",
+)
+VERSION_TITLE = {"en": "Confirm a new version of a source", "es": "Confirmar una versión nueva de una fuente"}
+
+
 SPECS_WITH_OPEN_GAPS = (
     " No blocking gap is open: /specs does not wait for the other gaps. Close them with /resolve-gaps whenever the "
     "answers arrive, or leave them marked as pending."
@@ -530,6 +633,22 @@ def first_hand_edited_source(project_id: str) -> dict[str, Any] | None:
         result.update(linked=True, missing=bool(item.get("missing")), library_id=str(item.get("library_id")),
                       client=workspace_path(project_id).parent.parent.name)
     return result
+
+
+def first_unconfirmed_version(project_id: str) -> dict[str, str] | None:
+    """H29a-A7: the first current row of the project that is a candidate new version of another (`pending_version_of`:
+    the same path with new content, or a library version), with the command that confirms it. The change's own rows are
+    asked by `/next --change` (`change_versions`); both share `registry_summary` and `version_sentence`."""
+    from .source_registry import PROJECT_SCOPE, find_row, in_scope, registry_summary
+    from .sources import load_source_manifest
+
+    manifest = load_source_manifest(project_id)
+    for item in registry_summary(manifest)["unconfirmed_versions"]:
+        row = find_row(manifest, str(item["id"]))
+        if row is not None and row.get("validity", "current") == "current" and in_scope(row, PROJECT_SCOPE):
+            return {"id": str(item["id"]), "version_of": str(item["version_of"]),
+                    "command": f"/sources {project_id} --id {item['version_of']} --superseded-by {item['id']}"}
+    return None
 
 
 def first_unsorted_source(project_id: str) -> str | None:
@@ -666,6 +785,9 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         key = "unsorted_source"  # H29a (spec §3.2.3): a file waiting at the root of 1_sources/ is given a kind first
     elif (hand_edit := first_hand_edited_source(project_id)) is not None:
         key = "hand_edit"  # H29a (spec §7): after the unsorted files, before the pipeline step
+    elif (version := first_unconfirmed_version(project_id)) is not None:
+        key = "hand_edit"  # H29a-A7: a candidate new version of a source (`pending_version_of`) waits for its confirmation
+        hand_edit = {"version": version}
     elif (settings := unconfirmed_brief_settings(project_id)) is not None:
         key = "brief_settings"
     elif (overlap_ids := open_overlap_question_ids(project_id)):
@@ -705,6 +827,8 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     else:
         key = "brief"
     title, text, command = NEXT_STEPS[key]
+    if project_language(project_id) == "es" and key in NEXT_STEPS_ES:
+        title, text = NEXT_STEPS_ES[key]
     if key == "coverage_question":
         title, text = COVERAGE_TEXT[project_language(project_id)]
         text = text.format(ids=", ".join(coverage_ids))
@@ -715,7 +839,12 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
         title, text = UNSORTED_TEXT[project_language(project_id)]
         text = text.format(id=unsorted_id)
         command = command.replace("{id}", str(unsorted_id))
-    if key == "hand_edit" and hand_edit is not None:
+    if key == "hand_edit" and hand_edit is not None and hand_edit.get("version"):
+        version = hand_edit["version"]
+        title = VERSION_TITLE[project_language(project_id)]
+        text = version_sentence(project_id, version, project_language(project_id) == "es")
+        command = version["command"]
+    elif key == "hand_edit" and hand_edit is not None:
         title, text = HAND_EDIT_TEXT[project_language(project_id)]
         if hand_edit.get("linked"):
             title, text = (LINKED_MISSING_TEXT if hand_edit.get("missing") else LINKED_EDIT_TEXT)[project_language(project_id)]
@@ -729,15 +858,18 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
     if key == "health":  # IMP-441 (D-25): es/en, and true: with no finding to name, /backlog and /quality still refuse
         title, text = HEALTH_TEXT[project_language(project_id)]["plain"]
     if key == "specs" and (counts.get("open") or counts.get("answered") or counts.get("partially_closed")):
-        text += SPECS_WITH_OPEN_GAPS
+        text += SPECS_WITH_OPEN_GAPS_ES if project_language(project_id) == "es" else SPECS_WITH_OPEN_GAPS
     changes = [gap_id for gap_id in verdict.get("blocking_open", []) if str(gap_id).startswith("GAP-CHG-")]
     if key == "resolve_blocking" and changes:
         # IMP-337: a late change waits for the BA, not for the client.
         title, text, command = CHANGE_CONFIRMATION_STEP
+        if project_language(project_id) == "es":
+            title, text = CHANGE_CONFIRMATION_STEP_ES
         text = text.format(ids=", ".join(changes))
         command = command.replace("{gap}", changes[0])
     if key == "resolve_blocking" and assumed_blocking:
-        text += ASSUMED_BLOCKING_NOTE.format(ids=", ".join(assumed_blocking))
+        text += (ASSUMED_BLOCKING_NOTE_ES if project_language(project_id) == "es" else ASSUMED_BLOCKING_NOTE).format(
+            ids=", ".join(assumed_blocking))
     proposal = settings or {}
     scope: dict[str, str] = {}
     if key in PROJECT_SCOPE_KEYS:
@@ -749,6 +881,7 @@ def _decide_step(project_id: str, state: dict[str, Any], verdict: dict[str, Any]
                              first_orphan=scope.get("first_orphan", "ID"))
     command = release_scoped_command(command)
     text = text.replace("PROJECT_ID", project_id)  # IMP-435 (A-36): the real id, never the placeholder
+    text = release_scoped_text(text, project_id)  # C4: the sentence names the same `--release rN` as the command
     if (notice := (state.get("prose_notice") or {}).get("notice")) and key != "ingest":
         text += " " + str(notice)  # IMP-435 (A-01): what the last note changed nothing of, said again where the BA looks
     language = project_language(project_id)
@@ -1597,6 +1730,20 @@ def release_scoped_command(command: str) -> str:
     return f"{command} --release {release}" if verb in RELEASE_COMMANDS else command
 
 
+def release_scoped_text(text: str, project_id: str) -> str:
+    """C4: inside a release scope, every `/verb PROJECT` of a sentence that `release_scoped_command` scopes keeps `--release rN`."""
+    import re
+
+    from .commands import RELEASE_COMMANDS
+    from .release_scope import active_release
+
+    release = active_release()
+    if not release:
+        return text
+    verbs = "|".join(re.escape(verb) for verb in sorted(RELEASE_COMMANDS))
+    return re.sub(rf"(?<![\w/])/({verbs}) {re.escape(project_id)}(?! --release)(?! --change)(?!\w)", rf"\g<0> --release {release}", text)
+
+
 HEALTH_FIX_TITLES = {
     "en": {
         "reindex": "Index what the last commands recorded",
@@ -1658,7 +1805,10 @@ def health_fix_step(project_id: str, fixes: list[dict[str, Any]], collected: dic
         findings = collected["findings"]
         only_backlog = bool(findings) and all(finding in collected["remediated_by_backlog"] for finding in findings)
     frame = HEALTH_TEXT[language]["only_backlog" if only_backlog else "refuse"]
-    text = frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}")
+    if only_backlog and not command.startswith("/backlog"):  # D-5 tail: only /backlog remains: it regenerates past the DIRTY gate
+        command = f"/backlog {project_id}"
+    command = release_scoped_command(command)  # C4: the health fix keeps `--release rN` as every other step
+    text = release_scoped_text(frame + (steps if len(fixes) > 1 else f"{first['label']} {first['fix']}"), project_id)
     titles = HEALTH_FIX_TITLES[language]
     text, command = localize_words(text, language), localize_words(command, language)  # H29-10
     return {"key": "health", "title": titles.get(first["kind"], titles["other"]),

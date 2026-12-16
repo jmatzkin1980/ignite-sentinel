@@ -233,8 +233,10 @@ def gap_elicitation(project_id: str, gap_id: str, client_capabilities: object | 
 
     try:  # IMP-243: this path does not go through cli.main, so validate here too.
         validate_project_id(project_id)
-    except InvalidProjectId as exc:
-        return {"exit_code": 1, "error": f"sentinel error: {exc}"}
+    except InvalidProjectId as exc:  # B3: the CLI's code for this error (3), not a bare 1
+        from .errors import exit_code_for
+
+        return {"exit_code": exit_code_for(exc), "error": f"sentinel error: {exc}"}
     base = workspace_path(project_id)
     gaps_path = layout.artifact_path(base, "gaps")
     if not gaps_path.exists():
@@ -297,8 +299,10 @@ def _kb_project(project_id: str) -> dict[str, object] | None:
 
     try:
         validate_project_id(project_id)
-    except InvalidProjectId as exc:
-        return {"exit_code": 1, "error": f"sentinel error: {exc}"}
+    except InvalidProjectId as exc:  # B3: the CLI's code for this error (3), not a bare 1
+        from .errors import exit_code_for
+
+        return {"exit_code": exit_code_for(exc), "error": f"sentinel error: {exc}"}
     return None
 
 

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable
 
+from .errors import InputError
 from .gaps import parse_gap_rows
 from .core import layout
 from .core.paths import (
@@ -436,6 +437,8 @@ def render_html(model: dict[str, Any]) -> str:
 
 def generate_dashboard(root: str | Path = ".", open_browser: bool = False, theme: str | Path | None = None) -> dict[str, Any]:
     root_path = Path(root).resolve()
+    if not root_path.is_dir():  # C6: a typo in --root must not create the folder
+        raise InputError(f"The dashboard folder does not exist: {root_path.name}", next_step="python -m sentinel /dashboard --root <existing folder>")
     # IMP-367: a dashboard built for another folder keeps --root in its regenerate command
     root_arg = None if root_path == Path.cwd().resolve() else root_path
     loaded = load_theme(theme, search_dirs=user_theme_dirs())

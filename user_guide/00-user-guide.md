@@ -44,7 +44,7 @@ Each row is a situation you can meet, what to tell the assistant, and the page w
 | I have a pile of requests and don't know if it is one project or several | "Triage these requests: one project or several?" | [A pile of unstructured requests](11-scenarios-project.md#a-pile-of-unstructured-requests-before-any-project-exists) |
 | I have one request and want to start | "Create the project ALTA_PROV for COMPRAS and load the request." | [Create the project](03-first-project.md#1-create-the-project), [Load the request](03-first-project.md#2-load-the-request) |
 | The project was already started outside Sentinel | "Start ALTA_PROV from what the team already has." | [If the project was already started](03-first-project.md#if-the-project-was-already-started) |
-| The client sent the request as a PDF, a spreadsheet or slides | Convert it to Markdown or `.docx`, then "Load the request." | [A file format is refused](13-when-something-went-wrong.md#a-file-format-is-refused-exit-3) |
+| The client sent the request as a PDF or an image | Convert it to Markdown or `.docx`, then "Load the request." | [A file format is refused](13-when-something-went-wrong.md#a-file-format-is-refused-exit-3) |
 | I dropped a file in `1_sources` and it is not among the sources | "List the sources of ALTA_PROV." | [A file in 1_sources was not picked up](13-when-something-went-wrong.md#a-file-in-1_sources-was-not-picked-up) |
 | The folder scan stopped on one file | "The scan stopped on a file: what do I do with it?" | [A scan stopped on one file](13-when-something-went-wrong.md#a-scan-stopped-on-one-file) |
 | I loaded minutes or a harvest before the request | "Load the request first, then the minutes again." | [Files loaded before the request](13-when-something-went-wrong.md#files-loaded-before-the-request) |
@@ -87,7 +87,7 @@ Each row is a situation you can meet, what to tell the assistant, and the page w
 | Maturity says BLOCKED but nothing failed | "What blocks the specs?" | [Maturity or brief says blocked](13-when-something-went-wrong.md#maturity-or-brief-says-blocked-yet-the-command-succeeded) |
 | The request is mature, with numbered rules | "Extract the request element by element." | [A mature request with numbered rules](04-from-request-to-brief.md#a-mature-request-with-numbered-rules) |
 | The final export of the brief is refused | "Export the brief as a draft." | [The final export is refused](13-when-something-went-wrong.md#the-final-export-of-the-brief-is-refused) |
-| A closed context request is active again | "Retire CTX-001 again." | [A closed context request is active again](13-when-something-went-wrong.md#a-closed-context-request-is-active-again) |
+| A closed context request is not asked again | "Ask for the technology context again." | [A closed context request stays closed](13-when-something-went-wrong.md#a-closed-context-request-stays-closed) |
 
 ### 4. PRD, specs and backlog
 
@@ -103,7 +103,7 @@ Each row is a situation you can meet, what to tell the assistant, and the page w
 | The brief changed after the specs | "The brief changed: what must I regenerate?" | [When the brief changes after the specs](05-from-brief-to-backlog.md#when-the-brief-changes-after-the-specs) |
 | The client changed scope after the backlog was ready | "The board changed the scope: update ALTA_PROV." | [The scope changes after the backlog exists](10-new-source-midway.md#the-scope-changes-after-the-backlog-exists) |
 | Someone edited a generated file by hand | "Someone edited US-002 by hand: what now?" | [Someone edited a generated file](13-when-something-went-wrong.md#someone-edited-a-generated-file-by-hand) |
-| A story file was deleted | Restore it from git, then "Check the health of ALTA_PROV." | [A file was deleted or is corrupted](13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted) |
+| A story file was deleted | "Rebuild the backlog of ALTA_PROV." | [A file was deleted or is corrupted](13-when-something-went-wrong.md#a-file-was-deleted-or-is-corrupted) |
 
 ### 5. Changes and releases
 

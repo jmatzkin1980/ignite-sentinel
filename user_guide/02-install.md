@@ -174,7 +174,7 @@ To check an installed model, ask "Is semantic memory installed?" (`/setup --stat
 }
 ```
 
-`"status": "installed"` means every file matches; `"missing"` means it was never installed (both exit 0). `"status": "mismatch"` means an installed file no longer matches its size or sha256: the JSON lists each file, and the command exits 1, with no traceback. Ask the assistant to turn semantic memory on again (`/setup --semantic-memory`, or `--offline-from DIR` on an offline machine): the files are verified and replaced, and the previous install stays until the new one passes.
+`"status": "installed"` means every file matches; `"missing"` means it was never installed (both exit 0). `"status": "mismatch"` means an installed file no longer matches its size or sha256: the JSON lists each file, and the command exits 4 (a gate you can fix), with no traceback. Ask the assistant to turn semantic memory on again (`/setup --semantic-memory`, or `--offline-from DIR` on an offline machine): the files are verified and replaced, and the previous install stays until the new one passes.
 
 ## Path A: Claude Code plugin from the marketplace
 

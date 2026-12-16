@@ -1404,6 +1404,7 @@ class ContextBroker:
         # 0.53.0 (D2): by default only current rows (active, contradicted); an explicit
         # status, `include_history` or `as_of` reach the marked ones. One filter decides
         # for both backends; a retired source's legacy unmarked rows count as retired.
+        self._require_known_change(change_id)
         filters = retrieve_filters(
             self.project_id,
             artifact_type=artifact_type,
@@ -1694,6 +1695,14 @@ class ContextBroker:
         pack["path"] = str(pack_path.as_posix())
         return pack
 
+    def _require_known_change(self, change_id: str | None) -> None:
+        """B5: `--change CHG-nnn` names a change of the project; an unknown one is refused like every --change command."""
+        normalized = (change_id or "").strip().upper()
+        if normalized and _CHANGE_ID_RE.fullmatch(normalized):  # a malformed id keeps its own refusal below
+            from .changes import get_change
+
+            get_change(self.project_id, normalized)
+
     def build_change_timeline(
         self,
         limit: int | None = None,
@@ -1714,6 +1723,7 @@ class ContextBroker:
         because it reads the JSON source of truth. 0.53.0 (D2): current rows only,
         unless `include_history` (each event then carries its status).
         """
+        self._require_known_change(change_id)
         episodic = {artifact_type} if artifact_type else EPISODIC_ARTIFACT_TYPES
         events_by_artifact: dict[str, dict[str, Any]] = {}
         filters = retrieve_filters(

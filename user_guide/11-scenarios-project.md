@@ -1466,7 +1466,7 @@ Real result of the close: `"status": "closed"`, the date, the story `US-001`, th
 
 The files of r1 handed over, a release guide the sponsor can open, r1 closed with its evidence, and r2 unblocked. Moving scope between releases, a unit that lands on a closed release and splitting a change are on [page 09](09-big-changes-in-releases.md).
 
-**Decision points.** Close a release only with real evidence; the next one starts from what it froze. If the client asks for more in a closed release, it is a change: [page 09, step 9](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release). Sentinel does not stop `/specs` or `/story-status` with `--release r1` after r1 is closed, so do not run them on it.
+**Decision points.** Close a release only with real evidence; the next one starts from what it froze. If the client asks for more in a closed release, it is a change: [page 09, step 9](09-big-changes-in-releases.md#9-a-new-unit-lands-on-a-closed-release). A closed release is read-only: `/specs`, `/backlog`, `/story-status`, `/quality`, `/trace` and `/implementation-feedback` with `--release r1` are refused (exit 4); `/status`, `/view`, `/health`, `/validate` and `/next` still work (`/next` says "Release r1 is closed" and names `/status ALTA_PROV --release r1`).
 
 ---
 
@@ -1506,9 +1506,9 @@ Skill `sentinel-intake-triage`; then `/init` and `/ingest` per project, `/sync -
 /resolve-gaps ALTA_PROV --source ../compras/answers_edge_en.md
 ```
 
-**You'll see:** In a real run with a file that mixed the cases, `closed` listed `GAP-ACCEPTANCE`, `GAP-BUSINESS-RULES` and `GAP-TECH-DATA-SOURCE`; `answered` listed `GAP-USERS` (its evidence was "example screen from the current practice") and `GAP-TECH-NFR` (`Closure reason: by_baseline` outside a change); `partially_closed` listed `GAP-QUALITY` (`resolved_by_inference`). The report's findings flagged the two closures with a wrong reason (`by_decision` without a `DEC-*` id, and an unknown reason) and an `Option:` line on a question with no options.
+**You'll see:** In a real run with a file that mixed the cases, `closed` listed `GAP-TECH-DATA-SOURCE`; `answered` listed `GAP-USERS` (its evidence was "example screen from the current practice") and `GAP-TECH-NFR` (`Closure reason: by_baseline` outside a change); `partially_closed` listed `GAP-QUALITY` (`resolved_by_inference`), `GAP-ACCEPTANCE` (`by_decision` without a `DEC-*` id) and `GAP-BUSINESS-RULES` (an unknown closure reason). The report's findings named both wrong reasons and an `Option:` line on a question with no options.
 
-**What it means:** The status of each question says what is missing; the [table on page 13](13-when-something-went-wrong.md#an-answer-did-not-close-its-question) gives the fix for each note. A closure the findings flag still counts as closed: reopen it if it was not meant ([An answer closed a question it should not have](13-when-something-went-wrong.md#an-answer-closed-a-question-it-should-not-have)).
+**What it means:** The status of each question says what is missing; the [table on page 13](13-when-something-went-wrong.md#an-answer-did-not-close-its-question) gives the fix for each note. A closure reason the findings flag does not close the question: correct the reason and run `/resolve-gaps` again. A question that did close on a false premise is reopened as in [An answer closed a question it should not have](13-when-something-went-wrong.md#an-answer-closed-a-question-it-should-not-have).
 
 ### The client answered again with fewer rules than were decided
 

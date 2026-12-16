@@ -68,7 +68,9 @@ def check_client(client: str) -> str:
     folder = client_path(client)
     if not is_client_dir(folder):
         raise InputError(f"unknown client {client!r}: there is no workspaces/{client}/ with a client marker",
-                         next_step=f"/init PROJECT_ID --client {client} creates the client")
+                         # H29a (extra): `_own` is reserved (`--client _own` is refused): a project with no --client creates it
+                         next_step=("/init PROJECT_ID (with no --client) creates the _own client" if client == layout.DEFAULT_CLIENT
+                                    else f"/init PROJECT_ID --client {client} creates the client"))
     library = layout.library_root(client)
     if library.exists() and not _inside(library, folder):
         raise InputError(f"workspaces/{client}/library resolves outside the client folder (a link or junction?)",

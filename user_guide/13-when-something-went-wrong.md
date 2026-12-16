@@ -336,7 +336,7 @@ Three more cases of the same family:
 
 - **A story already Done.** Done moves only to `Stale`; asking for `Done` again is refused (exit 3) like any illegal move. Work that reopens a finished story is a change: mark the story `Stale` and let the change bring it back.
 - **`--evidence "..."` or another placeholder.** Refused (exit 3): `--evidence` takes a real file path.
-- **Known limit: evidence is recorded before the strict check.** With `backlog_gate.strict: true`, a move to `Done` refused for its Definition of Done has already copied the `--evidence` file into `3_deliverables/backlog/acceptance_evidence/` and traced it. Nothing else moved: the story keeps its status. Fix the missing items and run the same move again; the evidence is already there.
+- **Evidence is recorded only if the move is accepted.** With `backlog_gate.strict: true`, a move to `Done` refused for its Definition of Done copies and traces nothing: the story keeps its status and the `--evidence` file is not stored. Fix the missing items and run the same move again with the evidence.
 
 A story that is `Stale` stops `/backlog`, `/quality` and `/refine-backlog` at once (the guard computes it; you do not need to run `/health` first), including a project story that a change marked `Stale`. Review it and move it back with `/story-status ALTA_PROV --story US-001 --set Draft`.
 
@@ -407,7 +407,7 @@ sentinel error: /prototype --trace needs --source TRACE.json (written with the s
 
 ### The workspace only holds a change (exit 4)
 
-A workspace that holds only changes has no project brief, no project specs and no project backlog. The commands that need them refuse and name the form that takes `--change`. The refusals of each command are on [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#3-specs-and-prd-of-the-change) (`/specs`, `/backlog`, `/quality`, `/brief`, `/maturity`) and [what you can look at and send](08-consolidate-and-deliver-a-change.md#what-you-can-look-at-and-send) (`/view`, `/export`); [Open a change](07-open-a-change.md) opens the change they need. Two situations in the split of a change confuse:
+A workspace that holds only changes has no project brief, no project specs and no project backlog. The commands that need them refuse and name the form that takes `--change`. The refusals of each command are on [Consolidate and deliver a change](08-consolidate-and-deliver-a-change.md#3-specs-and-prd-of-the-change) (`/specs`, `/backlog`, `/quality`, `/brief`, `/maturity`) and [what you can look at and send](08-consolidate-and-deliver-a-change.md#what-you-can-look-at-and-send) (`/view`, `/export`); [Open a change](07-open-a-change.md) opens the change they need. When every change is closed, `/next` says *Open a new change* and names `/ingest ALTA_PROV --source PATH --change`. Two situations in the split of a change confuse:
 
 - **`/split --move` and `--close` with `--change` do work.** They are refused only when their own prerequisite is missing, which is the ordinary gate (exit 4), not a "not available" refusal:
 
@@ -449,14 +449,15 @@ sentinel error: CHG-001 cannot be closed: 2 unmet condition(s). quality: there i
 
 | Refusal | Exit | Fix |
 |---|---|---|
-| `--close takes a change id (CHG-NNN), not 'CHG-1'` | 3 | Use the id `/status ALTA_PROV` lists (always in English) |
-| `/change --close needs --by NAME: who closes the change` (an empty `--by`) | 3 | Give the name of the person who closes it |
+| `--close takes a change id (CHG-NNN), not 'CHG-1'` (in the workspace language) | 3 | Use the id `/status ALTA_PROV` lists |
+| `/change --close needs --by NAME: who closes the change` (an empty `--by`, or a placeholder such as `...`) | 3 | Give the real name of the person who closes it; nothing is written before the refusal |
 | `CHG-009 is not an open change of ALTA_PROV`, with the known changes as next step | 4 | Use one of the ids it lists |
+| A governed file of the change was edited by hand (named in the refusal) | 4 | Run the command the refusal names (`/gaps`, `/brief` or `/specs` with `--change CHG-001`), carry the edit through `/resolve-gaps --change` if you still need it, then close again |
 | `CHG-001 is not closed: the project backlog already has US-003.md; nothing moved` | 4 | A story file with the same name is already in `3_deliverables/backlog/`; settle that file, then close again |
 
-**Known limit: `--by` is not checked for placeholders.** `/next --change` proposes `/change ALTA_PROV --close CHG-001 --by "..."`, and that command runs as written: the close record then says the change was closed by `...`. Always replace `"..."` with the real name before running it.
+`/next --change` proposes `/change ALTA_PROV --close CHG-001 --by "..."`: replace `"..."` with the real name, because the command with the placeholder is refused.
 
-**Known limit: a hand edit inside a change is not flagged.** `/health` flags hand edits of the project's governed files and of the change's stories, not of the change's own brief, specs or questions (`4_changes/CHG-nnn/3_deliverables/brief`, `.../specs`, `4_changes/CHG-nnn/2_work/gaps.md`). After such an edit, `/next --change` goes back to `export_final`, and the final export or the close re-seals the brief from the governed state: the edit is lost. Carry the change through the owning command (`/resolve-gaps --change`, `/extract --change`) instead.
+**A hand edit inside the change blocks the close.** The change's own questions, brief, PRD and specs (`4_changes/CHG-nnn/2_work/gaps.md`, `.../3_deliverables/brief/project-brief.md`, `.../prd/`, `.../specs/`) are governed like the project's. After a hand edit, `/health` warns about the file, and `/change --close` is refused (exit 4) naming it, with the command that owns it as the next step (`/gaps`, `/brief` or `/specs` with `--change CHG-001`). That command rewrites the file from the governed state and keeps the edited text in `.sentinel/cache/hand_edits/`; carry anything you still need through `/resolve-gaps --change`, then close again.
 
 ### A release command is refused, or a closed release is not stopped (exit 3 or 4)
 
@@ -471,9 +472,14 @@ sentinel error: CHG-001 cannot be closed: 2 unmet condition(s). quality: there i
 | `r9 is not a release of the confirmed series`, next step `Run /next ALTA_PROV --release r1.` | 3 | Use a release of the series; `/view ALTA_PROV --artifact release-guide` lists them. |
 | `--release with --change exists for /specs and /backlog; for the rest run /next ALTA_PROV --change CHG-001` | 3 | `/next`, `/status`, `/validate` and `/quality` take `--change` or `--release`, never both. For a change, `--change` alone already covers its releases. |
 
-**Known limit: a closed release of a project is not frozen.** After `/split ALTA_PROV --close r1`, `/specs ALTA_PROV --release r1` and `/story-status ALTA_PROV --release r1 ...` still run, and `/next ALTA_PROV --release r1` keeps naming the hand-off step. Only a release of a change refuses to be derived again. Treat a closed release as finished: new work goes to an open release (`/split --move`) or into a change.
+A closed release of a project is read-only, like a closed change. After `/split ALTA_PROV --close r1`, `/specs`, `/backlog`, `/story-status`, `/quality`, `/trace` and `/implementation-feedback` with `--release r1` are refused (exit 4):
 
-**Known limit: under `--release` the text of `/next` can omit the flag.** `/next ALTA_PROV --release r1` can say "Run /specs ALTA_PROV." while its `command` is `/specs ALTA_PROV --release r1`. Run the `command`. When the step is a health fix, check that the command carries `--release r1` before you run it, and add it if it does not.
+```text
+sentinel error: r1 is closed (2026-12-10): it is read-only; /specs does not change it
+next step: /status ALTA_PROV --release r1
+```
+
+Nothing is wrong: the close froze it on purpose. `/status`, `/view`, `/health`, `/validate` and `/next` with `--release r1` still work, and `/next` answers `Release r1 is closed` (key `release_closed`, command `/status ALTA_PROV --release r1`). New work goes to an open release (`/split --move`) or into a change. Under `--release`, the text of `/next` carries `--release` like its `command`.
 
 ### The validation or the installation check is not green (exit 5)
 
@@ -535,13 +541,14 @@ These are the refusals and surprises of bringing files in: `/ingest`, `/sync`, `
 
 **Tell the assistant:** "The client sent the request as a PDF. Load it."
 
-**You'll see:** A refusal with no `next step:` line:
+**You'll see:** A refusal with the next step to convert the file:
 
 ```text
-sentinel error: request.pdf: not UTF-8 text and not a supported document (supported: .md, .txt, .html, .htm, .docx). Convert it to Markdown first.
+sentinel error: request.pdf: not UTF-8 text and not a supported document (supported: .md, .txt, .html, .htm, .docx, .xlsx, .pptx). Convert it to Markdown first.
+next step: Convert the file to Markdown (.md) and run the command again with the .md file.
 ```
 
-**What it means:** Sentinel reads `.md`, `.txt`, `.html`, `.htm` and `.docx`, nothing else. A PDF (by extension or by content), a spreadsheet, slides or an image is refused by `/ingest`, `/sync --source`, `/sources --load` and `/library --add`, and nothing is registered. Convert the file on your machine to Markdown (or save it as `.docx`) and load that file. For a prototype that has no text (Figma, images, a JavaScript app), ask for an HTML or text export, or record it as pending. A text file saved as UTF-16 (what PowerShell `>` writes) is refused with `--source is not UTF-8 text` and a next step: save it as UTF-8. A UTF-8 text file with another extension is accepted and stored as Markdown, with a `source_format.warning` in the result.
+**What it means:** Sentinel reads `.md`, `.txt`, `.html`, `.htm`, `.docx`, `.xlsx` and `.pptx`, nothing else. A PDF (by extension or by content) or an image is refused by `/ingest`, `/sync --source`, `/sources --load` and `/library --add`, and nothing is registered. Convert the file on your machine to Markdown (or save it as `.docx`) and load that file. For a prototype that has no text (Figma, images, a JavaScript app), ask for an HTML or text export, or record it as pending. A text file saved as UTF-16 (what PowerShell `>` writes) is refused with `--source is not UTF-8 text` and a next step: save it as UTF-8. A UTF-8 text file with another extension is accepted and stored as Markdown, with a `source_format.warning` in the result.
 
 ### A file in 1_sources was not picked up
 
@@ -549,19 +556,19 @@ sentinel error: request.pdf: not UTF-8 text and not a supported document (suppor
 
 **You'll see:** The assistant lists the sources and the file is not there.
 
-**What it means:** The scan (`/sync ALTA_PROV`, no `--source`) reads only `.md`, `.txt`, `.html`, `.htm` and `.docx`. A PDF, a spreadsheet, slides or an image in a kind folder is skipped without a message: `detected` does not count it and nothing warns. Convert it and drop the converted file in the same folder, then scan again. The original can stay where it is; it is never read.
+**What it means:** The scan (`/sync ALTA_PROV`, no `--source`) reads `.md`, `.txt`, `.html`, `.htm`, `.docx`, `.xlsx` and `.pptx`. A PDF or an image in a kind folder is not loaded: the result lists it under `refused` with `status: unsupported`, its reason and the next step, and the scan exits 3. `/doctor` warns about it (`unsupported files in 1_sources`) and `/status` and `/next` say `Not loaded: ...`. Convert it and drop the converted file in the same folder, then scan again. The original can stay where it is; it is never read, and the warning stays until you remove it.
 
 ### A scan stopped on one file
 
 **Tell the assistant:** "I dropped five files in 1_sources and the scan stopped."
 
-**You'll see:** Exit 3 with the format refusal, which names the file and has no next step:
+**You'll see:** The scan goes on and registers every file it can read. It lists the others under `refused`, each with `status: unreadable`, a reason that names the file and the next step, and it ends with exit 3:
 
 ```text
-sentinel error: notes.md: not UTF-8 text and not a supported document (supported: .md, .txt, .html, .htm, .docx). Convert it to Markdown first.
+notes.md: not UTF-8 text; save it as UTF-8 or convert it to Markdown.
 ```
 
-**What it means:** One file could not be read as text (usually a `.md` or `.txt` saved as UTF-16), and the scan stopped there. It does not undo what it already did: the files before it are registered, each with its event, and the files after it are not read. To recover:
+**What it means:** One file could not be read as text (usually a `.md` or `.txt` saved as UTF-16). It left no row behind; the rest of the files are registered, each with its event. To recover:
 
 1. Find the file the message names in its kind folder.
 2. Save it as UTF-8 (or remove it) and scan again: `/sync ALTA_PROV`.
@@ -573,9 +580,7 @@ sentinel error: notes.md: not UTF-8 text and not a supported document (supported
 
 **What it means:** The request goes in first, with `/ingest`. Before it:
 
-- A scan with new files is refused (exit 3): `No request is loaded yet: /sync registers nothing before /ingest. Load the request first.` Its next step reads `/ingest ALTA_PROV --source 1_sources/request/<file>`; pass the whole path from the folder you run Sentinel from (`workspaces/COMPRAS/projects/ALTA_PROV/1_sources/request/<file>`), because `/ingest` does not read the short form.
-- `/sync --source FILE --kind KIND` stops with exit 4 and no next step: `Cannot refresh knowledge ledger before gaps.md exists.` The file was already copied and has an `F-NN` row without an event. After `/ingest`, run the same `/sync --source` again: it completes that row.
-- `/harvest` is not refused: it registers the harvest, but opens no gap (`gaps_opened: []`). Run the same `/harvest` again after `/ingest`.
+- A scan with new files, a `/sync --source FILE` and a `/harvest` are refused (exit 4, a gate): `No request is loaded yet: /sync and /harvest register nothing before /ingest. Load the request first.` Nothing is registered. The next step reads `/ingest ALTA_PROV --source 1_sources/request/<file>`; `/ingest` reads that project-relative path as it is.
 - `/prototype --inventory` works before `/ingest`: it only reads the HTML.
 
 ### A file from outside needs its kind (exit 3)
@@ -594,13 +599,13 @@ A file already in `1_sources/` keeps its folder's kind: a different `--kind` is 
 
 **Tell the assistant:** "Add the committee minutes again." (they are already loaded)
 
-`/sync --source` with content already loaded writes nothing and answers `already_loaded` with its `F-NN` and its event (exit 0). The `--note` or `--digest` of that run is not used: to add a note to a loaded file, write the note in its own file. In a scan, a copy of a loaded file under another name or folder joins the same row and is listed under `duplicate_content`; you can delete the copy. A second `/ingest` is refused (exit 4) whatever the file: see [Nothing is there yet](#nothing-is-there-yet-exit-4).
+`/sync --source` with content already loaded writes nothing and answers `already_loaded` with its `F-NN` and its event (exit 0). A `--kind` that is not one of the nine kinds is refused (exit 3) as for any file. A `--note` or `--digest` is not applied, and a note on stderr says so and names the `F-NN` that already holds the content: to add a note to a loaded file, write the note in its own file. In a scan, a copy of a loaded file under another name or folder joins the same row and is listed under `duplicate_content`; you can delete the copy. A second `/ingest` is refused (exit 4) whatever the file: see [Nothing is there yet](#nothing-is-there-yet-exit-4).
 
 ### The request sits in the wrong folder, or a file has no kind
 
 **Tell the assistant:** "F-01 is the request, not meeting minutes."
 
-A file inside `1_sources/` always takes its folder's kind, even for `/ingest`: a request dropped in `1_sources/meetings/` becomes the request with kind `meetings` and authority `minutes`, and nothing warns. A file at the root of `1_sources/` registers as `unsorted`, and `/next` asks you to sort it. Both are fixed the same way, and the file moves into that folder (the old path stays as an alias):
+A file inside `1_sources/` always takes its folder's kind, even for `/ingest`: a request dropped in `1_sources/meetings/` becomes the request with kind `meetings` and authority `minutes`, and a warning on stderr names the `/sources ALTA_PROV --id F-01 --kind request` that makes it a request. A file at the root of `1_sources/` registers as `unsorted`, and `/next` asks you to sort it. Both are fixed the same way, and the file moves into that folder (the old path stays as an alias):
 
 ```text
 /sources ALTA_PROV --id F-01 --kind request
@@ -623,13 +628,13 @@ The first writes only the report (`2_work/migration_report.md`); the second move
 - **Exit 6, `/migrate was interrupted at step N (...); nothing was lost`.** Another program holds a file open (antivirus, OneDrive, an editor). Close it and run `--apply` again: it resumes from its journal.
 - **Exit 3, `there is neither a 0.5x nor a migrated workspace for ...`.** Check the project id; `/dashboard` lists the projects.
 - **Files under `not_registered`.** They were moved but are not sources yet, and `/next` does not mention them. Run `/sync ALTA_PROV` once after the migration.
-- **A `--client` on an already migrated project** is ignored without a warning (`already_v3`); the result names the client it already has.
+- **Exit 3, `ALTA_PROV is already migrated and lives under client 'COMPRAS', not 'OTHER'; nothing was moved`.** A `--client` that differs from the client of an already migrated project is refused; the next step is the same `/migrate` with its own client. The same client again is a no-op (`already_v3`).
 
 ### The client library refuses
 
 **Tell the assistant:** "Put the supplier catalogue in the COMPRAS library."
 
-`/library` needs the client folder to exist: `unknown client 'COMPRAS': there is no workspaces/COMPRAS/ with a client marker` means no project was created with `--client COMPRAS` yet; create one first (`/init ALTA_PROV --client COMPRAS`). For `_own` the suggested `--client _own` is refused as reserved: `_own` appears with the first `/init` without `--client`. `--add` needs `--kind`; re-adding the same content returns the same `L-NN` (`reused: true`). `--promote` refuses a source that is already linked, not current or edited since it was registered (exit 3); there is no unlink, so keep the linked row.
+`/library` needs the client folder to exist: `unknown client 'COMPRAS': there is no workspaces/COMPRAS/ with a client marker` means no project was created with `--client COMPRAS` yet; create one first (`/init ALTA_PROV --client COMPRAS`). `_own` is reserved and never suggested as `--client`: it appears with the first `/init` without `--client`, and that is the next step the refusal names. `--add` needs `--kind`; re-adding the same content returns the same `L-NN` (`reused: true`). `--promote` refuses a source that is already linked, not current or edited since it was registered (exit 3); there is no unlink, so keep the linked row.
 
 ## A wrong file was ingested
 
@@ -784,6 +789,8 @@ Read the status the result gives the question and the note in `gaps.md` (or `## 
 | `PARTIALLY_CLOSED`, *ambiguous: answer present but no recognizable decision status* | `Decision status` is empty or a word Sentinel does not know. | Use `confirmed`, `pending` or `not applicable`. |
 | `ANSWERED`, *example-source* | The evidence is an example, sample data or the current practice. | Cite the source that governs the rule. |
 | `PARTIALLY_CLOSED`, *resolved-by-inference* | `Closure reason: resolved_by_inference`. | Ratify it with a confirmed answer without that reason. |
+| `PARTIALLY_CLOSED`, *closure reason not valid* | An unknown closure reason, or `by_decision` without a `DEC-*` id in the evidence. | Use a reason from the vocabulary, or cite the `DEC-*` id. |
+| `ANSWERED`, *drafted by an agent and nobody signed it* | An agent-drafted answer with no person in `Owner / source`. | Name who decides in `Owner / source:` and run `/resolve-gaps` again. |
 | `ANSWERED`, *by_baseline only applies within a change* | `Closure reason: by_baseline` outside a change. | Drop the reason, or answer inside the change with `--change`. |
 | `ANSWERED`, option note | An option question (`GAP-COV-*`, `GAP-CHQ-*`) without a valid `Option:` letter, or with two. | Write one `Option:` letter. |
 | Not in any list, `unknown_gap_ids` | The `### GAP-...` id is not in `gaps.md`. | Copy the id from the interview script. |
@@ -794,7 +801,7 @@ None of these is an error: the command exits 0 and nothing else moves.
 
 **Tell the assistant:** "GAP-ACCEPTANCE closed, but the report has a finding about it. Is that closure valid?"
 
-A confirmed, substantive answer closes its question even when the report flags its closure reason: a reason Sentinel does not know (*unknown closure reason 'decided_somehow'; use one of ...*, the question closes as `answered`) or `by_decision` with no `DEC-*` id in the evidence (*closure 'by_decision' must cite a DEC-\* id.*). The same holds for an answer an agent drafted (`Drafted by:`) with no person in `Owner / source`: it closes as decided by `BA (unnamed)`, with a finding. Read `## Findings` in `2_work/answer_reports/<file>_gap_resolution_report.md` after each round. If the closure is not what you meant, reopen the question with `Closure reason: reopened_false_premise` (above), then send the corrected answer with the right reason, the `DEC-*` id or the name of who decided.
+Read `## Findings` in `2_work/answer_reports/<file>_gap_resolution_report.md` after each round. A confirmed answer with an unknown closure reason (*unknown closure reason 'decided_somehow'; use one of ...*), with `by_decision` and no `DEC-*` id (*closure 'by_decision' must cite a DEC-\* id.*), or drafted by an agent with no person in `Owner / source` does not close its question: see the table in [An answer did not close its question](#an-answer-did-not-close-its-question), fix the answer and run `/resolve-gaps` again. If a question did close and should not have, because its premise was false, reopen it with `Closure reason: reopened_false_premise` (above), then send the corrected answer.
 
 ### Two answers to the same question disagree
 
@@ -808,10 +815,10 @@ Both, merged. When the two sections give different decision statuses the questio
 
 ```text
 sentinel error: ASM-RULES: closes_gap GAP-BUSINESS-RULES is already CLOSED; an assumption cannot close it again.
-next step: leave the assumption without closes_gap or reopen the gap with /gaps ALTA_PROV --id GAP-BUSINESS-RULES --disposition accepted
+next step: leave the assumption without closes_gap or reopen the gap with /resolve-gaps ALTA_PROV --source ANSWERS (a ### GAP-BUSINESS-RULES section with `Closure reason: reopened_false_premise`)
 ```
 
-**What it means:** The question is already decided. The second way out of the `next step` line only works for a question an agent raised: on a checklist question such as `GAP-BUSINESS-RULES` the disposition is refused (*has origin 'checklist'; a disposition applies only to gaps an agentic channel raised*). Remove `closes_gap` from the file to keep the assumption on record, or reopen the question with `Closure reason: reopened_false_premise` through `/resolve-gaps` and then register the assumption.
+**What it means:** The question is already decided. Remove `closes_gap` from the file to keep the assumption on record, or reopen the question with `Closure reason: reopened_false_premise` through `/resolve-gaps`, as the next step says, and then register the assumption. It works for any question, checklist or agent-raised.
 
 ### An agent's question you marked as a false alarm still blocks
 
@@ -845,11 +852,11 @@ sentinel error: /export --final refused: 14 pending marks remain in the brief (5
 
 **What it means:** Client marks (`⏳ PENDING`) block a final export; domain marks (`⏳ PENDING DOMAIN`) are counted as deferred and do not. Close the questions behind the client marks with `/resolve-gaps`, or send the draft: `/export ALTA_PROV --artifact brief` writes the same file with a draft banner. `--format mdx` is only for the PRD, and `interview` and `faq` only for the gaps (exit 3 otherwise).
 
-### A closed context request is active again
+### A closed context request stays closed
 
-**Tell the assistant:** "CTX-001 was obsolete. Why is it active?"
+**Tell the assistant:** "CTX-001 was obsolete. Why did the new request not come back?"
 
-Running `/context-request ALTA_PROV --domain technology` again for a domain whose request is closed or obsolete rewrites the request and moves it back to `active`; `ctx_lifecycle.json` records the step as `context-request (regenerated)`. If that was not intended, retire it again with `/context-request ALTA_PROV --id CTX-001 --status obsolete --reason "asked again by mistake"` (an `active` request may move to `obsolete`).
+Running `/context-request ALTA_PROV --domain technology` again for a domain whose request is closed or obsolete leaves it as it is: those are final states, and the result reports the request as skipped (*CTX-001 is obsolete (a final state): it is not reopened or regenerated*). To ask for that domain again, use another domain or ask for it in a new source. A request that is only `answered` is rewritten and moves back to `active`; `ctx_lifecycle.json` records the step as `context-request (regenerated)`. If that was not intended, retire it with `/context-request ALTA_PROV --id CTX-001 --status obsolete --reason "asked again by mistake"` (an `active` request may move to `obsolete`).
 
 ### The knowledge base has no answer, or a KB answer is refused
 
@@ -861,7 +868,7 @@ Running `/context-request ALTA_PROV --domain technology` again for a domain whos
 
 <a id="you-edited-a-file-by-hand"></a>
 
-**When this happens.** You (or a colleague, or a script) changed a file that Sentinel writes, such as the open-questions list, the brief, the specs or a story. These are *governed artifacts*: only the command that owns each one should change it. The [artifact reference](14-what-each-step-produces.md) says which command writes each file.
+**When this happens.** You (or a colleague, or a script) changed a file that Sentinel writes, such as the open-questions list, the brief, the specs or a story, in the project or inside a change. These are *governed artifacts*: only the command that owns each one should change it. The [artifact reference](14-what-each-step-produces.md) says which command writes each file.
 
 **Tell the assistant:** "Check the health of ALTA_PROV."
 
@@ -869,7 +876,7 @@ Running `/context-request ALTA_PROV --domain technology` again for a domain whos
 /health ALTA_PROV
 ```
 
-**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN`, no command refuses because of it, and nothing is reverted. Real result after one line was added by hand to `3_deliverables/brief/project-brief.md` and to `3_deliverables/backlog/US-001.md` (abridged):
+**You'll see:** A warning that a governed file was edited outside Sentinel, naming it, and telling you to revert the edit or carry it through the owning command or as a change. A hand edit is a warning only: the verdict stays `CLEAN` and nothing is reverted. The one command that refuses because of it is `/change --close`, for a hand edit inside that change ([closing a change is refused](#closing-a-change-is-refused-exit-3-or-4)). Real result after one line was added by hand to `3_deliverables/brief/project-brief.md` and to `3_deliverables/backlog/US-001.md` (abridged):
 
 ```json
 {
@@ -937,7 +944,7 @@ Regenerate the file with the command that owns it. The [artifact reference](14-w
 
 `/health` is `CLEAN` again, with one warning that the specs may have drifted from the regenerated brief, and `/next` names the step: `/specs ALTA_PROV`. Regenerating a document marks what hangs from it as stale; run the commands it names, in order.
 
-**Known limit: a deleted story file cannot be regenerated.** When `3_deliverables/backlog/US-002.md` is deleted, `/health` turns `DIRTY` (`US-002 points to a path that does not exist: 3_deliverables/backlog/US-002.md.`, and the same for its criterion `AC-002`), `/validate` is `INVALID` (exit 5), and the command that owns the file, `/backlog`, is refused because health is `DIRTY` (exit 4). `/next` names `/health`; `/specs`, `/reindex`, `/trace` and `/backlog-status` do not clear it, and `/story-status ... --story US-002` answers that the story does not exist. The way out is to put the file back: restore it from git or your backup (`git checkout -- <path to US-002.md>`), then run `/health ALTA_PROV`. Without any copy, report it to whoever maintains your Sentinel installation. Keep the workspace in git for this reason.
+**A deleted story file.** When `3_deliverables/backlog/US-002.md` is deleted, `/health` turns `DIRTY` (`US-002 points to a path that does not exist: 3_deliverables/backlog/US-002.md.`, and the same for its criterion `AC-002`), `/validate` is `INVALID` (exit 5), and `/next` names `/backlog`. Ask "Rebuild the backlog of ALTA_PROV" (`/backlog ALTA_PROV`): it is the one command that runs through that `DIRTY`, because the story files are the only thing blocking, and it writes `US-002.md` again with the status the story had. If anything else blocks health, `/backlog` refuses as usual (exit 4): fix that first. Keep the workspace in git anyway: a file you deleted that no command owns (a source) comes back only from git or a backup.
 
 Two kinds of file cannot be regenerated, because they are the input, not the output:
 

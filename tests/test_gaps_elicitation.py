@@ -95,7 +95,8 @@ class ClosureTests(unittest.TestCase):
 
     def test_unknown_reason_falls_back_and_is_reported(self):
         result = self.apply([gap()], respond(closure="because"))
-        self.assertEqual(result["gaps"][0]["closure_reason"], "answered")
+        # REL-061 D-3: an unknown reason no longer closes the gap
+        self.assertEqual(result["gaps"][0]["status"], "PARTIALLY_CLOSED")
         self.assertIn("unknown closure reason", result["findings"][0])
 
     def test_not_applicable_closes_by_removal(self):

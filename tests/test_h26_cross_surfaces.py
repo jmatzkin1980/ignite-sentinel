@@ -9,7 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, place_harvest_docs, run_ok  # noqa: E402
+from helpers import IDS_SCOPE_ANSWER, SnapshotWorkspaceCase, place_harvest_docs, run_cli, run_ok  # noqa: E402
 
 from sentinel.core import layout  # noqa: E402
 from sentinel.changes import confirm_border, list_changes, parse_border  # noqa: E402
@@ -67,7 +67,8 @@ class Harvest(SurfaceCase):
     def test_project_harvest_adds_no_harvests(self):
         run_ok(["init", "CRZP"])
         place_harvest_docs("CRZP", Path("harvest_compras.md").read_text(encoding="utf-8"))  # IMP-435 (B-37)
-        run_ok(["harvest", "CRZP", "--source", "harvest_compras.md"])
+        code, _out = run_cli(["harvest", "CRZP", "--source", "harvest_compras.md"])
+        self.assertEqual(code, 4)  # rel-061 A1: before /ingest a project harvest is refused, its gaps are not dropped in silence
         self.assertEqual(list_changes("CRZP"), {})
         self.assertNotIn("harvests", read_state("CRZP"))
 

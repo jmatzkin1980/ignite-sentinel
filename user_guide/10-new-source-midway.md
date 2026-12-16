@@ -119,10 +119,10 @@ To pick up several files at once, save them in their kind folders under `1_sourc
 
 What the scan does not do:
 
-- **It reads only `.md`, `.txt`, `.html`, `.htm` and `.docx`.** A PDF, a spreadsheet, slides or an image in a kind folder is skipped without a word: the result does not list it and nothing warns. Convert it first, and after the scan check that each file has its row (`/sources ALTA_PROV`).
-- **One unreadable file stops the whole scan.** A file the scan cannot decode (a `.md` saved as UTF-16, for example) ends it with exit 3 and a message that names the file. The files before it are registered; the files after it are not read. Fix or remove the file and scan again. The details are on [page 13](13-when-something-went-wrong.md#a-scan-stopped-on-one-file).
+- **It reads `.md`, `.txt`, `.html`, `.htm`, `.docx`, `.xlsx` and `.pptx`.** A PDF or an image in a kind folder is listed in the result as `unsupported` (not loaded), with the next step: convert it and drop it in its folder. `/doctor` warns about it and `/status` and `/next` say `Not loaded: ...`. The scan exits 3 when it refused anything.
+- **An unreadable file does not stop the scan.** A file the scan cannot decode (a `.md` saved as UTF-16, for example) is listed with its reason and the rest are registered; the scan ends with exit 3. Fix or convert the listed file and scan again. The details are on [page 13](13-when-something-went-wrong.md#a-scan-stopped-on-one-file).
 - **It does not register an edited file.** A registered file you changed is a candidate new version (`candidate_versions`); `/next` asks you to confirm or revert it.
-- **It does not run before the request.** Before the first `/ingest`, a scan that finds files is refused (exit 3) and names `/ingest`; an empty scan reports nothing to do.
+- **It does not run before the request.** Before the first `/ingest`, a scan that finds files is refused (exit 4) and names the `/ingest` to run; an empty scan reports nothing to do.
 
 ### When the kind of the source is not clear
 

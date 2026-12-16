@@ -20,9 +20,9 @@ from .gap_resolution import (
 from .knowledge.metabolism import metabolize_knowledge
 from .memory import ContextBroker, reindex_workspace
 from .injection import shield_source
-from .source_formats import read_source
+from .source_formats import SourceFormatError, read_source
 from .source_conflicts import closing_block_note, scan_source_conflicts
-from .sources import (already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
+from .sources import (check_kind, already_loaded_source, discover_source_novelty, hand_edited_sources, in_place_kind_notice, mark_source_processed,
                       open_source_row, open_staged_row, record_candidate_versions, record_duplicate_source, source_row, stage_source)
 from .core import layout
 from .core.graph import add_edge, add_node, add_run_node, children_of, count_by_type, load_graph, save_graph
@@ -38,11 +38,23 @@ def sync_change(project_id: str, source: Path, note: str = "", digest: bool = Fa
     base = workspace_path(project_id)
     if not base.exists():
         raise GateRefusal(f"Workspace not found: {project_id}")
+    if not reload:
+        # H29a-A2: before the already-loaded shortcut and before anything is registered (no half-registered row)
+        require_request_loaded(project_id, project_relative(project_id, source))
     if not reload and source.is_file() and (loaded := already_loaded_source(project_id, source)):
         # IMP-435 (A-10): the same content again is the change it already was, not a second CHG that dirties the project again
         # `source_id` as in any sync result; no `change_id`, since no change was opened (the event is `already_loaded.event_id`).
+        # H29a-A4: the shortcut returns before kind/note/digest are read; a bad --kind still fails (check_kind, as stage_source
+        # does) and a --note/--digest that was not applied is said, with the id of the row that already holds the content.
+        if kind is not None:
+            check_kind(kind, project_language(project_id))
+        ignored = [flag for flag, given in (("--note", note), ("--digest", digest)) if given]
+        notice = ((f"{' y '.join(ignored)} no se aplicó: el contenido ya está cargado como {loaded['source_id']}."
+                   if project_language(project_id) == "es" else
+                   f"{' and '.join(ignored)} not applied: the content is already loaded as {loaded['source_id']}.")
+                  if ignored else "")
         return {"project_id": project_id, "already_loaded": loaded, "source_id": loaded["source_id"],
-                "source": str(source.as_posix()),
+                "source": str(source.as_posix()), **({"ignored_options_notice": notice} if notice else {}),
                 "message": (f"{source.name} ya está cargado como {loaded['source_id']} ({loaded['event_id']}); no se escribió nada."
                             if project_language(project_id) == "es" else
                             f"{source.name} is already loaded as {loaded['source_id']} ({loaded['event_id']}); nothing was written.")}
@@ -251,11 +263,19 @@ def sync_change_with_analysis(
     return result
 
 
-PROSE_NOTICE = (
-    "Prose is stored and indexed, not interpreted: {n} line(s) changed nothing. "
-    "Rewrite them as gap answers (### GAP-...) or pass a cited analysis with "
-    "/sync --source NOTE --analysis FILE."
-)
+PROSE_NOTICE = {
+    "en": (
+        "Prose is stored and indexed, not interpreted: {n} line(s) changed nothing. "
+        "Rewrite them as gap answers (### GAP-...) or pass a cited analysis with "
+        "/sync --source NOTE --analysis FILE."
+    ),
+    # H29a-A9: the notice speaks the workspace language (it is appended to the `/next` text of the project)
+    "es": (
+        "La prosa se guarda e indexa, no se interpreta: {n} línea(s) no cambiaron nada. "
+        "Reescribilas como respuestas a gaps (### GAP-...) o pasá un análisis citado con "
+        "/sync --source NOTA --analysis ARCHIVO."
+    ),
+}
 _GAP_BLOCK_RE = re.compile(r"^#{2,4}\s+GAP-[A-Z0-9-]+")
 
 
@@ -295,8 +315,35 @@ def prose_review(project_id: str, text: str) -> dict[str, object]:
         "uninterpreted_lines": uninterpreted,
         "decision_candidates": len(decisions),
         "hints": change_hints(project_id, text) if decisions else [],
-        "notice": PROSE_NOTICE.format(n=uninterpreted) if uninterpreted else "",
+        "notice": PROSE_NOTICE[project_language(project_id)].format(n=uninterpreted) if uninterpreted else "",
     }
+
+
+def project_relative(project_id: str, path: Path) -> str:
+    """The path as `/ingest` and `/sync` read it from the project (`1_sources/...`); a file from outside stays as given."""
+    try:
+        return path.resolve().relative_to(workspace_path(project_id).resolve()).as_posix()
+    except ValueError:
+        return str(path)
+
+
+REQUEST_FOLDER = "1_sources/request/"
+
+
+def require_request_loaded(project_id: str, source_hint: str = f"{REQUEST_FOLDER}<file>") -> None:
+    """M1 (R47), H29a-A1/A2: the knowledge ledger needs gaps.md, so /sync and /harvest refuse before any row is
+    opened (a gate, exit 4, with `/ingest` as the next step) instead of halfway through or in silence.
+
+    The next step names a real file only when it sits in the request folder: a minute or a note is never the request."""
+    if layout.artifact_path(workspace_path(project_id), "gaps").exists():
+        return
+    if not source_hint.startswith(REQUEST_FOLDER):
+        source_hint = f"{REQUEST_FOLDER}<file>"
+    raise GateRefusal(
+        "Todavía no hay pedido cargado: /sync y /harvest no registran archivos antes de /ingest. Cargá el pedido primero."
+        if project_language(project_id) == "es" else
+        "No request is loaded yet: /sync and /harvest register nothing before /ingest. Load the request first.",
+        next_step=f"/ingest {project_id} --source {source_hint}")
 
 
 def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest: bool = False) -> dict[str, object]:
@@ -305,15 +352,10 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         raise GateRefusal(f"Workspace not found: {project_id}")
 
     novelty = discover_source_novelty(project_id)
-    if novelty["pending"] and not layout.artifact_path(base, "gaps").exists():
-        # M1 (R47): the knowledge ledger needs gaps.md; refuse before any row is opened, not halfway through
-        from .errors import InputError
-
-        raise InputError(
-            "Todavía no hay pedido cargado: /sync no registra archivos antes de /ingest. Cargá el pedido primero."
-            if project_language(project_id) == "es" else
-            "No request is loaded yet: /sync registers nothing before /ingest. Load the request first.",
-            next_step=f"/ingest {project_id} --source 1_sources/request/<file>")
+    if novelty["pending"]:
+        requests = [hint for hint in (project_relative(project_id, Path(item["path"])) for item in novelty["pending"])
+                    if hint.startswith(REQUEST_FOLDER)]
+        require_request_loaded(project_id, *requests[:1])
     # SC-15 (spec §3.3): a registered file edited by hand is a candidate new version of its row, never a new source
     edited = {item["key"]: item for item in hand_edited_sources(project_id)}
     candidates = record_candidate_versions(project_id, [edited[item["key"]] for item in novelty["pending"]
@@ -321,9 +363,18 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     pending = [item for item in novelty["pending"] if not (item["reason"] == "modified" and item["key"] in edited)]
     results = []
     source_ids: dict[str, str] = {}
+    refused: list[dict[str, str]] = []
+    refused_keys: dict[str, dict[str, str]] = {}
     for item in pending:
         source = item["path"]
-        result = sync_change(project_id, source, f"{note}; detected={item['reason']}", digest=digest, reload=True)
+        try:
+            result = sync_change(project_id, source, f"{note}; detected={item['reason']}", digest=digest, reload=True)
+        except (SourceFormatError, UnicodeDecodeError) as exc:
+            # REL-061 (D1/D2), "follow and report": a file Sentinel cannot read is listed with its named reason and the scan
+            # goes on; `stage_source` reads before it writes, so a refused file leaves no row behind.
+            refused.append(refused_source(project_id, source, exc))
+            refused_keys[str(item["key"])] = refused[-1]
+            continue
         result["detected_reason"] = item["reason"]
         results.append(result)
         source_ids[item["key"]] = str(result["source_id"])
@@ -336,12 +387,21 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
     frozen = frozen_ids(project_id, load_source_manifest(project_id)) if novelty["duplicates"] else set()  # once per sync
     for item in novelty["duplicates"]:
         source_id = item["source_id"] or source_ids.get(str(item["same_as"]))
+        if not source_id and str(item["same_as"]) in refused_keys:  # a copy of a refused file is refused too, not dropped
+            first = refused_keys[str(item["same_as"])]
+            refused.append({**first, "path": item["key"], "reason": first["reason"].replace(
+                Path(first["path"]).name, Path(str(item["key"])).name)})
+            continue
         if source_id in frozen:  # 0.58.0: a sealed row takes no alias; say so instead of reporting a join
             frozen_dupes.append(frozen_duplicate_note(project_id, item["key"], source_id))
         elif source_id:
             record_duplicate_source(project_id, item["path"], source_id, frozen)
             duplicates.append({"path": item["key"], "source_id": source_id})
 
+    from .sources import unsupported_sources
+
+    # REL-061 (D3): what was refused (unreadable) or never read (PDF, images) is listed; the CLI exits 3 on a non-empty list
+    refused += unsupported_sources(base, project_language(project_id))
     if not results:
         reindex_workspace(project_id)
         update_state(project_id, phase="change_scan_completed")
@@ -358,10 +418,30 @@ def sync_pending_sources(project_id: str, note: str = "autonomous sync", digest:
         "detected": len(pending),
         "processed": len(results),
         "duplicate_content": duplicates,
+        **({"refused": refused} if refused else {}),
         **({"candidate_versions": candidates} if candidates else {}),
         **({"notes": notes} if (notes := [sealed_note(project_id, item) for item in novelty.get("sealed") or []] + frozen_dupes) else {}),
         "changes": results,
     }
+
+
+REFUSED_NEXT = {
+    "es": "corregilo o convertilo a .md (UTF-8, o .docx/.xlsx/.pptx válido) en 1_sources/<tipo>/ y corré /sync de nuevo",
+    "en": "fix it or convert it to .md (UTF-8, or a valid .docx/.xlsx/.pptx) in 1_sources/<kind>/ and run /sync again",
+}
+
+
+def refused_source(project_id: str, source: Path, error: Exception) -> dict[str, str]:
+    """REL-061 (D2): one scanned file Sentinel could not read, named. A bare codec error never reaches the user."""
+    language = project_language(project_id)
+    name = source.name
+    if isinstance(error, SourceFormatError):
+        reason = (f"{name}: no se pudo leer; el archivo está dañado, vacío o no es un documento válido."
+                  if language == "es" else str(error))
+    else:
+        reason = (f"{name}: no es texto UTF-8; guardalo como UTF-8 o convertilo a Markdown." if language == "es" else
+                  f"{name}: not UTF-8 text; save it as UTF-8 or convert it to Markdown.")
+    return {"path": project_relative(project_id, source), "status": "unreadable", "reason": reason, "next_step": REFUSED_NEXT[language]}
 
 
 def sealed_note(project_id: str, item: dict[str, str]) -> str:
@@ -591,7 +671,8 @@ def apply_structured_gap_responses(
         return {"closed": [], "answered": [], "partially_closed": [], "open": []}
     existing = parse_gap_rows(gaps_path.read_text(encoding="utf-8"))
     req_id = existing[0].get("parent", "REQ-001").strip("`") if existing else "REQ-001"
-    result = apply_gap_responses(existing, responses, can_close=block_note is None, block_note=block_note)
+    result = apply_gap_responses(existing, responses, can_close=block_note is None, block_note=block_note,
+                                    language=project_language(project_id))
     annotate_resolution_source_types(result, source)
     language = project_language(project_id)
     write_text(gaps_path, render_gaps(project_id, result["gaps"], req_id, language))

@@ -621,9 +621,11 @@ _CLOSED_TARGET_TEXT = {
     "es": "{asm}: closes_gap {gap} ya está CERRADO; un supuesto no puede cerrarlo de nuevo.",
     "en": "{asm}: closes_gap {gap} is already CLOSED; an assumption cannot close it again.",
 }
-_CLOSED_TARGET_STEP = {
-    "es": "dejá el supuesto sin closes_gap o reabrí el gap con /gaps {project} --id {gap} --disposition accepted",
-    "en": "leave the assumption without closes_gap or reopen the gap with /gaps {project} --id {gap} --disposition accepted",
+_CLOSED_TARGET_STEP = {  # B1: /gaps --disposition is refused on checklist gaps; /resolve-gaps reopens any gap
+    "es": "dejá el supuesto sin closes_gap o reabrí el gap con /resolve-gaps {project} --source RESPUESTAS "
+          "(una sección ### {gap} con `Closure reason: reopened_false_premise`)",
+    "en": "leave the assumption without closes_gap or reopen the gap with /resolve-gaps {project} --source ANSWERS "
+          "(a ### {gap} section with `Closure reason: reopened_false_premise`)",
 }
 
 

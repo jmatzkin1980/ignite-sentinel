@@ -222,6 +222,12 @@ def complete_extraction(project_id: str, change_id: str = "CHG-001", skip: tuple
     if result.get("rejected"):
         raise AssertionError(f"complete_extraction: rejected {result['rejected']}")
     confirm_proposals(project_id, change_id, "all")
+    # rel-061 D-6: this helper calls the library, not `/extract`, whose postflight records the hash of the change
+    # requirements it rewrote; without it the change file would read as a hand edit.
+    from sentinel.protocols import snapshot_governed_artifact_hashes
+    from sentinel.workspace import update_state
+
+    update_state(project_id, artifact_hashes=snapshot_governed_artifact_hashes(project_id))  # injects: the hashes /extract's postflight records; this helper bypasses /extract
 
 
 def waive_crosses(project_id: str, change_id: str = "CHG-001", reason: str = "fuera del alcance de esta prueba",

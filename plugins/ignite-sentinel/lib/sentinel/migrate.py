@@ -365,6 +365,15 @@ def plan_migration(project_id: str, client: str | None = None, root: Path | None
             raise InputError(TEXT["en"]["no_workspace"].format(project=project_id),
                              next_step=TEXT["en"]["no_workspace_next"])
         state = read_json(layout.artifact_path(migrated, "state"), {}) or {}
+        if client is not None and client != migrated.parent.parent.name:
+            # H29a-A6: --client OTHER on a project that already lives under a client was ignored in silence
+            language = _language(state)
+            lives = migrated.parent.parent.name
+            raise InputError(
+                (f"{project_id} ya está migrado y vive en el cliente {lives!r}, no en {client!r}; nada se movió"
+                 if language == "es" else
+                 f"{project_id} is already migrated and lives under client {lives!r}, not {client!r}; nothing was moved"),
+                next_step=f"/migrate {project_id} --client {lives}")
         return MigrationPlan(project_id, migrated.parent.parent.name, [], [], [], [], True, _language(state))
     state = read_json(flat / LEGACY_STATE, {}) or {}
     language = _language(state)

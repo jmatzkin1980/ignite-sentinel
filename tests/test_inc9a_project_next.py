@@ -20,7 +20,7 @@ from sentinel.core.io import forget_read_snapshots  # noqa: E402
 from sentinel.workspace import read_json, update_state, workspace_path  # noqa: E402
 
 FX = Path(__file__).resolve().parent / "fixtures" / "inc9a"
-NOTICE = "Prose is stored and indexed, not interpreted"
+NOTICE = "La prosa se guarda e indexa, no se interpreta"  # the ALTA workspace is Spanish (0.61: the notice follows the language)
 
 
 def run_all(argv: list[str]) -> tuple[int, str, str]:

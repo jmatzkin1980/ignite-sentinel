@@ -133,7 +133,7 @@ class RequestFolder(WithIdsRequest):
         with redirect_stdout(io.StringIO()) as out, redirect_stderr(err):
             code = main(["ingest", PID, "--source", "pedido_ids.md", "--change"])
         self.assertNotEqual(code, 0)
-        self.assertIn("ya está abierto como CHG-001", out.getvalue() + err.getvalue())
+        self.assertIn("is already open as CHG-001", out.getvalue() + err.getvalue())  # 0.61: the refusal follows the workspace language (H27S is English)
 
 
 class AnswerReruns(WithIdsRequest):

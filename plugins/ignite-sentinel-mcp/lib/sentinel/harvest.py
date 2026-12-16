@@ -257,6 +257,10 @@ def apply_harvest(project_id: str, source: Path, change_id: str | None = None) -
                  else f"{project_id} only has changes: the harvest gaps need a change"),
                 next_step=f"/harvest {project_id} --source {source} --change {open_changes[0]}",
             )
+        # H29a-A1: no request and no change: the harvest's gaps would be dropped (exit 0, in silence); refuse like /sync
+        from .sync import require_request_loaded
+
+        require_request_loaded(project_id)
     raw = source.read_text(encoding="utf-8")
     previous = load_harvest(base)
     previous_repos = [str(repo) for repo in previous.get("repos", [])]

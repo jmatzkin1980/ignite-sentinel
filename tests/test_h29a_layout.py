@@ -546,7 +546,12 @@ class TestDerivedFromTheTable(unittest.TestCase):
 
         expected = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"), layout.rel("prd").rsplit("/", 1)[0] + "/*.md",
                     layout.rel("specs_dir") + "/*.md", layout.rel("backlog_dir") + "/*.md",
-                    layout.rel("backlog_dir", change="CHG-001").replace("CHG-001", "CHG-*") + "/*.md")  # R-b: an open change's stories
+                    layout.rel("backlog_dir", change="CHG-001").replace("CHG-001", "CHG-*") + "/*.md",  # R-b: an open change's stories
+                    # rel-061 D-6: a change's gaps, brief, PRD and specs
+                    *(path.replace("CHG-001", "CHG-*") for path in (
+                        layout.rel("gaps", change="CHG-001"), layout.rel("brief", change="CHG-001"),
+                        layout.rel("prd", change="CHG-001").rsplit("/", 1)[0] + "/*.md",
+                        layout.rel("specs_dir", change="CHG-001") + "/*.md")))
         self.assertEqual(WORKSPACE_GLOBS, expected)
         with layout.active("legacy"):
             legacy = (layout.rel("gaps"), layout.rel("requirements"), layout.rel("brief"),

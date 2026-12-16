@@ -41,6 +41,7 @@ EXIT_CODES: dict[int, str] = {
 
 _RUN_RE = re.compile(r"\b(Run /[a-z-]+[^.]*\.)")
 _BEFORE_RE = re.compile(r"\bbefore (/[a-z-]+)")
+_CONVERT_RE = re.compile(r"\bConvert it to Markdown first\b")  # the refusal of a format Sentinel cannot read (source_formats)
 
 
 class SentinelError(Exception):
@@ -82,7 +83,10 @@ def infer_next_step(message: str) -> str:
     if found:
         return found.group(1)
     found = _BEFORE_RE.search(message or "")
-    return f"Run {found.group(1)} first." if found else ""
+    if found:
+        return f"Run {found.group(1)} first."
+    # H29a (extra): a format refusal says what to do, not only that it failed
+    return "Convert the file to Markdown (.md) and run the command again with the .md file." if _CONVERT_RE.search(message or "") else ""
 
 
 def exit_code_for(exc: BaseException) -> int:

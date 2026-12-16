@@ -591,6 +591,39 @@ def _refuse_closed_change(argv: list[str], project_id: str) -> None:
     refuse_if_closed(argv[0].lstrip("/") if argv else "", project_id, change)
 
 
+_RELEASE_FROZEN = {
+    "es": "{rid} está cerrada ({date}): es de solo lectura; /{command} no la modifica",
+    "en": "{rid} is closed ({date}): it is read-only; /{command} does not change it",
+}
+
+
+def _refuse_closed_release(argv: list[str], project_id: str, rid: str) -> None:
+    """D-2 (0.61.0): a closed project release freezes like a closed change: a writer with `--release` is refused (exit 4).
+
+    Same shape as `change_close.refuse_if_closed` (MUTATING_COMMANDS, GateRefusal with a next step); the closed state
+    is the series partition's `closed` map, which `/split --close` writes. A release of a change (`--change`) keeps its
+    own series rules (`change_release.refuse_release`)."""
+    from .commands import MUTATING_COMMANDS
+    from .errors import GateRefusal
+
+    command = argv[0].lstrip("/") if argv else ""
+    if command not in MUTATING_COMMANDS or any(a == "--change" or a.startswith("--change=") for a in argv):
+        return
+    from .core.io import read_json
+    from .core.paths import workspace_path
+    from .series_scope import series_file
+
+    partition = read_json(series_file(workspace_path(project_id), "series_partition", None), None)
+    closed = ((partition or {}).get("closed") or {}) if isinstance(partition, dict) else {}
+    if rid not in closed:
+        return
+    from .change_close import _language
+
+    text = _RELEASE_FROZEN[_language(project_id)].format(
+        rid=rid, date=str((closed[rid] or {}).get("date", "")), command=command)
+    raise GateRefusal(text, next_step=f"/status {project_id} --release {rid}")
+
+
 def run_release_command(argv: list[str], project_id: str, rid: str) -> int:
     """Run one CLI command for a release, inside its mirror, and mirror the outputs back."""
     import sys
@@ -599,6 +632,7 @@ def run_release_command(argv: list[str], project_id: str, rid: str) -> int:
     from .core.paths import repo_root
 
     root = repo_root().resolve()
+    _refuse_closed_release(argv, project_id, rid)  # D-2: a closed release is read-only
     _refuse_closed_change(argv, project_id)  # R-b: this route skips preflight, a closed change is still read-only
     mirror_root = prepare_mirror(project_id, rid, root)
     out, err = io.StringIO(), io.StringIO()

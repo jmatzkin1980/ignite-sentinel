@@ -140,6 +140,11 @@ def run_extract(
             f"{who}: {n} confirmada(s), {h} retenida(s) por marca, {i} ya no válida(s); cobertura {coverage['text']}" if es
             else f"{who}: {n} confirmed, {h} held by flag, {i} no longer valid; coverage {coverage['text']}"
         )
+        if not (n or h or i):  # B4: nothing was proposed (or it was confirmed already): say so, still exit 0
+            note = (f"nada propuesto para confirmar: registrá propuestas con /extract {project_id}{where} --proposals ARCHIVO"
+                    if es else f"nothing proposed to confirm: record proposals with /extract {project_id}{where} --proposals FILE")
+            message += f"; {note}"
+            result["note"] = note
         d = len(result.get("delegated", []))
         if d:  # IMP-412
             message += f"; {d} por delegación (revisar)" if es else f"; {d} on behalf of the BA (to review)"

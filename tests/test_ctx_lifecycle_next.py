@@ -97,17 +97,18 @@ class LifecycleTests(unittest.TestCase):
         self.assertEqual(steps, [("active", "answered"), ("answered", "active"), ("active", "answered"), ("answered", "closed")])
         self.assertEqual(CTX_TRANSITIONS["obsolete"], ())
 
-    def test_cli_obsolete_and_regenerate_reopens(self) -> None:
+    def test_cli_obsolete_and_regenerate_keeps_it_obsolete(self) -> None:
         self.assertEqual(_run(["context-request", "CTXL", "--id", self.ctx, "--status", "obsolete"])[0], 3)  # no reason  # IMP-302: invalid input
         code, result = _run(["context-request", "CTXL", "--id", self.ctx, "--status", "obsolete", "--reason", "scope dropped"])
         self.assertEqual((code, result["to"]), (0, "obsolete"))
         self.assertEqual(_run(["context-request", "CTXL", "--id", self.ctx])[0], 3)  # --id needs --status  # IMP-302: invalid input
         self.assertEqual(_run(["context-request", "CTXL"])[0], 3)  # needs --domain or --id  # IMP-302: invalid input
         self.assertEqual(_run(["context-request", "CTXL", "--id", "CTX-999", "--status", "answered"])[0], 3)  # IMP-302: invalid input
-        code, result = _run(["context-request", "CTXL", "--domain", "technology"])
-        self.assertEqual(result["context_request_id"], self.ctx)
-        self.assertEqual(self._status(), "active")
-        self.assertEqual(load_ctx_lifecycle("CTXL")[self.ctx]["history"][-1]["via"], "context-request (regenerated)")
+        code, result = _run(["context-request", "CTXL", "--domain", "technology"])  # REL-061 B2: obsolete is final
+        self.assertEqual((code, result["context_request_id"], result["status"]), (0, self.ctx, "obsolete"))
+        self.assertIn("skipped", result)
+        self.assertEqual(self._status(), "obsolete")
+        self.assertEqual(load_ctx_lifecycle("CTXL")[self.ctx]["history"][-1]["to"], "obsolete")
 
     def test_mcp_moves_a_ctx(self) -> None:
         result = run_cli(["context-request", "CTXL", "--id", self.ctx, "--status", "answered"])
