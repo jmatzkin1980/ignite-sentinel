@@ -23,7 +23,7 @@ CANARY = "-".join(("Qx9", "Proveedores", "42"))
 CATALOG = "# Catalogo de proveedores\n\nEl catalogo lista los rubros que Compras habilita para el alta.\n"
 CATALOG_V2 = CATALOG + "\nRubro nuevo: servicios de mantenimiento.\n"
 SAD = "# SAD del alta\n\nEl alta de proveedores valida el CUIT contra el padron.\n"
-SECRET_NOTE = f"# Conexion\n\nEl batch lee el padron.\npassword={CANARY}\nLa validacion del CUIT va antes del alta.\n"
+CANARY_NOTE = f"# Conexion\n\nEl batch lee el padron.\npassword={CANARY}\nLa validacion del CUIT va antes del alta.\n"
 LIBRARY = Path("workspaces") / CLIENT / "library"
 
 
@@ -110,7 +110,7 @@ class TestAdd(unittest.TestCase):
     def test_add_redacts_secret_and_keeps_original_in_library_cache(self) -> None:
         with workdir():
             _setup()
-            source = _write("conexion.md", SECRET_NOTE)
+            source = _write("conexion.md", CANARY_NOTE)
             res = ok("library", CLIENT, "--add", str(source), "--kind", "technology")
             row = res.json["library_row"]
             copy = LIBRARY / "1_sources" / "technology" / "conexion.md"
@@ -119,7 +119,7 @@ class TestAdd(unittest.TestCase):
             self.assertIn("<SECRETO:credential>", text)
             self.assertIn("La validacion del CUIT", text)
             original = LIBRARY / ".sentinel" / "cache" / "originals" / row["id"] / "conexion.md"
-            self.assertEqual(original.read_text(encoding="utf-8"), SECRET_NOTE)
+            self.assertEqual(original.read_text(encoding="utf-8"), CANARY_NOTE)
             # nothing outside the git-ignored cache holds the secret (the library folder is versioned with the client)
             for path in LIBRARY.rglob("*"):
                 if path.is_file() and ".sentinel/cache" not in path.as_posix():
@@ -215,13 +215,13 @@ class TestPromote(unittest.TestCase):
     def test_promote_never_moves_originals(self) -> None:
         with workdir():
             _setup()
-            drop(project_dir(PA, CLIENT), "1_sources/technology/conexion.md", SECRET_NOTE)
+            drop(project_dir(PA, CLIENT), "1_sources/technology/conexion.md", CANARY_NOTE)
             ok("sync", PA)
             row = next(r for r in registry(PA) if any(p.endswith("conexion.md") for p in r["paths"]))
             original = project_dir(PA, CLIENT) / ".sentinel" / "cache" / "originals" / row["id"] / "conexion.md"
-            self.assertEqual(original.read_text(encoding="utf-8"), SECRET_NOTE)
+            self.assertEqual(original.read_text(encoding="utf-8"), CANARY_NOTE)
             res = ok("library", CLIENT, "--promote", PA, row["id"])
-            self.assertEqual(original.read_text(encoding="utf-8"), SECRET_NOTE)  # the original stays in the project cache
+            self.assertEqual(original.read_text(encoding="utf-8"), CANARY_NOTE)  # the original stays in the project cache
             self.assertFalse((LIBRARY / ".sentinel" / "cache" / "originals").exists())  # and no original reached the library
             for path in LIBRARY.rglob("*"):
                 if path.is_file():
@@ -338,7 +338,7 @@ class TestFixRound1(unittest.TestCase):
     def test_add_refuses_a_cached_original(self) -> None:
         with workdir():
             _setup()
-            drop(project_dir(PA, CLIENT), "1_sources/technology/conexion.md", SECRET_NOTE)
+            drop(project_dir(PA, CLIENT), "1_sources/technology/conexion.md", CANARY_NOTE)
             ok("sync", PA)
             cached = next((project_dir(PA, CLIENT) / ".sentinel" / "cache" / "originals").rglob("conexion.md"))
             before = _snapshot()
